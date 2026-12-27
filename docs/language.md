@@ -691,12 +691,13 @@ another meaning. A program can use several.
 | `data` | figures: adding up, the middle, the spread, counting | its first words made; tables of records, charts and files to come |
 | `store` | keeping things from one run to the next | made: values kept under a name, and files of words, in a folder of the program's own |
 | `time` | the date, the time of day, waiting | made |
-| `sound` | tunes, and sounds for games | made: notes by name, tones, beeps |
+| `sound` | tunes, and sounds for games; reading aloud; dictation | made: notes by name, tones, beeps, words read aloud, what's said typed |
 | `game` | games in a flat world: things that fall, roll, stack and bounce, and what touches what | made, a first version: blocks and balls; pictures for them to come |
 | `game3d` | the same in space | made, a first version |
 | `machine` | the computer itself: bits, bytes taken apart and put together, files as bytes, what the computer has | made (a first version) |
 | `maths` | more of numbers: logarithms, the hyperbolic functions, the error function, rounding that keeps a number a number, a number to so many decimals | made |
 | `shade` | what a shader looks up in its pictures (a shader itself is a Bravo program: "Shaders", below) | made |
+| `nets` | the sums small networks are made of, for a program that is one (Theos listens with one) | made |
 
 ### graphics
 
@@ -877,6 +878,7 @@ end
 | Sounds on top | `beep(hertz, seconds)`: heard at once, over the tune (a game's bumps and bleeps) |
 | | `sounding()`: is anything still playing? `quiet()`: stop it all |
 | Reading aloud | `say(words)`: the words read aloud in Theos's voice, as Read aloud reads a document (what's being read stops for them); `saying()`: is it still reading? `stop_saying()`: stop |
+| Dictation | `can_dictate()`: can this computer take dictation (it has a listening file and a core to listen on)? `dictate()`: from now on what's said into the microphone is typed where the keys go, as a keyboard would type it; `dictating()`: is it on? `stop_dictating()`: stop |
 
 A note's name is its letter (A to G), `#` or `b` after it for a sharp or a flat, and its
 octave: `"C4"` is middle C, `"A4"` the A that sounds 440 times a second, `"F#3"`, `"Bb5"`;
@@ -1100,6 +1102,36 @@ end
 
 They're worked out by Theos's own maths, as `sqrt` and `sin` are: the same bits on every
 computer. A spreadsheet's formulas are written with them (`src/doc/formulas.bravo`).
+
+### nets
+
+A small network is sums, a great many of them: numbers multiplied by weights and added up,
+layer after layer. `nets` is those sums for a program that *is* a network. Theos's own
+listening is one (`src/parts/listen.bravo`): which sums, in what order, on which of a file's
+numbers is the program's to say, in Bravo; the sums themselves are done by Theos's maths
+core, four numbers at a time and on every core, because Bravo's own machine code works a
+number at a time (the processor's wide registers are planned for it: STATUS.md, under
+Speed).
+
+The numbers are kept in **sheets**: so many rows, all as long as each other, a row after a
+row, in a `list of byte` with four bytes to a number (as `float_bytes` writes one). A
+network's channels are a sheet's rows and its moments in time the columns. A sheet stays
+where it is from one word to the next: nothing is taken apart into Bravo's numbers on the
+way. Rows are counted from 0 here, as a network's own tables count them.
+
+| | |
+|---|---|
+| Sheets | `sheet_of(numbers)`: a list of numbers as a sheet of one row; `numbers_of(sheet)`: a sheet's numbers; `wider(halves)`: numbers stored two bytes each (as a network's file keeps them) made four bytes each |
+| A sound's start | `spectra(sound, window, hop, lean)`: a sound (samples of two bytes) looked at every `hop` samples through `window` (as many samples as it has numbers, a power of two) for how much of each pitch is in it: a sheet with a row for each pitch, the lowest first. `lean`: how much of the sample before is taken off each first |
+| The two big sums | `across(sheet, rows, weights, rows_out, bias, stride)`: every column through a table of weights (`rows_out` rows of `rows`), a bias added to each row that comes out (an empty one: none), every `stride`th column kept; `along(sheet, rows, taps, each, stride)`: every row with `each` taps of its own along it |
+| Between them | `ramped(sheet)`: nothing below nought; `summed(sheet, other)`: two sheets added; `logged(sheet, guard)`: each number's natural logarithm, `guard` added first; `squashed(sheet)`: each number to between nought and one |
+| Row by row | `levelled(sheet, rows)`: each row brought to a mean of nought and a spread of one; `row_means(sheet, rows)`: each row's mean, as a sheet one column wide; `row_scaled(sheet, rows, by)`: each row times a number of its own |
+| At the end | `highest_rows(sheet, rows)`: for each column, which row has the biggest number in it |
+
+Whatever doesn't fit (rows that don't divide a sheet, weights of another size) gives an
+empty sheet rather than a stop: the program sees it has none and says so in its own words.
+The sums are held to the same sums done a number at a time (`bravotest listen`: 730 of them
+on sheets made up at random).
 
 ### shade, and shaders
 

@@ -300,7 +300,7 @@ line those words are yours to use as names.
 - `use graphics`: drawing, things that move, the keys and the pointer
 - `use store`: keeping things from one run to the next
 - `use time`: the date, the time, waiting
-- `use sound`: notes and tunes
+- `use sound`: notes and tunes, words read aloud, and dictation
 - `use data`: sums over lists of numbers
 - `use game`: games in a flat world, where things fall, roll and bump into each other
 - `use game3d`: the same, in space
@@ -1084,6 +1084,37 @@ window "Tea: {left} s" size 320 by 120
 end
 ```
 
+An app can let its user **speak instead of typing**, where the computer can take dictation
+(`can_dictate()`, from `use sound`: it has a listening file and a second core). `dictate()`
+switches it on: from then on what's said into the microphone is typed where the keys go, as
+a keyboard would type it, so a `field` or a `typed key does` gets it with nothing more to
+write. It stops with `stop_dictating()`, or by itself when nothing has been said for twenty
+seconds; `dictating()` says whether it's on (to light a microphone button by). Theos's own
+Pinch has such a button in its search line.
+
+```bravo
+use sound
+
+app "Say it"
+
+state
+    words: text = ""
+end
+
+window "Say it" size 420 by 140
+    field "What you say" into words
+    if can_dictate() then
+        button "Speak" does
+            if dictating() then
+                stop_dictating()
+            else
+                dictate()
+            end
+        end
+    end
+end
+```
+
 Run an app with Run in Bravo, from the Applications menu (the Menu button puts it there),
 or with `launch` in the Terminal. Several programs can be open at once, each in a window
 of its own (six windows between them, counting an app's other windows).
@@ -1385,6 +1416,9 @@ What every program has:
 - `sounding()`: is anything still playing?
 - `say(words)`: the words read aloud in Theos's voice
 - `saying()`: is it still reading aloud? `stop_saying()`: stops it
+- `can_dictate()`: can this computer take dictation?
+- `dictate()`: what's said into the microphone is typed where the keys go, from now on
+- `dictating()`: is dictation on? `stop_dictating()`: stops it
 
 `use maths`:
 
@@ -1400,6 +1434,19 @@ What every program has:
 `use shade` (in a shader: "Shaders"):
 
 - `red_at(picture, across, down)`, `green_at(picture, across, down)`, `blue_at(picture, across, down)`, `solid_at(picture, across, down)`: what a shader's picture has at a spot
+
+`use nets` (the sums small networks are made of, on sheets: rows of numbers kept four bytes
+each in a `list of byte`; Theos's own listening is written with them):
+
+- `sheet_of(numbers)`, `numbers_of(sheet)`: a list of numbers as a sheet of one row, and a sheet's numbers
+- `wider(halves)`: numbers stored two bytes each made four bytes each
+- `spectra(sound, window, hop, lean)`: how much of each pitch is in a sound, every `hop` samples
+- `across(sheet, rows, weights, rows_out, bias, stride)`: every column through a table of weights
+- `along(sheet, rows, taps, each, stride)`: every row with taps of its own along it
+- `ramped(sheet)`, `squashed(sheet)`, `logged(sheet, guard)`: nothing below nought; each number to between nought and one; each number's logarithm
+- `summed(sheet, other)`: two sheets added
+- `levelled(sheet, rows)`, `row_means(sheet, rows)`, `row_scaled(sheet, rows, by)`: each row brought level, each row's mean, each row times a number of its own
+- `highest_rows(sheet, rows)`: for each column, the row with the biggest number
 
 `use firmware` (the kernel's own, for its part that runs the firmware's ACPI code; nothing
 else is answered):

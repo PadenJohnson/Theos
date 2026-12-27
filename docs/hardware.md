@@ -1357,6 +1357,19 @@ Recording: SET_INTERFACE to the capture setting, the rate set (Audio Class 1: on
 `isoch_trbs`, endpoint type 5) so every packet's length is known, about 40 queued; samples (16,
 24 or 32-bit, mono or stereo) turned into 16-bit stereo for `hda::record_take`.
 
+**Dictation** (2026-12-27, `listen.rs`; heard from recordings only, not yet with a real
+microphone) takes its sound the same way: `hda::record_start(AUTO)`, and what's been recorded
+taken at every turn of the main loop (48 kHz stereo, made 16 kHz mono by the part
+`parts/dictation.bravo`). An app that starts recording has the microphone, and dictation gives
+way. A log says which microphone it was given (`listen: on, by the ...`) and, for each saying,
+how long the sound was and how long the network took, by kind of sum (`listen: heard "..."
+(2500 ms of sound, in 241 ms: tables across 181 ms, taps along 30 ms, spectra 4 ms, the other
+sums 23 ms)`). What decides whether something is being said is how loud a fiftieth of a second
+is against the quietest of the last second and a half (six times its power, and never less than
+a mean square of 900 in 16-bit samples): a microphone whose own noise is above that, or whose
+gain leaves a voice below it, will show as sayings of nothing or as none at all, and those
+numbers are then the ones to change (`dictation.bravo`'s first lines).
+
 **USB cameras** (`uvc.rs`): the video function (class 0x0E): its control interface's UVC
 version, the streaming interface's MJPEG (subtype 6/7) and uncompressed YUY2 (4/5, GUID
 YUY2) formats and frames, and its alternate settings' isochronous IN endpoints. The setting

@@ -43,6 +43,9 @@ SimpleOS; sticks, installed computers and backups made then go on working.)
 - **Books, read aloud.** Nineteen books on a new stick, most with their pictures (Peter
   Rabbit, Mother Goose, Winnie-the-Pooh, the Wizard of Oz), and a natural voice that reads
   books, articles and documents to you.
+- **Say it instead of typing it** (new). A microphone on the taskbar types what you say
+  into any app. Theos does the listening itself, with nothing sent anywhere and nothing
+  kept. Tried with recordings so far, not yet with a person at a real microphone.
 - **Videos, music and CDs.** Videos from phones and cameras, home-made DVDs, music with
   albums and covers, CDs copied in, and a simple video editor for photos and clips.
 - **Birthdays, reminders and everyday tools.** A calendar with holidays and birthdays under

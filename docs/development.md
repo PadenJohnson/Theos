@@ -149,6 +149,7 @@ may point the other way now.)
 - [Films' and songs' files read in Bravo: MP4 and MOV first (2026-12-26)](#films-and-songs-files-read-in-bravo-mp4-and-mov-first-2026-12-26)
 - [MKV and WebM films read in Bravo (2026-12-26, evening)](#mkv-and-webm-films-read-in-bravo-2026-12-26-evening)
 - [Pinch, a cook book written in Bravo, and the words on a PDF's pages (2026-12-26, night)](#pinch-a-cook-book-written-in-bravo-and-the-words-on-a-pdfs-pages-2026-12-26-night)
+- [Dictation: a small network that listens, written in Bravo on the maths core's sums (2026-12-27)](#dictation-a-small-network-that-listens-written-in-bravo-on-the-maths-cores-sums-2026-12-27)
 
 **Games and 3D**
 
@@ -8775,6 +8776,255 @@ pages), `pinchguess.py` (what Pinch would make of a PDF, or every line with its 
 `PDF_WORDS_RUNS=1` the runs before they're lines), `bravotest pdf words` (the made-up pages).
 
 
+
+## Dictation: a small network that listens, written in Bravo on the maths core's sums (2026-12-27)
+
+Asked for by Theos's owner on 26 and 27 December: "speech to text in the most efficient but
+accurate method, possibly using a small model or net". Pinch had been asked for with "a
+searching capability with voice dictation", and its search line had been left room for a
+button.
+
+What's there now: a microphone on the taskbar; click it, and what's said is typed where the
+keys go, in any app. The listening is a network of 9.8 million numbers that Theos runs
+itself, on the processor's cores, offline. This is the second network Theos carries (the
+natural voice is the first), under the rule of 23 December: a network only where a small one
+working offline beats anything written by hand, which hearing speech is the plainest case of.
+
+### Which network, and why
+
+A network of NVIDIA NeMo's **Citrinet** family, the smallest that's published
+(`stt_en_citrinet_256_ls`: 256 rows wide, taught on LibriSpeech, a thousand hours of books
+read aloud; its makers' own figure is 3.78 words wrong in a hundred on LibriSpeech's clean
+test recordings). Why this one:
+
+- **It's made of two sums and nothing else.** Every layer is either taps along each row (a
+  convolution over time, each row by itself) or a table of weights across the rows (the same
+  for every moment). No attention, nothing that remembers from one moment to the next, no
+  second network to turn sounds into words. So what Theos has to be able to do quickly is
+  two loops, and the rest is saying which loop runs on which numbers, which is Bravo's.
+- **It's small for what it does**: 270 million multiply-and-adds for a second of speech, and
+  an answer every 80 thousandths of a second (it thins time eight times over before most of
+  its work).
+- **Its licence lets Theos carry it**: Creative Commons Attribution 4.0. The file says whose
+  it is on its second line, and the stick's CREDITS.txt says so with what was changed.
+
+What was looked at and not taken: the same network taught on seven thousand hours of more
+kinds of speech is in NVIDIA's catalogue under the catalogue's own terms of use, not an open
+licence, so it wasn't downloaded (a person may fetch it for their own computer: the tool
+below would make a file of it, once it's taught the catalogue's way of writing word pieces).
+Networks that listen with attention (Whisper, Moonshine; both under the MIT licence) hear
+more kinds of speech and write their own commas, and need a second kind of layer and a
+second network that writes the words one at a time: the next thing to try, not the first.
+
+### The file Theos listens with
+
+`tools/listentest/make-listening.py` makes it from the network as its makers publish it (a
+`.nemo` file, unpacked): `english.listen`, 19.5 MB. A first line says what it is and how
+long its head is; the head is plain lines (whose network it is, how sound is cut up, a line
+for each of the 23 blocks, the 256 pieces of words); then the numbers, two bytes each, in
+the order the part takes them. Each layer's normalising (four numbers a row, applied after
+the table) is worked into the table and a bias when the file is made, which is the same sum
+done once instead of at every moment. Two bytes a number changes what's heard in none of
+the 200 recordings tried.
+
+The checkpoint is read without PyTorch (`ckpt.py`: numpy only). A checkpoint is a pickle,
+which can ask for any code to be run; the reader hands out the four things a table of
+weights needs and refuses everything else.
+
+`tools/get-listening.sh` fetches the network and makes the file, once, beside the voice
+(`~/.cache/theos-voices`), and `tools/make-usb.sh` puts it in an image's voices folder.
+
+### The sums, and the words for them
+
+`src/math/nn.rs` (the maths core, Rust): `across` (every column through a table of weights)
+and `along` (every row with taps of its own), and the small things between: nothing below
+nought, two sheets added, a logarithm, each row brought level, each row's mean, a squash to
+between nought and one, each row times a number, which row is biggest; and `spectra`, a
+sound's power at each pitch every hundredth of a second, which is where listening starts.
+Numbers are kept in sheets: so many rows, all as long as each other, four bytes a number.
+
+`across` is nine tenths of the work. It takes the columns thirty-two at a time: those
+columns of every row are copied side by side (32 KB for 256 rows, which stays in the
+processor's nearest cache), and each row of the table then runs down them with its eight
+sums of four held in registers. The blocks of columns are shared out over the cores.
+
+These are Rust because Bravo's machine code works a number at a time. The ear's filter
+(below) is this kind of loop written in Bravo, and takes 18 thousand-millionths of a second
+for each multiply-and-add, where `across` takes less than half of one: forty times. That
+closes when Bravo has the processor's wide registers (planned: STATUS.md, Speed). They're reached from Bravo by a new sub-language, `nets`
+(fourteen words), so that everything about *this* network (how many blocks, what each is
+made of, which numbers of the file are which) is in the part, and another network of the
+kind needs no Rust.
+
+Held to the same sums done one number at a time, on sheets made up at random: 730 of them,
+with the rows, strides and sizes that don't divide evenly.
+
+### The part: `src/parts/listen.bravo`
+
+275 lines. `net_of(file)` reads a file into a `Net` (its head's lines, then each block's
+tables as sheets), refusing a file whose head doesn't add up or that ends before its numbers
+do. `likeliest(net, sound)` is the network: the sound's spectra, through the 80 mel filters
+(a table across, like any other), the logarithm, each row levelled; then the blocks, each
+its rounds of taps-along and table-across with a ramp between, its rows weighed by what all
+of them hold (the mean of each row through two small tables), and what came into the block
+added on through a table of its own; then the last table, and for every column the row
+that's biggest. `words_of` makes words of those rows: a piece said several times running is
+said once, "nothing" parts two sayings of the same, a piece marked as going on is joined to
+the one before.
+
+It hears what the network's own software hears. A plain rendering of the same network in
+numpy (not in the project: 160 lines, on the weights as published, four bytes a number and
+the normalising not worked in) was run on the same 200 recordings: every one came out with
+the same words.
+
+### The ear and the typing: `src/parts/dictation.bravo`
+
+381 lines, a part of its own because the listening part is busy on another core for as long
+as a saying takes, and this one is asked a hundred times a second meanwhile.
+
+**The sound.** The sound card gives 48,000 samples a second, left and right; the network
+wants 16,000 of one. Left and right are added, a filter of 63 taps takes away what's above
+a voice (a windowed sinc: whole up to 5,500 a second, 32 decibels down at 8,000, over 60
+beyond 8,500), and every third sample is kept. The filter's slope doesn't matter to the
+network, which levels each pitch's row over the whole saying; what's folded back from above
+8,000 would.
+
+**Where something is said.** The sound is measured fifty times a second. The room's own
+loudness is the quietest measure of the last second and a half: speech dips to it between
+words, a fan that starts is known a second and a half later, and nothing has to be guessed
+at the start. A measure is loud at six times the room's power. Three loud measures running
+begin a saying, with the third of a second before them (a word's first sound is seldom
+loud); four fifths of a second without a loud one end it, and a fifth of a second of that
+quiet is kept. A saying with less than a sixth of a second of loud in it is a knock, and is
+dropped. One that goes on is cut at the next short pause after twelve seconds, or at twenty
+wherever it is.
+
+**What's typed.** The words as heard, a space between them; a capital for "I" and where a
+sentence begins; and the marks that are said by name, as the marks. The network was taught
+on books, where nobody says "comma": it hears "ful stop" and "questioned mark" often enough
+that those two are taken for the marks as well, and "comma" it mishears in too many ways to
+mend ("comer", "command"), so a comma is sometimes words.
+
+**A lesson in the ear's speed.** The first ear took a tenth of a second for each second of
+sound. Not the filter: reading the samples. `signed(bytes, place, 2)` costs 640
+thousand-millionths of a second a time, where `unsigned` costs 20, because the compiler
+makes machine code of its own for `unsigned` and still asks Rust for `signed`. The ear now
+reads each sample with `unsigned` and brings it down itself, and takes 0.04 s for a second
+of sound (a Pi 4, one core), most of it the filter's million multiply-and-adds a second, a
+number at a time. `signed` wants the same treatment in the compiler (STATUS.md).
+
+Checks (`bravotest listen`): sounds made up of bursts of tone in a quiet room, with a click,
+a knock, a steady hum and twenty-five seconds without a pause, come out as the sayings that
+are in them; each saying is, sample for sample, a stretch of what the filter's formula gives
+(worked out apart, in Rust); the sound in pieces of 1 to 48,000 frames makes no difference;
+and twelve recordings one after another, made 48,000 a second and stereo as a microphone
+would give them, come out as twelve sayings with 7 of 284 words wrong.
+
+### The kernel's side
+
+`src/listen.rs`, 520 lines of Rust: what has to be the kernel's own. The listening file is
+looked for ten seconds after start (Theos storage's Voices folder, then the stick's), and
+read only when dictation is first switched on, 4 MB a turn of the main loop, then gone
+through on another core (a sixth of a second); what's said meanwhile waits. While dictation
+is on, each turn of the main loop hands the microphone's sound to the dictation part; a
+saying that ends goes to the listening part on another core (the desktop never waits for
+it); what it heard is typed a few letters a tick, as keys pressed, each marked to type what
+an American keyboard has there whatever layout is in use (the on-screen keyboard's way).
+An app that starts recording has the microphone, and dictation gives way; sleep stops it.
+
+The taskbar's microphone shows where there's a listening file and a second core. For apps:
+one more thing `call::SPEAK` does, and four words in Bravo's `sound` (`can_dictate`,
+`dictate`, `stop_dictating`, `dictating`). What's said arrives as typing, so no app needs
+anything more; Pinch's search line has a microphone that switches it on and off, starts the
+line afresh for each saying, and stops listening when the book's list is left.
+
+Pinch's search also learned to find a name that was heard roughly: after its other ranks,
+recipes whose name is, with the spaces out, within two slips in every five letters of the
+whole line. "shokate chip cuckies" (what the network made of a computer's voice saying it)
+is six slips from "chocolate chip cookies" and further from everything else.
+
+**Boot option `hear=NAME`**: a sound in a Voices folder (48,000 a second, stereo, two bytes
+a sample, nothing before them) heard in place of the microphone, at the pace it would come,
+as soon as there's a listening file. An emulator's microphone hears nothing; this is how
+dictation is tried there, from the sound card's side of the ear to the keys.
+
+### What was measured
+
+On the Raspberry Pi 4 this is developed on.
+
+| | |
+|---|---|
+| 200 recordings of LibriSpeech's clean test set (25 minutes, people it was never taught on) | 160 of 3,993 words wrong: 4.0 in a hundred |
+| The same, by how long the saying is | under 3 s: 7.8; 3 to 6 s: 4.9; 6 to 12 s: 3.3; over 12 s: 3.6 |
+| Heard otherwise than the network's plain rendering in numpy | 0 of 200 |
+| 12 of them as a microphone would give them, through the ear | 12 sayings, 7 of 284 words wrong |
+| 40 standard test sentences in a computer's voice (the natural voice's own test) | 25 of 313 words wrong: 8.0 (the recogniser that test was made with: 9.3) |
+| Work for a second of speech, as a program on the Pi's four cores | 0.09 s |
+| The ear, for a second of sound | 0.04 s of one core |
+| In Theos's ARM kernel, in the test machine on the same Pi, three cores helping the one that listens | 2.5 s of sound heard in 0.24 s, 3.2 s in 0.27 s, 4.2 s in 0.37 s |
+| The same with one core listening and none helping | 0.41 s, 0.61 s, 0.73 s |
+| Of the 0.37 s: tables across, taps along, spectra, all the other sums | 0.27, 0.05, 0.01, 0.04 s |
+| Going through the file once (19.5 MB into a network) | 0.18 s |
+
+What it's poor at: names and food words, which books seldom say; short sayings; and a
+computer's voice saying only a few words ("apple pie" came out "a will pa"). It has not
+been tried with a person at a real microphone: every figure here is from recordings.
+
+### The ARM kernel reads four numbers in pieces
+
+The first run in Theos took five times as long as the same Rust did as a program on the same
+Pi: 1.8 s for 4.2 s of sound with three cores helping, 4.0 s with one. So the log now says
+after each saying how long each kind of sum took (`kit::nets_spent`), and it was all in
+`across`: 3.6 of the 4.0 seconds.
+
+The machine code showed why. Theos's ARM kernel is built for Rust's bare-metal ARM target,
+which has a rule the PC's doesn't: nothing is read across a boundary (`strict-align`),
+because on ARM such a read can fault where memory isn't mapped the ordinary way. The maths
+core's `f4::load` reads four numbers from wherever they lie in a row, which the compiler
+can't know to be a boundary of sixteen bytes; so, under that rule, it made each such read
+out of sixteen reads of one byte, shifts, a store and a read back: some forty instructions
+where one would do, in the innermost loop.
+
+The fix here is in the sums themselves: what the innermost loops read is first copied into
+fours that *are* on boundaries of sixteen (`f4::Kept4`, read by `f4::load_kept`), which
+`across` did anyway to keep its block of columns near, and `along` now does by keeping each
+row four ways, each begun one number further on, so that wherever a tap reads from there's a
+four that starts there. The same words came out of all 40 recordings of the check, the 730
+sums still agree with the plain ones, and the kernel went from 4.0 s to 0.73 s on one core
+and from 1.8 s to 0.37 s with three helping: as quick as the program. As a program (where
+reads across boundaries were always one instruction) it costs nothing that can be measured:
+0.089 s for a second of speech against 0.084.
+
+This is wider than listening. Everything in the ARM kernel that reads through `f4::load`
+pays the same, and so does anything else that reads a vector register's worth from a place
+it can't show to be a boundary: the 3D core's filters, the photo and sound tools, and very
+likely the natural voice's convolutions (a layer of the voice took 69 ms in Theos and 32 ms
+as a program, which STATUS.md has carried as unexplained; that hasn't been looked at there
+yet). The PC's kernel doesn't: its processors read from anywhere in one instruction, and its
+target has no such rule. Putting it right for all of them at once means telling the compiler
+that Theos's ARM kernel may read across boundaries (it may: Theos runs with the processor's
+alignment check off, and maps ordinary memory the ordinary way), which is a change to how
+the whole ARM kernel and its apps are built, and wants its own careful round and a real Pi:
+memory that belongs to devices does fault on such reads, and every place that reads it would
+have to be looked at. It's in STATUS.md, under Speed.
+
+### A mistake of mine worth keeping
+
+For an hour the ear looked as if it lost the first word of a saying ("o bertie" for "hello
+bertie"). It didn't. The test sound had been joined from its pieces by a tool that, given a
+piece of silence first, quietly made everything after it eight bits deep. A test sound has
+to be looked at (its loudness, measure by measure, against where it came from) before what
+hears it is doubted.
+
+### What's not done
+
+- Tried with real voices at a real microphone, on a PC and on a Pi.
+- Words held to a dictionary while they're heard, so that what's typed is always words
+  (the voice's dictionary of 124,099 is there to use); a network that has heard more than
+  books; other languages.
+- A line in Settings saying what Theos listens with, and a switch.
+- The ear's filter and the network's sums in Bravo, when Bravo has wide registers.
+- `signed` as quick as `unsigned` in Bravo's machine code.
 
 # Games and 3D
 

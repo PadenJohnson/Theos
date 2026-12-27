@@ -590,6 +590,48 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 - The built-in voice sounds like a computer; with either voice, names and unusual words can
   come out wrong.
 
+## Dictation (new)
+
+- **Say it instead of typing it.** A microphone on the taskbar, beside the speaker: click
+  it, and what you say is typed where the keys go, in any app, as a keyboard would type it.
+  Click it again to stop; it stops by itself when nothing has been said for twenty seconds.
+  It's lit while it listens, with a red dot while it hears you and a dot in the accent
+  colour while it works out what you said.
+- **Nothing leaves the computer, and nothing is kept.** The listening is done by Theos
+  itself, on the processor's cores: no internet, no graphics chip. The sound goes to the
+  network that listens and nowhere else; it isn't saved.
+- **A small network does the listening**: 9.8 million numbers in a 19.5 MB file, a network
+  of NVIDIA's Citrinet family that was taught on a thousand hours of books read aloud
+  (LibriSpeech), shared by its makers under the Creative Commons Attribution licence. A new
+  Theos stick carries it in its voices folder; any network of that family, made into a file
+  by `tools/listentest/make-listening.py`, is used in its place from a Voices folder in
+  Theos storage. It's found ten seconds after start and read the first time dictation is
+  switched on, so a computer that's never spoken to keeps none of it in memory (39 MB once
+  it's read). What's said while it's being read is kept and typed a moment later.
+- **How well it hears**, measured on a Raspberry Pi 4: of 3,993 words in 200 recordings of
+  people reading aloud that it was never taught on (25 minutes), 160 came out wrong, 4 in a
+  hundred, word for word what the same network gives in its makers' own software. Short
+  sayings fare worse than long ones: 8 in a hundred under three seconds, 3 to 4 over six. It
+  takes a twelfth of a second of the Pi's four cores for each second of speech, so a five-
+  second sentence is typed about half a second after it ends (after the pause that ends it:
+  four fifths of a second).
+- **What it's poor at**, said plainly: it was taught on books, so names, food words and
+  anything books seldom say are its weak side ("chocolate chip cookies" by a computer's
+  voice came out "shokate chip cuckies"), it has only heard English read clearly, and it
+  hasn't been tried with a real microphone in a real room yet: the figures above are from
+  recordings. Words come out in small letters, as it hears them.
+- **Marks by name**: say "comma", "full stop" (or "period"), "question mark", "exclamation
+  mark", "new line" or "new paragraph" and the mark is typed, with a capital after a
+  sentence's end; "I" is always a capital. Books don't say marks' names either, so it
+  sometimes mishears them ("comma" most of all): what it heard is typed as words then.
+- **In Pinch**: the search line has a microphone of its own. Click it and say what you're
+  looking for. Pinch's search finds a recipe from a name that was heard roughly: one whose
+  name is, as a whole, within two slips in every five letters of what was typed.
+- **For Bravo apps**: `dictate()`, `stop_dictating()`, `dictating()` and `can_dictate()`
+  (`use sound`); what's said arrives as typing, so an app needs nothing else.
+- It needs a processor with two cores or more, and a microphone (the laptop's own, one in a
+  jack, or a USB one). While an app is recording, the microphone is the app's.
+
 ## Books
 
 - E-books in the EPUB format (versions 2 and 3, as Standard Ebooks, Project Gutenberg and most
@@ -687,9 +729,12 @@ Theos's own language, like Notes and Contacts.
 - **The book**: every recipe from A to Z, each with its picture, under a letter each; the
   letters down the right go straight to one. Type to find a recipe by anything in it (its
   name first, then what's in it, then its steps and comments); a slip of the fingers is
-  forgiven ("chiken" finds the chicken). The food types down the left (breakfast, starters
-  and snacks, soups and stews, salads, main dishes, sides, breads, desserts, drinks, sauces
-  and preserves, other) show one type at a time, each with how many there are.
+  forgiven ("chiken" finds the chicken). **Or say it** (new): where Theos can take dictation
+  (see Dictation) the search line has a microphone; click it and say what you're looking
+  for. A name that was heard only roughly still finds its recipe ("shokate chip cuckies"
+  finds the chocolate chip cookies). The food types down the left (breakfast, starters and
+  snacks, soups and stews, salads, main dishes, sides, breads, desserts, drinks, sauces and
+  preserves, other) show one type at a time, each with how many there are.
 - **A recipe's page**: its picture (and its other pictures to press), what it's called, its
   food type, how many it serves and how long it takes; the ingredients, each with a ring to
   tick as it goes in; the steps by number; comments. Its films, sounds and documents are
@@ -737,9 +782,9 @@ Theos's own language, like Notes and Contacts.
   words ("Pinch.txt", kept with Theos's own files and copied by Backup): each recipe under
   its name, its ingredients, steps and comments under a heading each, so that it can be read
   without Pinch.
-- Not yet: finding a recipe by saying it (Theos doesn't listen yet); a recipe's photo taken
-  out of the web page's PDF; PDFs read straight from a stick; printing a recipe. Tried in
-  the test machine only.
+- Not yet: a recipe's photo taken out of the web page's PDF; PDFs read straight from a
+  stick; printing a recipe. Tried in the test machine only (saying what to find: with
+  recordings in place of a microphone).
 
 ## Mail
 
