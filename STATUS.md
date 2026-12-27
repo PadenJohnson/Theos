@@ -106,6 +106,14 @@ ways. **Its next log**, the lines to read:
   the picture is sideways, slanted or striped, the boot option `turn=` and that first
   line say what to change ([docs/hardware.md](docs/hardware.md), "The Steam Deck's first
   stage"). Turning Theos off from its menu saves the log on the stick, no keyboard needed
+- **Dictation** (since 27 December): heard only from recordings so far. With the listening
+  file in the stick's voices folder, the log says `listen: "english" found: dictation is
+  offered` ten seconds after start and the taskbar shows a microphone; a click on it,
+  `listen: on, by the ...` (which microphone), then for each saying `listen: heard "..." (N
+  ms of sound, in M ms: tables across ...)`. What a first try tells: whether the
+  microphone's own noise stays under what counts as loud (sayings of nothing, or one that
+  never ends, would say not), how well it hears a person and a room it wasn't taught on, and
+  how long that processor takes
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo
 
 ## Done lately
@@ -113,6 +121,27 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Dictation: what's said is typed; a small network that listens, in Bravo on the maths
+  core's sums** (27 December; not tried with a real microphone): asked for on 26 and 27
+  December ("speech to text in the most efficient but accurate method, possibly using a
+  small model or net"). A microphone on the taskbar: click it, and what's said is typed
+  where the keys go, in any app; Pinch's search line has one of its own, and finds a recipe
+  from a name heard only roughly. The listening is a network of 9.8 million numbers
+  (NVIDIA's Citrinet-256, taught on books read aloud; CC BY 4.0) in a 19.5 MB file that
+  Theos runs itself, offline, on the processor's cores. On 200 recordings it was never
+  taught on (25 minutes), 160 of 3,993 words came out wrong, 4 in a hundred, word for word
+  what the same network gives rendered plainly in numpy; 8 in a hundred for sayings under
+  three seconds; and 8 for a computer's voice reading 40 test sentences. On a Pi 4 it takes
+  0.09 s for a second of speech; in Theos's ARM kernel in the test machine, 4.2 s of sound
+  is heard in 0.37 s. Which sums run on which numbers is Bravo (two parts, 656 lines: the
+  network, and the ear that makes sayings of the microphone's sound and marks of "full stop"
+  and "new line"); the sums themselves are the maths core's, Rust, because Bravo works a
+  number at a time (259 lines, and fourteen words to reach them by, `use nets`); the
+  kernel's own side is 520 lines of Rust (the file, the microphone, another core, the keys).
+  Found on the way: Theos's ARM kernel read every four numbers a byte at a time in such
+  loops, five times slower than need be; put right for these sums, and noted for the rest
+  (Speed, 7). What it's poor at, plainly: names and food words, short sayings, and marks
+  said by name ("comma" most of all); and everything here was measured on recordings.
 - **Pinch, a cook book ("A pinch of me"), written in Bravo; and the words on a PDF's pages**
   (26 December, night; not tried on a real computer): asked for that day. The book from A to
   Z with pictures, a search that forgives a slip of the fingers, the food types, and what
@@ -1230,6 +1259,25 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    (d) the 256-bit registers newer PCs have (AVX2), where a computer says it has them
    (`Ctx::can`), measured on the E6530 and a Steam Deck before anything relies on it.
 
+7. **The ARM kernel reading four numbers in one go** (found on 27 December 2026, in the
+   listening network's sums). Theos's kernel for 64-bit ARM is built for Rust's bare-metal
+   target, whose rule is that nothing is read across a boundary; so a vector register loaded
+   from a place the compiler can't show to be a boundary of sixteen bytes is put together a
+   byte at a time, some forty instructions for one. The network's sums were five times
+   slower for it (4.0 s where 0.73 s does) until what they read was kept on boundaries. The
+   same holds for everything else in the ARM kernel and its apps that reads that way: the 3D
+   core's filters, the photo and sound tools, the video decoders, most likely the voice. To
+   put right at once: build the ARM kernel and apps allowed to read across boundaries (Theos
+   runs with the alignment check off), after looking at every place that reads devices'
+   memory other than a register at a time, since that memory does fault; tried in the test
+   machine and then on a real Pi. Not the PC's kernel, which never had the rule.
+
+8. **`signed` as quick as `unsigned` in Bravo's machine code** (27 December 2026):
+   `signed(bytes, place, 2)` still asks Rust and takes 640 thousand-millionths of a second,
+   where `unsigned` is the compiler's own code and takes 20. The dictation's ear reads its
+   samples with `unsigned` for it and brings them down itself; the input devices' part and
+   the file systems use `signed` too.
+
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
 remembered).
@@ -1378,10 +1426,12 @@ here from its README and the notes in its source, not its code, in the order I'd
 
 1. **The first sound of a reading sooner** (begun 18 December). Next: each layer's edge kept
    from one stretch to the next instead of the margins made again (then a stretch costs
-   nothing extra, and slower computers can play early too); the flow a stretch at a time
-   as well; and why the same layer took 69 ms in Theos under KVM and 32 ms in the speech
-   tool on the same Pi (the overflow checks Theos keeps are a tenth of it, measured on 22
-   December; the rest isn't explained).
+   nothing extra, and slower computers can play early too); the flow a stretch at a time as
+   well; and why the same layer took 69 ms in Theos under KVM and 32 ms in the speech tool
+   on the same Pi (the overflow checks Theos keeps are a tenth of it, measured on 22
+   December; the rest wasn't explained until 27 December, when the listening network's sums
+   turned out five times slower in the ARM kernel for the way it reads four numbers: Speed,
+   7, which very likely is this too and hasn't been looked at here yet).
 2. **The voice quicker still**: the duration predictor's and the flow's remaining steps on
    every core (the spline flow, the grouped convolutions); and Winograd's fewer
    multiplications for the decoder's small kernels (2 to 3 times quicker a layer on ARM in
@@ -1398,6 +1448,19 @@ here from its README and the notes in its source, not its code, in the order I'd
    runs. The voice would be its first user, then listening and reading a scanned page. The
    matrix product at its centre is also what the 3D core's bulk work (many vertices through
    one matrix) and the photo tools' colour changes are, so they'd share it.
+
+4. **Listening, better** (after 27 December's first version). (a) What's typed held to a
+   dictionary while it's heard, so that it's always words: the pieces the network offers at
+   each moment searched through the voice's dictionary of 124,099 words instead of the
+   likeliest taken ("shokate" can't come out then), and after that a count of which words
+   follow which. (b) A network that has heard more than books read aloud: Moonshine and
+   Whisper (both MIT) write their own commas and capitals and hear more kinds of speech;
+   they need a second kind of layer (attention) and a second network that writes the words
+   one at a time. The same Citrinet taught on 7,000 hours is in NVIDIA's catalogue under its
+   terms of use, not an open licence, and wasn't downloaded. (c) Other languages (a file
+   each). (d) Settings saying what Theos listens with, and a switch. (e) Tried by a person
+   at a real microphone, in a quiet room and a loud one; then the numbers that say what's
+   loud set by what that shows.
 
 ### Power: doing less where nobody would notice
 
@@ -1590,9 +1653,10 @@ log, which may come later. In the order I'd take it:
 
 ([docs/features.md](docs/features.md), "Pinch"; how it was built: docs/development.md.)
 
-1. **Finding a recipe by saying it** (asked for with the app): waits for listening ("The
-   voice and the neural engine", 3, of which this is now the first use wanted); the search
-   box has room for its button.
+1. **Finding a recipe by saying it**: there since 27 December (the search line's microphone;
+   a name heard roughly still finds its recipe), tried with recordings only. To do: tried
+   with a person's voice; the names in the book offered to the listening as the words to
+   expect ("The voice and the neural engine", 4a), which is where it's weakest.
 2. **The recipe's photo from the web page**: the biggest picture on the PDF's first pages,
    kept with the recipe (a JPEG in the PDF as it is; others packed as one).
 3. **From a stick**: PDFs and photos chosen where they are, and copied in.
