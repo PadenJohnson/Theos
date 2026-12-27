@@ -870,6 +870,9 @@ Newest first; each has its account, with figures, in
   proposals; going back through days waits for storage that can.)
 - **The stick's boot loader is replaced** with the push of 23 December (asked first),
   so the stick at hand goes back to the version before by itself too.
+- **Pinch's cook book is one for the household** (27 December 2026): whoever is using the
+  computer sees the same book; each person has their own only where Settings, People says
+  so. And Pinch stays on the Applications menu's first page.
 - **Characters and stories from the public domain may be used** (26 December 2026) in the
   games, sounds, voices and clips made for Theos, so that they're about someone people know:
   the original works' own versions (a book's, not a later film's look, music or voices),
