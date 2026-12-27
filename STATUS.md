@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 26 December 2026.*
+*Kept up to date with the code. Last brought up to date: 27 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -126,10 +126,10 @@ Newest first; each has its account, with figures, in
   rest being 4 in one document and 37 that `pdftotext` runs together on a page whose letters
   are placed one by one. On 8 real recipe pages, held to what each says of its own recipe:
   the name right on all 8, 85 of 88 ingredients and 51 of 58 steps found. Its icon is a
-  mixing bowl with a whisk and a cup pouring in, and the app wears the same bowl, the icon's
-  colour, a colour for each food type and wavy lines (asked for that night). Not there:
-  finding a recipe by saying it (Theos doesn't listen yet), a photo taken out of the PDF,
-  PDFs straight from a stick, printing.
+  mixing bowl with a whisk and a cup, by its handle, pouring in, and the app wears the same
+  bowl, the icon's colour, a colour for each food type and wavy lines (asked for that
+  night). Not there: finding a recipe by saying it (Theos doesn't listen yet), a photo taken
+  out of the PDF, PDFs straight from a stick, printing.
 - **MKV and WebM films read in Bravo** (26 December, evening; not tried on a real
   computer): the second kind of file in the films' program (595 lines of Rust gone,
   1,125 of Bravo), with nothing changed in the Rust that asks. Held to the Rust on 495
