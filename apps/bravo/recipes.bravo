@@ -388,14 +388,35 @@ function all_in(hay: text, wanted: list of text) returns truth
     return true
 end
 
+-- How far what was typed is from a name as a whole, letter by letter with the spaces out
+-- of both: the slips, where they're no more than two in every five letters of the longer;
+-- nothing otherwise, or for fewer than four letters. What dictation makes of a name it
+-- doesn't know is found by this: "shokate chip cuckies" is six slips from "chocolate chip
+-- cookies", and further from everything else.
+function heard_like(name: text, typed: text) returns maybe whole
+    let a = replace(name, " ", "")
+    let b = replace(typed, " ", "")
+    if count(b) < 4 then
+        return nothing
+    end
+    return distance_of(a, b, max(count(a), count(b)) * 2 div 5)
+end
+
 -- The places (from 1) of the recipes a search finds, the best first: those with every
 -- typed word in the name, then in the type, the ingredients or what it goes with, then
 -- anywhere in it; then those whose name or ingredients have words near the typed ones but
--- for a slip of the fingers. With nothing typed, or with `only` (a food type; 0 for all),
--- the rest in A to Z order.
+-- for a slip of the fingers; then those whose name is like the typed line as a whole
+-- (`heard_like`), the nearest first. With nothing typed, or with `only` (a food type; 0
+-- for all), the rest in A to Z order.
 function found(recipes: list of Recipe, typed: text, only: whole) returns list of whole
     let wanted = words_in(lower(typed))
+    let whole_typed = lower(trim(typed))
     var ranks: list of list of whole = [[], [], [], [], []]
+    -- (Those like the line as a whole, by how many slips from it: 0 to 20 and over.)
+    var alike: list of list of whole = []
+    for n from 0 to 20
+        add(change alike, [])
+    end
     for each k in in_abc(recipes)
         let r = recipes[k]
         if only > 0 and r.kind is not only then
@@ -417,10 +438,17 @@ function found(recipes: list of Recipe, typed: text, only: whole) returns list o
             add(change ranks[4], k)
         else if have slips = near_all(lower(r.ingredients), wanted) then
             add(change ranks[5], k)
+        else if have slips = heard_like(name, whole_typed) then
+            add(change alike[min(slips, 20) + 1], k)
         end
     end
     var out: list of whole = []
     for each rank in ranks
+        for each k in rank
+            add(change out, k)
+        end
+    end
+    for each rank in alike
         for each k in rank
             add(change out, k)
         end

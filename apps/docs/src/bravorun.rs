@@ -1257,6 +1257,14 @@ impl Hand {
                 }
             }
             "saying" => return Ok(Value::Truth(theos_app::speak::reading_for(theos_app::speak::DOCUMENTS) && theos_app::speak::active())),
+            "can_dictate" => return Ok(Value::Truth(theos_app::speak::dictate(2) & 1 != 0)),
+            "dictate" => {
+                theos_app::speak::dictate(1);
+            }
+            "stop_dictating" => {
+                theos_app::speak::dictate(0);
+            }
+            "dictating" => return Ok(Value::Truth(theos_app::speak::dictate(2) & 2 != 0)),
             _ => return Err(format!("Bravo itself went wrong here (`sound` has no `{}`)", function)),
         }
         Ok(Value::Nothing)

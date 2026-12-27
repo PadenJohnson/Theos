@@ -946,6 +946,12 @@ pub mod speak {
         crate::sys(call::SPEAK, op::FINISHED, from as u64, 0).0 == 1
     }
 
+    /// Dictation (what's said into the microphone typed where the keys go) switched off
+    /// (0) or on (1), or only asked about (2): how it stands after (`op::DICTATE`'s bits).
+    pub fn dictate(what: u64) -> u64 {
+        crate::sys(call::SPEAK, op::DICTATE, what, 0).0
+    }
+
     /// What's being read for this app: the sentence (as written) and where it starts in
     /// the text, which sentence of how many, and whether it's paused.
     pub struct State {

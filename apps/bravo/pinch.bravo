@@ -126,6 +126,8 @@ record Book
     draft_there: truth
     unkept: truth
     changed_at: number
+    listening: truth
+    key_at: number
 end
 
 let ink_dark = colour(34, 30, 28)
@@ -258,6 +260,8 @@ function opened() returns Book
         draft_there: kept_words is not "",
         unkept: false,
         changed_at: 0.0,
+        listening: false,
+        key_at: 0.0,
     )
 end
 
@@ -718,6 +722,20 @@ function looked_again(given: Book, now: number) returns Book
     if b.unkept and now - b.changed_at >= 1.5 then
         b = draft_kept(b)
     end
+    if b.listening and not dictating() then
+        b.listening = false
+    end
+    return b
+end
+
+-- Dictation that the search line's microphone began is for searching by: it ends when the
+-- book's list is left.
+function listening_kept(given: Book) returns Book
+    var b = given
+    if b.listening and b.view is not 1 then
+        stop_dictating()
+        b.listening = false
+    end
     return b
 end
 
@@ -755,6 +773,12 @@ end
 
 function search_place(wide: number) returns Place
     return Place(x: 276.0, y: 14.0, wide: max(wide - 276.0 - 292.0, 120.0), tall: 36.0)
+end
+
+-- The microphone at the search line's end (where this computer can take dictation).
+function mic_place(wide: number) returns Place
+    let p = search_place(wide)
+    return Place(x: p.x + p.wide - 37.0, y: p.y + 3.0, wide: 33.0, tall: p.tall - 6.0)
 end
 
 function new_place(wide: number) returns Place
@@ -1300,6 +1324,16 @@ function pressed_book(given: Book, x: number, y: number, wide: number, tall: num
     if inside(import_place(wide), x, y) then
         return choosing_of(b, 5)
     end
+    if can_dictate() and inside(mic_place(wide), x, y) then
+        -- (What's said is typed as the keys are: into the search line.)
+        if dictating() then
+            stop_dictating()
+        else
+            dictate()
+        end
+        b.listening = dictating()
+        return b
+    end
     for k from 0 to 12
         if inside(side_place(k), x, y) then
             if k is 12 then
@@ -1835,8 +1869,17 @@ function key_pressed(given: Book, pressed: text, wide: number, tall: number, now
             if pressed is "ctrl+z" then
                 return undone(b)
             end
+            -- (What's said after a pause is another thing to look for, not more of the
+            -- last: the line starts again. Dictation types a saying's letters all at once.)
+            let new_saying = b.listening and count(pressed) is 1 and now - b.key_at > 0.7
+            b.key_at = now
             let before = b.search
-            b.search = search_typed(b.search, pressed)
+            if new_saying then
+                b.search = ""
+            end
+            if not (pressed is " " and b.search is "") then
+                b.search = search_typed(b.search, pressed)
+            end
             if b.search is not before then
                 b.scroll = 0.0
             end
@@ -2067,8 +2110,9 @@ function draw_frame(p: Place, live: truth)
     round_box(p.x, p.y, p.wide, p.tall, 9)
 end
 
--- A line searched by: what's typed, or what it's for in grey.
-function draw_search(p: Place, typed: text, hint: text)
+-- A line searched by: what's typed, or what it's for in grey. `taken`: how much of its end
+-- something else has (a microphone).
+function draw_search(p: Place, typed: text, hint: text, taken: number)
     draw_frame(p, typed is not "")
     letters(16)
     if typed is "" then
@@ -2076,8 +2120,33 @@ function draw_search(p: Place, typed: text, hint: text)
         write(hint, p.x + 14.0, p.y + 9.0)
     else
         ink(ink_dark)
-        write(fitted(typed, p.wide - 28.0) & "|", p.x + 14.0, p.y + 9.0)
+        write(fitted(typed, p.wide - 28.0 - taken) & "|", p.x + 14.0, p.y + 9.0)
     end
+end
+
+-- The search line's microphone: lit while what's said is being typed.
+function draw_mic(m: Place, lit: truth)
+    var behind = white
+    var mark = dim
+    if lit then
+        behind = accent
+        mark = white
+        ink(accent)
+        round_box(m.x, m.y, m.wide, m.tall, 8)
+    end
+    let cx = m.x + m.wide / 2.0
+    let cy = m.y + m.tall / 2.0
+    -- (The cradle is a ring with its top half covered; then the head, the stem, the foot.)
+    ink(mark)
+    pen(2)
+    ring(cx, cy - 1.0, 7.0)
+    ink(behind)
+    box(cx - 9.0, cy - 9.5, 18.0, 8.5)
+    ink(mark)
+    round_box(cx - 3.5, cy - 10.0, 7.0, 13.0, 3.5)
+    line(cx, cy + 6.0, cx, cy + 10.0)
+    line(cx - 4.0, cy + 10.0, cx + 4.0, cy + 10.0)
+    pen(1)
 end
 
 -- A recipe's picture in a box, or, where it has none (or the file's gone), its first letter
@@ -2263,7 +2332,19 @@ function draw_book(b: Book, wide: number, tall: number)
     end
     -- The bar along the top, over the list's top edge.
     draw_top(wide, "A pinch of me")
-    draw_search(search_place(wide), b.search, "Type to find a recipe")
+    -- (Where this computer can take dictation, the search line has a microphone: what's
+    -- said after a click on it is typed there.)
+    if can_dictate() then
+        let lit = dictating()
+        if lit then
+            draw_search(search_place(wide), b.search, "Say what you're looking for", 36.0)
+        else
+            draw_search(search_place(wide), b.search, "Type to find a recipe", 36.0)
+        end
+        draw_mic(mic_place(wide), lit)
+    else
+        draw_search(search_place(wide), b.search, "Type to find a recipe", 0.0)
+    end
     draw_bar_button(new_place(wide), "+  New recipe", true)
     draw_bar_button(import_place(wide), "Import", false)
     -- The food types down the side.
@@ -2717,7 +2798,7 @@ function draw_files(b: Book, wide: number, tall: number)
         end
     end
     draw_top(wide, "Choose " & file_words[b.choosing])
-    draw_search(file_search_place(wide), b.file_search, "Type to find one by its name")
+    draw_search(file_search_place(wide), b.file_search, "Type to find one by its name", 0.0)
     draw_bar_button(file_back_place(wide), "Cancel", false)
     draw_told(b, wide, tall)
 end
@@ -2817,14 +2898,14 @@ window "A pinch of me" size 960 by 660
     canvas fills
         draw(book, paper_wide(), paper_tall())
     pressed x, y does
-        book = pressed_at(book, x, y, room_wide(), room_tall(), seconds())
+        book = listening_kept(pressed_at(book, x, y, room_wide(), room_tall(), seconds()))
     dragged x, y does
         book = dragged_at(book, x, y, room_wide(), room_tall())
     scrolled x, y, steps does
         book = wheel_turned(book, x, y, steps, room_wide(), room_tall())
     end
     typed key does
-        book = key_pressed(book, key, room_wide(), room_tall(), seconds())
+        book = listening_kept(key_pressed(book, key, room_wide(), room_tall(), seconds()))
     end
     every 2 seconds does
         book = looked_again(book, seconds())
