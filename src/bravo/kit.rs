@@ -17,6 +17,7 @@ use alloc::format;
 use super::share::Counted;
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
 
 use super::run::{Entries, Items, Key, Value};
 
@@ -273,6 +274,14 @@ pub const SOUND: Kit = Kit {
         f("say", &[("words", Text)], Nothing),
         f("stop_saying", &[], Nothing),
         f("saying", &[], Truth),
+        // (Dictation: what's said into the microphone typed where the keys go, as a
+        // keyboard would type it, until `stop_dictating` or nothing's been said for a while.
+        // `can_dictate`: this computer has what it takes, a listening file and a core to
+        // listen on.)
+        f("can_dictate", &[], Truth),
+        f("dictate", &[], Nothing),
+        f("stop_dictating", &[], Nothing),
+        f("dictating", &[], Truth),
     ],
     values: &[],
 };
@@ -579,7 +588,39 @@ pub const SHADE: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 12] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &DRIVE, &SHADE];
+/// The sums small networks are made of (`crate::math::nn`), for a program that is one: the
+/// listening part (`parts/listen.bravo`). A sheet is rows of numbers, all as long as each
+/// other, a row after a row, kept as a list of bytes four to a number (as `float_bytes`
+/// writes one): the numbers stay where they are from one word to the next, and the words
+/// work on four at a time, on every core. Rows and their places are counted from 0 here,
+/// as a network's own tables count them.
+pub const NETS: Kit = Kit {
+    name: "nets",
+    about: "the sums of small networks",
+    native: true,
+    functions: &[
+        // (Numbers as a sheet of one row, and a sheet's numbers.)
+        v("sheet_of", &[("numbers", Numbers)], Bytes),
+        v("numbers_of", &[("sheet", Bytes)], Numbers),
+        // (Numbers kept two bytes each, as models are stored, made four bytes each.)
+        v("wider", &[("halves", Bytes)], Bytes),
+        // (A sound's power spectra: `sound` is its samples, two bytes each, lowest first.)
+        v("spectra", &[("sound", Bytes), ("window", Bytes), ("hop", Whole), ("lean", Number)], Bytes),
+        v("across", &[("sheet", Bytes), ("rows", Whole), ("weights", Bytes), ("rows_out", Whole), ("bias", Bytes), ("stride", Whole)], Bytes),
+        v("along", &[("sheet", Bytes), ("rows", Whole), ("taps", Bytes), ("each", Whole), ("stride", Whole)], Bytes),
+        v("ramped", &[("sheet", Bytes)], Bytes),
+        v("summed", &[("sheet", Bytes), ("other", Bytes)], Bytes),
+        v("logged", &[("sheet", Bytes), ("guard", Number)], Bytes),
+        v("levelled", &[("sheet", Bytes), ("rows", Whole)], Bytes),
+        v("row_means", &[("sheet", Bytes), ("rows", Whole)], Bytes),
+        v("squashed", &[("sheet", Bytes)], Bytes),
+        v("row_scaled", &[("sheet", Bytes), ("rows", Whole), ("by", Bytes)], Bytes),
+        v("highest_rows", &[("sheet", Bytes), ("rows", Whole)], Wholes),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 13] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &DRIVE, &SHADE, &NETS];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 0] = [];
@@ -665,6 +706,7 @@ pub fn native(kit: &str, function: &str, args: &[Value]) -> Result<Value, String
     match kit {
         "data" => data(function, args),
         "maths" => maths(function, args),
+        "nets" => nets(function, args),
         "machine" => machine(function, args).unwrap_or_else(|| Err(format!("Bravo itself went wrong here (`{}` isn't done here)", function))),
         _ => Err(format!("Bravo itself went wrong here (`{}` isn't done here)", kit)),
     }
@@ -675,6 +717,128 @@ pub fn native(kit: &str, function: &str, args: &[Value]) -> Result<Value, String
 /// says of itself.)
 pub fn here(kit: &str, function: &str) -> bool {
     kit == "machine" && !matches!(function, "read_bytes" | "write_bytes" | "cores" | "memory" | "memory_free" | "battery")
+}
+
+/// A sheet's numbers: its bytes as they are where they lie on a number's boundary (as a
+/// list's do), a copy where they don't. (Theos's computers all keep a number's lowest byte
+/// first, as the bytes have it.)
+fn floats(b: &[u8]) -> alloc::borrow::Cow<'_, [f32]> {
+    let n = b.len() / 4;
+    if b.as_ptr() as usize % 4 == 0 {
+        // SAFETY: `n` numbers of four bytes lie in `b`, which starts on a boundary of four.
+        alloc::borrow::Cow::Borrowed(unsafe { core::slice::from_raw_parts(b.as_ptr() as *const f32, n) })
+    } else {
+        alloc::borrow::Cow::Owned(b.chunks_exact(4).map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect())
+    }
+}
+
+/// Numbers as a sheet: a list of bytes, four to a number.
+fn sheet(v: &[f32]) -> Value {
+    let mut bytes = alloc::vec![0u8; v.len() * 4];
+    // SAFETY: `v`'s numbers are exactly that many bytes, and the two don't overlap.
+    unsafe { core::ptr::copy_nonoverlapping(v.as_ptr() as *const u8, bytes.as_mut_ptr(), bytes.len()) };
+    Value::Bytes(Counted::new(super::run::Packed(bytes)))
+}
+
+/// The `nets` sub-language: the sums of small networks, on sheets (`crate::math::nn`).
+/// Whatever doesn't fit (rows that don't divide a sheet, weights of another size) gives an
+/// empty sheet: the program that asked sees it has none and says so in its own words.
+pub fn nets(function: &str, args: &[Value]) -> Result<Value, String> {
+    let clock = NETS_CLOCK.load(Relaxed);
+    if clock == 0 {
+        return nets_word(function, args);
+    }
+    // SAFETY: only `set_nets_clock` stores into NETS_CLOCK, always a function of this type.
+    let clock: fn() -> u64 = unsafe { core::mem::transmute(clock) };
+    let began = clock();
+    let answer = nets_word(function, args);
+    let which = match function {
+        "across" => 0,
+        "along" => 1,
+        "spectra" => 2,
+        _ => 3,
+    };
+    NETS_SPENT[which].fetch_add(clock().saturating_sub(began), Relaxed);
+    answer
+}
+
+/// A clock for the `nets` words (millionths of a second), and how long they've taken by it:
+/// tables across, taps along, a sound's spectra, and all the rest. Where the kernel listens
+/// it says them in its log after each saying, so that a computer that's slow at listening
+/// shows what it's slow at.
+static NETS_CLOCK: AtomicUsize = AtomicUsize::new(0);
+static NETS_SPENT: [AtomicU64; 4] = [AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0), AtomicU64::new(0)];
+
+pub fn set_nets_clock(clock: fn() -> u64) {
+    NETS_CLOCK.store(clock as usize, Relaxed);
+}
+
+/// What the `nets` words have taken since this was last asked, in millionths of a second:
+/// `across`, `along`, `spectra`, the rest.
+pub fn nets_spent() -> [u64; 4] {
+    [NETS_SPENT[0].swap(0, Relaxed), NETS_SPENT[1].swap(0, Relaxed), NETS_SPENT[2].swap(0, Relaxed), NETS_SPENT[3].swap(0, Relaxed)]
+}
+
+fn nets_word(function: &str, args: &[Value]) -> Result<Value, String> {
+    use crate::math::nn;
+    let whole = |k: usize| match args.get(k) {
+        Some(Value::Whole(w)) if *w >= 0 && *w <= 1 << 30 => *w as usize,
+        _ => 0,
+    };
+    let number = |k: usize| match args.get(k) {
+        Some(Value::Number(n)) => *n as f32,
+        Some(Value::Whole(w)) => *w as f32,
+        _ => 0.0,
+    };
+    if function == "sheet_of" {
+        let Some(Value::List(items)) = args.first() else { return Err(String::from("Bravo itself went wrong here (a list was expected)")) };
+        let numbers: Vec<f32> = items
+            .iter()
+            .map(|v| match v {
+                Value::Number(n) => *n as f32,
+                Value::Whole(w) => *w as f32,
+                _ => 0.0,
+            })
+            .collect();
+        return Ok(sheet(&numbers));
+    }
+    let first = bytes_seen(args.first())?;
+    let x = floats(&first);
+    Ok(match function {
+        "numbers_of" => Value::List(Counted::new(Items(x.iter().map(|v| Value::Number(*v as f64)).collect()))),
+        "wider" => {
+            let wide: Vec<f32> = first.chunks_exact(2).map(|h| crate::math::half::from_f16(u16::from_le_bytes([h[0], h[1]]))).collect();
+            sheet(&wide)
+        }
+        "spectra" => {
+            let sound: Vec<i16> = first.chunks_exact(2).map(|s| i16::from_le_bytes([s[0], s[1]])).collect();
+            let window = bytes_seen(args.get(1))?;
+            sheet(&nn::spectra(&sound, &floats(&window), whole(2), number(3)).0)
+        }
+        "across" => {
+            let (weights, bias) = (bytes_seen(args.get(2))?, bytes_seen(args.get(4))?);
+            sheet(&nn::across(&x, whole(1), &floats(&weights), whole(3), &floats(&bias), whole(5)))
+        }
+        "along" => {
+            let taps = bytes_seen(args.get(2))?;
+            sheet(&nn::along(&x, whole(1), &floats(&taps), whole(3), whole(4)))
+        }
+        "row_means" => sheet(&nn::means(&x, whole(1))),
+        "highest_rows" => Value::List(Counted::new(Items(nn::highest(&x, whole(1)).into_iter().map(|r| Value::Whole(r as i64)).collect()))),
+        _ => {
+            let mut y = x.into_owned();
+            match function {
+                "ramped" => nn::ramped(&mut y),
+                "summed" => nn::added(&mut y, &floats(&bytes_seen(args.get(1))?)),
+                "logged" => nn::logged(&mut y, number(1)),
+                "levelled" => nn::levelled(&mut y, whole(1)),
+                "squashed" => nn::squashed(&mut y),
+                "row_scaled" => nn::scaled(&mut y, whole(1), &floats(&bytes_seen(args.get(2))?)),
+                _ => return Err(format!("Bravo itself went wrong here (`{}` isn't done here)", function)),
+            }
+            sheet(&y)
+        }
+    })
 }
 
 /// A row of bytes as a program has it: a list of bytes, as it is, or a list of whole

@@ -13,6 +13,11 @@ mod imp {
         unsafe { vld1q_f32(p.as_ptr().add(q)) }
     }
     #[inline(always)]
+    pub fn load_kept(p: &super::Kept4) -> F4 {
+        // SAFETY: a `Kept4` is four numbers on a boundary of sixteen bytes, as the register is.
+        unsafe { *(p as *const super::Kept4 as *const F4) }
+    }
+    #[inline(always)]
     pub fn splat(v: f32) -> F4 {
         unsafe { vdupq_n_f32(v) }
     }
@@ -159,6 +164,11 @@ mod imp {
     pub fn load(p: &[f32], q: usize) -> F4 {
         // SAFETY: the caller keeps q + 4 within p (the filter's taps stay in the picture).
         unsafe { _mm_loadu_ps(p.as_ptr().add(q)) }
+    }
+    #[inline(always)]
+    pub fn load_kept(p: &super::Kept4) -> F4 {
+        // SAFETY: a `Kept4` is four numbers on a boundary of sixteen bytes.
+        unsafe { _mm_load_ps(p.0.as_ptr()) }
     }
     #[inline(always)]
     pub fn splat(v: f32) -> F4 {
@@ -310,6 +320,9 @@ mod imp {
     pub fn load(p: &[f32], q: usize) -> F4 {
         core::array::from_fn(|i| p[q + i])
     }
+    pub fn load_kept(p: &super::Kept4) -> F4 {
+        p.0
+    }
     pub fn splat(v: f32) -> F4 {
         [v; 4]
     }
@@ -409,6 +422,15 @@ mod imp {
 }
 
 pub use imp::*;
+
+/// Four numbers kept on a boundary of sixteen bytes, where a vector register is loaded from
+/// in one instruction on every computer (`load_kept`). `load` takes them from anywhere,
+/// which on a PC costs the same; but Theos's kernel for 64-bit ARM is built not to read
+/// across boundaries (the bare-metal target's rule), and there `load` is put together from
+/// smaller reads, several times slower. So the innermost loops keep what they read in these.
+#[derive(Clone, Copy)]
+#[repr(C, align(16))]
+pub struct Kept4(pub [f32; 4]);
 
 /// One number's square root, by the processor's own instruction (the vector one, on one
 /// number): for inner loops, where a call into the mathematics library costs too much.

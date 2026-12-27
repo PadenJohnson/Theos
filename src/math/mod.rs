@@ -138,6 +138,7 @@ pub mod laws;
 pub mod linalg;
 pub mod linebreak;
 pub mod motion;
+pub mod nn;
 pub mod orbit;
 pub mod par;
 pub mod patch;
