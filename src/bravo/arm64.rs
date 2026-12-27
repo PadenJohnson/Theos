@@ -791,6 +791,12 @@ impl Asm for Arm64 {
         self.put(op | d(b) << 16 | d(a) << 5 | d(a));
     }
 
+    fn single_n(&mut self, f: u8) {
+        // fcvt s, d; fcvt d, s
+        self.put(0x1E62_4000 | d(f) << 5 | d(f));
+        self.put(0x1E22_C000 | d(f) << 5 | d(f));
+    }
+
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
         // fcmp a, b
         self.put(0x1E60_2000 | d(b) << 16 | d(a) << 5);

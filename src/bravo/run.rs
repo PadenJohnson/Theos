@@ -2903,6 +2903,7 @@ impl<'a> Machine<'a> {
                             (Op::MulN, Value::Number(x)) => Value::Number(x * k),
                             (Op::LtN, Value::Number(x)) => Value::Truth(*x < k),
                             (Op::GtN, Value::Number(x)) => Value::Truth(*x > k),
+                            (Op::SingleN, Value::Number(x)) => Value::Number(*x as f32 as f64),
                             _ => {
                                 let x = at!(a).clone();
                                 tri!(binary(op, x, Value::Number(k), chunk.lines[pc - 1], &mut self.room))
@@ -4312,6 +4313,8 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::MulN, Value::Number(x), Value::Number(y)) => Value::Number(x * y),
         (Op::DivN, Value::Number(_), Value::Number(y)) if y == 0.0 => return stop(line, "something was divided by zero"),
         (Op::DivN, Value::Number(x), Value::Number(y)) => Value::Number(x / y),
+        // (A number as four bytes can keep it: of the one number.)
+        (Op::SingleN, Value::Number(x), _) => Value::Number(x as f32 as f64),
         (Op::Join, Value::Text(x), Value::Text(y)) => {
             room.takes(x.len() + y.len() + HEAD)?;
             let mut out = String::with_capacity(x.len() + y.len());

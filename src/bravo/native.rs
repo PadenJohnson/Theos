@@ -929,6 +929,9 @@ pub trait Asm {
     fn store_n(&mut self, slot: u32, f: u8);
     fn number_n(&mut self, f: u8, bits: u64);
     fn sum_n(&mut self, s: Sum, a: u8, b: u8);
+    /// A number made the nearest that four bytes can keep (rounded to one of 32 bits, and
+    /// made one of 64 again).
+    fn single_n(&mut self, f: u8);
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label);
     fn if_zero_n(&mut self, f: u8, to: Label);
     /// Eight bytes of the `Ctx` (so many bytes into it) into a register, and back.
@@ -2997,6 +3000,11 @@ impl<A: Asm> Maker<'_, A> {
                     out,
                 );
                 self.put_whole(d, 0);
+            }
+            Op::SingleN if kd == Number && kx == Number => {
+                self.ld_n(0, x);
+                self.a.single_n(0);
+                self.put_number(d, 0);
             }
             Op::AddN | Op::SubN | Op::MulN | Op::DivN if kd == Number && kx == Number && ky.is_none_or(|k| k == Number) => {
                 self.ld_n(0, x);

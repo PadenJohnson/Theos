@@ -263,6 +263,11 @@ pub enum Op {
     Big2,
     Big4,
     Big8,
+    /// `machine`'s `single`: a number as the nearest that four bytes can keep (the other
+    /// side of the sum is written out as nought and means nothing). A processor rounds so
+    /// in two instructions; sums that must come out the bits a 32-bit sum gives (a PDF's
+    /// colours, a font's outlines) are full of it.
+    SingleN,
 }
 
 impl Op {

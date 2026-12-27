@@ -1033,6 +1033,14 @@ impl Asm for X64 {
         self.regs(a, b);
     }
 
+    fn single_n(&mut self, f: u8) {
+        // cvtsd2ss f, f; cvtss2sd f, f
+        self.put(&[0xF2, 0x0F, 0x5A]);
+        self.regs(f, f);
+        self.put(&[0xF3, 0x0F, 0x5A]);
+        self.regs(f, f);
+    }
+
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
         // ("Not a number" leaves the flags a comparison "below or the same" leaves, with
         // one more set; so "more" is asked for, turned round for "less".)

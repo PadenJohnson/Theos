@@ -888,7 +888,7 @@ fn kind_of(t: &Type) -> Kind {
 fn op_kind(op: Op) -> Kind {
     match op {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
-        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN => Kind::Number,
+        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU => Kind::Truth,
     }
@@ -1304,6 +1304,8 @@ fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
         "count_ones" => (Op::OnesW, Some(0)),
         "first_one" => (Op::FirstW, Some(0)),
         "last_one" => (Op::LastW, Some(0)),
+        // (A number rounded to what four bytes keep: a sum on numbers, of one number.)
+        "single" => (Op::SingleN, Some(0)),
         _ => return None,
     })
 }
@@ -1380,7 +1382,7 @@ fn made_of(e: &Expr) -> bool {
 
 /// Is it worked on numbers?
 fn of_numbers(op: Op) -> bool {
-    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN)
+    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN)
 }
 
 impl<'a> Lower<'a> {
@@ -1636,6 +1638,7 @@ impl<'a> Lower<'a> {
                 let mut given = args.into_iter();
                 let a = given.next().unwrap_or(Expr::Whole(0));
                 let b = match one {
+                    Some(other) if of_numbers(op) => Expr::Number(other as f64),
                     Some(other) => Expr::Whole(other),
                     None => given.next().unwrap_or(Expr::Whole(0)),
                 };
