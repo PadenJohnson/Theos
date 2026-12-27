@@ -153,6 +153,7 @@ may point the other way now.)
 - [PDF colour functions in Bravo (2026-12-27, later)](#pdf-colour-functions-in-bravo-2026-12-27-later)
 - [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
+- [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 
 **Games and 3D**
 
@@ -9393,6 +9394,9 @@ under it), a sound heard in place of the microphone, typed into the Text Editor:
   2.06 and 2.01 s (which is why the Pi isn't given it), typed `Hello, Bertie,, any good in
   your mind? I am fine.` and `Two cups of flour. ...`: base wrote "full stop" as it was
   said, so the mark was typed in place of the comma the network had put before it.
+- The PC's kernel as it's shipped, on an emulated PC (no KVM: every sum emulated, 42 to
+  55 s a saying, which says nothing of a real PC): the same three sayings heard, and the
+  same two lines typed, letter for letter.
 
 ### Not done
 
@@ -9401,6 +9405,123 @@ under it), a sound heard in place of the microphone, typed into the Text Editor:
   piece, and 37 MB less kept for tiny, 77 MB for base).
 - Settings saying what Theos listens with, and a switch.
 - Other languages: Moonshine's other languages aren't under an open licence.
+
+## PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)
+
+The next piece of the PDF reader to move, after the colour functions that morning: Type 1
+fonts, PostScript's own, which nearly every paper made with LaTeX carries. `src/pdf/type1.rs`
+was 433 lines of Rust; it's `type1.bravo` now (728 lines), a file of the PDF program, and
+the Rust left is 112 lines that keep a font as the program made it and ask it things.
+
+### What a Type 1 font is, and what's read of it
+
+A program in PostScript, most of it scrambled. In the clear: which letter each of the 256
+codes is (Adobe's standard table, or lines of `dup 65 /A put`). Then, after the word
+`eexec`, everything else scrambled a byte at a time with a number that each scrambled byte
+changes (and written as bytes or as hex; a font from a PC comes in pieces with six bytes
+before each). Unscrambled, it's PostScript again: `/lenIV`, how many bytes of nothing lead
+each program; `/Subrs`, the routines the letters share; `/CharStrings`, each letter's name
+and its program, which are scrambled once more, each by itself.
+
+A letter's program is numbers and one-byte words: where the letter starts and how wide it is
+(`hsbw`), the pen moved, lines, curves, a shape closed, a routine called. Three things in it
+are stranger. A slight curve ("flex") is drawn by calling one of PostScript's own routines
+between seven moves of the pen, which gather the points. Numbers come back from those
+routines by a word of their own (`pop`). And an accented letter may be built of two others
+(`seac`): the letter, and the accent moved over it, both found by the standard table's codes.
+
+### In Bravo
+
+`type1_of` reads the font: the pieces of a PC's font joined, the codes' names, the
+scrambled part unscrambled (from hex if it's hex), the routines and the letters' programs
+found by the same words the Rust looked for and unscrambled. `type1_letter` and
+`type1_encoded` answer which letter a name or a code is. `letter_run` runs a letter's
+program and `type1_width` and `type1_outline` hand back what came of it: the outline as
+numbers (1 and a point, the pen put down; 2 and a point, a line; 4 and three points, a
+curve; 5, the shape closed), which `type1.rs` draws with.
+
+Every sum is rounded to a number of 32 bits where the Rust's were (`rounded32`: a move
+added to where the pen is, an accent's place worked out in two sums, a quotient), so an
+outline comes out the very bits it did. The names of Adobe's standard table are still the
+kernel's (`fonts.rs`, which hasn't moved): they're handed over with the font.
+
+### Held to the Rust it was
+
+`bravotest pdf type1` (the old Rust is kept as `tools/bravotest/src/reference/pdf/type1.rs`):
+whether a file is a font at all, each letter's place by its name, the letter each code is,
+and for every letter its width and its outline, bit for bit.
+
+- **This computer's own Type 1 fonts**: URW's thirty-five as Ghostscript carries them and as
+  ReportLab does (72 files, some 58,000 letters).
+- **Fonts made up**, 600 a run: letters' programs of every word there is with as many
+  numbers as it takes, and now and then fewer or more; routines that call routines (and
+  themselves); slight curves with seven points and with other counts; PostScript's other
+  routines with any numbers; letters built of two; numbers of one, two and five bytes;
+  programs cut short in the middle of a number. The font's own text written every way: RD
+  and ND or -| and |-, "noaccess put", with "array" or without, tabs and a PC's line ends
+  between its words, a lead of 0, 1, 4 or 7 bytes or one that isn't a count, lengths with a
+  plus or noughts before them, names with brackets in them, codes named while the standard
+  table is too, hex in either case, scrambled bytes that begin like hex and aren't, a PC's
+  pieces with a length that's wrong and with more after the last. And damaged: bytes of
+  the font's text changed, taken out, put in.
+- **Fonts written to go at each word's edges**, 41 of them and six more by hand: numbers
+  that 32 bits don't hold exactly added up, quotients, a number divided by nought, one too
+  big for 32 bits used as a count; words with too few numbers; shapes left open and closed
+  twice; a routine that finishes the letter, one that calls itself, one that ends in the
+  middle of a number; a letter built of a letter that's built of letters.
+
+All of it the same: 724 fonts, 60,451 letters. Then **mistakes were planted** in the Bravo,
+one at a time (a constant one out, a sum not rounded, two numbers swapped, a limit moved by
+one, a word left out). The first run of the check caught 58 of 75. Of the other seventeen,
+thirteen showed what the made-up fonts lacked, which was put in (tabs between words, hex in
+capitals, a name with a bracket, a count of twenty-one figures, a letter built of two with
+four numbers, and so on); four were mistakes that change nothing, of which three were
+replaced by ones that do and one dropped. All 74 are caught now.
+
+### Where the Rust stopped
+
+A letter built of itself: the Rust followed it until its stack ran out, which in Theos is
+the PDF app stopped by a file. (A page's font is the file's to choose, so a PDF made to do
+that would have done it.) The program in Bravo follows letters built of letters four deep
+and draws the rest: a letter built of itself twice over comes out as 31 letters, 93
+strokes, and that number is checked. The Rust kept for the check has one line more than it
+had, which stops it with a word at the fifth, so that the check can go on.
+
+### How long it takes
+
+On the Raspberry Pi 4 this is written on, by `bravotest pdf type1 speed` and the page-drawing
+tool, with nothing else running: a font is read in 39 thousandths of a second where the Rust
+took 1.9 (URW's whole fonts, some 850 letters each, half of them written in hex); a letter's
+outline is made in 152 millionths of a second where the Rust took 9. So `type1.rs` keeps
+each letter's outline and width once it has asked for them: a page draws the same letters
+over and over.
+
+What that comes to on pages (every one of them the same picture, byte for byte, before and
+after: 2 pages with twelve whole fonts, 8 pages of a paper made with LaTeX): the paper's
+first three pages, where its seven fonts are first met, are drawn in 38, 25 and 26
+thousandths of a second where they took 18, 14 and 16, and its later pages in 11 to 15
+where they took 10 to 14; the page with eight whole fonts on it takes 229 where it took 45.
+That's the price of the Bravo's machine code as it is, some twenty times the Rust's for
+work like this, a byte or a number at a time; it's what's worked on next (STATUS.md, "What
+I'd do next", 2), and these two figures are among what it's measured by.
+
+In the test machine (the ARM kernel as it's shipped) both PDFs open in the PDF app and are
+drawn: the page of twelve whole fonts, and the paper made with LaTeX.
+
+### Found on the way, and not put right yet
+
+On the page of twelve fonts, letters with accents ("Café", "naïve", "Über") come out as the
+font's first letter, before this change as after it (the pictures are the same). It isn't
+the Type 1 fonts' doing: `fonts.rs`, which is still Rust, has no name for an accented letter
+where a PDF gives a font Windows' table of codes and no names of its own (ReportLab does;
+LaTeX names every letter, and its papers are right). It's put right when `fonts.rs` moves,
+which is next in the PDF reader, with a check that holds it.
+
+### Not done
+
+The other fonts a PDF carries (TrueType and OpenType's tables, the compact font format CFF,
+and which letter a code means: `fonts.rs`, `ttf.rs`, 846 lines), then a page's instructions
+themselves.
 
 # Games and 3D
 
