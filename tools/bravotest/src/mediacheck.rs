@@ -48,10 +48,15 @@ pub enum Way {
     New,
 }
 
+/// A file opened one way, by the kind its first bytes say it is (as `media::open_demux` tells
+/// them apart): Matroska's four, or else an MP4.
 fn open(way: Way, read: &mut media::Read, size: u64) -> Result<Box<dyn Demux>, String> {
-    match way {
-        Way::Old => media::mp4::Mp4Demux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
-        Way::New => media::told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+    let matroska = read(0, 4).is_some_and(|h| h == [0x1A, 0x45, 0xDF, 0xA3]);
+    match (way, matroska) {
+        (Way::Old, false) => media::mp4::Mp4Demux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        (Way::New, false) => media::told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        (Way::Old, true) => media::mkv::MkvDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        (Way::New, true) => media::told::Told::open("mkv_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
     }
 }
 
@@ -76,7 +81,8 @@ pub fn said(way: Way, d: &[u8], deep: bool) -> String {
                 None => out += "no sound\n",
             }
             let most = if deep { usize::MAX } else { 40 };
-            let lasts = info.duration_ms as i64 * 1000;
+            // (A film may say it lasts longer than the world has: the times stay within sense.)
+            let lasts = (info.duration_ms.min(1 << 40) as i64) * 1000;
             for video in [true, false] {
                 let (mut n, mut h, mut bytes) = (0usize, 0xCBF2_9CE4_8422_2325u64, 0u64);
                 let mut first = String::new();
@@ -204,7 +210,7 @@ fn folder() -> PathBuf {
 /// Its files of the kinds read by the program so far, in order.
 fn files() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(folder())
-        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt"].contains(&x.to_ascii_lowercase().as_str()))).collect())
+        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka"].contains(&x.to_ascii_lowercase().as_str()))).collect())
         .unwrap_or_default();
     found.sort();
     found

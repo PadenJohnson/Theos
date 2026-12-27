@@ -11,3 +11,9 @@ pub use kinds::*;
 pub mod told;
 #[path = "../reference/media/mp4.rs"]
 pub mod mp4;
+#[path = "../reference/media/mkv.rs"]
+pub mod mkv;
+// (The AVI reader, Rust still: what a film's pictures are by their Windows header is its to say,
+// for both ways.)
+#[path = "../../../../src/media/avi.rs"]
+pub mod avi;
