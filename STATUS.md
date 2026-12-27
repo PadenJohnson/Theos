@@ -106,20 +106,45 @@ ways. **Its next log**, the lines to read:
   the picture is sideways, slanted or striped, the boot option `turn=` and that first
   line say what to change ([docs/hardware.md](docs/hardware.md), "The Steam Deck's first
   stage"). Turning Theos off from its menu saves the log on the stick, no keyboard needed
-- **Dictation** (since 27 December): heard only from recordings so far. With the listening
-  file in the stick's voices folder, the log says `listen: "english" found: dictation is
-  offered` ten seconds after start and the taskbar shows a microphone; a click on it,
-  `listen: on, by the ...` (which microphone), then for each saying `listen: heard "..." (N
-  ms of sound, in M ms: tables across ...)`. What a first try tells: whether the
+- **Dictation** (since 27 December; two networks since that afternoon): heard only from
+  recordings so far. With the listening files in the stick's voices folder, the log says
+  `listen: "english-2" found (1 of the first kind of network, 2 of the kind that writes):
+  dictation is offered` ten seconds after start and the taskbar shows a microphone; a click
+  on it, `listen: on, by the ...` (which microphone), `listen: sums like a network's take N
+  ms here: the biggest (or smallest) of 2 networks that write` (a Raspberry Pi 4 takes 300;
+  180 or less chooses the bigger), `listen: ... is ready to listen with (two networks: ...)`,
+  then for each saying `listen: heard "..." (N ms of sound, in M ms: tables across ...,
+  attention ...)`. What a first try tells: how quick that computer is at a network's sums
+  and which network it chose, how long each saying took and on what, whether the
   microphone's own noise stays under what counts as loud (sayings of nothing, or one that
-  never ends, would say not), how well it hears a person and a room it wasn't taught on, and
-  how long that processor takes
+  never ends, would say not), and how well it hears a person and a room it wasn't taught on
 - Bravo, its editor, the Terminal, programs as apps and games made in Bravo
 
 ## Done lately
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **Listening with a network that has heard more kinds of speech: Moonshine, in Bravo** (27
+  December, afternoon; not tried with a real microphone): asked for that morning ("a
+  different network that has heard more kinds of speech, but stick with the open-source
+  options to not mess up the licence"). Moonshine, by Useful Sensors, under the MIT licence,
+  taught on some two hundred thousand hours of speech of many kinds: it takes a saying in
+  whole and writes it, capitals and marks and all. In Bravo (`listen_writer.bravo`, 534
+  lines) on twelve new sums of the maths core, attention among them; it writes letter for
+  letter what the same network writes worked out plainly in numpy (40 of 40 recordings).
+  Two sizes: tiny (54 MB) and base (123 MB). Words wrong in a hundred (the first network,
+  tiny, base): books read aloud 4.2, 5.0, 4.0; five speakers reading a hundred sentences
+  each, four of them with accents, 7.1, 6.0, 4.1 (an Indian man 15.3, 10.7, 7.3); thirty
+  kitchen phrases in a computer's voice 27, 16, 10. On a Pi 4 a second of speech takes the
+  first network 0.08 s, tiny 0.22 s, base 0.46 s. Where Theos has both sizes it tries the
+  computer once (three tenths of a second's sums on the Pi) and listens with the bigger
+  where that's quick enough and there's the memory. Given a knock or a tune this kind of network
+  writes words all the same ("You", "Thank you for watching."), so the first network is
+  kept and asked first whether anything was said: nothing typed for nine made-up sounds,
+  no sentence dropped of 540. What's typed is what it wrote; a mark said by name still
+  works. New Rust: the maths core's sums (`nn.rs`, 419 lines more) and the kernel's side
+  (`listen.rs`, 174 more: several files, the trial).
 
 - **AVI films read in Bravo** (27 December, last; played in the test machine only): the
   third kind of film file in the films' program (`avi.bravo`, with what `film.bravo` gained
@@ -1479,18 +1504,20 @@ here from its README and the notes in its source, not its code, in the order I'd
    matrix product at its centre is also what the 3D core's bulk work (many vertices through
    one matrix) and the photo tools' colour changes are, so they'd share it.
 
-4. **Listening, better** (after 27 December's first version). (a) What's typed held to a
-   dictionary while it's heard, so that it's always words: the pieces the network offers at
-   each moment searched through the voice's dictionary of 124,099 words instead of the
-   likeliest taken ("shokate" can't come out then), and after that a count of which words
-   follow which. (b) A network that has heard more than books read aloud: Moonshine and
-   Whisper (both MIT) write their own commas and capitals and hear more kinds of speech;
-   they need a second kind of layer (attention) and a second network that writes the words
-   one at a time. The same Citrinet taught on 7,000 hours is in NVIDIA's catalogue under its
-   terms of use, not an open licence, and wasn't downloaded. (c) Other languages (a file
-   each). (d) Settings saying what Theos listens with, and a switch. (e) Tried by a person
-   at a real microphone, in a quiet room and a loud one; then the numbers that say what's
-   loud set by what that shows.
+4. **Listening, better** (after 27 December's two versions; a network that has heard more
+   than books read aloud was done that afternoon: Moonshine). (a) Tried by a person at a
+   real microphone, in a quiet room and a loud one; then the numbers that say what's loud
+   set by what that shows, and the rule that says a computer is quick enough for the
+   bigger network set by what real PCs take. (b) The writing layers' tables kept two bytes
+   to a number and made four as they're read: writing a piece of a word is memory fetched,
+   73 MB a piece for the smaller network, and this halves it (and keeps 37 MB less, 77 MB
+   for the bigger). (c) Settings saying what Theos listens with, and a switch between the
+   quicker network and the more exact. (d) Whether something was said, by a network made
+   for that question (a few hundred thousand numbers) in place of the first network (9.8
+   million), which is kept for it today. (e) The newer Moonshine that writes while it's
+   still being spoken to (MIT; another shape of network). (f) The first word of a saying,
+   which is the likeliest to be wrong: more of the room's sound before it. (g) Other
+   languages: Moonshine's other languages aren't under an open licence; Whisper's are.
 
 ### Power: doing less where nobody would notice
 
