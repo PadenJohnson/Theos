@@ -53,12 +53,18 @@ demo_files() {
   fi
   # What Theos listens with, for dictation: two speech networks (NVIDIA's Citrinet-256, CC BY
   # 4.0, which says whether anything was said, and Useful Sensors' Moonshine, MIT, which
-  # writes the words; needs curl and python3). And any sound a tester has put there to be
-  # heard in place of the microphone (boot option "hear=NAME.pcm").
+  # writes the words, in two sizes: Theos listens with the bigger where the computer is
+  # quick enough; needs curl and python3). And any sound a tester has put there to be heard
+  # in place of the microphone (boot option "hear=NAME.pcm").
   if command -v curl >/dev/null && command -v python3 >/dev/null && quiet tools/get-listening.sh; then
     mkdir -p "$1/voices"
     v=${THEOS_VOICES:-$HOME/.cache/theos-voices}
     cp "$v/"*.listen "$v/CREDITS.txt" "$1/voices/"
+    # (THEOS_LISTEN=tiny: an image without the bigger network, 123 MB, and without its credit.)
+    if [ "${THEOS_LISTEN:-both}" = tiny ]; then
+      rm -f "$1/voices/english-2-large.listen"
+      awk '/^[A-Za-z0-9_.-]+: / { skip = ($0 ~ /^english-2-large\.listen: /) } !skip' "$v/CREDITS.txt" > "$1/voices/CREDITS.txt"
+    fi
     for f in "$v/"*.pcm; do
       if [ -e "$f" ]; then cp "$f" "$1/voices/"; fi
     done

@@ -11,10 +11,11 @@
 #                     taught on some two hundred thousand hours of speech of many kinds (MIT
 #                     licence), from huggingface.co/moonshine-ai. 54 MB. It writes the words,
 #                     capitals and marks and all.
-#   english-2-large.listen  (with THEOS_LISTEN=both) "moonshine-base", the same makers'
-#                     bigger network: 61 million numbers, 123 MB. Fewer words wrong, about
-#                     twice the sums: Theos listens with it where the computer is quick
-#                     enough and has the memory, and with the smaller one elsewhere.
+#   english-2-large.listen  "moonshine-base", the same makers' bigger network: 61 million
+#                     numbers, 123 MB. Fewer words wrong, about twice the sums: Theos listens
+#                     with it where the computer is quick enough and has the memory, and
+#                     with the smaller one elsewhere. (THEOS_LISTEN=tiny leaves it out: an
+#                     image made with that set carries the smaller one only.)
 #
 # Kept in ~/.cache/theos-voices (or the folder given); tools/make-usb.sh puts them in the
 # image's voices/ folder, where Theos finds them. Needs curl, and python3 with numpy.
@@ -24,10 +25,10 @@ cd "$(dirname "$0")/.."
 out=${1:-${THEOS_VOICES:-$HOME/.cache/theos-voices}}
 mkdir -p "$out"
 first=stt_en_citrinet_256_ls
-case "${THEOS_LISTEN:-tiny}" in
+case "${THEOS_LISTEN:-both}" in
   tiny) large=no ;;
   both) large=yes ;;
-  *) echo "get-listening.sh: THEOS_LISTEN is tiny (as it is left alone) or both" >&2; exit 1 ;;
+  *) echo "get-listening.sh: THEOS_LISTEN is both (as it is left alone) or tiny" >&2; exit 1 ;;
 esac
 have_first=no
 have_second=no
