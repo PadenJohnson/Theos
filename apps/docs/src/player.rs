@@ -54,7 +54,7 @@ pub fn shown_name(file: &str) -> &str {
 /// which Theos carries with it (the Clock's `alarms`, which is the kernel's too: one file
 /// reads Clock.txt for both), in the order the desktop numbers them when it starts this
 /// program for one (`BUILT_FROM` and on).
-pub const BUILT: [Built; 6] = [
+pub const BUILT: [Built; 7] = [
     ("Calculator", include_str!("../../bravo/calculator.bravo"), &[], &[]),
     ("Game Studio", include_str!("../../bravo/studio.bravo"), &[], &[]),
     ("Clock", include_str!("../../bravo/clock.bravo"), &["Clock.txt"], &[("alarms", include_str!("../../../src/parts/alarms.bravo"))]),
@@ -80,6 +80,15 @@ pub const BUILT: [Built; 6] = [
         include_str!("../../bravo/calendar_app.bravo"),
         &["~Calendar.txt", "~Contacts.vcf"],
         &[("calendar", include_str!("../../../src/parts/calendar.bravo")), ("contacts", include_str!("../../../src/parts/contacts.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
+    ),
+    // (Pinch.txt, each person's own cook book, read and written with `recipes.bravo`, and a
+    // recipe that's being written, kept in a file of its own until it's saved; the photos
+    // and other files that go with a recipe stay where they are in Theos storage.)
+    (
+        "Pinch",
+        include_str!("../../bravo/pinch.bravo"),
+        &["~Pinch.txt", "~Pinch draft.txt"],
+        &[("recipes", include_str!("../../bravo/recipes.bravo")), ("fuzzy", include_str!("../../../src/parts/fuzzy.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
     ),
 ];
 

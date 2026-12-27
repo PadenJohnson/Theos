@@ -76,6 +76,22 @@ const PICTURE_FILE_MOST: u64 = 24 * 1024 * 1024;
 const PICTURES_MOST: usize = 64;
 const PICTURE_DOTS_MOST: usize = 24_000_000;
 const PICTURE_SIDE_MOST: usize = 2000;
+/// Pictures made to fill a box (`picture_filling`) are kept small, in two sizes: for a box up
+/// to `FILL_SMALL` dots a side (a list's pictures) no bigger than that, for a bigger box no
+/// bigger than `FILL_BIG` (both times the screen's scale). How many are kept and the dots
+/// they may have in all: the ones drawn least lately make room for new ones.
+const FILL_SMALL: usize = 200;
+const FILL_BIG: usize = 720;
+const FILLS_MOST: usize = 400;
+const FILL_DOTS_MOST: usize = 10_000_000;
+/// The most names `files_of` gives, and the biggest PDF `pdf_words` reads.
+const FOUND_MOST: usize = 2000;
+const PDF_MOST: u64 = 96 * 1024 * 1024;
+/// The files `files_of` takes for films, sounds and documents (pictures are whatever Theos
+/// shows as photos).
+const FILM_ENDINGS: [&str; 12] = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "mpg", "mpeg", "ts", "m2ts", "3gp", "ogv"];
+const SOUND_ENDINGS: [&str; 12] = ["mp3", "m4a", "wav", "flac", "ogg", "oga", "opus", "aac", "aif", "aiff", "caf", "amr"];
+const PAPER_ENDINGS: [&str; 13] = ["pdf", "txt", "odt", "docx", "doc", "rtf", "md", "epub", "ods", "xlsx", "xls", "csv", "html"];
 const FILES_MOST: usize = 500;
 /// The least time from one write to the next (microseconds).
 const WRITE_EVERY_US: u64 = 100_000;
@@ -320,6 +336,11 @@ struct Link {
     /// The pictures read from files so far, by name (small letters): None for one that
     /// wasn't found or couldn't be read as a picture.
     pictures: Vec<(String, Option<Rc<crate::image::Image>>)>,
+    /// The pictures made small to fill boxes (`picture_filling`): each one's name (small
+    /// letters), whether it's the bigger of the two sizes, the picture (None: there's no
+    /// such picture), and when it was last drawn, by `fill_clock`.
+    fills: Vec<(String, bool, Option<Rc<crate::image::Image>>, u64)>,
+    fill_clock: u64,
     /// The room a canvas that fills an app's window has now (whoever shows the window
     /// says: `Runner::set_room`).
     room: (u32, u32),
@@ -701,10 +722,137 @@ impl Hand {
         Ok(img)
     }
 
+    /// A file by its name: in the program's own folder first, then anywhere in Theos storage
+    /// (its folder too, when it's found there). None: there's no such file (a name that
+    /// can't be a file's is one of those: an app that keeps files' names in a file a person
+    /// may change by hand mustn't be stopped by what's written there).
+    fn named(&mut self, storage: &mut Storage, usb: &mut Usb, name: &str) -> Result<Option<(Option<DirEntry>, DirEntry)>, String> {
+        let wanted = name.trim().to_lowercase();
+        if wanted.is_empty() || wanted.len() > 255 || wanted.contains(['/', '\\']) {
+            return Ok(None);
+        }
+        let said = |e: crate::fs::FsError| String::from(e.message());
+        if let Some(dir) = self.folder(storage, usb, false)? {
+            if let Some(f) = storage.list(usb, &dir).map_err(said)?.into_iter().find(|e| !e.is_dir && same_name(&e.name, &wanted)) {
+                return Ok(Some((Some(dir), f)));
+            }
+        }
+        Ok(storage.all_files(usb, &|n| n.to_lowercase() == wanted).into_iter().next().map(|(dir, f)| (Some(dir), f)))
+    }
+
+    /// A picture by its file's name, made small enough for a box so many dots a side
+    /// (`picture_filling`): a camera's photo is read at a fraction of its size, which is a
+    /// fraction of the work. Kept, in one of two sizes; when there are many, the ones drawn
+    /// least lately make room. None: there's no such picture, or it can't be read as one.
+    fn picture_small(&mut self, name: &str, side: f64) -> Result<Option<Rc<crate::image::Image>>, String> {
+        let wanted = name.trim().to_lowercase();
+        let big = side > FILL_SMALL as f64;
+        let now = {
+            let mut l = self.0.borrow_mut();
+            l.fill_clock += 1;
+            l.fill_clock
+        };
+        if let Some(f) = self.0.borrow_mut().fills.iter_mut().find(|f| f.0 == wanted && f.1 == big) {
+            f.3 = now;
+            return Ok(f.2.clone());
+        }
+        let (mut storage, mut usb) = (Storage::new(), Usb::new());
+        let most = (if big { FILL_BIG } else { FILL_SMALL }) * theos_app::scale().max(2) as usize / 2;
+        let img = match self.named(&mut storage, &mut usb, name)? {
+            Some((_, f)) if f.size <= PICTURE_FILE_MOST && crate::image::is_photo_name(&f.name) => {
+                self.breathe()?;
+                let bytes = storage.read_file(&mut usb, &f).map_err(|e| String::from(e.message()))?;
+                self.breathe()?;
+                match crate::image::decode_preview(&bytes, most, most) {
+                    Ok((img, _)) if img.w > most || img.h > most => Some(Rc::new(img.shrink_to_fit(most, most))),
+                    Ok((img, _)) => Some(Rc::new(img)),
+                    Err(_) => None,
+                }
+            }
+            _ => None,
+        };
+        let dots = |f: &(String, bool, Option<Rc<crate::image::Image>>, u64)| f.2.as_ref().map_or(0, |i| i.w * i.h);
+        let new = img.as_ref().map_or(0, |i| i.w * i.h);
+        let mut l = self.0.borrow_mut();
+        while !l.fills.is_empty() && (l.fills.len() >= FILLS_MOST || l.fills.iter().map(dots).sum::<usize>() + new > FILL_DOTS_MOST) {
+            let oldest = l.fills.iter().enumerate().min_by_key(|(_, f)| f.3).map_or(0, |(k, _)| k);
+            l.fills.remove(oldest);
+        }
+        l.fills.push((wanted, big, img.clone(), now));
+        drop(l);
+        self.breathe()?;
+        Ok(img)
+    }
+
+    /// The `store` words that reach past the program's own folder: the names of the files of
+    /// a kind anywhere in Theos storage, the newest first (`files_of`); a file opened in the
+    /// app that opens such files, as a double click in Files does (`open_file`: whether there
+    /// was such a file); and the words on a PDF's pages (`pdf_words`: the PDF reader's own
+    /// program in Bravo reads them, `src/pdf/pagewords.bravo`).
+    fn beyond(&mut self, function: &str, name: &str) -> Result<Value, String> {
+        let (mut storage, mut usb) = (Storage::new(), Usb::new());
+        storage.refresh();
+        if storage.library.is_none() {
+            return Ok(match function {
+                "files_of" => Value::List(Counted::new(Items(Vec::new()))),
+                "open_file" => Value::Truth(false),
+                _ => Value::Nothing,
+            });
+        }
+        match function {
+            "files_of" => {
+                let ending = |n: &str, endings: &[&str]| n.rsplit_once('.').is_some_and(|(_, e)| endings.iter().any(|x| e.eq_ignore_ascii_case(x)));
+                let kind = name.trim().to_lowercase();
+                let want: &dyn Fn(&str) -> bool = match kind.as_str() {
+                    "pictures" => &|n| crate::image::is_photo_name(n),
+                    "films" => &|n| ending(n, &FILM_ENDINGS),
+                    "sounds" => &|n| ending(n, &SOUND_ENDINGS),
+                    "documents" => &|n| ending(n, &PAPER_ENDINGS),
+                    "pdfs" => &|n| ending(n, &["pdf"]),
+                    _ => return Err(format!("`files_of` knows \"pictures\", \"films\", \"sounds\", \"documents\" and \"pdfs\", not `{}`", name)),
+                };
+                let mut found = storage.all_files(&mut usb, want);
+                self.breathe()?;
+                // (The newest first; a name that's in two folders once, as a name finds the
+                // first of them.)
+                found.sort_by(|a, b| b.1.mtime.cmp(&a.1.mtime));
+                let mut seen = alloc::collections::BTreeSet::new();
+                let names: Vec<Value> = found.into_iter().filter(|(_, f)| seen.insert(f.name.to_lowercase())).take(FOUND_MOST).map(|(_, f)| Value::Text(Counted::new(f.name))).collect();
+                Ok(Value::List(Counted::new(Items(names))))
+            }
+            "open_file" => match self.named(&mut storage, &mut usb, name)? {
+                Some((dir, f)) => {
+                    theos_app::open_file(f.first_cluster, dir.map_or(0, |d| d.first_cluster));
+                    Ok(Value::Truth(true))
+                }
+                None => Ok(Value::Truth(false)),
+            },
+            _ => {
+                let Some((_, f)) = self.named(&mut storage, &mut usb, name)? else { return Ok(Value::Nothing) };
+                if f.size > PDF_MOST {
+                    return Ok(Value::Nothing);
+                }
+                self.breathe()?;
+                let bytes = storage.read_file(&mut usb, &f).map_err(|e| String::from(e.message()))?;
+                self.breathe()?;
+                let read = crate::pdfpart::ask("lines_of_file", alloc::vec![Value::of_bytes(bytes)]);
+                self.breathe()?;
+                Ok(match read {
+                    // (Its lines, where there's nothing against reading it.)
+                    Some(r) if r.field(1).is_some_and(|p| p.text().is_empty()) => r.field(0).map_or(Value::Nothing, |lines| Value::Text(Counted::new(String::from(lines.text())))),
+                    _ => Value::Nothing,
+                })
+            }
+        }
+    }
+
     /// The `store` sub-language: files of words in the program's folder. (`keep` and `kept`
     /// arrive as `write_file` and `read_file`: Bravo turns values into words and back.)
     fn store(&mut self, function: &str, args: &[Value]) -> Result<Value, String> {
         let name = text_of(args.first());
+        if let "files_of" | "open_file" | "pdf_words" = function {
+            return self.beyond(function, name);
+        }
         // What one of Theos's own apps remembers: with the person's own files, where Theos
         // keeps its own.
         if same_name(name, crate::bravo::keep::STATE_FILE) {
@@ -1462,6 +1610,21 @@ impl Host for Hand {
             Some(Value::Whole(w)) => *w as f64,
             _ => 0.0,
         };
+        // A picture made to fill a box: kept small.
+        if function == "picture_filling" {
+            let found = self.picture_small(text_of(args.first()), number(3).max(number(4)))?;
+            if let Some(img) = &found {
+                let mut l = self.0.borrow_mut();
+                let paper = l.paper.get_or_insert_with(usual_paper);
+                paper.picture_filling(img, number(1), number(2), number(3), number(4));
+                let drawn = paper.take_drawn();
+                l.fresh = true;
+                l.drawn += drawn;
+                drop(l);
+                self.breathe()?;
+            }
+            return Ok(Value::Truth(found.is_some()));
+        }
         // A picture from a file: read the first time it's named, and kept.
         if let "picture" | "picture_sized" | "picture_wide" | "picture_tall" = function {
             let name = text_of(args.first());
@@ -1631,6 +1794,8 @@ impl Runner {
             space: crate::game::space::Space::new(),
             view3: None,
             pictures: Vec::new(),
+            fills: Vec::new(),
+            fill_clock: 0,
             room: (480, 320),
             // (One made to be stepped through that nobody steps goes straight on.)
             stepper: None,

@@ -1,0 +1,2823 @@
+-- Pinch ("A pinch of me"): a cook book of one's own recipes. The book: every recipe from A
+-- to Z with its picture, a box to search them by anything in them (a slip of the fingers is
+-- forgiven), the food types down the side to see one at a time, and what goes well together.
+-- A recipe's page: its picture, what's in it (a press ticks an ingredient off), the steps,
+-- comments, its films, sounds and documents (a press opens one in its app), what goes well
+-- with it, and Read aloud. New recipe is a wizard of six pages: what it is, the ingredients,
+-- the steps, comments, photos and files, and what it goes with. Import takes a web page kept
+-- as a PDF: the lines of the page are shown with what each was taken for (an ingredient, a
+-- step, a comment, or left out), to be put right with a press or a drag, and then the wizard
+-- has the recipe to look over.
+--
+-- This is one of Theos's own apps, and it's written in Bravo. Everything it knows is in one
+-- record, which the functions take and give back as it is afterwards; the window at the
+-- bottom draws what they say, and tells them what was pressed. The book itself (its file,
+-- the search, the pairings, a web page sorted) is `recipes.bravo`; the boxes to write in are
+-- `writing.bravo`. The book is "Pinch.txt", among the person's own files; photos, films,
+-- sounds and documents stay where they are in Theos storage and are kept by name.
+
+use graphics
+use time
+use sound
+use store
+use "recipes"
+use "writing"
+
+app "Pinch"
+
+-- Where something is in the window.
+record Place
+    x: number
+    y: number
+    wide: number
+    tall: number
+end
+
+-- One line of the book's list: a letter over the recipes filed under it (`which` 0), or a
+-- recipe (its place in the book), and how far down the list it starts.
+record Entry
+    which: whole
+    said: text
+    y: number
+    tall: number
+end
+
+-- One thing on a recipe's page, laid out: what it is (1 a line of the name, 2 a line in
+-- small grey letters, 3 a heading, 4 a line of an ingredient, 5 a line of a step, 6 a line of
+-- the comments, 7 the picture, 8 one of the other pictures, 9 a file that goes with it, 10
+-- something it goes well with, 11 a recipe of the book that might), where, its words, and
+-- which one it is (an ingredient's or a step's number on its first line, 0 on the rest).
+record Bit
+    kind: whole
+    x: number
+    y: number
+    wide: number
+    tall: number
+    said: text
+    which: whole
+end
+
+-- The recipe being made or changed, in the wizard: which page of the six it's at, which
+-- recipe of the book it is (0: a new one) and what that was called, a box for each thing
+-- that's typed and which of them has the keys, and the rest as the recipe has it.
+record Form
+    at: whole
+    editing: whole
+    was: text
+    name: Writing
+    serves: Writing
+    takes: Writing
+    kind: whole
+    ingredients: Writing
+    steps: Writing
+    comments: Writing
+    photos: list of text
+    films: list of text
+    sounds: list of text
+    papers: list of text
+    goes: list of text
+    extra: Writing
+    focus: whole
+    problem: text
+    added: text
+end
+
+-- Everything Pinch knows. `view`: 1 the book, 2 a recipe's page, 3 the wizard, 4 a file being
+-- chosen, 5 a web page's lines being sorted. The book: `only` is the food type shown (0 all
+-- of them, -1 what goes well together), `search` what's typed to find a recipe, `scroll` how
+-- far down the list is. The page: `sel` is the recipe (its place in `recipes`), `shown` which
+-- of its pictures is the big one, `ticked` the ingredients ticked off, `page_scroll` how far
+-- down it is. Choosing: `choosing` is what (1 a photo, 2 a film, 3 a sound, 4 a document, 5 a
+-- PDF to import), `files` those there are, `file_search` what's typed to find one. Sorting:
+-- `sorted` the lines and what each is, `brush` what a press makes a line, `web_file` the PDF.
+-- The recipe deleted last can be brought back until `gone_until`; `told` is what was just
+-- done, said along the bottom until `told_until` (0: it has only just been said). A recipe
+-- in the wizard is kept as it's written ("Pinch draft.txt"), a moment after each change
+-- (`unkept`, `changed_at`), so that it isn't lost if the window is closed or the power goes:
+-- `draft` is one found there when the app was opened (none, or the one), `draft_was` the name
+-- of the recipe it was a change to, and `draft_there` says the file has something in it.
+record Book
+    recipes: list of Recipe
+    view: whole
+    only: whole
+    search: text
+    scroll: number
+    sel: whole
+    shown: whole
+    ticked: list of whole
+    page_scroll: number
+    form: Form
+    choosing: whole
+    files: list of text
+    file_search: text
+    file_scroll: number
+    sorted: Sorted
+    brush: whole
+    sort_scroll: whole
+    web_file: text
+    asking: truth
+    gone: list of Recipe
+    gone_until: number
+    told: text
+    told_until: number
+    draft: list of Recipe
+    draft_was: text
+    draft_there: truth
+    unkept: truth
+    changed_at: number
+end
+
+let ink_dark = colour(34, 30, 28)
+let dim = colour(120, 112, 106)
+let faint = colour(176, 170, 164)
+let accent = colour(204, 84, 50)
+let accent_pale = colour(250, 232, 222)
+let pale = colour(240, 236, 230)
+let cream = colour(252, 249, 244)
+let line_grey = colour(222, 216, 208)
+let leaf = colour(70, 140, 84)
+-- A colour for each food type (a recipe with no picture shows its first letter on it).
+let type_colours = [
+    colour(238, 178, 62),
+    colour(226, 128, 70),
+    colour(196, 96, 60),
+    colour(108, 168, 92),
+    colour(180, 76, 64),
+    colour(140, 160, 80),
+    colour(196, 152, 98),
+    colour(214, 122, 150),
+    colour(92, 150, 190),
+    colour(150, 110, 170),
+    colour(140, 134, 128),
+]
+-- A paler colour for each food type (the line a chosen one stands on, the waves on a
+-- recipe that has no picture), and the colours of the waves that run along things.
+let type_tints = [
+    colour(252, 236, 196),
+    colour(250, 224, 206),
+    colour(244, 214, 200),
+    colour(218, 238, 212),
+    colour(242, 208, 202),
+    colour(228, 236, 206),
+    colour(244, 230, 208),
+    colour(248, 220, 230),
+    colour(212, 232, 246),
+    colour(232, 220, 242),
+    colour(230, 228, 224),
+]
+let wave_tones = [
+    colour(244, 196, 110),
+    colour(150, 198, 140),
+    colour(140, 188, 222),
+    colour(232, 160, 184),
+]
+let bar_tones = [colour(226, 114, 74), colour(240, 152, 98), colour(250, 198, 122)]
+let bar_deep = colour(170, 62, 36)
+let bar_light = colour(255, 246, 232)
+let step_names = ["What it is", "Ingredients", "Steps", "Comments", "Photos, files", "Goes with"]
+let file_kinds = ["pictures", "films", "sounds", "documents", "pdfs"]
+let file_words = ["a photo", "a film", "a sound", "a document", "the web page's PDF"]
+let brush_names = ["Ingredient", "Step", "Comment", "Leave out"]
+let top_tall = 64.0
+let side_wide = 208.0
+let strip_wide = 34.0
+let abc = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#"
+-- How long a recipe's name and its other short things can be, in letters.
+let name_most = 80
+let short_most = 40
+
+-- ---- the book ------------------------------------------------------------------------------
+
+function empty_form() returns Form
+    return Form(
+        at: 1,
+        editing: 0,
+        was: "",
+        name: writing("", name_most, false, 18),
+        serves: writing("", short_most, false, 16),
+        takes: writing("", short_most, false, 16),
+        kind: other_type,
+        ingredients: writing("", part_most, false, 16),
+        steps: writing("", part_most, false, 16),
+        comments: writing("", part_most, false, 16),
+        photos: [],
+        films: [],
+        sounds: [],
+        papers: [],
+        goes: [],
+        extra: writing("", short_most, false, 16),
+        focus: 1,
+        problem: "",
+        added: "",
+    )
+end
+
+-- The name a recipe in the wizard is kept under before it has one.
+let no_name = "(no name yet)"
+
+-- Which recipe a kept draft was a change to: the name after "Changing: " on its file's first
+-- line ("": a new one).
+function draft_changing(words: text) returns text
+    let rows = text_lines(words)
+    if count(rows) > 0 and starts_with(rows[1], "Changing: ") then
+        return trim(part(rows[1], 11, count(rows[1])))
+    end
+    return ""
+end
+
+-- Pinch as it is when its window is opened.
+function opened() returns Book
+    let kept_words = read_file("Pinch draft.txt") or else ""
+    return Book(
+        recipes: read_book(read_file("Pinch.txt") or else ""),
+        view: 1,
+        only: 0,
+        search: "",
+        scroll: 0.0,
+        sel: 0,
+        shown: 1,
+        ticked: [],
+        page_scroll: 0.0,
+        form: empty_form(),
+        choosing: 0,
+        files: [],
+        file_search: "",
+        file_scroll: 0.0,
+        sorted: Sorted(rows: [], marks: [], name: "", kind: 5, serves: "", takes: ""),
+        brush: 1,
+        sort_scroll: 0,
+        web_file: "",
+        asking: false,
+        gone: [],
+        gone_until: 0.0,
+        told: "",
+        told_until: 0.0,
+        draft: read_book(kept_words),
+        draft_was: draft_changing(kept_words),
+        draft_there: kept_words is not "",
+        unkept: false,
+        changed_at: 0.0,
+    )
+end
+
+-- The book written to its file.
+function saved(b: Book) returns Book
+    write_file("Pinch.txt", write_book(b.recipes))
+    return b
+end
+
+-- Today, as a recipe's day of being added.
+function today() returns text
+    var m = text(month())
+    var d = text(day())
+    if count(m) is 1 then
+        m = "0" & m
+    end
+    if count(d) is 1 then
+        d = "0" & d
+    end
+    return "{year()}-{m}-{d}"
+end
+
+-- The book's list as it's shown: the recipes found (by what's typed, of the food type
+-- chosen), under a letter each from A to Z where nothing is typed; or, for what goes well
+-- together, the recipes that go with something.
+function entries(b: Book) returns list of Entry
+    var out: list of Entry = []
+    var y = 0.0
+    var under = ""
+    var only = b.only
+    if only < 0 then
+        only = 0
+    end
+    for each k in found(b.recipes, b.search, only)
+        let r = b.recipes[k]
+        if b.only < 0 and count(r.goes_with) is 0 then
+            skip
+        end
+        if trim(b.search) is "" then
+            let letter = filed_under(r.name)
+            if letter is not under then
+                under = letter
+                add(change out, Entry(which: 0, said: letter, y: y, tall: 30.0))
+                y = y + 30.0
+            end
+        end
+        add(change out, Entry(which: k, said: r.name, y: y, tall: 66.0))
+        y = y + 66.0
+    end
+    return out
+end
+
+-- How tall the whole list is.
+function entries_tall(list: list of Entry) returns number
+    if count(list) is 0 then
+        return 0.0
+    end
+    let e = list[count(list)]
+    return e.y + e.tall
+end
+
+-- A recipe shown on its page.
+function showing(given: Book, k: whole) returns Book
+    var b = given
+    if k >= 1 and k <= count(b.recipes) then
+        b.sel = k
+        b.view = 2
+        b.shown = 1
+        b.ticked = []
+        b.page_scroll = 0.0
+        b.asking = false
+        stop_saying()
+    end
+    return b
+end
+
+-- Back to the book.
+function to_book(given: Book) returns Book
+    var b = given
+    b.view = 1
+    b.asking = false
+    stop_saying()
+    return b
+end
+
+-- ---- the wizard ----------------------------------------------------------------------------
+
+-- The wizard opened: for a new recipe (`k` 0), or to change the one at `k`.
+function form_for(given: Book, k: whole) returns Book
+    var b = given
+    var f = empty_form()
+    if k >= 1 and k <= count(b.recipes) then
+        let r = b.recipes[k]
+        f.editing = k
+        f.was = r.name
+        f.name = writing(r.name, name_most, false, 18)
+        f.serves = writing(r.serves, short_most, false, 16)
+        f.takes = writing(r.takes, short_most, false, 16)
+        f.kind = r.kind
+        f.ingredients = writing(r.ingredients, part_most, false, 16)
+        f.steps = writing(r.steps, part_most, false, 16)
+        f.comments = writing(r.comments, part_most, false, 16)
+        f.photos = r.photos
+        f.films = r.films
+        f.sounds = r.sounds
+        f.papers = r.papers
+        f.goes = r.goes_with
+        f.added = r.added
+    end
+    b.form = f
+    b.view = 3
+    stop_saying()
+    return b
+end
+
+-- The wizard opened on a recipe read from a web page, to look over.
+function form_from(given: Book, r: Recipe) returns Book
+    var b = form_for(given, 0)
+    b.form.name = writing(part(r.name, 1, min(count(r.name), name_most)), name_most, false, 18)
+    b.form.serves = writing(
+        part(r.serves, 1, min(count(r.serves), short_most)),
+        short_most,
+        false,
+        16,
+    )
+    b.form.takes = writing(part(r.takes, 1, min(count(r.takes), short_most)), short_most, false, 16)
+    b.form.kind = r.kind
+    b.form.ingredients = writing(
+        part(r.ingredients, 1, min(count(r.ingredients), part_most)),
+        part_most,
+        false,
+        16,
+    )
+    b.form.steps = writing(part(r.steps, 1, min(count(r.steps), part_most)), part_most, false, 16)
+    b.form.comments = writing(
+        part(r.comments, 1, min(count(r.comments), part_most)),
+        part_most,
+        false,
+        16,
+    )
+    b.form.papers = r.papers
+    return b
+end
+
+-- The recipe the wizard has.
+function form_recipe(f: Form) returns Recipe
+    var r = blank_recipe()
+    r.name = one_line(f.name.words)
+    r.kind = f.kind
+    r.serves = one_line(f.serves.words)
+    r.takes = one_line(f.takes.words)
+    r.ingredients = f.ingredients.words
+    r.steps = f.steps.words
+    r.comments = f.comments.words
+    r.photos = f.photos
+    r.films = f.films
+    r.sounds = f.sounds
+    r.papers = f.papers
+    r.goes_with = f.goes
+    r.added = f.added
+    if r.added is "" then
+        r.added = today()
+    end
+    return r
+end
+
+-- The wizard's recipe put in the book (or what's wrong with it said), and shown.
+function form_saved(given: Book) returns Book
+    var b = given
+    let r = form_recipe(b.form)
+    if r.name is "" then
+        b.form.problem = "A name is needed."
+        b.form.at = 1
+        b.form.focus = 1
+        return b
+    end
+    if named_place(b.recipes, r.name, b.form.editing) > 0 then
+        b.form.problem = "There's a recipe called that already."
+        b.form.at = 1
+        b.form.focus = 1
+        return b
+    end
+    if b.form.editing is 0 and count(b.recipes) >= recipes_most then
+        b.form.problem = "The book is full ({recipes_most} recipes)."
+        return b
+    end
+    var k = b.form.editing
+    if k >= 1 and k <= count(b.recipes) then
+        b.recipes[k] = r
+        if lower(trim(b.form.was)) is not lower(r.name) then
+            b.recipes = renamed(b.recipes, b.form.was, r.name)
+        end
+    else
+        add(change b.recipes, r)
+        k = count(b.recipes)
+    end
+    -- (What it goes with that's in the book goes with it too.)
+    for each g in r.goes_with
+        let other = named_place(b.recipes, g, k)
+        if other > 0 then
+            b.recipes = paired(b.recipes, k, other)
+        end
+    end
+    b = draft_dropped(saved(b))
+    b.told = "Saved"
+    b.search = ""
+    return showing(b, k)
+end
+
+-- One of the wizard's lists of files with a name added (once), or one taken off.
+function with_file(names: list of text, name: text) returns list of text
+    var out = names
+    for each n in names
+        if lower(n) is lower(name) then
+            return out
+        end
+    end
+    if count(out) < 12 then
+        add(change out, name)
+    end
+    return out
+end
+
+-- ---- a recipe kept while it's written ------------------------------------------------------
+
+-- Is a recipe being written (the wizard, or a file being chosen for it)?
+function writing_one(b: Book) returns truth
+    return b.view is 3 or b.view is 4 and b.choosing is not 5
+end
+
+-- Something was just done: if a recipe is being written, it's to be kept again soon.
+function touched(given: Book, now: number) returns Book
+    var b = given
+    if writing_one(b) then
+        b.unkept = true
+        b.changed_at = now
+    end
+    return b
+end
+
+-- Is the wizard's recipe worth keeping: has something been written in a new one, or is one
+-- of the book's no longer as the book has it?
+function worth_keeping(b: Book) returns truth
+    let r = form_recipe(b.form)
+    if b.form.editing >= 1 and b.form.editing <= count(b.recipes) then
+        return write_book([r]) is not write_book([b.recipes[b.form.editing]])
+    end
+    var blank = blank_recipe()
+    blank.added = r.added
+    return write_book([r]) is not write_book([blank])
+end
+
+-- The wizard's recipe kept as it is (nothing, where nothing has been written yet).
+function draft_kept(given: Book) returns Book
+    var b = given
+    if writing_one(b) then
+        if worth_keeping(b) then
+            var r = form_recipe(b.form)
+            if r.name is "" then
+                r.name = no_name
+            end
+            write_file("Pinch draft.txt", "Changing: " & b.form.was & "\n" & write_book([r]))
+            b.draft_there = true
+        else if b.draft_there then
+            write_file("Pinch draft.txt", "")
+            b.draft_there = false
+        end
+    end
+    b.unkept = false
+    return b
+end
+
+-- Nothing is being written any more (it was saved, or given up): nothing is kept.
+function draft_dropped(given: Book) returns Book
+    var b = given
+    if b.draft_there then
+        write_file("Pinch draft.txt", "")
+        b.draft_there = false
+    end
+    b.unkept = false
+    b.draft = []
+    b.draft_was = ""
+    return b
+end
+
+-- The recipe that was being written when the app was last closed, in the wizard again.
+function resumed(given: Book) returns Book
+    if count(given.draft) is 0 then
+        return given
+    end
+    let r = given.draft[1]
+    var b = form_for(given, named_place(given.recipes, given.draft_was, 0))
+    var name = r.name
+    if name is no_name then
+        name = ""
+    end
+    b.form.name = writing(part(name, 1, min(count(name), name_most)), name_most, false, 18)
+    b.form.serves = writing(
+        part(r.serves, 1, min(count(r.serves), short_most)),
+        short_most,
+        false,
+        16,
+    )
+    b.form.takes = writing(part(r.takes, 1, min(count(r.takes), short_most)), short_most, false, 16)
+    b.form.kind = r.kind
+    b.form.ingredients = writing(
+        part(r.ingredients, 1, min(count(r.ingredients), part_most)),
+        part_most,
+        false,
+        16,
+    )
+    b.form.steps = writing(part(r.steps, 1, min(count(r.steps), part_most)), part_most, false, 16)
+    b.form.comments = writing(
+        part(r.comments, 1, min(count(r.comments), part_most)),
+        part_most,
+        false,
+        16,
+    )
+    b.form.photos = r.photos
+    b.form.films = r.films
+    b.form.sounds = r.sounds
+    b.form.papers = r.papers
+    b.form.goes = r.goes_with
+    b.form.added = r.added
+    b.draft = []
+    b.draft_was = ""
+    return b
+end
+
+-- ---- choosing a file, and a web page -------------------------------------------------------
+
+-- The chooser opened for a kind of file (1 a photo, 2 a film, 3 a sound, 4 a document, 5 a
+-- PDF to import).
+function choosing_of(given: Book, which: whole) returns Book
+    var b = given
+    b.choosing = which
+    b.files = files_of(file_kinds[which])
+    b.file_search = ""
+    b.file_scroll = 0.0
+    b.view = 4
+    stop_saying()
+    return b
+end
+
+-- The files shown in the chooser: those with what's typed in their names.
+function files_shown(b: Book) returns list of text
+    let wanted = lower(trim(b.file_search))
+    if wanted is "" then
+        return b.files
+    end
+    var out: list of text = []
+    for each f in b.files
+        if contains(lower(f), wanted) then
+            add(change out, f)
+        end
+    end
+    return out
+end
+
+-- A file chosen: put with the recipe in the wizard, or, a PDF to import, read and its
+-- lines sorted.
+function chosen(given: Book, name: text) returns Book
+    var b = given
+    if b.choosing is 5 then
+        if have words = pdf_words(name) then
+            let rows = page_rows(words)
+            if count(rows) is 0 then
+                b.told = "That PDF has no words in it (it may be pictures of pages)."
+                return b
+            end
+            var title = page_title(words)
+            if title is "" then
+                title = name
+                if ends_with(lower(title), ".pdf") then
+                    title = part(title, 1, count(title) - 4)
+                end
+            end
+            b.sorted = sorted_page(rows, title)
+            b.web_file = name
+            b.brush = 1
+            b.sort_scroll = 0
+            -- (Shown from a little above the first line taken for something.)
+            for k from 1 to count(b.sorted.marks)
+                if b.sorted.marks[k] is not 0 then
+                    b.sort_scroll = max(k - 4, 0)
+                    leave
+                end
+            end
+            b.view = 5
+            b.told = ""
+        else
+            b.told = "That file couldn't be read as a PDF."
+        end
+        return b
+    end
+    when b.choosing
+        is 1
+            b.form.photos = with_file(b.form.photos, name)
+        is 2
+            b.form.films = with_file(b.form.films, name)
+        is 3
+            b.form.sounds = with_file(b.form.sounds, name)
+        else
+            b.form.papers = with_file(b.form.papers, name)
+    end
+    b.view = 3
+    return b
+end
+
+-- The web page's lines are as they should be: the recipe they make goes to the wizard,
+-- with the PDF as its document.
+function sorting_done(given: Book) returns Book
+    var r = recipe_from(given.sorted)
+    r.papers = [given.web_file]
+    return form_from(given, r)
+end
+
+-- ---- deleting, and bringing back -----------------------------------------------------------
+
+function deleted(given: Book, now: number) returns Book
+    var b = given
+    if b.sel >= 1 and b.sel <= count(b.recipes) then
+        b.gone = [b.recipes[b.sel]]
+        b.gone_until = now + 8.0
+        remove(change b.recipes, b.sel)
+        b = saved(b)
+    end
+    b.sel = 0
+    return to_book(b)
+end
+
+function undone(given: Book) returns Book
+    var b = given
+    if count(b.gone) > 0 then
+        add(change b.recipes, b.gone[1])
+        b.gone = []
+        b = saved(b)
+        return showing(b, count(b.recipes))
+    end
+    return b
+end
+
+-- What time takes away: the chance to bring a recipe back, and what was said along the
+-- bottom; and what it brings: a recipe being written, kept a moment after it was changed.
+function looked_again(given: Book, now: number) returns Book
+    var b = given
+    if count(b.gone) > 0 and now > b.gone_until then
+        b.gone = []
+    end
+    if b.told is "" then
+        b.told_until = 0.0
+    else if b.told_until is 0.0 then
+        b.told_until = now + 3.0
+    else if now > b.told_until then
+        b.told = ""
+        b.told_until = 0.0
+    end
+    if b.unkept and now - b.changed_at >= 1.5 then
+        b = draft_kept(b)
+    end
+    return b
+end
+
+-- The window is closing: a recipe being written is kept as it is.
+function closing_kept(given: Book) returns Book
+    if given.unkept then
+        return draft_kept(given)
+    end
+    return given
+end
+
+-- A recipe read aloud: its name, what's in it, and the steps by number.
+function aloud(r: Recipe) returns text
+    var out = [r.name & "."]
+    let ingredients = filled_lines(r.ingredients)
+    if count(ingredients) > 0 then
+        add(change out, "You need:")
+        for each i in ingredients
+            add(change out, i & ".")
+        end
+    end
+    var n = 0
+    for each s in filled_lines(r.steps)
+        n = n + 1
+        add(change out, "Step {n}. " & s)
+    end
+    return join(out, "\n")
+end
+
+-- ---- where things are ----------------------------------------------------------------------
+
+function inside(p: Place, x: number, y: number) returns truth
+    return x >= p.x and x < p.x + p.wide and y >= p.y and y < p.y + p.tall
+end
+
+function search_place(wide: number) returns Place
+    return Place(x: 276.0, y: 14.0, wide: max(wide - 276.0 - 292.0, 120.0), tall: 36.0)
+end
+
+function new_place(wide: number) returns Place
+    return Place(x: wide - 276.0, y: 14.0, wide: 136.0, tall: 36.0)
+end
+
+function import_place(wide: number) returns Place
+    return Place(x: wide - 130.0, y: 14.0, wide: 114.0, tall: 36.0)
+end
+
+-- The side list's line `k`: 0 all recipes, 1 to 11 the food types, 12 what goes together.
+function side_place(k: whole) returns Place
+    return Place(x: 8.0, y: top_tall + 12.0 + k * 33.0, wide: side_wide - 16.0, tall: 30.0)
+end
+
+function list_place(wide: number, tall: number) returns Place
+    return Place(
+        x: side_wide + 8.0,
+        y: top_tall + 8.0,
+        wide: wide - side_wide - strip_wide - 16.0,
+        tall: tall - top_tall - 8.0,
+    )
+end
+
+-- The letter `k` (from 1) of the strip down the right.
+function letter_place(wide: number, tall: number, k: whole) returns Place
+    let each_tall = (tall - top_tall - 16.0) / 27.0
+    return Place(
+        x: wide - strip_wide,
+        y: top_tall + 8.0 + (k - 1) * each_tall,
+        wide: strip_wide - 6.0,
+        tall: each_tall,
+    )
+end
+
+-- Buttons along the top of a recipe's page: 1 back, 2 read aloud, 3 change, 4 delete.
+function page_button(wide: number, k: whole) returns Place
+    when k
+        is 1
+            return Place(x: 64.0, y: 14.0, wide: 150.0, tall: 36.0)
+        is 2
+            return Place(x: wide - 392.0, y: 14.0, wide: 130.0, tall: 36.0)
+        is 3
+            return Place(x: wide - 252.0, y: 14.0, wide: 110.0, tall: 36.0)
+        else
+            return Place(x: wide - 132.0, y: 14.0, wide: 116.0, tall: 36.0)
+    end
+end
+
+function yes_place(wide: number, tall: number) returns Place
+    return Place(x: wide / 2.0 - 150.0, y: tall / 2.0 + 16.0, wide: 140.0, tall: 40.0)
+end
+
+function no_place(wide: number, tall: number) returns Place
+    return Place(x: wide / 2.0 + 10.0, y: tall / 2.0 + 16.0, wide: 140.0, tall: 40.0)
+end
+
+function undo_place(wide: number, tall: number) returns Place
+    return Place(x: wide / 2.0 - 190.0, y: tall - 60.0, wide: 380.0, tall: 44.0)
+end
+
+-- A recipe that was being written, offered on the book: to go on with it, or to throw it away.
+function draft_place(wide: number, tall: number) returns Place
+    return Place(x: wide / 2.0 - 340.0, y: tall - 60.0, wide: 520.0, tall: 44.0)
+end
+
+function drop_place(wide: number, tall: number) returns Place
+    return Place(x: wide / 2.0 + 190.0, y: tall - 60.0, wide: 150.0, tall: 44.0)
+end
+
+-- The wizard: the name of page `k` along the top; the buttons along the bottom (1 cancel, 2
+-- back, 3 next, 4 save); and the room between for the page.
+function step_place(wide: number, k: whole) returns Place
+    let each_wide = (wide - 80.0 - 40.0) / 6.0
+    return Place(x: 40.0 + (k - 1) * (each_wide + 8.0), y: 76.0, wide: each_wide, tall: 34.0)
+end
+
+function form_button(wide: number, tall: number, k: whole) returns Place
+    when k
+        is 1
+            return Place(x: 40.0, y: tall - 58.0, wide: 110.0, tall: 40.0)
+        is 2
+            return Place(x: wide - 426.0, y: tall - 58.0, wide: 100.0, tall: 40.0)
+        is 3
+            return Place(x: wide - 318.0, y: tall - 58.0, wide: 100.0, tall: 40.0)
+        else
+            return Place(x: wide - 210.0, y: tall - 58.0, wide: 170.0, tall: 40.0)
+    end
+end
+
+function form_room(wide: number, tall: number) returns Place
+    return Place(x: 40.0, y: 128.0, wide: wide - 80.0, tall: tall - 128.0 - 76.0)
+end
+
+-- Page 1's boxes: 1 the name, 2 how many it serves, 3 how long it takes.
+function detail_place(wide: number, tall: number, k: whole) returns Place
+    let r = form_room(wide, tall)
+    when k
+        is 1
+            return Place(x: r.x + 150.0, y: r.y + 8.0, wide: r.wide - 150.0, tall: 44.0)
+        is 2
+            return Place(x: r.x + 150.0, y: r.y + 214.0, wide: 220.0, tall: 40.0)
+        else
+            return Place(x: r.x + 150.0, y: r.y + 266.0, wide: 320.0, tall: 40.0)
+    end
+end
+
+-- Page 1's food type `k`: three rows of four.
+function type_place(wide: number, tall: number, k: whole) returns Place
+    let r = form_room(wide, tall)
+    let each_wide = (r.wide - 150.0 - 24.0) / 4.0
+    return Place(
+        x: r.x + 150.0 + ((k - 1) mod 4) * (each_wide + 8.0),
+        y: r.y + 68.0 + ((k - 1) div 4) * 44.0,
+        wide: each_wide,
+        tall: 36.0,
+    )
+end
+
+-- The big box of pages 2, 3 and 4.
+function big_place(wide: number, tall: number) returns Place
+    let r = form_room(wide, tall)
+    return Place(x: r.x, y: r.y + 34.0, wide: r.wide, tall: r.tall - 40.0)
+end
+
+-- Page 5's line `k` of files (1 photos, 2 films, 3 sounds, 4 documents): its button to add
+-- one, and where its names start.
+function add_place(wide: number, tall: number, k: whole) returns Place
+    let r = form_room(wide, tall)
+    return Place(x: r.x, y: r.y + 8.0 + (k - 1) * 82.0, wide: 150.0, tall: 36.0)
+end
+
+-- Page 6's box to type something in, and its button.
+function extra_place(wide: number, tall: number) returns Place
+    let r = form_room(wide, tall)
+    return Place(x: r.x, y: r.y + 34.0, wide: r.wide - 130.0, tall: 40.0)
+end
+
+function extra_button(wide: number, tall: number) returns Place
+    let r = form_room(wide, tall)
+    return Place(x: r.x + r.wide - 120.0, y: r.y + 34.0, wide: 120.0, tall: 40.0)
+end
+
+-- The chooser: its search box, its button to go back, and the room for the files.
+function file_search_place(wide: number) returns Place
+    return Place(x: 390.0, y: 14.0, wide: max(wide - 390.0 - 150.0, 120.0), tall: 36.0)
+end
+
+function file_back_place(wide: number) returns Place
+    return Place(x: wide - 132.0, y: 14.0, wide: 116.0, tall: 36.0)
+end
+
+function files_room(wide: number, tall: number) returns Place
+    return Place(x: 24.0, y: top_tall + 12.0, wide: wide - 48.0, tall: tall - top_tall - 12.0)
+end
+
+-- How many pictures there are to a row of the chooser.
+function across(wide: number) returns whole
+    return max(floor((wide - 48.0) / 160.0), 1)
+end
+
+-- Where file `k` (from 1) is in the chooser's room, before it's scrolled: pictures in a grid,
+-- anything else a line each.
+function file_place(b: Book, wide: number, k: whole) returns Place
+    if b.choosing is 1 then
+        let n = across(wide)
+        return Place(
+            x: 24.0 + ((k - 1) mod n) * 160.0,
+            y: ((k - 1) div n) * 146.0,
+            wide: 152.0,
+            tall: 138.0,
+        )
+    end
+    return Place(x: 24.0, y: (k - 1) * 44.0, wide: wide - 48.0, tall: 40.0)
+end
+
+function files_tall(b: Book, wide: number, many: whole) returns number
+    if many is 0 then
+        return 0.0
+    end
+    let p = file_place(b, wide, many)
+    return p.y + p.tall
+end
+
+-- The sorting page: brush `k`, the buttons at the bottom (1 cancel, 2 next), and the lines.
+function brush_place(wide: number, k: whole) returns Place
+    return Place(x: 40.0 + (k - 1) * 138.0, y: 76.0, wide: 130.0, tall: 34.0)
+end
+
+function sort_room(wide: number, tall: number) returns Place
+    return Place(x: 40.0, y: 144.0, wide: wide - 80.0, tall: tall - 144.0 - 72.0)
+end
+
+function sort_rows(tall: number) returns whole
+    return max(floor((tall - 144.0 - 72.0) / 26.0), 1)
+end
+
+-- ---- a recipe's page, laid out -------------------------------------------------------------
+
+-- Words broken into lines no wider than `wide`, in letters `tall` high.
+function wrapped(words: text, wide: number, tall: whole, heavy: truth) returns list of text
+    letters(tall)
+    bold(heavy)
+    var out: list of text = []
+    for each para in split(words, "\n")
+        var now = ""
+        for each w in split(para, " ")
+            if w is "" then
+                skip
+            end
+            if now is "" then
+                now = w
+            else if written_wide(now & " " & w) > wide then
+                add(change out, now)
+                now = w
+            else
+                now = now & " " & w
+            end
+        end
+        add(change out, now)
+    end
+    bold(false)
+    return out
+end
+
+-- Words cut short to fit, with dots after them.
+function fitted(words: text, wide: number) returns text
+    if written_wide(words) <= wide then
+        return words
+    end
+    var out = words
+    while count(out) > 0 and written_wide(out & "…") > wide
+        out = part(out, 1, count(out) - 1)
+    end
+    return out & "…"
+end
+
+-- The files that go with a recipe, as they're named on its page: films, sounds, documents.
+function with_it(r: Recipe) returns list of text
+    var out: list of text = []
+    for each f in r.films
+        add(change out, f)
+    end
+    for each f in r.sounds
+        add(change out, f)
+    end
+    for each f in r.papers
+        add(change out, f)
+    end
+    return out
+end
+
+-- Chips (rounded boxes with words in them) laid side by side from `x`, a new line begun
+-- where one wouldn't fit before `x + wide`; `y` is where the next thing goes after them.
+function chips(change out: list of Bit, kind: whole, names: list of text, places: list of whole, x: number, top: number, wide: number) returns number
+    letters(15)
+    var cx = x
+    var y = top
+    for k from 1 to count(names)
+        let chip_wide = min(written_wide(names[k]) + 28.0, wide)
+        if cx > x and cx + chip_wide > x + wide then
+            cx = x
+            y = y + 38.0
+        end
+        add(
+            change out,
+            Bit(
+                kind: kind,
+                x: cx,
+                y: y,
+                wide: chip_wide,
+                tall: 30.0,
+                said: names[k],
+                which: places[k],
+            ),
+        )
+        cx = cx + chip_wide + 8.0
+    end
+    if count(names) > 0 then
+        y = y + 38.0
+    end
+    return y
+end
+
+-- A recipe's page: everything on it, where it is before the page is scrolled (down from the
+-- bar along the window's top).
+function page_bits(b: Book, wide: number) returns list of Bit
+    var out: list of Bit = []
+    if b.sel < 1 or b.sel > count(b.recipes) then
+        return out
+    end
+    let r = b.recipes[b.sel]
+    var left_wide = 300.0
+    if wide < 760.0 then
+        left_wide = 230.0
+    end
+    let lx = 24.0
+    let rx = lx + left_wide + 30.0
+    let right_wide = max(wide - rx - 28.0, 160.0)
+    -- Down the left: the picture, the other pictures, the ingredients.
+    var y = 16.0
+    add(
+        change out,
+        Bit(kind: 7, x: lx, y: y, wide: left_wide, tall: left_wide * 0.7, said: "", which: b.shown),
+    )
+    y = y + left_wide * 0.7 + 10.0
+    if count(r.photos) > 1 then
+        for k from 1 to min(count(r.photos), 5)
+            add(
+                change out,
+                Bit(
+                    kind: 8,
+                    x: lx + (k - 1) * 58.0,
+                    y: y,
+                    wide: 52.0,
+                    tall: 52.0,
+                    said: r.photos[k],
+                    which: k,
+                ),
+            )
+        end
+        y = y + 62.0
+    end
+    y = y + 8.0
+    add(
+        change out,
+        Bit(kind: 3, x: lx, y: y, wide: left_wide, tall: 30.0, said: "Ingredients", which: 0),
+    )
+    y = y + 36.0
+    var n = 0
+    for each i in filled_lines(r.ingredients)
+        n = n + 1
+        var first = true
+        for each row in wrapped(i, left_wide - 30.0, 16, false)
+            var which = 0
+            if first then
+                which = n
+            end
+            add(
+                change out,
+                Bit(kind: 4, x: lx, y: y, wide: left_wide, tall: 24.0, said: row, which: which),
+            )
+            first = false
+            y = y + 24.0
+        end
+        y = y + 6.0
+    end
+    let left_end = y
+    -- Down the right: the name, what's known of it, the steps, the comments, what goes with
+    -- it.
+    y = 12.0
+    for each row in wrapped(r.name, right_wide, 28, true)
+        add(
+            change out,
+            Bit(kind: 1, x: rx, y: y, wide: right_wide, tall: 36.0, said: row, which: 0),
+        )
+        y = y + 36.0
+    end
+    var known = food_types[r.kind]
+    if r.serves is not "" then
+        known = known & "  ·  serves " & r.serves
+    end
+    if r.takes is not "" then
+        known = known & "  ·  " & r.takes
+    end
+    add(
+        change out,
+        Bit(kind: 2, x: rx, y: y + 2.0, wide: right_wide, tall: 24.0, said: known, which: 0),
+    )
+    y = y + 40.0
+    add(
+        change out,
+        Bit(kind: 3, x: rx, y: y, wide: right_wide, tall: 30.0, said: "Steps", which: 0),
+    )
+    y = y + 38.0
+    n = 0
+    for each s in filled_lines(r.steps)
+        n = n + 1
+        var first = true
+        for each row in wrapped(s, right_wide - 40.0, 16, false)
+            var which = 0
+            if first then
+                which = n
+            end
+            add(
+                change out,
+                Bit(kind: 5, x: rx, y: y, wide: right_wide, tall: 24.0, said: row, which: which),
+            )
+            first = false
+            y = y + 24.0
+        end
+        y = y + 10.0
+    end
+    if n is 0 then
+        add(
+            change out,
+            Bit(
+                kind: 2,
+                x: rx,
+                y: y,
+                wide: right_wide,
+                tall: 24.0,
+                said: "No steps yet: Change adds them.",
+                which: 0,
+            ),
+        )
+        y = y + 34.0
+    end
+    if trim(r.comments) is not "" then
+        y = y + 8.0
+        add(
+            change out,
+            Bit(kind: 3, x: rx, y: y, wide: right_wide, tall: 30.0, said: "Comments", which: 0),
+        )
+        y = y + 36.0
+        for each row in wrapped(r.comments, right_wide, 15, false)
+            add(
+                change out,
+                Bit(kind: 6, x: rx, y: y, wide: right_wide, tall: 22.0, said: row, which: 0),
+            )
+            y = y + 22.0
+        end
+        y = y + 6.0
+    end
+    let files = with_it(r)
+    if count(files) > 0 then
+        y = y + 8.0
+        add(
+            change out,
+            Bit(
+                kind: 3,
+                x: rx,
+                y: y,
+                wide: right_wide,
+                tall: 30.0,
+                said: "Films, sounds and documents",
+                which: 0,
+            ),
+        )
+        y = y + 38.0
+        var places: list of whole = []
+        for k from 1 to count(files)
+            add(change places, k)
+        end
+        y = chips(change out, 9, files, places, rx, y, right_wide)
+    end
+    y = y + 8.0
+    add(
+        change out,
+        Bit(kind: 3, x: rx, y: y, wide: right_wide, tall: 30.0, said: "Goes well with", which: 0),
+    )
+    y = y + 38.0
+    var places: list of whole = []
+    for k from 1 to count(r.goes_with)
+        add(change places, k)
+    end
+    y = chips(change out, 10, r.goes_with, places, rx, y, right_wide)
+    let ideas = ideas_for(r)
+    if count(ideas.sides) > 0 then
+        for each row in wrapped(
+            "Often served with: " & join(ideas.sides, ", ") & ".",
+            right_wide,
+            15,
+            false,
+        )
+            add(
+                change out,
+                Bit(kind: 2, x: rx, y: y, wide: right_wide, tall: 22.0, said: row, which: 0),
+            )
+            y = y + 22.0
+        end
+    end
+    if count(ideas.drinks) > 0 then
+        for each row in wrapped(
+            "To drink: " & join(ideas.drinks, ", ") & ".",
+            right_wide,
+            15,
+            false,
+        )
+            add(
+                change out,
+                Bit(kind: 2, x: rx, y: y, wide: right_wide, tall: 22.0, said: row, which: 0),
+            )
+            y = y + 22.0
+        end
+    end
+    let from_book = book_ideas(b.recipes, b.sel, 6)
+    if count(from_book) > 0 then
+        y = y + 8.0
+        add(
+            change out,
+            Bit(
+                kind: 2,
+                x: rx,
+                y: y,
+                wide: right_wide,
+                tall: 22.0,
+                said: "From your book (a press says they go together):",
+                which: 0,
+            ),
+        )
+        y = y + 28.0
+        var names: list of text = []
+        for each k in from_book
+            add(change names, "+ " & b.recipes[k].name)
+        end
+        y = chips(change out, 11, names, from_book, rx, y, right_wide)
+    end
+    -- (The last one: how far down the page goes.)
+    add(
+        change out,
+        Bit(kind: 0, x: 0.0, y: max(y, left_end) + 24.0, wide: 0.0, tall: 0.0, said: "", which: 0),
+    )
+    return out
+end
+
+-- How far a recipe's page can be scrolled.
+function page_most(bits: list of Bit, tall: number) returns number
+    if count(bits) is 0 then
+        return 0.0
+    end
+    return max(bits[count(bits)].y - (tall - top_tall), 0.0)
+end
+
+-- ---- what a press does ---------------------------------------------------------------------
+
+function pressed_book(given: Book, x: number, y: number, wide: number, tall: number) returns Book
+    var b = given
+    if count(b.gone) > 0 and inside(undo_place(wide, tall), x, y) then
+        return undone(b)
+    end
+    if count(b.gone) is 0 and count(b.draft) > 0 then
+        if inside(draft_place(wide, tall), x, y) then
+            return resumed(b)
+        end
+        if inside(drop_place(wide, tall), x, y) then
+            return draft_dropped(b)
+        end
+    end
+    if inside(new_place(wide), x, y) then
+        return form_for(b, 0)
+    end
+    if inside(import_place(wide), x, y) then
+        return choosing_of(b, 5)
+    end
+    for k from 0 to 12
+        if inside(side_place(k), x, y) then
+            if k is 12 then
+                b.only = -1
+            else
+                b.only = k
+            end
+            b.scroll = 0.0
+            return b
+        end
+    end
+    let list = entries(b)
+    for k from 1 to 27
+        if inside(letter_place(wide, tall, k), x, y) then
+            let letter = part(abc, k, k)
+            for each e in list
+                if e.which is 0 and e.said is letter then
+                    b.scroll = min(e.y, max(entries_tall(list) - list_place(wide, tall).tall, 0.0))
+                end
+            end
+            return b
+        end
+    end
+    let p = list_place(wide, tall)
+    if inside(p, x, y) then
+        let down = y - p.y + b.scroll
+        for each e in list
+            if e.which > 0 and down >= e.y and down < e.y + e.tall then
+                return showing(b, e.which)
+            end
+        end
+    end
+    return b
+end
+
+function pressed_page(given: Book, x: number, y: number, wide: number, tall: number, now: number) returns Book
+    var b = given
+    if b.asking then
+        if inside(yes_place(wide, tall), x, y) then
+            return deleted(b, now)
+        end
+        if inside(no_place(wide, tall), x, y) then
+            b.asking = false
+        end
+        return b
+    end
+    if inside(page_button(wide, 1), x, y) then
+        return to_book(b)
+    end
+    if inside(page_button(wide, 2), x, y) then
+        if saying() then
+            stop_saying()
+        else
+            say(aloud(b.recipes[b.sel]))
+        end
+        return b
+    end
+    if inside(page_button(wide, 3), x, y) then
+        return form_for(b, b.sel)
+    end
+    if inside(page_button(wide, 4), x, y) then
+        b.asking = true
+        return b
+    end
+    if y < top_tall then
+        return b
+    end
+    let r = b.recipes[b.sel]
+    let down = y - top_tall + b.page_scroll
+    for each bit in page_bits(b, wide)
+        if x < bit.x or x >= bit.x + bit.wide or down < bit.y or down >= bit.y + bit.tall then
+            skip
+        end
+        when bit.kind
+            is 4
+                -- (Any line of an ingredient ticks it: its number is on its first.)
+                if bit.which > 0 then
+                    if have at = find(b.ticked, bit.which) then
+                        remove(change b.ticked, at)
+                    else
+                        add(change b.ticked, bit.which)
+                    end
+                end
+            is 7
+                if b.shown >= 1 and b.shown <= count(r.photos) then
+                    if not open_file(r.photos[b.shown]) then
+                        b.told = "{r.photos[b.shown]} isn't in Theos storage any more."
+                    end
+                end
+            is 8
+                b.shown = bit.which
+            is 9
+                if not open_file(bit.said) then
+                    b.told = "{bit.said} isn't in Theos storage any more."
+                end
+            is 10
+                let other = named_place(b.recipes, bit.said, b.sel)
+                if other > 0 then
+                    return showing(b, other)
+                end
+            is 11
+                b.recipes = paired(b.recipes, b.sel, bit.which)
+                b = saved(b)
+            else
+                skip
+        end
+        return b
+    end
+    return b
+end
+
+-- The box of the wizard's page that has the keys, and where it is (nothing: the page has
+-- none, or none has them).
+function form_box(f: Form, wide: number, tall: number) returns maybe Place
+    when f.at
+        is 1
+            if f.focus >= 1 and f.focus <= 3 then
+                return detail_place(wide, tall, f.focus)
+            end
+        is 2, 3, 4
+            return big_place(wide, tall)
+        is 6
+            return extra_place(wide, tall)
+        else
+            return nothing
+    end
+    return nothing
+end
+
+-- Page 5's names: each one's place, which line it's on (1 to 4) and which name it is.
+function file_bits(f: Form, wide: number, tall: number) returns list of Bit
+    var out: list of Bit = []
+    let lists = [f.photos, f.films, f.sounds, f.papers]
+    for k from 1 to 4
+        let a = add_place(wide, tall, k)
+        var places: list of whole = []
+        var names: list of text = []
+        for i from 1 to count(lists[k])
+            add(change places, i)
+            add(change names, lists[k][i] & "  ×")
+        end
+        var bits: list of Bit = []
+        let after = chips(
+            change bits,
+            k,
+            names,
+            places,
+            a.x + 166.0,
+            a.y + 3.0,
+            wide - 80.0 - 166.0,
+        )
+        for each bit in bits
+            add(change out, bit)
+        end
+    end
+    return out
+end
+
+-- Page 6, under its box to type in: what it goes with (kind 1: a press takes one off), the
+-- recipes of the book that might go with it (kind 2: a press adds one), what's often served
+-- with a dish like it (kind 3: a press adds one), and the words over each (kind 0).
+function goes_bits(b: Book, wide: number, tall: number) returns list of Bit
+    var out: list of Bit = []
+    let r = form_room(wide, tall)
+    let now = form_recipe(b.form)
+    var y = r.y + 92.0
+    var places: list of whole = []
+    var names: list of text = []
+    for i from 1 to count(b.form.goes)
+        add(change places, i)
+        add(change names, b.form.goes[i] & "  ×")
+    end
+    if count(names) > 0 then
+        add(
+            change out,
+            Bit(
+                kind: 0,
+                x: r.x,
+                y: y,
+                wide: r.wide,
+                tall: 22.0,
+                said: "It goes with (a press takes one off):",
+                which: 0,
+            ),
+        )
+        y = chips(change out, 1, names, places, r.x, y + 28.0, r.wide) + 8.0
+    end
+    -- (The book's own, by the recipe as the wizard has it now.)
+    var from_book: list of whole = []
+    var more: list of text = []
+    for each k in in_abc(b.recipes)
+        if k is not b.form.editing and not goes_with_named(now, b.recipes[k].name) and contains(beside_types(now.kind), b.recipes[k].kind) and count(from_book) < 8 then
+            add(change from_book, k)
+            add(change more, "+ " & b.recipes[k].name)
+        end
+    end
+    if count(more) > 0 then
+        add(
+            change out,
+            Bit(
+                kind: 0,
+                x: r.x,
+                y: y,
+                wide: r.wide,
+                tall: 22.0,
+                said: "From your book (a press adds one):",
+                which: 0,
+            ),
+        )
+        y = chips(change out, 2, more, from_book, r.x, y + 28.0, r.wide) + 8.0
+    end
+    let ideas = ideas_for(now)
+    var often: list of text = []
+    var often_places: list of whole = []
+    for each idea in ideas.sides
+        if not goes_with_named(now, idea) then
+            add(change often, "+ " & idea)
+            add(change often_places, count(often))
+        end
+    end
+    for each idea in ideas.drinks
+        if not goes_with_named(now, idea) then
+            add(change often, "+ " & idea)
+            add(change often_places, count(often))
+        end
+    end
+    if count(often) > 0 then
+        add(
+            change out,
+            Bit(
+                kind: 0,
+                x: r.x,
+                y: y,
+                wide: r.wide,
+                tall: 22.0,
+                said: "Often served with a dish like this (a press adds one):",
+                which: 0,
+            ),
+        )
+        y = chips(change out, 3, often, often_places, r.x, y + 28.0, r.wide)
+    end
+    return out
+end
+
+function pressed_form(given: Book, x: number, y: number, wide: number, tall: number) returns Book
+    var b = given
+    if inside(form_button(wide, tall, 1), x, y) then
+        b = draft_dropped(b)
+        if b.form.editing > 0 then
+            return showing(b, b.form.editing)
+        end
+        return to_book(b)
+    end
+    if inside(form_button(wide, tall, 4), x, y) then
+        return form_saved(b)
+    end
+    if b.form.at > 1 and inside(form_button(wide, tall, 2), x, y) then
+        b.form.at = b.form.at - 1
+        b.form.focus = 1
+        return b
+    end
+    if b.form.at < 6 and inside(form_button(wide, tall, 3), x, y) then
+        b.form.at = b.form.at + 1
+        b.form.focus = 1
+        return b
+    end
+    for k from 1 to 6
+        if inside(step_place(wide, k), x, y) then
+            b.form.at = k
+            b.form.focus = 1
+            return b
+        end
+    end
+    when b.form.at
+        is 1
+            for k from 1 to count(food_types)
+                if inside(type_place(wide, tall, k), x, y) then
+                    b.form.kind = k
+                    return b
+                end
+            end
+            for k from 1 to 3
+                let p = detail_place(wide, tall, k)
+                if inside(p, x, y) then
+                    b.form.focus = k
+                    if k is 1 then
+                        b.form.name = pressed_in(b.form.name, x - p.x, y - p.y, p.wide, p.tall)
+                    else if k is 2 then
+                        b.form.serves = pressed_in(b.form.serves, x - p.x, y - p.y, p.wide, p.tall)
+                    else
+                        b.form.takes = pressed_in(b.form.takes, x - p.x, y - p.y, p.wide, p.tall)
+                    end
+                end
+            end
+        is 2
+            let p = big_place(wide, tall)
+            if inside(p, x, y) then
+                b.form.ingredients = pressed_in(
+                    b.form.ingredients,
+                    x - p.x,
+                    y - p.y,
+                    p.wide,
+                    p.tall,
+                )
+            end
+        is 3
+            let p = big_place(wide, tall)
+            if inside(p, x, y) then
+                b.form.steps = pressed_in(b.form.steps, x - p.x, y - p.y, p.wide, p.tall)
+            end
+        is 4
+            let p = big_place(wide, tall)
+            if inside(p, x, y) then
+                b.form.comments = pressed_in(b.form.comments, x - p.x, y - p.y, p.wide, p.tall)
+            end
+        is 5
+            for k from 1 to 4
+                if inside(add_place(wide, tall, k), x, y) then
+                    return choosing_of(b, k)
+                end
+            end
+            for each bit in file_bits(b.form, wide, tall)
+                if inside(Place(x: bit.x, y: bit.y, wide: bit.wide, tall: bit.tall), x, y) then
+                    when bit.kind
+                        is 1
+                            remove(change b.form.photos, bit.which)
+                        is 2
+                            remove(change b.form.films, bit.which)
+                        is 3
+                            remove(change b.form.sounds, bit.which)
+                        else
+                            remove(change b.form.papers, bit.which)
+                    end
+                    return b
+                end
+            end
+        else
+            let p = extra_place(wide, tall)
+            if inside(p, x, y) then
+                b.form.extra = pressed_in(b.form.extra, x - p.x, y - p.y, p.wide, p.tall)
+            end
+            if inside(extra_button(wide, tall), x, y) then
+                return extra_added(b)
+            end
+            for each bit in goes_bits(b, wide, tall)
+                if bit.kind > 0 and inside(Place(x: bit.x, y: bit.y, wide: bit.wide, tall: bit.tall), x, y) then
+                    if bit.kind is 1 then
+                        remove(change b.form.goes, bit.which)
+                    else if bit.kind is 2 then
+                        b.form.goes = with_file(b.form.goes, b.recipes[bit.which].name)
+                    else
+                        -- (Without the "+ " it's shown with.)
+                        b.form.goes = with_file(b.form.goes, part(bit.said, 3, count(bit.said)))
+                    end
+                    return b
+                end
+            end
+    end
+    return b
+end
+
+-- What's typed on page 6 added to what the recipe goes with.
+function extra_added(given: Book) returns Book
+    var b = given
+    let typed = one_line(b.form.extra.words)
+    if typed is not "" then
+        b.form.goes = with_file(b.form.goes, typed)
+        b.form.extra = writing("", short_most, false, 16)
+    end
+    return b
+end
+
+function pressed_files(given: Book, x: number, y: number, wide: number, tall: number) returns Book
+    var b = given
+    if inside(file_back_place(wide), x, y) then
+        if b.choosing is 5 then
+            return to_book(b)
+        end
+        b.view = 3
+        return b
+    end
+    let room = files_room(wide, tall)
+    if not inside(room, x, y) then
+        return b
+    end
+    let shown = files_shown(b)
+    let down = y - room.y + b.file_scroll
+    for k from 1 to count(shown)
+        let p = file_place(b, wide, k)
+        if x >= p.x and x < p.x + p.wide and down >= p.y and down < p.y + p.tall then
+            return chosen(b, shown[k])
+        end
+    end
+    return b
+end
+
+-- The line of the sorting page at a height (0: none).
+function sort_line(b: Book, y: number, wide: number, tall: number) returns whole
+    let room = sort_room(wide, tall)
+    if y < room.y or y >= room.y + sort_rows(tall) * 26.0 then
+        return 0
+    end
+    let k = b.sort_scroll + floor((y - room.y) / 26.0) + 1
+    if k > count(b.sorted.rows) then
+        return 0
+    end
+    return k
+end
+
+function pressed_sort(given: Book, x: number, y: number, wide: number, tall: number, drag: truth) returns Book
+    var b = given
+    if not drag then
+        if inside(form_button(wide, tall, 1), x, y) then
+            return to_book(b)
+        end
+        if inside(form_button(wide, tall, 4), x, y) then
+            return sorting_done(b)
+        end
+        for k from 1 to 4
+            if inside(brush_place(wide, k), x, y) then
+                b.brush = k
+                return b
+            end
+        end
+    end
+    let k = sort_line(b, y, wide, tall)
+    if k > 0 then
+        -- (The fourth brush leaves a line out.)
+        b.sorted.marks[k] = b.brush mod 4
+    end
+    return b
+end
+
+function pressed_at(given: Book, x: number, y: number, wide: number, tall: number, now: number) returns Book
+    var b = given
+    b.told = ""
+    when b.view
+        is 1
+            return pressed_book(b, x, y, wide, tall)
+        is 2
+            return pressed_page(b, x, y, wide, tall, now)
+        is 3
+            return touched(pressed_form(b, x, y, wide, tall), now)
+        is 4
+            return touched(pressed_files(b, x, y, wide, tall), now)
+        else
+            return touched(pressed_sort(b, x, y, wide, tall, false), now)
+    end
+end
+
+function dragged_at(given: Book, x: number, y: number, wide: number, tall: number) returns Book
+    if given.view is 5 then
+        return pressed_sort(given, x, y, wide, tall, true)
+    end
+    return given
+end
+
+-- ---- keys and the wheel --------------------------------------------------------------------
+
+-- A key in a line that's searched by: letters added, Backspace takes one off, Esc empties
+-- it, Ctrl+V pastes.
+function search_typed(words: text, pressed: text) returns text
+    when pressed
+        is "esc"
+            return ""
+        is "backspace"
+            if count(words) > 0 then
+                return part(words, 1, count(words) - 1)
+            end
+            return words
+        is "ctrl+v"
+            return part(words & trim(first(split(copied(), "\n")) or else ""), 1, 40)
+        else
+            if count(pressed) is 1 and count(words) < 40 then
+                return words & pressed
+            end
+            return words
+    end
+end
+
+function key_form(given: Book, pressed: text, wide: number, tall: number) returns Book
+    var b = given
+    if pressed is "esc" then
+        return b
+    end
+    b.form.problem = ""
+    when b.form.at
+        is 1
+            if pressed is "tab" or pressed is "enter" then
+                b.form.focus = b.form.focus mod 3 + 1
+                return b
+            end
+            if pressed is "up" or pressed is "down" then
+                return b
+            end
+            let p = detail_place(wide, tall, b.form.focus)
+            if b.form.focus is 1 then
+                b.form.name = typed_in(b.form.name, pressed, p.wide, p.tall)
+            else if b.form.focus is 2 then
+                b.form.serves = typed_in(b.form.serves, pressed, p.wide, p.tall)
+            else
+                b.form.takes = typed_in(b.form.takes, pressed, p.wide, p.tall)
+            end
+        is 2
+            let p = big_place(wide, tall)
+            b.form.ingredients = typed_in(b.form.ingredients, pressed, p.wide, p.tall)
+        is 3
+            let p = big_place(wide, tall)
+            b.form.steps = typed_in(b.form.steps, pressed, p.wide, p.tall)
+        is 4
+            let p = big_place(wide, tall)
+            b.form.comments = typed_in(b.form.comments, pressed, p.wide, p.tall)
+        is 6
+            if pressed is "enter" then
+                return extra_added(b)
+            end
+            if pressed is "up" or pressed is "down" or pressed is "tab" then
+                return b
+            end
+            let p = extra_place(wide, tall)
+            b.form.extra = typed_in(b.form.extra, pressed, p.wide, p.tall)
+        else
+            return b
+    end
+    return b
+end
+
+function key_pressed(given: Book, pressed: text, wide: number, tall: number, now: number) returns Book
+    var b = given
+    b.told = ""
+    when b.view
+        is 1
+            if pressed is "ctrl+z" then
+                return undone(b)
+            end
+            let before = b.search
+            b.search = search_typed(b.search, pressed)
+            if b.search is not before then
+                b.scroll = 0.0
+            end
+            if pressed is "enter" then
+                -- (Enter opens the first one found.)
+                for each e in entries(b)
+                    if e.which > 0 then
+                        return showing(b, e.which)
+                    end
+                end
+            end
+        is 2
+            if b.asking then
+                if pressed is "esc" then
+                    b.asking = false
+                end
+                return b
+            end
+            if pressed is "esc" or pressed is "backspace" then
+                return to_book(b)
+            end
+            if pressed is "up" or pressed is "down" then
+                var by = 60.0
+                if pressed is "up" then
+                    by = -60.0
+                end
+                b.page_scroll = max(
+                    min(b.page_scroll + by, page_most(page_bits(b, wide), tall)),
+                    0.0,
+                )
+            end
+        is 3
+            return touched(key_form(b, pressed, wide, tall), now)
+        is 4
+            let before = b.file_search
+            b.file_search = search_typed(b.file_search, pressed)
+            if b.file_search is not before then
+                b.file_scroll = 0.0
+            end
+        else
+            let rows = sort_rows(tall)
+            let most = max(count(b.sorted.rows) - rows, 0)
+            when pressed
+                is "up"
+                    b.sort_scroll = max(b.sort_scroll - 1, 0)
+                is "down"
+                    b.sort_scroll = min(b.sort_scroll + 1, most)
+                is "home"
+                    b.sort_scroll = 0
+                is "end"
+                    b.sort_scroll = most
+                is "1", "2", "3", "4"
+                    b.brush = whole(pressed) or else 1
+                else
+                    return b
+            end
+    end
+    return b
+end
+
+function wheel_turned(given: Book, x: number, y: number, steps: whole, wide: number, tall: number) returns Book
+    var b = given
+    when b.view
+        is 1
+            let most = max(entries_tall(entries(b)) - list_place(wide, tall).tall, 0.0)
+            b.scroll = max(min(b.scroll + steps * 66.0, most), 0.0)
+        is 2
+            b.page_scroll = max(
+                min(b.page_scroll + steps * 60.0, page_most(page_bits(b, wide), tall)),
+                0.0,
+            )
+        is 3
+            let p = big_place(wide, tall)
+            if b.form.at is 2 then
+                b.form.ingredients = scrolled_by(b.form.ingredients, steps * 3, p.wide, p.tall)
+            else if b.form.at is 3 then
+                b.form.steps = scrolled_by(b.form.steps, steps * 3, p.wide, p.tall)
+            else if b.form.at is 4 then
+                b.form.comments = scrolled_by(b.form.comments, steps * 3, p.wide, p.tall)
+            end
+        is 4
+            let most = max(
+                files_tall(b, wide, count(files_shown(b))) - files_room(wide, tall).tall,
+                0.0,
+            )
+            b.file_scroll = max(min(b.file_scroll + steps * 73.0, most), 0.0)
+        else
+            b.sort_scroll = max(
+                min(b.sort_scroll + steps * 3, max(count(b.sorted.rows) - sort_rows(tall), 0)),
+                0,
+            )
+    end
+    return b
+end
+
+-- ---- drawing -------------------------------------------------------------------------------
+
+-- A wavy line from (x, y) to the right for `wide`: each wave so high and so long, begun so
+-- far into one (in turns of a circle's angle), in the ink and with the pen there are.
+function wave(x: number, y: number, wide: number, high: number, long: number, shift: number)
+    var at = 0.0
+    var py = y + sin(shift) * high
+    while at < wide
+        let next = min(at + 7.0, wide)
+        let ny = y + sin(shift + next / long * 2.0 * pi) * high
+        line(x + at, py, x + next, ny)
+        at = next
+        py = ny
+    end
+end
+
+-- A mixing bowl with a whisk standing in it and a cup pouring in, `by` times its 130 dots
+-- across: what Pinch's own picture in the menu shows, so the app is known by it inside too.
+-- In its colours, or `plain`, all in white (on the bar along the top).
+function draw_bowl(x: number, y: number, by: number, plain: truth)
+    -- The whisk: its handle, and its wires going down into the bowl.
+    if plain then
+        ink(white)
+    else
+        ink(wave_tones[3])
+    end
+    pen(7.0 * by)
+    line(x + 14.0 * by, y + 2.0 * by, x + 38.0 * by, y + 44.0 * by)
+    pen(max(3.0 * by, 1.5))
+    ring(x + 46.0 * by, y + 60.0 * by, 17.0 * by)
+    line(x + 38.0 * by, y + 44.0 * by, x + 52.0 * by, y + 76.0 * by)
+    -- The cup, tipped, and what runs out of it.
+    if plain then
+        ink(bar_light)
+    else
+        ink(wave_tones[1])
+    end
+    triangle(
+        x + 78.0 * by,
+        y + 6.0 * by,
+        x + 118.0 * by,
+        y + 18.0 * by,
+        x + 108.0 * by,
+        y + 50.0 * by,
+    )
+    triangle(
+        x + 78.0 * by,
+        y + 6.0 * by,
+        x + 108.0 * by,
+        y + 50.0 * by,
+        x + 70.0 * by,
+        y + 36.0 * by,
+    )
+    if plain then
+        ink(bar_tones[3])
+    end
+    pen(max(2.0 * by, 1.0))
+    line(x + 78.0 * by, y + 6.0 * by, x + 108.0 * by, y + 50.0 * by)
+    pen(8.0 * by)
+    line(x + 76.0 * by, y + 34.0 * by, x + 70.0 * by, y + 52.0 * by)
+    line(x + 70.0 * by, y + 52.0 * by, x + 70.0 * by, y + 76.0 * by)
+    -- The bowl, over the ends of both.
+    if plain then
+        ink(white)
+    else
+        ink(accent)
+    end
+    round_box(x, y + 72.0 * by, 130.0 * by, 12.0 * by, 6.0 * by)
+    triangle(
+        x + 8.0 * by,
+        y + 82.0 * by,
+        x + 122.0 * by,
+        y + 82.0 * by,
+        x + 100.0 * by,
+        y + 128.0 * by,
+    )
+    triangle(
+        x + 8.0 * by,
+        y + 82.0 * by,
+        x + 100.0 * by,
+        y + 128.0 * by,
+        x + 30.0 * by,
+        y + 128.0 * by,
+    )
+    pen(max(2.0 * by, 1.0))
+    line(x + 10.0 * by, y + 83.0 * by, x + 99.0 * by, y + 127.0 * by)
+    round_box(x + 28.0 * by, y + 122.0 * by, 74.0 * by, 10.0 * by, 5.0 * by)
+    pen(1)
+end
+
+function centred(words: text, x: number, y: number)
+    write(words, x - written_wide(words) / 2.0, y)
+end
+
+function draw_button(p: Place, words: text, on: truth)
+    if on then
+        ink(accent)
+    else
+        ink(pale)
+    end
+    round_box(p.x, p.y, p.wide, p.tall, 9)
+    if on then
+        ink(white)
+    else
+        ink(ink_dark)
+    end
+    bold(true)
+    letters(15)
+    centred(words, p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 9.0)
+    bold(false)
+end
+
+-- A box with a line round it, to type in or to look at.
+function draw_frame(p: Place, live: truth)
+    if live then
+        ink(accent)
+    else
+        ink(line_grey)
+    end
+    round_box(p.x - 1.5, p.y - 1.5, p.wide + 3.0, p.tall + 3.0, 10)
+    ink(white)
+    round_box(p.x, p.y, p.wide, p.tall, 9)
+end
+
+-- A line searched by: what's typed, or what it's for in grey.
+function draw_search(p: Place, typed: text, hint: text)
+    draw_frame(p, typed is not "")
+    letters(16)
+    if typed is "" then
+        ink(faint)
+        write(hint, p.x + 14.0, p.y + 9.0)
+    else
+        ink(ink_dark)
+        write(fitted(typed, p.wide - 28.0) & "|", p.x + 14.0, p.y + 9.0)
+    end
+end
+
+-- A recipe's picture in a box, or, where it has none (or the file's gone), its first letter
+-- on its food type's colour.
+function draw_picture(r: Recipe, which: whole, x: number, y: number, wide: number, tall: number)
+    if which >= 1 and which <= count(r.photos) then
+        if picture_filling(r.photos[which], x, y, wide, tall) then
+            return
+        end
+    end
+    ink(type_colours[r.kind])
+    round_box(x, y, wide, tall, min(wide, tall) / 8.0)
+    ink(type_tints[r.kind])
+    pen(max(tall / 28.0, 2.0))
+    wave(x + wide * 0.06, y + tall * 0.74, wide * 0.88, tall * 0.045, wide * 0.36, 0.4)
+    wave(x + wide * 0.06, y + tall * 0.87, wide * 0.88, tall * 0.035, wide * 0.27, 2.2)
+    pen(1)
+    ink(white)
+    bold(true)
+    let big = floor(min(wide, tall) * 0.5)
+    letters(big)
+    centred(upper(part(trim(r.name) & "?", 1, 1)), x + wide / 2.0, y + tall / 2.0 - big * 0.62)
+    bold(false)
+end
+
+-- The bar along the top with the app's name: in the app's own colour, waves running along
+-- it, and its lower edge a wave too.
+function draw_top(wide: number, words: text)
+    ink(accent)
+    box(0, 0, wide, top_tall - 6.0)
+    pen(10)
+    wave(0.0, top_tall - 8.0, wide, 3.0, 64.0, 0.0)
+    pen(3)
+    ink(bar_tones[1])
+    wave(0.0, 36.0, wide, 6.0, 170.0, 0.6)
+    pen(2)
+    ink(bar_tones[2])
+    wave(0.0, 46.0, wide, 5.0, 120.0, 2.1)
+    ink(bar_tones[3])
+    wave(0.0, 54.0, wide, 3.0, 84.0, 4.0)
+    pen(1)
+    draw_bowl(16.0, 9.0, 0.3, true)
+    ink(white)
+    bold(true)
+    letters(22)
+    write(words, 66, 17)
+    bold(false)
+end
+
+-- A button on that bar: a light one for the thing most done, a deep one for the rest.
+function draw_bar_button(p: Place, words: text, strong: truth)
+    if strong then
+        ink(bar_light)
+    else
+        ink(bar_deep)
+    end
+    round_box(p.x, p.y, p.wide, p.tall, 9)
+    if strong then
+        ink(accent)
+    else
+        ink(white)
+    end
+    bold(true)
+    letters(15)
+    centred(words, p.x + p.wide / 2.0, p.y + p.tall / 2.0 - 9.0)
+    bold(false)
+end
+
+-- What was just done said along the bottom (and, a recipe just deleted, how to bring it
+-- back).
+function draw_told(b: Book, wide: number, tall: number)
+    if count(b.gone) > 0 then
+        let p = undo_place(wide, tall)
+        ink(ink_dark)
+        round_box(p.x, p.y, p.wide, p.tall, 12)
+        ink(white)
+        letters(15)
+        centred(
+            fitted("Deleted \"{b.gone[1].name}\".  Press here to bring it back.", p.wide - 24.0),
+            p.x + p.wide / 2.0,
+            p.y + 12.0,
+        )
+    else if b.told is not "" then
+        letters(15)
+        let told_wide = min(written_wide(b.told) + 40.0, wide - 40.0)
+        ink(ink_dark)
+        round_box(wide / 2.0 - told_wide / 2.0, tall - 56.0, told_wide, 40, 12)
+        ink(white)
+        centred(fitted(b.told, told_wide - 24.0), wide / 2.0, tall - 46.0)
+    end
+end
+
+function draw_book(b: Book, wide: number, tall: number)
+    background(white)
+    -- The list.
+    let p = list_place(wide, tall)
+    let list = entries(b)
+    for each e in list
+        let y = p.y + e.y - b.scroll
+        if y + e.tall < top_tall or y > tall then
+            skip
+        end
+        if e.which is 0 then
+            ink(accent)
+            circle(p.x + 19.0, y + 16.0, 12)
+            ink(white)
+            bold(true)
+            letters(15)
+            centred(e.said, p.x + 19.0, y + 6.0)
+            bold(false)
+            ink(wave_tones[(find(abc, e.said) or else 1) mod 4 + 1])
+            pen(2)
+            wave(p.x + 40.0, y + 16.0, p.wide - 50.0, 2.5, 30.0, 0.0)
+            pen(1)
+        else
+            let r = b.recipes[e.which]
+            draw_picture(r, 1, p.x + 8.0, y + 5.0, 74, 56)
+            ink(ink_dark)
+            bold(true)
+            letters(17)
+            write(fitted(r.name, p.wide - 110.0), p.x + 96.0, y + 9.0)
+            bold(false)
+            -- (Its food type on that type's colour, and how long it takes after it.)
+            letters(12)
+            bold(true)
+            let chip_wide = written_wide(food_types[r.kind]) + 18.0
+            ink(type_colours[r.kind])
+            round_box(p.x + 96.0, y + 34.0, chip_wide, 21, 10)
+            ink(white)
+            write(food_types[r.kind], p.x + 105.0, y + 37.0)
+            bold(false)
+            letters(14)
+            ink(dim)
+            var known = r.takes
+            if b.only < 0 then
+                known = "goes with " & join(r.goes_with, ", ")
+            end
+            write(fitted(known, p.wide - 124.0 - chip_wide), p.x + 106.0 + chip_wide, y + 35.0)
+        end
+    end
+    if count(list) is 0 then
+        ink(dim)
+        letters(17)
+        if count(b.recipes) is 0 then
+            bold(true)
+            ink(ink_dark)
+            letters(20)
+            write("Your cook book is empty", p.x + 24.0, p.y + 40.0)
+            bold(false)
+            ink(dim)
+            letters(16)
+            write("New recipe: type one in, with its photos.", p.x + 24.0, p.y + 78.0)
+            write("Import: take one from a web page saved as a PDF.", p.x + 24.0, p.y + 104.0)
+            if p.tall > 420.0 and p.wide > 420.0 then
+                draw_bowl(p.x + p.wide / 2.0 - 110.0, p.y + 170.0, 1.7, false)
+                pen(3)
+                for k from 1 to 3
+                    ink(wave_tones[k])
+                    wave(
+                        p.x + p.wide / 2.0 - 190.0,
+                        p.y + 420.0 + k * 14.0,
+                        380.0,
+                        5.0,
+                        76.0,
+                        k * 1.1,
+                    )
+                end
+                pen(1)
+            end
+        else if trim(b.search) is not "" then
+            write("Nothing found for \"{b.search}\"", p.x + 24.0, p.y + 40.0)
+        else if b.only < 0 then
+            write("Nothing is said to go with anything yet.", p.x + 24.0, p.y + 40.0)
+            letters(15)
+            write(
+                "A recipe's page says what often goes with it; New recipe asks too.",
+                p.x + 24.0,
+                p.y + 68.0,
+            )
+        else
+            write("No recipes of this type yet", p.x + 24.0, p.y + 40.0)
+        end
+    end
+    -- The bar along the top, over the list's top edge.
+    draw_top(wide, "A pinch of me")
+    draw_search(search_place(wide), b.search, "Type to find a recipe")
+    draw_bar_button(new_place(wide), "+  New recipe", true)
+    draw_bar_button(import_place(wide), "Import", false)
+    -- The food types down the side.
+    ink(cream)
+    box(0, top_tall, side_wide, tall - top_tall)
+    ink(line_grey)
+    box(side_wide - 1.0, top_tall, 1, tall - top_tall)
+    let counts = type_counts(b.recipes)
+    for k from 0 to 12
+        let s = side_place(k)
+        var on = b.only is k
+        var words = "All recipes"
+        var many = count(b.recipes)
+        if k is 12 then
+            on = b.only < 0
+            words = "Goes well together"
+            many = 0
+            for each r in b.recipes
+                if count(r.goes_with) > 0 then
+                    many = many + 1
+                end
+            end
+        else if k > 0 then
+            words = food_types[k]
+            many = counts[k]
+        end
+        if on then
+            if k >= 1 and k <= 11 then
+                ink(type_tints[k])
+            else
+                ink(accent_pale)
+            end
+            round_box(s.x, s.y, s.wide, s.tall, 8)
+        end
+        if k >= 1 and k <= 11 then
+            ink(type_colours[k])
+            circle(s.x + 15.0, s.y + 15.0, 5.5)
+        else if k is 0 then
+            ink(accent)
+            circle(s.x + 15.0, s.y + 15.0, 5.5)
+        else
+            ink(wave_tones[1])
+            circle(s.x + 12.0, s.y + 15.0, 5)
+            ink(accent)
+            circle(s.x + 19.0, s.y + 15.0, 5)
+        end
+        letters(15)
+        bold(on)
+        if on then
+            ink(ink_dark)
+        else if many is 0 then
+            ink(faint)
+        else
+            ink(ink_dark)
+        end
+        write(words, s.x + 30.0, s.y + 6.0)
+        bold(false)
+        if many > 0 then
+            ink(dim)
+            letters(13)
+            write(text(many), s.x + s.wide - 12.0 - written_wide(text(many)), s.y + 8.0)
+        end
+    end
+    if tall > 600.0 then
+        pen(3)
+        for k from 1 to 4
+            ink(wave_tones[k])
+            wave(10.0, tall - 62.0 + k * 11.0, side_wide - 22.0, 4.0, 62.0, k * 1.3)
+        end
+        pen(1)
+    end
+    -- The letters down the right: the ones with recipes under them stand out.
+    var there = ""
+    for each r in b.recipes
+        there = there & filed_under(r.name)
+    end
+    for k from 1 to 27
+        let l = letter_place(wide, tall, k)
+        let letter = part(abc, k, k)
+        letters(12)
+        if contains(there, letter) then
+            ink(accent)
+            bold(true)
+        else
+            ink(faint)
+        end
+        centred(letter, l.x + l.wide / 2.0, l.y + l.tall / 2.0 - 8.0)
+        bold(false)
+    end
+    if count(b.gone) is 0 and count(b.draft) > 0 then
+        let offer = draft_place(wide, tall)
+        ink(ink_dark)
+        round_box(offer.x, offer.y, offer.wide, offer.tall, 12)
+        ink(white)
+        letters(15)
+        var name = b.draft[1].name
+        if name is no_name then
+            name = "a recipe"
+        else
+            name = "\"" & fitted(name, 250.0) & "\""
+        end
+        centred(
+            fitted("You were writing {name}: press here to go on.", offer.wide - 24.0),
+            offer.x + offer.wide / 2.0,
+            offer.y + 12.0,
+        )
+        draw_button(drop_place(wide, tall), "Throw it away", false)
+    else
+        draw_told(b, wide, tall)
+    end
+end
+
+function draw_chip(bit: Bit, y: number, back: Colour, front: Colour)
+    ink(back)
+    round_box(bit.x, y, bit.wide, bit.tall, 15)
+    ink(front)
+    letters(15)
+    write(fitted(bit.said, bit.wide - 24.0), bit.x + 14.0, y + 6.0)
+end
+
+function draw_page(b: Book, wide: number, tall: number)
+    background(white)
+    if b.sel < 1 or b.sel > count(b.recipes) then
+        return
+    end
+    let r = b.recipes[b.sel]
+    for each bit in page_bits(b, wide)
+        let y = top_tall + bit.y - b.page_scroll
+        if y + bit.tall < top_tall or y > tall then
+            skip
+        end
+        when bit.kind
+            is 1
+                ink(ink_dark)
+                bold(true)
+                letters(28)
+                write(bit.said, bit.x, y)
+                bold(false)
+            is 2
+                ink(dim)
+                letters(15)
+                write(bit.said, bit.x, y)
+            is 3
+                ink(accent)
+                bold(true)
+                letters(18)
+                write(bit.said, bit.x, y)
+                bold(false)
+                ink(type_colours[r.kind])
+                pen(2)
+                wave(bit.x, y + 28.0, bit.wide, 2.5, 34.0, 0.0)
+                pen(1)
+            is 4
+                let ticked = bit.which > 0 and contains(b.ticked, bit.which)
+                if bit.which > 0 then
+                    if ticked then
+                        ink(leaf)
+                        circle(bit.x + 9.0, y + 11.0, 8)
+                        ink(white)
+                        pen(2)
+                        line(bit.x + 5.0, y + 11.0, bit.x + 8.0, y + 14.5)
+                        line(bit.x + 8.0, y + 14.5, bit.x + 13.5, y + 7.5)
+                        pen(1)
+                    else
+                        ink(type_colours[r.kind])
+                        pen(2)
+                        ring(bit.x + 9.0, y + 11.0, 8)
+                        pen(1)
+                    end
+                end
+                if ticked then
+                    ink(faint)
+                else
+                    ink(ink_dark)
+                end
+                letters(16)
+                write(bit.said, bit.x + 28.0, y)
+            is 5
+                if bit.which > 0 then
+                    ink(accent)
+                    circle(bit.x + 13.0, y + 11.0, 13)
+                    ink(white)
+                    bold(true)
+                    letters(14)
+                    centred(text(bit.which), bit.x + 13.0, y + 2.0)
+                    bold(false)
+                end
+                ink(ink_dark)
+                letters(16)
+                write(bit.said, bit.x + 40.0, y)
+            is 6
+                ink(ink_dark)
+                letters(15)
+                write(bit.said, bit.x, y)
+            is 7
+                draw_picture(r, bit.which, bit.x, y, bit.wide, bit.tall)
+            is 8
+                draw_picture(r, bit.which, bit.x, y, bit.wide, bit.tall)
+                if bit.which is b.shown then
+                    ink(accent)
+                    pen(2)
+                    outline(bit.x - 2.0, y - 2.0, bit.wide + 4.0, bit.tall + 4.0)
+                    pen(1)
+                end
+            is 9
+                draw_chip(bit, y, pale, ink_dark)
+            is 10
+                if named_place(b.recipes, bit.said, b.sel) > 0 then
+                    draw_chip(bit, y, accent, white)
+                else
+                    draw_chip(bit, y, accent_pale, ink_dark)
+                end
+            is 11
+                draw_chip(bit, y, pale, dim)
+            else
+                skip
+        end
+    end
+    draw_top(wide, "")
+    draw_bar_button(page_button(wide, 1), "‹  The book", false)
+    if saying() then
+        draw_bar_button(page_button(wide, 2), "Stop reading", true)
+    else
+        draw_bar_button(page_button(wide, 2), "Read aloud", false)
+    end
+    draw_bar_button(page_button(wide, 3), "Change", false)
+    draw_bar_button(page_button(wide, 4), "Delete", false)
+    if b.asking then
+        ink(white)
+        round_box(wide / 2.0 - 212.0, tall / 2.0 - 72.0, 424, 150, 14)
+        ink(line_grey)
+        pen(2)
+        outline(wide / 2.0 - 212.0, tall / 2.0 - 72.0, 424, 150)
+        pen(1)
+        ink(ink_dark)
+        bold(true)
+        letters(17)
+        centred(fitted("Delete \"{r.name}\"?", 390.0), wide / 2.0, tall / 2.0 - 50.0)
+        bold(false)
+        ink(dim)
+        letters(14)
+        centred("Its photos and files stay in Theos storage.", wide / 2.0, tall / 2.0 - 20.0)
+        draw_button(yes_place(wide, tall), "Delete", true)
+        draw_button(no_place(wide, tall), "Keep it", false)
+    end
+    draw_told(b, wide, tall)
+end
+
+-- A box of the wizard with its name over it or beside it.
+function draw_box(w: Writing, p: Place, live: truth, hint: text)
+    draw_frame(p, live)
+    draw_writing(w, p.x, p.y, p.wide, p.tall, white, live)
+    if w.words is "" and not live and hint is not "" then
+        letters(15)
+        ink(faint)
+        write(hint, p.x + 12.0, p.y + p.tall / 2.0 - 10.0)
+    end
+end
+
+function draw_form(b: Book, wide: number, tall: number)
+    background(white)
+    let f = b.form
+    var heading = "A new recipe"
+    if f.editing > 0 then
+        heading = "Change the recipe"
+    else if count(f.papers) > 0 and f.at is 1 and b.web_file is not "" then
+        heading = "From the web page: look it over"
+    end
+    draw_top(wide, heading)
+    for k from 1 to 6
+        let s = step_place(wide, k)
+        if k is f.at then
+            ink(accent)
+        else
+            ink(pale)
+        end
+        round_box(s.x, s.y, s.wide, s.tall, 9)
+        if k is f.at then
+            ink(white)
+        else
+            ink(ink_dark)
+        end
+        letters(14)
+        bold(k is f.at)
+        centred(fitted("{k}  {step_names[k]}", s.wide - 8.0), s.x + s.wide / 2.0, s.y + 8.0)
+        bold(false)
+    end
+    let r = form_room(wide, tall)
+    when f.at
+        is 1
+            letters(15)
+            bold(true)
+            ink(dim)
+            write("Its name", r.x, r.y + 20.0)
+            write("Food type", r.x, r.y + 76.0)
+            write("Serves", r.x, r.y + 224.0)
+            write("Takes", r.x, r.y + 276.0)
+            bold(false)
+            draw_box(f.name, detail_place(wide, tall, 1), f.focus is 1, "What it's called")
+            for k from 1 to count(food_types)
+                let p = type_place(wide, tall, k)
+                if k is f.kind then
+                    ink(type_colours[k])
+                else
+                    ink(pale)
+                end
+                round_box(p.x, p.y, p.wide, p.tall, 9)
+                if k is not f.kind then
+                    ink(type_colours[k])
+                    circle(p.x + 14.0, p.y + p.tall / 2.0, 5)
+                end
+                if k is f.kind then
+                    ink(white)
+                else
+                    ink(ink_dark)
+                end
+                letters(14)
+                bold(k is f.kind)
+                centred(fitted(food_types[k], p.wide - 34.0), p.x + p.wide / 2.0 + 9.0, p.y + 9.0)
+                bold(false)
+            end
+            draw_box(f.serves, detail_place(wide, tall, 2), f.focus is 2, "For example \"4\"")
+            draw_box(
+                f.takes,
+                detail_place(wide, tall, 3),
+                f.focus is 3,
+                "For example \"45 minutes\"",
+            )
+        is 2
+            ink(dim)
+            letters(15)
+            write("What goes in it, an ingredient to a line.", r.x, r.y + 4.0)
+            draw_box(f.ingredients, big_place(wide, tall), true, "")
+        is 3
+            ink(dim)
+            letters(15)
+            write("What to do, a step to a line (Enter starts the next step).", r.x, r.y + 4.0)
+            draw_box(f.steps, big_place(wide, tall), true, "")
+        is 4
+            ink(dim)
+            letters(15)
+            write("Where it's from, who likes it, what to change next time.", r.x, r.y + 4.0)
+            draw_box(f.comments, big_place(wide, tall), true, "")
+        is 5
+            let words = ["+  Add a photo", "+  Add a film", "+  Add a sound", "+  Add a document"]
+            for k from 1 to 4
+                draw_button(add_place(wide, tall, k), words[k], false)
+            end
+            for each bit in file_bits(f, wide, tall)
+                draw_chip(bit, bit.y, accent_pale, ink_dark)
+            end
+            ink(dim)
+            letters(14)
+            write(
+                "They stay where they are in Theos storage (Photos, Videos, Music, Documents); the recipe keeps their names.",
+                r.x,
+                r.y + 4.0 * 82.0 + 4.0,
+            )
+            write(
+                "The first photo is the one the book shows. A press on a name takes it off.",
+                r.x,
+                r.y + 4.0 * 82.0 + 26.0,
+            )
+        else
+            ink(dim)
+            letters(15)
+            write(
+                "What it goes well with: a side, a drink, a sauce. Type one and press Add, or press one below.",
+                r.x,
+                r.y + 4.0,
+            )
+            draw_box(f.extra, extra_place(wide, tall), true, "")
+            draw_button(extra_button(wide, tall), "Add", false)
+            for each bit in goes_bits(b, wide, tall)
+                if bit.kind is 0 then
+                    ink(dim)
+                    letters(14)
+                    write(bit.said, bit.x, bit.y)
+                else if bit.kind is 1 then
+                    draw_chip(bit, bit.y, accent_pale, ink_dark)
+                else
+                    draw_chip(bit, bit.y, pale, dim)
+                end
+            end
+    end
+    if f.problem is not "" then
+        bold(true)
+        ink(colour(200, 60, 50))
+        letters(15)
+        write(f.problem, form_button(wide, tall, 1).x + 130.0, tall - 47.0)
+        bold(false)
+    end
+    draw_button(form_button(wide, tall, 1), "Cancel", false)
+    if f.at > 1 then
+        draw_button(form_button(wide, tall, 2), "‹  Back", false)
+    end
+    if f.at < 6 then
+        draw_button(form_button(wide, tall, 3), "Next  ›", false)
+    end
+    draw_button(form_button(wide, tall, 4), "Save recipe", true)
+end
+
+function draw_files(b: Book, wide: number, tall: number)
+    background(white)
+    let room = files_room(wide, tall)
+    let shown = files_shown(b)
+    for k from 1 to count(shown)
+        let p = file_place(b, wide, k)
+        let y = room.y + p.y - b.file_scroll
+        if y + p.tall < top_tall or y > tall then
+            skip
+        end
+        if b.choosing is 1 then
+            if not picture_filling(shown[k], p.x, y, p.wide, 104) then
+                ink(pale)
+                round_box(p.x, y, p.wide, 104, 8)
+            end
+            ink(ink_dark)
+            letters(13)
+            write(fitted(shown[k], p.wide), p.x, y + 110.0)
+        else
+            ink(pale)
+            round_box(p.x, y, p.wide, p.tall, 9)
+            ink(ink_dark)
+            letters(15)
+            write(fitted(shown[k], p.wide - 28.0), p.x + 14.0, y + 10.0)
+        end
+    end
+    if count(shown) is 0 then
+        ink(dim)
+        letters(17)
+        if count(b.files) is 0 then
+            write("There's none in Theos storage yet.", room.x, room.y + 30.0)
+            letters(15)
+            if b.choosing is 5 then
+                write(
+                    "In a web browser, Print and then Save as PDF keeps a page as a PDF.",
+                    room.x,
+                    room.y + 60.0,
+                )
+                write("Files copies it from a stick into Theos storage.", room.x, room.y + 84.0)
+            else
+                write(
+                    "Files copies things from a stick or a camera into Theos storage.",
+                    room.x,
+                    room.y + 60.0,
+                )
+            end
+        else
+            write("Nothing found for \"{b.file_search}\"", room.x, room.y + 30.0)
+        end
+    end
+    draw_top(wide, "Choose " & file_words[b.choosing])
+    draw_search(file_search_place(wide), b.file_search, "Type to find one by its name")
+    draw_bar_button(file_back_place(wide), "Cancel", false)
+    draw_told(b, wide, tall)
+end
+
+function draw_sort(b: Book, wide: number, tall: number)
+    background(white)
+    draw_top(wide, "What each line of the page is")
+    let marks = [faint, leaf, accent, colour(92, 150, 190)]
+    for k from 1 to 4
+        let p = brush_place(wide, k)
+        if k is b.brush then
+            ink(marks[k mod 4 + 1])
+        else
+            ink(pale)
+        end
+        round_box(p.x, p.y, p.wide, p.tall, 9)
+        if k is b.brush then
+            ink(white)
+        else
+            ink(ink_dark)
+        end
+        letters(14)
+        bold(k is b.brush)
+        centred(brush_names[k], p.x + p.wide / 2.0, p.y + 8.0)
+        bold(false)
+    end
+    ink(dim)
+    letters(14)
+    write(
+        fitted(
+            "Pick one of these, then press the lines of the page that are that, or drag down them. The wheel moves through the page.",
+            wide - 80.0,
+        ),
+        40,
+        118,
+    )
+    let room = sort_room(wide, tall)
+    let rows = sort_rows(tall)
+    let tags = ["", "Ingredient", "Step", "Comment"]
+    for i from 1 to rows
+        let k = b.sort_scroll + i
+        if k > count(b.sorted.rows) then
+            leave
+        end
+        let y = room.y + (i - 1) * 26.0
+        let mark = b.sorted.marks[k]
+        if mark > 0 then
+            ink(marks[mark + 1])
+            round_box(room.x, y + 2.0, 92, 22, 6)
+            ink(white)
+            bold(true)
+            letters(12)
+            centred(tags[mark + 1], room.x + 46.0, y + 5.0)
+            bold(false)
+            ink(ink_dark)
+        else
+            ink(faint)
+        end
+        letters(15)
+        write(fitted(b.sorted.rows[k].said, room.wide - 110.0), room.x + 104.0, y + 3.0)
+    end
+    ink(dim)
+    letters(14)
+    let last = min(b.sort_scroll + rows, count(b.sorted.rows))
+    write(
+        "Lines {b.sort_scroll + 1} to {last} of {count(b.sorted.rows)}",
+        form_button(wide, tall, 1).x + 130.0,
+        tall - 47.0,
+    )
+    draw_button(form_button(wide, tall, 1), "Cancel", false)
+    draw_button(form_button(wide, tall, 4), "Next  ›", true)
+end
+
+function draw(b: Book, wide: number, tall: number)
+    when b.view
+        is 1
+            draw_book(b, wide, tall)
+        is 2
+            draw_page(b, wide, tall)
+        is 3
+            draw_form(b, wide, tall)
+        is 4
+            draw_files(b, wide, tall)
+        else
+            draw_sort(b, wide, tall)
+    end
+end
+
+-- ---- the window ----------------------------------------------------------------------------
+
+state
+    -- (`fresh`: made anew each time the app is opened, from the book's file.)
+    fresh book: Book = opened()
+end
+
+window "A pinch of me" size 960 by 660
+    canvas fills
+        draw(book, paper_wide(), paper_tall())
+    pressed x, y does
+        book = pressed_at(book, x, y, room_wide(), room_tall(), seconds())
+    dragged x, y does
+        book = dragged_at(book, x, y, room_wide(), room_tall())
+    scrolled x, y, steps does
+        book = wheel_turned(book, x, y, steps, room_wide(), room_tall())
+    end
+    typed key does
+        book = key_pressed(book, key, room_wide(), room_tall(), seconds())
+    end
+    every 2 seconds does
+        book = looked_again(book, seconds())
+    end
+    closing does
+        book = closing_kept(book)
+    end
+end

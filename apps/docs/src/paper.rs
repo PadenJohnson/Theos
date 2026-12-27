@@ -367,8 +367,27 @@ impl Paper {
     /// dots (stretched or shrunk to that; laid over what's there where it's see-through).
     /// Only the part on the paper costs anything.
     pub fn picture(&mut self, img: &crate::image::Image, x: f64, y: f64, wide: f64, tall: f64) {
-        let (x, y, wide, tall) = (near(x), near(y), near(wide), near(tall));
+        self.picture_part(img, (0.0, 0.0, img.w as f64, img.h as f64), x, y, wide, tall)
+    }
+
+    /// A picture made to fill a box, its middle kept and what sticks out of the box left off
+    /// (`picture_filling`).
+    pub fn picture_filling(&mut self, img: &crate::image::Image, x: f64, y: f64, wide: f64, tall: f64) {
+        let (wide, tall) = (near(wide), near(tall));
         if img.w == 0 || img.h == 0 || !(wide >= 0.5) || !(tall >= 0.5) {
+            return;
+        }
+        // (As much of the picture as has the box's shape.)
+        let by = (img.w as f64 / wide).min(img.h as f64 / tall);
+        let (pw, ph) = (wide * by, tall * by);
+        self.picture_part(img, ((img.w as f64 - pw) / 2.0, (img.h as f64 - ph) / 2.0, pw, ph), x, y, wide, tall)
+    }
+
+    /// A part of a picture (`from`: its left, top, width and height in the picture's own
+    /// dots) drawn that wide and tall.
+    fn picture_part(&mut self, img: &crate::image::Image, from: (f64, f64, f64, f64), x: f64, y: f64, wide: f64, tall: f64) {
+        let (x, y, wide, tall) = (near(x), near(y), near(wide), near(tall));
+        if img.w == 0 || img.h == 0 || !(wide >= 0.5) || !(tall >= 0.5) || !(from.2 > 0.0) || !(from.3 > 0.0) {
             return;
         }
         // (From here on in the paper's own pixels.)
@@ -383,7 +402,7 @@ impl Paper {
         // Each pixel of the paper looks at its place in the picture, between the four pixels
         // round it; a picture made much smaller is looked at over the pixels each one stands
         // for (every other one, at the most 4 by 4), so it doesn't sparkle.
-        let (sx, sy) = (img.w as f64 / wide, img.h as f64 / tall);
+        let (sx, sy) = (from.2 / wide, from.3 / tall);
         let (nx, ny) = ((sx as usize).clamp(1, 4), (sy as usize).clamp(1, 4));
         let at = |px: i64, py: i64| img.px[py.clamp(0, img.h as i64 - 1) as usize * img.w + px.clamp(0, img.w as i64 - 1) as usize];
         for py in y0..y1 {
@@ -391,8 +410,8 @@ impl Paper {
                 let (mut a, mut r, mut g, mut b) = (0.0f32, 0.0f32, 0.0f32, 0.0f32);
                 for j in 0..ny {
                     for i in 0..nx {
-                        let u = (px as f64 + (i as f64 + 0.5) / nx as f64 - x) * sx - 0.5;
-                        let v = (py as f64 + (j as f64 + 0.5) / ny as f64 - y) * sy - 0.5;
+                        let u = from.0 + (px as f64 + (i as f64 + 0.5) / nx as f64 - x) * sx - 0.5;
+                        let v = from.1 + (py as f64 + (j as f64 + 0.5) / ny as f64 - y) * sy - 0.5;
                         let (fu, fv) = (real::floor(u), real::floor(v));
                         let (tu, tv) = ((u - fu) as f32, (v - fv) as f32);
                         let (iu, iv) = (fu as i64, fv as i64);

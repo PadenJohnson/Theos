@@ -1,0 +1,1610 @@
+-- The cook book Pinch keeps ("A pinch of me"): its file read and written, the recipes put
+-- in order, which of them a search finds, what goes well with what, and a web page's lines
+-- (as `pdf_words` gives them from a PDF of it) sorted into a recipe's parts. A file of
+-- functions for `pinch.bravo`.
+--
+-- The file ("Pinch.txt", each person's own, kept with Theos's own files) is plain words,
+-- which a person or another program can read without Pinch. Each recipe starts with a line
+-- of its name after "== ", then what's known of it, a line each, and its three parts under
+-- a heading each:
+--
+--     == Apple pie
+--     Type: Desserts
+--     Serves: 8
+--     Takes: 1 hour 20 minutes
+--     Photo: Apple pie.jpg
+--     Film: Rolling the pastry.mp4
+--     Sound: Grandma tells it.wav
+--     Document: Apple pie from the web.pdf
+--     Goes with: Vanilla custard
+--     Added: 2026-12-26
+--
+--     Ingredients:
+--     - 6 apples
+--
+--     Steps:
+--     1. Peel the apples.
+--
+--     Comments:
+--     Grandma's, from 1962.
+--
+-- (A line of the comments that would be taken for one of those gets a backslash in front.)
+
+use data
+use "fuzzy"
+
+-- A recipe. `kind` is its place in `food_types`. Its three parts are words, a line to each
+-- ingredient and to each step. The files that go with it are kept by their names (they stay
+-- where they are in Theos storage); `goes_with` are other recipes' names, or anything typed.
+record Recipe
+    name: text
+    kind: whole
+    serves: text
+    takes: text
+    ingredients: text
+    steps: text
+    comments: text
+    photos: list of text
+    films: list of text
+    sounds: list of text
+    papers: list of text
+    goes_with: list of text
+    added: text
+end
+
+let food_types = [
+    "Breakfast",
+    "Starters and snacks",
+    "Soups and stews",
+    "Salads",
+    "Main dishes",
+    "Sides",
+    "Breads",
+    "Desserts",
+    "Drinks",
+    "Sauces and preserves",
+    "Other",
+]
+let other_type = 11
+-- The most recipes a book holds, and the most letters in one of a recipe's parts.
+let recipes_most = 2000
+let part_most = 12000
+
+function blank_recipe() returns Recipe
+    return Recipe(
+        name: "",
+        kind: other_type,
+        serves: "",
+        takes: "",
+        ingredients: "",
+        steps: "",
+        comments: "",
+        photos: [],
+        films: [],
+        sounds: [],
+        papers: [],
+        goes_with: [],
+        added: "",
+    )
+end
+
+-- ---- the file ------------------------------------------------------------------------------
+
+-- A text's lines (a carriage return before a line's end taken off; no empty last line for
+-- a text that ends with a new line).
+function text_lines(t: text) returns list of text
+    var out: list of text = []
+    for each piece in split(t, "\n")
+        if ends_with(piece, "\r") then
+            add(change out, part(piece, 1, count(piece) - 1))
+        else
+            add(change out, piece)
+        end
+    end
+    if count(out) > 0 and out[count(out)] is "" then
+        remove(change out, count(out))
+    end
+    return out
+end
+
+-- Lines made one text again, without the empty ones at its start and its end.
+function joined_lines(rows: list of text) returns text
+    var from = 1
+    var to = count(rows)
+    while from <= to and trim(rows[from]) is ""
+        from = from + 1
+    end
+    while to >= from and trim(rows[to]) is ""
+        to = to - 1
+    end
+    var kept_rows: list of text = []
+    for k from from to to
+        add(change kept_rows, rows[k])
+    end
+    return join(kept_rows, "\n")
+end
+
+-- A food type by its words (any other: the last, "Other").
+function type_of(words: text) returns whole
+    let wanted = lower(trim(words))
+    for k from 1 to count(food_types)
+        if lower(food_types[k]) is wanted then
+            return k
+        end
+    end
+    return other_type
+end
+
+-- Which part a line of the file begins: 1 the ingredients, 2 the steps, 3 the comments;
+-- 0 none.
+function heading_of(row: text) returns whole
+    if row is "Ingredients:" then
+        return 1
+    else if row is "Steps:" then
+        return 2
+    else if row is "Comments:" then
+        return 3
+    end
+    return 0
+end
+
+-- A line of figures and a full stop taken off the front of a step ("12. Stir" is "Stir").
+function without_number(row: text) returns text
+    var k = 1
+    while k <= count(row) and contains("0123456789", part(row, k, k))
+        k = k + 1
+    end
+    if k > 1 and k < count(row) and part(row, k, k + 1) is ". " then
+        return part(row, k + 2, count(row))
+    end
+    return row
+end
+
+-- A recipe's part as it's read from the lines under its heading.
+function part_read(which: whole, rows: list of text) returns text
+    var out: list of text = []
+    for each given in rows
+        var r = given
+        if which is 1 and starts_with(r, "- ") then
+            r = part(r, 3, count(r))
+        else if which is 2 then
+            r = without_number(r)
+        else if which is 3 and starts_with(r, "\\") then
+            r = part(r, 2, count(r))
+        end
+        add(change out, r)
+    end
+    return joined_lines(out)
+end
+
+-- The part that was being read put into the recipe.
+function with_part(given: Recipe, which: whole, rows: list of text) returns Recipe
+    var r = given
+    if which is 1 then
+        r.ingredients = part_read(1, rows)
+    else if which is 2 then
+        r.steps = part_read(2, rows)
+    else if which is 3 then
+        r.comments = part_read(3, rows)
+    end
+    return r
+end
+
+-- One of the lines before a recipe's parts ("Serves: 8") put into it.
+function with_detail(given: Recipe, row: text) returns Recipe
+    var r = given
+    let at = find(row, ":") or else 0
+    if at < 2 then
+        return r
+    end
+    let label = lower(trim(part(row, 1, at - 1)))
+    let said = trim(part(row, at + 1, count(row)))
+    if said is "" then
+        return r
+    end
+    if label is "type" then
+        r.kind = type_of(said)
+    else if label is "serves" then
+        r.serves = said
+    else if label is "takes" then
+        r.takes = said
+    else if label is "photo" then
+        add(change r.photos, said)
+    else if label is "film" then
+        add(change r.films, said)
+    else if label is "sound" then
+        add(change r.sounds, said)
+    else if label is "document" then
+        add(change r.papers, said)
+    else if label is "goes with" then
+        add(change r.goes_with, said)
+    else if label is "added" then
+        r.added = said
+    end
+    return r
+end
+
+-- The book as its file has it. (What comes before the first recipe is the file's own
+-- heading; a recipe with no name isn't one.)
+function read_book(words: text) returns list of Recipe
+    var out: list of Recipe = []
+    var r = blank_recipe()
+    var reading = false
+    var which = 0
+    var rows: list of text = []
+    for each row in text_lines(words)
+        if starts_with(row, "== ") then
+            if reading and count(out) < recipes_most then
+                add(change out, with_part(r, which, rows))
+            end
+            r = blank_recipe()
+            r.name = trim(part(row, 4, count(row)))
+            reading = r.name is not ""
+            which = 0
+            rows = []
+        else if reading then
+            let heading = heading_of(trim(row))
+            if heading > 0 then
+                r = with_part(r, which, rows)
+                which = heading
+                rows = []
+            else if which is 0 then
+                r = with_detail(r, trim(row))
+            else
+                add(change rows, row)
+            end
+        end
+    end
+    if reading and count(out) < recipes_most then
+        add(change out, with_part(r, which, rows))
+    end
+    return out
+end
+
+-- Words on one line (a name, how many it serves): new lines made spaces.
+function one_line(words: text) returns text
+    return trim(replace(replace(words, "\r", " "), "\n", " "))
+end
+
+-- The lines of one of a recipe's parts that have something on them.
+function filled_lines(words: text) returns list of text
+    var out: list of text = []
+    for each row in text_lines(words)
+        if trim(row) is not "" then
+            add(change out, trim(row))
+        end
+    end
+    return out
+end
+
+-- The book as its file is written.
+function write_book(recipes: list of Recipe) returns text
+    var out = [
+        "A pinch of me",
+        "",
+        "(The cook book Pinch keeps. Each recipe starts with a line of its name after \"== \".)",
+        "",
+    ]
+    for each r in recipes
+        add(change out, "== " & one_line(r.name))
+        add(change out, "Type: " & food_types[r.kind])
+        if one_line(r.serves) is not "" then
+            add(change out, "Serves: " & one_line(r.serves))
+        end
+        if one_line(r.takes) is not "" then
+            add(change out, "Takes: " & one_line(r.takes))
+        end
+        for each f in r.photos
+            add(change out, "Photo: " & f)
+        end
+        for each f in r.films
+            add(change out, "Film: " & f)
+        end
+        for each f in r.sounds
+            add(change out, "Sound: " & f)
+        end
+        for each f in r.papers
+            add(change out, "Document: " & f)
+        end
+        for each g in r.goes_with
+            add(change out, "Goes with: " & one_line(g))
+        end
+        if r.added is not "" then
+            add(change out, "Added: " & r.added)
+        end
+        add(change out, "")
+        add(change out, "Ingredients:")
+        for each row in filled_lines(r.ingredients)
+            add(change out, "- " & row)
+        end
+        add(change out, "")
+        add(change out, "Steps:")
+        var n = 0
+        for each row in filled_lines(r.steps)
+            n = n + 1
+            add(change out, "{n}. " & row)
+        end
+        add(change out, "")
+        add(change out, "Comments:")
+        for each row in text_lines(r.comments)
+            if starts_with(row, "==") or starts_with(row, "\\") or heading_of(trim(row)) > 0 then
+                add(change out, "\\" & row)
+            else
+                add(change out, row)
+            end
+        end
+        add(change out, "")
+    end
+    return join(out, "\n") & "\n"
+end
+
+-- ---- in order, and found -------------------------------------------------------------------
+
+-- The letter a recipe is filed under: its name's first, as a capital ("#" for a figure or
+-- anything else).
+function filed_under(name: text) returns text
+    let t = trim(name)
+    if t is "" then
+        return "#"
+    end
+    let c = upper(part(t, 1, 1))
+    if contains("ABCDEFGHIJKLMNOPQRSTUVWXYZ", c) then
+        return c
+    end
+    return "#"
+end
+
+-- The recipes' places (from 1) in the order of their names, A to Z.
+function in_abc(recipes: list of Recipe) returns list of whole
+    var names: list of text = []
+    var places: list of whole = []
+    for k from 1 to count(recipes)
+        add(change names, lower(trim(recipes[k].name)))
+        add(change places, k)
+    end
+    return from k in places sort by names[k]
+end
+
+-- Does a recipe by this name stand in the book (at a place other than `but`)? Its place,
+-- or 0.
+function named_place(recipes: list of Recipe, name: text, but: whole) returns whole
+    let wanted = lower(trim(name))
+    for k from 1 to count(recipes)
+        if k is not but and lower(trim(recipes[k].name)) is wanted then
+            return k
+        end
+    end
+    return 0
+end
+
+-- Is every one of the words somewhere in the text?
+function all_in(hay: text, wanted: list of text) returns truth
+    for each w in wanted
+        if not contains(hay, w) then
+            return false
+        end
+    end
+    return true
+end
+
+-- The places (from 1) of the recipes a search finds, the best first: those with every
+-- typed word in the name, then in the type, the ingredients or what it goes with, then
+-- anywhere in it; then those whose name or ingredients have words near the typed ones but
+-- for a slip of the fingers. With nothing typed, or with `only` (a food type; 0 for all),
+-- the rest in A to Z order.
+function found(recipes: list of Recipe, typed: text, only: whole) returns list of whole
+    let wanted = words_in(lower(typed))
+    var ranks: list of list of whole = [[], [], [], [], []]
+    for each k in in_abc(recipes)
+        let r = recipes[k]
+        if only > 0 and r.kind is not only then
+            skip
+        end
+        if count(wanted) is 0 then
+            add(change ranks[1], k)
+            skip
+        end
+        let name = lower(r.name)
+        let near = name & "\n" & lower(food_types[r.kind]) & "\n" & lower(r.ingredients) & "\n" & lower(join(r.goes_with, "\n"))
+        if all_in(name, wanted) then
+            add(change ranks[1], k)
+        else if all_in(near, wanted) then
+            add(change ranks[2], k)
+        else if all_in(near & "\n" & lower(r.steps) & "\n" & lower(r.comments) & "\n" & lower(r.serves) & "\n" & lower(r.takes), wanted) then
+            add(change ranks[3], k)
+        else if have slips = near_all(name, wanted) then
+            add(change ranks[4], k)
+        else if have slips = near_all(lower(r.ingredients), wanted) then
+            add(change ranks[5], k)
+        end
+    end
+    var out: list of whole = []
+    for each rank in ranks
+        for each k in rank
+            add(change out, k)
+        end
+    end
+    return out
+end
+
+-- How many recipes there are of each food type.
+function type_counts(recipes: list of Recipe) returns list of whole
+    var out: list of whole = []
+    for k from 1 to count(food_types)
+        add(change out, 0)
+    end
+    for each r in recipes
+        out[r.kind] = out[r.kind] + 1
+    end
+    return out
+end
+
+-- ---- what goes well with what --------------------------------------------------------------
+
+-- What's often served with a dish, by a word of its name: the words (commas between), the
+-- sides, the drinks (semicolons between). The first line with a word in the name is taken,
+-- so the particular come before the general.
+let pairings = [
+    "curry,masala,korma,vindaloo,dal,dhal,biryani|Steamed rice; Naan bread; Cucumber and yoghurt|Mango lassi; Sparkling water with lime; A light lager",
+    "chili,chilli|Cornbread; Rice; Grated cheese and sour cream|Lemonade; A lager",
+    "taco,tacos,burrito,fajita,fajitas,quesadilla,enchilada,enchiladas|Rice and beans; Guacamole; Tomato salsa|Limeade; Iced tea",
+    "lasagna,lasagne,spaghetti,pasta,macaroni,penne,linguine,fettuccine,ravioli,gnocchi|Garlic bread; A green salad|Sparkling water; Red wine",
+    "pizza,calzone|A green salad; Coleslaw|Lemonade; Sparkling water",
+    "risotto,paella|A green salad; Roasted tomatoes|Sparkling water with lemon; White wine",
+    "steak,brisket,ribeye,sirloin|Baked potatoes; Green beans; Fried mushrooms|Sparkling water; Red wine",
+    "burger,burgers,hamburger,hamburgers,slider,sliders|Chips; Coleslaw; Pickles|Milkshake; Lemonade",
+    "roast,pot roast|Roast potatoes; Carrots and peas; Gravy|Apple juice; Red wine",
+    "meatloaf,meatballs|Mashed potatoes; Green beans|Iced tea; Red wine",
+    "fried chicken,wings,nuggets|Coleslaw; Corn on the cob; Biscuits|Lemonade; Iced tea",
+    "chicken,turkey|Roast potatoes; Steamed vegetables; A green salad|Water with lemon; White wine",
+    "pork,ham,chop,chops,sausage,sausages,bratwurst|Mashed potatoes; Apple sauce; Cabbage|Apple juice; Cider",
+    "lamb|Roast potatoes; Mint sauce; Peas|Sparkling water; Red wine",
+    "ribs,barbecue,bbq,pulled|Coleslaw; Corn on the cob; Baked beans|Lemonade; Iced tea",
+    "salmon,trout,cod,haddock,fish,tilapia,halibut,tuna|New potatoes; Asparagus or green beans; Lemon wedges|Water with lemon; White wine",
+    "shrimp,prawn,prawns,scallops,mussels,clams,crab,lobster|Rice; Crusty bread; A green salad|Sparkling water with lemon; White wine",
+    "stir fry,stir-fry,fried rice,noodles,lo mein,chow mein,teriyaki,ramen,pad thai|Steamed rice; Spring rolls; Steamed greens|Green tea; Sparkling water",
+    "stew,casserole,goulash,stroganoff,pot pie|Crusty bread; Mashed potatoes; Peas|Water; Red wine",
+    "soup,chowder,bisque,broth,minestrone,gazpacho|Crusty bread; A toasted cheese sandwich; A green salad|Water; Iced tea",
+    "salad,slaw,coleslaw|Crusty bread; Grilled chicken or fish|Iced tea; Sparkling water with lemon",
+    "sandwich,sandwiches,wrap,wraps,panini,toastie|Crisps; A cup of soup; Pickles|Iced tea; Lemonade",
+    "quiche,frittata,omelette,omelet|A green salad; Fried potatoes; Toast|Orange juice; Coffee",
+    "pancake,pancakes,waffle,waffles,french toast,crepe,crepes|Fresh fruit; Bacon; Maple syrup|Coffee; Orange juice; Milk",
+    "eggs,egg,scramble,scrambled|Toast; Bacon; Fried tomatoes|Coffee; Tea; Orange juice",
+    "oatmeal,porridge,granola,muesli|Fresh fruit; Yoghurt; Honey|Tea; Coffee; Milk",
+    "muffin,muffins,scone,scones,croissant,croissants|Butter and jam; Fresh fruit|Tea; Coffee",
+    "bread,loaf,rolls,buns,focaccia,baguette,biscuits|Butter; Soup; Cheese|Tea; Coffee",
+    "cake,cupcake,cupcakes,brownie,brownies,cheesecake,torte|Whipped cream; Fresh berries; Ice cream|Coffee; Tea; Milk",
+    "cookie,cookies,biscotti,shortbread,gingerbread|Ice cream; Fresh fruit|Milk; Hot chocolate; Tea",
+    "pie,tart,crumble,cobbler,crisp,strudel|Vanilla ice cream; Custard; Whipped cream|Coffee; Tea",
+    "pudding,custard,mousse,trifle,ice cream,sorbet|Fresh berries; Shortbread|Coffee; Tea",
+    "dip,hummus,guacamole,salsa|Tortilla chips; Cut vegetables; Warm flat bread|Lemonade; Sparkling water",
+    "nachos,bruschetta,crostini|Olives; A green salad|Lemonade; Sparkling water",
+    "potato,potatoes,fries,chips,mash,mashed|Roast chicken; Steak; Sausages|Water",
+    "rice,pilaf,couscous,quinoa|Curry; Grilled chicken; Stir-fried vegetables|Water",
+    "beans,lentils|Rice; Cornbread; Sausages|Water; Iced tea",
+    "vegetables,veggies,broccoli,carrots,asparagus,sprouts,cauliflower,spinach,greens,corn|Roast chicken; Grilled fish; Steak|Water",
+]
+
+-- What's often served with dishes of a food type nothing above has a word for.
+let type_pairings = [
+    "Fresh fruit; Toast|Coffee; Tea; Orange juice",
+    "Olives; Cut vegetables|Lemonade; Sparkling water",
+    "Crusty bread; A green salad|Water; Iced tea",
+    "Crusty bread; Grilled chicken or fish|Iced tea; Sparkling water with lemon",
+    "A green salad; Bread; Steamed vegetables|Water with lemon; Iced tea",
+    "|",
+    "Butter; Soup; Cheese|Tea; Coffee",
+    "Fresh fruit; Whipped cream|Coffee; Tea; Milk",
+    "|",
+    "|",
+    "|",
+]
+
+-- Sides and drinks often served with a dish.
+record Ideas
+    sides: list of text
+    drinks: list of text
+end
+
+-- A list written with semicolons between, as a list.
+function listed(words: text) returns list of text
+    var out: list of text = []
+    for each piece in split(words, ";")
+        if trim(piece) is not "" then
+            add(change out, trim(piece))
+        end
+    end
+    return out
+end
+
+-- Is the word (or the few words) in the text as words of its own, not as a part of a
+-- longer one ("pie" isn't in "piece")? Both in small letters.
+function has_word(hay: text, word: text) returns truth
+    let framed = " " & join(words_in(hay), " ") & " "
+    return contains(framed, " " & join(words_in(word), " ") & " ")
+end
+
+-- What's often served with a recipe: by a word of its name, or else by its food type.
+function ideas_for(r: Recipe) returns Ideas
+    let name = lower(r.name)
+    for each row in pairings
+        let pieces = split(row, "|")
+        for each word in split(pieces[1], ",")
+            if has_word(name, word) then
+                return Ideas(sides: listed(pieces[2]), drinks: listed(pieces[3]))
+            end
+        end
+    end
+    let pieces = split(type_pairings[r.kind], "|")
+    return Ideas(sides: listed(pieces[1]), drinks: listed(pieces[2]))
+end
+
+-- The food types that go beside one: a main dish has sides, salads, breads, sauces and
+-- drinks; a side has main dishes; and so on.
+function beside_types(kind: whole) returns list of whole
+    when kind
+        is 1
+            return [9, 7]
+        is 2
+            return [9, 10]
+        is 3
+            return [7, 4]
+        is 4
+            return [7, 5, 10]
+        is 5
+            return [6, 4, 7, 10, 9]
+        is 6
+            return [5]
+        is 7
+            return [3, 10]
+        is 8
+            return [9, 10]
+        is 9
+            return [2, 8]
+        is 10
+            return [5, 2, 7]
+        else
+            return []
+    end
+end
+
+-- Is something a recipe goes with this recipe (by its name)?
+function goes_with_named(r: Recipe, name: text) returns truth
+    let wanted = lower(trim(name))
+    for each g in r.goes_with
+        if lower(trim(g)) is wanted then
+            return true
+        end
+    end
+    return false
+end
+
+-- The recipes of the book that might go well with the one at `k`, the likeliest first (as
+-- many as `most`): those of the food types that go beside its own, the ones named in what's
+-- often served with it before the rest; not itself, and not those it goes with already.
+function book_ideas(recipes: list of Recipe, k: whole, most: whole) returns list of whole
+    var out: list of whole = []
+    if k < 1 or k > count(recipes) then
+        return out
+    end
+    let r = recipes[k]
+    let beside = beside_types(r.kind)
+    let ideas = ideas_for(r)
+    var named: list of text = []
+    for each idea in ideas.sides
+        add(change named, lower(idea))
+    end
+    for each idea in ideas.drinks
+        add(change named, lower(idea))
+    end
+    var rest: list of whole = []
+    for each j in in_abc(recipes)
+        if j is k or goes_with_named(r, recipes[j].name) or not contains(beside, recipes[j].kind) then
+            skip
+        end
+        var is_named = false
+        let other = lower(recipes[j].name)
+        for each idea in named
+            for each word in words_in(idea)
+                if count(word) > 3 and has_word(other, word) then
+                    is_named = true
+                end
+            end
+        end
+        if is_named then
+            add(change out, j)
+        else
+            add(change rest, j)
+        end
+    end
+    for each j in rest
+        add(change out, j)
+    end
+    while count(out) > most
+        remove(change out, count(out))
+    end
+    return out
+end
+
+-- Two recipes said to go well together: each goes with the other from now on.
+function paired(given: list of Recipe, a: whole, b: whole) returns list of Recipe
+    var recipes = given
+    if a < 1 or b < 1 or a > count(recipes) or b > count(recipes) or a is b then
+        return recipes
+    end
+    if not goes_with_named(recipes[a], recipes[b].name) then
+        add(change recipes[a].goes_with, recipes[b].name)
+    end
+    if not goes_with_named(recipes[b], recipes[a].name) then
+        add(change recipes[b].goes_with, recipes[a].name)
+    end
+    return recipes
+end
+
+-- A recipe's name changed, or the recipe gone (`now` is ""): what the others go with
+-- follows.
+function renamed(given: list of Recipe, was: text, now: text) returns list of Recipe
+    var recipes = given
+    let wanted = lower(trim(was))
+    for k from 1 to count(recipes)
+        var kept_names: list of text = []
+        var changed = false
+        for each g in recipes[k].goes_with
+            if lower(trim(g)) is wanted then
+                changed = true
+                if now is not "" then
+                    add(change kept_names, now)
+                end
+            else
+                add(change kept_names, g)
+            end
+        end
+        if changed then
+            recipes[k].goes_with = kept_names
+        end
+    end
+    return recipes
+end
+
+-- ---- a web page's lines sorted into a recipe -----------------------------------------------
+
+-- A line of words on a page: how big its letters are, where it starts and ends across the
+-- page (all in tenths of a dot), which page it's on, whether a gap or a start somewhere else
+-- on the page comes before it, whether it began with a bullet or a step's number, and the
+-- words without those.
+record Row
+    tall: whole
+    left: whole
+    right: whole
+    page: whole
+    apart: truth
+    begins: truth
+    said: text
+end
+
+-- A page's lines, what each is taken for (0 left out, 1 an ingredient, 2 a step, 3 a
+-- comment), and what's guessed of the recipe besides.
+record Sorted
+    rows: list of Row
+    marks: list of whole
+    name: text
+    kind: whole
+    serves: text
+    takes: text
+end
+
+let bullets = [
+    "•",
+    "·",
+    "▢",
+    "□",
+    "☐",
+    "○",
+    "●",
+    "▪",
+    "■",
+    "◦",
+    "✓",
+    "✔",
+    "☑",
+    "◻",
+    "▫",
+    "➤",
+    "►",
+    "▶",
+    "★",
+    "☆",
+    "‣",
+    "⁃",
+]
+let dashes = ["- ", "* ", "– ", "— "]
+let figures = "0123456789"
+
+-- Words with their curly quotes made straight and in small letters, for telling what a line
+-- is.
+function plain_words(words: text) returns text
+    return lower(trim(replace(replace(replace(words, "’", "'"), "‘", "'"), " ", " ")))
+end
+
+-- A line without the bullet or the box to tick that it starts with (and whether it had
+-- one).
+function without_bullet(words: text) returns text
+    var t = trim(words)
+    var again = true
+    while again and t is not ""
+        again = false
+        for each b in bullets
+            if starts_with(t, b) then
+                t = trim(part(t, count(b) + 1, count(t)))
+                again = true
+            end
+        end
+        for each d in dashes
+            if starts_with(t, d) then
+                t = trim(part(t, count(d) + 1, count(t)))
+                again = true
+            end
+        end
+    end
+    return t
+end
+
+-- How many letters at a line's start are a step's number: "2. ", "2) ", "Step 2: ", "Step 2"
+-- at the end of the line (0: none).
+function count_long(words: text) returns whole
+    var k = 1
+    let low = lower(words)
+    if starts_with(low, "step ") then
+        k = 6
+    end
+    let first = k
+    while k <= count(words) and contains(figures, part(words, k, k))
+        k = k + 1
+    end
+    if k is first or k - first > 3 then
+        return 0
+    end
+    if k > count(words) then
+        -- ("Step 2" by itself; a bare figure is one only where steps are.)
+        return count(words)
+    end
+    let after = part(words, k, k)
+    if (after is "." or after is ")" or after is ":") and (k is count(words) or part(words, k + 1, k + 1) is " ") then
+        return min(k + 1, count(words))
+    end
+    if first > 1 and after is " " then
+        return k
+    end
+    return 0
+end
+
+-- What `pdf_words` says of a PDF's pages as rows, and the file's title ("" if it has none).
+function page_rows(words: text) returns list of Row
+    var out: list of Row = []
+    var page = 0
+    var apart = true
+    for each given in text_lines(words)
+        if given is "" then
+            apart = true
+            skip
+        end
+        let pieces = split(given, "\t")
+        if pieces[1] is "page" then
+            page = page + 1
+            apart = true
+            skip
+        end
+        if count(pieces) < 4 or pieces[1] is "title" then
+            skip
+        end
+        let bare = without_bullet(pieces[4])
+        if bare is "" then
+            skip
+        end
+        add(
+            change out,
+            Row(
+                tall: whole(pieces[1]) or else 0,
+                left: whole(pieces[2]) or else 0,
+                right: whole(pieces[3]) or else 0,
+                page: page,
+                apart: apart,
+                begins: bare is not trim(pieces[4]) or count_long(bare) > 0,
+                said: bare,
+            ),
+        )
+        apart = false
+    end
+    return out
+end
+
+function page_title(words: text) returns text
+    for each given in text_lines(words)
+        if starts_with(given, "title\t") then
+            return trim(part(given, 7, count(given)))
+        end
+        if starts_with(given, "page\t") then
+            leave
+        end
+    end
+    return ""
+end
+
+let ingredient_heads = [
+    "ingredients",
+    "ingredient list",
+    "what you need",
+    "what you'll need",
+    "what you will need",
+    "you will need",
+    "you'll need",
+    "zutaten",
+    "ingrédients",
+    "ingredientes",
+    "ingredienti",
+]
+let step_heads = [
+    "instructions",
+    "directions",
+    "method",
+    "preparation",
+    "steps",
+    "how to make it",
+    "how to make",
+    "procedure",
+    "cooking instructions",
+    "cooking directions",
+    "make it",
+    "zubereitung",
+    "préparation",
+    "preparación",
+    "elaboración",
+    "preparazione",
+    "procedimento",
+]
+let note_heads = [
+    "notes",
+    "recipe notes",
+    "cook's notes",
+    "cook's note",
+    "cooks note",
+    "cooks notes",
+    "chef's notes",
+    "chef's note",
+    "tips",
+    "recipe tips",
+    "tips and tricks",
+    "notes and tips",
+    "tip",
+    "note",
+    "editor's note",
+    "kitchen tips",
+    "expert tips",
+    "top tips",
+]
+let stop_heads = [
+    "nutrition",
+    "nutrition facts",
+    "nutrition information",
+    "nutritional information",
+    "nutrition per serving",
+    "nutritional info",
+    "nutrition info",
+    "nutrition estimate",
+    "reviews",
+    "comments",
+    "leave a comment",
+    "leave a reply",
+    "related recipes",
+    "you might also like",
+    "you may also like",
+    "you'll also love",
+    "more recipes",
+    "did you make this recipe",
+    "did you make this",
+    "tried this recipe",
+    "share this recipe",
+    "about the author",
+    "recipe video",
+    "video",
+    "faq",
+    "faqs",
+    "frequently asked questions",
+    "equipment",
+    "reader interactions",
+    "more like this",
+    "keywords",
+    "tags",
+    "tried this recipe?",
+    "did you make this recipe?",
+    "did you make this?",
+]
+
+-- Does a line read as one of the headings (it is one, or one with a few words after it or
+-- before)?
+function reads_as(t: text, heads: list of text) returns truth
+    for each h in heads
+        if t is h then
+            return true
+        end
+        if starts_with(t, h & " ") and count(t) - count(h) <= 22 then
+            return true
+        end
+        if ends_with(t, " " & h) and count(t) - count(h) <= 22 then
+            return true
+        end
+    end
+    return false
+end
+
+-- What a line is a heading of: 1 the ingredients, 2 the steps, 3 notes, 4 something that
+-- comes after a recipe (what's in it for the body, what readers said); 0 none.
+function heading_kind(words: text) returns whole
+    var t = plain_words(words)
+    while ends_with(t, ":") or ends_with(t, ".")
+        t = trim(part(t, 1, count(t) - 1))
+    end
+    if count(t) < 3 or count(t) > 46 then
+        return 0
+    end
+    if reads_as(t, ingredient_heads) then
+        return 1
+    else if reads_as(t, step_heads) then
+        return 2
+    else if reads_as(t, note_heads) then
+        return 3
+    else if reads_as(t, stop_heads) then
+        return 4
+    end
+    return 0
+end
+
+let junk_whole = [
+    "print",
+    "pin",
+    "share",
+    "save",
+    "saved",
+    "rate",
+    "email",
+    "facebook",
+    "pinterest",
+    "twitter",
+    "instagram",
+    "x",
+    "metric",
+    "us customary",
+    "us",
+    "1x",
+    "2x",
+    "3x",
+    "1x 2x 3x",
+    "½x",
+    "review",
+    "reviews",
+    "jump to recipe",
+    "print recipe",
+    "pin recipe",
+    "save recipe",
+    "rate recipe",
+    "advertisement",
+    "sponsored",
+    "cook mode",
+    "units",
+    "scale",
+    "close",
+    "menu",
+    "search",
+    "subscribe",
+    "sign up",
+    "log in",
+    "sign in",
+    "add to list",
+    "add all to shopping list",
+    "deselect all",
+    "select all",
+    "original recipe",
+    "local offers",
+    "oops! something went wrong. our team is working on it.",
+    "bake mode",
+    "off on",
+    "on off",
+    "shop",
+    "blog",
+]
+let junk_starts = [
+    "cook mode",
+    "prevent your screen",
+    "keep screen awake",
+    "keep your screen",
+    "jump to",
+    "print recipe",
+    "pin recipe",
+    "rate this recipe",
+    "share on",
+    "share this",
+    "watch the video",
+    "tap or hover",
+    "click here",
+    "sign up",
+    "subscribe",
+    "advertisement",
+    "continue to content",
+    "skip to",
+    "this post may contain",
+    "as an amazon",
+    "photo by",
+    "photo:",
+    "credit:",
+    "image:",
+    "dotdash",
+    "ad ",
+    "ads by",
+    "units",
+    "us customary",
+    "keep screen",
+    "nutrition information",
+    "nutrition facts",
+    "nutrition info",
+    "©",
+    "copyright",
+    "all rights reserved",
+    "recipe courtesy",
+    "recipe by",
+]
+
+-- A line that's never part of a recipe: a button's words, an advertisement's, a web address,
+-- or nothing but figures and signs (a page's number, a date and the time).
+function is_junk(words: text) returns truth
+    let t = plain_words(words)
+    if contains(junk_whole, t) then
+        return true
+    end
+    for each j in junk_starts
+        if starts_with(t, j) then
+            return true
+        end
+    end
+    if contains(t, "http://") or contains(t, "https://") or contains(t, "www.") or contains(t, "file://") then
+        return true
+    end
+    -- (Who wrote it.)
+    if starts_with(t, "by ") and count(t) <= 40 then
+        return true
+    end
+    -- (A page's number, "3/14" or "page 3 of 14"; a date and the time.)
+    var letters_there = false
+    for each w in words_in(t)
+        if w is not "am" and w is not "pm" and w is not "page" and w is not "of" and whole(w) is nothing and count(w) > 0 then
+            letters_there = true
+        end
+    end
+    return not letters_there and (contains(t, "/") or contains(t, ":") or contains(t, "page"))
+end
+
+-- A line's words without its figures, in small letters: lines the same but for a page's
+-- number are the same line printed on every page.
+function shape_of_line(words: text) returns text
+    var out = plain_words(words)
+    for each f in split(figures, "")
+        out = replace(out, f, "")
+    end
+    return trim(out)
+end
+
+-- The food type a name sounds like (main dishes where it sounds like none).
+let type_words = [
+    "pancake,pancakes,waffle,waffles,omelette,omelet,granola,oatmeal,porridge,french toast,breakfast,scrambled,muesli,frittata",
+    "dip,wings,nachos,bruschetta,appetizer,appetiser,starter,snack,hummus,guacamole,crostini,popcorn",
+    "soup,stew,chili,chilli,chowder,bisque,broth,minestrone,gazpacho,goulash",
+    "salad,slaw,coleslaw",
+    "",
+    "fries,mashed,mash,pilaf,roasted vegetables,roast potatoes,side dish,stuffing",
+    "bread,rolls,buns,loaf,focaccia,baguette,biscuits,scones,muffins,muffin,naan,tortillas,cornbread",
+    "cake,cookie,cookies,brownie,brownies,pudding,ice cream,tart,cheesecake,cupcake,cupcakes,fudge,dessert,crumble,cobbler,pie,mousse,trifle,shortbread,sorbet,custard,donuts,doughnuts",
+    "smoothie,lemonade,cocktail,tea,coffee,punch,juice,milkshake,drink,lassi,cider,latte,mocktail",
+    "sauce,dressing,jam,jelly,pickle,pickles,chutney,salsa,marinade,gravy,pesto,relish,preserve,preserves,marmalade,syrup,vinaigrette,rub",
+]
+
+function guessed_type(name: text) returns whole
+    let t = lower(name)
+    -- (A savoury pie is a main dish.)
+    for each savoury in [
+        "pot pie",
+        "shepherd",
+        "cottage pie",
+        "meat pie",
+        "chicken pie",
+        "fish pie",
+        "steak pie",
+        "pork pie",
+        "pizza pie",
+    ]
+        if contains(t, savoury) then
+            return 5
+        end
+    end
+    for k from 1 to count(type_words)
+        if type_words[k] is not "" then
+            for each w in split(type_words[k], ",")
+                if has_word(t, w) then
+                    return k
+                end
+            end
+        end
+    end
+    return 5
+end
+
+-- What a line says after a label it starts with ("Serves: 8" after "serves"), or the line
+-- after it where it's the label alone; "" if it doesn't start with the label.
+function said_after(rows: list of Row, k: whole, label: text) returns text
+    let t = plain_words(rows[k].said)
+    if not starts_with(t, label) then
+        return ""
+    end
+    var rest = trim(part(rows[k].said, count(label) + 1, count(rows[k].said)))
+    while starts_with(rest, ":") or starts_with(rest, "-")
+        rest = trim(part(rest, 2, count(rest)))
+    end
+    if rest is "" and k < count(rows) then
+        rest = rows[k + 1].said
+    end
+    -- (Something short with a figure in it, or it isn't an answer.)
+    var has_figure = false
+    for each f in split(figures, "")
+        has_figure = has_figure or contains(rest, f)
+    end
+    if not has_figure or count(rest) > 40 then
+        return ""
+    end
+    return rest
+end
+
+-- A page's rows sorted: the last ingredients heading that has a steps heading after it is
+-- where the recipe is (a web page often has the same headings higher up, over a talk about
+-- them); the lines between the two are ingredients, the lines after are steps, up to a
+-- heading of notes (comments from there) or of something that comes after a recipe.
+function sorted_page(rows: list of Row, title: text) returns Sorted
+    let n = count(rows)
+    var s = Sorted(rows: rows, marks: [], name: "", kind: 5, serves: "", takes: "")
+    var heads: list of whole = []
+    var pages = 0
+    for each r in rows
+        add(change s.marks, 0)
+        add(change heads, heading_kind(r.said))
+        pages = max(pages, r.page)
+    end
+    -- Lines printed on every page (what the browser puts at a page's top and bottom).
+    var first_of: list of whole = []
+    var last_of: list of whole = []
+    for p from 1 to pages
+        add(change first_of, 0)
+        add(change last_of, 0)
+    end
+    for k from 1 to n
+        let p = rows[k].page
+        if p >= 1 then
+            if first_of[p] is 0 then
+                first_of[p] = k
+            end
+            last_of[p] = k
+        end
+    end
+    var seen: table of text to whole = [:]
+    for k from 1 to n
+        let p = rows[k].page
+        if p >= 1 and (k - first_of[p] < 3 or last_of[p] - k < 6) then
+            let shape = shape_of_line(rows[k].said)
+            let before = seen[shape] or else 0
+            if before is 0 then
+                seen[shape] = p
+            else if before is not p then
+                seen[shape] = -1
+            end
+        end
+    end
+    var junk: list of truth = []
+    let plain_title = plain_words(title)
+    for k from 1 to n
+        let p = rows[k].page
+        var j = is_junk(rows[k].said)
+        if not j and p >= 1 and (k - first_of[p] < 3 or last_of[p] - k < 6) then
+            j = (seen[shape_of_line(rows[k].said)] or else 0) is -1 or plain_title is not "" and plain_words(rows[k].said) is plain_title
+        end
+        add(change junk, j)
+    end
+    -- Where the recipe is.
+    var ingredients_at = 0
+    var steps_at = 0
+    var last_ingredients = 0
+    var best = -1
+    for k from 1 to n
+        if junk[k] then
+            skip
+        end
+        if heads[k] is 1 then
+            last_ingredients = k
+        else if heads[k] is 2 and last_ingredients > 0 then
+            let between = k - last_ingredients - 1
+            if best < 2 or between >= 2 then
+                ingredients_at = last_ingredients
+                steps_at = k
+                best = between
+            end
+            last_ingredients = 0
+        end
+    end
+    if steps_at is 0 and last_ingredients > 0 then
+        ingredients_at = last_ingredients
+    end
+    if ingredients_at > 0 then
+        var mode = 1
+        -- (How big the headings are, and the lines under them: a line as big as a heading,
+        -- after the steps have begun, is the heading of something else.)
+        let head_tall = rows[ingredients_at].tall
+        var body_tall = head_tall
+        for k from ingredients_at + 1 to n
+            if not junk[k] and heads[k] is 0 then
+                body_tall = rows[k].tall
+                leave
+            end
+        end
+        for k from ingredients_at + 1 to n
+            if k is steps_at then
+                mode = 2
+                skip
+            end
+            if heads[k] is 3 and mode is not 1 then
+                mode = 3
+                skip
+            end
+            -- (A heading of ingredients or steps in letters smaller than the recipe's own
+            -- headings is a heading inside the steps: "Prep ingredients:".)
+            let inside = heads[k] <= 2 and rows[k].tall * 100 < head_tall * 95
+            if heads[k] is not 0 and not inside and (mode is not 1 or steps_at is 0) then
+                leave
+            end
+            if junk[k] then
+                skip
+            end
+            if mode is not 1 and head_tall * 100 >= body_tall * 115 and rows[k].tall * 100 >= head_tall * 95 then
+                leave
+            end
+            -- (A step's number on a line by itself.)
+            if mode is 2 and count_long(rows[k].said) is count(rows[k].said) then
+                skip
+            end
+            s.marks[k] = mode
+        end
+    end
+    -- Where the steps have their numbers written ("1. ", "Step 2: "), every line of them is a
+    -- numbered one or runs on from the line before: any other line among them is something
+    -- the page put in between (a box about something else), unless it ends with a colon, as
+    -- a heading over some of the steps does.
+    var numbered = 0
+    var edge = 0
+    for k from 1 to n
+        if s.marks[k] > 0 then
+            edge = max(edge, rows[k].right)
+        end
+        if s.marks[k] is 2 then
+            let long = count_long(rows[k].said)
+            if long > 0 and long < count(rows[k].said) then
+                numbered = numbered + 1
+            end
+        end
+    end
+    if numbered >= 3 then
+        var before = 0
+        for k from 1 to n
+            if s.marks[k] is not 2 then
+                skip
+            end
+            let long = count_long(rows[k].said)
+            if long > 0 and long < count(rows[k].said) or ends_with(rows[k].said, ":") then
+                before = k
+            else if before > 0 and runs_on(rows[before], rows[k], edge) then
+                before = k
+            else
+                s.marks[k] = 0
+            end
+        end
+    end
+    -- Its name: the biggest letters before the ingredients, and of lines about as big the one
+    -- with most of the title's words.
+    let upto = n
+    var biggest = 0
+    var limit = upto
+    if ingredients_at > 0 then
+        limit = ingredients_at - 1
+    end
+    for k from 1 to limit
+        if not junk[k] and heads[k] is 0 and count(rows[k].said) >= 3 and count(rows[k].said) <= 90 then
+            biggest = max(biggest, rows[k].tall)
+        end
+    end
+    let title_words = words_in(plain_title)
+    var best_score = -1
+    for k from 1 to limit
+        let r = rows[k]
+        if junk[k] or heads[k] is not 0 or count(r.said) < 3 or count(r.said) > 90 or r.tall * 10 < biggest * 8 then
+            skip
+        end
+        var shared = 0
+        let its = words_in(plain_words(r.said))
+        for each w in its
+            if contains(title_words, w) then
+                shared = shared + 1
+            end
+        end
+        var score = 0
+        if count(its) > 0 then
+            score = shared * 1000 div count(its)
+        end
+        if r.tall is biggest then
+            score = score + 1
+        end
+        if score > best_score then
+            best_score = score
+            s.name = r.said
+            -- (A name in big letters is often broken over two lines or three.)
+            var j = k + 1
+            while j <= limit and j <= k + 3 and rows[j].tall is r.tall and rows[j].page is r.page and not junk[j] and heads[j] is 0 and count(s.name) + count(rows[j].said) < 90
+                s.name = s.name & " " & rows[j].said
+                j = j + 1
+            end
+        end
+    end
+    for each extra in [" (video)", " [video]", " (with video)", " + video"]
+        if ends_with(lower(s.name), extra) then
+            s.name = trim(part(s.name, 1, count(s.name) - count(extra)))
+        end
+    end
+    if s.name is "" then
+        s.name = title
+        for each mark in [" - ", " | ", " – ", " — ", " : "]
+            if have at = find(s.name, mark) then
+                s.name = trim(part(s.name, 1, at - 1))
+            end
+        end
+    end
+    if ends_with(lower(s.name), " recipe") then
+        s.name = trim(part(s.name, 1, count(s.name) - 7))
+    end
+    s.kind = guessed_type(s.name)
+    -- How many it serves and how long it takes: said before the steps.
+    var until = n
+    if steps_at > 0 then
+        until = steps_at
+    end
+    var prep = ""
+    var cook = ""
+    for k from 1 to until
+        if junk[k] then
+            skip
+        end
+        for each label in ["servings", "serves", "yields", "yield", "makes", "cuts into"]
+            let v = said_after(rows, k, label)
+            if v is not "" then
+                s.serves = v
+            end
+        end
+        for each label in ["total time", "total", "ready in"]
+            let v = said_after(rows, k, label)
+            if v is not "" then
+                s.takes = v
+            end
+        end
+        for each label in ["prep time", "prep", "preparation time"]
+            let v = said_after(rows, k, label)
+            if v is not "" then
+                prep = v
+            end
+        end
+        for each label in ["cook time", "cook", "cooking time", "bake time"]
+            let v = said_after(rows, k, label)
+            if v is not "" then
+                cook = v
+            end
+        end
+    end
+    if s.takes is "" then
+        if prep is not "" and cook is not "" then
+            s.takes = "{prep} to get ready, {cook} to cook"
+        else if cook is not "" then
+            s.takes = cook
+        else if prep is not "" then
+            s.takes = prep
+        end
+    end
+    return s
+end
+
+-- Did a line run on into the next: are they lines of one paragraph that was broken to fit?
+-- They're on the same page with no gap between, in letters of the same size, the second
+-- doesn't begin with a bullet or a number, and its first word wouldn't have fitted on the
+-- first line before the edge the others reach.
+function runs_on(a: Row, b: Row, edge: whole) returns truth
+    if a.page is not b.page or b.apart or b.begins then
+        return false
+    end
+    if abs(a.tall - b.tall) * 10 > a.tall then
+        return false
+    end
+    let first_word = split(b.said, " ")[1]
+    return a.right + (count(first_word) + 1) * b.tall * 45 div 100 > edge
+end
+
+let measures = [
+    "g",
+    "kg",
+    "mg",
+    "ml",
+    "l",
+    "dl",
+    "cl",
+    "tsp",
+    "tbsp",
+    "tsps",
+    "tbsps",
+    "teaspoon",
+    "teaspoons",
+    "tablespoon",
+    "tablespoons",
+    "cup",
+    "cups",
+    "oz",
+    "ounce",
+    "ounces",
+    "lb",
+    "lbs",
+    "pound",
+    "pounds",
+    "gram",
+    "grams",
+    "litre",
+    "litres",
+    "liter",
+    "liters",
+    "pint",
+    "pints",
+    "quart",
+    "quarts",
+    "pinch",
+    "dash",
+    "drop",
+    "drops",
+    "handful",
+    "can",
+    "cans",
+    "tin",
+    "tins",
+    "clove",
+    "cloves",
+    "slice",
+    "slices",
+    "stick",
+    "sticks",
+    "bunch",
+    "sprig",
+    "sprigs",
+    "large",
+    "medium",
+    "small",
+]
+
+-- Is a line how much of something and nothing more ("200g", "2 tbsp", "4", "½ cup", "drop")?
+function only_amount(words: text) returns truth
+    let pieces = split(lower(trim(words)), " ")
+    if count(pieces) > 2 or count(pieces) is 0 or pieces[1] is "" then
+        return false
+    end
+    if count(pieces) is 2 and not contains(measures, pieces[2]) then
+        return false
+    end
+    if contains(measures, pieces[1]) then
+        return count(pieces) is 1
+    end
+    -- (Figures, with a measure straight after them or not.)
+    var k = 1
+    while k <= count(pieces[1]) and contains(figures & "½¼¾⅓⅔⅛/.,-", part(pieces[1], k, k))
+        k = k + 1
+    end
+    if k is 1 then
+        return false
+    end
+    return k > count(pieces[1]) or contains(measures, part(pieces[1], k, count(pieces[1])))
+end
+
+-- The rows taken for one of a recipe's parts (their mark), as that part's words: a line to
+-- each ingredient or step, lines broken to fit the page made one again.
+function part_from(s: Sorted, mark: whole) returns text
+    var edge = 0
+    for k from 1 to count(s.rows)
+        if s.marks[k] > 0 then
+            edge = max(edge, s.rows[k].right)
+        end
+    end
+    var out: list of text = []
+    var last = 0
+    var next_step = 1
+    for k from 1 to count(s.rows)
+        if s.marks[k] is not mark then
+            if s.marks[k] is not 0 then
+                last = 0
+            end
+            skip
+        end
+        let r = s.rows[k]
+        var said = r.said
+        var numbered = false
+        if mark is 2 then
+            let long = count_long(said)
+            if long > 0 and long < count(said) then
+                said = trim(part(said, long + 1, count(said)))
+                numbered = true
+            else if starts_with(said, "{next_step} ") and count(said) > count("{next_step} ") + 12 then
+                -- (The step's number with nothing after it: the next one in turn, before
+                -- words enough to be a step.)
+                said = trim(part(said, count("{next_step} ") + 1, count(said)))
+                numbered = true
+            else if starts_with(said, "1 ") and count(said) > 14 and next_step > 1 then
+                -- (Or the first again: the steps of the recipe's next part.)
+                said = trim(part(said, 3, count(said)))
+                numbered = true
+                next_step = 1
+            end
+            if numbered then
+                next_step = next_step + 1
+            end
+        end
+        var joins = last > 0 and count(out) > 0 and not numbered and runs_on(s.rows[last], r, edge)
+        if mark is 1 and last > 0 and count(out) > 0 and not joins and s.rows[last].page is r.page and not r.apart then
+            -- (How much, on a line of its own, and what of on the next; and what's said of
+            -- an ingredient in smaller letters under it.)
+            if only_amount(s.rows[last].said) and not only_amount(said) and not contains(figures & "½¼¾⅓⅔⅛", part(said, 1, 1)) then
+                out[count(out)] = out[count(out)] & " " & said
+                last = k
+                skip
+            end
+            if r.tall * 100 <= s.rows[last].tall * 93 and not contains(figures & "½¼¾⅓⅔⅛", part(said, 1, 1)) and not only_amount(out[count(out)]) then
+                if starts_with(said, "(") then
+                    out[count(out)] = out[count(out)] & " " & said
+                else
+                    out[count(out)] = out[count(out)] & ", " & said
+                end
+                skip
+            end
+        end
+        -- (An ingredient begins with how much of it; what begins with a figure is a new one.)
+        if joins and mark is 1 and contains(figures & "½¼¾⅓⅔⅛", part(said, 1, 1)) then
+            joins = false
+        end
+        if joins then
+            let before = out[count(out)]
+            if ends_with(before, "-") and count(before) > 1 and not ends_with(before, " -") then
+                out[count(out)] = before & said
+            else
+                out[count(out)] = before & " " & said
+            end
+        else
+            add(change out, said)
+        end
+        last = k
+    end
+    return join(out, "\n")
+end
+
+-- A recipe made of a page's sorted rows.
+function recipe_from(s: Sorted) returns Recipe
+    var r = blank_recipe()
+    r.name = s.name
+    r.kind = s.kind
+    r.serves = s.serves
+    r.takes = s.takes
+    r.ingredients = part_from(s, 1)
+    r.steps = part_from(s, 2)
+    r.comments = part_from(s, 3)
+    return r
+end
