@@ -154,6 +154,7 @@ may point the other way now.)
 - [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
+- [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
 
 **Games and 3D**
 
@@ -9525,6 +9526,78 @@ which is next in the PDF reader, with a check that holds it.
 The other fonts a PDF carries (TrueType and OpenType's tables, the compact font format CFF,
 and which letter a code means: `fonts.rs`, `ttf.rs`, 846 lines), then a page's instructions
 themselves.
+
+## Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)
+
+Asked for that afternoon ("would there be a way to have machine code written for this
+project to be more efficient or fast", then "start an option for machine code for Bravo to
+be worked on after finishing"), with the Type 1 fonts just read in Bravo at a twentieth of
+the Rust's speed. This is the first step, and the measuring that says what the next ones
+are.
+
+### Where the time goes
+
+Two of the day's yardsticks under the profiler (`BRAVO_MAP=FILE` and
+`tools/bravotest/perfmap.py`, which says how much of the time is in Bravo's own machine
+code and how much in the Rust it calls), on one core of the Pi 4:
+
+| | machine code | memory taken and given back | the Rust it calls, and the system |
+|---|---|---|---|
+| A colour function's value (100,000 of each of three kinds) | 8.8% | 5.1% | 86.1% |
+| A Type 1 font read and its letters drawn (twelve fonts) | 8.9% | 7.8% | 83.3% |
+
+(In the second, a fifth of the whole is making the program's machine code, once.) So the
+machine code isn't what's slow: leaving it is. Of the colour functions' time, 19% went on
+words of sub-languages asked of Rust (found by name, eight places made for what's handed
+over and let go again, six functions deep), 11% on getting from machine code to Rust and
+back, 16% on values let go, copied and counted (each count by an instruction that locks),
+13% on the interpreter working out what machine code had left to it and on functions
+called, 5% on memory.
+
+### The first step: `single`
+
+The PDF's sums round to a number of 32 bits after every step, so that they come out the
+bits the Rust's did: `single(n)`, a word of `machine`, 68 times in the two files (as
+`rounded32`). It was a word like any other: asked of Rust each time, half a millionth of a
+second. It's now a sum, as `machine`'s words for bits have been since 22 December: the
+lowering makes `single(x)` the operation `SingleN` on `x` and a nought that means nothing,
+the interpreter does it in its loop, and machine code does it itself, in two instructions
+(a PC's `cvtsd2ss` and `cvtss2sd`; `fcvt` twice on ARM). The format of a kept program is
+12.
+
+On the Pi 4, before and after (millionths of a second; the Rust's in brackets):
+
+| | before | after |
+|---|---|---|
+| An exponential function's value (0.17) | 5.5 | 2.9 |
+| A table of samples (0.47) | 20.9 | 10.4 |
+| A calculated function (0.44) | 13.6 | 10.7 |
+| A Type 1 letter's outline (9) | 152 | 68 |
+| A Type 1 font read (1,900) | 39,000 | 39,000 |
+
+The same bits as before: every colour function and every letter still as the Rust gave them
+(`bravotest pdf functions`, `pdf type1`). A test program of its own
+(`tests/run/native_single.bravo`: numbers four bytes keep and numbers they don't, a tie
+between two neighbours, the biggest and past it, the smallest and under it, what isn't a
+number, sums rounded as they go in a record's fields and a list) gives the same 21 lines
+with machine code and without, on ARM and as a PC's code under emulation, and they are what
+Python gives rounding the same sums to 32 bits.
+
+Tried and not kept: `single` written straight into the two files in place of the function
+`rounded32` that wraps it. Nothing measurable came of it (2,956 against 2,966 thousand-
+millionths of a second), so the files stay as they were.
+
+### What the profile says is next
+
+After the step, the colour functions spend 13% of their time in machine code. The rest, in
+the order it weighs: functions called and their frames (some 15%, with what machine code
+itself spends opening and leaving them); values counted, copied and let go (12%: a count
+kept without a lock where a value never leaves its core would take most of it); the words
+of sub-languages still asked of Rust (10%: reached by number, and the plain ones done by
+machine code as `single` now is); memory taken and given back (8%: a list emptied in place
+where it's nobody else's, a record of plain parts made by machine code); and what's left to
+the interpreter (7%). The font read is another matter: bytes gone over one at a time,
+which is the wide registers' work (STATUS.md, Speed, 6).
 
 # Games and 3D
 
