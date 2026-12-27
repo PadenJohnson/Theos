@@ -8838,6 +8838,9 @@ weights needs and refuses everything else.
 
 `tools/get-listening.sh` fetches the network and makes the file, once, beside the voice
 (`~/.cache/theos-voices`), and `tools/make-usb.sh` puts it in an image's voices folder.
+(Since that afternoon there are three files: this one and Moonshine in two sizes, below;
+an image carries all three unless it's made with `THEOS_LISTEN=tiny`, which leaves the
+bigger Moonshine and its credit out.)
 
 ### The sums, and the words for them
 
@@ -9358,6 +9361,11 @@ log says how long it took and which was chosen.
 Files this computer hasn't the memory for are left out, the biggest first (a file is in
 memory once while it's read and twice over as numbers; 128 MB are left for everything
 else). Boot options `listen=exact` and `listen=quick` choose without trying.
+
+Since that evening an image carries both sizes (`tools/get-listening.sh` fetches both, and
+`THEOS_LISTEN=tiny` leaves the bigger out), so it's the trial that decides on every
+computer. That's 123 MB more on a stick, 112 MB more in a download as a release compresses
+it (the numbers are two bytes each already, and squeeze little).
 
 ### What's typed
 

@@ -604,12 +604,12 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   others, shared under open licences and run by Theos's own code:
   - **One writes.** Moonshine, by Useful Sensors (MIT licence), was taught on some two
     hundred thousand hours of speech of many kinds. It takes a saying in whole and writes
-    it, a piece of a word at a time, capitals and marks and all. A new Theos stick carries
-    its smaller form (27 million numbers, 54 MB); its bigger form (61 million, 123 MB) gets
-    fewer words wrong for about twice the sums, and where both are there Theos listens with
-    the bigger one on a computer that's quick enough (it tries the computer's speed once, a
-    moment's sums, the first time dictation is switched on) and has the memory to spare,
-    and with the smaller one elsewhere.
+    it, a piece of a word at a time, capitals and marks and all. A stick made from now on
+    carries it in two sizes (27 million numbers, 54 MB; and 61 million, 123 MB, since the
+    evening of 27 December). The bigger gets fewer words wrong for about twice the sums, and
+    Theos listens with it on a computer that's quick enough (it tries the computer's speed
+    once, a moment's sums, the first time dictation is switched on) and has the memory to
+    spare, and with the smaller one elsewhere.
   - **One checks.** NVIDIA's Citrinet-256 (Creative Commons Attribution licence; 9.8
     million numbers, 19.5 MB; taught on a thousand hours of books read aloud), the network
     Theos listened with at first, is asked first whether anything was said at all. The
