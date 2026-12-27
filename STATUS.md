@@ -125,6 +125,24 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **PDF Type 1 fonts in Bravo** (27 December, late afternoon; drawn in the test machine
+  only): the fonts of PostScript, which papers made with LaTeX carry. `type1.bravo`, in the
+  PDF program (727 lines, where there were 433 of Rust; 112 lines of Rust are left, which
+  keep a font as the program made it): the font unscrambled, its letters' names and
+  programs found, a letter's program run for its outline and its width. Held to the Rust
+  bit for bit: whether a file is a font, each letter by name and by code, every letter's
+  width and outline, on this computer's 72 Type 1 fonts (some 58,000 letters), 600 made-up
+  fonts a run, 41 at the words' edges and seven by hand; of 74 mistakes planted, all are
+  caught. Pages come out the same pictures, byte for byte. One place the Rust stopped: a
+  letter built of itself ran it out of stack (a PDF could have stopped the PDF app so);
+  the Bravo follows such letters four deep. The price: a whole font is read in 39
+  thousandths of a second where the Rust took 1.9 (a paper's first pages 38, 25 and 26
+  where they took 18, 14 and 16; later pages a tenth more), a letter's outline in 152
+  millionths where it took 9, kept after the first time. Found on the way, in the Rust
+  that's next to move (`fonts.rs`): where a PDF gives a Type 1 font Windows' table of
+  codes and no names, letters with accents are drawn as the font's first letter (before
+  this change as after); put right when that file moves.
+
 - **Listening with a network that has heard more kinds of speech: Moonshine, in Bravo** (27
   December, afternoon; not tried with a real microphone): asked for that morning ("a
   different network that has heard more kinds of speech, but stick with the open-source
@@ -958,6 +976,10 @@ Newest first; each has its account, with figures, in
   games, sounds, voices and clips made for Theos, so that they're about someone people know:
   the original works' own versions (a book's, not a later film's look, music or voices),
   each one's standing checked first and said in the notes.
+- **The machine code Bravo writes is made quicker next** (27 December 2026): asked for that
+  day, after the question whether machine code could make Theos more efficient or fast: it's
+  the work after the pieces in hand (the second listening network, the Type 1 fonts). The
+  order, with what was measured, is "What I'd do next", 2.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
@@ -972,23 +994,28 @@ Across everything below, in this order:
    real computers, none of it holding the version up: **a register dump from Linux on
    the E6530** (HDMI waits on it), the vault, a Bravo program opened twice, the EDID
    reader in Bravo, and a Steam Deck's first start (docs/hardware.md).
-2. **The part every maker's graphics driver needs** (decided 23 December; Graphics, 1):
-   shaders written in Bravo and compiled for each chip, the processor the first of them,
-   and one way in under the 3D core for any maker's driver. Two stages are done (23
-   December: a shader in Bravo, its instructions, the processor working them out, held
-   to the Rust bit for bit; then an ARM processor's own code made from the instructions
-   by a code maker written in Bravo; then a PC's, that evening). Next, in order: Theos's
-   own shaders made into instructions and code when Theos is built;
-   the 3D core's other shaders written in Bravo, each held to its Rust, and drawn with;
-   the way in for a chip's driver (memory, pictures, programs, draws), with Ivy Bridge's
-   fixed scenes put behind it.
-3. **Theos's other four apps in Bravo as they were** (Bravo, 3): the first step of "work
-   never lost" is done (23 December: any Bravo app's state kept and put back, the
-   Calculator's, and the Clock's); Notes, Contacts, the Calendar and the Game Studio need
-   what the person was doing parted from what they read from files.
-4. **The kernel into Bravo: the compiler's next lessons** (The kernel in Bravo, 1), by what
-   the profiles say now (22 December, after the frames; the table of every part against
-   the Rust is in docs/development.md, "Frames that cost what they use"). Done so far:
+2. **The machine code Bravo writes, made quicker** (asked for on 27 December 2026, as the
+   work after the second listening network and the Type 1 fonts; The kernel in Bravo, 1,
+   and Speed, 6 to 8). What has moved into Bravo is right, and slow beside the Rust it took
+   the place of: on 27 December a Type 1 font was read in 39 thousandths of a second where
+   the Rust took 1.9, a letter's outline made in 152 millionths where it took 9, a colour
+   function's value in 6 to 21 where it took 0.2 to 0.5. Where Bravo's machine code keeps
+   plain numbers in the processor's registers it's already as quick as Rust (the shaders:
+   0.8 to 1.35 times). So, in this order, each step timed on those three and on the table
+   of every part against its Rust (docs/development.md, "Frames that cost what they use"):
+   **(a)** a sub-language's word reached by its number, not found by its name every time
+   (half a millionth of a second a word today; Speed, 8); **(b)** a record's fields and a
+   list's numbers kept in registers round a loop, as a list of bytes has been since 26
+   December; **(c)** records, texts and lists made by machine code where their parts are
+   plain, not by a call to Rust; **(d)** the processor's wide registers, four and eight
+   numbers at once, chosen by what the computer has (Speed, 6), and the heavy sums' loops
+   in the shape each processor is quickest at (on a Pi 4, measured in a small C program,
+   the listening sums are at four fifths of what their loop allows, and two rows of a table
+   at once is 1.45 times as quick; a PC's eight at a time hasn't been measured); **(e)** the
+   ARM kernel reading four numbers in one go (Speed, 7). Machine code written by hand for
+   single loops comes last, if at all: the hottest loop looked at on 27 December was
+   already the instructions one would write.
+   What the profiles said before (22 December, after the frames), and what's done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
    frames that cost what they use (22 December: the firmware interpreter a fifth to a half
@@ -1038,6 +1065,20 @@ Across everything below, in this order:
    report in 2.5 to 8 times its time; a folder listed in 4 to 6; a PDF opened in 5 to 9; the
    unpacker and the fuzzy matching 6 times; the firmware 8; the EDID reader 20; the songs'
    tags and a workbook's first working out 27.
+3. **The part every maker's graphics driver needs** (decided 23 December; Graphics, 1):
+   shaders written in Bravo and compiled for each chip, the processor the first of them,
+   and one way in under the 3D core for any maker's driver. Two stages are done (23
+   December: a shader in Bravo, its instructions, the processor working them out, held
+   to the Rust bit for bit; then an ARM processor's own code made from the instructions
+   by a code maker written in Bravo; then a PC's, that evening). Next, in order: Theos's
+   own shaders made into instructions and code when Theos is built;
+   the 3D core's other shaders written in Bravo, each held to its Rust, and drawn with;
+   the way in for a chip's driver (memory, pictures, programs, draws), with Ivy Bridge's
+   fixed scenes put behind it.
+4. **Theos's other four apps in Bravo as they were** (Bravo, 3): the first step of "work
+   never lost" is done (23 December: any Bravo app's state kept and put back, the
+   Calculator's, and the Clock's); Notes, Contacts, the Calendar and the Game Studio need
+   what the person was doing parted from what they read from files.
 5. **The first sound of a reading sooner, finished** (The voice, 1).
 6. **Sound in deep buffers** (Power, 1): the simplest power saving, measurable in the test
    machine.
@@ -1176,9 +1217,13 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    December: 333 lines; the same bits in numbers of 32 bits, with a word of `machine` that
    rounds to them and the mathematics core's 32-bit power, sine, cosine and logarithms as
    words of `maths`; a calculated function's text is read by the program's own reader of
-   things, so the page's lexer in Rust wasn't needed). Next Type 1 fonts, then the other
-   fonts, each numbers or bytes in and out, held exactly; the page's instructions themselves
-   last,
+   things, so the page's lexer in Rust wasn't needed); and Type 1 fonts (27 December, late
+   afternoon: 433 lines; a font unscrambled, its letters' programs run, every width and
+   outline the same bits on 72 real fonts and 600 made up; a font is read in 39 thousandths
+   of a second where the Rust took 1.9, which the next work on the machine code is measured
+   by). Next the other fonts (TrueType's and OpenType's tables, CFF, and which letter a
+   code means: 846 lines), each numbers or bytes in and out, held exactly; the page's
+   instructions themselves last,
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
