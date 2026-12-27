@@ -355,17 +355,22 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             c.triangle([(x + 26, y + 27), (x + 26, y + 45), (x + 41, y + 36)], bg);
         }
         App::Pinch => {
-            // A mixing bowl with a whisk standing in it and a cup pouring in.
+            // A mixing bowl with a whisk standing in it and a cup, by its handle, pouring in.
             let (cream, poured) = (rgb(255, 236, 200), rgb(255, 212, 118));
             // The whisk: its handle, and its wires going down into the bowl.
             c.line_thick(x + 15, y + 9, x + 23, y + 22, 4, WHITE);
             c.ring(x + 26, y + 28, 7, 2, WHITE, 255);
             c.line_thick(x + 23, y + 21, x + 28, y + 35, 2, WHITE);
-            // The cup, tipped, and what runs out of it.
-            c.triangle([(x + 39, y + 9), (x + 54, y + 14), (x + 50, y + 27)], cream);
-            c.triangle([(x + 39, y + 9), (x + 50, y + 27), (x + 36, y + 21)], cream);
-            c.line_thick(x + 38, y + 20, x + 36, y + 27, 4, poured);
-            c.line_thick(x + 36, y + 27, x + 36, y + 35, 4, poured);
+            // The cup, tipped: its handle on the side that's uppermost (the cup itself hides
+            // the half of the ring that's behind it), and what runs out of it.
+            // (Wider at its mouth than at its base, with the mouth's rim marked: a cup, and not
+            // the lock that a square with a ring on it would be taken for.)
+            c.ring(x + 48, y + 13, 6, 2, cream, 255);
+            c.triangle([(x + 38, y + 11), (x + 54, y + 17), (x + 51, y + 27)], cream);
+            c.triangle([(x + 38, y + 11), (x + 51, y + 27), (x + 35, y + 25)], cream);
+            c.line_thick(x + 38, y + 11, x + 35, y + 25, 2, rgb(238, 198, 140));
+            c.line_thick(x + 37, y + 24, x + 36, y + 29, 4, poured);
+            c.line_thick(x + 36, y + 29, x + 36, y + 35, 4, poured);
             // The bowl, over the ends of both.
             c.round_rect(x + 8, y + 32, 48, 5, 2, WHITE);
             c.triangle([(x + 11, y + 36), (x + 53, y + 36), (x + 45, y + 54)], WHITE);
