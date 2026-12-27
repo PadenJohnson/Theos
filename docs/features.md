@@ -730,9 +730,13 @@ Theos's own language, like Notes and Contacts.
   a recipe's headings and the rings to tick. A recipe with no picture shows its first letter
   on its food type's colour, over waves; a book with nothing in it yet shows the bowl,
   large.
-- The book is a file of plain words ("Pinch.txt", each person's own, kept with Theos's own
-  files and copied by Backup): each recipe under its name, its ingredients, steps and
-  comments under a heading each, so that it can be read without Pinch.
+- **One book for the household**: whoever is using the computer sees the same cook book.
+  Where each person should have their own, Settings, People has a switch for it ("A cook
+  book for each person"): the first person keeps the household's, the others start their
+  own. A recipe that's being written is always the person's own. The book is a file of plain
+  words ("Pinch.txt", kept with Theos's own files and copied by Backup): each recipe under
+  its name, its ingredients, steps and comments under a heading each, so that it can be read
+  without Pinch.
 - Not yet: finding a recipe by saying it (Theos doesn't listen yet); a recipe's photo taken
   out of the web page's PDF; PDFs read straight from a stick; printing a recipe. Tried in
   the test machine only.

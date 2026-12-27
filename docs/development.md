@@ -8539,15 +8539,24 @@ is laid out once into a list of its things, each with its place (`page_bits`), a
 drawing and the press go through that list: nothing can be drawn in one place and pressed in
 another.
 
-The book's file, "Pinch.txt", is each person's own (in the list of those in
-`src/parts/people.bravo`, and among Theos's own files, which Files doesn't show and Backup
-copies), and is words: each recipe under a line of its name after "== ", a line each for
-what's known of it (`Type:`, `Serves:`, `Takes:`, `Photo:`, `Film:`, `Sound:`, `Document:`,
-`Goes with:`, `Added:`), then `Ingredients:` (a line each, after "- "), `Steps:` (numbered)
-and `Comments:`. It's read back to the same recipes it was written from (checked by writing,
-reading and writing again). Photos and other files are kept by their names and stay where they
-are in Theos storage: a film can't be copied into a program's folder (4 MB at the most), and
-needn't be.
+The book's file, "Pinch.txt", is among Theos's own files (which Files doesn't show and Backup
+copies), and is the household's: asked on 27 December, one book whoever is using the computer,
+and each person's own only where Settings says so. So it's in the list of files that can be a
+person's own (`src/parts/people.bravo`), and what a name means is asked with the setting
+(`people::own_file_of`): off, "Pinch.txt" for everyone; on, the first person keeps that one
+and the others have "Pinch-2.txt" and so on. The setting is the computer's, not a person's
+(`Settings::with_computer`), with a switch on Settings' People page; a setting is in eight
+places, four of them the references the settings file's part and the Settings window's layout
+are held to, which the switch went into as well (33,000 made-up windows the same again). A
+recipe that's being written is always the person's own. Tried in the test machine with two
+people: the second saw the first's recipe; with the switch on, an empty book of their own, and
+the first's untouched. The file is words: each recipe under a line of its name after "== ", a
+line each for what's known of it (`Type:`, `Serves:`, `Takes:`, `Photo:`, `Film:`, `Sound:`,
+`Document:`, `Goes with:`, `Added:`), then `Ingredients:` (a line each, after "- "), `Steps:`
+(numbered) and `Comments:`. It's read back to the same recipes it was written from (checked by
+writing, reading and writing again). Photos and other files are kept by their names and stay
+where they are in Theos storage: a film can't be copied into a program's folder (4 MB at the
+most), and needn't be.
 
 A recipe in the wizard is kept as it's written, a moment after each change and as the window
 closes ("Pinch draft.txt", the book's own form with the name of the recipe being changed on
