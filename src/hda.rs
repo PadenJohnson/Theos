@@ -1626,6 +1626,11 @@ pub fn record_start(key: u32) -> Result<String, &'static str> {
     Ok(s.ctls[ci].ins[i].name.clone())
 }
 
+/// Whether something is recording (an app, or dictation: one at a time).
+pub fn recording() -> bool {
+    RECORDING.lock().is_some()
+}
+
 /// What's been recorded since the last call: interleaved 48 kHz 16-bit stereo frames.
 pub fn record_take() -> Vec<i16> {
     let Some((usb, ci)) = *RECORDING.lock() else { return Vec::new() };

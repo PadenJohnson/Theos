@@ -355,6 +355,9 @@ enum DockItem {
     Battery,
     /// The sound: its loudness at a glance, and the panel to change it.
     Sound,
+    /// Dictation: the microphone that types what's said (shown where there's a listening
+    /// file and a core to listen on: `listen.rs`).
+    Listen,
     Power,
 }
 
@@ -1362,6 +1365,7 @@ impl Desktop {
             h.media(5);
         }
         crate::speak::stop();
+        crate::listen::stop();
         self.apps_menu = None;
         self.power_menu = false;
     }
@@ -2883,6 +2887,9 @@ impl Desktop {
             Some("the network")
         } else if crate::speak::active() {
             Some("reading aloud")
+        } else if crate::listen::state() & (2 | 8 | 16) != 0 {
+            // (The microphone's sound is taken every tick, and what was heard typed.)
+            Some("dictation")
         } else if self.studio_busy() {
             Some("the Recording Studio")
         } else if awake {
@@ -3204,6 +3211,12 @@ impl Desktop {
         if crate::speak::load_step(&mut self.storage, &mut self.usb, now) && self.is_open(App::Settings) {
             redraw = true;
         }
+        // Dictation: the listening file found (and read once it's wanted); the microphone's
+        // sound to the ear, what was said to the network on another core, the words typed.
+        crate::feel::doing("the listening file");
+        redraw |= crate::listen::load_step(&mut self.storage, &mut self.usb, now);
+        crate::feel::doing("dictation");
+        redraw |= crate::listen::tick(now);
         crate::feel::doing("reading aloud");
         if self.settings.read_notices {
             let msg = self.toast.as_ref().map(|(m, _)| m.clone());
@@ -5794,6 +5807,12 @@ impl Desktop {
                 0 => String::from("Sound off"),
                 v => format!("Volume {}%", v),
             }),
+            DockItem::Listen => Some(String::from(match crate::listen::state() {
+                s if s & 2 != 0 && s & 16 != 0 => "Getting ready to listen: say it now, it's typed in a moment",
+                s if s & 2 != 0 => "Listening: what you say is typed (click to stop)",
+                s if s & 8 != 0 => "Typing what was said",
+                _ => "Dictation: click, then say what you'd type",
+            })),
             DockItem::Gather => Some(String::from("Bring all windows back")),
             DockItem::Keyboard => Some(String::from(if self.osk.open { "Hide the on-screen keyboard" } else { "On-screen keyboard" })),
             DockItem::Lock => Some(String::from("Kids mode (grown-ups: click to turn it off)")),
@@ -5829,7 +5848,8 @@ impl Desktop {
         let clock_w = self.dock_clock_w();
         let battery_w = self.dock_battery_w();
         let divider = if n > 1 { Self::DOCK_DIVIDER } else { 0 };
-        let fixed = 12 + 17 + clock_w + 10 + 40 + 10 + divider + if battery_w > 0 { battery_w + 6 } else { 0 } + 40 + 6;
+        let listen = crate::listen::offered();
+        let fixed = 12 + 17 + clock_w + 10 + 40 + 10 + divider + if battery_w > 0 { battery_w + 6 } else { 0 } + 40 + 6 + if listen { 40 + 6 } else { 0 };
         let step = (DOCK_ICON + DOCK_GAP).min((m.w - 24 - fixed) / n.max(1)).max(24);
         let width = 12 + n * step - DOCK_GAP + fixed;
         let dock = Rect::new(m.x + (m.w - width) / 2, m.y + m.h - DOCK_H - (BAR_H - DOCK_H) / 2, width, DOCK_H);
@@ -5840,7 +5860,8 @@ impl Desktop {
             .map(|(i, &it)| (it, Rect::new(dock.x + 12 + i as i32 * step + if i > 0 { divider } else { 0 }, iy, DOCK_ICON, DOCK_ICON)))
             .collect();
         let px = dock.x + dock.w - 10 - 40;
-        // (Right to left: the power button, the clock, the battery, the speaker.)
+        // (Right to left: the power button, the clock, the battery, the speaker, and the
+        // microphone where dictation is offered.)
         let mut left = px - 10 - clock_w;
         if battery_w > 0 {
             left -= 6 + battery_w;
@@ -5848,6 +5869,10 @@ impl Desktop {
         }
         left -= 6 + 40;
         v.push((DockItem::Sound, Rect::new(left, dock.y + (DOCK_H - 40) / 2, 40, 40)));
+        if listen {
+            left -= 6 + 40;
+            v.push((DockItem::Listen, Rect::new(left, dock.y + (DOCK_H - 40) / 2, 40, 40)));
+        }
         v.push((DockItem::Power, Rect::new(px, dock.y + (DOCK_H - 40) / 2, 40, 40)));
         (dock, v)
     }
@@ -6281,13 +6306,13 @@ impl Desktop {
         c.glass(dock.x, dock.y, dock.w, dock.h, 20, GLASS, 118);
         let focus = self.focused_app();
         let hover = self.dock_hover.filter(|_| s.contains(self.pointer.0, self.pointer.1));
-        if items.len() > 1 && !matches!(items[1].0, DockItem::Battery | DockItem::Sound | DockItem::Power) {
+        if items.len() > 1 && !matches!(items[1].0, DockItem::Battery | DockItem::Sound | DockItem::Listen | DockItem::Power) {
             // A divider between the Applications button and the open apps.
             let x = items[0].1.x + items[0].1.w + (DOCK_GAP + Self::DOCK_DIVIDER) / 2;
             c.fill_rect_alpha(x, dock.y + 14, 1, dock.h - 28, 0, 40);
         }
         for &(item, r) in &items {
-            if hover == Some(item) && matches!(item, DockItem::Entry(_) | DockItem::Battery | DockItem::Gather | DockItem::Lock | DockItem::Sound) && !(item == DockItem::Sound && self.sound_panel) {
+            if hover == Some(item) && matches!(item, DockItem::Entry(_) | DockItem::Battery | DockItem::Gather | DockItem::Lock | DockItem::Sound | DockItem::Listen) && !(item == DockItem::Sound && self.sound_panel) {
                 c.round_rect_alpha(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14, rgb(255, 255, 255), 170);
             }
             match item {
@@ -6327,6 +6352,21 @@ impl Desktop {
                         c.round_rect(r.x, r.y, r.w, r.h, 12, rgb(214, 220, 230));
                     }
                     draw_speaker(c, r.x + r.w / 2 - 2, r.y + r.h / 2, self.volume_now(), INK);
+                }
+                DockItem::Listen => {
+                    // A microphone: lit while it listens, with a dot while something is
+                    // being said (red) or what was said is being worked out (the accent).
+                    let st = crate::listen::state();
+                    let on = st & 2 != 0;
+                    if on {
+                        c.round_rect(r.x, r.y, r.w, r.h, 12, crate::gfx::accent_pale());
+                    }
+                    draw_microphone(c, r.x + r.w / 2, r.y + r.h / 2, if on { crate::gfx::accent_deep() } else { INK });
+                    if st & 4 != 0 {
+                        c.circle(r.x + r.w - 8, r.y + 8, 4, rgb(224, 58, 58));
+                    } else if st & (8 | 16) != 0 {
+                        c.circle(r.x + r.w - 8, r.y + 8, 4, crate::gfx::accent());
+                    }
                 }
                 DockItem::Keyboard => {
                     // A keyboard: its outline and three rows of keys.
@@ -6386,7 +6426,7 @@ impl Desktop {
         let clock_w = self.dock_clock_w();
         let px = items.last().unwrap().1.x;
         let cx = px - 10 - clock_w;
-        let sep = items.iter().find(|(it, _)| *it == DockItem::Sound).map_or(cx, |(_, r)| r.x);
+        let sep = items.iter().find(|(it, _)| *it == DockItem::Listen).or(items.iter().find(|(it, _)| *it == DockItem::Sound)).map_or(cx, |(_, r)| r.x);
         c.fill_rect_alpha(sep - 9, dock.y + 12, 1, dock.h - 24, 0, 40);
         let (clock, date) = self.clock_strings();
         if date.is_empty() {
@@ -7489,6 +7529,11 @@ impl Desktop {
                 Some(DockItem::Battery) => self.open_settings(Page::ThisPc, false),
                 Some(DockItem::Gather) => self.gather(),
                 Some(DockItem::Keyboard) => self.osk.open = !self.osk.open,
+                Some(DockItem::Listen) => {
+                    if let Some(why) = crate::listen::toggle() {
+                        self.toast = Some((format!("Dictation can't begin: {}", why), Self::now() + 6 * HZ));
+                    }
+                }
                 Some(DockItem::Lock) => self.pin_pad = Some(PinPad::new(PinFor::Unlock)),
                 None => {
                     // The clock and date open the Calendar.
@@ -8481,6 +8526,22 @@ fn draw_speaker(c: &mut Canvas, cx: i32, cy: i32, volume: u8, ink: u32) {
             last = Some(p);
         }
     }
+}
+
+/// A microphone: its head, the cradle under it, its stem and its foot.
+fn draw_microphone(c: &mut Canvas, cx: i32, cy: i32, ink: u32) {
+    c.round_rect(cx - 4, cy - 12, 8, 15, 4, ink);
+    let mut last: Option<(i32, i32)> = None;
+    for step in 0..=10 {
+        let a = 18.0 * step as f32 * core::f32::consts::PI / 180.0;
+        let p = (cx + (8.0 * real::cosf(a) + 8.5) as i32 - 8, cy - 3 + (8.0 * real::sinf(a) + 0.5) as i32);
+        if let Some(q) = last {
+            c.line_thick(q.0, q.1, p.0, p.1, 2, ink);
+        }
+        last = Some(p);
+    }
+    c.fill_rect(cx - 1, cy + 5, 2, 5, ink);
+    c.fill_rect(cx - 5, cy + 10, 10, 2, ink);
 }
 
 fn draw_battery(c: &mut Canvas, r: Rect, p: &crate::battery::Power) {

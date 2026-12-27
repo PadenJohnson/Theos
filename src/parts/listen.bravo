@@ -1,0 +1,275 @@
+-- Listening: what's said, as words. A small network of the Citrinet kind (1-D convolutions
+-- and nothing else), read from a file Theos carries ("english.listen", made from a network
+-- trained by others by `tools/listentest/make-listening.py`), and worked out here: sound to
+-- 80 features every hundredth of a second, the features through the network's blocks, and
+-- for every 80 thousandths of a second the piece of a word that's likeliest, or none.
+--
+-- One of the kernel's parts. The sums that take the time are the maths core's (`use nets`:
+-- a table of weights across a sheet's rows, taps along them); which sums, in what order, on
+-- which of the file's numbers, is here, and so is making words of what comes out.
+--
+-- The file: a first line "theos listening 1 N", N being how many bytes its head is; the
+-- head's lines (`rate`, `hop`, `fft`, `lean`, `mels`, `guard`, a `block` line for each
+-- block: its rows out, how many times over, how many taps, its stride, whether what came in
+-- is added on, its rows in; `classes`; a `piece` line for each piece of a word; `end`); then
+-- the numbers, two bytes each: the window, the mel filters, and each block's in turn.
+
+use machine
+use nets
+
+-- A block: `rounds` times over, taps along each row (`tap_count` of them) and then a table across
+-- the rows (to `filters` rows, with a bias), the last time with every `stride`th column
+-- kept; then each row weighed by what all of them hold (`squeeze`, `excite`); then, where
+-- `residual`, what came into the block, through a table of its own, added on.
+record Block
+    filters: whole
+    rounds: whole
+    tap_count: whole
+    stride: whole
+    residual: truth
+    rows_in: whole
+    row_taps: list of list of byte
+    tables: list of list of byte
+    biases: list of list of byte
+    squeeze: list of byte
+    excite: list of byte
+    res_table: list of byte
+    res_bias: list of byte
+end
+
+-- A network read from its file: how sound is cut up (`hop` samples from one look to the
+-- next through `window`; `lean`: how much of the sample before is taken off each), the mel
+-- filters (`mels` rows of `bins`), what's added before the logarithm, the blocks, the last
+-- table (to `classes` rows: a piece each, and one for "nothing"), and the pieces. `problem`
+-- says why a file couldn't be read ("": it could).
+record Net
+    problem: text
+    rate: whole
+    hop: whole
+    lean: number
+    mels: whole
+    bins: whole
+    guard: number
+    window: list of byte
+    filters: list of byte
+    blocks: list of Block
+    classes: whole
+    last_table: list of byte
+    last_bias: list of byte
+    pieces: list of text
+end
+
+function no_net(why: text) returns Net
+    return Net(
+        problem: why,
+        rate: 0,
+        hop: 0,
+        lean: 0.0,
+        mels: 0,
+        bins: 0,
+        guard: 0.0,
+        window: [],
+        filters: [],
+        blocks: [],
+        classes: 0,
+        last_table: [],
+        last_bias: [],
+        pieces: [],
+    )
+end
+
+-- Where a file's numbers are being taken from, and whether one ran past its end.
+record Taking
+    at: whole
+    short: truth
+end
+
+-- The next `many` numbers of the file (two bytes each), four bytes each.
+function taken(file: list of byte, change t: Taking, many: whole) returns list of byte
+    if many < 0 or t.at + many * 2 - 1 > count(file) then
+        t.short = true
+        return []
+    end
+    let numbers = wider(bytes_at(file, t.at, many * 2))
+    t.at = t.at + many * 2
+    return numbers
+end
+
+-- A network from its file.
+function net_of(file: list of byte) returns Net
+    if count(file) < 64 then
+        return no_net("it's too short to be a listening file")
+    end
+    let first = split(split(text_at(file, 1, 64), "\n")[1], " ")
+    if count(first) is not 4 or first[1] is not "theos" or first[2] is not "listening" or first[3] is not "1" then
+        return no_net("it isn't a listening file of the first kind")
+    end
+    let head_long = whole(first[4]) or else 0
+    if head_long < 64 or head_long > count(file) or head_long > 200000 then
+        return no_net("its head is damaged")
+    end
+    var n = no_net("")
+    var fft = 0
+    for each row in split(text_at(file, 1, head_long), "\n")
+        let words = split(row, " ")
+        let said = words[1]
+        if said is "rate" and count(words) is 2 then
+            n.rate = whole(words[2]) or else 0
+        else if said is "hop" and count(words) is 2 then
+            n.hop = whole(words[2]) or else 0
+        else if said is "fft" and count(words) is 2 then
+            fft = whole(words[2]) or else 0
+        else if said is "lean" and count(words) is 2 then
+            n.lean = number(words[2]) or else 0.0
+        else if said is "mels" and count(words) is 2 then
+            n.mels = whole(words[2]) or else 0
+        else if said is "guard" and count(words) is 2 then
+            n.guard = number(words[2]) or else 0.0
+        else if said is "classes" and count(words) is 2 then
+            n.classes = whole(words[2]) or else 0
+        else if said is "piece" then
+            add(change n.pieces, part(row, 7, count(row)))
+        else if said is "block" and count(words) is 7 then
+            add(
+                change n.blocks,
+                Block(
+                    filters: whole(words[2]) or else 0,
+                    rounds: whole(words[3]) or else 0,
+                    tap_count: whole(words[4]) or else 0,
+                    stride: whole(words[5]) or else 0,
+                    residual: words[6] is "1",
+                    rows_in: whole(words[7]) or else 0,
+                    row_taps: [],
+                    tables: [],
+                    biases: [],
+                    squeeze: [],
+                    excite: [],
+                    res_table: [],
+                    res_bias: [],
+                ),
+            )
+        end
+    end
+    if n.rate < 8000 or n.hop < 1 or fft < 16 or fft > 65536 or n.mels < 1 or n.mels > 512 or count(n.blocks) < 1 or count(n.blocks) > 200 then
+        return no_net("its head doesn't say what a network needs")
+    end
+    if n.classes is not count(n.pieces) + 1 then
+        return no_net("it has {count(n.pieces)} pieces of words for {n.classes} rows")
+    end
+    n.bins = fft div 2 + 1
+    var t = Taking(at: head_long + 1, short: false)
+    n.window = taken(file, change t, fft)
+    n.filters = taken(file, change t, n.mels * n.bins)
+    var rows = n.mels
+    for k from 1 to count(n.blocks)
+        var b = n.blocks[k]
+        if b.filters < 8 or b.filters > 4096 or b.rounds < 1 or b.rounds > 16 or b.tap_count < 1 or b.tap_count > 255 or b.stride < 1 or b.stride > 8 or b.rows_in is not rows then
+            return no_net("its block {k} isn't one a network can have")
+        end
+        var rows_now = rows
+        for r from 1 to b.rounds
+            add(change b.row_taps, taken(file, change t, rows_now * b.tap_count))
+            add(change b.tables, taken(file, change t, b.filters * rows_now))
+            add(change b.biases, taken(file, change t, b.filters))
+            rows_now = b.filters
+        end
+        b.squeeze = taken(file, change t, b.filters div 8 * b.filters)
+        b.excite = taken(file, change t, b.filters * (b.filters div 8))
+        if b.residual then
+            b.res_table = taken(file, change t, b.filters * rows)
+            b.res_bias = taken(file, change t, b.filters)
+        end
+        n.blocks[k] = b
+        rows = b.filters
+    end
+    n.last_table = taken(file, change t, n.classes * rows)
+    n.last_bias = taken(file, change t, n.classes)
+    if t.short then
+        return no_net("it ends before its numbers do")
+    end
+    return n
+end
+
+-- For every 80 thousandths of a second of a sound, which row of the network's last table is
+-- the likeliest (from 0; the last row is "nothing"). The sound is samples of two bytes each,
+-- as many a second as the network's `rate`. None, for a sound too short to look at.
+function likeliest(n: Net, sound: list of byte) returns list of whole
+    let nobody = bytes_at(n.window, 1, 0)
+    var x = spectra(sound, n.window, n.hop, n.lean)
+    if count(x) is 0 then
+        return []
+    end
+    -- (What's heard, by pitch as the ear spaces pitches; its logarithm; each pitch's row
+    -- brought level.)
+    x = levelled(logged(across(x, n.bins, n.filters, n.mels, nobody, 1), n.guard), n.mels)
+    var rows = n.mels
+    for each b in n.blocks
+        var out = x
+        var rows_now = rows
+        for r from 1 to b.rounds
+            var stride = 1
+            if r is b.rounds then
+                stride = b.stride
+            end
+            out = across(
+                along(out, rows_now, b.row_taps[r], b.tap_count, stride),
+                rows_now,
+                b.tables[r],
+                b.filters,
+                b.biases[r],
+                1,
+            )
+            rows_now = b.filters
+            if r < b.rounds then
+                out = ramped(out)
+            end
+        end
+        -- (Each row weighed by what all of them hold, over the whole sound.)
+        let small = b.filters div 8
+        let held = ramped(across(row_means(out, b.filters), b.filters, b.squeeze, small, nobody, 1))
+        out = row_scaled(
+            out,
+            b.filters,
+            squashed(across(held, small, b.excite, b.filters, nobody, 1)),
+        )
+        if b.residual then
+            out = summed(out, across(x, rows, b.res_table, b.filters, b.res_bias, b.stride))
+        end
+        x = ramped(out)
+        rows = b.filters
+    end
+    return highest_rows(across(x, rows, n.last_table, n.classes, n.last_bias, 1), n.classes)
+end
+
+-- Words from the likeliest rows: a row said several times running is said once; "nothing"
+-- parts two sayings of the same; a piece that begins "##" goes straight on from the piece
+-- before (or, with none before it, begins a word); an apostrophe belongs to the words on
+-- both its sides; and what stands in square brackets is a mark, not a word.
+function words_of(n: Net, rows: list of whole) returns text
+    let nothing_said = n.classes - 1
+    var said: list of text = []
+    var before = nothing_said
+    for each r in rows
+        if r is not before and r is not nothing_said and r >= 0 and r < count(n.pieces) then
+            let piece = n.pieces[r + 1]
+            if not starts_with(piece, "[") then
+                add(change said, piece)
+            end
+        end
+        before = r
+    end
+    var out = trim(replace(replace(join(said, " "), " ##", ""), " ' ", "'"))
+    -- (A piece that goes on from nothing, at the very start, is a word's start itself.)
+    if starts_with(out, "##") then
+        out = part(out, 3, count(out))
+    end
+    return out
+end
+
+-- What's said in a sound.
+function heard(n: Net, sound: list of byte) returns text
+    if n.problem is not "" then
+        return ""
+    end
+    return words_of(n, likeliest(n, sound))
+end

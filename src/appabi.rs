@@ -408,6 +408,12 @@ pub mod speak {
     pub const NOW: u64 = 5;
     /// (from) -> 1 if reading for `from` has come to its end since this was last asked.
     pub const FINISHED: u64 = 6;
+    /// (what) -> how dictation stands after it (`listen::state`: bit 0, it's offered; bit
+    /// 1, it's on; bit 2, something is being said; bit 3, what was said is still being
+    /// worked out or typed; bit 4, the listening file is still being read). What's said
+    /// into the microphone is typed where the keys go, as a keyboard would type it. `what`
+    /// 0: switch it off; 1: switch it on; anything else: only ask.
+    pub const DICTATE: u64 = 7;
 }
 
 /// Where an app's video picture shows through its own (`call::VIDEO_FRAME`): the colour the

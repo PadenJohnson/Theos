@@ -1215,6 +1215,18 @@ impl Process {
                     self.speak_done &= !bit;
                     self.regs.answer(done as u64);
                 }
+                crate::appabi::speak::DICTATE => {
+                    match b {
+                        0 => crate::listen::stop(),
+                        1 => {
+                            if let Err(why) = crate::listen::start() {
+                                kprintln!("listen: an app asked for dictation, which couldn't begin: {}", why);
+                            }
+                        }
+                        _ => {}
+                    }
+                    self.regs.answer(crate::listen::state());
+                }
                 _ => {
                     // (Whether it finished is kept for `FINISHED`, not lost to this question.)
                     if crate::speak::finished(b as u32) {
@@ -2061,6 +2073,8 @@ impl Process {
                 self.regs.answer(out.len() as u64);
             }
             call::MIC_ON => {
+                // (An app's recording has the microphone: dictation gives way to it.)
+                crate::listen::stop();
                 let r = crate::hda::record_start(a as u32);
                 link.mic_on.store(r.is_ok(), SeqCst);
                 let (t, ok) = match &r {

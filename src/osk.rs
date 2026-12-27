@@ -42,7 +42,7 @@ const LETTERS: [&str; 3] = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 const SYMBOLS: [&str; 3] = ["1234567890", "-/:;()$&@\"", ".,?!'#%*+="];
 
 /// A character's set 1 scancode and whether it needs Shift (US layout).
-fn scancode(c: char) -> Option<(u8, bool)> {
+pub fn scancode(c: char) -> Option<(u8, bool)> {
     const ROWS: [(u8, &str, &str); 4] = [(0x02, "1234567890-=", "!@#$%^&*()_+"), (0x10, "qwertyuiop[]", "QWERTYUIOP{}"), (0x1E, "asdfghjkl;'`", "ASDFGHJKL:\"~"), (0x2B, "\\zxcvbnm,./", "|ZXCVBNM<>?")];
     for (first, plain, shifted) in ROWS {
         if let Some(i) = plain.find(c) {

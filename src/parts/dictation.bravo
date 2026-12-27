@@ -1,0 +1,381 @@
+-- Dictation: what the microphone hears made ready for the listening part, and what's typed
+-- for the words it heard.
+--
+-- One of the kernel's parts, beside `listen`: that one is busy on another core while it
+-- works a sound out, and this one is asked many times a second meanwhile, so it's a part of
+-- its own.
+--
+-- The sound comes as the sound card gives it: 48,000 samples a second, left and right, two
+-- bytes each. The network listens to 16,000 a second of one. So left and right are added,
+-- what's higher than a voice needs is filtered away (63 taps: whole up to 5,500 a second,
+-- gone from 8,500), and every third sample is kept. Then where something is said: the
+-- sound is measured fifty times a second against how loud the room is by itself (the
+-- quietest measure of the last second and a half). Three loud measures running begin a
+-- saying, with the third of a second before them; four fifths of a second without one end
+-- it. What ends is handed back, to be made words of.
+--
+-- And what's typed: the words as they were heard, with a capital where a sentence begins
+-- and for "I", and the marks that are said by name ("comma", "full stop", "question mark",
+-- "new line") as the marks themselves.
+
+use machine
+
+-- How many samples make a measure (a fiftieth of a second of what the network hears), and
+-- how many bytes that is.
+let measure = 320
+let measure_bytes = 640
+
+-- How many measures are kept from before a saying begins, and of the quiet after it.
+let lead_measures = 15
+let tail_measures = 10
+
+-- How many loud measures running begin a saying; how many without one end it; how many
+-- loud ones it has to have had to count as said at all (fewer: a click, a knock).
+let to_begin = 3
+let to_end = 40
+let at_least = 8
+
+-- A long saying is cut where the one speaking next draws breath: from 12 seconds on, at
+-- eight quiet measures running; and at 20 seconds wherever it is.
+let long_saying = 600
+let short_pause = 8
+let longest_saying = 1000
+
+-- How many measures the room's own loudness is looked for in, how much more than that a
+-- measure's power has to be to be loud (six times: about 8 decibels), and the least that's
+-- loud at all (a microphone that gives nothing but noughts hears nothing).
+let room_measures = 75
+let above_room = 6.0
+let least_loud = 900.0
+
+-- After how many measures with nothing said the ear has waited long enough (20 seconds).
+let tired_after = 1000
+
+-- What's kept from one piece of sound to the next. `taps`: the filter. `waiting`: the
+-- samples the filter hasn't done with (the last 62, and what's left of three). `lead`:
+-- the last third of a second, while nothing is being said. `saying`: what's being said.
+-- `ended`: sayings that have ended and haven't been handed back. `levels`: the last
+-- measures' power, for the room's. `power`, `in_measure`: the measure being taken.
+-- `loud_run`: loud measures running, before a saying. `quiet_run`: measures since a loud
+-- one, in a saying. `loud_count`, `measures`: the saying's loud measures, and all of them.
+-- `idle`: measures since anything was said.
+record Ear
+    taps: list of number
+    waiting: list of number
+    lead: list of byte
+    saying: list of byte
+    ended: list of list of byte
+    levels: list of number
+    speaking: truth
+    power: number
+    in_measure: whole
+    loud_run: whole
+    quiet_run: whole
+    loud_count: whole
+    measures: whole
+    idle: whole
+end
+
+-- The filter's first 32 taps, the last of them its middle: it reads the same both ways.
+function half_taps() returns list of number
+    return [
+        0.0000414458,
+        0.0002417180,
+        0.0003534421,
+        0.0000921643,
+        -0.0005569333,
+        -0.0011028371,
+        -0.0008079866,
+        0.0005788651,
+        0.0022256105,
+        0.0025250319,
+        0.0004292440,
+        -0.0031510832,
+        -0.0053510651,
+        -0.0033776248,
+        0.0026661183,
+        0.0086798235,
+        0.0089486181,
+        0.0009921031,
+        -0.0108809558,
+        -0.0171252589,
+        -0.0099123405,
+        0.0090964011,
+        0.0268988107,
+        0.0267449793,
+        0.0015498493,
+        -0.0363699835,
+        -0.0581108647,
+        -0.0345049056,
+        0.0432856165,
+        0.1529708742,
+        0.2492110796,
+        0.2874400867,
+    ]
+end
+
+-- An ear that has heard nothing yet.
+function new_ear() returns Ear
+    var taps = half_taps()
+    for k from 31 to 1 step -1
+        add(change taps, taps[k])
+    end
+    return Ear(
+        taps: taps,
+        waiting: [],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+end
+
+-- A saying is over. `off`: how many measures of the quiet at its end aren't wanted. It's
+-- kept to be handed back if enough of it was loud; what came last is what comes before
+-- the next.
+function end_saying(change e: Ear, off: whole)
+    let keep = count(e.saying) - max(off, 0) * measure_bytes
+    if e.loud_count >= at_least and keep > 0 then
+        add(change e.ended, bytes_at(e.saying, 1, keep))
+    end
+    let tail = min(count(e.saying), lead_measures * measure_bytes)
+    e.lead = bytes_at(e.saying, count(e.saying) - tail + 1, tail)
+    e.saying = []
+    e.speaking = false
+    e.loud_run = 0
+    e.quiet_run = 0
+    e.loud_count = 0
+    e.measures = 0
+    e.idle = 0
+end
+
+-- A measure is full: is it loud, and what follows from that.
+function measured(change e: Ear)
+    let level = e.power / measure
+    e.power = 0.0
+    e.in_measure = 0
+    -- (The room: the quietest of the last measures. Speech dips to it between words; a
+    -- room that grows louder is known a second and a half later.)
+    add(change e.levels, level)
+    if count(e.levels) > room_measures then
+        remove(change e.levels, 1)
+    end
+    var room = level
+    for each l in e.levels
+        if l < room then
+            room = l
+        end
+    end
+    let loud = level > least_loud and level > room * above_room
+    if e.speaking then
+        e.measures = e.measures + 1
+        if loud then
+            e.quiet_run = 0
+            e.loud_count = e.loud_count + 1
+        else
+            e.quiet_run = e.quiet_run + 1
+        end
+        if e.quiet_run >= to_end then
+            end_saying(change e, e.quiet_run - tail_measures)
+        else if e.measures >= longest_saying or (e.measures >= long_saying and e.quiet_run >= short_pause) then
+            -- (Cut: what's said next is a saying of its own, and has to be loud itself.)
+            if e.loud_count >= at_least then
+                add(change e.ended, e.saying)
+            end
+            e.saying = []
+            e.loud_count = 0
+            e.measures = 0
+        end
+        return
+    end
+    e.idle = e.idle + 1
+    if count(e.lead) > lead_measures * measure_bytes then
+        e.lead = bytes_at(
+            e.lead,
+            count(e.lead) - lead_measures * measure_bytes + 1,
+            lead_measures * measure_bytes,
+        )
+    end
+    if loud then
+        e.loud_run = e.loud_run + 1
+    else
+        e.loud_run = 0
+    end
+    if e.loud_run >= to_begin then
+        e.saying = e.lead
+        e.lead = []
+        e.speaking = true
+        e.quiet_run = 0
+        e.loud_count = e.loud_run
+        e.measures = count(e.saying) div measure_bytes
+        e.idle = 0
+    end
+end
+
+-- More of the microphone's sound (48,000 samples a second, left and right, two bytes
+-- each). What comes back is a saying that has ended, as the listening part wants it (16,000
+-- samples a second, two bytes each), or nothing: most times nothing.
+function fed(change e: Ear, sound: list of byte) returns list of byte
+    var mono = e.waiting
+    for k from 0 to count(sound) div 4 - 1
+        -- (Two bytes are a number from -32768 to 32767. Read as one from 0 and brought
+        -- down, which is far quicker here than `signed` is: 20 thousand-millionths of a
+        -- second where that takes 640.)
+        var l = unsigned(sound, k * 4 + 1, 2)
+        if l > 32767 then
+            l = l - 65536
+        end
+        var r = unsigned(sound, k * 4 + 3, 2)
+        if r > 32767 then
+            r = r - 65536
+        end
+        add(change mono, (l + r) / 2.0)
+    end
+    let taps = e.taps
+    let most = count(mono) - 62
+    var t = 1
+    while t <= most
+        var sum = 0.0
+        for j from 1 to 63
+            sum = sum + taps[j] * mono[t + j - 1]
+        end
+        let sample = low_bits(min(max(round(sum), -32768), 32767), 16)
+        if e.speaking then
+            add(change e.saying, low_bits(sample, 8))
+            add(change e.saying, shift_right(sample, 8))
+        else
+            add(change e.lead, low_bits(sample, 8))
+            add(change e.lead, shift_right(sample, 8))
+        end
+        e.power = e.power + sum * sum
+        e.in_measure = e.in_measure + 1
+        if e.in_measure >= measure then
+            measured(change e)
+        end
+        t = t + 3
+    end
+    var left: list of number = []
+    for k from t to count(mono)
+        add(change left, mono[k])
+    end
+    e.waiting = left
+    if count(e.ended) is 0 then
+        return []
+    end
+    let saying = e.ended[1]
+    remove(change e.ended, 1)
+    return saying
+end
+
+-- Listening stops: what was being said, if anything was (it's taken as ended), or a saying
+-- that had ended and wasn't handed back yet. Nothing: there's no more.
+function last_said(change e: Ear) returns list of byte
+    if e.speaking then
+        end_saying(change e, 0)
+    end
+    if count(e.ended) is 0 then
+        return []
+    end
+    let saying = e.ended[1]
+    remove(change e.ended, 1)
+    return saying
+end
+
+-- Whether nothing has been said for so long that listening may as well stop.
+function tired(e: Ear) returns truth
+    return not e.speaking and e.idle >= tired_after
+end
+
+-- Whether something is being said just now.
+function hearing(e: Ear) returns truth
+    return e.speaking
+end
+
+-- Where the typing stands in one go of dictation: whether the next word begins a sentence,
+-- and whether it's at a line's start (no space before it).
+record Writing
+    sentence: truth
+    line_start: truth
+end
+
+function new_writing() returns Writing
+    return Writing(sentence: true, line_start: true)
+end
+
+-- A word as it's written: with a capital where a sentence begins, and "I" always.
+function as_written(word: text, sentence: truth) returns text
+    if word is "i" or starts_with(word, "i'") then
+        return "I" & part(word, 2, count(word))
+    end
+    if sentence then
+        return upper(part(word, 1, 1)) & part(word, 2, count(word))
+    end
+    return word
+end
+
+-- What's typed for what was heard (words in small letters with a space between them, as
+-- the listening part gives them). A mark said by name is the mark, set against the word
+-- before it: "comma", "full stop" or "period" (but "a period of"), "question mark",
+-- "exclamation mark", and "new line" and "new paragraph", which are Enter once and twice.
+-- (The network was taught on books read aloud, where nobody says a mark's name: it hears
+-- "ful stop" and "questioned mark" often enough that those are taken for the marks too.)
+function written(change w: Writing, heard: text) returns text
+    var out = ""
+    let said = split(trim(heard), " ")
+    var k = 1
+    while k <= count(said)
+        let word = said[k]
+        var following = ""
+        if k < count(said) then
+            following = said[k + 1]
+        end
+        var mark = ""
+        var used = 1
+        if word is "comma" then
+            mark = ","
+        else if word is "period" and following is not "of" then
+            mark = "."
+        else if (word is "full" or word is "ful") and following is "stop" then
+            mark = "."
+            used = 2
+        else if (word is "question" or word is "questioned" or word is "questions") and following is "mark" then
+            mark = "?"
+            used = 2
+        else if word is "exclamation" and (following is "mark" or following is "point") then
+            mark = "!"
+            used = 2
+        else if word is "new" and following is "line" then
+            mark = "\n"
+            used = 2
+        else if word is "new" and following is "paragraph" then
+            mark = "\n\n"
+            used = 2
+        end
+        if mark is not "" then
+            out = out & mark
+            if mark is "," then
+                w.line_start = false
+            else
+                w.sentence = true
+                w.line_start = starts_with(mark, "\n")
+            end
+        else if word is not "" then
+            if not w.line_start then
+                out = out & " "
+            end
+            out = out & as_written(word, w.sentence)
+            w.sentence = false
+            w.line_start = false
+        end
+        k = k + used
+    end
+    return out
+end

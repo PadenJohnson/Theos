@@ -174,6 +174,7 @@ mod irq;
 mod interrupts;
 mod keys;
 mod library;
+mod listen;
 // The locked file (kept free of the kernel: tools/theoslock builds this file too).
 #[allow(dead_code)]
 mod lock;
@@ -764,6 +765,8 @@ extern "C" fn kernel_main() -> ! {
         Err((worst, over)) => kprintln!("3d: runs of pixels gave other pictures than the plain way (up to {} of 255 off, {} pixels): not used", worst, over),
     }
     speech::vits::set_runner(smp::run);
+    // (How long the listening network's sums take is said in the log after each saying.)
+    bravo::kit::set_nets_clock(cpu::now_us);
     // From here another core keeps the boot screen's bar moving.
     bootscreen::animate();
     cpu::sample(); // starts the clock and power counters
@@ -1194,6 +1197,12 @@ extern "C" fn kernel_main() -> ! {
     for w in cmdline.split_whitespace() {
         if let Some(name) = w.strip_prefix("open=") {
             desktop.open_named(name);
+        }
+        // Boot option "hear=<file>": a sound in the stick's voices folder heard in place of
+        // the microphone, as soon as there's a listening file to hear it with (for trying
+        // dictation where there's no microphone).
+        if let Some(name) = w.strip_prefix("hear=") {
+            listen::hear_test(name);
         }
     }
     // Boot option "testwifi": the Printers app's Wi-Fi panel with made-up networks (an emulator
