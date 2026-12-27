@@ -83,3 +83,61 @@ function over(a: whole, b: whole) returns whole
     end
     return a div b
 end
+
+-- Four bytes, and two, the lowest first, from a place counted from 0.
+function le32(d: list of byte, o: whole) returns whole
+    return unsigned(d, o + 1, 4)
+end
+
+function le16(d: list of byte, o: whole) returns whole
+    return unsigned(d, o + 1, 2)
+end
+
+-- What a film's pictures are, by the Windows header a stream has for them (which an MKV
+-- made from an AVI carries too): its four letters say how they're packed.
+function windows_picture(f: list of byte) returns Picture
+    if count(f) < 20 then
+        return picture_of(0, [], "unknown")
+    end
+    -- (What follows the header is settings, for the packings that want them.)
+    var extra: list of byte = []
+    if count(f) >= 40 then
+        let after = min(max(le32(f, 0), 40), count(f))
+        extra = bytes_at(f, after + 1, count(f) - after)
+    end
+    let letters = upper(text_at(f, 17, 4))
+    if contains(["MJPG", "AVRN", "LJPG", "JPGL", "DMB1", "MJPA"], letters) then
+        return picture_of(8, [], "")
+    end
+    if contains(["XVID", "DIVX", "DX50", "FMP4", "MP4V", "M4S2", "3IV2", "XVIX", "BLZ0", "DXGM", "RMP4", "SEDG", "WV1F", "UMP4", "MP4S"], letters) then
+        return picture_of(5, extra, "")
+    end
+    if contains(["H264", "X264", "AVC1", "DAVC", "VSSH"], letters) then
+        return picture_of(2, [], "")
+    end
+    if contains(["HEVC", "H265", "HVC1", "X265"], letters) then
+        return picture_of(4, [], "")
+    end
+    if contains(["MPG2", "MPEG", "MPG1", "MMES", "PIM1", "PIM2", "EM2V"], letters) then
+        return picture_of(7, extra, "")
+    end
+    if contains(["H263", "U263", "S263", "M263", "X263"], letters) then
+        return picture_of(6, [], "")
+    end
+    if letters is "VP80" then
+        return picture_of(10, [], "")
+    end
+    if letters is "VP90" then
+        return picture_of(11, [], "")
+    end
+    if contains(["DIV3", "MP43", "MPG3", "DIV4", "DIV5", "DIV6", "DVX3", "AP41", "COL1", "COL0"], letters) then
+        return picture_of(9, [], "")
+    end
+    if contains(["MP42", "MPG4", "DIV2"], letters) then
+        return picture_of(0, [], "Microsoft MPEG-4 version 1 or 2")
+    end
+    if contains(["WMV1", "WMV2", "WMV3", "WVC1", "WMVA"], letters) then
+        return picture_of(0, [], "Windows Media Video")
+    end
+    return picture_of(0, [], text_at(f, 17, 4))
+end

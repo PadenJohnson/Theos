@@ -337,7 +337,7 @@ function pictures_by(id: text, private: list of byte) returns Picture
         return picture_of(0, [], "AV1")
     end
     if id is "V_MS/VFW/FOURCC" then
-        return picture_of(100, private, "")
+        return windows_picture(private)
     end
     if id is "V_REAL/RV40" or id is "V_REAL/RV30" then
         return picture_of(0, [], "RealVideo")

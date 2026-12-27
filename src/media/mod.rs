@@ -14,7 +14,6 @@ pub mod alac;
 pub mod ac3tab;
 pub mod amr;
 pub mod audiofile;
-pub mod avi;
 pub mod dec;
 pub mod dts;
 pub mod engine;
@@ -56,7 +55,7 @@ pub fn open_demux(read: &mut Read, size: u64) -> Result<Box<dyn Demux>, String> 
         return r;
     }
     if head.len() >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"AVI " {
-        return avi::AviDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>);
+        return told::Told::open("avi_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>);
     }
     if head.len() >= 8 && [&b"ftyp"[..], b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot"].contains(&&head[4..8]) {
         return told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>);

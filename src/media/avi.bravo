@@ -1,0 +1,564 @@
+-- AVI files (older cameras, Xvid and DivX films): pictures and sound of any packing, found
+-- by the file's index (the old idx1, or OpenDML's) for key pictures and for going to a time;
+-- where a file has no index, by walking its chunks. A file of functions for `media.bravo`.
+--
+-- An AVI is chunks inside lists: four letters, a length, and that many bytes. The `hdrl`
+-- list says what streams there are (`strh`, `strf`: a Windows header for pictures or for
+-- sound); the `movi` lists hold the streams' chunks, named by the stream's number and what
+-- they are ("00dc", "01wb"); an index says where each is and whether a picture can be made
+-- from it alone.
+
+use machine
+use drive
+use "film"
+
+-- A stream as the file's head tells it: what it is (its four letters as a number, the first
+-- lowest), its time's scale and rate, how long a sample is (nought: they vary), its Windows
+-- header, and for OpenDML where each of its index chunks is and how long (in pairs).
+record AviStream
+    kind: whole
+    scale: whole
+    rate: whole
+    sample_long: whole
+    format: list of byte
+    supers: list of whole
+end
+
+-- An AVI open: each stream's chunks as rows of three numbers of eight bytes (where the
+-- chunk's bytes are; how many, with a 1 above them if a picture can be made from it alone;
+-- when it's shown, in millionths of a second), how many chunks, and which comes next.
+record Avi
+    video: list of byte
+    audio: list of byte
+    video_many: whole
+    audio_many: whole
+    video_next: whole
+    audio_next: whole
+end
+
+-- What opening one gives: the file as it's kept, how long it lasts, and its pictures and
+-- sound if it has them.
+record AviOpened
+    film: Avi
+    lasts: whole
+    seen: truth
+    picture: Picture
+    heard: truth
+    sound: Sound
+end
+
+function no_avi() returns Avi
+    return Avi(video: [], audio: [], video_many: 0, audio_many: 0, video_next: 0, audio_next: 0)
+end
+
+-- The letters "vids", "auds", "LIST", "RIFF" and the rest as the numbers they are read as.
+let avi_vids = 1935960438
+let avi_auds = 1935963489
+let avi_list = 1414744396
+let avi_riff = 1179011410
+let avi_hdrl = 1819436136
+let avi_movi = 1769369453
+let avi_idx1 = 829973609
+let avi_avih = 1751742049
+let avi_strl = 1819440243
+let avi_strh = 1752331379
+let avi_strf = 1718776947
+let avi_indx = 2019847785
+
+function avi_place(chunks: list of byte, i: whole) returns whole
+    return nth_number(chunks, i * 3)
+end
+
+function avi_long(chunks: list of byte, i: whole) returns whole
+    return low_bits(nth_number(chunks, i * 3 + 1), 32)
+end
+
+function avi_key(chunks: list of byte, i: whole) returns truth
+    return shift_down(nth_number(chunks, i * 3 + 1), 32) is not 0
+end
+
+function avi_time(chunks: list of byte, i: whole) returns whole
+    return nth_number(chunks, i * 3 + 2)
+end
+
+-- The nth number of eight bytes in a row of them (from 0), and a number put at a row's end.
+function nth_number(numbers: list of byte, i: whole) returns whole
+    return unsigned(numbers, i * 8 + 1, 8)
+end
+
+function put_number(change out: list of byte, v: whole)
+    for k from 0 to 7
+        add(change out, low_bits(shift_down(v, 8 * k), 8))
+    end
+end
+
+-- One whole number divided by another above nought, towards nought, whatever the first
+-- is (the smallest there is too, which can't be turned round to be divided).
+function avi_shared(a: whole, b: whole) returns whole
+    if a >= 0 then
+        return a div b
+    end
+    return sub64(0, div64(sub64(0, a), b))
+end
+
+-- A chunk found: where its bytes are, and how many with whether it's a key picture.
+function put_found(change out: list of byte, place: whole, long: whole, key: truth)
+    put_number(change out, place)
+    if key then
+        put_number(change out, bits_or(low_bits(long, 32), 4294967296))
+    else
+        put_number(change out, low_bits(long, 32))
+    end
+end
+
+-- The file's head list: its streams, and how big the pictures are (two numbers: wide, tall).
+function avi_head(d: list of byte, change streams: list of AviStream, change wide_tall: list of whole)
+    let n = count(d)
+    var p = 0
+    while p + 8 <= n
+        let id = le32(d, p)
+        let long = le32(d, p + 4)
+        let body = p + 8
+        let upto = min(body + long, n)
+        if id is avi_avih and upto - body >= 40 then
+            wide_tall[1] = le32(d, body + 32)
+            wide_tall[2] = le32(d, body + 36)
+        else if id is avi_list and upto - body >= 4 and le32(d, body) is avi_strl then
+            var s = AviStream(kind: 0, scale: 0, rate: 0, sample_long: 0, format: [], supers: [])
+            var q = body + 4
+            while q + 8 <= upto
+                let inner = le32(d, q)
+                let inner_long = le32(d, q + 4)
+                let cb = q + 8
+                let ce = min(cb + inner_long, upto)
+                if inner is avi_strh and ce - cb >= 48 then
+                    s.kind = le32(d, cb)
+                    s.scale = le32(d, cb + 20)
+                    s.rate = le32(d, cb + 24)
+                    s.sample_long = le32(d, cb + 44)
+                else if inner is avi_strh and ce - cb >= 28 then
+                    s.kind = le32(d, cb)
+                    s.scale = le32(d, cb + 20)
+                    s.rate = le32(d, cb + 24)
+                else if inner is avi_strf then
+                    s.format = bytes_at(d, cb + 1, ce - cb)
+                else if inner is avi_indx and ce - cb >= 24 and d[cb + 4] is 0 then
+                    let entries = le32(d, cb + 4)
+                    var k = 0
+                    while k < entries
+                        let e = cb + 24 + k * 16
+                        if e + 16 > ce then
+                            leave
+                        end
+                        add(change s.supers, unsigned(d, e + 1, 8))
+                        add(change s.supers, le32(d, e + 8))
+                        k = k + 1
+                    end
+                end
+                q = cb + inner_long + bits_and(inner_long, 1)
+            end
+            add(change streams, s)
+        end
+        p = body + long + bits_and(long, 1)
+    end
+end
+
+-- OpenDML's index chunks read: every chunk they list, added to `out`.
+function avi_indexed(supers: list of whole, change out: list of byte)
+    for s from 0 to count(supers) div 2 - 1
+        if have ix = read_drive(supers[s * 2 + 1], supers[s * 2 + 2]) then
+            if count(ix) >= 32 then
+                let n = count(ix) - 8
+                let per = max(ix[9] * 4, 8)
+                let entries = le32(ix, 12)
+                let base = unsigned(ix, 21, 8)
+                var k = 0
+                while k < entries
+                    let e = 24 + k * per
+                    if e + 8 > n then
+                        leave
+                    end
+                    let sz = le32(ix, 8 + e + 4)
+                    put_found(
+                        change out,
+                        add64(base, le32(ix, 8 + e)),
+                        bits_and(sz, 2147483647),
+                        bits_and(sz, 2147483648) is 0,
+                    )
+                    k = k + 1
+                end
+            end
+        end
+    end
+end
+
+-- A stream's two figures as chunks are named by them ("07": 48 and 55 as one number), as
+-- bytes go round at 256.
+function avi_tag(i: whole) returns whole
+    return low_bits(48 + low_bits(i div 10, 8), 8) + 256 * low_bits(48 + i mod 10, 8)
+end
+
+-- A number written as programmers write one in sixteens ("0x1f"), small letters, no noughts
+-- before it.
+function avi_hex(n: whole) returns text
+    let digits = "0123456789abcdef"
+    var out = ""
+    var left = n
+    while left > 0
+        out = part(digits, left mod 16 + 1, left mod 16 + 1) & out
+        left = left div 16
+    end
+    if out is "" then
+        out = "0"
+    end
+    return "0x" & out
+end
+
+-- What a film's sound is, by the Windows header a stream has for it (16 bytes at least).
+function windows_sound(f: list of byte) returns Sound
+    var tag = le16(f, 0)
+    -- (For more than two channels the packing is said further on.)
+    let extensible = tag is 65534
+    if extensible and count(f) >= 26 then
+        tag = le16(f, 24)
+    end
+    var extra: list of byte = []
+    if count(f) >= 18 then
+        let upto = min(18 + le16(f, 16), count(f))
+        extra = bytes_at(f, 19, upto - 18)
+    end
+    if tag is 1 then
+        return pcm(le16(f, 14), false, false)
+    end
+    if tag is 3 then
+        return pcm(le16(f, 14), false, true)
+    end
+    if tag is 80 or tag is 85 then
+        return sound_of(3, [], "")
+    end
+    if tag is 8192 then
+        return sound_of(4, [], "")
+    end
+    if tag is 255 or tag is 5648 or tag is 28781 or tag is 16707 then
+        if count(extra) >= 2 and not extensible then
+            return sound_of(1, extra, "")
+        end
+        return sound_of(2, [], "")
+    end
+    if tag is 8193 then
+        return sound_of(10, [], "")
+    end
+    if tag >= 352 and tag <= 355 then
+        return sound_of(0, [], "Windows Media Audio")
+    end
+    return sound_of(0, [], "sound format " & avi_hex(tag))
+end
+
+-- How many of a stream's chunks are shown at a time or before it, found by halving (the
+-- way Rust's lists look for where something changes, step for step, so that a file whose
+-- times aren't in order is gone about the same).
+function avi_upto(chunks: list of byte, many: whole, us: whole) returns whole
+    if many is 0 then
+        return 0
+    end
+    var left = many
+    var base = 0
+    while left > 1
+        let half = left div 2
+        if avi_time(chunks, base + half) <= us then
+            base = base + half
+        end
+        left = left - half
+    end
+    if avi_time(chunks, base) <= us then
+        return base + 1
+    end
+    return base
+end
+
+-- The key picture at a place or the nearest before it (-1: none).
+function avi_key_back(a: Avi, upto: whole) returns whole
+    var i = upto - 1
+    while i >= 0
+        if avi_key(a.video, i) then
+            return i
+        end
+        i = i - 1
+    end
+    return -1
+end
+
+-- An AVI file opened (so many bytes long).
+function avi_begun(file_long: whole) returns AviOpened can fail
+    let head = read_drive(0, 12) or else []
+    if count(head) < 8 then
+        fail "Can't read the file"
+    end
+    var streams: list of AviStream = []
+    var wide_tall = [0, 0]
+    -- (Each `movi` list: where its chunks begin and where they end.)
+    var movis: list of whole = []
+    var index: list of byte = []
+    var has_index = false
+    var pos = 12
+    var riff_end = min(8 + le32(head, 4), file_long)
+    var guard = 0
+    while pos + 8 <= file_long and guard < 100000
+        guard = guard + 1
+        if pos + 8 > riff_end then
+            -- (Past the first two thousand million bytes a file goes on in another RIFF.)
+            if have riff = read_drive(pos, 12) then
+                if count(riff) < 12 or le32(riff, 0) is not avi_riff then
+                    leave
+                end
+                riff_end = min(pos + 8 + le32(riff, 4), file_long)
+                pos = pos + 12
+                skip
+            end
+            fail "Can't read the file"
+        end
+        var h: list of byte = []
+        if have chunk = read_drive(pos, 12) then
+            h = chunk
+        else
+            fail "Can't read the file"
+        end
+        if count(h) < 8 then
+            leave
+        end
+        let long = le32(h, 4)
+        let body = pos + 8
+        if le32(h, 0) is avi_list and count(h) >= 12 then
+            if le32(h, 8) is avi_hdrl then
+                if have d = read_drive(body + 4, min(max(long - 4, 0), 4194304)) then
+                    avi_head(d, change streams, change wide_tall)
+                else
+                    fail "Can't read the file"
+                end
+            else if le32(h, 8) is avi_movi then
+                add(change movis, body + 4)
+                add(change movis, min(body + long, file_long))
+            end
+        else if le32(h, 0) is avi_idx1 then
+            if have listed = read_drive(body, min(long, 67108864)) then
+                index = listed
+                has_index = true
+            else
+                index = []
+                has_index = false
+            end
+        end
+        pos = body + long + bits_and(long, 1)
+    end
+    var vi = -1
+    var ai = -1
+    for k from 1 to count(streams)
+        if vi < 0 and streams[k].kind is avi_vids then
+            vi = k - 1
+        end
+        if ai < 0 and streams[k].kind is avi_auds then
+            ai = k - 1
+        end
+    end
+    if vi < 0 and ai < 0 then
+        fail "This video has no pictures or sound"
+    end
+    -- Each stream's chunks, from OpenDML's index, from idx1, or by walking the chunks.
+    var pictures_found: list of byte = []
+    var sound_found: list of byte = []
+    if vi >= 0 then
+        avi_indexed(streams[vi + 1].supers, change pictures_found)
+    end
+    if ai >= 0 then
+        avi_indexed(streams[ai + 1].supers, change sound_found)
+    end
+    if count(pictures_found) is 0 and count(sound_found) is 0 and has_index and count(movis) > 0 then
+        let movi = movis[1]
+        -- (An index counts from the file's start or from the `movi` list's, and doesn't say.)
+        var base = movi - 4
+        if count(index) >= 12 and le32(index, 8) >= movi then
+            base = 0
+        end
+        for e from 0 to count(index) div 16 - 1
+            let o = e * 16
+            let tag = le16(index, o)
+            let place = base + le32(index, o + 8) + 8
+            let key = bits_and(le32(index, o + 4), 16) is not 0
+            if vi >= 0 and tag is avi_tag(vi) and index[o + 3] is 100 then
+                put_found(change pictures_found, place, le32(index, o + 12), key)
+            else if ai >= 0 and tag is avi_tag(ai) and index[o + 3] is 119 and index[o + 4] is 98 then
+                put_found(change sound_found, place, le32(index, o + 12), key)
+            end
+        end
+    end
+    if count(pictures_found) is 0 and count(sound_found) is 0 then
+        for m from 0 to count(movis) div 2 - 1
+            var p = movis[m * 2 + 1]
+            let upto = movis[m * 2 + 2]
+            var n = 0
+            while p + 8 <= upto and n < 2000000
+                n = n + 1
+                let h = read_drive(p, 12) or else []
+                if count(h) < 8 then
+                    leave
+                end
+                let long = le32(h, 4)
+                if le32(h, 0) is avi_list then
+                    p = p + 12
+                    skip
+                end
+                let tag = le16(h, 0)
+                if vi >= 0 and tag is avi_tag(vi) and h[3] is 100 then
+                    -- (No index: only the first picture is known to be a key picture.)
+                    put_found(change pictures_found, p + 8, long, count(pictures_found) is 0)
+                else if ai >= 0 and tag is avi_tag(ai) and h[3] is 119 and h[4] is 98 then
+                    put_found(change sound_found, p + 8, long, true)
+                end
+                p = p + 8 + long + bits_and(long, 1)
+            end
+        end
+    end
+    -- Times.
+    var a = no_avi()
+    var seen = false
+    var picture = picture_of(0, [], "")
+    if vi >= 0 then
+        let v = streams[vi + 1]
+        var rate = 25
+        var scale = 1
+        if v.rate > 0 and v.scale > 0 then
+            rate = v.rate
+            scale = v.scale
+        end
+        let many = count(pictures_found) div 16
+        var any_key = false
+        for i from 0 to many - 1
+            let long_key = nth_number(pictures_found, i * 2 + 1)
+            if shift_down(long_key, 32) is not 0 then
+                any_key = true
+            end
+            put_number(change a.video, nth_number(pictures_found, i * 2))
+            put_number(change a.video, long_key)
+            put_number(change a.video, avi_shared(mul64(mul64(i, scale), 1000000), rate))
+        end
+        if not any_key and many > 0 then
+            -- (A file that says no picture is a key picture: the first is taken for one.)
+            let long_key = bits_or(nth_number(a.video, 1), 4294967296)
+            for k from 0 to 7
+                a.video[8 + k + 1] = low_bits(shift_down(long_key, 8 * k), 8)
+            end
+        end
+        a.video_many = many
+        let f = v.format
+        if wide_tall[1] is 0 and count(f) >= 12 then
+            wide_tall[1] = le32(f, 4)
+            -- (A height below nought is a picture kept top to bottom: as high all the same.)
+            let tall = le32(f, 8)
+            if tall >= 2147483648 then
+                wide_tall[2] = 4294967296 - tall
+            else
+                wide_tall[2] = tall
+            end
+        end
+        picture = windows_picture(f)
+        picture.wide = wide_tall[1]
+        picture.tall = wide_tall[2]
+        seen = true
+    end
+    var heard = false
+    var sound = sound_of(0, [], "")
+    if ai >= 0 then
+        let s = streams[ai + 1]
+        let f = s.format
+        if count(f) >= 16 then
+            let each_second = max(le32(f, 8), 1)
+            var so_far = 0
+            for i from 0 to count(sound_found) div 16 - 1
+                let long = low_bits(nth_number(sound_found, i * 2 + 1), 32)
+                var starts = 0
+                if s.sample_long is 0 and s.rate > 0 then
+                    -- (Sound whose chunks vary: each is `scale` samples long.)
+                    starts = avi_shared(mul64(mul64(i, max(s.scale, 1)), 1000000), s.rate)
+                else
+                    starts = avi_shared(mul64(so_far, 1000000), each_second)
+                end
+                so_far = so_far + long
+                if long > 0 then
+                    put_number(change a.audio, nth_number(sound_found, i * 2))
+                    put_number(change a.audio, bits_or(long, 4294967296))
+                    put_number(change a.audio, starts)
+                    a.audio_many = a.audio_many + 1
+                end
+            end
+            sound = windows_sound(f)
+            sound.rate = le32(f, 4)
+            sound.channels = le16(f, 2)
+            heard = true
+        end
+    end
+    var pictures_last = 0
+    if a.video_many > 0 then
+        pictures_last = avi_shared(avi_time(a.video, a.video_many - 1), 1000) + 40
+    end
+    var sound_lasts = 0
+    if a.audio_many > 0 then
+        sound_lasts = avi_shared(avi_time(a.audio, a.audio_many - 1), 1000)
+    end
+    return AviOpened(
+        film: a,
+        lasts: max(pictures_last, sound_lasts),
+        seen: seen,
+        picture: picture,
+        heard: heard,
+        sound: sound,
+    )
+end
+
+-- The next packet of pictures or of sound (nothing: there are no more).
+function avi_next(change a: Avi, of_pictures: truth) returns maybe Packet
+    if of_pictures then
+        if a.video_next >= a.video_many then
+            return nothing
+        end
+        let i = a.video_next
+        a.video_next = i + 1
+        var data: list of byte = []
+        if avi_long(a.video, i) > 0 then
+            data = read_drive(avi_place(a.video, i), avi_long(a.video, i)) or else []
+        end
+        return Packet(timed: true, at: avi_time(a.video, i), data: data, key: avi_key(a.video, i))
+    end
+    if a.audio_next >= a.audio_many then
+        return nothing
+    end
+    let i = a.audio_next
+    a.audio_next = i + 1
+    return Packet(
+        timed: true,
+        at: avi_time(a.audio, i),
+        data: read_drive(avi_place(a.audio, i), avi_long(a.audio, i)) or else [],
+        key: true,
+    )
+end
+
+-- The pictures put at the key picture at a time or before it: when that one is shown.
+function avi_sought(change a: Avi, us: whole) returns whole
+    let k = max(avi_key_back(a, avi_upto(a.video, a.video_many, us)), 0)
+    a.video_next = k
+    if k < a.video_many then
+        return avi_time(a.video, k)
+    end
+    return 0
+end
+
+function avi_sought_sound(change a: Avi, us: whole)
+    a.audio_next = max(avi_upto(a.audio, a.audio_many, us) - 1, 0)
+end
+
+function avi_key_before(a: Avi, us: whole) returns maybe whole
+    let k = avi_key_back(a, avi_upto(a.video, a.video_many, us))
+    if k < 0 then
+        return nothing
+    end
+    return avi_time(a.video, k)
+end
