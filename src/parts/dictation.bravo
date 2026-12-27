@@ -16,7 +16,8 @@
 --
 -- And what's typed: the words as they were heard, with a capital where a sentence begins
 -- and for "I", and the marks that are said by name ("comma", "full stop", "question mark",
--- "new line") as the marks themselves.
+-- "new line") as the marks themselves. A network that writes capitals and marks itself has
+-- its words typed as it wrote them (`written_marked`); a mark said by name is still the mark.
 
 use machine
 
@@ -300,14 +301,16 @@ function hearing(e: Ear) returns truth
 end
 
 -- Where the typing stands in one go of dictation: whether the next word begins a sentence,
--- and whether it's at a line's start (no space before it).
+-- whether it's at a line's start (no space before it), and the mark the last word typed
+-- ended with, if it ended with one (a mark said by name next takes its place).
 record Writing
     sentence: truth
     line_start: truth
+    ended_with: text
 end
 
 function new_writing() returns Writing
-    return Writing(sentence: true, line_start: true)
+    return Writing(sentence: true, line_start: true, ended_with: "")
 end
 
 -- A word as it's written: with a capital where a sentence begins, and "I" always.
@@ -321,12 +324,34 @@ function as_written(word: text, sentence: truth) returns text
     return word
 end
 
+-- The mark a word says by name, going by the word after it ("": it says none): "comma",
+-- "full stop" or "period" (but "a period of"), "question mark", "exclamation mark", and "new
+-- line" and "new paragraph", which are Enter once and twice. All but the first two are two
+-- words. (The first network was taught on books read aloud, where nobody says a mark's
+-- name: it hears "ful stop" and "questioned mark" often enough that those are taken for
+-- the marks too.)
+function mark_named(word: text, following: text) returns text
+    if word is "comma" then
+        return ","
+    else if word is "period" and following is not "of" then
+        return "."
+    else if (word is "full" or word is "ful") and following is "stop" then
+        return "."
+    else if (word is "question" or word is "questioned" or word is "questions") and following is "mark" then
+        return "?"
+    else if word is "exclamation" and (following is "mark" or following is "point") then
+        return "!"
+    else if word is "new" and following is "line" then
+        return "\n"
+    else if word is "new" and following is "paragraph" then
+        return "\n\n"
+    end
+    return ""
+end
+
 -- What's typed for what was heard (words in small letters with a space between them, as
--- the listening part gives them). A mark said by name is the mark, set against the word
--- before it: "comma", "full stop" or "period" (but "a period of"), "question mark",
--- "exclamation mark", and "new line" and "new paragraph", which are Enter once and twice.
--- (The network was taught on books read aloud, where nobody says a mark's name: it hears
--- "ful stop" and "questioned mark" often enough that those are taken for the marks too.)
+-- a network of the first kind gives them). A mark said by name is the mark, set against
+-- the word before it.
 function written(change w: Writing, heard: text) returns text
     var out = ""
     let said = split(trim(heard), " ")
@@ -337,26 +362,9 @@ function written(change w: Writing, heard: text) returns text
         if k < count(said) then
             following = said[k + 1]
         end
-        var mark = ""
+        let mark = mark_named(word, following)
         var used = 1
-        if word is "comma" then
-            mark = ","
-        else if word is "period" and following is not "of" then
-            mark = "."
-        else if (word is "full" or word is "ful") and following is "stop" then
-            mark = "."
-            used = 2
-        else if (word is "question" or word is "questioned" or word is "questions") and following is "mark" then
-            mark = "?"
-            used = 2
-        else if word is "exclamation" and (following is "mark" or following is "point") then
-            mark = "!"
-            used = 2
-        else if word is "new" and following is "line" then
-            mark = "\n"
-            used = 2
-        else if word is "new" and following is "paragraph" then
-            mark = "\n\n"
+        if mark is not "" and word is not "comma" and word is not "period" then
             used = 2
         end
         if mark is not "" then
@@ -374,6 +382,124 @@ function written(change w: Writing, heard: text) returns text
             out = out & as_written(word, w.sentence)
             w.sentence = false
             w.line_start = false
+        end
+        k = k + used
+    end
+    return out
+end
+
+-- Whether a letter (one character) is part of a word: a letter, a figure or an apostrophe.
+function in_a_word(c: text) returns truth
+    return lower(c) is not upper(c) or contains("0123456789'", c) or c is "’"
+end
+
+-- A word as it sounds: in small letters, without the marks before and after it.
+function bare(word: text) returns text
+    var a = 1
+    var b = count(word)
+    while a <= b and not in_a_word(part(word, a, a))
+        a = a + 1
+    end
+    while b >= a and not in_a_word(part(word, b, b))
+        b = b - 1
+    end
+    return lower(part(word, a, b))
+end
+
+-- The marks a word ends with, of those that end a clause or a sentence ("": it ends with
+-- none, or with something after them, a quote; or it's marks and nothing else).
+function end_marks(word: text) returns text
+    var b = count(word)
+    while b >= 1 and contains(".,?!;:", part(word, b, b))
+        b = b - 1
+    end
+    if b < 1 or b is count(word) then
+        return ""
+    end
+    return part(word, b + 1, count(word))
+end
+
+-- A word with a capital for its first letter (as it is, where it begins with a figure).
+function with_capital(word: text) returns text
+    for k from 1 to count(word)
+        let c = part(word, k, k)
+        if lower(c) is not upper(c) then
+            return part(word, 1, k - 1) & upper(c) & part(word, k + 1, count(word))
+        else if contains("0123456789", c) then
+            return word
+        end
+    end
+    return word
+end
+
+-- The key that takes back the letter before (Backspace), as a letter to type.
+function back_one() returns text
+    return text_at(bytes_of(8, 1), 1, 1)
+end
+
+-- What's typed for what a network of the second kind heard: its words as it wrote them,
+-- capitals and marks and all, a space before each but at a line's start. A mark said by
+-- name is still the mark: the network writes the name's words, which aren't typed, and
+-- whatever mark it put on the word before gives way to the one that's named (taken back
+-- with Backspace where it was typed for an earlier saying). "New line" and "new paragraph"
+-- are Enter once and twice. The word after one of those, or after a mark that was named,
+-- begins with a capital if the network didn't give it one. Nobody has to say a mark's name
+-- to this kind of network, so "period", which is a word far more often, is the mark only
+-- where it can hardly be the word.
+function written_marked(change w: Writing, heard: text) returns text
+    var out = ""
+    let said = split(trim(heard), " ")
+    var k = 1
+    while k <= count(said)
+        let word = said[k]
+        let plain = bare(word)
+        var following = ""
+        if k < count(said) then
+            following = bare(said[k + 1])
+        end
+        var mark = mark_named(plain, following)
+        -- ("Period" is a word far more often than it's a mark's name: the mark only where
+        -- it's all that was said, or ends what was said after a mark the network wrote.)
+        if plain is "period" and (k < count(said) or (k > 1 and w.ended_with is "")) then
+            mark = ""
+        end
+        var used = 1
+        if mark is not "" and plain is not "comma" and plain is not "period" then
+            used = 2
+        end
+        if mark is not "" then
+            if starts_with(mark, "\n") then
+                out = out & mark
+                w.sentence = true
+                w.line_start = true
+                w.ended_with = ""
+            else
+                if w.ended_with is not mark then
+                    if ends_with(out, w.ended_with) then
+                        out = part(out, 1, count(out) - count(w.ended_with))
+                    else
+                        for j from 1 to count(w.ended_with)
+                            out = out & back_one()
+                        end
+                    end
+                    out = out & mark
+                end
+                w.sentence = mark is not ","
+                w.line_start = false
+                w.ended_with = mark
+            end
+        else if word is not "" then
+            if not w.line_start then
+                out = out & " "
+            end
+            if w.sentence then
+                out = out & with_capital(word)
+            else
+                out = out & word
+            end
+            w.sentence = false
+            w.line_start = false
+            w.ended_with = end_marks(word)
         end
         k = k + used
     end

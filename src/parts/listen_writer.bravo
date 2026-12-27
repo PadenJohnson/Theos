@@ -1,0 +1,534 @@
+-- Listening, the second kind of network: one that takes a sound in whole and then writes
+-- its words, a piece at a time, with their capitals and marks. Moonshine, by Useful Sensors
+-- (MIT licence), is one: taught on some two hundred thousand hours of speech of many kinds,
+-- where the first kind's network here heard a thousand hours of books read aloud.
+-- `tools/listentest/make-listening.py` makes the file from the network as its makers
+-- publish it.
+--
+-- Part of the listening part (`listen.bravo` uses it). The sums that take the time are the
+-- maths core's (`use nets`); which sums, in what order, on which of the file's numbers, is
+-- here, and so is making words of the pieces.
+--
+-- How it works. The sound goes through three tables, each over a stretch of what's before
+-- it (127 samples at a time, every 64th; then 7 at a time, every 3rd; then 3, every 2nd):
+-- about 42 columns of numbers for a second. Then layers that attend: every column asks
+-- something of all the others (where each stands turned into its numbers, so that near and
+-- far can be told apart), takes a mix of their answers by how well they match what it
+-- asked, and is worked over by two tables. That's the sound taken in. Then the writing:
+-- starting from a mark that says "begin", the pieces written so far attend to each other
+-- and to the sound taken in, and a last table says which piece is likeliest next; so on,
+-- until the likeliest is the mark that says "done".
+--
+-- The file: a first line "theos listening 2 N", N being how many bytes its head is; the
+-- head's lines (`rate`; `dim`, how many numbers a column has; `heads`, in how many groups a
+-- column's numbers attend; `inner`, how wide the layers' tables are; `encoder` and
+-- `decoder`, how many layers take the sound in and how many write; `rotary` and `theta`,
+-- how a column's place is turned into it; `vocab`, how many pieces; `start` and `stop`, the
+-- two marks; `per_second`; `pieces`, how many bytes the pieces' table is; `end`); the table
+-- of pieces (each a byte that says how long it is, then its bytes); then the numbers, two
+-- bytes each.
+
+use machine
+use nets
+use "listen"
+
+-- How the sound is first gone over.
+let first_taps = 127
+let first_stride = 64
+let second_taps = 7
+let second_stride = 3
+let third_taps = 3
+let third_stride = 2
+
+-- One way of attending: the tables that make of a column what it asks, what it's known by
+-- and what it answers with, and the table the answers it gathers go through.
+record Attending
+    asks: list of byte
+    known: list of byte
+    answers: list of byte
+    onward: list of byte
+end
+
+-- A layer of taking the sound in: the columns brought level (`level_a`), attending to each
+-- other, brought level again (`level_b`) and through a wide table and a narrow one.
+record Hearing
+    level_a: list of byte
+    among: Attending
+    level_b: list of byte
+    wide_table: list of byte
+    wide_bias: list of byte
+    narrow_table: list of byte
+    narrow_bias: list of byte
+end
+
+-- A layer of writing: the pieces so far attending to each other (`among`), then to the
+-- sound taken in (`sounds`), then through a wide table whose second half says how much of
+-- its first half goes on, and a narrow one.
+record Wording
+    level_a: list of byte
+    among: Attending
+    level_b: list of byte
+    sounds: Attending
+    level_c: list of byte
+    wide_table: list of byte
+    wide_bias: list of byte
+    narrow_table: list of byte
+    narrow_bias: list of byte
+end
+
+-- A network of this kind read from its file. `problem` says why a file couldn't be read
+-- ("": it could). `piece_bytes` is the file's table of pieces and `piece_at` where each
+-- begins in it; `pieces_table` has a row of `dim` numbers for each piece: what a piece is
+-- to the layers, and (the same table the other way) how likely each is to come next.
+record Writer
+    problem: text
+    rate: whole
+    dim: whole
+    heads: whole
+    inner: whole
+    rotary: whole
+    theta: number
+    vocab: whole
+    opening: whole
+    closing: whole
+    per_second: number
+    first_table: list of byte
+    even_scale: list of byte
+    even_shift: list of byte
+    second_table: list of byte
+    second_bias: list of byte
+    third_table: list of byte
+    third_bias: list of byte
+    hearing: list of Hearing
+    hearing_level: list of byte
+    wording: list of Wording
+    wording_level: list of byte
+    pieces_table: list of byte
+    piece_bytes: list of byte
+    piece_at: list of whole
+end
+
+function no_writer(why: text) returns Writer
+    return Writer(
+        problem: why,
+        rate: 0,
+        dim: 0,
+        heads: 0,
+        inner: 0,
+        rotary: 0,
+        theta: 0.0,
+        vocab: 0,
+        opening: 0,
+        closing: 0,
+        per_second: 0.0,
+        first_table: [],
+        even_scale: [],
+        even_shift: [],
+        second_table: [],
+        second_bias: [],
+        third_table: [],
+        third_bias: [],
+        hearing: [],
+        hearing_level: [],
+        wording: [],
+        wording_level: [],
+        pieces_table: [],
+        piece_bytes: [],
+        piece_at: [],
+    )
+end
+
+-- The next four tables of the file, as one way of attending.
+function attending_taken(file: list of byte, change t: Taking, dim: whole) returns Attending
+    let asks = taken(file, change t, dim * dim)
+    let known = taken(file, change t, dim * dim)
+    let answers = taken(file, change t, dim * dim)
+    let onward = taken(file, change t, dim * dim)
+    return Attending(asks: asks, known: known, answers: answers, onward: onward)
+end
+
+-- A network of the second kind from its file.
+function writer_of(file: list of byte) returns Writer
+    if count(file) < 64 then
+        return no_writer("it's too short to be a listening file")
+    end
+    let first = split(split(text_at(file, 1, 64), "\n")[1], " ")
+    if count(first) is not 4 or first[1] is not "theos" or first[2] is not "listening" or first[3] is not "2" then
+        return no_writer("it isn't a listening file of the second kind")
+    end
+    let head_long = whole(first[4]) or else 0
+    if head_long < 64 or head_long > count(file) or head_long > 4000 then
+        return no_writer("its head is damaged")
+    end
+    var w = no_writer("")
+    var hearing_layers = 0
+    var wording_layers = 0
+    var pieces_long = 0
+    for each row in split(text_at(file, 1, head_long), "\n")
+        let words = split(row, " ")
+        if count(words) is 2 then
+            let said = words[1]
+            if said is "rate" then
+                w.rate = whole(words[2]) or else 0
+            else if said is "dim" then
+                w.dim = whole(words[2]) or else 0
+            else if said is "heads" then
+                w.heads = whole(words[2]) or else 0
+            else if said is "inner" then
+                w.inner = whole(words[2]) or else 0
+            else if said is "encoder" then
+                hearing_layers = whole(words[2]) or else 0
+            else if said is "decoder" then
+                wording_layers = whole(words[2]) or else 0
+            else if said is "rotary" then
+                w.rotary = whole(words[2]) or else 0
+            else if said is "theta" then
+                w.theta = number(words[2]) or else 0.0
+            else if said is "vocab" then
+                w.vocab = whole(words[2]) or else 0
+            else if said is "start" then
+                w.opening = whole(words[2]) or else -1
+            else if said is "stop" then
+                w.closing = whole(words[2]) or else -1
+            else if said is "per_second" then
+                w.per_second = number(words[2]) or else 0.0
+            else if said is "pieces" then
+                pieces_long = whole(words[2]) or else 0
+            end
+        end
+    end
+    let dim = w.dim
+    if w.rate is not 16000 or dim < 8 or dim > 4096 or w.heads < 1 or w.heads > 64 or dim mod w.heads is not 0 or w.inner < 8 or w.inner > 16384 then
+        return no_writer("its head doesn't say what a network needs")
+    end
+    if hearing_layers < 1 or hearing_layers > 64 or wording_layers < 1 or wording_layers > 64 or w.rotary < 0 or w.rotary mod 2 is not 0 or w.rotary > dim div w.heads or w.theta < 1.0 then
+        return no_writer("its head doesn't say what a network needs")
+    end
+    if w.vocab < 16 or w.vocab > 1000000 or w.opening < 0 or w.opening >= w.vocab or w.closing < 0 or w.closing >= w.vocab or w.per_second < 1.0 or w.per_second > 100.0 then
+        return no_writer("its head doesn't say what a network needs")
+    end
+    if pieces_long < w.vocab or head_long + pieces_long > count(file) then
+        return no_writer("its table of word pieces is damaged")
+    end
+    -- (The pieces: where each begins. They must fill their table exactly.)
+    w.piece_bytes = bytes_at(file, head_long + 1, pieces_long)
+    var at = 1
+    for k from 1 to w.vocab
+        if at > pieces_long then
+            return no_writer("its table of word pieces is damaged")
+        end
+        add(change w.piece_at, at)
+        at = at + 1 + unsigned(w.piece_bytes, at, 1)
+    end
+    if at is not pieces_long + 1 then
+        return no_writer("its table of word pieces is damaged")
+    end
+    var t = Taking(at: head_long + pieces_long + 1, short: false)
+    w.first_table = taken(file, change t, dim * first_taps)
+    w.even_scale = taken(file, change t, dim)
+    w.even_shift = taken(file, change t, dim)
+    w.second_table = taken(file, change t, 2 * dim * dim * second_taps)
+    w.second_bias = taken(file, change t, 2 * dim)
+    w.third_table = taken(file, change t, dim * 2 * dim * third_taps)
+    w.third_bias = taken(file, change t, dim)
+    for k from 1 to hearing_layers
+        let level_a = taken(file, change t, dim)
+        let among = attending_taken(file, change t, dim)
+        let level_b = taken(file, change t, dim)
+        let wide_table = taken(file, change t, w.inner * dim)
+        let wide_bias = taken(file, change t, w.inner)
+        let narrow_table = taken(file, change t, dim * w.inner)
+        let narrow_bias = taken(file, change t, dim)
+        add(
+            change w.hearing,
+            Hearing(
+                level_a: level_a,
+                among: among,
+                level_b: level_b,
+                wide_table: wide_table,
+                wide_bias: wide_bias,
+                narrow_table: narrow_table,
+                narrow_bias: narrow_bias,
+            ),
+        )
+    end
+    w.hearing_level = taken(file, change t, dim)
+    for k from 1 to wording_layers
+        let level_a = taken(file, change t, dim)
+        let among = attending_taken(file, change t, dim)
+        let level_b = taken(file, change t, dim)
+        let sounds = attending_taken(file, change t, dim)
+        let level_c = taken(file, change t, dim)
+        let wide_table = taken(file, change t, 2 * w.inner * dim)
+        let wide_bias = taken(file, change t, 2 * w.inner)
+        let narrow_table = taken(file, change t, dim * w.inner)
+        let narrow_bias = taken(file, change t, dim)
+        add(
+            change w.wording,
+            Wording(
+                level_a: level_a,
+                among: among,
+                level_b: level_b,
+                sounds: sounds,
+                level_c: level_c,
+                wide_table: wide_table,
+                wide_bias: wide_bias,
+                narrow_table: narrow_table,
+                narrow_bias: narrow_bias,
+            ),
+        )
+    end
+    w.wording_level = taken(file, change t, dim)
+    w.pieces_table = taken(file, change t, w.vocab * dim)
+    if t.short then
+        return no_writer("it ends before its numbers do")
+    end
+    if t.at is not count(file) + 1 then
+        return no_writer("it goes on after its numbers end")
+    end
+    return w
+end
+
+-- A sound taken in: a column of `dim` numbers for every 384 samples or so (a sheet of `dim`
+-- rows), each knowing of the whole sound. The sound is samples of two bytes each, 16,000 a
+-- second. Nothing, for a sound too short to go through the three tables.
+function taken_in(w: Writer, sound: list of byte) returns list of byte
+    let nobody = bytes_at(w.even_scale, 1, 0)
+    let dim = w.dim
+    let per_head = dim div w.heads
+    var x = bent(
+        across(
+            unfolded(sound_row(sound), 1, first_taps, first_stride),
+            first_taps,
+            w.first_table,
+            dim,
+            nobody,
+            1,
+        ),
+    )
+    x = row_shifted(row_scaled(evened(x), dim, w.even_scale), dim, w.even_shift)
+    x = eased(
+        across(
+            unfolded(x, dim, second_taps, second_stride),
+            dim * second_taps,
+            w.second_table,
+            2 * dim,
+            w.second_bias,
+            1,
+        ),
+    )
+    x = eased(
+        across(
+            unfolded(x, 2 * dim, third_taps, third_stride),
+            2 * dim * third_taps,
+            w.third_table,
+            dim,
+            w.third_bias,
+            1,
+        ),
+    )
+    if count(x) is 0 then
+        return x
+    end
+    for each l in w.hearing
+        let level = row_scaled(column_levelled(x, dim), dim, l.level_a)
+        let asked = turned(
+            across(level, dim, l.among.asks, dim, nobody, 1),
+            dim,
+            per_head,
+            w.rotary,
+            w.theta,
+            0,
+        )
+        let matched = turned(
+            across(level, dim, l.among.known, dim, nobody, 1),
+            dim,
+            per_head,
+            w.rotary,
+            w.theta,
+            0,
+        )
+        let given = across(level, dim, l.among.answers, dim, nobody, 1)
+        x = summed(
+            x,
+            across(
+                attended(asked, matched, given, dim, w.heads),
+                dim,
+                l.among.onward,
+                dim,
+                nobody,
+                1,
+            ),
+        )
+        let again = row_scaled(column_levelled(x, dim), dim, l.level_b)
+        x = summed(
+            x,
+            across(
+                eased(across(again, dim, l.wide_table, w.inner, l.wide_bias, 1)),
+                w.inner,
+                l.narrow_table,
+                dim,
+                l.narrow_bias,
+                1,
+            ),
+        )
+    end
+    return row_scaled(column_levelled(x, dim), dim, w.hearing_level)
+end
+
+-- The pieces of a sound taken in, at most `most` of them: each from the pieces before it
+-- and the whole sound, until the likeliest next is the mark that says it's done.
+function pieces_written(w: Writer, sound_in: list of byte, most: whole) returns list of whole
+    let nobody = bytes_at(w.even_scale, 1, 0)
+    let dim = w.dim
+    let per_head = dim div w.heads
+    let half = w.inner * 4
+    -- (What each layer knows the sound's columns by, and what they answer with: once for
+    -- the whole writing. And what it knows the pieces so far by: a column more each piece.)
+    var sound_known: list of list of byte = []
+    var sound_given: list of list of byte = []
+    var own_known: list of list of byte = []
+    var own_given: list of list of byte = []
+    for each l in w.wording
+        add(change sound_known, across(sound_in, dim, l.sounds.known, dim, nobody, 1))
+        add(change sound_given, across(sound_in, dim, l.sounds.answers, dim, nobody, 1))
+        add(change own_known, nobody)
+        add(change own_given, nobody)
+    end
+    var out: list of whole = []
+    var piece = w.opening
+    for place from 0 to most - 1
+        var x = bytes_at(w.pieces_table, piece * dim * 4 + 1, dim * 4)
+        for k from 1 to count(w.wording)
+            let l = w.wording[k]
+            var level = row_scaled(column_levelled(x, dim), dim, l.level_a)
+            let asked = turned(
+                across(level, dim, l.among.asks, dim, nobody, 1),
+                dim,
+                per_head,
+                w.rotary,
+                w.theta,
+                place,
+            )
+            own_known[k] = with_column(
+                own_known[k],
+                dim,
+                turned(
+                    across(level, dim, l.among.known, dim, nobody, 1),
+                    dim,
+                    per_head,
+                    w.rotary,
+                    w.theta,
+                    place,
+                ),
+            )
+            own_given[k] = with_column(
+                own_given[k],
+                dim,
+                across(level, dim, l.among.answers, dim, nobody, 1),
+            )
+            x = summed(
+                x,
+                across(
+                    attended(asked, own_known[k], own_given[k], dim, w.heads),
+                    dim,
+                    l.among.onward,
+                    dim,
+                    nobody,
+                    1,
+                ),
+            )
+            level = row_scaled(column_levelled(x, dim), dim, l.level_b)
+            x = summed(
+                x,
+                across(
+                    attended(
+                        across(level, dim, l.sounds.asks, dim, nobody, 1),
+                        sound_known[k],
+                        sound_given[k],
+                        dim,
+                        w.heads,
+                    ),
+                    dim,
+                    l.sounds.onward,
+                    dim,
+                    nobody,
+                    1,
+                ),
+            )
+            level = row_scaled(column_levelled(x, dim), dim, l.level_c)
+            let both = across(level, dim, l.wide_table, 2 * w.inner, l.wide_bias, 1)
+            x = summed(
+                x,
+                across(
+                    multiplied(swished(bytes_at(both, half + 1, half)), bytes_at(both, 1, half)),
+                    w.inner,
+                    l.narrow_table,
+                    dim,
+                    l.narrow_bias,
+                    1,
+                ),
+            )
+        end
+        let next = highest_rows(
+            across(
+                row_scaled(column_levelled(x, dim), dim, w.wording_level),
+                dim,
+                w.pieces_table,
+                w.vocab,
+                nobody,
+                1,
+            ),
+            w.vocab,
+        )
+        piece = next[1]
+        if piece is w.closing then
+            leave
+        end
+        add(change out, piece)
+    end
+    return out
+end
+
+-- The pieces as words: their bytes one after another (a piece that begins a word begins
+-- with a space), without the space before the first.
+function pieces_text(w: Writer, pieces: list of whole) returns text
+    var gathered = bytes_at(w.piece_bytes, 1, 0)
+    for each p in pieces
+        if p >= 0 and p < count(w.piece_at) then
+            let at = w.piece_at[p + 1]
+            let length = unsigned(w.piece_bytes, at, 1)
+            if length > 0 then
+                gathered = gathered & bytes_at(w.piece_bytes, at + 1, length)
+            end
+        end
+    end
+    if count(gathered) is 0 then
+        return ""
+    end
+    let said = text_at(gathered, 1, count(gathered))
+    if starts_with(said, " ") then
+        return part(said, 2, count(said))
+    end
+    return said
+end
+
+-- What's said in a sound, as the network writes it: its words with their capitals and
+-- marks. Nothing, for a sound too short to say anything in (a third of a second). No more
+-- pieces are written than `per_second` for each second of sound, less one: the network's
+-- makers' limit, against going round in circles.
+function written_by(w: Writer, sound: list of byte) returns text
+    if w.problem is not "" then
+        return ""
+    end
+    let samples = count(sound) div 2
+    let most = floor(number(samples) * w.per_second / number(w.rate)) - 1
+    if most < 1 then
+        return ""
+    end
+    let sound_in = taken_in(w, sound)
+    if count(sound_in) is 0 then
+        return ""
+    end
+    return pieces_text(w, pieces_written(w, sound_in, most))
+end

@@ -1204,6 +1204,12 @@ extern "C" fn kernel_main() -> ! {
         if let Some(name) = w.strip_prefix("hear=") {
             listen::hear_test(name);
         }
+        // Boot option "listen=exact" or "listen=quick": of several listening networks that
+        // write, the biggest or the smallest whatever this computer's speed (for trying
+        // each: left alone, Theos tries how quick the computer is and chooses).
+        if let Some(which) = w.strip_prefix("listen=") {
+            listen::want(which);
+        }
     }
     // Boot option "testwifi": the Printers app's Wi-Fi panel with made-up networks (an emulator
     // has no Wi-Fi chip to show it with).

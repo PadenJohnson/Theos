@@ -1,8 +1,18 @@
--- Listening: what's said, as words. A small network of the Citrinet kind (1-D convolutions
--- and nothing else), read from a file Theos carries ("english.listen", made from a network
--- trained by others by `tools/listentest/make-listening.py`), and worked out here: sound to
--- 80 features every hundredth of a second, the features through the network's blocks, and
--- for every 80 thousandths of a second the piece of a word that's likeliest, or none.
+-- Listening: what's said, as words. Small networks read from files Theos carries (made from
+-- networks trained by others by `tools/listentest/make-listening.py`), of two kinds.
+--
+-- The first kind, here: a network of the Citrinet kind (1-D convolutions and nothing else):
+-- sound to 80 features every hundredth of a second, the features through the network's
+-- blocks, and for every 80 thousandths of a second the piece of a word that's likeliest, or
+-- none. It writes small letters and no marks, and of a sound with no speech in it, nothing.
+--
+-- The second kind, in `listen_writer.bravo`: a network that takes a sound in whole and
+-- writes its words, capitals and marks and all. The one Theos carries has heard some two
+-- hundred times the speech the first has, of many more kinds; but of a knock or a cough it
+-- writes words all the same.
+--
+-- So where Theos has a file of each, both listen (`Listener`, at the end here): the first
+-- says whether anything was said, and the second writes it.
 --
 -- One of the kernel's parts. The sums that take the time are the maths core's (`use nets`:
 -- a table of weights across a sheet's rows, taps along them); which sums, in what order, on
@@ -16,6 +26,7 @@
 
 use machine
 use nets
+use "listen_writer"
 
 -- A block: `rounds` times over, taps along each row (`tap_count` of them) and then a table across
 -- the rows (to `filters` rows, with a bias), the last time with every `stride`th column
@@ -272,4 +283,157 @@ function heard(n: Net, sound: list of byte) returns text
         return ""
     end
     return words_of(n, likeliest(n, sound))
+end
+
+-- What Theos listens with: a network of the first kind (`checker`, where `checks`), one of
+-- the second (`writer`, where `writes`), or both. `problem` says why there's neither ("":
+-- there's one at least).
+record Listener
+    problem: text
+    checks: truth
+    checker: Net
+    writes: truth
+    writer: Writer
+end
+
+-- Which kind of listening file this is: "1", "2", or "" for a file that isn't one.
+function kind_of(file: list of byte) returns text
+    if count(file) < 64 then
+        return ""
+    end
+    let first = split(split(text_at(file, 1, 64), "\n")[1], " ")
+    if count(first) is not 4 or first[1] is not "theos" or first[2] is not "listening" then
+        return ""
+    end
+    return first[3]
+end
+
+-- A listener from the listening files there are: the first of each kind that can be read.
+function listener_of(files: list of list of byte) returns Listener
+    var l = Listener(
+        problem: "",
+        checks: false,
+        checker: no_net("none"),
+        writes: false,
+        writer: no_writer("none"),
+    )
+    var why = "there's no listening file"
+    for each file in files
+        if kind_of(file) is "2" then
+            if not l.writes then
+                let w = writer_of(file)
+                if w.problem is "" then
+                    l.writer = w
+                    l.writes = true
+                else
+                    why = w.problem
+                end
+            end
+        else if not l.checks then
+            let n = net_of(file)
+            if n.problem is "" then
+                l.checker = n
+                l.checks = true
+            else
+                why = n.problem
+            end
+        end
+    end
+    if not l.checks and not l.writes then
+        l.problem = why
+    end
+    return l
+end
+
+-- How many letters and figures a text has.
+function letters_in(t: text) returns whole
+    var many = 0
+    for each b in bytes_of_text(t)
+        if (b >= 97 and b <= 122) or (b >= 65 and b <= 90) or (b >= 48 and b <= 57) then
+            many = many + 1
+        end
+    end
+    return many
+end
+
+-- Whether what the second network wrote can be what was said, going by what the first
+-- heard. The first hears nothing in a sound that isn't speech, or a letter or two; the
+-- second writes a few words whatever it's given. So: the first must have heard two letters
+-- at least, and the second can't have written more than three times as many as it heard.
+function borne_out(plain: text, said: text) returns truth
+    let letters = letters_in(plain)
+    return letters >= 2 and letters_in(said) <= letters * 3
+end
+
+-- What's said in a sound (samples of two bytes each, 16,000 a second). With a network of
+-- each kind, the first is asked first: where it hears nothing, nothing was said, and the
+-- second isn't asked.
+function heard_by(l: Listener, sound: list of byte) returns text
+    if l.problem is not "" then
+        return ""
+    end
+    if not l.writes then
+        return heard(l.checker, sound)
+    end
+    if not l.checks then
+        return written_by(l.writer, sound)
+    end
+    let plain = heard(l.checker, sound)
+    if letters_in(plain) < 2 then
+        return ""
+    end
+    let said = written_by(l.writer, sound)
+    if borne_out(plain, said) then
+        return said
+    end
+    return ""
+end
+
+-- Whether what the listener hears comes with its capitals and marks (the second kind
+-- writes them; the first kind's words are small letters and nothing else).
+function writes_marks(l: Listener) returns truth
+    return l.writes
+end
+
+-- So many numbers of two bytes, all a sixteenth: numbers to try sums on.
+function sixteenths(many: whole) returns list of byte
+    var halves = bytes_of(11264, 2)
+    while count(halves) < many * 2
+        halves = halves & halves
+    end
+    return wider(bytes_at(halves, 1, many * 2))
+end
+
+-- Sums like a listening network's, on numbers made up, for the kernel to time: how quick
+-- this computer is at what listening is made of. Tables across a sheet as wide as a
+-- network's layers, which is what taking a sound in is; and a big table gone over again and
+-- again, which is what writing each piece of a word is (there it's how fast the computer
+-- fetches numbers from its memory that counts). A Raspberry Pi 4 takes about 300
+-- thousandths of a second over it in Theos.
+function sums_tried() returns whole
+    let wide_table = sixteenths(1152 * 288)
+    let nobody = bytes_at(wide_table, 1, 0)
+    let narrow_table = sixteenths(288 * 1152)
+    var x = sixteenths(288 * 256)
+    for k from 1 to 3
+        x = evened(
+            across(across(x, 288, wide_table, 1152, nobody, 1), 1152, narrow_table, 288, nobody, 1),
+        )
+    end
+    let big_table = sixteenths(8192 * 512)
+    let column = sixteenths(512)
+    var done = count(x)
+    for k from 1 to 6
+        done = done + count(across(column, 512, big_table, 8192, nobody, 1))
+    end
+    return done
+end
+
+-- Whether a computer that took so many thousandths of a second over `sums_tried` is quick
+-- enough for the bigger of two networks that write: one that takes about twice the sums,
+-- and gets fewer words wrong for it. Quick enough is two thirds again as quick as a
+-- Raspberry Pi 4, where the bigger one takes half a second for each second said and the
+-- smaller one a quarter: the bigger then takes no longer than the smaller does on the Pi.
+function brisk_enough(took: whole) returns truth
+    return took <= 180
 end
