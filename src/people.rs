@@ -88,6 +88,16 @@ pub fn own_file(name: &str, id: u32) -> String {
     ask("own_file", alloc::vec![name_val(name), Val::Whole(id as i64)]).map_or_else(|| String::from(name), |v| v.text())
 }
 
+/// The same for a file the household may share: Pinch's cook book is one for everybody
+/// unless Settings says each person has their own (`own_books`; the first person's is then
+/// the one the household had).
+pub fn own_file_of(name: &str, id: u32, own_books: bool) -> String {
+    if !own_books && name.eq_ignore_ascii_case("Pinch.txt") {
+        return String::from(name);
+    }
+    own_file(name, id)
+}
+
 /// The name a person's copy has for the first person ("Calendar-3.txt" -> "Calendar.txt"),
 /// for Settings and each person's own files; other names as they are.
 pub fn base_name(name: &str) -> String {

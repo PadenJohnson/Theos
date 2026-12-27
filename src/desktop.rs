@@ -841,7 +841,7 @@ impl Desktop {
     /// The name of one of the library's files for the person using the computer: their own
     /// copy of notes, contacts, the calendar... (`people::own_file`), anything else as it is.
     fn own(&self, name: &str) -> String {
-        crate::people::own_file(name, self.person)
+        crate::people::own_file_of(name, self.person, self.settings.own_cookbooks)
     }
 
     fn read_own(&mut self, name: &str) -> Option<Vec<u8>> {
@@ -4154,6 +4154,10 @@ impl Desktop {
         use crate::people::{base_name, own_file, Person};
         let check = |ok: bool, what: &str| if ok { Ok(()) } else { Err(String::from(what)) };
         check(own_file("Notes.txt", 2) == "Notes-2.txt" && own_file("Notes.txt", 1) == "Notes.txt" && own_file("Albums.txt", 3) == "Albums.txt", "own_file")?;
+        // (Pinch's cook book is the household's unless Settings says each person has their
+        // own; a recipe that's being written is always the person's.)
+        let book = crate::people::own_file_of;
+        check(book("Pinch.txt", 2, false) == "Pinch.txt" && book("Pinch.txt", 2, true) == "Pinch-2.txt" && book("Pinch.txt", 1, true) == "Pinch.txt" && book("Pinch draft.txt", 2, false) == "Pinch draft-2.txt" && book("Notes.txt", 2, false) == "Notes-2.txt", "the cook book's file")?;
         check(base_name("Calendar-3.txt") == "Calendar.txt" && base_name("Settings-12.txt") == "Settings.txt" && base_name("Trip-2.txt") == "Trip-2.txt", "base_name")?;
         let hidden = crate::library::is_theos_file;
         check(hidden("Notes-2.txt") && hidden("People.txt") && hidden("People-2.png") && hidden("WiFi.txt") && hidden("Settings-4.txt"), "files hidden")?;

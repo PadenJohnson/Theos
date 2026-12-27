@@ -242,6 +242,8 @@ pub struct Settings {
     pub engines: u8,
     /// The local network (printers and scanners in the house; never the internet) is on.
     pub local_network: bool,
+    /// Each person has a cook book of their own in Pinch (off: one for the household).
+    pub own_cookbooks: bool,
 }
 
 impl Settings {
@@ -270,6 +272,7 @@ impl Settings {
         self.numbers = from.numbers;
         self.engines = from.engines;
         self.local_network = from.local_network;
+        self.own_cookbooks = from.own_cookbooks;
         self
     }
 
@@ -389,7 +392,7 @@ impl Settings {
                 w(s.sleep_wait as u64), b(s.lid_sleep), b(s.deep_sleep), b(s.deep_chosen), b(s.deep_pending), w(s.pointer as u64), b(s.pointer_dark), b(s.shake_find), w(s.dbl_speed as u64), b(s.one_click), b(s.steady),
                 w(s.pointer_speed as u64), w(s.pad_speed as u64), b(s.pointer_accel), w(s.keyboard as u64), w(s.keyboard2 as u64), w(s.scroll as u64), w(s.refresh as u64), w(s.place as u64), w(s.voice as u64), w(s.speech_speed as u64),
                 b(s.read_notices), b(s.natural_voice), w(s.colours as u64), b(s.bold_text), w(s.magnifier as u64), b(s.kids), w(s.kids_pin as u64), w(s.kids_apps as u64), w(s.kids_break as u64), w(s.bedtime as u64), w(s.deep_idle as u64),
-                w(s.deeper_idle as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network),
+                w(s.deeper_idle as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network), b(s.own_cookbooks),
             ],
         )
     }
@@ -470,6 +473,7 @@ impl Settings {
             numbers: f[65] as u8,
             engines: f[66] as u8,
             local_network: t(67),
+            own_cookbooks: t(68),
         }
     }
 

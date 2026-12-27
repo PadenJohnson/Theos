@@ -608,6 +608,7 @@ impl SettingsApp {
             Act::SpeechSpeed(i) => n.speech_speed = i,
             Act::ReadNotices => n.read_notices = !n.read_notices,
             Act::NaturalVoice => n.natural_voice = !n.natural_voice,
+            Act::OwnBooks => n.own_cookbooks = !n.own_cookbooks,
             Act::TrySpeech => return SettingsAction::TrySpeech,
             Act::CheckComputer => return SettingsAction::CheckComputer,
             Act::OneClick => n.one_click = !n.one_click,

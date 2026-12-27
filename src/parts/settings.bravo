@@ -119,6 +119,7 @@ record Settings
     numbers: whole
     engines: whole
     local_network: truth
+    own_cookbooks: truth
 end
 
 -- Whether text size `i` leaves the desktop enough room on a screen this big.
@@ -198,6 +199,7 @@ function defaults(lists: Lists, wide: whole, tall: whole) returns Settings
         numbers: 0,
         engines: 0,
         local_network: false,
+        own_cookbooks: false,
     )
     var i = count(lists.scales) - 1
     while i >= 0
@@ -548,6 +550,8 @@ function read_settings(file: text, lists: Lists, wide: whole, tall: whole) retur
                 end
             is "local_network"
                 s.local_network = n is not 0
+            is "own_cookbooks"
+                s.own_cookbooks = n is not 0
             else
         end
     end
@@ -598,6 +602,7 @@ function settings_text(s: Settings) returns text
     t = t & "keyboard={s.keyboard}\nkeyboard2={s.keyboard2}\n"
     t = t & "deep_idle={s.deep_idle}\ndeeper_idle={s.deeper_idle}\nengines={s.engines}\nnumbers={s.numbers}\n"
     t = t & "local_network={bit(s.local_network)}\n"
+    t = t & "own_cookbooks={bit(s.own_cookbooks)}\n"
     t = t & "slide_clock={bit(s.slide_clock)}\nslide_album={bit(s.slide_album)}\nslide_fill={bit(s.slide_fill)}\n"
     t = t & "bass={s.bass}\ntreble={s.treble}\nvoices={bit(s.voices)}\neven={bit(s.even)}\n"
     t = t & "night={s.night}\nwarmth={s.warmth}\naccent={s.accent}\n"

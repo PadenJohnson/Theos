@@ -161,6 +161,8 @@ pub enum Act {
     /// first, then done).
     Person(PersonAct),
     AskRemove(u32),
+    /// People: each person has a cook book of their own in Pinch, or the household has one.
+    OwnBooks,
 }
 
 /// One thing on a page.
@@ -297,6 +299,7 @@ pub fn act_of(a: &told::Act) -> Act {
             _ => PersonAct::Remove((v / 8) as u32),
         }),
         70 => Act::AskRemove(v as u32),
+        71 => Act::OwnBooks,
         _ => Act::None,
     }
 }

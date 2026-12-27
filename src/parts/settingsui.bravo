@@ -138,6 +138,7 @@ let act_forget = 67
 let act_deep_sleep = 68
 let act_person = 69
 let act_ask_remove = 70
+let act_own_books = 71
 
 -- What `act_person` asks for (its number; removing someone is 4 and eight times who).
 let person_add = 0
@@ -1434,7 +1435,7 @@ function spelling(change page: Page, f: Facts, s: Settings)
     end_card(change page)
 end
 
-function people(change page: Page, f: Facts, shown: Shown)
+function people(change page: Page, f: Facts, shown: Shown, s: Settings)
     card(change page, "People who use this computer")
     var r = Rect(x: 0, y: 0, wide: 0, tall: 0)
     if count(f.people) is 0 then
@@ -1572,6 +1573,15 @@ function people(change page: Page, f: Facts, shown: Shown)
             true,
             asks(act_person, person_add),
         )
+        end_card(change page)
+        card(change page, "The cook book")
+        r = row(
+            change page,
+            "A cook book for each person",
+            "Pinch's cook book is the household's unless this is on",
+            row_tall + 8,
+        )
+        switch(change page, r, s.own_cookbooks, act_own_books)
         end_card(change page)
     end
     card(change page, "How it works")
@@ -2852,7 +2862,7 @@ function items(f: Facts, shown: Shown, s: Settings, window: Rect) returns list o
     else if shown.page is page_spelling then
         spelling(change page, f, s)
     else if shown.page is page_people then
-        people(change page, f, shown)
+        people(change page, f, shown, s)
     else if shown.page is page_kids then
         kids(change page, f, s)
     else if shown.page is page_bluetooth then

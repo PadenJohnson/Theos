@@ -187,9 +187,10 @@ pub mod programs {
     /// person's own, "<the app's name> as it was.txt", which is all of Theos's it reaches.)
     pub static CALCULATOR: Program = doc("Calculator", &["Calculator as it was.txt"], rgb(246, 247, 250));
 
-    /// Pinch ("A pinch of me"), written in Bravo (`apps/bravo/pinch.bravo`): each person's own
-    /// cook book. It reads the person's files where they're asked for: a recipe's photos, and
-    /// the PDF of a web page a recipe is taken from.
+    /// Pinch ("A pinch of me"), written in Bravo (`apps/bravo/pinch.bravo`): the household's
+    /// cook book, or each person's own where Settings says so. It reads the person's files
+    /// where they're asked for: a recipe's photos, and the PDF of a web page a recipe is
+    /// taken from.
     pub static PINCH: Program = doc("Pinch", &["Pinch.txt", "Pinch draft.txt", "Pinch as it was.txt"], rgb(252, 249, 244));
     /// The Game Studio: written in Bravo too (`apps/bravo/studio.bravo`).
     pub static GAME_STUDIO: Program = doc("Game Studio", &[], rgb(232, 238, 246));
@@ -3692,7 +3693,7 @@ impl Hosted {
                     }
                 }
                 Some(DeskCall::OwnRead { name, buf, room }) => {
-                    let f = crate::people::own_file(&name, person);
+                    let f = crate::people::own_file_of(&name, person, settings.own_cookbooks);
                     match have.then(|| storage.read_root_file(usb, &f)).flatten() {
                         Some(data) => {
                             let n = data.len().min(room as usize);
@@ -3703,7 +3704,7 @@ impl Hosted {
                     }
                 }
                 Some(DeskCall::OwnWrite { name, data }) => {
-                    let f = crate::people::own_file(&name, person);
+                    let f = crate::people::own_file_of(&name, person, settings.own_cookbooks);
                     let ok = have && storage.write_root_file(usb, &f, &data).map_err(|e| kprintln!("user: {} couldn't save {}: {:?}", self.name, f, e)).is_ok();
                     if ok {
                         self.written.push(name);
