@@ -121,6 +121,21 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **PDF colour functions in Bravo** (27 December, later; drawn in the test machine only):
+  the functions a PDF works a tint's colour and a gradient's colours out with (a table of
+  samples, an exponential, several stitched, a small program in PostScript's words) were 333
+  lines of Rust and are 809 of Bravo in the PDF reader's program; the Rust left keeps a
+  function as the program made it (28 lines). They give the very bits the Rust gave, in
+  numbers of 32 bits: 48,004 made-up functions of every kind and the 5 in the PDFs here,
+  half a million answers, and the ten pages those PDFs have draw the same byte for byte. Of
+  30 mistakes planted one at a time the check catches all 30 (27 before forty programs were
+  written to go at the edges it had missed). The Rust stopped the program on 11 in a hundred
+  of the made-up functions (limits the wrong way round; the smallest whole number divided by
+  minus one) and misread samples of 12, 24 and 32 bits: the Bravo stops on none and reads
+  those as the standard says. It's 30 to 45 times slower a value (6 to 22 millionths of a
+  second), nearly all of it the half a millionth each of Bravo's own words costs to reach
+  from machine code (Speed, 8). New Rust: seven small words (six 32-bit maths functions and
+  `single`), some twenty lines.
 - **Dictation: what's said is typed; a small network that listens, in Bravo on the maths
   core's sums** (27 December; not tried with a real microphone): asked for on 26 and 27
   December ("speech to text in the most efficient but accurate method, possibly using a
@@ -1120,15 +1135,13 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    of which fax pictures are done (25 December, evening: 266 lines) and the other
    packings a stream comes in (that night: 241 lines; pages took 1.4 times as long to
    draw for it, nearly all of that one very big picture; 1.27 times since the compiler
-   kept lists of bytes in registers, 26 December); next a page's colour functions, then
-   Type 1 fonts, each numbers or bytes in and out, held exactly; the page's instructions
-   themselves last. Looked at on 26 December and not begun: the colour functions work in
-   numbers of 32 bits, which Bravo's numbers (64) match bit for bit only with each sum
-   rounded to 32 (`float_bytes` and `float_at` do it today, through Rust twice a sum; it
-   wants a word of `machine` that's one instruction) and with the mathematics core's
-   32-bit power, sine, cosine and logarithms as words; and reading a calculator function's
-   text leans on the page's lexer, which is Rust still (`obj.rs`). So in this order: the
-   word, the lexer, then the functions),
+   kept lists of bytes in registers, 26 December); and a page's colour functions (27
+   December: 333 lines; the same bits in numbers of 32 bits, with a word of `machine` that
+   rounds to them and the mathematics core's 32-bit power, sine, cosine and logarithms as
+   words of `maths`; a calculated function's text is read by the program's own reader of
+   things, so the page's lexer in Rust wasn't needed). Next Type 1 fonts, then the other
+   fonts, each numbers or bytes in and out, held exactly; the page's instructions themselves
+   last,
    and writing new PDFs, 480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
@@ -1272,11 +1285,16 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    memory other than a register at a time, since that memory does fault; tried in the test
    machine and then on a real Pi. Not the PC's kernel, which never had the rule.
 
-8. **`signed` as quick as `unsigned` in Bravo's machine code** (27 December 2026):
-   `signed(bytes, place, 2)` still asks Rust and takes 640 thousand-millionths of a second,
-   where `unsigned` is the compiler's own code and takes 20. The dictation's ear reads its
-   samples with `unsigned` for it and brings them down itself; the input devices' part and
-   the file systems use `signed` too.
+8. **A sub-language's word reached quickly from machine code** (27 December 2026). A word
+   that isn't the compiler's own code is found by its name, as text, every time it's used:
+   about half a millionth of a second. `signed(bytes, place, 2)` takes 640 thousand-
+   millionths of a second that way where `unsigned`, which the compiler makes code for,
+   takes 20 (the dictation's ear reads its samples with `unsigned` for it and brings them
+   down itself). The PDF colour functions are 30 to 45 times slower than they were in Rust,
+   nearly all of it this: every sum rounded to 32 bits is such a word (`single`), and so are
+   the 32-bit sine and power. To do: words reached by a number worked out when the program
+   is made ready, not by name; and the commonest made the compiler's own (`signed`,
+   `single`, rounding down). The input devices' part and the file systems use `signed` too.
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
