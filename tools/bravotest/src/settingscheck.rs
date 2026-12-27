@@ -63,7 +63,7 @@ fn settings_val(s: &rs::Settings) -> Val {
                 w(s.sleep_wait as u64), b(s.lid_sleep), b(s.deep_sleep), b(s.deep_chosen), b(s.deep_pending), w(s.pointer as u64), b(s.pointer_dark), b(s.shake_find), w(s.dbl_speed as u64), b(s.one_click), b(s.steady),
                 w(s.pointer_speed as u64), w(s.pad_speed as u64), b(s.pointer_accel), w(s.keyboard as u64), w(s.keyboard2 as u64), w(s.scroll as u64), w(s.refresh as u64), w(s.place as u64), w(s.voice as u64), w(s.speech_speed as u64),
                 b(s.read_notices), b(s.natural_voice), w(s.colours as u64), b(s.bold_text), w(s.magnifier as u64), b(s.kids), w(s.kids_pin as u64), w(s.kids_apps as u64), w(s.kids_break as u64), w(s.bedtime as u64), w(s.deep_idle as u64),
-                w(s.deeper_idle as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network),
+                w(s.deeper_idle as u64), w(s.numbers as u64), w(s.engines as u64), b(s.local_network), b(s.own_cookbooks),
             ],
         )
 }
@@ -154,6 +154,7 @@ fn settings(d: &mut Dice, towns: usize, layouts: usize) -> rs::Settings {
     s.speech_speed = d.below(3) as usize;
     s.read_notices = b(d);
     s.natural_voice = b(d);
+    s.own_cookbooks = b(d);
     s.colours = d.below(3) as usize;
     s.bold_text = b(d);
     s.magnifier = d.below(4) as usize;
@@ -484,6 +485,7 @@ fn asked(a: old::Act) -> sf::Act {
             },
         ),
         AskRemove(id) => n(70, id as i64),
+        OwnBooks => n(71, 0),
     }
 }
 

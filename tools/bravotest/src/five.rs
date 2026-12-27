@@ -752,6 +752,7 @@ fn settings_said(s: &rs::Settings) -> String {
         s.numbers.to_string(),
         s.engines.to_string(),
         b(s.local_network),
+        b(s.own_cookbooks),
     ])
 }
 
@@ -767,7 +768,7 @@ fn settings(score: &mut Score, folder: &Path) {
         "background", "size", "clock24", "show_date", "mouse", "install_notice", "saver", "saver_wait", "slide_time", "shuffle", "slide_clock", "slide_album", "slide_fill", "spelling", "screens", "main_screen", "side", "align", "dock_all",
         "sound_out", "volume", "bass", "treble", "voices", "even", "night", "warmth", "accent", "dst", "dst_on", "sleep_wait", "lid_sleep", "deep_sleep", "deep_chosen", "deep_pending", "pointer", "pointer_dark", "shake_find",
         "dbl_speed", "one_click", "steady", "pointer_speed", "pad_speed", "pointer_accel", "keyboard", "keyboard2", "scroll", "refresh", "place", "voice", "speech_speed", "read_notices", "natural_voice", "colours", "bold_text",
-        "magnifier", "kids", "kids_pin", "kids_apps", "kids_break", "bedtime", "deep_idle", "deeper_idle", "iommu", "numbers", "engines", "local_network", "resolution", "nonsense",
+        "magnifier", "kids", "kids_pin", "kids_apps", "kids_break", "bedtime", "deep_idle", "deeper_idle", "iommu", "numbers", "engines", "local_network", "own_cookbooks", "resolution", "nonsense",
     ];
     let values = ["0", "1", "2", "3", "5", "20", "21", "100", "101", "249", "250", "255", "256", "10000", "10001", "65535", "65536", "100000", "4294967295", "4294967296", "18446744073709551615", "18446744073709551616", "+3", "-1", " 7 ", "x", "", "1920x1080", "1x", "x2", " 2560 x 1440 x 9", "0x0"];
     let mut files = Vec::new();

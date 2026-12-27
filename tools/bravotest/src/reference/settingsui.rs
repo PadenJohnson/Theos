@@ -1065,6 +1065,7 @@ pub enum Act {
     /// first, then done).
     Person(PersonAct),
     AskRemove(u32),
+    OwnBooks,
 }
 
 /// One thing on a page.
@@ -1366,7 +1367,7 @@ impl SettingsApp {
                 ui.end_card();
             }
             Page::Spelling => self.spelling(&mut ui, s),
-            Page::People => self.people(&mut ui),
+            Page::People => self.people(&mut ui, s),
             Page::Kids => {
                 ui.card("Kids mode");
                 let row = ui.row("Kids mode", "Only the apps below; nothing can be deleted or changed", ROW + 8);
@@ -1565,7 +1566,7 @@ impl SettingsApp {
         ui.end_card();
     }
 
-    fn people(&self, ui: &mut Ui) {
+    fn people(&self, ui: &mut Ui, s: &Settings) {
         let (list, me) = kernel::people::STATUS.lock().clone();
         ui.card("People who use this computer");
         if list.is_empty() {
@@ -1609,6 +1610,10 @@ impl SettingsApp {
             }
             let row = ui.row("", "", ROW);
             ui.button(Rect::new(row.x, row.y + (row.h - 38) / 2, 170, 38), "Add a person", true, Act::Person(PersonAct::Add));
+            ui.end_card();
+            ui.card("The cook book");
+            let row = ui.row("A cook book for each person", "Pinch's cook book is the household's unless this is on", ROW + 8);
+            ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on: s.own_cookbooks, act: Act::OwnBooks }));
             ui.end_card();
         }
         ui.card("How it works");

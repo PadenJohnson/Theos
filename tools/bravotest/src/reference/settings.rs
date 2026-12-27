@@ -162,6 +162,8 @@ pub struct Settings {
     pub engines: u8,
     /// The local network (printers and scanners in the house; never the internet) is on.
     pub local_network: bool,
+    /// Each person has a cook book of their own in Pinch (off: one for the household).
+    pub own_cookbooks: bool,
 }
 
 impl Settings {
@@ -235,6 +237,7 @@ impl Settings {
             numbers: 0,
             engines: 0,
             local_network: false,
+            own_cookbooks: false,
         };
         for i in (0..l.scales.len()).rev() {
             if screen_w >= 2400 && s.size_fits(l, i, screen_w, screen_h) {
@@ -263,6 +266,7 @@ impl Settings {
         t += &format!("keyboard={}\nkeyboard2={}\n", self.keyboard, self.keyboard2);
         t += &format!("deep_idle={}\ndeeper_idle={}\nengines={}\nnumbers={}\n", self.deep_idle, self.deeper_idle, self.engines, self.numbers);
         t += &format!("local_network={}\n", self.local_network as u8);
+        t += &format!("own_cookbooks={}\n", self.own_cookbooks as u8);
         t += &format!("slide_clock={}\nslide_album={}\nslide_fill={}\n", self.slide_clock as u8, self.slide_album as u8, self.slide_fill as u8);
         t += &format!("bass={}\ntreble={}\nvoices={}\neven={}\n", self.bass, self.treble, self.voices as u8, self.even as u8);
         t += &format!("night={}\nwarmth={}\naccent={}\n", self.night, self.warmth, self.accent);
@@ -368,6 +372,7 @@ impl Settings {
                 "numbers" if n <= 2 => s.numbers = n as u8,
                 "engines" if n <= 255 => s.engines = n as u8,
                 "local_network" => s.local_network = n != 0,
+                "own_cookbooks" => s.own_cookbooks = n != 0,
                 _ => {}
             }
         }
