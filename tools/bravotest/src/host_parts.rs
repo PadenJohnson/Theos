@@ -138,6 +138,14 @@ pub fn map(code: &Code, program: &str) {
         for (pc, ins) in chunk.ops.iter().enumerate() {
             if at[pc] != u32::MAX {
                 text += &format!("ins {:x} {} {:?}\n", chunk.native + at[pc] as usize, pc, ins);
+                // (And what a tree left to the interpreter is, with the line it's on: a line
+                // the profile's tool passes over, for a person looking for what to teach
+                // the code makers next.)
+                if let bravotest::bravo::code::Ins::Eval(tree, _) | bravotest::bravo::code::Ins::Do(tree) = ins {
+                    if let Some(e) = chunk.exprs.get(*tree as usize) {
+                        text += &format!("tree {} line {} {:?}\n", pc, bravotest::bravo::line_of(chunk.lines.get(pc).copied().unwrap_or(0)), e);
+                    }
+                }
             }
         }
         text += &format!("end {:x}\n", chunk.native + at[chunk.ops.len()] as usize);

@@ -1,0 +1,88 @@
+-- `remove(change list, n)` with the item's number in a name: the last item taken off (a
+-- pile's top, which machine code does itself), an item from the middle or the front (which
+-- it has Rust do), a list held by another name too, lists of numbers, of texts and of lists,
+-- and at the end an item that isn't there, which stops the program with its line.
+
+function popped(change pile: list of number) returns number
+    let n = count(pile)
+    if n is 0 then
+        return 0.0
+    end
+    let top = pile[n]
+    remove(change pile, n)
+    return top
+end
+
+-- Numbers put on a pile and taken off again, as a calculator does it.
+function reckoned(rounds: whole) returns number
+    var pile: list of number = []
+    var all = 0.0
+    for r from 1 to rounds
+        add(change pile, number(r))
+        add(change pile, 0.5)
+        add(change pile, number(r mod 9))
+        let c = popped(change pile)
+        let b = popped(change pile)
+        let a = popped(change pile)
+        add(change pile, a * b + c)
+        if r mod 4 is 0 then
+            all = all + popped(change pile)
+        end
+        all = all + popped(change pile) + number(count(pile))
+    end
+    return all
+end
+
+-- Any item taken out by its number in a name: from the end, the middle and the front.
+function thinned(many: whole) returns list of whole
+    var row: list of whole = []
+    for i from 1 to many
+        add(change row, i * i)
+    end
+    var k = many
+    while count(row) > 3
+        let at = k mod count(row) + 1
+        remove(change row, at)
+        k = k + 7
+    end
+    return row
+end
+
+function main()
+    show reckoned(10)
+    show reckoned(5000)
+    show thinned(12)
+    show thinned(200)
+
+    -- Held by two names: the one it's taken from changes, the other doesn't.
+    var a = [1.5, 2.5, 3.5]
+    let b = a
+    let top = popped(change a)
+    show top
+    show a
+    show b
+
+    -- Texts, and lists in a list: the last one's let go of.
+    var words = ["one", "two", "three"]
+    var n = count(words)
+    remove(change words, n)
+    n = 1
+    remove(change words, n)
+    show words
+    var rows = [[1], [2, 3], [4, 5, 6]]
+    let kept = rows[3]
+    n = 3
+    remove(change rows, n)
+    n = count(rows)
+    remove(change rows, n)
+    show rows
+    show kept
+
+    -- An empty pile gives nought; an item that isn't there stops the program.
+    var none: list of number = []
+    show popped(change none)
+    n = 2
+    var few = [1.0]
+    remove(change few, n)
+    show "not come to"
+end

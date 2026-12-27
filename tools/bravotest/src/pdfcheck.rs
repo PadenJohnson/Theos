@@ -1635,7 +1635,10 @@ pub fn functions_speed() {
             sum2 += now.eval(&[k as f32 / times as f32])[0];
         }
         let new_ns = t.elapsed().as_nanos() as f64 / times as f64;
-        println!("{}: {:.0} ns a value in Rust, {:.0} ns in Bravo ({:.1} times); the sums of all {} values {} and {}", what, old_ns, new_ns, new_ns / old_ns, times, sum, sum2);
+        // (And how many times a value takes memory, each way.)
+        let took_old = crate::taken(|| was.eval(&[0.7])[0]).1;
+        let took_new = crate::taken(|| now.eval(&[0.7])[0]).1;
+        println!("{}: {:.0} ns a value in Rust, {:.0} ns in Bravo ({:.1} times); the sums of all {} values {} and {}; memory taken {} times a value in Rust, {} in Bravo", what, old_ns, new_ns, new_ns / old_ns, times, sum, sum2, took_old, took_new);
     }
 }
 

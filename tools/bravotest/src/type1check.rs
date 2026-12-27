@@ -713,27 +713,70 @@ pub fn speed() {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
     let own = own_fonts();
+    // (A font read once before anything is timed or counted: the first thing asked of the
+    // program is what has it read, turned into instructions and given its machine code,
+    // which is no part of reading a font. Until 27 December's evening that was counted in
+    // the first font's reading, and the figure for a font read was the bigger for it.)
+    if let Some((_, data)) = own.first() {
+        let _ = Old::parse(data);
+        let _ = New::parse(data);
+    }
+    // (`BRAVO_TAKERS=N`: who takes memory in the first font's reading and its letters'
+    // outlines, by how often, in place of the timings.)
+    if crate::takers_on() {
+        let Some((_, data)) = own.first() else { return };
+        let now = crate::taken(|| New::parse(data)).0;
+        crate::takers_said("a font read in Bravo", 24);
+        let Some(now) = now else { return };
+        crate::takers_on();
+        crate::taken(|| {
+            for gid in 0..200 {
+                now.outline(gid, &mut Drawn::default());
+            }
+        });
+        crate::takers_said("200 letters' outlines in Bravo", 24);
+        return;
+    }
     let (mut old_read, mut new_read, mut old_draw, mut new_draw, mut letters) = (0.0, 0.0, 0.0, 0.0, 0usize);
+    // (And how many times each side takes memory: for a font read, and for its letters.)
+    let (mut old_read_took, mut new_read_took, mut old_draw_took, mut new_draw_took) = (0usize, 0usize, 0usize, 0usize);
     for (_, data) in own.iter().take(12) {
         let t = std::time::Instant::now();
-        let Some(was) = Old::parse(data) else { continue };
+        let (was, took) = crate::taken(|| Old::parse(data));
+        let Some(was) = was else { continue };
         old_read += t.elapsed().as_secs_f64();
+        old_read_took += took;
         let t = std::time::Instant::now();
-        let Some(now) = New::parse(data) else { continue };
+        let (now, took) = crate::taken(|| New::parse(data));
+        let Some(now) = now else { continue };
         new_read += t.elapsed().as_secs_f64();
+        new_read_took += took;
         let many = was.names.len().min(200);
         let t = std::time::Instant::now();
-        for gid in 0..many {
-            was.outline(gid, &mut Drawn::default());
-        }
+        old_draw_took += crate::taken(|| {
+            for gid in 0..many {
+                was.outline(gid, &mut Drawn::default());
+            }
+        })
+        .1;
         old_draw += t.elapsed().as_secs_f64();
         let t = std::time::Instant::now();
-        for gid in 0..many {
-            now.outline(gid, &mut Drawn::default());
-        }
+        new_draw_took += crate::taken(|| {
+            for gid in 0..many {
+                now.outline(gid, &mut Drawn::default());
+            }
+        })
+        .1;
         new_draw += t.elapsed().as_secs_f64();
         letters += many;
     }
     let fonts = own.len().min(12).max(1) as f64;
+    println!(
+        "memory taken: {:.0} times a font read in Rust, {:.0} in Bravo; {:.1} times a letter's outline in Rust, {:.1} in Bravo",
+        old_read_took as f64 / fonts,
+        new_read_took as f64 / fonts,
+        old_draw_took as f64 / letters.max(1) as f64,
+        new_draw_took as f64 / letters.max(1) as f64
+    );
     println!("a font read: {:.2} ms in Rust, {:.2} ms in Bravo; a letter's outline: {:.1} millionths of a second in Rust, {:.1} in Bravo ({} letters)", old_read / fonts * 1e3, new_read / fonts * 1e3, old_draw / letters.max(1) as f64 * 1e6, new_draw / letters.max(1) as f64 * 1e6, letters);
 }

@@ -203,6 +203,73 @@ pub(crate) fn taken<T>(work: impl FnOnce() -> T) -> (T, usize) {
     (out, TIMES.load(Relaxed) - before)
 }
 
+/// Who takes memory, by how often (`BRAVO_TAKERS=N`, for finding what a piece of work makes
+/// so many of): while `taken` counts, every Nth taking's chain of callers is noted, and
+/// `takers_said` prints the commonest. (The counts `taken` gives are too big meanwhile:
+/// noting a chain takes memory itself.)
+static EVERY: AtomicUsize = AtomicUsize::new(0);
+static SEEN: AtomicUsize = AtomicUsize::new(0);
+static NOTED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+thread_local! {
+    static NOTING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn note() {
+    let every = EVERY.load(Relaxed);
+    if every == 0 {
+        return;
+    }
+    let _ = NOTING.try_with(|noting| {
+        if noting.get() {
+            return;
+        }
+        if SEEN.fetch_add(1, Relaxed) % every == 0 {
+            noting.set(true);
+            let chain = std::backtrace::Backtrace::force_capture().to_string();
+            if let Ok(mut noted) = NOTED.lock() {
+                noted.push(chain);
+            }
+            noting.set(false);
+        }
+    });
+}
+
+/// Noting begun afresh, if `BRAVO_TAKERS` says how often; whether it is.
+pub(crate) fn takers_on() -> bool {
+    let every = std::env::var("BRAVO_TAKERS").ok().and_then(|n| n.parse().ok()).unwrap_or(0);
+    if let Ok(mut noted) = NOTED.lock() {
+        noted.clear();
+    }
+    SEEN.store(0, Relaxed);
+    EVERY.store(every, Relaxed);
+    every != 0
+}
+
+/// What was noted since, the commonest chains first (each: the callers nearest the taking
+/// that aren't memory's own code or Rust's collections), and noting ended.
+pub(crate) fn takers_said(what: &str, most: usize) {
+    EVERY.store(0, Relaxed);
+    let seen = SEEN.load(Relaxed);
+    let noted = NOTED.lock().map(|mut n| std::mem::take(&mut *n)).unwrap_or_default();
+    let own = |f: &str| {
+        ["Counting", "__rust", "__rustc", "alloc::", "<alloc::", "core::", "<core::", "std::", "<std::", "bravotest::note", "hashbrown::"].iter().any(|p| f.starts_with(p))
+            || f.contains(" as core::") && f.contains("alloc::")
+            || f.contains("share::Counted") && f.ends_with("::new")
+    };
+    let mut counts: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
+    for chain in &noted {
+        let frames: Vec<&str> = chain.lines().filter_map(|l| l.trim_start().split_once(": ").filter(|(n, _)| n.chars().all(|c| c.is_ascii_digit())).map(|(_, f)| f)).collect();
+        let kept: Vec<String> = frames.iter().skip_while(|f| own(f)).take(4).map(|f| f.replace("bravotest::bravo::", "").replace("bravotest::", "")).collect();
+        *counts.entry(kept.join(" <- ")).or_default() += 1;
+    }
+    let mut order: Vec<(String, usize)> = counts.into_iter().collect();
+    order.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    println!("{}: memory taken {} times; of {} looked at:", what, seen, noted.len());
+    for (chain, n) in order.into_iter().take(most) {
+        println!("  {:5.1}%  about {:6} times  {}", 100.0 * n as f64 / noted.len().max(1) as f64, n * seen / noted.len().max(1), chain);
+    }
+}
+
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, l: Layout) -> *mut u8 {
         let p = unsafe { System.alloc(l) };
@@ -211,6 +278,7 @@ unsafe impl GlobalAlloc for Counting {
         }
         if TALLY.load(Relaxed) {
             TIMES.fetch_add(1, Relaxed);
+            note();
         }
         p
     }
@@ -228,6 +296,7 @@ unsafe impl GlobalAlloc for Counting {
         }
         if TALLY.load(Relaxed) {
             TIMES.fetch_add(1, Relaxed);
+            note();
         }
         q
     }

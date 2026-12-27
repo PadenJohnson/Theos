@@ -1,0 +1,174 @@
+-- A list set to `[]`: emptied where it is when nothing else holds it (its room kept), and a
+-- new one put there when something does, so whatever else held the old list still has its
+-- items. One of a function's names, a record's field, a list of bytes, a list of texts, a
+-- name made anew each round of a loop, a list handed to change, one with much room, and
+-- `clear`.
+
+record Pen
+    pile: list of number = []
+    names: list of text = []
+    sent: list of byte = []
+    wide: number = 0.0
+end
+
+function filled(change pile: list of number, many: whole)
+    for i from 1 to many
+        add(change pile, number(i) * 0.5)
+    end
+end
+
+function summed(pile: list of number) returns number
+    var all = 0.0
+    for each n in pile
+        all = all + n
+    end
+    return all
+end
+
+-- A pile filled and emptied over and over, as a calculator does it.
+function rounds(many: whole) returns number
+    var pile: list of number = []
+    var all = 0.0
+    for r from 1 to many
+        filled(change pile, r mod 7 + 1)
+        all = all + summed(pile) + number(count(pile))
+        pile = []
+    end
+    return all + number(count(pile))
+end
+
+-- The same in a record's field, with the field's list held by a name as well every third
+-- round: the name keeps what was there.
+function field_rounds(many: whole) returns number
+    var p = Pen()
+    var all = 0.0
+    var kept: list of number = []
+    for r from 1 to many
+        filled(change p.pile, r mod 5 + 2)
+        if r mod 3 is 0 then
+            kept = p.pile
+        end
+        p.wide = p.wide + summed(p.pile)
+        p.pile = []
+        all = all + number(count(p.pile)) + number(count(kept)) + summed(kept)
+    end
+    return all + p.wide
+end
+
+-- A name made anew each round, and added to a list of lists: each round's stays as it was.
+function rows(many: whole) returns list of list of whole
+    var all: list of list of whole = []
+    for r from 1 to many
+        var row: list of whole = []
+        for i from 1 to r
+            add(change row, i * r)
+        end
+        add(change all, row)
+    end
+    return all
+end
+
+-- A name made anew each round and not kept: the same list each round.
+function scratch(many: whole) returns whole
+    var all = 0
+    for r from 1 to many
+        var row: list of whole = []
+        for i from 1 to r mod 4
+            add(change row, i)
+        end
+        all = all + count(row)
+    end
+    return all
+end
+
+function emptied(change pile: list of number)
+    pile = []
+end
+
+function main()
+    show rounds(1000)
+    show field_rounds(1000)
+    show rows(4)
+    show scratch(1000)
+
+    -- Held by two names: one emptied, the other as it was.
+    var a = [1, 2, 3]
+    let b = a
+    a = []
+    show a
+    show b
+    add(change a, 9)
+    show a
+    show b
+
+    -- A record held by two names, a field of one emptied.
+    var p = Pen()
+    add(change p.pile, 1.5)
+    add(change p.names, "one")
+    add(change p.names, "two")
+    add(change p.sent, 7)
+    let q = p
+    p.pile = []
+    p.names = []
+    p.sent = []
+    show p
+    show q
+    add(change p.names, "three")
+    add(change p.sent, 200)
+    show p
+    show q
+
+    -- A list of texts, and one of bytes, emptied and filled again.
+    var words = ["a", "b"]
+    words = []
+    add(change words, "c")
+    show words
+    var sent = bytes([1, 2, 3])
+    let before = sent
+    sent = []
+    add(change sent, 255)
+    show sent
+    show before
+    var other = bytes([4, 5])
+    other = []
+    show count(other)
+    add(change other, 6)
+    show other
+
+    -- Handed to change, and emptied there.
+    var pile = [1.0, 2.0]
+    emptied(change pile)
+    show pile
+    add(change pile, 3.0)
+    show pile
+
+    -- A list with much room: emptied all the same.
+    var big: list of whole = []
+    for i from 1 to 5000
+        add(change big, i)
+    end
+    big = []
+    show count(big)
+    add(change big, 1)
+    show big
+
+    -- `clear` does as `= []` does.
+    var c = [1, 2, 3]
+    let d = c
+    clear(change c)
+    show c
+    show d
+    add(change c, 4)
+    clear(change c)
+    add(change c, 5)
+    show c
+    var e = bytes([9, 8])
+    clear(change e)
+    add(change e, 1)
+    show e
+
+    -- An item of a list of lists emptied (another kind of place: as it always was).
+    var grid = [[1, 2], [3]]
+    grid[1] = []
+    show grid
+end

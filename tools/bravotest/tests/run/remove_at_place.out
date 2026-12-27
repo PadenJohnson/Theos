@@ -1,0 +1,12 @@
+64.5
+6271245
+[36, 49, 144]
+[22500, 31329, 40000]
+3.5
+[1.5, 2.5]
+[1.5, 2.5, 3.5]
+["two"]
+[[1]]
+[4, 5, 6]
+0
+stopped at line 86: item 2 was asked for, but the list has only item 1

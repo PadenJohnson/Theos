@@ -1,0 +1,118 @@
+-- `maths`'s words of numbers, done as sums: by an instruction, and by machine code that
+-- calls Rust's function for the word straight. Every word on numbers it's known for, on
+-- nought, on numbers below nought, on infinity and on what isn't a number; with the second
+-- number written out and worked out; in a loop, in a record's fields, and one inside
+-- another.
+
+use maths
+use machine
+
+record Pair
+    a: number = 0.0
+    b: number = 0.0
+end
+
+function each_of_one(x: number) returns list of number
+    return [
+        exp(x),
+        ln(x),
+        log10(x),
+        atan(x),
+        sinh(x),
+        cosh(x),
+        tanh(x),
+        asinh(x),
+        acosh(x),
+        atanh(x),
+        erf(x),
+        erfc(x),
+        log_gamma(x),
+        rounded(x),
+        rounded_down(x),
+        rounded_up(x),
+        truncated(x),
+        sin32(x),
+        cos32(x),
+        ln32(x),
+        log10_32(x),
+    ]
+end
+
+function each_of_two(x: number, y: number) returns list of number
+    return [divided(x, y), power32(x, y), atan2_32(x, y)]
+end
+
+-- The second number written out, and the first.
+function written(x: number) returns list of number
+    return [
+        divided(x, 3.0),
+        divided(1.0, x),
+        power32(x, 0.5),
+        power32(2.0, x),
+        atan2_32(x, -1.0),
+        atan2_32(1.0, x),
+        divided(x, 0.0),
+    ]
+end
+
+-- In a loop, into a name and a record's fields, one word's answer handed to the next.
+function walked(steps: whole) returns number
+    var p = Pair()
+    var at = 0.25
+    for i from 1 to steps
+        at = rounded_down(at * 3.7) + tanh(at)
+        p.a = p.a + sin32(at) * cos32(divided(at, 7.0))
+        p.b = power32(abs(p.a) + 1.0, 0.5) + ln32(exp(divided(p.b, 9.0)) + 1.0)
+        at = divided(at, 2.5)
+    end
+    return single(p.a + p.b)
+end
+
+-- Numbers shown, and then every bit of them as one sum (what's shown is fifteen figures of
+-- each; the sum tells one bit's difference).
+function told(numbers: list of number)
+    show numbers
+    var sum = 0
+    for each n in numbers
+        -- (What isn't a number has no bits worth telling: each kind of processor writes
+        -- it its own way.)
+        if finite(n) or n > 0.0 or n < 0.0 then
+            sum = crc32_over(double_bytes(n), 1, 8, sum)
+        else
+            sum = crc32_over(bytes([0]), 1, 1, sum)
+        end
+    end
+    show sum
+end
+
+function main()
+    for each x in [0.5, 1.0, 2.0, 2.5, -2.5, 0.0, -0.75, 10.0, 1e300, -1e300]
+        told(each_of_one(x))
+    end
+    let huge = divided(1.0, 0.0)
+    told(each_of_one(huge))
+    told(each_of_one(-huge))
+    show each_of_one(divided(0.0, 0.0))
+    for each pair in [
+        [1.0, 3.0],
+        [2.0, 0.5],
+        [-8.0, 3.0],
+        [0.0, 0.0],
+        [1.0, 0.0],
+        [-1.0, 0.0],
+        [2.0, -2.0],
+        [1e30, 1e30],
+    ]
+        told(each_of_two(pair[1], pair[2]))
+    end
+    told(each_of_two(huge, 2.0))
+    told(each_of_two(2.0, huge))
+    show each_of_two(divided(0.0, 0.0), 1.0)
+    for each x in [0.25, 2.0, 9.0, -4.0]
+        told(written(x))
+    end
+    told([walked(10), walked(1000)])
+    show finite(exp(1000.0))
+    show finite(rounded(2.5))
+    show decimals(log10(1000.0), 3)
+end
