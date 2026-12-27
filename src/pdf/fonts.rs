@@ -1,6 +1,6 @@
 //! Fonts inside PDFs: which glyph each character code means, how wide it is, and its outline.
 //! Embedded TrueType/OpenType and CFF programs are drawn as-is; Type 1 programs too
-//! (pdf/type1.rs); Type 3 fonts are drawn from their own content streams; fonts that
+//! (pdf/type1.bravo); Type 3 fonts are drawn from their own content streams; fonts that
 //! aren't embedded are stood in for by Noto Sans or Serif (matching bold/italic).
 
 use alloc::collections::BTreeMap;
@@ -360,7 +360,7 @@ impl PdfFont {
                     None => 0,
                 },
                 Prog::Type1(t1) => {
-                    let nm = name.clone().or_else(|| if has_enc { ch.and_then(char_to_name) } else { t1.encoding.get(code).cloned().flatten() });
+                    let nm = name.clone().or_else(|| if has_enc { ch.and_then(char_to_name) } else { t1.encoded(code) });
                     nm.and_then(|n| t1.glyph_index(&n)).unwrap_or(0) as u16
                 }
                 Prog::Noto(_) => 0,
