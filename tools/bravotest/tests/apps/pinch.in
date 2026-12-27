@@ -228,3 +228,20 @@ at 692 622
 wait 3
 open again
 size 960 660
+at 647 32
+key p
+key i
+key e
+wait 3
+key t
+key o
+at 647 32
+wait 3
+key a
+key esc
+at 647 32
+key p
+key i
+key e
+key enter
+wait 3

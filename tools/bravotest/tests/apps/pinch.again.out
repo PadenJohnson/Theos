@@ -1,3 +1,5 @@
+[sound can_dictate()]
+[sound dictating()]
     "O"
     "O"
     "Odd one"
@@ -56,7 +58,10 @@
     "Z"
     "#"
 [size 960 660]
+[sound can_dictate()]
+[sound dictating()]
 [at 400 130]
+[sound can_dictate()]
 [sound stop_saying()]
 [sound saying()]
     "Ingredients"
@@ -79,6 +84,8 @@
     "missing.jpg isn't in Theos storage any more."
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "O"
     "S"
     "S"
@@ -131,6 +138,7 @@
     "Z"
     "#"
 [at 400 230]
+[sound can_dictate()]
 [sound stop_saying()]
 [sound saying()]
     "Ingredients"

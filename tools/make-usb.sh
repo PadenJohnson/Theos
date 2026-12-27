@@ -51,6 +51,19 @@ demo_files() {
   else
     echo "   (natural voice left out: tools/get-voice.sh needs curl and python3, once)"
   fi
+  # What Theos listens with, for dictation (NVIDIA's Citrinet-256, CC BY 4.0; needs curl and
+  # python3). And any sound a tester has put there to be heard in place of the microphone
+  # (boot option "hear=NAME.pcm").
+  if command -v curl >/dev/null && command -v python3 >/dev/null && quiet tools/get-listening.sh; then
+    mkdir -p "$1/voices"
+    v=${THEOS_VOICES:-$HOME/.cache/theos-voices}
+    cp "$v/"*.listen "$v/CREDITS.txt" "$1/voices/"
+    for f in "$v/"*.pcm; do
+      if [ -e "$f" ]; then cp "$f" "$1/voices/"; fi
+    done
+  else
+    echo "   (dictation's listening file left out: tools/get-listening.sh needs curl and python3, once)"
+  fi
   # Bluetooth adapters' firmware (Intel's and Realtek's need it first; from linux-firmware).
   if command -v curl >/dev/null && quiet tools/get-bt-firmware.sh; then
     cp -r "${THEOS_FIRMWARE:-$HOME/.cache/theos-firmware}" "$1/firmware"

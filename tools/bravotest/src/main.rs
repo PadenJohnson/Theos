@@ -241,6 +241,9 @@ static COUNTING: Counting = Counting;
 struct Out {
     lines: Vec<String>,
     echo: bool,
+    /// An app has switched dictation on (`sound`'s `dictate`): there's no microphone here,
+    /// so it stays on until the app switches it off.
+    dictating: bool,
     /// Stop the program then (it's taking too long).
     until: Option<Instant>,
     /// Stop the program after it has been asked this many more times whether to carry on.
@@ -325,7 +328,7 @@ impl Out {
     }
 
     fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, until: None, asks: None, memory: live().saturating_add(memory as isize), lowest: usize::MAX, most: isize::MIN, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, opened: 0, away: 0, started_again: None, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+        Out { lines: Vec::new(), echo: false, dictating: false, until: None, asks: None, memory: live().saturating_add(memory as isize), lowest: usize::MAX, most: isize::MIN, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, opened: 0, away: 0, started_again: None, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -878,6 +881,12 @@ impl Host for Out {
             ("picture_filling", [Value::Text(name), ..]) => Value::Truth(!name.starts_with("missing")),
             ("picture" | "picture_sized", [Value::Text(name), ..]) if name.starts_with("missing") => return Err(format!("there's no picture called `{}` in the program's folder or beside the program", name)),
             ("key" | "pointer_down" | "sounding" | "saying", _) => Value::Truth(false),
+            ("can_dictate", _) => Value::Truth(true),
+            ("dictating", _) => Value::Truth(self.dictating),
+            ("dictate" | "stop_dictating", _) => {
+                self.dictating = function == "dictate";
+                Value::Nothing
+            }
             ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
             ("next_frame", _) => {
                 self.frames += 1;
@@ -2427,6 +2436,18 @@ fn work(args: Vec<String>) -> i32 {
             print!("{}", told_app(&source, &answers, &used()));
             0
         }
+        // Listening: what's said in sound files, or the words wrong in so many utterances.
+        Some("listen") => {
+            if args.len() > 1 {
+                return listencheck::hear(&args[1..]);
+            }
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "listen");
+            listencheck::exact(&mut score);
+            six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "dictation");
+            listencheck::exact_dictation(&mut score);
+            score.bad as i32
+        }
         // What PDFs' pages say, as `pagewords.bravo` reads them.
         Some("pdf-words") => pdfcheck::words(&args[1..]),
         // NTFS's reading (22 December), by itself.
@@ -3019,6 +3040,7 @@ mod filescheck;
 // that read them (`media`, `video`), held together by `mediacheck`.
 mod media;
 mod mediacheck;
+mod listencheck;
 #[path = "mediapart_host.rs"]
 mod mediapart;
 mod video;
@@ -4105,6 +4127,10 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &films, name);
     }
     mediacheck::exact(score);
+    six::part(score, &folder, "listen");
+    listencheck::exact(score);
+    six::part(score, &folder, "dictation");
+    listencheck::exact_dictation(score);
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; the

@@ -1,3 +1,5 @@
+[sound can_dictate()]
+[sound dictating()]
     "Your cook book is empty"
     "New recipe: type one in, with its photos."
     "Import: take one from a web page saved as a PDF."
@@ -46,6 +48,8 @@
     "Z"
     "#"
 [size 960 660]
+[sound can_dictate()]
+[sound dictating()]
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -390,6 +394,8 @@
 [sound saying()]
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Desserts"
     "1 hour"
@@ -544,6 +550,8 @@
     "Saved"
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "Desserts"
@@ -598,26 +606,49 @@
     "Z"
     "#"
 [at 940 534]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
 [at 100 355]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
 [at 100 90]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
     "V"
     "Vanilla custard"
     ""
     "Sauces and preserves"
     "V"
 [key c]
+[sound can_dictate()]
+[sound dictating()]
     "c|"
 [key u]
+[sound can_dictate()]
+[sound dictating()]
     "cu|"
 [key s]
+[sound can_dictate()]
+[sound dictating()]
     "cus|"
 [key t]
+[sound can_dictate()]
+[sound dictating()]
     "cust|"
 [key r]
+[sound can_dictate()]
+[sound dictating()]
     "custr|"
 [key d]
+[sound can_dictate()]
+[sound dictating()]
     "custrd|"
 [key esc]
+[sound can_dictate()]
+[sound dictating()]
     "Apple pie"
     "1 hour"
     "Type to find a recipe"
@@ -625,18 +656,32 @@
     "A"
     "V"
 [key c]
+[sound can_dictate()]
+[sound dictating()]
     "c|"
 [key u]
+[sound can_dictate()]
+[sound dictating()]
     "cu|"
 [key s]
+[sound can_dictate()]
+[sound dictating()]
     "cus|"
 [key t]
+[sound can_dictate()]
+[sound dictating()]
     "cust|"
 [key a]
+[sound can_dictate()]
+[sound dictating()]
     "custa|"
 [key r]
+[sound can_dictate()]
+[sound dictating()]
     "custar|"
 [key d]
+[sound can_dictate()]
+[sound dictating()]
     "custard|"
 [key enter]
 [sound stop_saying()]
@@ -653,6 +698,8 @@
     "Delete"
 [key esc]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "Apple pie"
     "Desserts"
     "1 hour"
@@ -705,10 +752,13 @@
     "Z"
     "#"
 [key esc]
+[sound can_dictate()]
+[sound dictating()]
     "Type to find a recipe"
     "A"
     "V"
 [at 400 130]
+[sound can_dictate()]
 [sound stop_saying()]
 [sound saying()]
     "Ingredients"
@@ -776,6 +826,8 @@
     "Vanilla custard"
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Desserts"
     "1 hour"
@@ -829,9 +881,15 @@
     "Z"
     "#"
 [at 100 487]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
     "goes with Custard, Coffee, Vanilla custard"
     "goes with Apple pie"
 [at 100 90]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
     "1 hour"
     ""
 [at 880 30]
@@ -1059,6 +1117,8 @@
     | Comments:
     | 
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "1 hour"
@@ -1343,6 +1403,8 @@
     "Saved"
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "1 hour"
@@ -1399,18 +1461,32 @@
     "Z"
     "#"
 [key v]
+[sound can_dictate()]
+[sound dictating()]
     "v|"
 [key a]
+[sound can_dictate()]
+[sound dictating()]
     "va|"
 [key n]
+[sound can_dictate()]
+[sound dictating()]
     "van|"
 [key i]
+[sound can_dictate()]
+[sound dictating()]
     "vani|"
 [key l]
+[sound can_dictate()]
+[sound dictating()]
     "vanil|"
 [key l]
+[sound can_dictate()]
+[sound dictating()]
     "vanill|"
 [key a]
+[sound can_dictate()]
+[sound dictating()]
     "vanilla|"
 [key enter]
 [sound stop_saying()]
@@ -1546,6 +1622,8 @@
     "Saved"
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Desserts"
     "1 hour"
@@ -1604,14 +1682,28 @@
     "Z"
     "#"
 [key esc]
+[sound can_dictate()]
+[sound dictating()]
 [closing]
+[sound can_dictate()]
+[sound dictating()]
 [closed]
 [opened again]
+[sound can_dictate()]
+[sound dictating()]
 [size 960 660]
+[sound can_dictate()]
+[sound dictating()]
 [at 100 487]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
     "goes with Custard, Coffee, Vanilla custard sauce"
     "goes with Apple pie"
 [at 100 90]
+[sound can_dictate()]
+[sound can_dictate()]
+[sound dictating()]
     "1 hour"
     "G"
     "Grandma's Apple Pie tart"
@@ -1699,6 +1791,8 @@
     | 
 [closed]
 [opened again]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "Desserts"
@@ -1764,6 +1858,8 @@
     "You were writing \"Toast\": press here to go on."
     "Throw it away"
 [size 960 660]
+[sound can_dictate()]
+[sound dictating()]
 [at 400 622]
 [sound stop_saying()]
     "A new recipe"
@@ -1872,6 +1968,8 @@
     "Saved"
 [at 90 30]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "Desserts"
@@ -1983,6 +2081,8 @@
 [at 95 622]
 [store write_file "Pinch draft.txt"]
 [sound stop_saying()]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "1 hour"
@@ -2039,9 +2139,15 @@
     "Z"
     "#"
 [closing]
+[sound can_dictate()]
+[sound dictating()]
 [closed]
 [opened again]
+[sound can_dictate()]
+[sound dictating()]
 [size 960 660]
+[sound can_dictate()]
+[sound dictating()]
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -2071,6 +2177,8 @@
 [closing]
 [closed]
 [opened again]
+[sound can_dictate()]
+[sound dictating()]
     "A"
     "Apple pie"
     "Desserts"
@@ -2139,5 +2247,129 @@
     "Z"
     "#"
 [size 960 660]
+[sound can_dictate()]
+[sound dictating()]
+[at 647 32]
+[sound can_dictate()]
+[sound dictating()]
+[sound dictate()]
+[sound dictating()]
+[sound can_dictate()]
+[sound dictating()]
+    "Say what you're looking for"
+[key p]
+[sound can_dictate()]
+[sound dictating()]
+    "p|"
+[key i]
+[sound can_dictate()]
+[sound dictating()]
+    "pi|"
+[key e]
+[sound can_dictate()]
+[sound dictating()]
+    "pie|"
+[wait 3]
+[the clock comes round: every 2 seconds]
+[sound dictating()]
+[sound can_dictate()]
+[sound dictating()]
+[key t]
+[sound can_dictate()]
+[sound dictating()]
+    "Toast"
+    ""
+    "t|"
+    "Other"
+    "T"
+[key o]
+[sound can_dictate()]
+[sound dictating()]
+    "to|"
+[at 647 32]
+[sound can_dictate()]
+[sound dictating()]
+[sound stop_dictating()]
+[sound dictating()]
+[sound can_dictate()]
+[sound dictating()]
+[wait 3]
+[the clock comes round: every 2 seconds]
+[sound can_dictate()]
+[sound dictating()]
+[the clock comes round: every 2 seconds]
+[sound can_dictate()]
+[sound dictating()]
+[key a]
+[sound can_dictate()]
+[sound dictating()]
+    "toa|"
+[key esc]
+[sound can_dictate()]
+[sound dictating()]
+    "Apple pie"
+    "1 hour"
+    "G"
+    "Grandma's Apple Pie tart"
+    "Desserts"
+    ""
+    "V"
+    "Vanilla custard sauce"
+    ""
+    "Type to find a recipe"
+    "Desserts"
+    "Sauces and preserves"
+    "A"
+    "G"
+    "T"
+    "V"
+[at 647 32]
+[sound can_dictate()]
+[sound dictating()]
+[sound dictate()]
+[sound dictating()]
+[sound can_dictate()]
+[sound dictating()]
+    "Say what you're looking for"
+[key p]
+[sound can_dictate()]
+[sound dictating()]
+    "p|"
+[key i]
+[sound can_dictate()]
+[sound dictating()]
+    "pi|"
+[key e]
+[sound can_dictate()]
+[sound dictating()]
+    "pie|"
+[key enter]
+[sound stop_saying()]
+[sound stop_dictating()]
+[sound saying()]
+    "Ingredients"
+    "6 apples"
+    "200 g flour"
+    "Desserts  ·  serves 8  ·  1 hour"
+    "Steps"
+    "Peel the apples."
+    "Bake for 40 minutes."
+    "Comments"
+    "Gran's."
+    "Films, sounds and documents"
+    "Apple pie from the web.pdf"
+    "Goes well with"
+    "Custard"
+    "Coffee"
+    "Often served with: Vanilla ice cream, Custard, Whipped cream."
+    "To drink: Coffee, Tea."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+[wait 3]
+[the clock comes round: every 2 seconds]
+[sound saying()]
 [closing]
+[sound saying()]
 [closed]
