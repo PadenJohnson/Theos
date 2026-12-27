@@ -9317,11 +9317,14 @@ half as many words wrong as the first on the accents.
 
 ### How long it takes, and where the time goes
 
-On the Raspberry Pi 4 this is written on, four cores, a second of speech takes: the first
-network 0.084 s; tiny 0.22 s; tiny with the first as its check 0.31 s; base 0.46 s.
+On the Raspberry Pi 4 this is written on, four cores, a second of speech takes (in the test
+tool, on 40 of the books' recordings): the first network 0.06 s; tiny 0.20 s; tiny with the
+first as its check 0.27 s; base 0.41 s, and 0.49 s with the check. (The first figures
+taken were a quarter more: the test tool started a thread for every piece of a sum, which
+was mended that afternoon, when the suite ran into its limit on memory for it.)
 
 - **Taking the sound in** is tables across sheets, as the first network is: ten seconds
-  take tiny 1.1 s (tables 0.66 s, attention 0.19 s, the curves 0.14 s). The tables run at
+  take tiny 0.96 s (tables 0.58 s, attention 0.17 s, the curves 0.12 s). The tables run at
   2.6 thousand million multiplications a second on one core, which is nearly all this
   processor has: a small C program with the same loop and everything in registers does one
   multiply-add of four numbers every 1.6 cycles, 0.9 thousand-millionths of a second, and
@@ -9346,7 +9349,7 @@ for a slow one. So where there's a file of each, Theos **tries the computer** th
 time dictation is switched on, before any file is read: `sums_tried` in the listening part,
 sums like a network's on numbers made up (tables across a sheet as wide as a layer, and a
 big table gone over six times), on another core, timed by the kernel. The Pi 4 takes 296
-thousandths of a second over it in Theos (222 in the test tool on Linux). Where it takes
+thousandths of a second over it in Theos (about 140 in the test tool on Linux). Where it takes
 180 or less (`brisk_enough`: two thirds again as quick as the Pi, so that base takes no
 longer there than tiny does on the Pi), the bigger file is read; otherwise the smaller.
 That number is a first guess from one computer, to be set again by what real PCs take. The
