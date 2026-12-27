@@ -729,6 +729,30 @@ impl Host for Out {
                     self.files.remove(&name);
                     Value::Nothing
                 }
+                // (Past the program's folder there are always the same few files here: two
+                // photos, a film, a sound, a PDF of a web page and a list.)
+                "files_of" => {
+                    let names: &[&str] = match name.as_str() {
+                        "pictures" => &["Apple pie.jpg", "Sunday roast.jpg"],
+                        "films" => &["Rolling the pastry.mp4"],
+                        "sounds" => &["Grandma tells it.wav"],
+                        "documents" => &["Apple pie from the web.pdf", "Shopping list.txt"],
+                        "pdfs" => &["Apple pie from the web.pdf"],
+                        _ => return Err(format!("`files_of` knows \"pictures\", \"films\", \"sounds\", \"documents\" and \"pdfs\", not `{}`", name)),
+                    };
+                    Value::List(bravo::share::Counted::new(Items(names.iter().map(|n| Value::Text(bravo::share::Counted::new(n.to_string()))).collect())))
+                }
+                "open_file" => {
+                    self.show(&format!("[store open_file {:?}]", name));
+                    Value::Truth(!name.starts_with("missing"))
+                }
+                "pdf_words" => {
+                    if name.ends_with(".pdf") && !name.starts_with("missing") {
+                        Value::Text(bravo::share::Counted::new(WEB_PAGE.concat()))
+                    } else {
+                        Value::Nothing
+                    }
+                }
                 _ => Value::List(bravo::share::Counted::new(Items(self.files.keys().map(|k| Value::Text(bravo::share::Counted::new(k.clone()))).collect()))),
             });
         }
@@ -851,6 +875,7 @@ impl Host for Out {
             }
             // (Every picture here is 64 by 48, but one whose name begins "missing".)
             ("picture_wide" | "picture_tall", [Value::Text(name)]) => Value::Whole(if name.starts_with("missing") { 0 } else if function == "picture_wide" { 64 } else { 48 }),
+            ("picture_filling", [Value::Text(name), ..]) => Value::Truth(!name.starts_with("missing")),
             ("picture" | "picture_sized", [Value::Text(name), ..]) if name.starts_with("missing") => return Err(format!("there's no picture called `{}` in the program's folder or beside the program", name)),
             ("key" | "pointer_down" | "sounding" | "saying", _) => Value::Truth(false),
             ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
@@ -1145,7 +1170,20 @@ fn told_app(source: &str, answers: &str, folder: &Path) -> String {
         }
         Ok(code) => {
             // (`open again` on a line of its own: closed, and opened with the files it left.)
-            let said: Vec<&str> = answers.lines().collect();
+            let mut said: Vec<&str> = answers.lines().collect();
+            // (Files that are there before it's first opened: `file NAME`, then the file's
+            // lines, each after "| ".)
+            while let Some(name) = said.first().and_then(|l| l.strip_prefix("file ")) {
+                let name = name.to_string();
+                said.remove(0);
+                let mut words = String::new();
+                while let Some(l) = said.first().and_then(|l| l.strip_prefix("| ").or((*l == "|").then_some(""))) {
+                    words.push_str(l);
+                    words.push('\n');
+                    said.remove(0);
+                }
+                out.files.insert(name, words);
+            }
             let mut stopped = None;
             for (k, run) in said.split(|l| *l == "open again").enumerate() {
                 let run = if k > 0 {
@@ -2107,6 +2145,40 @@ fn cores() {
     }
 }
 
+/// What `pdf_words` says of the one PDF there is here: a small web page with a recipe on it,
+/// as Chromium printed it and `src/pdf/pagewords.bravo` read it.
+const WEB_PAGE: [&str; 29] = [
+    "title\tGrandma's Apple Pie Recipe - Tasty Kitchen\n",
+    "page\t1\n",
+    "80\t240\t972\t12/26/26, 7:48 PM\n",
+    "80\t2709\t4443\tGrandma's Apple Pie Recipe - Tasty Kitchen\n",
+    "120\t360\t2000\tHome · Recipes · About · Contact\n",
+    "255\t360\t2698\tGrandma's Apple Pie\n",
+    "120\t360\t5758\tThis is the pie my grandmother made every autumn when the apples came in from the orchard behind the house,\n",
+    "120\t360\t3256\tand the smell of it still takes me straight back to her kitchen.\n",
+    "\n",
+    "180\t487\t1364\tIngredients\n",
+    "120\t787\t2338\t6 large apples, peeled and sliced\n",
+    "120\t787\t1591\t200 g plain flour\n",
+    "120\t787\t1604\t100 g cold butter\n",
+    "120\t787\t1371\t½ cup sugar\n",
+    "120\t787\t1521\t1 tsp cinnamon\n",
+    "180\t487\t1418\tInstructions\n",
+    "120\t667\t5488\t1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just\n",
+    "120\t787\t3260\tenough cold water to bring it together into a dough.\n",
+    "120\t667\t3167\t2. Roll out half the pastry and line a pie dish with it.\n",
+    "120\t667\t5528\t3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the\n",
+    "120\t787\t1103\tpastry.\n",
+    "120\t667\t2401\t4. Bake for 40 minutes until golden.\n",
+    "180\t487\t917\tNotes\n",
+    "120\t487\t2923\tBramley apples are best. Serve warm with custard.\n",
+    "\n",
+    "120\t360\t1417\t© 2026 Tasty Kitchen\n",
+    "\n",
+    "80\t240\t1711\thttps://tastykitchen.example/grandmas-apple-pie\n",
+    "80\t5751\t5880\t1/1\n",
+];
+
 // ---- main ---------------------------------------------------------------------------------------
 
 fn file(args: &[String]) -> String {
@@ -2339,11 +2411,24 @@ fn work(args: Vec<String>) -> i32 {
                     bravo::native::make(code, &mut |b| runnable(b));
                 });
                 pdfcheck::speed();
+            } else if args.get(1).map(|s| s.as_str()) == Some("words") {
+                // (Only what the made-up pages say.)
+                pdfcheck::words_only(&mut score);
             } else {
                 pdfcheck::exact(&mut score, 400);
             }
             score.bad as i32
         }
+        // An app run as a script says (`bravotest app FILE.bravo SCRIPT.in`), told the short
+        // way, as the apps of Theos's own are held to theirs: for writing such a script.
+        Some("app") => {
+            let source = file(&args);
+            let answers = args.get(2).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+            print!("{}", told_app(&source, &answers, &used()));
+            0
+        }
+        // What PDFs' pages say, as `pagewords.bravo` reads them.
+        Some("pdf-words") => pdfcheck::words(&args[1..]),
         // NTFS's reading (22 December), by itself.
         Some("ntfs") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };

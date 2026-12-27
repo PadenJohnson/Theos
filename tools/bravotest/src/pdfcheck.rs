@@ -1034,7 +1034,7 @@ fn saving(files: &[(String, u32, Vec<u8>)]) -> Result<(usize, usize), String> {
 /// (`rounds`: how many files are made up; `PDF_ROUNDS` says otherwise.)
 pub fn exact(score: &mut Score, rounds: usize) {
     let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
-    for p in ["things", "unpack", "locks", "document", "save", "pdf"] {
+    for p in ["things", "unpack", "locks", "document", "save", "pagewords", "pdf"] {
         crate::six::part(score, &folder, p);
     }
     crate::host_parts::with_machine_code(|code| {
@@ -1047,6 +1047,7 @@ pub fn exact(score: &mut Score, rounds: usize) {
     crate::host_parts::given("pieces", PIECES, &folder);
     let done = std::panic::catch_unwind(pieces).unwrap_or_else(|_| Err(String::from("something stopped the program")));
     let read = std::panic::catch_unwind(things).unwrap_or_else(|_| Err(String::from("something stopped the program")));
+    let said = std::panic::catch_unwind(page_words).unwrap_or_else(|_| Err(String::from("something stopped the program")));
     // The files here, then made-up ones, each damaged many times.
     let home = std::env::var("HOME").unwrap_or_default();
     let mut files: Vec<(String, u32, Vec<u8>)> = Vec::new();
@@ -1143,6 +1144,7 @@ pub fn exact(score: &mut Score, rounds: usize) {
     std::panic::set_hook(quiet);
     score.check(&format!("pdf: MD5, SHA-256, SHA-384, SHA-512, RC4, AES and streams' packings are the Rust's ({} times)", done.as_ref().unwrap_or(&0)), done.is_ok(), || done.clone().err().unwrap_or_default());
     score.check(&format!("pdf: things of every kind read from text as the Rust read them ({} of them)", read.as_ref().unwrap_or(&0)), read.is_ok(), || read.clone().err().unwrap_or_default());
+    score.check(&format!("pdf: the words on pages are read as they should be ({} made-up pages: every way words are shown, every way a font says its letters, the order lines are read in)", said.as_ref().unwrap_or(&0)), said.is_ok(), || said.clone().err().unwrap_or_default());
     score.check(
         &format!("pdf: {} files ({} of this computer's own; {} opened, {} of them locked) and the same damaged {} times: what's in each, its pages and what it says of itself are the Rust's ({} things; the Rust stopped the program {} times)", whole, own, opened, locked, hurt, compared, stopped),
         wrong.is_empty(),
@@ -1156,6 +1158,138 @@ pub fn exact(score: &mut Score, rounds: usize) {
 }
 
 /// How long opening and reading take, each way.
+// ---- the words on pages ----------------------------------------------------------------------------
+
+/// A PDF made of these things in order (the first is its catalogue).
+fn made_pdf(things: &[String]) -> Vec<u8> {
+    let mut out = Vec::from(&b"%PDF-1.4\n"[..]);
+    let mut at = Vec::new();
+    for (k, t) in things.iter().enumerate() {
+        at.push(out.len());
+        out.extend_from_slice(format!("{} 0 obj\n{}\nendobj\n", k + 1, t).as_bytes());
+    }
+    let table = out.len();
+    out.extend_from_slice(format!("xref\n0 {}\n0000000000 65535 f \n", things.len() + 1).as_bytes());
+    for a in at {
+        out.extend_from_slice(format!("{:010} 00000 n \n", a).as_bytes());
+    }
+    out.extend_from_slice(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{}\n%%EOF\n", things.len() + 1, table).as_bytes());
+    out
+}
+
+fn made_stream(about: &str, body: &str) -> String {
+    format!("<< {} /Length {} >>\nstream\n{}\nendstream", about, body.len(), body)
+}
+
+/// A file of one page with this drawing. Its fonts: F1, every letter half as wide as it's
+/// tall, its codes the letters they usually are; F2, codes of two bytes with a table of its
+/// own saying which letters they are; F3, four codes named by the letters' names; F4, two
+/// bytes a code and nothing said of which letters. And a drawing kept apart, Fm1, which shows
+/// words 300 to the right of where it says.
+fn page_of(drawing: &str) -> Vec<u8> {
+    let widths = vec!["500"; 95].join(" ");
+    made_pdf(&[
+        String::from("<< /Type /Catalog /Pages 2 0 R >>"),
+        String::from("<< /Type /Pages /Kids [3 0 R] /Count 1 >>"),
+        String::from("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R /F3 9 0 R /F4 10 0 R >> /XObject << /Fm1 11 0 R >> >> >>"),
+        made_stream("", drawing),
+        format!("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 126 /Widths [{}] >>", widths),
+        String::from("<< /Type /Font /Subtype /Type0 /BaseFont /Made /Encoding /Identity-H /DescendantFonts [7 0 R] /ToUnicode 8 0 R >>"),
+        String::from("<< /Type /Font /Subtype /CIDFontType2 /BaseFont /Made /DW 600 /W [3 [500 500] 10 12 700] >>"),
+        made_stream("", "/CIDInit /ProcSet findresource begin 12 dict begin begincmap\n1 begincodespacerange <0000> <FFFF> endcodespacerange\n2 beginbfchar <0003> <0048> <0004> <00E9> endbfchar\n2 beginbfrange <000A> <000C> <0061> <0010> <0011> [<00660069> <D83DDE00>] endbfrange\nendcmap"),
+        String::from("<< /Type /Font /Subtype /Type1 /BaseFont /Named /FirstChar 65 /Widths [500 500 500 500] /Encoding << /Type /Encoding /Differences [65 /fi /eacute /uni20AC /a.sc] >> >>"),
+        String::from("<< /Type /Font /Subtype /Type0 /BaseFont /Untold /Encoding /Identity-H /DescendantFonts [7 0 R] >>"),
+        made_stream("/Type /XObject /Subtype /Form /BBox [0 0 200 600] /Matrix [1 0 0 1 300 0] /Resources << /Font << /F1 5 0 R >> >>", "BT /F1 12 Tf 10 500 Td (In a form) Tj ET"),
+    ])
+}
+
+/// What the pages of made-up files say (`pagewords.bravo`): each way words are shown and
+/// each way a font says its letters, and the order lines are read in.
+fn page_words() -> Result<usize, String> {
+    let left: String = (1..=6).map(|k| format!("BT /F1 12 Tf 72 {} Td (Left line {}) Tj ET\n", 714 - 14 * k, k)).collect();
+    let right: String = (1..=6).map(|k| format!("BT /F1 12 Tf 320 {} Td (Right line {}) Tj ET\n", 714 - 14 * k, k)).collect();
+    let cases: Vec<(&str, String, &str)> = vec![
+        ("words one after another, and a line under them", String::from("BT /F1 12 Tf 72 720 Td (Hello) Tj ( world) Tj 0 -14 Td (Second line) Tj ET"), "page\t1\n120\t720\t1380\tHello world\n120\t720\t1380\tSecond line"),
+        ("a gap inside a row of words is a space, a nudge isn't", String::from("BT /F1 12 Tf 72 720 Td [(Ap) -20 (ple) -300 (pie)] TJ ET"), "page\t1\n120\t720\t1238\tApple pie"),
+        ("runs side by side: a space where there's room for one", String::from("BT /F1 12 Tf 72 720 Td (Butter) Tj ET BT /F1 12 Tf 108 720 Td (milk) Tj ET BT /F1 12 Tf 140 720 Td (eggs) Tj ET"), "page\t1\n120\t720\t1640\tButtermilk eggs"),
+        ("a font's own table of letters, codes of two bytes", String::from("BT /F2 10 Tf 100 600 Td <00030004000A000B000C00100011> Tj ET"), "page\t1\n100\t1000\t1430\tH\u{e9}abcfi\u{1F600}"),
+        ("letters by their names", String::from("BT /F3 12 Tf 72 720 Td (ABCD) Tj ET"), "page\t1\n120\t720\t960\tfi\u{e9}\u{20ac}a"),
+        ("letters the drawing says are to be read as others", String::from("BT /F1 12 Tf 72 720 Td /Span << /ActualText (fl) >> BDC (X) Tj EMC (our) Tj ET"), "page\t1\n120\t720\t960\tflour"),
+        ("a drawing kept apart, moved to where it's shown", String::from("/Fm1 Do"), "page\t1\n120\t3100\t3640\tIn a form"),
+        ("a heading drawn after what's under it comes first", String::from("BT /F1 12 Tf 72 600 Td (Body one) Tj 0 -14 Td (Body two) Tj ET BT /F1 12 Tf 72 640 Td (Heading) Tj ET"), "page\t1\n120\t720\t1140\tHeading\n\n120\t720\t1200\tBody one\n120\t720\t1200\tBody two"),
+        ("columns are read one at a time, a late heading put over its own", format!("{}{}BT /F1 12 Tf 72 730 Td (Left heading) Tj ET", left, right), "page\t1\n120\t720\t1440\tLeft heading\n\n120\t720\t1380\tLeft line 1\n120\t720\t1380\tLeft line 2\n120\t720\t1380\tLeft line 3\n120\t720\t1380\tLeft line 4\n120\t720\t1380\tLeft line 5\n120\t720\t1380\tLeft line 6\n\n120\t3200\t3920\tRight line 1\n120\t3200\t3920\tRight line 2\n120\t3200\t3920\tRight line 3\n120\t3200\t3920\tRight line 4\n120\t3200\t3920\tRight line 5\n120\t3200\t3920\tRight line 6"),
+        ("a picture written into the drawing is passed over", String::from("BI /W 2 /H 2 /BPC 8 /CS /G ID aEIb (not words) Tj\nEI\nBT /F1 12 Tf 72 720 Td (After it) Tj ET"), "page\t1\n120\t720\t1200\tAfter it"),
+        ("words up the side of the page are left", String::from("BT /F1 12 Tf 0 1 -1 0 100 100 Tm (Up the side) Tj ET BT /F1 12 Tf 72 720 Td (Along) Tj ET"), "page\t1\n120\t720\t1020\tAlong"),
+        ("a new line and its words in one, with room set between letters", String::from("BT /F1 12 Tf 14 TL 72 500 Td (One) Tj (Two) ' 2 1 (Three) \" ET"), "page\t1\n120\t720\t900\tOne\n120\t720\t900\tTwo\n120\t720\t1070\tThree"),
+        ("a font that doesn't say its letters shows none", String::from("BT /F4 12 Tf 72 720 Td <00030004> Tj ET BT /F1 12 Tf 72 700 Td (Told) Tj ET"), "page\t1\n120\t720\t960\tTold"),
+        ("the drawing's measure and the words' together", String::from("q 2 0 0 2 10 20 cm BT /F1 6 Tf 1 0 0 1 30 300 Tm (Twice) Tj ET Q"), "page\t1\n120\t700\t1000\tTwice"),
+    ];
+    let mut tried = 0;
+    for (what, drawing, want) in cases {
+        let v = ask_values("pieces", "lines_of_file", vec![bytes(&page_of(&drawing))]).ok_or(format!("{}: the program stopped", what))?;
+        let (lines, problem) = (v.field(0).map_or("", Value::text), v.field(1).map_or("", Value::text));
+        if !problem.is_empty() || lines != want {
+            return Err(format!("{}:\nwanted: {:?}\ngot:    {:?} {}", what, want, lines, problem));
+        }
+        tried += 1;
+    }
+    Ok(tried)
+}
+
+/// `bravotest pdf words`: only what the made-up pages say (`page_words`).
+pub fn words_only(score: &mut Score) {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
+    crate::host_parts::given("pieces", PIECES, &folder);
+    let said = page_words();
+    score.check(&format!("pdf: the words on pages are read as they should be ({} made-up pages)", said.as_ref().unwrap_or(&0)), said.is_ok(), || said.clone().err().unwrap_or_default());
+}
+
+/// `bravotest pdf-words FILE...`: what each file's pages say (`src/pdf/pagewords.bravo`), a
+/// line for each line of words as the program gives them; `PDF_WORDS_PLAIN=1`: the words
+/// only, to hold against another reader's.
+pub fn words(paths: &[String]) -> i32 {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
+    crate::host_parts::given("pieces", PIECES, &folder);
+    let plain = std::env::var_os("PDF_WORDS_PLAIN").is_some();
+    let mut bad = 0;
+    for p in paths {
+        let Ok(data) = std::fs::read(p) else {
+            eprintln!("{}: it can't be read", p);
+            bad += 1;
+            continue;
+        };
+        let t = std::time::Instant::now();
+        // (`PDF_WORDS_RUNS=1`: the runs of words as they're shown, before they're made lines.)
+        let function = if std::env::var_os("PDF_WORDS_RUNS").is_some() { "runs_of_file" } else { "lines_of_file" };
+        let Some(v) = ask_values("pieces", function, vec![bytes(&data)]) else {
+            eprintln!("{}: the program stopped", p);
+            bad += 1;
+            continue;
+        };
+        let (lines, problem) = (v.field(0).map_or("", Value::text), v.field(1).map_or("", Value::text));
+        if !problem.is_empty() {
+            eprintln!("{}: {}", p, problem);
+            bad += 1;
+            continue;
+        }
+        eprintln!("{}: {} lines in {:.1} ms", p, lines.lines().count(), t.elapsed().as_secs_f64() * 1000.0);
+        for l in lines.lines() {
+            match (plain, l.splitn(4, '\t').nth(3)) {
+                (false, _) => println!("{}", l),
+                (true, Some(words)) => println!("{}", words),
+                (true, None) => {}
+            }
+        }
+    }
+    bad
+}
+
 pub fn speed() {
     // (`PDF_LOOP=<file>`: only that, opened and read over and over by the new reader, for a
     // profiler.)

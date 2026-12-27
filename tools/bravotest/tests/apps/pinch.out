@@ -1,0 +1,2143 @@
+    "Your cook book is empty"
+    "New recipe: type one in, with its photos."
+    "Import: take one from a web page saved as a PDF."
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "Drinks"
+    "Sauces and preserves"
+    "Other"
+    "Goes well together"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[size 960 660]
+[at 750 30]
+[sound stop_saying()]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    ""
+    ""
+    "For example \"4\""
+    ""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[key A]
+    "A"
+[key p]
+    "Ap"
+[key p]
+    "App"
+[key l]
+    "Appl"
+[key e]
+    "Apple"
+[key  ]
+    "Apple "
+[key p]
+    "Apple p"
+[key i]
+    "Apple pi"
+[key e]
+    "Apple pie"
+[at 830 258]
+[key tab]
+[key 8]
+    "8"
+[key tab]
+[key 1]
+    "1"
+[key  ]
+    "1 "
+[key h]
+    "1 h"
+[key o]
+    "1 ho"
+[key u]
+    "1 hou"
+[key r]
+    "1 hour"
+[at 692 622]
+    "What goes in it, an ingredient to a line."
+    ""
+    "‹  Back"
+[key 6]
+    "6"
+[key  ]
+    "6 "
+[key a]
+    "6 a"
+[key p]
+    "6 ap"
+[key p]
+    "6 app"
+[key l]
+    "6 appl"
+[key e]
+    "6 apple"
+[key s]
+    "6 apples"
+[key enter]
+    ""
+[key 2]
+    "2"
+[key 0]
+    "20"
+[key 0]
+    "200"
+[key  ]
+    "200 "
+[key g]
+    "200 g"
+[key  ]
+    "200 g "
+[key f]
+    "200 g f"
+[key l]
+    "200 g fl"
+[key o]
+    "200 g flo"
+[key u]
+    "200 g flou"
+[key r]
+    "200 g flour"
+[at 692 622]
+    "What to do, a step to a line (Enter starts the next step)."
+    ""
+[key P]
+    "P"
+[key e]
+    "Pe"
+[key e]
+    "Pee"
+[key l]
+    "Peel"
+[key  ]
+    "Peel "
+[key t]
+    "Peel t"
+[key h]
+    "Peel th"
+[key e]
+    "Peel the"
+[key  ]
+    "Peel the "
+[key a]
+    "Peel the a"
+[key p]
+    "Peel the ap"
+[key p]
+    "Peel the app"
+[key l]
+    "Peel the appl"
+[key e]
+    "Peel the apple"
+[key s]
+    "Peel the apples"
+[key .]
+    "Peel the apples."
+[key enter]
+    ""
+[key B]
+    "B"
+[key a]
+    "Ba"
+[key k]
+    "Bak"
+[key e]
+    "Bake"
+[key  ]
+    "Bake "
+[key f]
+    "Bake f"
+[key o]
+    "Bake fo"
+[key r]
+    "Bake for"
+[key  ]
+    "Bake for "
+[key 4]
+    "Bake for 4"
+[key 0]
+    "Bake for 40"
+[key  ]
+    "Bake for 40 "
+[key m]
+    "Bake for 40 m"
+[key i]
+    "Bake for 40 mi"
+[key n]
+    "Bake for 40 min"
+[key u]
+    "Bake for 40 minu"
+[key t]
+    "Bake for 40 minut"
+[key e]
+    "Bake for 40 minute"
+[key s]
+    "Bake for 40 minutes"
+[key .]
+    "Bake for 40 minutes."
+[at 692 622]
+    "Where it's from, who likes it, what to change next time."
+    ""
+[key G]
+    "G"
+[key r]
+    "Gr"
+[key a]
+    "Gra"
+[key n]
+    "Gran"
+[key ']
+    "Gran'"
+[key s]
+    "Gran's"
+[key .]
+    "Gran's."
+[at 692 622]
+    "+  Add a photo"
+    "+  Add a film"
+    "+  Add a sound"
+    "+  Add a document"
+    "They stay where they are in Theos storage (Photos, Videos, Music, Documents); the recipe keeps their names."
+    "The first photo is the one the book shows. A press on a name takes it off."
+[at 115 154]
+[sound stop_saying()]
+    "Apple pie.jpg"
+    "Sunday roast.jpg"
+    "Choose a photo"
+    "Type to find one by its name"
+[at 100 120]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "+  Add a photo"
+    "+  Add a film"
+    "+  Add a sound"
+    "+  Add a document"
+    "Apple pie.jpg  ×"
+    "They stay where they are in Theos storage (Photos, Videos, Music, Documents); the recipe keeps their names."
+    "The first photo is the one the book shows. A press on a name takes it off."
+    "‹  Back"
+    "Next  ›"
+    "Save recipe"
+[at 115 400]
+[sound stop_saying()]
+    "Apple pie from the web.pdf"
+    "Shopping list.txt"
+    "Choose a document"
+    "Type to find one by its name"
+[at 300 96]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "+  Add a photo"
+    "+  Add a film"
+    "+  Add a sound"
+    "+  Add a document"
+    "Apple pie.jpg  ×"
+    "Apple pie from the web.pdf  ×"
+    "They stay where they are in Theos storage (Photos, Videos, Music, Documents); the recipe keeps their names."
+    "The first photo is the one the book shows. A press on a name takes it off."
+    "‹  Back"
+    "Next  ›"
+    "Save recipe"
+[at 692 622]
+    "What it goes well with: a side, a drink, a sauce. Type one and press Add, or press one below."
+    ""
+    "Add"
+    "Often served with a dish like this (a press adds one):"
+    "+ Vanilla ice cream"
+    "+ Custard"
+    "+ Whipped cream"
+    "+ Coffee"
+    "+ Tea"
+[key C]
+    "C"
+[key u]
+    "Cu"
+[key s]
+    "Cus"
+[key t]
+    "Cust"
+[key a]
+    "Custa"
+[key r]
+    "Custar"
+[key d]
+    "Custard"
+[key enter]
+    ""
+    "It goes with (a press takes one off):"
+    "Custard  ×"
+[at 410 337]
+    "Coffee  ×"
+[at 835 622]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+[sound stop_saying()]
+[sound saying()]
+    "Ingredients"
+    "6 apples"
+    "200 g flour"
+    "Apple pie"
+    "Desserts  ·  serves 8  ·  1 hour"
+    "Steps"
+    "1"
+    "Peel the apples."
+    "2"
+    "Bake for 40 minutes."
+    "Comments"
+    "Gran's."
+    "Films, sounds and documents"
+    "Apple pie from the web.pdf"
+    "Goes well with"
+    "Custard"
+    "Coffee"
+    "Often served with: Vanilla ice cream, Custard, Whipped cream."
+    "To drink: Coffee, Tea."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+    "Saved"
+[at 100 356]
+[sound saying()]
+[at 460 390]
+[store open_file "Apple pie from the web.pdf"]
+[sound saying()]
+[at 630 30]
+[sound saying()]
+[sound say("Apple pie.\nYou need:\n6 apples.\n200 g flour.\nStep 1. Peel the apples.\nStep 2. Bake for 40 minutes.")]
+[sound saying()]
+[at 90 30]
+[sound stop_saying()]
+    "A"
+    "Desserts"
+    "1 hour"
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "1"
+    "Drinks"
+    "Sauces and preserves"
+    "Other"
+    "Goes well together"
+    "1"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[at 750 30]
+[sound stop_saying()]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    ""
+    ""
+    "For example \"4\""
+    ""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[key V]
+    "V"
+[key a]
+    "Va"
+[key n]
+    "Van"
+[key i]
+    "Vani"
+[key l]
+    "Vanil"
+[key l]
+    "Vanill"
+[key a]
+    "Vanilla"
+[key  ]
+    "Vanilla "
+[key c]
+    "Vanilla c"
+[key u]
+    "Vanilla cu"
+[key s]
+    "Vanilla cus"
+[key t]
+    "Vanilla cust"
+[key a]
+    "Vanilla custa"
+[key r]
+    "Vanilla custar"
+[key d]
+    "Vanilla custard"
+[at 460 300]
+[at 835 622]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard
+    | Type: Sauces and preserves
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[sound stop_saying()]
+[sound saying()]
+    "V"
+    "Ingredients"
+    "Steps"
+    "No steps yet: Change adds them."
+    "Goes well with"
+    "Often served with: Fresh berries, Shortbread."
+    "To drink: Coffee, Tea."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+    "Saved"
+[at 90 30]
+[sound stop_saying()]
+    "A"
+    "Apple pie"
+    "Desserts"
+    "1 hour"
+    "V"
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "2"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "1"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "Goes well together"
+    "1"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[at 940 534]
+[at 100 355]
+[at 100 90]
+    "V"
+    "Vanilla custard"
+    ""
+    "Sauces and preserves"
+    "V"
+[key c]
+    "c|"
+[key u]
+    "cu|"
+[key s]
+    "cus|"
+[key t]
+    "cust|"
+[key r]
+    "custr|"
+[key d]
+    "custrd|"
+[key esc]
+    "Apple pie"
+    "1 hour"
+    "Type to find a recipe"
+    "Desserts"
+    "A"
+    "V"
+[key c]
+    "c|"
+[key u]
+    "cu|"
+[key s]
+    "cus|"
+[key t]
+    "cust|"
+[key a]
+    "custa|"
+[key r]
+    "custar|"
+[key d]
+    "custard|"
+[key enter]
+[sound stop_saying()]
+[sound saying()]
+    "Ingredients"
+    "Steps"
+    "No steps yet: Change adds them."
+    "Goes well with"
+    "Often served with: Fresh berries, Shortbread."
+    "To drink: Coffee, Tea."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+[key esc]
+[sound stop_saying()]
+    "Apple pie"
+    "Desserts"
+    "1 hour"
+    "A pinch of me"
+    "custard|"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "2"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "1"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "Goes well together"
+    "1"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[key esc]
+    "Type to find a recipe"
+    "A"
+    "V"
+[at 400 130]
+[sound stop_saying()]
+[sound saying()]
+    "Ingredients"
+    "6 apples"
+    "200 g flour"
+    "Desserts  ·  serves 8  ·  1 hour"
+    "Steps"
+    "Peel the apples."
+    "Bake for 40 minutes."
+    "Comments"
+    "Gran's."
+    "Films, sounds and documents"
+    "Apple pie from the web.pdf"
+    "Goes well with"
+    "Custard"
+    "Coffee"
+    "Often served with: Vanilla ice cream, Custard, Whipped cream."
+    "To drink: Coffee, Tea."
+    "From your book (a press says they go together):"
+    "+ Vanilla custard"
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+[at 430 592]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[sound saying()]
+    "Vanilla custard"
+[at 90 30]
+[sound stop_saying()]
+    "A"
+    "Desserts"
+    "1 hour"
+    "V"
+    "V"
+    "Sauces and preserves"
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[at 100 487]
+    "goes with Custard, Coffee, Vanilla custard"
+    "goes with Apple pie"
+[at 100 90]
+    "1 hour"
+    ""
+[at 880 30]
+[sound stop_saying()]
+    "Apple pie from the web.pdf"
+    "Choose the web page's PDF"
+    "Type to find one by its name"
+    "Cancel"
+[at 300 96]
+    "What each line of the page is"
+    "Ingredient"
+    "Step"
+    "Comment"
+    "Leave out"
+    "Pick one of these, then press the lines of the page that are that, or drag down them. The wheel moves through the page."
+    "This is the pie my grandmother made every autumn when the apples came in from the orchard behind the …"
+    "and the smell of it still takes me straight back to her kitchen."
+    "Ingredients"
+    "Ingredient"
+    "6 large apples, peeled and sliced"
+    "Ingredient"
+    "200 g plain flour"
+    "Ingredient"
+    "100 g cold butter"
+    "Ingredient"
+    "½ cup sugar"
+    "Ingredient"
+    "1 tsp cinnamon"
+    "Instructions"
+    "Step"
+    "1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add ju…"
+    "Step"
+    "enough cold water to bring it together into a dough."
+    "Step"
+    "2. Roll out half the pastry and line a pie dish with it."
+    "Step"
+    "3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of t…"
+    "Step"
+    "pastry."
+    "Step"
+    "4. Bake for 40 minutes until golden."
+    "Notes"
+    "Comment"
+    "Bramley apples are best. Serve warm with custard."
+    "Lines 5 to 21 of 24"
+    "Next  ›"
+[key 3]
+[at 300 157]
+    "Comment"
+[drag 300 183]
+    "Comment"
+[drag 300 209]
+    "Comment"
+[key 4]
+[at 300 157]
+[at 835 622]
+[sound stop_saying()]
+    "From the web page: look it over"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "Grandma's Apple Pie"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "Drinks"
+    "Sauces and preserves"
+    "Other"
+    ""
+    "For example \"4\""
+    ""
+    "For example \"45 minutes\""
+    "Save recipe"
+[at 835 622]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+    | == Grandma's Apple Pie
+    | Type: Desserts
+    | Document: Apple pie from the web.pdf
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 large apples, peeled and sliced
+    | - 200 g plain flour
+    | - 100 g cold butter
+    | - ½ cup sugar
+    | - 1 tsp cinnamon
+    | 
+    | Steps:
+    | 1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just enough cold water to bring it together into a dough.
+    | 2. Roll out half the pastry and line a pie dish with it.
+    | 3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the pastry.
+    | 4. Bake for 40 minutes until golden.
+    | 
+    | Comments:
+    | and the smell of it still takes me straight back to her kitchen.
+    | Ingredients
+    | Bramley apples are best. Serve warm with custard.
+    | 
+[sound stop_saying()]
+[sound saying()]
+    "G"
+    "Ingredients"
+    "6 large apples, peeled and sliced"
+    "200 g plain flour"
+    "100 g cold butter"
+    "½ cup sugar"
+    "1 tsp cinnamon"
+    "Steps"
+    "1"
+    "Heat the oven to 180°C. Rub the butter into the flour until it"
+    "looks like breadcrumbs, then add just enough cold water to bring it"
+    "together into a dough."
+    "2"
+    "Roll out half the pastry and line a pie dish with it."
+    "3"
+    "Toss the apples with the sugar and cinnamon, pile them into the"
+    "dish, and cover with the rest of the pastry."
+    "4"
+    "Bake for 40 minutes until golden."
+    "Comments"
+    "and the smell of it still takes me straight back to her kitchen."
+    "Ingredients"
+    "Bramley apples are best. Serve warm with custard."
+    "Films, sounds and documents"
+    "Apple pie from the web.pdf"
+    "Goes well with"
+    "Often served with: Vanilla ice cream, Custard, Whipped cream."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+    "Saved"
+[at 880 30]
+[sound saying()]
+    "Delete \"Grandma's Apple Pie\"?"
+    "Its photos and files stay in Theos storage."
+    "Delete"
+    "Keep it"
+[at 400 366]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[sound stop_saying()]
+    "A"
+    "Apple pie"
+    "1 hour"
+    "V"
+    "V"
+    "Vanilla custard"
+    "Sauces and preserves"
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+    "Deleted \"Grandma's Apple Pie\".  Press here to …"
+[at 480 620]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+    | == Grandma's Apple Pie
+    | Type: Desserts
+    | Document: Apple pie from the web.pdf
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 large apples, peeled and sliced
+    | - 200 g plain flour
+    | - 100 g cold butter
+    | - ½ cup sugar
+    | - 1 tsp cinnamon
+    | 
+    | Steps:
+    | 1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just enough cold water to bring it together into a dough.
+    | 2. Roll out half the pastry and line a pie dish with it.
+    | 3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the pastry.
+    | 4. Bake for 40 minutes until golden.
+    | 
+    | Comments:
+    | and the smell of it still takes me straight back to her kitchen.
+    | Ingredients
+    | Bramley apples are best. Serve warm with custard.
+    | 
+[sound stop_saying()]
+[sound saying()]
+    "Ingredients"
+    "6 large apples, peeled and sliced"
+    "200 g plain flour"
+    "100 g cold butter"
+    "½ cup sugar"
+    "1 tsp cinnamon"
+    "Grandma's Apple Pie"
+    "Steps"
+    "Heat the oven to 180°C. Rub the butter into the flour until it"
+    "looks like breadcrumbs, then add just enough cold water to bring it"
+    "together into a dough."
+    "Roll out half the pastry and line a pie dish with it."
+    "3"
+    "Toss the apples with the sugar and cinnamon, pile them into the"
+    "dish, and cover with the rest of the pastry."
+    "4"
+    "Bake for 40 minutes until golden."
+    "Comments"
+    "and the smell of it still takes me straight back to her kitchen."
+    "Ingredients"
+    "Bramley apples are best. Serve warm with custard."
+    "Films, sounds and documents"
+    "Apple pie from the web.pdf"
+    "Goes well with"
+    "Often served with: Vanilla ice cream, Custard, Whipped cream."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+[at 760 30]
+[sound stop_saying()]
+    "Change the recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Drinks"
+    "Sauces and preserves"
+    "Other"
+    "For example \"4\""
+    ""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[key end]
+[key  ]
+    "Grandma's Apple Pie "
+[key t]
+    "Grandma's Apple Pie t"
+[key a]
+    "Grandma's Apple Pie ta"
+[key r]
+    "Grandma's Apple Pie tar"
+[key t]
+    "Grandma's Apple Pie tart"
+[at 835 622]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+    | == Grandma's Apple Pie tart
+    | Type: Desserts
+    | Document: Apple pie from the web.pdf
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 large apples, peeled and sliced
+    | - 200 g plain flour
+    | - 100 g cold butter
+    | - ½ cup sugar
+    | - 1 tsp cinnamon
+    | 
+    | Steps:
+    | 1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just enough cold water to bring it together into a dough.
+    | 2. Roll out half the pastry and line a pie dish with it.
+    | 3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the pastry.
+    | 4. Bake for 40 minutes until golden.
+    | 
+    | Comments:
+    | and the smell of it still takes me straight back to her kitchen.
+    | Ingredients
+    | Bramley apples are best. Serve warm with custard.
+    | 
+[sound stop_saying()]
+[sound saying()]
+    "G"
+    "Ingredients"
+    "6 large apples, peeled and sliced"
+    "200 g plain flour"
+    "100 g cold butter"
+    "½ cup sugar"
+    "1 tsp cinnamon"
+    "Steps"
+    "1"
+    "Heat the oven to 180°C. Rub the butter into the flour until it"
+    "looks like breadcrumbs, then add just enough cold water to bring it"
+    "together into a dough."
+    "2"
+    "Roll out half the pastry and line a pie dish with it."
+    "3"
+    "Toss the apples with the sugar and cinnamon, pile them into the"
+    "dish, and cover with the rest of the pastry."
+    "4"
+    "Bake for 40 minutes until golden."
+    "Comments"
+    "and the smell of it still takes me straight back to her kitchen."
+    "Ingredients"
+    "Bramley apples are best. Serve warm with custard."
+    "Films, sounds and documents"
+    "Apple pie from the web.pdf"
+    "Goes well with"
+    "Often served with: Vanilla ice cream, Custard, Whipped cream."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+    "Saved"
+[at 90 30]
+[sound stop_saying()]
+    "A"
+    "Apple pie"
+    "1 hour"
+    "G"
+    "Desserts"
+    "V"
+    "V"
+    "Vanilla custard"
+    "Sauces and preserves"
+    ""
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "Drinks"
+    "Sauces and preserves"
+    "Other"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[key v]
+    "v|"
+[key a]
+    "va|"
+[key n]
+    "van|"
+[key i]
+    "vani|"
+[key l]
+    "vanil|"
+[key l]
+    "vanill|"
+[key a]
+    "vanilla|"
+[key enter]
+[sound stop_saying()]
+[sound saying()]
+    "Ingredients"
+    "Steps"
+    "No steps yet: Change adds them."
+    "Goes well with"
+    "Often served with: Fresh berries, Shortbread."
+    "To drink: Coffee, Tea."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+[at 760 30]
+[sound stop_saying()]
+    "Change the recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "Drinks"
+    "Other"
+    "For example \"4\""
+    ""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[key end]
+[key  ]
+    "Vanilla custard "
+[key s]
+    "Vanilla custard s"
+[key a]
+    "Vanilla custard sa"
+[key u]
+    "Vanilla custard sau"
+[key c]
+    "Vanilla custard sauc"
+[key e]
+    "Vanilla custard sauce"
+[at 835 622]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard sauce
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard sauce
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+    | == Grandma's Apple Pie tart
+    | Type: Desserts
+    | Document: Apple pie from the web.pdf
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 large apples, peeled and sliced
+    | - 200 g plain flour
+    | - 100 g cold butter
+    | - ½ cup sugar
+    | - 1 tsp cinnamon
+    | 
+    | Steps:
+    | 1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just enough cold water to bring it together into a dough.
+    | 2. Roll out half the pastry and line a pie dish with it.
+    | 3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the pastry.
+    | 4. Bake for 40 minutes until golden.
+    | 
+    | Comments:
+    | and the smell of it still takes me straight back to her kitchen.
+    | Ingredients
+    | Bramley apples are best. Serve warm with custard.
+    | 
+[sound stop_saying()]
+[sound saying()]
+    "V"
+    "Ingredients"
+    "Steps"
+    "No steps yet: Change adds them."
+    "Goes well with"
+    "Apple pie"
+    "Often served with: Fresh berries, Shortbread."
+    "To drink: Coffee, Tea."
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+    "Saved"
+[at 90 30]
+[sound stop_saying()]
+    "A"
+    "Desserts"
+    "1 hour"
+    "G"
+    "G"
+    "Grandma's Apple Pie tart"
+    "Desserts"
+    "V"
+    ""
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "3"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "2"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[key esc]
+[closing]
+[closed]
+[opened again]
+[size 960 660]
+[at 100 487]
+    "goes with Custard, Coffee, Vanilla custard sauce"
+    "goes with Apple pie"
+[at 100 90]
+    "1 hour"
+    "G"
+    "Grandma's Apple Pie tart"
+    ""
+    ""
+    "Desserts"
+    "G"
+[at 750 30]
+[sound stop_saying()]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "For example \"4\""
+    ""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[key T]
+    "T"
+[key o]
+    "To"
+[key a]
+    "Toa"
+[key s]
+    "Toas"
+[key t]
+    "Toast"
+[wait 3]
+[the clock comes round: every 2 seconds]
+[store write_file "Pinch draft.txt"]
+    | Changing: 
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Toast
+    | Type: Other
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[at 692 622]
+    "What goes in it, an ingredient to a line."
+    "‹  Back"
+[key B]
+    "B"
+[key r]
+    "Br"
+[key e]
+    "Bre"
+[key a]
+    "Brea"
+[key d]
+    "Bread"
+[closing]
+[store write_file "Pinch draft.txt"]
+    | Changing: 
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Toast
+    | Type: Other
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - Bread
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[closed]
+[opened again]
+    "A"
+    "Apple pie"
+    "Desserts"
+    "1 hour"
+    "G"
+    "G"
+    "Grandma's Apple Pie tart"
+    "Desserts"
+    ""
+    "V"
+    "V"
+    "Vanilla custard sauce"
+    "Sauces and preserves"
+    ""
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "3"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "2"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+    "You were writing \"Toast\": press here to go on."
+    "Throw it away"
+[size 960 660]
+[at 400 622]
+[sound stop_saying()]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "Toast"
+    "For example \"4\""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[at 835 622]
+[store write_file "Pinch.txt"]
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Apple pie
+    | Type: Desserts
+    | Serves: 8
+    | Takes: 1 hour
+    | Photo: Apple pie.jpg
+    | Document: Apple pie from the web.pdf
+    | Goes with: Custard
+    | Goes with: Coffee
+    | Goes with: Vanilla custard sauce
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 apples
+    | - 200 g flour
+    | 
+    | Steps:
+    | 1. Peel the apples.
+    | 2. Bake for 40 minutes.
+    | 
+    | Comments:
+    | Gran's.
+    | 
+    | == Vanilla custard sauce
+    | Type: Sauces and preserves
+    | Goes with: Apple pie
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+    | == Grandma's Apple Pie tart
+    | Type: Desserts
+    | Document: Apple pie from the web.pdf
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - 6 large apples, peeled and sliced
+    | - 200 g plain flour
+    | - 100 g cold butter
+    | - ½ cup sugar
+    | - 1 tsp cinnamon
+    | 
+    | Steps:
+    | 1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just enough cold water to bring it together into a dough.
+    | 2. Roll out half the pastry and line a pie dish with it.
+    | 3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the pastry.
+    | 4. Bake for 40 minutes until golden.
+    | 
+    | Comments:
+    | and the smell of it still takes me straight back to her kitchen.
+    | Ingredients
+    | Bramley apples are best. Serve warm with custard.
+    | 
+    | == Toast
+    | Type: Other
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | - Bread
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[store write_file "Pinch draft.txt"]
+[sound stop_saying()]
+[sound saying()]
+    "T"
+    "Ingredients"
+    "Bread"
+    "Steps"
+    "No steps yet: Change adds them."
+    "Goes well with"
+    "‹  The book"
+    "Read aloud"
+    "Change"
+    "Delete"
+    "Saved"
+[at 90 30]
+[sound stop_saying()]
+    "A"
+    "Apple pie"
+    "Desserts"
+    "1 hour"
+    "G"
+    "G"
+    "Grandma's Apple Pie tart"
+    "Desserts"
+    "T"
+    ""
+    "V"
+    "V"
+    "Vanilla custard sauce"
+    "Sauces and preserves"
+    ""
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "4"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "2"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "1"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[at 750 30]
+[sound stop_saying()]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "For example \"4\""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[key S]
+    "S"
+[key o]
+    "So"
+[key u]
+    "Sou"
+[key p]
+    "Soup"
+[wait 3]
+[the clock comes round: every 2 seconds]
+[store write_file "Pinch draft.txt"]
+    | Changing: 
+    | A pinch of me
+    | 
+    | (The cook book Pinch keeps. Each recipe starts with a line of its name after "== ".)
+    | 
+    | == Soup
+    | Type: Other
+    | Added: 2026-12-14
+    | 
+    | Ingredients:
+    | 
+    | Steps:
+    | 
+    | Comments:
+    | 
+[at 95 622]
+[store write_file "Pinch draft.txt"]
+[sound stop_saying()]
+    "A"
+    "Apple pie"
+    "1 hour"
+    "G"
+    "G"
+    "Grandma's Apple Pie tart"
+    "Desserts"
+    "T"
+    "T"
+    "Toast"
+    "V"
+    "V"
+    "Vanilla custard sauce"
+    ""
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "4"
+    "Desserts"
+    "2"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "1"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[closing]
+[closed]
+[opened again]
+[size 960 660]
+[at 750 30]
+[sound stop_saying()]
+    "A new recipe"
+    "1  What it is"
+    "2  Ingredients"
+    "3  Steps"
+    "4  Comments"
+    "5  Photos, files"
+    "6  Goes with"
+    "Its name"
+    "Food type"
+    "Serves"
+    "Takes"
+    "For example \"4\""
+    "For example \"45 minutes\""
+    "Cancel"
+    "Next  ›"
+    "Save recipe"
+[wait 3]
+[the clock comes round: every 2 seconds]
+[at 692 622]
+    "What goes in it, an ingredient to a line."
+    "‹  Back"
+[wait 3]
+[the clock comes round: every 2 seconds]
+[the clock comes round: every 2 seconds]
+[closing]
+[closed]
+[opened again]
+    "A"
+    "Apple pie"
+    "Desserts"
+    "1 hour"
+    "G"
+    "G"
+    "Grandma's Apple Pie tart"
+    "Desserts"
+    "T"
+    "T"
+    "Toast"
+    "Other"
+    ""
+    "V"
+    "V"
+    "Vanilla custard sauce"
+    "Sauces and preserves"
+    ""
+    "A pinch of me"
+    "Type to find a recipe"
+    "+  New recipe"
+    "Import"
+    "All recipes"
+    "4"
+    "Breakfast"
+    "Starters and snacks"
+    "Soups and stews"
+    "Salads"
+    "Main dishes"
+    "Sides"
+    "Breads"
+    "Desserts"
+    "2"
+    "Drinks"
+    "Sauces and preserves"
+    "1"
+    "Other"
+    "1"
+    "Goes well together"
+    "2"
+    "A"
+    "B"
+    "C"
+    "D"
+    "E"
+    "F"
+    "G"
+    "H"
+    "I"
+    "J"
+    "K"
+    "L"
+    "M"
+    "N"
+    "O"
+    "P"
+    "Q"
+    "R"
+    "S"
+    "T"
+    "U"
+    "V"
+    "W"
+    "X"
+    "Y"
+    "Z"
+    "#"
+[size 960 660]
+[closing]
+[closed]

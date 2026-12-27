@@ -1,0 +1,230 @@
+size 960 660
+at 750 30
+key A
+key p
+key p
+key l
+key e
+key  
+key p
+key i
+key e
+at 830 258
+key tab
+key 8
+key tab
+key 1
+key  
+key h
+key o
+key u
+key r
+at 692 622
+key 6
+key  
+key a
+key p
+key p
+key l
+key e
+key s
+key enter
+key 2
+key 0
+key 0
+key  
+key g
+key  
+key f
+key l
+key o
+key u
+key r
+at 692 622
+key P
+key e
+key e
+key l
+key  
+key t
+key h
+key e
+key  
+key a
+key p
+key p
+key l
+key e
+key s
+key .
+key enter
+key B
+key a
+key k
+key e
+key  
+key f
+key o
+key r
+key  
+key 4
+key 0
+key  
+key m
+key i
+key n
+key u
+key t
+key e
+key s
+key .
+at 692 622
+key G
+key r
+key a
+key n
+key '
+key s
+key .
+at 692 622
+at 115 154
+at 100 120
+at 115 400
+at 300 96
+at 692 622
+key C
+key u
+key s
+key t
+key a
+key r
+key d
+key enter
+at 410 337
+at 835 622
+at 100 356
+at 460 390
+at 630 30
+at 90 30
+at 750 30
+key V
+key a
+key n
+key i
+key l
+key l
+key a
+key  
+key c
+key u
+key s
+key t
+key a
+key r
+key d
+at 460 300
+at 835 622
+at 90 30
+at 940 534
+at 100 355
+at 100 90
+key c
+key u
+key s
+key t
+key r
+key d
+key esc
+key c
+key u
+key s
+key t
+key a
+key r
+key d
+key enter
+key esc
+key esc
+at 400 130
+at 430 592
+at 90 30
+at 100 487
+at 100 90
+at 880 30
+at 300 96
+key 3
+at 300 157
+drag 300 183
+drag 300 209
+key 4
+at 300 157
+at 835 622
+at 835 622
+at 880 30
+at 400 366
+at 480 620
+at 760 30
+key end
+key  
+key t
+key a
+key r
+key t
+at 835 622
+at 90 30
+key v
+key a
+key n
+key i
+key l
+key l
+key a
+key enter
+at 760 30
+key end
+key  
+key s
+key a
+key u
+key c
+key e
+at 835 622
+at 90 30
+key esc
+open again
+size 960 660
+at 100 487
+at 100 90
+at 750 30
+key T
+key o
+key a
+key s
+key t
+wait 3
+at 692 622
+key B
+key r
+key e
+key a
+key d
+open again
+size 960 660
+at 400 622
+at 835 622
+at 90 30
+at 750 30
+key S
+key o
+key u
+key p
+wait 3
+at 95 622
+open again
+size 960 660
+at 750 30
+wait 3
+at 692 622
+wait 3
+open again
+size 960 660

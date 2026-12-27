@@ -1,0 +1,24 @@
+file Pinch.txt
+| Something written above the first recipe.
+| == Odd one
+| Type: Nonsense
+| Photo: missing.jpg
+| Film: missing film.mp4
+| Goes with: Nobody in the book
+| A line that says nothing
+| Steps:
+| 1. Only steps here.
+| 12. And a step that begins with a figure.
+| ==
+| == Second one
+| Ingredients:
+| - 2 eggs
+| Comments:
+| \== not a recipe
+| \Steps:
+size 960 660
+at 400 130
+at 170 180
+at 90 30
+at 400 230
+close
