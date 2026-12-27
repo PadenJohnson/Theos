@@ -593,40 +593,77 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 ## Dictation (new)
 
 - **Say it instead of typing it.** A microphone on the taskbar, beside the speaker: click
-  it, and what you say is typed where the keys go, in any app, as a keyboard would type it.
-  Click it again to stop; it stops by itself when nothing has been said for twenty seconds.
-  It's lit while it listens, with a red dot while it hears you and a dot in the accent
-  colour while it works out what you said.
+  it, and what you say is typed where the keys go, in any app, as a keyboard would type it,
+  with its capitals, commas and full stops. Click it again to stop; it stops by itself when
+  nothing has been said for twenty seconds. It's lit while it listens, with a red dot while
+  it hears you and a dot in the accent colour while it works out what you said.
 - **Nothing leaves the computer, and nothing is kept.** The listening is done by Theos
   itself, on the processor's cores: no internet, no graphics chip. The sound goes to the
-  network that listens and nowhere else; it isn't saved.
-- **A small network does the listening**: 9.8 million numbers in a 19.5 MB file, a network
-  of NVIDIA's Citrinet family that was taught on a thousand hours of books read aloud
-  (LibriSpeech), shared by its makers under the Creative Commons Attribution licence. A new
-  Theos stick carries it in its voices folder; any network of that family, made into a file
-  by `tools/listentest/make-listening.py`, is used in its place from a Voices folder in
-  Theos storage. It's found ten seconds after start and read the first time dictation is
-  switched on, so a computer that's never spoken to keeps none of it in memory (39 MB once
-  it's read). What's said while it's being read is kept and typed a moment later.
-- **How well it hears**, measured on a Raspberry Pi 4: of 3,993 words in 200 recordings of
-  people reading aloud that it was never taught on (25 minutes), 160 came out wrong, 4 in a
-  hundred, word for word what the same network gives in its makers' own software. Short
-  sayings fare worse than long ones: 8 in a hundred under three seconds, 3 to 4 over six. It
-  takes a twelfth of a second of the Pi's four cores for each second of speech, so a five-
-  second sentence is typed about half a second after it ends (after the pause that ends it:
-  four fifths of a second).
-- **What it's poor at**, said plainly: it was taught on books, so names, food words and
-  anything books seldom say are its weak side ("chocolate chip cookies" by a computer's
-  voice came out "shokate chip cuckies"), it has only heard English read clearly, and it
-  hasn't been tried with a real microphone in a real room yet: the figures above are from
-  recordings. Words come out in small letters, as it hears them.
-- **Marks by name**: say "comma", "full stop" (or "period"), "question mark", "exclamation
-  mark", "new line" or "new paragraph" and the mark is typed, with a capital after a
-  sentence's end; "I" is always a capital. Books don't say marks' names either, so it
-  sometimes mishears them ("comma" most of all): what it heard is typed as words then.
+  networks that listen and nowhere else; it isn't saved.
+- **Two small networks do the listening** (the second since 27 December), both made by
+  others, shared under open licences and run by Theos's own code:
+  - **One writes.** Moonshine, by Useful Sensors (MIT licence), was taught on some two
+    hundred thousand hours of speech of many kinds. It takes a saying in whole and writes
+    it, a piece of a word at a time, capitals and marks and all. A new Theos stick carries
+    its smaller form (27 million numbers, 54 MB); its bigger form (61 million, 123 MB) gets
+    fewer words wrong for about twice the sums, and where both are there Theos listens with
+    the bigger one on a computer that's quick enough (it tries the computer's speed once, a
+    moment's sums, the first time dictation is switched on) and has the memory to spare,
+    and with the smaller one elsewhere.
+  - **One checks.** NVIDIA's Citrinet-256 (Creative Commons Attribution licence; 9.8
+    million numbers, 19.5 MB; taught on a thousand hours of books read aloud), the network
+    Theos listened with at first, is asked first whether anything was said at all. The
+    writing kind, given a knock, a cough or a tune, writes words all the same ("You", "Thank
+    you for watching."); this one hears nothing in them, and then nothing is typed.
+  - The files are in the stick's voices folder (or a Voices folder in Theos storage:
+    `tools/listentest/make-listening.py` makes them). With the first one alone Theos
+    listens as it did before: small letters, and marks only where they're said by name.
+    They're found ten seconds after start and read the first time dictation is switched
+    on, so a computer that's never spoken to keeps none of it in memory (147 MB once
+    they're read, with the smaller network that writes; 285 MB with the bigger). What's
+    said while they're being read is kept and typed a moment later.
+- **How well it hears**, measured from recordings neither network was taught on (words
+  wrong in a hundred; first network, smaller writer, bigger writer):
+
+  | | first | smaller | bigger |
+  |---|---|---|---|
+  | Books read aloud by Americans (100 recordings, 2,111 words) | 4.2 | 5.0 | 4.0 |
+  | An American reading a hundred sentences | 3.9 | 4.0 | 3.6 |
+  | A Scot | 5.5 | 5.3 | 3.3 |
+  | A man from India | 15.3 | 10.7 | 7.3 |
+  | A woman from India | 6.9 | 5.0 | 3.6 |
+  | A German speaking English | 3.9 | 4.7 | 2.7 |
+  | Those five together (4,485 words) | 7.1 | 6.0 | 4.1 |
+  | Thirty kitchen and household phrases in a computer's voice (182 words) | 27 | 16 | 10 |
+
+  So for clear American speech the three are much alike; for other accents the bigger
+  network gets about half as many words wrong as the first did, and the smaller one helps
+  most where the first was worst; and words that books seldom say ("spinach and ricotta",
+  "zucchini", "mozzarella", which the first network spelt as it heard them) come out as
+  words. Each network writes, word for word, what it writes worked out plainly in numpy.
+- **How long it takes**, on a Raspberry Pi 4, which is slower than the PCs Theos is for:
+  with the smaller network that writes and the first as its check, about three tenths of a
+  second of its four cores for each second said, so a five-second sentence is typed a
+  second and a half after the pause that ends it (four fifths of a second); with the first
+  network alone, a twelfth. The bigger network would take nearly twice as long there, which
+  is why the Pi listens with the smaller. It hasn't been timed on a PC yet: the log says how
+  quick the computer is at these sums, which network it chose, and how long each saying
+  took.
+- **What it's poor at**, said plainly: it hasn't been tried with a real microphone in a
+  real room yet (the figures above are from recordings); a saying's very first word is
+  the likeliest to come out wrong; and both networks only know English.
+- **Marks**: the network that writes puts in capitals, commas, full stops and question
+  marks by itself. A mark said by name is still the mark, and takes the place of the one
+  the network wrote: "comma", "full stop", "question mark", "exclamation mark"; "new line"
+  and "new paragraph" are Enter once and twice, and the word after begins with a capital.
+  ("Period" is a word far more often than a mark's name, so it's taken for the mark only
+  where it's all that was said or follows a mark.) The network was taught on people talking,
+  not dictating, so it sometimes writes a mark's name its own way ("fineful, stop" for "fine
+  full stop"): then it's typed as it wrote it.
 - **In Pinch**: the search line has a microphone of its own. Click it and say what you're
-  looking for. Pinch's search finds a recipe from a name that was heard roughly: one whose
-  name is, as a whole, within two slips in every five letters of what was typed.
+  looking for (the marks the network writes are left out of the line). Pinch's search finds
+  a recipe from a name that was heard roughly: one whose name is, as a whole, within two
+  slips in every five letters of what was typed.
 - **For Bravo apps**: `dictate()`, `stop_dictating()`, `dictating()` and `can_dictate()`
   (`use sound`); what's said arrives as typing, so an app needs nothing else.
 - It needs a processor with two cores or more, and a microphone (the laptop's own, one in a

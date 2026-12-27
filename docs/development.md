@@ -152,6 +152,7 @@ may point the other way now.)
 - [Dictation: a small network that listens, written in Bravo on the maths core's sums (2026-12-27)](#dictation-a-small-network-that-listens-written-in-bravo-on-the-maths-cores-sums-2026-12-27)
 - [PDF colour functions in Bravo (2026-12-27, later)](#pdf-colour-functions-in-bravo-2026-12-27-later)
 - [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
+- [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 
 **Games and 3D**
 
@@ -9193,6 +9194,213 @@ all) get their pictures on the first page and open, on the ARM kernel; the films
 
 The sound files (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464 lines) and the MPEG
 streams (772); then the decoders, which are another matter.
+
+## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
+
+Asked for on the morning of the 27th, hours after dictation's first version: "a different
+network that has heard more kinds of speech, but stick with the open-source options to not
+mess up the licence". The first network (NVIDIA's Citrinet-256) was taught on a thousand
+hours of books read aloud, and it showed: names, food words and anything books seldom say
+came out as it sounded ("shokate chip cuckies"). Its bigger sibling, taught on seven thousand
+hours, is in NVIDIA's catalogue under terms of use, not an open licence, and stays out.
+
+### Which network, and its licence
+
+**Moonshine**, by Useful Sensors (Moonshine AI), taught on some two hundred thousand hours of
+speech of many kinds. Its makers' licence file says in so many words that the English Tiny
+and Base models are under the MIT licence (their models for some other languages are under a
+non-commercial one, and aren't used). The MIT notice travels with each file Theos makes of
+it, in the voices folder's CREDITS.txt. Whisper's small forms (MIT too) were the other open
+choice; they listen to thirty seconds whatever was said, which is several times the sums
+for a short saying, where Moonshine's sums grow with what was said.
+
+It comes in two sizes that Theos can carry: **tiny** (27.1 million numbers, a 54 MB file)
+and **base** (61.5 million, 123 MB). Both were made into files and measured; which one a
+computer listens with is decided on the computer (below).
+
+### What kind of network it is
+
+Unlike the first, which says for each moment the likeliest piece of a word, this one takes
+the whole sound in and then writes: a piece at a time, each from the pieces before it and
+all of the sound, capitals and marks included, until it writes "done".
+
+- **Taking the sound in.** The samples themselves go through three tables, each over a
+  stretch of what's before it: 127 samples at a time, every 64th; 7 at a time, every 3rd; 3
+  at a time, every 2nd. About 42 columns of 288 numbers (416 in base) come out for a second
+  of sound. Then six layers (eight) in which every column attends to all the others.
+- **Attention**, the one new kind of sum: from every column three things are made by three
+  tables: what it asks, what it's known by, and what it answers with. A column's question
+  is matched against what every column is known by (a sum of products), the matches are made
+  shares of one, and it gets that much of each column's answer. The numbers are in eight
+  groups ("heads") that do this each by themselves. So that near and far can be told apart,
+  where a column stands is turned into its numbers first: pairs of them are turned through
+  an angle that grows with the column's place.
+- **Writing.** Starting from a mark that says "begin", six layers (eight): the pieces
+  written so far attend to each other, then to the sound taken in, and a last table (one row
+  for each of 32,768 pieces) says which piece is likeliest next. No more pieces are written
+  than six and a half for each second of sound, the makers' limit against going round in
+  circles.
+
+### In Bravo, on the maths core
+
+`src/parts/listen_writer.bravo`, 534 lines, part of the listening part: the file read (its
+head, the table of word pieces, the numbers by layer), the sound taken in, the pieces
+written, and words made of the pieces. `listen.bravo` gained the **listener**: what Theos
+listens with, a network of the first kind, one of the second, or both.
+
+The sums are the maths core's, as before, through Bravo's `nets` words. Twelve are new, each
+a sum that any network of this family is made of, none knowing of Moonshine: `sound_row`,
+`unfolded` (stretches of every row laid side by side, so that a table across them is a
+convolution of any shape), `bent`, `eased`, `swished` and `multiplied` (the curves between
+layers), `evened`, `column_levelled` and `row_shifted` (numbers brought level), `turned`
+(places turned into numbers), `attended`, and `with_column`. They're Rust, in
+`src/math/nn.rs`: 690 lines where there were 271, the one place new Rust is still written
+(decided 23 December: the maths core's sums, said plainly). They're held to the same sums
+done a number at a time, on sheets made up at random: 1,758 of them now (`bravotest
+listen`).
+
+The file (`tools/listentest/make-listening.py`, which tells the two kinds of network apart
+by what's in the folder it's given): a first line "theos listening 2 N", the head's lines,
+the table of word pieces (a length and the bytes of each), and the numbers two bytes each
+in the order the part takes them. Rounding the numbers to two bytes changes nothing that
+was measured: the same 105 of 2,111 words wrong with them as with the makers' four.
+
+### Held to the network worked out plainly
+
+`tools/listentest/ref2.py` is Moonshine in numpy, written from its makers' description and
+checked against their own program on two recordings (the same words; theirs is a newer copy
+of the network, whose numbers differ a little). The part writes, letter for letter, capital
+for capital and mark for mark, what that writes: **40 of 40 recordings** (`bravotest
+listen`; the numpy with the file's two-byte numbers). The first network's plain form is
+beside it now (`ref.py`).
+
+### It writes words for sounds that have none
+
+Given noise, a tone, knocks or a tune, Moonshine writes "You", or "Thank you for watching.",
+as sure of itself as when it hears speech (how sure it is doesn't tell the two apart: that
+was measured). The first network, given the same, writes nothing, or a letter or two. So
+where Theos has a file of each, **the first is asked first**: if it heard fewer than two
+letters, nothing was said; and what the second writes is typed only if it isn't more than
+three times as many letters as the first heard.
+
+Nine sounds made up in the test (noise, a quiet room, a tone, a hum, knocks, clicks, a
+sliding pitch, notes, a breath): the second network alone writes words for all nine; the
+two together, nothing for any (the notes are heard as "oo" by the first, and "Thank you for
+watching." is too much for two letters). And nothing real was lost to it: on 40 of the
+books' recordings the two together wrote exactly what the second writes alone, and on the
+500 sentences by the five speakers below they got the same number of words wrong as the
+second alone, speaker by speaker (36, 48, 96, 45, 42): no sentence was dropped.
+
+### What was measured
+
+Words wrong in a hundred, on recordings none of them was taught on (the first network; tiny;
+base):
+
+| | first | tiny | base |
+|---|---|---|---|
+| Books read aloud (LibriSpeech test-clean, 100 recordings, 2,111 words) | 4.17 | 4.97 | 4.03 |
+| An American man (CMU ARCTIC `bdl`, 100 sentences, 895 words) | 3.91 | 4.02 | 3.58 |
+| A Scottish man (`awb`, 905 words) | 5.52 | 5.30 | 3.31 |
+| An Indian man (`ksp`) | 15.31 | 10.73 | 7.26 |
+| An Indian woman (`slp`) | 6.93 | 5.03 | 3.58 |
+| A German speaking English (`ahw`) | 3.91 | 4.69 | 2.68 |
+| The five together (4,485 words) | 7.11 | 5.95 | 4.08 |
+| Thirty kitchen and household phrases by the Piper voice (182 words) | 27.5 | 16.5 | 10.4 |
+
+Some of what counts against the second kind is its way of writing, not its hearing ("Mr."
+for "mister", "etc." for "et cetera", "schoolboys" for "school boys": a dozen of tiny's 105
+on the books). Said plainly: tiny is no better than the first network on clear American
+speech and a little worse on the books it was taught on; it's better where the first was
+worst (Indian speakers, kitchen words); base is better nearly everywhere, and gets about
+half as many words wrong as the first on the accents.
+
+### How long it takes, and where the time goes
+
+On the Raspberry Pi 4 this is written on, four cores, a second of speech takes: the first
+network 0.084 s; tiny 0.22 s; tiny with the first as its check 0.31 s; base 0.46 s.
+
+- **Taking the sound in** is tables across sheets, as the first network is: ten seconds
+  take tiny 1.1 s (tables 0.66 s, attention 0.19 s, the curves 0.14 s). The tables run at
+  2.6 thousand million multiplications a second on one core, which is nearly all this
+  processor has: a small C program with the same loop and everything in registers does one
+  multiply-add of four numbers every 1.6 cycles, 0.9 thousand-millionths of a second, and
+  with the numbers read from memory 1.3; the maths core's loop takes 1.6.
+- **Writing** is the other half, and it's memory, not sums: every piece goes once over every
+  table of the writing layers and over the 32,768 rows of the last one, 73 MB of numbers,
+  and the Pi fetches 2.4 GB a second: 30 thousandths of a second a piece, some four pieces
+  for a second of speech. A PC's memory is several times quicker. Keeping those tables two
+  bytes to a number would halve it (to do: Speed).
+- Two things were changed in the sums themselves. A sum too small to be worth sharing out
+  (under a million multiplications) is done by the core that has it: waking the others cost
+  more than the sum, and writing a piece is hundreds of small sums. And a table across a
+  sheet goes over the sheet's rows 128 at a time, so that what's read again for every row
+  of the table stays in the memory nearest the processor. On the Pi that last changes
+  nothing measurable (the processor is the limit there, as above); it's for PCs, whose
+  processors are several times quicker against memory that isn't.
+
+### Which of two that write: tried on the computer
+
+Base gets fewer words wrong and takes twice the sums: right for a quick computer, too slow
+for a slow one. So where there's a file of each, Theos **tries the computer** the first
+time dictation is switched on, before any file is read: `sums_tried` in the listening part,
+sums like a network's on numbers made up (tables across a sheet as wide as a layer, and a
+big table gone over six times), on another core, timed by the kernel. The Pi 4 takes 296
+thousandths of a second over it in Theos (222 in the test tool on Linux). Where it takes
+180 or less (`brisk_enough`: two thirds again as quick as the Pi, so that base takes no
+longer there than tiny does on the Pi), the bigger file is read; otherwise the smaller.
+That number is a first guess from one computer, to be set again by what real PCs take. The
+log says how long it took and which was chosen.
+Files this computer hasn't the memory for are left out, the biggest first (a file is in
+memory once while it's read and twice over as numbers; 128 MB are left for everything
+else). Boot options `listen=exact` and `listen=quick` choose without trying.
+
+### What's typed
+
+`written_marked` in `dictation.bravo`: the words as the network wrote them, a space between
+sayings. A mark said by name is still the mark and takes the place of one the network put
+there, in the same saying or, with Backspace, at the end of the one before. "New line" and
+"new paragraph" are Enter; the word after one, or after a named mark that ends a sentence,
+gets a capital if it has none. "Period" is the mark only where it's all that was said or
+follows a mark: nobody has to say it to this network, and it's a word far more often.
+37 lines of what's typed for what's heard are checked.
+
+The network was taught on people talking, not dictating. A mark's name comes out its own
+way sometimes ("I'm fineful, stop new line, two cups of flour." for a computer's voice
+saying "I'm fine full stop new line two cups of flour"): the line break was typed, the full
+stop wasn't.
+
+Pinch's search line leaves the network's marks out while it listens, and finding a name by
+its likeness goes by letters alone.
+
+### In Theos
+
+`src/listen.rs` (Rust, the kernel's own side: 699 lines where there were 525): every
+listening file found and asked of the part what kind it is by its first 64 bytes; the trial
+run on another core; the files read 4 MB a turn; the listener made of them on another
+core; `heard_by` asked for each saying; Backspace among the keys it presses.
+
+In the test machine (the ARM kernel as it's shipped, four cores, the Pi's own processor
+under it), a sound heard in place of the microphone, typed into the Text Editor:
+
+- With the first network's file and tiny's: `listen: "english + english-2" is ready to
+  listen with (two networks: ...)`; three sayings of 2.5, 3.2 and 4.2 s heard in 0.82, 1.11
+  and 1.12 s, as the test tool hears them; typed `How Bertie, any good in your mind? I'm
+  fineful, stop` and, on the next line, `Two cups of flour. A cold, lucid indifference
+  reigned in his soul,`.
+- With base's file there too: `listen: sums like a network's take 296 ms here: the smallest
+  of 2 networks that write`, and the same as above.
+- With `listen=exact`: base, the files gone through in 1.5 s, the sayings heard in 1.64,
+  2.06 and 2.01 s (which is why the Pi isn't given it), typed `Hello, Bertie,, any good in
+  your mind? I am fine.` and `Two cups of flour. ...`: base wrote "full stop" as it was
+  said, so the mark was typed in place of the comma the network had put before it.
+
+### Not done
+
+- Tried by a person at a real microphone. Every figure here is from recordings.
+- The writing layers' tables kept two bytes to a number (half the memory fetched for each
+  piece, and 37 MB less kept for tiny, 77 MB for base).
+- Settings saying what Theos listens with, and a switch.
+- Other languages: Moonshine's other languages aren't under an open licence.
 
 # Games and 3D
 

@@ -1362,13 +1362,18 @@ microphone) takes its sound the same way: `hda::record_start(AUTO)`, and what's 
 taken at every turn of the main loop (48 kHz stereo, made 16 kHz mono by the part
 `parts/dictation.bravo`). An app that starts recording has the microphone, and dictation gives
 way. A log says which microphone it was given (`listen: on, by the ...`) and, for each saying,
-how long the sound was and how long the network took, by kind of sum (`listen: heard "..."
-(2500 ms of sound, in 241 ms: tables across 181 ms, taps along 30 ms, spectra 4 ms, the other
-sums 23 ms)`). What decides whether something is being said is how loud a fiftieth of a second
-is against the quietest of the last second and a half (six times its power, and never less than
-a mean square of 900 in 16-bit samples): a microphone whose own noise is above that, or whose
-gain leaves a voice below it, will show as sayings of nothing or as none at all, and those
-numbers are then the ones to change (`dictation.bravo`'s first lines).
+how long the sound was and how long the networks took, by kind of sum (`listen: heard "..."
+(2500 ms of sound, in 821 ms: tables across 654 ms, taps along 26 ms, spectra 2 ms, attention
+36 ms, stretches side by side 4 ms, curves 37 ms, the other sums 50 ms)`: a Raspberry Pi 4's
+figures, with the first network and the smaller one that writes). Where the stick carries two
+networks that write, the log also says how quick the computer is at a network's sums and which
+it chose (`listen: sums like a network's take 296 ms here: the smallest of 2 networks that
+write`, on the Pi; 180 or less chooses the bigger). What decides whether something is being
+said is how loud a fiftieth of a second is against the quietest of the last second and a half
+(six times its power, and never less than a mean square of 900 in 16-bit samples): a
+microphone whose own noise is above that, or whose gain leaves a voice below it, will show as
+sayings of nothing or as none at all, and those numbers are then the ones to change
+(`dictation.bravo`'s first lines).
 
 **USB cameras** (`uvc.rs`): the video function (class 0x0E): its control interface's UVC
 version, the streaming interface's MJPEG (subtype 6/7) and uncompressed YUY2 (4/5, GUID

@@ -1108,11 +1108,11 @@ computer. A spreadsheet's formulas are written with them (`src/doc/formulas.brav
 
 A small network is sums, a great many of them: numbers multiplied by weights and added up,
 layer after layer. `nets` is those sums for a program that *is* a network. Theos's own
-listening is one (`src/parts/listen.bravo`): which sums, in what order, on which of a file's
-numbers is the program's to say, in Bravo; the sums themselves are done by Theos's maths
-core, four numbers at a time and on every core, because Bravo's own machine code works a
-number at a time (the processor's wide registers are planned for it: STATUS.md, under
-Speed).
+listening is two (`src/parts/listen.bravo` and `listen_writer.bravo`, of two kinds): which
+sums, in what order, on which of a file's numbers is the program's to say, in Bravo; the
+sums themselves are done by Theos's maths core, four numbers at a time and on every core,
+because Bravo's own machine code works a number at a time (the processor's wide registers
+are planned for it: STATUS.md, under Speed).
 
 The numbers are kept in **sheets**: so many rows, all as long as each other, a row after a
 row, in a `list of byte` with four bytes to a number (as `float_bytes` writes one). A
@@ -1128,11 +1128,16 @@ way. Rows are counted from 0 here, as a network's own tables count them.
 | Between them | `ramped(sheet)`: nothing below nought; `summed(sheet, other)`: two sheets added; `logged(sheet, guard)`: each number's natural logarithm, `guard` added first; `squashed(sheet)`: each number to between nought and one |
 | Row by row | `levelled(sheet, rows)`: each row brought to a mean of nought and a spread of one; `row_means(sheet, rows)`: each row's mean, as a sheet one column wide; `row_scaled(sheet, rows, by)`: each row times a number of its own |
 | At the end | `highest_rows(sheet, rows)`: for each column, which row has the biggest number in it |
+| A sound taken whole | `sound_row(sound)`: a sound's samples (two bytes each) as a sheet of one row, from -1 to 1; `unfolded(sheet, rows, taps, stride)`: stretches of every row laid side by side (for every `stride`th place, the `taps` numbers of each row from there on, a row for each row and tap): a table `across` them is a convolution of any shape |
+| Curves | `bent(sheet)`: each number's hyperbolic tangent, between -1 and 1; `eased(sheet)`: each number times how much of a bell curve lies below it (a network's makers call it GELU); `swished(sheet)`: each number times itself squashed (SiLU); `multiplied(sheet, other)`: two sheets multiplied, number by number |
+| Brought level | `evened(sheet)`: the whole sheet brought to a mean of nought and a spread of one; `column_levelled(sheet, rows)`: each column so, by itself; `row_shifted(sheet, rows, by)`: each row plus a number of its own |
+| Attention | `turned(sheet, rows, per_head, rotary, theta, first)`: where each column stands turned into its numbers: the rows are groups ("heads") of `per_head`, the first `rotary` rows of each go in pairs, and each pair of a column is turned through an angle that grows with the column's place (counted from `first`) and falls from pair to pair towards a `theta`th of it; `attended(asking, keys, answers, rows, heads)`: every column of `asking` answered with a mix of `answers`' columns, by how well it matches each of `keys`' (the `heads` groups of rows each by themselves; `keys` and `answers` as long as each other); `with_column(sheet, rows, column)`: a sheet with one more column at its end (from an empty sheet, the column alone) |
 
 Whatever doesn't fit (rows that don't divide a sheet, weights of another size) gives an
-empty sheet rather than a stop: the program sees it has none and says so in its own words.
-The sums are held to the same sums done a number at a time (`bravotest listen`: 730 of them
-on sheets made up at random).
+empty sheet rather than a stop (a word that changes every number gives the sheet back as
+it was): the program sees it has none and says so in its own words. The sums are held to
+the same sums done a number at a time (`bravotest listen`: 1,758 of them on sheets made up
+at random).
 
 ### shade, and shaders
 

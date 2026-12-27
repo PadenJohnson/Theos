@@ -1449,6 +1449,14 @@ each in a `list of byte`; Theos's own listening is written with them):
 - `summed(sheet, other)`: two sheets added
 - `levelled(sheet, rows)`, `row_means(sheet, rows)`, `row_scaled(sheet, rows, by)`: each row brought level, each row's mean, each row times a number of its own
 - `highest_rows(sheet, rows)`: for each column, the row with the biggest number
+- `sound_row(sound)`: a sound's samples as a sheet of one row, from -1 to 1
+- `unfolded(sheet, rows, taps, stride)`: stretches of every row laid side by side, for a table to go across
+- `bent(sheet)`, `eased(sheet)`, `swished(sheet)`: each number put through a curve (its hyperbolic tangent; itself times how much of a bell curve lies below it; itself times itself squashed)
+- `multiplied(sheet, other)`: two sheets multiplied
+- `evened(sheet)`, `column_levelled(sheet, rows)`, `row_shifted(sheet, rows, by)`: the whole sheet brought level, each column brought level, each row plus a number of its own
+- `turned(sheet, rows, per_head, rotary, theta, first)`: where each column stands turned into its numbers
+- `attended(asking, keys, answers, rows, heads)`: every column of one sheet answered with a mix of another's columns, by how well it matches each
+- `with_column(sheet, rows, column)`: a sheet with one more column at its end
 
 `use firmware` (the kernel's own, for its part that runs the firmware's ACPI code; nothing
 else is answered):
