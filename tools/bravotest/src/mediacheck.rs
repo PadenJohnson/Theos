@@ -49,9 +49,15 @@ pub enum Way {
 }
 
 /// A file opened one way, by the kind its first bytes say it is (as `media::open_demux` tells
-/// them apart): Matroska's four, or else an MP4.
+/// them apart): Matroska's four, a RIFF that says it's an AVI, or else an MP4.
 fn open(way: Way, read: &mut media::Read, size: u64) -> Result<Box<dyn Demux>, String> {
     let matroska = read(0, 4).is_some_and(|h| h == [0x1A, 0x45, 0xDF, 0xA3]);
+    if read(0, 12).is_some_and(|h| h.len() >= 12 && &h[0..4] == b"RIFF" && &h[8..12] == b"AVI ") {
+        return match way {
+            Way::Old => media::avi::AviDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+            Way::New => media::told::Told::open("avi_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        };
+    }
     match (way, matroska) {
         (Way::Old, false) => media::mp4::Mp4Demux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
         (Way::New, false) => media::told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
@@ -210,7 +216,7 @@ fn folder() -> PathBuf {
 /// Its files of the kinds read by the program so far, in order.
 fn files() -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = std::fs::read_dir(folder())
-        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka"].contains(&x.to_ascii_lowercase().as_str()))).collect())
+        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka", "avi"].contains(&x.to_ascii_lowercase().as_str()))).collect())
         .unwrap_or_default();
     found.sort();
     found
