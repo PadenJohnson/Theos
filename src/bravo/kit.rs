@@ -464,6 +464,9 @@ pub const MACHINE: Kit = Kit {
         v("bytes_of_text", &[("words", Text)], Bytes),
         v("float_bytes", &[("n", Number)], Bytes),
         v("double_bytes", &[("n", Number)], Bytes),
+        // (A number as four bytes can keep it: the nearest there is of those. What
+        // `float_at(float_bytes(n), 1)` gives, without the bytes between.)
+        v("single", &[("n", Number)], Number),
         // (Checksums over a stretch of bytes, carried on from a running value: CRC-32C by
         // the processor's own instruction where it has one.)
         v("crc32c_over", &[("bytes", Bytes), ("place", Whole), ("count", Whole), ("sum", Whole)], Whole),
@@ -516,6 +519,15 @@ pub const MATHS: Kit = Kit {
         v("finite", &[("n", Number)], Truth),
         v("decimals", &[("n", Number), ("places", Whole)], Text),
         v("divided", &[("a", Number), ("b", Number)], Number),
+        // (The same worked out in numbers of 32 bits, for work that has to give the very bits
+        // a 32-bit sum gives: a PDF's colour functions. What's handed over is rounded to 32
+        // bits first, and so is the answer.)
+        v("sin32", &[("n", Number)], Number),
+        v("cos32", &[("n", Number)], Number),
+        v("ln32", &[("n", Number)], Number),
+        v("log10_32", &[("n", Number)], Number),
+        v("power32", &[("a", Number), ("b", Number)], Number),
+        v("atan2_32", &[("a", Number), ("b", Number)], Number),
     ],
     values: &[],
 };
@@ -1040,6 +1052,10 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             Some(Value::Number(n)) => Ok(bytes_out(&n.to_le_bytes())),
             _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
         },
+        "single" => match args.first() {
+            Some(Value::Number(n)) => Ok(Value::Number(*n as f32 as f64)),
+            _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
+        },
         _ => return None,
     })
 }
@@ -1088,6 +1104,18 @@ pub fn maths(function: &str, args: &[Value]) -> Result<Value, String> {
         "rounded_up" => real::ceil(n),
         "truncated" => real::trunc(n),
         "finite" => return Ok(Value::Truth(n.is_finite())),
+        "sin32" => real::sinf(n as f32) as f64,
+        "cos32" => real::cosf(n as f32) as f64,
+        "ln32" => real::logf(n as f32) as f64,
+        "log10_32" => real::log10f(n as f32) as f64,
+        "power32" | "atan2_32" => {
+            let b = match args.get(1) {
+                Some(Value::Number(b)) => *b as f32,
+                Some(Value::Whole(w)) => *w as f32,
+                _ => 0.0,
+            };
+            (if function == "power32" { real::powf(n as f32, b) } else { real::atan2f(n as f32, b) }) as f64
+        }
         // (By nought too: infinity, or "not a number", where `/` would stop the program.)
         "divided" => {
             let b = match args.get(1) {

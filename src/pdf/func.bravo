@@ -1,0 +1,809 @@
+-- A PDF's functions (ISO 32000, 7.10), which colours are worked out with: a tint's colour, the
+-- colours along a gradient. Four kinds: sampled (0: a table of samples, the nearest taken in
+-- every direction but the first, which is read between two), exponential (2), stitched (3: one
+-- function for each stretch of what comes in) and calculated (4: a small program in
+-- PostScript's words); and several side by side, an answer each. A file of functions for
+-- `pdf.bravo`.
+--
+-- Everything is worked out in numbers of 32 bits, as the drawing works: every sum is rounded
+-- to one (`rounded32`), and the functions that aren't sums are the 32-bit ones (`use maths`),
+-- so that a colour comes out the very bits it did in the Rust this was until 27 December 2026.
+--
+-- Files in the wild aren't always as the standard has them. A function that makes no sense
+-- (samples of a size there's no such thing as, functions inside each other without end) is
+-- no function, and nothing here stops for what it's given.
+
+use machine
+use maths
+use "things"
+use "unpack"
+use "document"
+
+-- A step of a calculated function: a number put on the pile, one of the words (by its place
+-- in `calc_words`, from 0), or steps taken only if what's on top of the pile isn't nought
+-- (`only_if`), with others for when it is (`either_way`).
+choice Calc
+    amount(n: number)
+    doing(which: whole)
+    only_if(inside: list of Calc)
+    either_way(if_so: list of Calc, if_not: list of Calc)
+end
+
+choice Function
+    -- How many samples each way, how many bits each, the limits of what comes in and goes
+    -- out, how what comes in is laid over the samples and what a sample stands for, the
+    -- samples, and how many numbers come out.
+    sampled(sizes: list of whole, sample_bits: whole, domain: list of number, limits: list of number, encode: list of number, decode: list of number, samples: list of byte, outs: whole)
+    exponential(c0: list of number, c1: list of number, exponent: number, low: number, high: number)
+    stitched(low: number, high: number, pieces: list of Function, bounds: list of number, encode: list of number)
+    calculated(steps: list of Calc, outs: whole)
+    several(side_by_side: list of Function)
+end
+
+-- The words a calculated function may use, in the order they're numbered by.
+let calc_words = [
+    "abs",
+    "add",
+    "atan",
+    "ceiling",
+    "cos",
+    "cvi",
+    "cvr",
+    "div",
+    "exp",
+    "floor",
+    "idiv",
+    "ln",
+    "log",
+    "mod",
+    "mul",
+    "neg",
+    "round",
+    "sin",
+    "sqrt",
+    "sub",
+    "truncate",
+    "and",
+    "bitshift",
+    "eq",
+    "false",
+    "ge",
+    "gt",
+    "le",
+    "lt",
+    "ne",
+    "not",
+    "or",
+    "true",
+    "xor",
+    "copy",
+    "dup",
+    "exch",
+    "index",
+    "pop",
+    "roll",
+    "if",
+    "ifelse",
+]
+
+-- How deep functions may lie in each other, and a calculated function's braces.
+let functions_deep = 16
+let braces_deep = 100
+
+-- ---- numbers of 32 bits -------------------------------------------------------------------------
+
+-- A number as a whole number of 32 bits, as a processor makes one of it: towards nought;
+-- the largest or the smallest there is for one beyond them; nought for what isn't a number.
+function whole32(x: number) returns whole
+    if x >= 2147483647.0 then
+        return 2147483647
+    end
+    if x <= -2147483648.0 then
+        return -2147483647 - 1
+    end
+    if not finite(x) then
+        return 0
+    end
+    if x < 0.0 then
+        return -floor(-x)
+    end
+    return floor(x)
+end
+
+-- A number as a count: nought for one below nought or that isn't a number, a count past
+-- any list for one too big.
+function count_of(x: number) returns whole
+    if x >= 4611686018427387904.0 then
+        return 4611686018427387904
+    end
+    if not finite(x) or x <= 0.0 then
+        return 0
+    end
+    return floor(x)
+end
+
+-- A whole number brought into 32 bits, as sums in them go round.
+function wrapped32(n: whole) returns whole
+    let low = low_bits(n, 32)
+    if low >= 2147483648 then
+        return low - 4294967296
+    end
+    return low
+end
+
+-- A whole number of 32 bits as a number of 32 bits.
+function as_number32(n: whole) returns number
+    return rounded32(number(n))
+end
+
+-- The smaller and the larger of two; of a number and what isn't one, the number.
+function lesser(a: number, b: number) returns number
+    if a < b then
+        return a
+    end
+    if b < a then
+        return b
+    end
+    if a is a then
+        return a
+    end
+    return b
+end
+
+function greater(a: number, b: number) returns number
+    if a > b then
+        return a
+    end
+    if b > a then
+        return b
+    end
+    if a is a then
+        return a
+    end
+    return b
+end
+
+-- A number kept between two (as it is, where they aren't a lower and a higher).
+function held_between(x: number, low: number, high: number) returns number
+    if not (low <= high) then
+        return x
+    end
+    if x < low then
+        return low
+    end
+    if x > high then
+        return high
+    end
+    return x
+end
+
+-- A list's item by its place from 0, or `usual` where it has none there.
+function at_or(numbers: list of number, place: whole, usual: number) returns number
+    if place >= 0 and place < count(numbers) then
+        return numbers[place + 1]
+    end
+    return usual
+end
+
+-- A row's numbers (what isn't a number counts as nought; anything but a row has none).
+function numbers_in(t: Thing) returns list of number
+    var out: list of number = []
+    when t
+        is row(items)
+            for each i in items
+                add(change out, amount_of(i))
+            end
+        else
+            skip_it()
+    end
+    return out
+end
+
+-- ---- a calculated function ----------------------------------------------------------------------
+
+-- Which of the words one is, from 0 (-1: none of them).
+function calc_word(name: text) returns whole
+    for k from 1 to count(calc_words)
+        if calc_words[k] is name then
+            return k - 1
+        end
+    end
+    return -1
+end
+
+-- A calculated function's words read into steps, up to the } that ends them (or the end
+-- of what there is).
+function calc_steps(d: list of byte, change r: Reading, deep: whole) returns list of Calc
+    var out: list of Calc = []
+    var braced: list of list of Calc = []
+    while true
+        next(d, change r)
+        if r.came is 0 then
+            leave
+        end
+        if r.came is 1 then
+            when r.thing
+                is whole_one(n)
+                    add(change out, amount(as_number32(n)))
+                is number_one(x)
+                    add(change out, amount(rounded32(x)))
+                is yes_or_no(it_is)
+                    if it_is then
+                        add(change out, doing(32))
+                    else
+                        add(change out, doing(24))
+                    end
+                else
+                    skip_it()
+            end
+        else if r.came is 2 then
+            if r.word is "\{" then
+                if deep < braces_deep then
+                    add(change braced, calc_steps(d, change r, deep + 1))
+                end
+            else if r.word is "}" then
+                leave
+            else
+                let which = calc_word(r.word)
+                if which is 40 then
+                    if count(braced) >= 1 then
+                        add(change out, only_if(braced[count(braced)]))
+                        remove(change braced, count(braced))
+                    end
+                else if which is 41 then
+                    if count(braced) >= 2 then
+                        let if_not = braced[count(braced)]
+                        let if_so = braced[count(braced) - 1]
+                        remove(change braced, count(braced))
+                        remove(change braced, count(braced))
+                        add(change out, either_way(if_so, if_not))
+                    end
+                else if which >= 0 then
+                    add(change out, doing(which))
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- The top of the pile taken off it (nought from an empty pile).
+function popped(change pile: list of number) returns number
+    let n = count(pile)
+    if n is 0 then
+        return 0.0
+    end
+    let top = pile[n]
+    remove(change pile, n)
+    return top
+end
+
+function truth_number(yes: truth) returns number
+    if yes then
+        return 1.0
+    end
+    return 0.0
+end
+
+-- One of the words done to the pile.
+function do_word(which: whole, change pile: list of number)
+    -- (Those that only look at the pile or move what's on it.)
+    if which is 6 then
+        return
+    end
+    if which is 32 then
+        add(change pile, 1.0)
+        return
+    end
+    if which is 24 then
+        add(change pile, 0.0)
+        return
+    end
+    if which is 35 then
+        let n = count(pile)
+        if n is 0 then
+            add(change pile, 0.0)
+        else
+            add(change pile, pile[n])
+        end
+        return
+    end
+    if which is 38 then
+        if count(pile) > 0 then
+            remove(change pile, count(pile))
+        end
+        return
+    end
+    if which is 36 then
+        let n = count(pile)
+        if n >= 2 then
+            let top = pile[n]
+            pile[n] = pile[n - 1]
+            pile[n - 1] = top
+        end
+        return
+    end
+    if which is 34 then
+        let many = count_of(popped(change pile))
+        let n = count(pile)
+        if many <= n then
+            for i from n - many + 1 to n
+                add(change pile, pile[i])
+            end
+        end
+        return
+    end
+    if which is 37 then
+        let back = count_of(popped(change pile))
+        let n = count(pile)
+        if back < n then
+            add(change pile, pile[n - back])
+        else
+            add(change pile, 0.0)
+        end
+        return
+    end
+    if which is 39 then
+        let round_by = whole32(popped(change pile))
+        let many = count_of(popped(change pile))
+        let n = count(pile)
+        if many > 0 and many <= n then
+            -- (The top `many` go round: each moves that many places up, and those pushed
+            -- off the top come in at the bottom.)
+            let turn = round_by - many * floor(rounded_down(number(round_by) / number(many)))
+            var top: list of number = []
+            for i from n - many + 1 to n
+                add(change top, pile[i])
+            end
+            for i from 0 to many - 1
+                pile[n - many + 1 + (i + turn) mod many] = top[i + 1]
+            end
+        end
+        return
+    end
+    -- (Those that make one number of one.)
+    if which is 0 or which is 15 or which is 3 or which is 9 or which is 16 or which is 20 or which is 5 or which is 18 or which is 17 or which is 4 or which is 11 or which is 12 or which is 30 then
+        let a = popped(change pile)
+        var made = 0.0
+        when which
+            is 0
+                made = abs(a)
+            is 15
+                made = -a
+            is 3
+                made = rounded_up(a)
+            is 9
+                made = rounded_down(a)
+            is 16
+                made = rounded(a)
+            is 18
+                -- (The root of nought for anything below it.)
+                if a > 0.0 and finite(a) then
+                    made = rounded32(sqrt(a))
+                else if a > 0.0 then
+                    made = a
+                end
+            is 17
+                made = sin32(rounded32(a * rounded32(rounded32(pi) / 180.0)))
+            is 4
+                made = cos32(rounded32(a * rounded32(rounded32(pi) / 180.0)))
+            is 11
+                made = ln32(greater(a, rounded32(1e-30)))
+            is 12
+                made = log10_32(greater(a, rounded32(1e-30)))
+            is 30
+                if a is 0.0 then
+                    made = 1.0
+                else if a is 1.0 then
+                    made = 0.0
+                else
+                    made = as_number32(bits_not(whole32(a)))
+                end
+            else
+                -- (truncate and cvi.)
+                made = truncated(a)
+        end
+        add(change pile, made)
+        return
+    end
+    -- (The rest make one number of two: the lower of the pile's top two, then the top.)
+    let b = popped(change pile)
+    let a = popped(change pile)
+    var made = 0.0
+    when which
+        is 1
+            made = rounded32(a + b)
+        is 19
+            made = rounded32(a - b)
+        is 14
+            made = rounded32(a * b)
+        is 7
+            if b is not 0.0 then
+                made = rounded32(divided(a, b))
+            end
+        is 10
+            let divisor = whole32(b)
+            if divisor is not 0 then
+                let whole_a = whole32(a)
+                var share = abs(whole_a) div abs(divisor)
+                if (whole_a < 0) is not (divisor < 0) then
+                    share = -share
+                end
+                made = as_number32(wrapped32(share))
+            end
+        is 13
+            let divisor = whole32(b)
+            if divisor is not 0 then
+                let whole_a = whole32(a)
+                var left_over = abs(whole_a) mod abs(divisor)
+                if whole_a < 0 then
+                    left_over = -left_over
+                end
+                made = as_number32(left_over)
+            end
+        is 8
+            made = power32(a, b)
+        is 2
+            -- (The angle in degrees, from 0 up to 360.)
+            made = rounded32(atan2_32(a, b) * rounded32(57.29577951308232))
+            if made < 0.0 then
+                made = rounded32(made + 360.0)
+            end
+        is 23
+            made = truth_number(a is b)
+        is 29
+            made = truth_number(a is not b)
+        is 26
+            made = truth_number(a > b)
+        is 25
+            made = truth_number(a >= b)
+        is 28
+            made = truth_number(a < b)
+        is 27
+            made = truth_number(a <= b)
+        is 21
+            made = as_number32(bits_and(whole32(a), whole32(b)))
+        is 31
+            made = as_number32(bits_or(whole32(a), whole32(b)))
+        is 33
+            made = as_number32(bits_xor(whole32(a), whole32(b)))
+        is 22
+            let shifted = whole32(a)
+            if b >= 0.0 then
+                made = as_number32(wrapped32(shift_left(shifted, min(whole32(b), 31))))
+            else
+                -- (Down, the sign kept: for a number below nought, by way of what it's
+                -- short of minus one.)
+                let down = min(whole32(-b), 31)
+                if shifted >= 0 then
+                    made = as_number32(shift_right(shifted, down))
+                else
+                    made = as_number32(-shift_right(-shifted - 1, down) - 1)
+                end
+            end
+        else
+            -- (A word there isn't: the two stay off the pile, as nothing asks for this.)
+            skip_it()
+    end
+    add(change pile, made)
+end
+
+-- The steps taken, on a pile. No deeper than 50 in each other, and no further once the pile
+-- is over 200 high.
+function run_steps(steps: list of Calc, change pile: list of number, deep: whole)
+    if deep > 50 then
+        return
+    end
+    for each s in steps
+        if count(pile) > 200 then
+            return
+        end
+        when s
+            is amount(n)
+                add(change pile, n)
+            is doing(which)
+                do_word(which, change pile)
+            is only_if(inside)
+                if popped(change pile) is not 0.0 then
+                    run_steps(inside, change pile, deep + 1)
+                end
+            is either_way(if_so, if_not)
+                if popped(change pile) is not 0.0 then
+                    run_steps(if_so, change pile, deep + 1)
+                else
+                    run_steps(if_not, change pile, deep + 1)
+                end
+        end
+    end
+end
+
+-- ---- a function read ----------------------------------------------------------------------------
+
+-- A stream's bytes unpacked, where how it's packed may itself be another thing of the file.
+function stream_unpacked(change f: File, t: Thing) returns maybe list of byte
+    let s = followed(change f, t)
+    if not is_stream(s) then
+        return nothing
+    end
+    var about = pairs_of(s) or else []
+    for each key in ["Filter", "DecodeParms"]
+        if have packing = entry(about, key) then
+            set_entry(change about, key, followed(change f, packing))
+        end
+    end
+    return unpacked_by(about, stream_bytes(f, s)).bytes
+end
+
+-- A sampled function, from its dictionary and the stream it is.
+function sampled_from(change f: File, o: Thing, about: list of Pair, domain: list of number, limits: list of number) returns maybe Function
+    var sizes: list of whole = []
+    for each s in numbers_in(under(change f, about, "Size"))
+        -- (No table is a million samples a way: one that says more has none there.)
+        add(change sizes, min(max(count_of(s), 1), 1048576))
+    end
+    let sample_bits = whole_of(under(change f, about, "BitsPerSample")) or else 8
+    if not (sample_bits is 1 or sample_bits is 2 or sample_bits is 4 or sample_bits is 8 or sample_bits is 12 or sample_bits is 16 or sample_bits is 24 or sample_bits is 32) then
+        return nothing
+    end
+    var encode = numbers_in(under(change f, about, "Encode"))
+    if count(encode) is 0 then
+        for each s in sizes
+            add(change encode, 0.0)
+            add(change encode, as_number32(s - 1))
+        end
+    end
+    var decode = numbers_in(under(change f, about, "Decode"))
+    if count(decode) is 0 then
+        decode = limits
+    end
+    if have samples = stream_unpacked(change f, o) then
+        return sampled(
+            sizes,
+            sample_bits,
+            domain,
+            limits,
+            encode,
+            decode,
+            samples,
+            count(limits) div 2,
+        )
+    end
+    return nothing
+end
+
+-- A calculated function, from the stream its words are in.
+function calculated_from(change f: File, o: Thing, limits: list of number) returns maybe Function
+    if have code = stream_unpacked(change f, o) then
+        var r = reading(0)
+        var steps: list of Calc = []
+        while true
+            next(code, change r)
+            if r.came is 0 then
+                leave
+            end
+            if r.came is 2 and r.word is "\{" then
+                steps = calc_steps(code, change r, 1)
+                leave
+            end
+        end
+        return calculated(steps, max(count(limits) div 2, 1))
+    end
+    return nothing
+end
+
+-- The function a dictionary (or a stream's) says, of the kind it says.
+function function_from(change f: File, o: Thing, about: list of Pair, kind: whole, deep: whole) returns maybe Function
+    let domain = numbers_in(under(change f, about, "Domain"))
+    let limits = numbers_in(under(change f, about, "Range"))
+    if kind is 0 then
+        return sampled_from(change f, o, about, domain, limits)
+    end
+    if kind is 2 then
+        var c0 = numbers_in(under(change f, about, "C0"))
+        var c1 = numbers_in(under(change f, about, "C1"))
+        if count(c0) is 0 then
+            c0 = [0.0]
+        end
+        if count(c1) is 0 then
+            c1 = [1.0]
+        end
+        var exponent = 1.0
+        when under(change f, about, "N")
+            is whole_one(n)
+                exponent = as_number32(n)
+            is number_one(x)
+                exponent = rounded32(x)
+            else
+                skip_it()
+        end
+        return exponential(c0, c1, exponent, at_or(domain, 0, 0.0), at_or(domain, 1, 1.0))
+    end
+    if kind is 3 then
+        var pieces: list of Function = []
+        when under(change f, about, "Functions")
+            is row(items)
+                for each i in items
+                    if have one = function_within(change f, i, deep + 1) then
+                        add(change pieces, one)
+                    end
+                end
+            else
+                skip_it()
+        end
+        return stitched(
+            at_or(domain, 0, 0.0),
+            at_or(domain, 1, 1.0),
+            pieces,
+            numbers_in(under(change f, about, "Bounds")),
+            numbers_in(under(change f, about, "Encode")),
+        )
+    end
+    if kind is 4 then
+        return calculated_from(change f, o, limits)
+    end
+    return nothing
+end
+
+-- The function a thing of the file is (a row of them: several side by side), or none.
+function function_within(change f: File, given: Thing, deep: whole) returns maybe Function
+    if deep > functions_deep then
+        return nothing
+    end
+    let o = followed(change f, given)
+    when o
+        is row(items)
+            var all: list of Function = []
+            for each i in items
+                if have one = function_within(change f, i, deep + 1) then
+                    add(change all, one)
+                end
+            end
+            if count(all) is 0 then
+                return nothing
+            end
+            return several(all)
+        else
+            skip_it()
+    end
+    if have about = pairs_of(o) then
+        if have kind = whole_of(under(change f, about, "FunctionType")) then
+            return function_from(change f, o, about, kind, deep)
+        end
+    end
+    return nothing
+end
+
+function function_of(change f: File, given: Thing) returns maybe Function
+    return function_within(change f, given, 0)
+end
+
+-- ---- a function's value -------------------------------------------------------------------------
+
+-- A sample: which of the table's (each way's place, from 0), and which of its numbers. Bits
+-- are counted from each byte's top; a sample that isn't all there is nought.
+function sample_at(sizes: list of whole, sample_bits: whole, samples: list of byte, outs: whole, places: list of whole, which: whole) returns number
+    var off = 0
+    var stride = 1
+    for i from 1 to count(sizes)
+        off = min(off + min(places[i], sizes[i] - 1) * stride, 1099511627776)
+        stride = min(stride * sizes[i], 1099511627776)
+    end
+    let bit = (off * outs + which) * sample_bits
+    let from_byte = bit div 8
+    let to_byte = (bit + sample_bits - 1) div 8
+    if to_byte >= count(samples) then
+        return 0.0
+    end
+    let over = (to_byte + 1) * 8 - bit - sample_bits
+    let held = shift_right(unsigned_big(samples, from_byte + 1, to_byte - from_byte + 1), over)
+    return as_number32(low_bits(held, sample_bits))
+end
+
+-- What a function gives for what it's given.
+function function_value(f: Function, given: list of number) returns list of number
+    var out: list of number = []
+    when f
+        is exponential(c0, c1, exponent, low, high)
+            let x = held_between(at_or(given, 0, 0.0), low, high)
+            var t = x
+            if exponent is not 1.0 then
+                t = power32(x, exponent)
+            end
+            for k from 1 to min(count(c0), count(c1))
+                add(change out, rounded32(c0[k] + rounded32(t * rounded32(c1[k] - c0[k]))))
+            end
+        is stitched(low, high, pieces, bounds, encode)
+            let x = held_between(at_or(given, 0, 0.0), low, high)
+            var k = count(bounds)
+            for i from 1 to count(bounds)
+                if x < bounds[i] then
+                    k = i - 1
+                    leave
+                end
+            end
+            var from_here = low
+            if k > 0 then
+                from_here = bounds[k]
+            end
+            var to_here = high
+            if k < count(bounds) then
+                to_here = bounds[k + 1]
+            end
+            let e0 = at_or(encode, 2 * k, 0.0)
+            let e1 = at_or(encode, 2 * k + 1, 1.0)
+            var t = e0
+            if to_here > from_here then
+                t = rounded32(
+                    e0 + rounded32(divided(rounded32(rounded32(x - from_here) * rounded32(e1 - e0)), rounded32(to_here - from_here))),
+                )
+            end
+            if k < count(pieces) then
+                out = function_value(pieces[k + 1], [t])
+            end
+        is sampled(sizes, sample_bits, domain, limits, encode, decode, samples, outs)
+            -- (The nearest sample below in every direction; in the first, read between it
+            -- and the next.)
+            var places: list of whole = []
+            var part_way = 0.0
+            for i from 0 to count(sizes) - 1
+                let d0 = at_or(domain, 2 * i, 0.0)
+                let d1 = at_or(domain, 2 * i + 1, 1.0)
+                let e0 = at_or(encode, 2 * i, 0.0)
+                let e1 = at_or(encode, 2 * i + 1, 1.0)
+                let x = held_between(at_or(given, i, 0.0), lesser(d0, d1), greater(d0, d1))
+                var e = e0
+                if d1 is not d0 then
+                    e = rounded32(
+                        e0 + rounded32(divided(rounded32(rounded32(x - d0) * rounded32(e1 - e0)), rounded32(d1 - d0))),
+                    )
+                end
+                e = held_between(e, 0.0, as_number32(sizes[i + 1] - 1))
+                let below = rounded_down(e)
+                if i is 0 then
+                    part_way = rounded32(e - below)
+                end
+                add(change places, count_of(below))
+            end
+            var most = 1.0
+            repeat sample_bits times
+                most = most * 2.0
+            end
+            most = rounded32(most - 1.0)
+            var next_places = places
+            if count(places) > 0 then
+                next_places[1] = places[1] + 1
+            end
+            for j from 0 to outs - 1
+                let a = sample_at(sizes, sample_bits, samples, outs, places, j)
+                var b = a
+                if count(places) > 0 and places[1] + 1 < sizes[1] then
+                    b = sample_at(sizes, sample_bits, samples, outs, next_places, j)
+                end
+                let v = rounded32(a + rounded32(rounded32(b - a) * part_way))
+                let d0 = at_or(decode, 2 * j, 0.0)
+                let d1 = at_or(decode, 2 * j + 1, 1.0)
+                let made = rounded32(
+                    d0 + rounded32(divided(rounded32(v * rounded32(d1 - d0)), most)),
+                )
+                let r0 = at_or(limits, 2 * j, 0.0)
+                let r1 = at_or(limits, 2 * j + 1, 1.0)
+                add(change out, held_between(made, lesser(r0, r1), greater(r0, r1)))
+            end
+        is calculated(steps, outs)
+            var pile = given
+            run_steps(steps, change pile, 0)
+            let n = count(pile)
+            if n >= outs then
+                for i from n - outs + 1 to n
+                    add(change out, pile[i])
+                end
+            else
+                out = pile
+            end
+        is several(side_by_side)
+            for each one in side_by_side
+                add(change out, at_or(function_value(one, given), 0, 0.0))
+            end
+    end
+    return out
+end

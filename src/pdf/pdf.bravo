@@ -1,6 +1,7 @@
 -- PDF files: one opened, its things by their numbers and its pages (`document.bravo`), a new
--- one written from pages of others (`save.bravo`), and a page's fax pictures unpacked
--- (`fax.bravo`).
+-- one written from pages of others (`save.bravo`), a page's fax pictures unpacked
+-- (`fax.bravo`), what's written on a page (`pagewords.bravo`), and the functions colours are
+-- worked out with (`func.bravo`).
 --
 -- A program of its own, which the docs program carries ready made
 -- (`apps/docs/src/pdfpart.rs`). It's asked by `src/pdf/file.rs`, which keeps an open file as
@@ -11,3 +12,4 @@ use "document"
 use "fax"
 use "save"
 use "pagewords"
+use "func"

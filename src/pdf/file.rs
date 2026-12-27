@@ -79,7 +79,7 @@ fn lettered(b: &[u8]) -> Value {
 
 /// A thing of the drawing's as the program takes it: the other way from `obj`. (None: the
 /// program has no such kinds of thing, which can't be.)
-fn thing(o: &Obj) -> Option<Value> {
+pub(super) fn thing(o: &Obj) -> Option<Value> {
     let choice = choice_of("Thing")?;
     let case = |which: u16, held: Vec<Value>| Value::Case(choice, which, if held.is_empty() { None } else { Some(Counted::new(Items(held))) });
     Some(match o {
@@ -175,7 +175,7 @@ impl PdfFile {
 
     /// One of the program's functions asked of the open file, which may come back changed (it
     /// keeps what it has read).
-    fn told(&self, function: &str, more: Vec<Value>) -> Value {
+    pub(super) fn told(&self, function: &str, more: Vec<Value>) -> Value {
         let mut file = self.file.borrow_mut();
         if matches!(*file, Value::Nothing) {
             return Value::Nothing;

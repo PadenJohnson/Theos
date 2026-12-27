@@ -570,7 +570,7 @@ end
 
 -- A number as four bytes keep it (what the drawing works in).
 function rounded32(x: number) returns number
-    return float_at(float_bytes(x), 1)
+    return single(x)
 end
 
 -- The dictionary of a thing that is one, or a stream.
