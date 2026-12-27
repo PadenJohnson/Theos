@@ -125,6 +125,17 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a
+  sum** (27 December, towards evening): the first step of the work asked for that day.
+  Measured first: of a colour function's time and a Type 1 font's, 9% is in Bravo's own
+  machine code, over 80% in the Rust it calls (words asked by name, values counted and
+  let go, functions called, memory). Then `single`, the word the PDF's sums round with,
+  made an operation that machine code does in two of the processor's instructions: a
+  colour function's value takes half the time or three quarters (2.9, 10.4 and 10.7
+  millionths of a second where it took 5.5, 20.9 and 13.6), a letter's outline under half
+  (68 where it took 152); the same bits throughout, with machine code and without, on ARM
+  and as a PC's code.
+
 - **PDF Type 1 fonts in Bravo** (27 December, late afternoon; drawn in the test machine
   only): the fonts of PostScript, which papers made with LaTeX carry. `type1.bravo`, in the
   PDF program (727 lines, where there were 433 of Rust; 112 lines of Rust are left, which
@@ -1015,6 +1026,17 @@ Across everything below, in this order:
    ARM kernel reading four numbers in one go (Speed, 7). Machine code written by hand for
    single loops comes last, if at all: the hottest loop looked at on 27 December was
    already the instructions one would write.
+   **Begun that evening**: under the profiler, the two PDF yardsticks spend 9% of their
+   time in Bravo's machine code and over 80% in the Rust it calls, so what's slow is
+   leaving machine code, not the code. First step: `single` (a number rounded to 32 bits,
+   which the PDF's sums are full of) is a sum machine code does in two instructions, where
+   it was a word asked of Rust: a colour function's value in 2.9 to 10.7 millionths of a
+   second where it took 5.5 to 20.9, a letter's outline in 68 where it took 152. By what
+   the profile says after it, the order from here: functions called and their frames
+   (15% of a colour function's time), values counted and let go (12%: counts without a
+   lock where a value stays on its core), the words still asked of Rust (10%: (a) above,
+   and the plain ones done by machine code), memory (8%: (c) above), what's left to the
+   interpreter (7%).
    What the profiles said before (22 December, after the frames), and what's done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
