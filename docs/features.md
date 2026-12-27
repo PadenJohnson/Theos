@@ -1486,7 +1486,13 @@ Kids mode.
     Machine code now also keeps whole numbers in the processor's registers from one step
     to the next, and a loop's own count and busiest values through all its rounds, which
     made that unpacker more than a third quicker again and Bravo's other timed programs up
-    to a quarter quicker.
+    to a quarter quicker. Since 27 December 2026 a number rounded to 32 bits is a sum the
+    processor does in two instructions, the words of `maths` (sines, powers, logarithms,
+    rounding) are sums for which machine code calls Theos's own function straight, a list
+    set to `[]` is emptied where it is and keeps its room, and the top of a pile is taken
+    off by machine code: a PDF's calculated colour function takes two fifths of the time it
+    took that morning (5.4 millionths of a second for 13.6, on a Raspberry Pi 4), and a
+    letter of a PostScript font under a third (45 for 152).
   - **Made ready once (new)**: a program opened again starts at once. The first time,
     Theos reads, checks and makes machine code for it (the Calculator: 41 ms on a
     Raspberry Pi 4's speed); then it keeps it made ready, machine code and all, until it

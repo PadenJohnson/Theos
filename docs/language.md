@@ -1102,7 +1102,10 @@ end
 | Written to so many places | `decimals(n, places)`: the number with that many figures after the point (0 to 40), its exact value rounded half to even (`decimals(0.125, 2)` is `"0.12"`, `decimals(2.5, 0)` is `"2"`) |
 
 They're worked out by Theos's own maths, as `sqrt` and `sin` are: the same bits on every
-computer. A spreadsheet's formulas are written with them (`src/doc/formulas.bravo`).
+computer. A spreadsheet's formulas are written with them (`src/doc/formulas.bravo`). Each
+of them but `finite` and `decimals` is a sum that machine code calls Theos's own function
+for straight, with the numbers as they are (since 27 December 2026; before, a word was
+found by its name each time, half a millionth of a second).
 
 ### nets
 
@@ -1573,6 +1576,19 @@ nothing by it. How a `for each change` loop stands (its three places) is read at
 instruction, because a failure, a giving back or a stop anywhere puts the item that's
 out back in its list. The watching build of the tests now spoils every place said not to
 be read again, so one that is read after all shows.
+
+**A list emptied where it is, `maths`'s words as sums, a pile's top taken off** (27
+December 2026, evening). `name = []` and `r.field = []` empty the list that's there where it
+is, when nothing else holds it and it hasn't much room (4,096 bytes), and it keeps its room
+for what's added next; `clear` does the same. A pile that's filled and emptied over and
+over is then one list, where it was a list made and let go of each time. `maths`'s words
+that make a number of one number or two are sums, as `machine`'s words for bits are: for
+each, machine code calls Theos's own function for the word, the numbers handed over as
+they are. And `remove(change l, n)`, with the item's number in a name, is machine code
+where that turns out to be the last item. What isn't the usual case (a list held twice, an
+item from the middle) Rust does, asked from where machine code is. A PDF's calculated
+colour function takes half the time it did for these, and a font's letter three fifths
+(`docs/development.md`, "Bravo's machine code made quicker, the second step").
 
 The two hand over to each other. The interpreter goes
 into machine code where two or more instructions in a row have some (`Ins::Native`), and

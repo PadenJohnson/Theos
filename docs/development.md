@@ -155,6 +155,7 @@ may point the other way now.)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
+- [Bravo's machine code made quicker, the second step: lists emptied where they are, `maths`'s words called straight, a pile's top taken off (2026-12-27, evening)](#bravos-machine-code-made-quicker-the-second-step-lists-emptied-where-they-are-mathss-words-called-straight-a-piles-top-taken-off-2026-12-27-evening)
 
 **Games and 3D**
 
@@ -9502,20 +9503,27 @@ had, which stops it with a word at the fifth, so that the check can go on.
 ### How long it takes
 
 On the Raspberry Pi 4 this is written on, by `bravotest pdf type1 speed` and the page-drawing
-tool, with nothing else running: a font is read in 39 thousandths of a second where the Rust
-took 1.9 (URW's whole fonts, some 850 letters each, half of them written in hex); a letter's
-outline is made in 152 millionths of a second where the Rust took 9. So `type1.rs` keeps
-each letter's outline and width once it has asked for them: a page draws the same letters
-over and over.
+tool, with nothing else running: a font is read in 10.5 thousandths of a second where the
+Rust took 1.9 (URW's whole fonts, some 850 letters each, half of them written in hex); a
+letter's outline is made in 152 millionths of a second where the Rust took 9. So `type1.rs`
+keeps each letter's outline and width once it has asked for them: a page draws the same
+letters over and over.
+
+(The font read was given here as 39 thousandths until that evening. That was wrong: the
+yardstick's first font had the PDF program's own compiling in its time, a third of a
+second, once, which is no part of reading a font. See "A figure put right first", two
+sections on. The letters' and the pages' figures were timed after the program had been
+asked for something, and stand.)
 
 What that comes to on pages (every one of them the same picture, byte for byte, before and
 after: 2 pages with twelve whole fonts, 8 pages of a paper made with LaTeX): the paper's
 first three pages, where its seven fonts are first met, are drawn in 38, 25 and 26
 thousandths of a second where they took 18, 14 and 16, and its later pages in 11 to 15
 where they took 10 to 14; the page with eight whole fonts on it takes 229 where it took 45.
-That's the price of the Bravo's machine code as it is, some twenty times the Rust's for
-work like this, a byte or a number at a time; it's what's worked on next (STATUS.md, "What
-I'd do next", 2), and these two figures are among what it's measured by.
+That's the price of the Bravo's machine code as it is, from five times the Rust's (a font
+read) to seventeen (a letter's outline) for work like this, a byte or a number at a time;
+it's what's worked on next (STATUS.md, "What I'd do next", 2), and these two figures are
+among what it's measured by.
 
 In the test machine (the ARM kernel as it's shipped) both PDFs open in the PDF app and are
 drawn: the page of twelve whole fonts, and the paper made with LaTeX.
@@ -9539,9 +9547,9 @@ themselves.
 
 Asked for that afternoon ("would there be a way to have machine code written for this
 project to be more efficient or fast", then "start an option for machine code for Bravo to
-be worked on after finishing"), with the Type 1 fonts just read in Bravo at a twentieth of
-the Rust's speed. This is the first step, and the measuring that says what the next ones
-are.
+be worked on after finishing"), with a Type 1 font's letters just drawn in Bravo at a
+seventeenth of the Rust's speed. This is the first step, and the measuring that says what
+the next ones are.
 
 ### Where the time goes
 
@@ -9581,7 +9589,12 @@ On the Pi 4, before and after (millionths of a second; the Rust's in brackets):
 | A table of samples (0.47) | 20.9 | 10.4 |
 | A calculated function (0.44) | 13.6 | 10.7 |
 | A Type 1 letter's outline (9) | 152 | 68 |
-| A Type 1 font read (1,900) | 39,000 | 39,000 |
+| A Type 1 font read (1,900) | 10,500 | 10,500 |
+
+(The font read's row said 39,000 until that evening: the first font read had the program's
+own compiling in its time. Read rightly it's 10,500, which was measured only after the
+step; the step didn't touch a font's reading. See "A figure put right first" in the next
+section.)
 
 The same bits as before: every colour function and every letter still as the Rust gave them
 (`bravotest pdf functions`, `pdf type1`). A test program of its own
@@ -9605,7 +9618,206 @@ of sub-languages still asked of Rust (10%: reached by number, and the plain ones
 machine code as `single` now is); memory taken and given back (8%: a list emptied in place
 where it's nobody else's, a record of plain parts made by machine code); and what's left to
 the interpreter (7%). The font read is another matter: bytes gone over one at a time,
-which is the wide registers' work (STATUS.md, Speed, 6).
+which is the wide registers' work (STATUS.md, Speed, 6), and, as counting showed that
+evening, a small record made for every word it looks at.
+
+## Bravo's machine code made quicker, the second step: lists emptied where they are, `maths`'s words called straight, a pile's top taken off (2026-12-27, evening)
+
+"Please continue work on the machine code as well" (27 December, late afternoon). The
+first step's profile said what weighed; this one took the three things that weighed most
+in the two yardsticks, and first found out more exactly what they were.
+
+### A figure put right first
+
+The font read's figure in the two sections before this one was wrong. The yardstick
+(`bravotest pdf type1 speed`) reads twelve fonts and gives the average, and the first of
+them was the first thing asked of the PDF program: so its time had the program's own
+reading, lowering and machine code in it, a third of a second, once, which is no part of
+reading a font. A font read took **10.5 thousandths of a second**, not 39 (the Rust: 1.85):
+five and a half times the Rust's, not twenty. The yardstick now reads a font before it
+times anything. The letters' outlines and the colour functions were timed after the
+program had been asked for something, and their figures stand; so do the pages', which
+were timed a page at a time after the file was opened.
+
+It was found by counting, not by timing (below): the first font's reading took memory
+639,080 times, the others some 20,000 each.
+
+### Seeing more: the trees left over, and who takes memory
+
+Three things added to the test tool, each a few lines:
+
+- **The trees left to the interpreter, named.** The map that says where each instruction's
+  machine code lies (`BRAVO_MAP`) now has, after each instruction that's a tree for the
+  interpreter to work out, the tree itself and its line. A function's leftovers can be
+  read off: in the calculator of a PDF's colour functions they were words of `maths` on one
+  number, `floor`, `abs`, a minus sign, and `remove(change pile, n)`.
+- **Memory takings counted.** The speed yardsticks say how many times a piece of work takes
+  memory, each way. A count doesn't wobble as a timing does (between two builds of the
+  same program the timings here move by a twelfth, as the code lands differently in
+  memory).
+- **Who takes it.** `BRAVO_TAKERS=20 bravotest pdf type1 speed` notes every twentieth
+  taking's chain of callers and prints the commonest by how often.
+
+What they showed, before anything was changed (the Pi 4):
+
+| | the Rust | Bravo |
+|---|---|---|
+| Memory taken, a font read | 1,526 times | 19,748 |
+| a letter's outline (40 of them the test's own, each way) | 40 | 189 |
+| a colour function's value: exponential, samples, calculated | 1, 3, 2 | 6, 16, 8 |
+
+A letter's program empties its pile after nearly every word (`s.pile = []`), and each time
+that was a new list made, room for its first numbers taken at the next `add`, and both let
+go of at the next emptying: four takings and givings-back for nothing. A font's reading
+makes a small record for every word it looks at (where the word begins and ends), some
+4,000 of them, and a list of bytes for every letter's program.
+
+### A list set to `[]` is emptied where it is
+
+`name = []` and `r.field = []` (and `var name: list of ... = []` come to again, in a loop)
+are now a step of their own, which the lowering writes and no program does
+(`Builtin::Empty`): if the place holds a list of that kind, held nowhere else and without
+much room (4,096 bytes: 256 values, or as many bytes of a list of bytes), the list is
+emptied where it is and keeps its room; otherwise the empty list is made and put there, as
+it always was. Whatever else held the old list still has its items, since a list held
+twice isn't touched; a big list still gives its memory back. `clear(change list)` does the
+same. The interpreter does it (`run.rs`: `cleared`), and machine code does it itself for a
+list of numbers, whole numbers or truths in one of the function's names or in a field of
+the record in one: is it a list, held once, with room for 256 at most; then its count is
+nought.
+
+A letter's outline takes memory 75 times where it took 189.
+
+### `maths`'s words of numbers are sums that call Rust straight
+
+`sin32`, `power32`, `rounded_down`, `divided` and the rest of `maths` that make a number of
+one number or two (24 of its 26 words; not `finite`, which gives a truth, nor `decimals`,
+which gives a text) were each a tree: machine code asked Rust, Rust walked the tree, found
+the sub-language and the word by their names, put the number in a place made for it, and
+came back with the answer in another. They're now the operation `Maths` with the word's
+number in it, as `single` became an operation that afternoon: an instruction for the
+interpreter, and for machine code a call of one function of Rust's (`kit::maths_number`)
+with the word's number and the two numbers as they are, in the registers a function takes
+them in (d0 and d1 on ARM, xmm0 and xmm1 on a PC), the answer back the same way. What a
+register keeps from one instruction to the next is put on the stack round the call. The
+function's address is in the `Ctx`, as `help`'s is. The same function is what `maths` gives
+when a word is asked for by name, so there's one place each word is worked out; a list
+beside it holds each name to its number, and is looked at whenever a word is asked for by
+name.
+
+Every one of these words gives a number whatever it's given, so nothing in the call can
+stop a program, and there's no way from it to the interpreter.
+
+### A pile's top taken off
+
+`remove(change list, count(list))` has been machine code since 22 December. A pile is more
+often written with how high it is in a name:
+
+    let n = count(pile)
+    let top = pile[n]
+    remove(change pile, n)
+
+and that was a tree, twice for every word of a calculated function that takes two numbers.
+Machine code now takes the item off itself where `n` turns out to be the last item's
+number, checking that as it goes; any other item is Rust's to take out, as before.
+
+### When things aren't as usual: Rust asked from where machine code is
+
+Each of these has a usual case that machine code does and others it doesn't (a list held
+twice, an item from the middle, nothing in the place yet). For those it used to be the
+interpreter that was gone back to, which carries on by itself until the next loop or call.
+For the two new steps on lists, Rust is asked to do the one step from where machine code
+is (as it already was for a field set in a record held twice), and machine code goes on. A name's first `= []`, which finds nothing there, comes this way every time,
+so it had to be cheap.
+
+### Also
+
+- **A part's function found by its name**: a part of Theos is asked for by name each time,
+  and the PDF reader has 231 functions. From a part's second asking they're kept in the
+  order of their names and the name is looked for by halves. Measured gain: none to speak
+  of. The search through 231 names was cheaper than it looked (most are told apart by
+  their length), and eight looks cost about what it did. It stays, since it can't be
+  slower for a bigger part, and it's said here so that nobody looks there again.
+- **The PDF reader's own source**: looking for letters in a file's bytes
+  (`comes_at`) made the letters a list of bytes again at every place it tried. They're
+  made bytes once now (`bytes_come` in `things.bravo` is asked with the bytes). A font
+  read takes memory 15,347 times where it took 19,748.
+
+### What was measured
+
+The Pi 4, nothing else running, three runs of each (the middle one given; millionths of a
+second but for the font read):
+
+| | the Rust | before | after |
+|---|---|---|---|
+| A calculated colour function's value | 0.45 | 11.0 | 5.4 |
+| A table of samples | 0.47 | 10.6 | 8.9 |
+| An exponential function | 0.18 | 2.8 | 2.4 |
+| A Type 1 letter's outline | 10.3 | 73.5 | 45.3 |
+| A Type 1 font read (thousandths of a second) | 1.85 | 10.5 | 9.4 |
+| Memory taken, a letter's outline | 40 | 189 | 75 |
+| Memory taken, a font read | 1,526 | 19,748 | 15,347 |
+
+A calculated function takes half the time it did, a letter's outline three fifths. The
+exponential function and the table of samples gained a sixth each (`power32`, `divided`
+and `rounded_down` called straight); the font read a tenth. The format of a kept program
+is 13.
+
+### Held to what it was
+
+- Every colour function and every letter's width and outline still the bits the Rust
+  gave: 35,591 answers of 3,249 functions, 59,160 letters of 424 fonts (`bravotest pdf
+  functions 400`, `pdf type1 300`).
+- Three test programs, each the same with machine code and without, kept as bytes and read
+  back, and stepped through:
+  - `tests/run/empty_in_place.bravo`: a name, a record's field, a list of bytes, of texts,
+    a name made anew each round of a loop (kept in a list of lists, and not), a list handed
+    to change, one with much room, `clear`; and, each time, a second holder of the old list,
+    which keeps its items. Its sums were reckoned by hand as well (10,008.5; 14,993.5).
+  - `tests/run/native_maths.bravo`: every word on thirteen numbers (nought, numbers below
+    it, infinity both ways, what isn't a number), the second number written out and worked
+    out, in a loop and in a record's fields, one word's answer handed to the next. Besides
+    the fifteen figures shown, every bit of each answer goes into a sum, so one bit's
+    difference between the two ways would show. And 334 of the numbers were worked out
+    again in Python, apart from Theos: all as shown. (That is what would catch a word
+    numbered as another: both ways here would agree on the wrong answer.)
+  - `tests/run/remove_at_place.bravo`: a pile's top taken off 21,000 times, items taken
+    from the middle and the front by a number in a name, a list held by two names, texts,
+    lists in a list, an empty pile, and an item that isn't there, which stops the program
+    with the same words and the same line each way.
+- **As a PC's machine code** (the test tool built for a PC and run under emulation): the
+  four test programs give the lines they give on ARM, with machine code and without,
+  every sum of bits among them (but for "not a number", whose bits each kind of processor
+  writes its own way: the first run showed that, and the test now leaves them out of its
+  sum); 7,460 answers of 529 colour functions and 58,023 letters of 164 fonts as the Rust
+  gave them. A PC's own speed hasn't been measured: under emulation a timing says nothing.
+- **In Theos itself** (the ARM kernel as it's shipped, in the test machine): the PDF app
+  opens the page of twelve Type 1 fonts and the paper made with LaTeX, and the pictures
+  are the afternoon's but for the clock; and two PDFs whose colours are worked out by
+  functions (a recipe's page, a chapter with a heading in pink) are drawn as they should
+  be.
+- The language's suite: 1,056 checks, none failed.
+
+### What it didn't gain, and what's next
+
+A table of samples still takes memory sixteen times a value and an exponential function
+six: nothing here touched the asking itself (the list handed in, the list handed back, the
+frames) nor the numbers read out of a table's bytes by a word asked of Rust. A font's
+reading gained a tenth, all of it from the source, none from the compiler.
+
+By the counts and the trees left over, in the order they weigh:
+
+1. **A call that hands over a record's field to be changed** (`taken_off(change s.pile,
+   0.0)`): machine code makes such a call only for one of the function's own names, so
+   this one is the interpreter's, which takes memory twice for it. Five times a letter.
+2. **Small records made for one use**: where a word begins and ends, made by a function
+   written into its caller and read from twice. Some 4,000 a font read, two takings each.
+   Kept as their parts in places, they'd never be made.
+3. **The rest of the trees with numbers in them**: `finite`, `floor`, `abs`, the square
+   root and a minus sign, as sums machine code does itself.
+4. **The asking itself**, and words of `machine` that read bytes with the count in a name.
+5. The counts without a lock, and functions' frames, as the first step's profile said.
+
 
 # Games and 3D
 
