@@ -3,8 +3,9 @@
 -- (as `pdf_words` gives them from a PDF of it) sorted into a recipe's parts. A file of
 -- functions for `pinch.bravo`.
 --
--- The file ("Pinch.txt", each person's own, kept with Theos's own files) is plain words,
--- which a person or another program can read without Pinch. Each recipe starts with a line
+-- The file ("Pinch.txt", the household's, or each person's own where Settings says so; kept
+-- with Theos's own files) is plain words, which a person or another program can read without
+-- Pinch. Each recipe starts with a line
 -- of its name after "== ", then what's known of it, a line each, and its three parts under
 -- a heading each:
 --

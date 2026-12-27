@@ -13,8 +13,9 @@
 -- record, which the functions take and give back as it is afterwards; the window at the
 -- bottom draws what they say, and tells them what was pressed. The book itself (its file,
 -- the search, the pairings, a web page sorted) is `recipes.bravo`; the boxes to write in are
--- `writing.bravo`. The book is "Pinch.txt", among the person's own files; photos, films,
--- sounds and documents stay where they are in Theos storage and are kept by name.
+-- `writing.bravo`. The book is "Pinch.txt", the household's (or each person's own, where
+-- Settings says so); photos, films, sounds and documents stay where they are in Theos storage
+-- and are kept by name.
 
 use graphics
 use time

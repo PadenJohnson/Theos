@@ -81,7 +81,8 @@ pub const BUILT: [Built; 7] = [
         &["~Calendar.txt", "~Contacts.vcf"],
         &[("calendar", include_str!("../../../src/parts/calendar.bravo")), ("contacts", include_str!("../../../src/parts/contacts.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
     ),
-    // (Pinch.txt, each person's own cook book, read and written with `recipes.bravo`, and a
+    // (Pinch.txt, the household's cook book (`~`: each person's own where Settings says so:
+    // `people::own_file_of`), read and written with `recipes.bravo`, and a
     // recipe that's being written, kept in a file of its own until it's saved; the photos
     // and other files that go with a recipe stay where they are in Theos storage.)
     (
