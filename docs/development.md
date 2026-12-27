@@ -151,6 +151,7 @@ may point the other way now.)
 - [Pinch, a cook book written in Bravo, and the words on a PDF's pages (2026-12-26, night)](#pinch-a-cook-book-written-in-bravo-and-the-words-on-a-pdfs-pages-2026-12-26-night)
 - [Dictation: a small network that listens, written in Bravo on the maths core's sums (2026-12-27)](#dictation-a-small-network-that-listens-written-in-bravo-on-the-maths-cores-sums-2026-12-27)
 - [PDF colour functions in Bravo (2026-12-27, later)](#pdf-colour-functions-in-bravo-2026-12-27-later)
+- [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
 
 **Games and 3D**
 
@@ -9114,6 +9115,84 @@ number, and making the commonest the compiler's own, is in STATUS.md (Speed, 8),
 The drawing (`render.rs`, 1,704 lines), the fonts (`fonts.rs`, `type1.rs`, `ttf.rs`: 1,279)
 and new PDFs written (`write.rs`, 333). Type 1 fonts are next, then the others, the drawing
 last.
+
+## Films' files in Bravo: AVI (2026-12-27, last)
+
+The third kind of film file to move into the films' program (`src/media/media.bravo`), after
+MP4 and MKV on the 26th: AVI, what older cameras made and what Xvid and DivX films came in.
+`src/media/avi.rs` was 331 lines of Rust; it's `avi.bravo` now (564 lines), and nothing of
+the AVI reader is Rust any more.
+
+### What an AVI is, and what's read of it
+
+Chunks inside lists: four letters, a length, that many bytes. The head list says what
+streams there are, each with a Windows header for its pictures or its sound. The chunks of
+pictures and sound lie in `movi` lists, named by their stream's number. Where each chunk is
+has three ways of being told, and files in the wild use all three: OpenDML's index (a list
+of lists, in files over two thousand million bytes and from newer programs), the old `idx1`
+(which counts places either from the file's start or from the `movi` list's, and doesn't
+say which: the first line gives it away), and no index at all, where the chunks are walked.
+From that the program makes, for each stream, a row of three numbers a chunk (where, how
+many bytes and whether a picture can be made from it alone, when it's shown), and the rest
+is looking things up in the rows: the next packet, the key picture at a time or before.
+
+A film's pictures by their Windows header (which four letters mean which packing: 62 names)
+moved too, into `film.bravo`, since an MKV made from an AVI carries the same header: that
+was the one thing MKV still asked Rust (`told.rs` knew a packing "100", meaning "ask the
+AVI reader"). It's gone.
+
+### Held to the Rust
+
+`bravotest media` reads every file both ways and writes down everything each says of it:
+what the pictures and sound are, every packet's time and bytes, going to fifty times and
+what follows, and every read of the file, in order. The two texts have to be the same.
+
+FFmpeg makes 36 AVIs here every way it packs one (`makeavis.sh`). But FFmpeg leaves
+OpenDML's index out of small files, and never writes a file with no index or a header cut
+short, so `craftavis.py` writes 451 more, chunk by chunk: OpenDML's index written from
+idx1 (one list, two, nine; its kinds, lengths and counts wrong), idx1 counted either way,
+with no key pictures, with a ragged end, no index at all with empty chunks and lists inside
+the chunks, a second RIFF after the first, every one of the 62 names and five that aren't
+letters, the pictures' header cut at every length, twenty kinds of sound header, stream
+heads with rates and scales of nought and of four thousand million, sizes that lie, files
+cut at forty places, and ninety with bytes of the head or the index changed at random.
+
+The first 466 came out the same on the first run, read for read. With the 21 written after
+the planted mistakes (below): 487 files, 88,639 packets, every one's time and bytes, the
+same; and each damaged once more by chance, the same again.
+
+**Where the Rust stopped**, on 9 of them, and the Bravo reads the film. A pictures' header
+of 20 to 39 bytes (6 files) made it ask for a number between 40 and something smaller,
+which Rust refuses: such a header is taken to have no settings after it now. And three
+where a sum went past what 64 bits hold (a time's scale of four thousand million; an
+index whose places start at the largest number there is), which Theos's Rust checks for
+and stops at: the Bravo's sums go round there (`mul64`, `add64`), and the film is read
+with times or places that mean nothing, which is no worse than not at all.
+
+**One thing matched step for step.** Rust's lists find "how many chunks are at or before
+this time" by halving, which gives an answer even where the times aren't in order. The
+Bravo halves the same way, so that a file with its times out of order is gone about the
+same, to the packet.
+
+**Mistakes planted**: a hundred in `avi.bravo`, of the kinds the films' script plants (a
+number one more, plus for minus, `<` for `<=`, a `not` left out...), at places picked by
+chance. The check caught 91. Five of the nine it missed showed what the files hadn't
+tried, and 21 files were written for them (times that go round, a stream's list ending in
+a chunk that's only a head, a stream head of exactly 48 bytes, an index that says it has
+fewer lines than it has, a second RIFF that ends in a scrap of an idx1); four of those five
+are caught now, and the fifth is in sums the Rust stops at, so there's nothing to hold it
+to. The other four can't matter (a limit of 99,999 chunks for 100,000; "none" written as
+-2 for -1; what the sound is called when there isn't any; an index of no lines).
+
+**In Theos**: three AVIs in the test machine's Videos (an Xvid film with MP3 sound as FFmpeg
+packs it, one found by OpenDML's index, a Motion JPEG one with PCM sound and no index at
+all) get their pictures on the first page and open, on the ARM kernel; the films' program is
+426 KB of machine code there with AVI in it.
+
+### What's left of the films' files in Rust
+
+The sound files (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464 lines) and the MPEG
+streams (772); then the decoders, which are another matter.
 
 # Games and 3D
 
