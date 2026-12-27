@@ -168,12 +168,13 @@ Newest first; each has its account, with figures, in
   kitchen phrases in a computer's voice 27, 16, 10. On a Pi 4 a second of speech takes the
   first network 0.06 s, tiny 0.20 s, base 0.41 s. Where Theos has both sizes it tries the
   computer once (three tenths of a second's sums on the Pi) and listens with the bigger
-  where that's quick enough and there's the memory. Given a knock or a tune this kind of network
-  writes words all the same ("You", "Thank you for watching."), so the first network is
-  kept and asked first whether anything was said: nothing typed for nine made-up sounds,
-  no sentence dropped of 540. What's typed is what it wrote; a mark said by name still
-  works. New Rust: the maths core's sums (`nn.rs`, 419 lines more) and the kernel's side
-  (`listen.rs`, 174 more: several files, the trial).
+  where that's quick enough and there's the memory; the images carry both sizes since that
+  evening. Given a knock or a tune this kind of network writes words all the same ("You",
+  "Thank you for watching."), so the first network is kept and asked first whether anything
+  was said: nothing typed for nine made-up sounds, no sentence dropped of 540. What's typed
+  is what it wrote; a mark said by name still works. New Rust: the maths core's sums
+  (`nn.rs`, 419 lines more) and the kernel's side (`listen.rs`, 174 more: several files, the
+  trial).
 
 - **AVI films read in Bravo** (27 December, last; played in the test machine only): the
   third kind of film file in the films' program (`avi.bravo`, with what `film.bravo` gained
@@ -991,6 +992,16 @@ Newest first; each has its account, with figures, in
   day, after the question whether machine code could make Theos more efficient or fast: it's
   the work after the pieces in hand (the second listening network, the Type 1 fonts). The
   order, with what was measured, is "What I'd do next", 2.
+- **The images carry the bigger network that writes dictation, too** (27 December 2026,
+  evening): 123 MB more on a stick (112 MB more in a download), and Theos chooses on each
+  computer by trying it. Asked whether published images should; the answer was taken as
+  yes, and is to be confirmed before the next release (`THEOS_LISTEN=tiny` makes an image
+  without it).
+- **Letters with accents in a PDF's fonts are put right when the fonts' code moves to
+  Bravo**, with a check that holds it, and not before (27 December 2026).
+- **Of old images, three of a kind are kept** on the computer Theos is written on (27
+  December 2026): the current one, the one before it, and the last one checked that's kept
+  long. Copies a test wrote into go when the work's done.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
