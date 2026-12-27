@@ -187,6 +187,10 @@ pub mod programs {
     /// person's own, "<the app's name> as it was.txt", which is all of Theos's it reaches.)
     pub static CALCULATOR: Program = doc("Calculator", &["Calculator as it was.txt"], rgb(246, 247, 250));
 
+    /// Pinch ("A pinch of me"), written in Bravo (`apps/bravo/pinch.bravo`): each person's own
+    /// cook book. It reads the person's files where they're asked for: a recipe's photos, and
+    /// the PDF of a web page a recipe is taken from.
+    pub static PINCH: Program = doc("Pinch", &["Pinch.txt", "Pinch draft.txt", "Pinch as it was.txt"], rgb(252, 249, 244));
     /// The Game Studio: written in Bravo too (`apps/bravo/studio.bravo`).
     pub static GAME_STUDIO: Program = doc("Game Studio", &[], rgb(232, 238, 246));
 

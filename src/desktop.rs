@@ -53,7 +53,7 @@ fn printer_number(id: print::PrinterId) -> (u8, u32) {
 
 fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
     use crate::user::{programs as p, Hosted};
-    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Clock, Hosted::new("Clock", &p::CLOCK, 12)), (App::Notes, Hosted::new("Notes", &p::NOTES, 13)), (App::Contacts, Hosted::new("Contacts", &p::CONTACTS, 14)), (App::Calendar, Hosted::new("Calendar", &p::CALENDAR, 15)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
+    let mut v = alloc::vec![(App::Calculator, Hosted::new("Calculator", &p::CALCULATOR, 10)), (App::GameStudio, Hosted::new("Game Studio", &p::GAME_STUDIO, 11)), (App::Clock, Hosted::new("Clock", &p::CLOCK, 12)), (App::Notes, Hosted::new("Notes", &p::NOTES, 13)), (App::Contacts, Hosted::new("Contacts", &p::CONTACTS, 14)), (App::Calendar, Hosted::new("Calendar", &p::CALENDAR, 15)), (App::Pinch, Hosted::new("Pinch", &p::PINCH, 16)), (App::Studio, Hosted::new("Recording Studio", &p::STUDIO, 0))];
     for g in GAMES {
         v.push((g, Hosted::new(g.name(), &p::GAMES, g.game().unwrap() as u64)));
     }
@@ -160,11 +160,12 @@ impl Saved {
 // slideshow, the camera and bringing photos in; Videos making a film and recording the
 // screen; Music recording and the Sound Editor; Files the drives); the games and the rest in
 // two folders. Typing in the menu still finds any app by what it does.
-const APPS: [MenuEntry; 15] = [
+const APPS: [MenuEntry; 16] = [
     MenuEntry::App(App::Photos),
     MenuEntry::App(App::Videos),
     MenuEntry::App(App::Music),
     MenuEntry::App(App::Books),
+    MenuEntry::App(App::Pinch),
     MenuEntry::App(App::Mail),
     MenuEntry::App(App::Calendar),
     MenuEntry::App(App::Files),
@@ -5878,7 +5879,8 @@ impl Desktop {
     }
 
     /// Columns in the Applications menu: 5, or 6 where 5 would make it too tall for the
-    /// screen (800 x 600), or 4 where 5 is too wide.
+    /// screen (800 x 600), or 4 where 5 is too wide, or where 5 would leave one tile by
+    /// itself on the last row and 4 fill every row (sixteen tiles).
     fn menu_cols(&self) -> usize {
         let m = self.dock_screen();
         let (dock, _) = self.dock_layout();
@@ -5890,6 +5892,8 @@ impl Desktop {
             4
         } else if tall(5) > room && fits(6) {
             6
+        } else if n % 5 == 1 && n % 4 == 0 && tall(4) <= room {
+            4
         } else {
             5
         }
@@ -6728,7 +6732,7 @@ impl Desktop {
             }
             let body = win.body();
             let kind = match win.app {
-                App::Settings | App::Files | App::Import | App::Music | App::Videos | App::Books | App::Mail | App::Discover | App::Guide | App::Contacts | App::Disks | App::Printers | App::Backup | App::Pdf => Kind::Scroll,
+                App::Settings | App::Files | App::Import | App::Music | App::Videos | App::Books | App::Mail | App::Discover | App::Guide | App::Contacts | App::Disks | App::Printers | App::Backup | App::Pdf | App::Pinch => Kind::Scroll,
                 _ => Kind::Drag,
             };
             a.push((body.x, body.y, body.w, body.h, kind));

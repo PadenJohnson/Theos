@@ -59,10 +59,13 @@ pub enum App {
     /// The Game Studio: a game's level laid out by hand, and played. Written in Bravo
     /// (`apps/bravo/studio.bravo`).
     GameStudio,
+    /// Pinch ("A pinch of me"): a cook book of one's own recipes. Written in Bravo
+    /// (`apps/bravo/pinch.bravo`).
+    Pinch,
 }
 
 /// Every app, in the list's order (an app's place here is `app as u16`).
-pub const ALL: [App; 47] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Discover, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program, App::Program2, App::Program3, App::Program4, App::Program5, App::Program6, App::GameStudio];
+pub const ALL: [App; 48] = [App::Photos, App::PhotoFrame, App::Videos, App::Music, App::SoundEditor, App::Movie, App::Documents, App::Printers, App::Backup, App::Import, App::Files, App::Disks, App::Settings, App::Mines, App::Solitaire, App::FreeCell, App::Sudoku, App::Pinball, App::Shooter, App::Writer, App::Pdf, App::TextEdit, App::Calculator, App::Calendar, App::Paint, App::Books, App::Discover, App::Guide, App::Clock, App::Notes, App::Contacts, App::Mail, App::Recorder, App::Camera, App::Studio, App::Viewer3d, App::Editor3d, App::Lab, App::Bravo, App::Terminal, App::Program, App::Program2, App::Program3, App::Program4, App::Program5, App::Program6, App::GameStudio, App::Pinch];
 
 impl App {
     /// The app at this place in `ALL`.
@@ -122,6 +125,7 @@ impl App {
             App::Terminal => "Terminal",
             App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => "Program",
             App::GameStudio => "Game Studio",
+            App::Pinch => "Pinch",
         }
     }
 
@@ -177,6 +181,7 @@ impl App {
             App::Terminal => ("Type commands: look through folders, move files, run programs", "command line prompt console shell dos cmd bash commands folders cd dir ls"),
             App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => ("A program of your own, written in Bravo, in its own window", ""),
             App::GameStudio => ("Make a level for a game: put things in it, move them about, and play it", "game studio level maker make games design blocks balls physics scene play build"),
+            App::Pinch => ("A pinch of me: a cook book of your own recipes, with their photos", "recipe recipes cook book cookbook cooking food kitchen ingredients meal dinner baking pinch of me"),
         }
     }
 
@@ -220,6 +225,7 @@ impl App {
             App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => (260, 150),
             App::Terminal => (560, 360),
             App::GameStudio => (900, 620),
+            App::Pinch => (960, 660),
             App::Movie => (960, 600),
             App::SoundEditor => (920, 560),
             App::Photos | App::Paint => (760, 500),

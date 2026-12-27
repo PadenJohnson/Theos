@@ -51,6 +51,7 @@ pub fn tile_colors(app: App) -> (u32, u32) {
         App::Bravo => (rgb(74, 150, 236), rgb(28, 88, 180)),
         App::Terminal => (rgb(58, 62, 74), rgb(18, 20, 26)),
         App::GameStudio => (rgb(132, 104, 226), rgb(72, 50, 160)),
+        App::Pinch => (rgb(236, 128, 84), rgb(194, 70, 42)),
         App::Program | App::Program2 | App::Program3 | App::Program4 | App::Program5 | App::Program6 => PROGRAM_TILES[2],
     }
 }
@@ -352,6 +353,24 @@ fn paint(c: &mut Canvas, app: App, x: i32, y: i32) {
             c.round_rect(x + 10, y + 13, 44, 9, 5, rgb(214, 236, 222));
             c.fill_rect(x + 10, y + 18, 44, 4, rgb(214, 236, 222));
             c.triangle([(x + 26, y + 27), (x + 26, y + 45), (x + 41, y + 36)], bg);
+        }
+        App::Pinch => {
+            // A mixing bowl with a whisk standing in it and a cup pouring in.
+            let (cream, poured) = (rgb(255, 236, 200), rgb(255, 212, 118));
+            // The whisk: its handle, and its wires going down into the bowl.
+            c.line_thick(x + 15, y + 9, x + 23, y + 22, 4, WHITE);
+            c.ring(x + 26, y + 28, 7, 2, WHITE, 255);
+            c.line_thick(x + 23, y + 21, x + 28, y + 35, 2, WHITE);
+            // The cup, tipped, and what runs out of it.
+            c.triangle([(x + 39, y + 9), (x + 54, y + 14), (x + 50, y + 27)], cream);
+            c.triangle([(x + 39, y + 9), (x + 50, y + 27), (x + 36, y + 21)], cream);
+            c.line_thick(x + 38, y + 20, x + 36, y + 27, 4, poured);
+            c.line_thick(x + 36, y + 27, x + 36, y + 35, 4, poured);
+            // The bowl, over the ends of both.
+            c.round_rect(x + 8, y + 32, 48, 5, 2, WHITE);
+            c.triangle([(x + 11, y + 36), (x + 53, y + 36), (x + 45, y + 54)], WHITE);
+            c.triangle([(x + 11, y + 36), (x + 45, y + 54), (x + 19, y + 54)], WHITE);
+            c.round_rect(x + 18, y + 51, 28, 4, 2, WHITE);
         }
         App::GameStudio => {
             // A level: a floor, a crate on it, a ball in the air, and a "play" triangle.

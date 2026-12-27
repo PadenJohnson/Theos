@@ -146,6 +146,11 @@ pub const GRAPHICS: Kit = Kit {
         f("pointer_x", &[], Number),
         f("pointer_y", &[], Number),
         f("pointer_down", &[], Truth),
+        // (A picture from a file made to fill a box, its middle kept and what sticks out of
+        // the box left off: a photo in a list or along the top of a page, whatever shape it
+        // is. Whether there was such a picture. It's kept small, so a program may show as
+        // many as it likes.)
+        f("picture_filling", &[("file", Text), ("x", Number), ("y", Number), ("wide", Number), ("tall", Number)], Truth),
     ],
     values: &[
         ("black", 0x000000),
@@ -200,6 +205,12 @@ pub const STORE: Kit = Kit {
         f("write_file", &[("name", Text), ("words", Text)], Nothing),
         f("read_file", &[("name", Text)], MaybeText),
         f("file_names", &[], Texts),
+        // (Beyond the program's own folder: the names of the files of a kind anywhere in
+        // Theos storage, the newest first; a file opened in the app that opens such files;
+        // and the words on a PDF's pages, line by line.)
+        f("files_of", &[("kind", Text)], Texts),
+        f("open_file", &[("name", Text)], Truth),
+        f("pdf_words", &[("file", Text)], MaybeText),
     ],
     values: &[],
 };

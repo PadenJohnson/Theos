@@ -1,0 +1,1067 @@
+-- The words on a PDF's pages, in the order they're shown, a line for each line of words: for
+-- finding what a page says (Pinch reads a recipe out of a web page kept as a PDF). ISO 32000,
+-- 9.3 and 9.4 (where words are put and shown), 9.6 to 9.10 (fonts, and which letters a font's
+-- codes are). A file of functions for `pdf.bravo`.
+--
+-- What a page draws is followed as far as words go: the fonts, where words are put and how
+-- big, and the drawings kept apart and shown by name (forms), which may show words too. Each
+-- run of words comes with where it starts and ends across the page; runs side by side are
+-- joined into a line, with a space where there's a gap one would fit in. A font says which
+-- letters its codes are in a table of its own (ToUnicode: nearly every font a web browser
+-- puts in a PDF has one), or by a set of letters with changes to it by name; a font that says
+-- neither has a one-byte code taken as the letter it most often is, and a two-byte code left
+-- out.
+--
+-- What comes back is lines of words with tabs between: "title", the file's title (if it has
+-- one); "page", a page's number, before its lines; an empty line where there's a gap down the
+-- page or a start somewhere else on it; and for each line of words the size of its letters,
+-- where it starts and where it ends across the page (all three in tenths of a dot, a
+-- seventy-second of an inch), and the words.
+
+use machine
+use "things"
+use "unpack"
+use "document"
+
+-- What's needed of a font to read what's shown in it: whether a code is two bytes, each
+-- code's letters, and how wide each is in thousandths of the letters' size (`usual` for a
+-- code that isn't said).
+record Lettering
+    two: truth
+    says: table of whole to text
+    wide: table of whole to number
+    usual: number
+end
+
+-- Words shown at once: where they start (across, and up from the page's bottom) and end, how
+-- big their letters are, and the words.
+record Run
+    x: number
+    y: number
+    ends: number
+    size: number
+    words: text
+end
+
+-- How things stand while a page's drawing is followed: the drawing's own measure (six
+-- numbers, as PDF has them), the font by its name and its size, the words' measure and their
+-- line's, the room added after each letter and each space, how much wider than usual letters
+-- are, and how far a new line goes down.
+record Showing
+    ctm: list of number
+    font: text
+    size: number
+    tm: list of number
+    tlm: list of number
+    spacing: number
+    word_spacing: number
+    scale: number
+    leading: number
+end
+
+-- What a file's pages say, or why they can't be read.
+record Read
+    lines: text
+    problem: text
+end
+
+-- The most pages read, runs of words on them, and forms inside forms.
+let pages_most = 80
+let runs_most = 120000
+let forms_deep = 6
+
+function no_lettering() returns Lettering
+    return Lettering(two: false, says: [:], wide: [:], usual: 500.0)
+end
+
+-- Two measures, one after the other (the first, then the second).
+function times(m: list of number, n: list of number) returns list of number
+    return [
+        m[1] * n[1] + m[2] * n[3],
+        m[1] * n[2] + m[2] * n[4],
+        m[3] * n[1] + m[4] * n[3],
+        m[3] * n[2] + m[4] * n[4],
+        m[5] * n[1] + m[6] * n[3] + n[5],
+        m[5] * n[2] + m[6] * n[4] + n[6],
+    ]
+end
+
+-- A thing as a number (anything else: nought), through a reference too.
+function amount_at(change f: File, t: Thing) returns number
+    return amount_of(followed(change f, t))
+end
+
+-- The last `many` of the things given as numbers (noughts for those that aren't there).
+function last_numbers(args: list of Thing, many: whole) returns list of number
+    var out: list of number = []
+    for k from count(args) - many + 1 to count(args)
+        if k >= 1 then
+            add(change out, amount_of(args[k]))
+        else
+            add(change out, 0.0)
+        end
+    end
+    return out
+end
+
+-- ---- which letters a font's codes are --------------------------------------------------------------
+
+-- Bytes that are a number, highest first (a code in a font's table of letters).
+function code_of(t: Thing) returns whole
+    let b = words_of(t)
+    var n = 0
+    for k from 1 to min(count(b), 4)
+        n = n * 256 + b[k]
+    end
+    return n
+end
+
+-- Letters written two bytes each, highest first (UTF-16), as a text; `more` is added to the
+-- last one (the next codes of a stretch have the next letters).
+function letters_from(b: list of byte, more: whole) returns text
+    var out: list of byte = []
+    var k = 1
+    while k + 1 <= count(b)
+        var c = b[k] * 256 + b[k + 1]
+        k = k + 2
+        if k > count(b) then
+            c = c + more
+        end
+        if c >= 55296 and c < 57344 then
+            var low = 0
+            if c < 56320 and k + 1 <= count(b) then
+                low = b[k] * 256 + b[k + 1]
+                if k + 2 > count(b) then
+                    low = low + more
+                end
+            end
+            if low >= 56320 and low < 57344 then
+                c = 65536 + (c - 55296) * 1024 + low - 56320
+                k = k + 2
+            else
+                c = 63
+            end
+        end
+        -- (Nothing that isn't a letter: a nought, or past the last there is.)
+        if c > 0 and c < 1114112 then
+            put_letter(change out, c)
+        end
+    end
+    if count(out) is 0 then
+        return ""
+    end
+    return text_at(out, 1, count(out))
+end
+
+-- A font's own table of which letters its codes are (a ToUnicode CMap): codes one by one
+-- between "beginbfchar" and "endbfchar", and stretches of them between "beginbfrange" and
+-- "endbfrange", each with the letters of its first code or with a row of them.
+function read_letters(d: list of byte, change l: Lettering)
+    var r = reading(0)
+    var mode = 0
+    var had: list of Thing = []
+    var many = 0
+    while many < 70000
+        if have t = thing(d, change r, 0) then
+            add(change had, t)
+            if mode is 1 and count(had) is 2 then
+                l.says[code_of(had[1])] = letters_from(words_of(had[2]), 0)
+                many = many + 1
+                clear(change had)
+            else if mode is 2 and count(had) is 3 then
+                let low = code_of(had[1])
+                let high = min(code_of(had[2]), low + 65535)
+                when had[3]
+                    is row(items)
+                        for k from 1 to min(count(items), high - low + 1)
+                            l.says[low + k - 1] = letters_from(words_of(items[k]), 0)
+                        end
+                    is words(b)
+                        for code from low to high
+                            l.says[code] = letters_from(b, code - low)
+                        end
+                    else
+                        skip_it()
+                end
+                many = many + max(high - low, 0) + 1
+                clear(change had)
+            else if count(had) > 8 then
+                clear(change had)
+            end
+            skip
+        end
+        if r.came is 0 then
+            leave
+        end
+        if r.came is 2 then
+            if r.word is "beginbfchar" then
+                mode = 1
+            else if r.word is "beginbfrange" then
+                mode = 2
+            else if r.word is "endbfchar" or r.word is "endbfrange" then
+                mode = 0
+            end
+        end
+        clear(change had)
+    end
+end
+
+-- The names letters go by in fonts, where a name isn't the letter itself ("A") or its number
+-- ("uni00E9"): a name, a space, the letter.
+let names_of_letters = split(
+    "space  |exclam !|quotedbl \"|numbersign #|dollar $|percent %|ampersand &|quotesingle '|parenleft (|parenright )|asterisk *|plus +|comma ,|hyphen -|minus -|period .|slash /|zero 0|one 1|two 2|three 3|four 4|five 5|six 6|seven 7|eight 8|nine 9|colon :|semicolon ;|less <|equal =|greater >|question ?|at @|bracketleft [|backslash \\|bracketright ]|asciicircum ^|underscore _|grave `|braceleft \{|braceright }|asciitilde ~|quoteleft ‘|quoteright ’|quotedblleft “|quotedblright ”|quotesinglbase ‚|quotedblbase „|endash –|emdash —|bullet •|periodcentered ·|ellipsis …|dagger †|daggerdbl ‡|fraction ⁄|onehalf ½|onequarter ¼|threequarters ¾|onethird ⅓|twothirds ⅔|oneeighth ⅛|degree °|multiply ×|divide ÷|plusminus ±|trademark ™|registered ®|copyright ©|section §|paragraph ¶|cent ¢|sterling £|yen ¥|Euro €|currency ¤|exclamdown ¡|questiondown ¿|guillemotleft «|guillemotright »|guilsinglleft ‹|guilsinglright ›|fi fi|fl fl|ff ff|ffi ffi|ffl ffl|germandbls ß|ae æ|AE Æ|oe œ|OE Œ|oslash ø|Oslash Ø|aring å|Aring Å|ccedilla ç|Ccedilla Ç|ntilde ñ|Ntilde Ñ|eth ð|Eth Ð|thorn þ|Thorn Þ|dotlessi ı|lslash ł|Lslash Ł|scaron š|Scaron Š|zcaron ž|Zcaron Ž|ydieresis ÿ|Ydieresis Ÿ|yacute ý|Yacute Ý|agrave à|aacute á|acircumflex â|atilde ã|adieresis ä|Agrave À|Aacute Á|Acircumflex Â|Atilde Ã|Adieresis Ä|egrave è|eacute é|ecircumflex ê|edieresis ë|Egrave È|Eacute É|Ecircumflex Ê|Edieresis Ë|igrave ì|iacute í|icircumflex î|idieresis ï|Igrave Ì|Iacute Í|Icircumflex Î|Idieresis Ï|ograve ò|oacute ó|ocircumflex ô|otilde õ|odieresis ö|Ograve Ò|Oacute Ó|Ocircumflex Ô|Otilde Õ|Odieresis Ö|ugrave ù|uacute ú|ucircumflex û|udieresis ü|Ugrave Ù|Uacute Ú|Ucircumflex Û|Udieresis Ü|mu µ|ordfeminine ª|ordmasculine º|onesuperior ¹|twosuperior ²|threesuperior ³|nbspace  |nonbreakingspace  |sfthyphen -|softhyphen -",
+    "|",
+)
+
+-- A hex digit's worth, or -1.
+function hex_worth(c: text) returns whole
+    return (find("0123456789abcdef", lower(c)) or else 0) - 1
+end
+
+-- The letter a font means by a name ("": none known).
+function letter_named(name: text) returns text
+    if count(name) is 1 then
+        return name
+    end
+    if name is "bar" then
+        return "|"
+    end
+    -- ("uni00E9", "u00E9", "u1F600": the letter's number in hex.)
+    var digits = ""
+    if starts_with(name, "uni") and count(name) is 7 then
+        digits = part(name, 4, 7)
+    else if starts_with(name, "u") and count(name) >= 5 and count(name) <= 7 then
+        digits = part(name, 2, count(name))
+    end
+    if digits is not "" then
+        var n = 0
+        var right = true
+        for each c in split(digits, "")
+            let worth = hex_worth(c)
+            if worth < 0 then
+                right = false
+            end
+            n = n * 16 + max(worth, 0)
+        end
+        if right and n > 0 and n < 1114112 and (n < 55296 or n >= 57344) then
+            return letter_of(n)
+        end
+    end
+    let wanted = name & " "
+    for each known in names_of_letters
+        if starts_with(known, wanted) then
+            return part(known, count(wanted) + 1, count(known))
+        end
+    end
+    -- ("a.sc", "one.oldstyle": the letter before the full stop.)
+    if have at = find(name, ".") then
+        if at > 1 then
+            return letter_named(part(name, 1, at - 1))
+        end
+    end
+    return ""
+end
+
+-- The letters codes 128 to 159 most often are (Windows' set, which PDF calls WinAnsi), where
+-- they aren't the code's own.
+let high_letters = [
+    "€",
+    "",
+    "‚",
+    "ƒ",
+    "„",
+    "…",
+    "†",
+    "‡",
+    "ˆ",
+    "‰",
+    "Š",
+    "‹",
+    "Œ",
+    "",
+    "Ž",
+    "",
+    "",
+    "‘",
+    "’",
+    "“",
+    "”",
+    "•",
+    "–",
+    "—",
+    "˜",
+    "™",
+    "š",
+    "›",
+    "œ",
+    "",
+    "ž",
+    "Ÿ",
+]
+
+-- The letter a one-byte code most often is.
+function plain_letter(code: whole) returns text
+    if code < 32 or code is 127 then
+        return ""
+    end
+    if code >= 128 and code < 160 then
+        return high_letters[code - 127]
+    end
+    if code is 160 then
+        return " "
+    end
+    if code is 173 then
+        return "-"
+    end
+    return letter_of(code)
+end
+
+-- What's needed of a font to read words shown in it.
+function lettering_of(change f: File, font: list of Pair) returns Lettering
+    var l = no_lettering()
+    if says(font, "Subtype", "Type0") then
+        l.two = true
+        l.usual = 1000.0
+        when under(change f, font, "DescendantFonts")
+            is row(items)
+                if count(items) > 0 then
+                    let inner = pairs_of(followed(change f, items[1])) or else []
+                    if have usual = entry(inner, "DW") then
+                        l.usual = amount_at(change f, usual)
+                    end
+                    -- (Widths: a code and a row of widths from it on, or two codes and the
+                    -- width of all from one to the other.)
+                    when under(change f, inner, "W")
+                        is row(w)
+                            var k = 1
+                            while k + 1 <= count(w)
+                                let low = whole_of(followed(change f, w[k])) or else 0
+                                when followed(change f, w[k + 1])
+                                    is row(each_wide)
+                                        for i from 1 to min(count(each_wide), 65536)
+                                            l.wide[low + i - 1] = amount_at(change f, each_wide[i])
+                                        end
+                                        k = k + 2
+                                    else
+                                        if k + 2 <= count(w) then
+                                            let high = min(
+                                                whole_of(followed(change f, w[k + 1])) or else low,
+                                                low + 65535,
+                                            )
+                                            let wide = amount_at(change f, w[k + 2])
+                                            for code from low to high
+                                                l.wide[code] = wide
+                                            end
+                                        end
+                                        k = k + 3
+                                end
+                            end
+                        else
+                            skip_it()
+                    end
+                end
+            else
+                skip_it()
+        end
+    else
+        -- (A Type 3 font measures its letters in a measure of its own.)
+        var by = 1.0
+        if says(font, "Subtype", "Type3") then
+            when under(change f, font, "FontMatrix")
+                is row(m)
+                    if count(m) > 0 then
+                        by = abs(amount_at(change f, m[1])) * 1000.0
+                    end
+                else
+                    skip_it()
+            end
+        end
+        let begins = whole_of(under(change f, font, "FirstChar")) or else 0
+        when under(change f, font, "Widths")
+            is row(w)
+                for k from 1 to min(count(w), 256)
+                    l.wide[begins + k - 1] = amount_at(change f, w[k]) * by
+                end
+            else
+                skip_it()
+        end
+        -- (The changes to its set of letters, by name: a code, then the names of the letters
+        -- from it on.)
+        when under(change f, font, "Encoding")
+            is lookup(about)
+                when under(change f, about, "Differences")
+                    is row(d)
+                        var code = 0
+                        for each t in d
+                            when t
+                                is whole_one(n)
+                                    code = n
+                                is named(name)
+                                    let letter = letter_named(name)
+                                    if letter is not "" and code >= 0 and code < 256 then
+                                        l.says[code] = letter
+                                    end
+                                    code = code + 1
+                                else
+                                    skip_it()
+                            end
+                        end
+                    else
+                        skip_it()
+                end
+            else
+                skip_it()
+        end
+    end
+    let map = under(change f, font, "ToUnicode")
+    if is_stream(map) then
+        read_letters(unpacked_by(pairs_of(map) or else [], stream_bytes(f, map)).bytes, change l)
+    end
+    return l
+end
+
+-- The font a page's drawing calls by a name: read the first time, and kept by its number in
+-- the file (one that has no number is read each time).
+function lettering_for(change f: File, fonts_named: list of Pair, name: text, change fonts: table of whole to Lettering) returns Lettering
+    if have t = entry(fonts_named, name) then
+        var its = 0
+        when t
+            is other(n, generation)
+                its = n
+            else
+                its = 0
+        end
+        if its > 0 then
+            if have known = fonts[its] then
+                return known
+            end
+        end
+        let l = lettering_of(change f, pairs_of(followed(change f, t)) or else [])
+        if its > 0 and count(fonts) < 4000 then
+            fonts[its] = l
+        end
+        return l
+    end
+    return no_lettering()
+end
+
+-- ---- what a page shows -----------------------------------------------------------------------------
+
+function showing() returns Showing
+    return Showing(
+        ctm: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        font: "",
+        size: 0.0,
+        tm: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        tlm: [1.0, 0.0, 0.0, 1.0, 0.0, 0.0],
+        spacing: 0.0,
+        word_spacing: 0.0,
+        scale: 1.0,
+        leading: 0.0,
+    )
+end
+
+-- Words shown (and, between them, numbers that move the next ones along): the run they make
+-- added, if it lies along the page, and the place moved on past them. `how`: 0 the words are
+-- what the font says its codes are; 1 they're `instead`, which the drawing itself said these
+-- letters are to be read as (a "fi" drawn as one shape); 2 they've been said already.
+function show_words(change s: Showing, l: Lettering, items: list of Thing, change out: list of Run, how: whole, instead: text)
+    let m = times(s.tm, s.ctm)
+    var along = 0.0
+    var began = false
+    var begins = 0.0
+    var gap = false
+    var letters: list of byte = []
+    for each item in items
+        when item
+            is words(b)
+                var k = 1
+                while k <= count(b)
+                    var code = b[k]
+                    k = k + 1
+                    if l.two then
+                        if k > count(b) then
+                            leave
+                        end
+                        code = code * 256 + b[k]
+                        k = k + 1
+                    end
+                    var told = ""
+                    if have known = l.says[code] then
+                        told = known
+                    else if not l.two then
+                        told = plain_letter(code)
+                    end
+                    if how is not 0 then
+                        told = ""
+                        if not began then
+                            began = how is 1
+                            begins = along
+                        end
+                    end
+                    if told is not "" then
+                        if not began then
+                            began = true
+                            begins = along
+                        end
+                        if gap and count(letters) > 0 and letters[count(letters)] is not 32 and not starts_with(told, " ") then
+                            add(change letters, 32)
+                        end
+                        gap = false
+                        for each c in bytes_of_text(told)
+                            add(change letters, c)
+                        end
+                    end
+                    var wide = l.wide[code] or else l.usual
+                    wide = wide / 1000.0 * s.size + s.spacing
+                    if code is 32 and not l.two then
+                        wide = wide + s.word_spacing
+                    end
+                    along = along + wide * s.scale
+                end
+            is whole_one(n)
+                along = along - number(n) / 1000.0 * s.size * s.scale
+                gap = gap or n < -180
+            is number_one(x)
+                along = along - x / 1000.0 * s.size * s.scale
+                gap = gap or x < -180.0
+            else
+                skip_it()
+        end
+    end
+    if how is 1 and began then
+        letters = bytes_of_text(instead)
+    end
+    -- (Along the page, left to right; words up the side of a page or upside down are left.)
+    if began and count(letters) > 0 and count(out) < runs_most and m[1] > 0.0 and abs(m[2]) <= 0.3 * m[1] then
+        let tall = sqrt(m[3] * m[3] + m[4] * m[4]) * s.size
+        add(
+            change out,
+            Run(
+                x: m[5] + begins * m[1],
+                y: m[6] + begins * m[2],
+                ends: m[5] + along * m[1],
+                size: tall,
+                words: text_at(letters, 1, count(letters)),
+            ),
+        )
+    end
+    s.tm[5] = s.tm[5] + along * s.tm[1]
+    s.tm[6] = s.tm[6] + along * s.tm[2]
+end
+
+-- The words' place moved to the start of a line that many across and up from the last.
+function next_line(change s: Showing, across: number, up: number)
+    s.tlm = times([1.0, 0.0, 0.0, 1.0, across, up], s.tlm)
+    s.tm = s.tlm
+end
+
+-- Past a picture written into the drawing itself: after "ID" its bytes, which may be
+-- anything, up to an "EI" with white space before it and after.
+function past_picture(d: list of byte, from: whole) returns whole
+    let n = count(d)
+    var p = from
+    while p + 2 < n
+        if d[p + 2] is 69 and d[p + 3] is 73 and (d[p + 1] is 32 or d[p + 1] is 10 or d[p + 1] is 13 or d[p + 1] is 9) then
+            if p + 3 >= n or d[p + 4] is 32 or d[p + 4] is 10 or d[p + 4] is 13 or d[p + 4] is 9 then
+                return p + 3
+            end
+        end
+        p = p + 1
+    end
+    return n
+end
+
+-- A drawing's bytes followed (a page's, or a form's), with the things it calls by name.
+function follow(change f: File, d: list of byte, resources: list of Pair, begun: Showing, change fonts: table of whole to Lettering, change out: list of Run, deep: whole)
+    var s = begun
+    var kept_back: list of Showing = []
+    var args: list of Thing = []
+    var r = reading(0)
+    let fonts_named = pairs_of(under(change f, resources, "Font")) or else []
+    let forms_named = pairs_of(under(change f, resources, "XObject")) or else []
+    var l = lettering_for(change f, fonts_named, s.font, change fonts)
+    -- (Marked stretches of the drawing, one inside another: how deep; and the one that says
+    -- what its letters are to be read as, the words, and whether they've been given.)
+    var marked = 0
+    var actual_at = 0
+    var actual = ""
+    var how = 0
+    while count(out) < runs_most
+        if have t = thing(d, change r, 0) then
+            if count(args) >= 64 then
+                clear(change args)
+            end
+            add(change args, t)
+            skip
+        end
+        if r.came is 0 then
+            leave
+        end
+        if r.came is not 2 then
+            clear(change args)
+            skip
+        end
+        let word = r.word
+        if word is "Tj" or word is "'" or word is "\"" then
+            if word is "\"" and count(args) >= 3 then
+                let two = last_numbers(args, 3)
+                s.word_spacing = two[1]
+                s.spacing = two[2]
+            end
+            if word is not "Tj" then
+                next_line(change s, 0.0, 0.0 - s.leading)
+            end
+            if count(args) > 0 then
+                show_words(change s, l, [args[count(args)]], change out, how, actual)
+                if how is 1 then
+                    how = 2
+                end
+            end
+        else if word is "TJ" then
+            if count(args) > 0 then
+                when args[count(args)]
+                    is row(items)
+                        show_words(change s, l, items, change out, how, actual)
+                        if how is 1 then
+                            how = 2
+                        end
+                    else
+                        skip_it()
+                end
+            end
+        else if word is "Tf" then
+            if count(args) >= 2 then
+                when args[count(args) - 1]
+                    is named(name)
+                        s.font = name
+                        l = lettering_for(change f, fonts_named, name, change fonts)
+                    else
+                        skip_it()
+                end
+                s.size = amount_of(args[count(args)])
+            end
+        else if word is "Td" or word is "TD" then
+            let by = last_numbers(args, 2)
+            if word is "TD" then
+                s.leading = 0.0 - by[2]
+            end
+            next_line(change s, by[1], by[2])
+        else if word is "Tm" then
+            s.tm = last_numbers(args, 6)
+            s.tlm = s.tm
+        else if word is "T*" then
+            next_line(change s, 0.0, 0.0 - s.leading)
+        else if word is "BT" then
+            s.tm = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+            s.tlm = s.tm
+        else if word is "TL" then
+            s.leading = last_numbers(args, 1)[1]
+        else if word is "Tc" then
+            s.spacing = last_numbers(args, 1)[1]
+        else if word is "Tw" then
+            s.word_spacing = last_numbers(args, 1)[1]
+        else if word is "Tz" then
+            s.scale = last_numbers(args, 1)[1] / 100.0
+        else if word is "cm" then
+            s.ctm = times(last_numbers(args, 6), s.ctm)
+        else if word is "q" then
+            if count(kept_back) < 64 then
+                add(change kept_back, s)
+            end
+        else if word is "Q" then
+            if count(kept_back) > 0 then
+                let was = s.font
+                s = kept_back[count(kept_back)]
+                remove(change kept_back, count(kept_back))
+                if s.font is not was then
+                    l = lettering_for(change f, fonts_named, s.font, change fonts)
+                end
+            end
+        else if word is "Do" then
+            if count(args) > 0 and deep < forms_deep then
+                when args[count(args)]
+                    is named(name)
+                        let form = under(change f, forms_named, name)
+                        let about = pairs_of(form) or else []
+                        if is_stream(form) and says(about, "Subtype", "Form") then
+                            var inside = s
+                            when under(change f, about, "Matrix")
+                                is row(m)
+                                    if count(m) is 6 then
+                                        inside.ctm = times(last_numbers(m, 6), s.ctm)
+                                    end
+                                else
+                                    skip_it()
+                            end
+                            var its = resources
+                            when under(change f, about, "Resources")
+                                is lookup(pairs)
+                                    its = pairs
+                                else
+                                    skip_it()
+                            end
+                            follow(
+                                change f,
+                                unpacked_by(about, stream_bytes(f, form)).bytes,
+                                its,
+                                inside,
+                                change fonts,
+                                change out,
+                                deep + 1,
+                            )
+                        end
+                    else
+                        skip_it()
+                end
+            end
+        else if word is "ID" then
+            r.at = past_picture(d, r.at)
+        else if word is "BMC" or word is "BDC" then
+            marked = marked + 1
+            if word is "BDC" and actual_at is 0 and count(args) > 0 then
+                when args[count(args)]
+                    is lookup(pairs)
+                        if have t = entry(pairs, "ActualText") then
+                            actual_at = marked
+                            actual = words_as_text(words_of(t))
+                            how = 1
+                        end
+                    else
+                        skip_it()
+                end
+            end
+        else if word is "EMC" then
+            if marked is actual_at then
+                actual_at = 0
+                actual = ""
+                how = 0
+            end
+            marked = max(marked - 1, 0)
+        end
+        clear(change args)
+    end
+end
+
+-- A page's drawing: its stream's bytes, or its several streams' one after another.
+function drawing_of(change f: File, p: Page) returns list of byte
+    let t = under(change f, p.about, "Contents")
+    if is_stream(t) then
+        return unpacked_by(pairs_of(t) or else [], stream_bytes(f, t)).bytes
+    end
+    var out: list of byte = []
+    when t
+        is row(items)
+            for each i in items
+                let one = followed(change f, i)
+                if is_stream(one) and count(out) < 16000000 then
+                    for each c in unpacked_by(pairs_of(one) or else [], stream_bytes(f, one)).bytes
+                        add(change out, c)
+                    end
+                    add(change out, 10)
+                end
+            end
+        else
+            skip_it()
+    end
+    return out
+end
+
+-- ---- runs made lines -------------------------------------------------------------------------------
+
+-- A number in tenths, as figures.
+function tenths(x: number) returns text
+    if not (x > -100000.0 and x < 100000.0) then
+        return "0"
+    end
+    return text(round(x * 10.0))
+end
+
+-- Letters that are written as plainer ones: two or three drawn as one shape, spaces of other
+-- kinds, and the hyphen that only shows at a line's end (each one's number, and what's put for
+-- it).
+let odd_codes = [64256, 64257, 64258, 64259, 64260, 160, 8201, 8239, 8195, 8194, 173, 8203, 65279]
+let odd_plain = ["ff", "fi", "fl", "ffi", "ffl", " ", " ", " ", " ", " ", "", "", ""]
+
+-- A letter by its number.
+function letter_of(code: whole) returns text
+    var out: list of byte = []
+    put_letter(change out, code)
+    return text_at(out, 1, count(out))
+end
+
+-- Words without spaces at their ends or more than one together, in plain letters.
+function tidy(given: text) returns text
+    var plain = given
+    for k from 1 to count(odd_codes)
+        let odd = letter_of(odd_codes[k])
+        if contains(plain, odd) then
+            plain = replace(plain, odd, odd_plain[k])
+        end
+    end
+    var out: list of text = []
+    for each piece in split(replace(plain, "\t", " "), " ")
+        if piece is not "" then
+            add(change out, piece)
+        end
+    end
+    return join(out, " ")
+end
+
+-- A line of words on a page: where it starts and ends across, how far up the page it stands,
+-- how big its letters are, and the words.
+record Lined
+    x: number
+    ends: number
+    y: number
+    tall: number
+    said: text
+end
+
+-- A page's runs of words as lines, in the order they were shown: a run goes on the line of the
+-- run before it if it stands beside it (at its height, give or take, and not far past its
+-- end), with a space between them where there's room for one; anything else starts a line.
+function lines_shown(runs: list of Run) returns list of Lined
+    var out: list of Lined = []
+    var any = false
+    var left = 0.0
+    var ends = 0.0
+    var y = 0.0
+    var big = 0.0
+    var pieces: list of text = []
+    for each r in runs
+        if any then
+            let tall = max(big, r.size)
+            if abs(r.y - y) <= 0.45 * tall and r.x >= ends - 0.6 * tall and r.x - ends <= 4.0 * tall then
+                if r.x - ends > 0.15 * tall then
+                    add(change pieces, " ")
+                end
+                add(change pieces, r.words)
+                ends = max(ends, r.ends)
+                big = tall
+                skip
+            end
+            let told = tidy(join(pieces, ""))
+            if told is not "" then
+                add(change out, Lined(x: left, ends: ends, y: y, tall: big, said: told))
+            end
+        end
+        any = true
+        left = r.x
+        ends = r.ends
+        y = r.y
+        big = r.size
+        pieces = [r.words]
+    end
+    if any then
+        let told = tidy(join(pieces, ""))
+        if told is not "" then
+            add(change out, Lined(x: left, ends: ends, y: y, tall: big, said: told))
+        end
+    end
+    return out
+end
+
+-- Is a page laid out in columns (or with something down its side)? It is if five lines or
+-- more start at one place across the page, and five or more that start well to the left of
+-- there stand beside them and end before it.
+function in_columns(shown: list of Lined) returns truth
+    let n = count(shown)
+    for i from 1 to n
+        let edge = shown[i].x
+        var first = true
+        var many = 0
+        var top = 0.0
+        var bottom = 0.0
+        for j from 1 to n
+            let l = shown[j]
+            if abs(l.x - edge) <= 3.0 then
+                if j < i then
+                    -- (That place was looked at when the line before this one was.)
+                    first = false
+                    leave
+                end
+                if many is 0 then
+                    top = l.y
+                    bottom = l.y
+                end
+                many = many + 1
+                top = max(top, l.y)
+                bottom = min(bottom, l.y)
+            end
+        end
+        if first and many >= 5 then
+            var left = 0
+            for each l in shown
+                if l.x < edge - 20.0 and l.ends <= edge + 1.0 and l.y <= top + l.tall and l.y >= bottom - l.tall then
+                    left = left + 1
+                end
+            end
+            if left >= 5 then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- A page's lines put in the order they're read. What a page shows isn't always shown in that
+-- order: a heading that stays put as the page is scrolled is drawn after what's under it. On a
+-- page that's one column, the lines are taken from the top down, and across where they're
+-- level. On a page of columns the order they were shown in is kept, which is nearly always a
+-- column at a time; but a line shown after lines that stand under it, where they're in its
+-- way across the page, is put back above them.
+function lines_in_order(shown: list of Lined) returns list of Lined
+    let n = count(shown)
+    if n < 2 then
+        return shown
+    end
+    var out: list of Lined = []
+    if n <= 1500 and not in_columns(shown) then
+        var keys: list of whole = []
+        var places: list of whole = []
+        for k from 1 to n
+            add(change keys, (0 - round(shown[k].y * 10.0)) * 1000000 + round(shown[k].x * 10.0))
+            add(change places, k)
+        end
+        for each k in from k in places sort by keys[k]
+            let l = shown[k]
+            -- (Level with the line before and just past its end: the same line, shown at two
+            -- times.)
+            if count(out) > 0 then
+                let before = out[count(out)]
+                let tall = max(before.tall, l.tall)
+                if abs(l.y - before.y) <= 0.45 * tall and l.x >= before.ends - 0.6 * tall and l.x - before.ends <= 4.0 * tall then
+                    var between = ""
+                    if l.x - before.ends > 0.15 * tall then
+                        between = " "
+                    end
+                    out[count(out)] = Lined(
+                        x: before.x,
+                        ends: max(before.ends, l.ends),
+                        y: before.y,
+                        tall: tall,
+                        said: tidy(before.said & between & l.said),
+                    )
+                    skip
+                end
+            end
+            add(change out, l)
+        end
+        return out
+    end
+    for each l in shown
+        -- (Back past the lines that stand under it and are in its way; lines beside it don't
+        -- count; the first that's in its way and isn't under it ends the looking.)
+        var at = 0
+        var k = count(out)
+        while k >= 1
+            let b = out[k]
+            if b.x < l.ends and l.x < b.ends then
+                if b.y < l.y - 0.3 * max(b.tall, l.tall) then
+                    at = k
+                else
+                    leave
+                end
+            end
+            k = k - 1
+        end
+        if at > 0 then
+            insert(change out, at, l)
+        else
+            add(change out, l)
+        end
+    end
+    return out
+end
+
+-- A page's runs of words as lines of words for whoever asked (as this file's first lines have
+-- them), an empty line before one that's well below the last or isn't below it at all.
+function lines_from(runs: list of Run, change out: list of text)
+    var any = false
+    var y = 0.0
+    var big = 0.0
+    for each l in lines_in_order(lines_shown(runs))
+        if any then
+            let tall = max(big, l.tall)
+            if y - l.y > 2.4 * tall or l.y > y + 0.45 * tall then
+                add(change out, "")
+            end
+        end
+        add(change out, tenths(l.tall) & "\t" & tenths(l.x) & "\t" & tenths(l.ends) & "\t" & l.said)
+        any = true
+        y = l.y
+        big = l.tall
+    end
+end
+
+-- What a file's pages say, a line for each line of words (as this file's first lines have
+-- it), or why they can't be read.
+function lines_of_file(data: list of byte) returns Read
+    var o = opened(data)
+    if o.problem is not "" then
+        return Read(lines: "", problem: o.problem)
+    end
+    var f = o.file
+    var out: list of text = []
+    let heading = tidy(replace(replace(title(change f), "\n", " "), "\r", " "))
+    if heading is not "" then
+        add(change out, "title\t" & heading)
+    end
+    var fonts: table of whole to Lettering = [:]
+    var total = 0
+    for k from 1 to min(count(o.pages), pages_most)
+        let p = o.pages[k]
+        var runs: list of Run = []
+        follow(
+            change f,
+            drawing_of(change f, p),
+            p.resources,
+            showing(),
+            change fonts,
+            change runs,
+            0,
+        )
+        add(change out, "page\t{k}")
+        lines_from(runs, change out)
+        total = total + count(runs)
+        if total >= runs_most then
+            leave
+        end
+    end
+    return Read(lines: join(out, "\n"), problem: "")
+end
+
+-- Every run of words on a file's pages as it's shown, before they're made lines: where it
+-- starts across and up the page, where it ends, how big, and the words (for looking into why
+-- lines came out as they did).
+function runs_of_file(data: list of byte) returns Read
+    var o = opened(data)
+    if o.problem is not "" then
+        return Read(lines: "", problem: o.problem)
+    end
+    var f = o.file
+    var out: list of text = []
+    var fonts: table of whole to Lettering = [:]
+    for k from 1 to min(count(o.pages), pages_most)
+        let p = o.pages[k]
+        var runs: list of Run = []
+        follow(
+            change f,
+            drawing_of(change f, p),
+            p.resources,
+            showing(),
+            change fonts,
+            change runs,
+            0,
+        )
+        add(change out, "page\t{k}")
+        for each r in runs
+            add(
+                change out,
+                tenths(r.x) & "\t" & tenths(r.y) & "\t" & tenths(r.ends) & "\t" & tenths(r.size) & "\t" & r.words,
+            )
+        end
+    end
+    return Read(lines: join(out, "\n"), problem: "")
+end

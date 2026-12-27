@@ -3731,7 +3731,10 @@ impl<'a> Machine<'a> {
         // everywhere what can be one) and words. `keep`: the value as words first
         // (`keep.rs`).
         // (And a file read or written as bytes, by `machine`.)
-        if (the.name == "store" && function != "file_names") || (the.name == "machine" && matches!(function, "read_bytes" | "write_bytes")) {
+        // (Not the words that reach past the program's folder, `files_of`, `open_file` and
+        // `pdf_words`: theirs are the names files have in Theos storage, which whoever runs
+        // the program looks up.)
+        if (the.name == "store" && !matches!(function, "file_names" | "files_of" | "open_file" | "pdf_words")) || (the.name == "machine" && matches!(function, "read_bytes" | "write_bytes")) {
             let file = match &given[0] {
                 Value::Text(name) => super::kit::file_name(name),
                 _ => None,
