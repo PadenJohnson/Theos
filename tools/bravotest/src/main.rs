@@ -2436,6 +2436,13 @@ fn work(args: Vec<String>) -> i32 {
                 } else {
                     pdfcheck::functions_only(&mut score, args.get(2).and_then(|n| n.parse().ok()).unwrap_or(400));
                 }
+            } else if args.get(1).map(|s| s.as_str()) == Some("type1") {
+                // (Only the Type 1 fonts: `pdf type1 [ROUNDS]`, or `pdf type1 speed`.)
+                if args.get(2).map(|s| s.as_str()) == Some("speed") {
+                    type1check::speed();
+                } else {
+                    type1check::exact(&mut score, args.get(2).and_then(|n| n.parse().ok()).unwrap_or(600));
+                }
             } else {
                 pdfcheck::exact(&mut score, 400);
             }
@@ -2692,12 +2699,24 @@ fn work(args: Vec<String>) -> i32 {
 
 /// The cores, for work Bravo shares out: a thread for each piece but the first, which this
 /// thread does itself (as Theos's own runner does).
+/// `work(0)` to `work(n - 1)` shared out over the computer's cores: as many threads as
+/// there are cores (this one among them), each taking the next piece that nobody has. (Not
+/// a thread for every piece: a sum of a few hundred pieces is then a few hundred threads,
+/// each with a stack of its own, which the suite's limit on memory doesn't allow.)
 fn on_cores(n: usize, work: &(dyn Fn(usize) + Sync)) {
-    std::thread::scope(|s| {
-        for k in 1..n {
-            s.spawn(move || work(k));
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let take = || loop {
+        let k = next.fetch_add(1, Relaxed);
+        if k >= n {
+            break;
         }
-        work(0);
+        work(k);
+    };
+    std::thread::scope(|s| {
+        for _ in 1..bravotest::math::par::threads().min(n) {
+            s.spawn(take);
+        }
+        take();
     });
 }
 
@@ -3114,6 +3133,18 @@ mod pdfpart {
 #[allow(dead_code)]
 mod pdf_new;
 mod pdfcheck;
+mod type1check;
+/// (What a letter's outline is drawn with, as the kernel's font code has it.)
+mod fontfile {
+    #[allow(dead_code)]
+    pub trait OutlineBuilder {
+        fn move_to(&mut self, x: f32, y: f32);
+        fn line_to(&mut self, x: f32, y: f32);
+        fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32);
+        fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32);
+        fn close(&mut self);
+    }
+}
 /// (Theos's unpacker in Rust, which the PDF reader's filters use.)
 mod flate {
     pub use bravotest::flate::*;
@@ -4113,6 +4144,7 @@ fn parts_exact(score: &mut Score) {
     input::exact(score);
     // PDF files opened and saved: the docs program's, not the kernel's.
     pdfcheck::exact(score, 150);
+    type1check::exact(score, 300);
     six::part(score, &folder, "ntfs");
     ntfscheck::exact(score);
     six::part(score, &folder, "ext");
