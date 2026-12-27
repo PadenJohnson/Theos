@@ -148,6 +148,7 @@ may point the other way now.)
 - [A list of bytes kept in a register round a loop, and numbers read out of bytes in one instruction (2026-12-26)](#a-list-of-bytes-kept-in-a-register-round-a-loop-and-numbers-read-out-of-bytes-in-one-instruction-2026-12-26)
 - [Films' and songs' files read in Bravo: MP4 and MOV first (2026-12-26)](#films-and-songs-files-read-in-bravo-mp4-and-mov-first-2026-12-26)
 - [MKV and WebM films read in Bravo (2026-12-26, evening)](#mkv-and-webm-films-read-in-bravo-2026-12-26-evening)
+- [Pinch, a cook book written in Bravo, and the words on a PDF's pages (2026-12-26, night)](#pinch-a-cook-book-written-in-bravo-and-the-words-on-a-pdfs-pages-2026-12-26-night)
 
 **Games and 3D**
 
@@ -8511,6 +8512,257 @@ that afternoon, by the same compiler), nor on a real computer.
 
 **Not moved yet:** the sound files (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464 lines of
 Rust), AVI (331) and the MPEG streams (772).
+
+## Pinch, a cook book written in Bravo, and the words on a PDF's pages (2026-12-26, night)
+
+Asked for by Theos's owner on 26 December: an app for keeping recipes, "A pinch of me" (Pinch
+on the desktop), with a button and a wizard for building a recipe with photos, films,
+documents and sounds and its ingredients, steps and comments; a button and a wizard for taking
+one from a web page (kept as a PDF, which is how a page gets onto a computer that never goes
+online); a search (by voice too); and browsing from A to Z, by food type, and by what goes
+well with what.
+
+It's written in Bravo, as everything new is since 23 December: 5,499 lines of it in three files, and about 250 lines of Rust (four new words answered by whoever runs a Bravo program,
+the app's name in the lists, and its icon).
+
+### The app
+
+`apps/bravo/pinch.bravo` (2,823 lines) is the window; `apps/bravo/recipes.bravo` (1,609) is
+the book: its file, the search, the pairings, and a web page's lines sorted into a recipe.
+Like Notes and Contacts, everything the app knows is one record, the functions take it and
+give it back, and the window at the bottom draws what they say. It has five views (the book, a
+recipe's page, the wizard, a file being chosen, a web page's lines being sorted).
+
+A recipe's page is long and nothing on it is in a fixed place (lines are broken to fit, files
+and pairings are as many as there are), yet a press has to find what's under it. So the page
+is laid out once into a list of its things, each with its place (`page_bits`), and both the
+drawing and the press go through that list: nothing can be drawn in one place and pressed in
+another.
+
+The book's file, "Pinch.txt", is each person's own (in the list of those in
+`src/parts/people.bravo`, and among Theos's own files, which Files doesn't show and Backup
+copies), and is words: each recipe under a line of its name after "== ", a line each for
+what's known of it (`Type:`, `Serves:`, `Takes:`, `Photo:`, `Film:`, `Sound:`, `Document:`,
+`Goes with:`, `Added:`), then `Ingredients:` (a line each, after "- "), `Steps:` (numbered)
+and `Comments:`. It's read back to the same recipes it was written from (checked by writing,
+reading and writing again). Photos and other files are kept by their names and stay where they
+are in Theos storage: a film can't be copied into a program's folder (4 MB at the most), and
+needn't be.
+
+A recipe in the wizard is kept as it's written, a moment after each change and as the window
+closes ("Pinch draft.txt", the book's own form with the name of the recipe being changed on
+its first line), and the book offers it when the app is next opened: a long recipe typed in
+isn't lost to a window closed by mistake or to the power going. Saving it or giving it up
+empties the file. Nothing is kept of a wizard that nothing was written in, or of a recipe
+opened to be changed and left as it was.
+
+The search ranks: every typed word in the name; then in the food type, the ingredients or what
+it goes with; then anywhere; then names, then ingredients, with words near the typed ones but
+for a slip of the fingers (the kernel's `fuzzy` part, which Notes and Contacts use).
+
+What goes well with what is three things. A table Theos carries, 38 lines by a word of the
+dish's name ("curry", "pie", "salmon") and 11 by food type, of sides and drinks often served
+with such a dish: written by hand, as Theos's other knowledge is. The recipes of the person's
+own book that might go beside this one (`book_ideas`): those of the food types that go beside
+its own, the ones the table names first. And what the person says: a press pairs two recipes,
+each then says so of the other, and when one is renamed or deleted the others follow.
+
+### The look
+
+Asked for the same night, with a picture: an icon like it, to be easy to pick out; more colour
+in the app; and wavy lines in its design, matching the icon in some way. The picture was a
+stock drawing (a mixing bowl with a whisk in it and a cup pouring in), which is its maker's
+and wasn't copied; the idea is anyone's, and Theos's own drawing of it is the icon now
+(`src/icons.rs`: nine shapes).
+
+In the app: the bar along the top is in the icon's colour, with three wavy lines along it and
+a wave for its lower edge, and the same bowl, whisk and cup beside the app's name, drawn again
+in Bravo (`draw_bowl`: the icon's shapes at any size, in white on the bar and in colour,
+large, on a book with nothing in it yet). A wavy line is `wave`: straight pieces seven dots
+long along a sine. Every food type has a colour and a paler one: a dot beside it down the
+side, the type's name on its colour on each recipe's row, the wavy lines under a recipe's
+headings and the rings to tick, the waves across a recipe that has no picture. What a picture
+of the window costs with the waves in it wasn't timed; in the test machine nothing was felt.
+
+And the Applications menu: with Pinch it has sixteen tiles, which five across left as three
+rows and one tile by itself. It's four across when that fills every row
+(`Desktop::menu_cols`).
+
+### What a Bravo app couldn't do, and now can
+
+Four words were added, the least that the app needed (`src/bravo/kit.rs`; answered in
+`apps/docs/src/bravorun.rs`, 163 lines, over code that was there):
+
+- `files_of(kind)`: the names of the files of a kind anywhere in Theos storage, the newest
+  first. An app could list its own folder and nothing else, so there was nothing to choose a
+  photo from.
+- `open_file(name)`: a file opened in the app that opens such files, as a double click in
+  Files does.
+- `pdf_words(file)`: the words on a PDF's pages (below).
+- `picture_filling(file, x, y, wide, tall)`: a picture made to fill a box, its middle kept.
+  `picture` keeps each picture at up to 2,000 dots a side and stops the program at the 65th,
+  which is right for a game's pictures and wrong for a list of photos. These are kept small
+  instead, in two sizes (200 and 720 dots a side at the most, times the screen's scale), a
+  camera's photo read at an eighth of its size (`image::decode_preview`, which Photos uses
+  for its own), up to 400 of them, the ones drawn least lately making room.
+
+Found by reading before it could happen: every name given to a `store` word is looked over as
+a name to keep things under (60 letters at the most), and a name that fails stops the program.
+A web page's PDF is named by the page's title, and "The Best Soft Chocolate Chip Cookies
+Recipe - Pinch of Yum.pdf" has 62. The three words that reach past the program's folder take
+the names files have, and aren't looked over that way.
+
+A name that can't be a file's (one with a slash in it, in a book changed by hand) is a file
+that isn't there, to these words: nothing written in the book can stop the app.
+
+Pinch is the first of Theos's own Bravo apps that may read the person's files
+(`right::FILES`): Notes, Contacts, the Calendar and the Clock reach only their own.
+
+### The words on a PDF's pages
+
+`src/pdf/pagewords.bravo` (1,067 lines), a file of the PDF reader's own program, which until
+now could draw a page but not say what's written on it. It follows a page's drawing as far as
+words go: the fonts, where words are put and how big (the drawing's measure and the words'
+own), drawings kept apart and shown by name, pictures written into the drawing (passed over),
+and stretches that say what their letters are to be read as (a "fi" drawn as one shape). A
+font says which letters its codes are in a table of its own (nearly every font a web browser
+puts in a PDF has one), or by letters' names; one that says neither has a one-byte code taken
+as the letter it most often is, and a two-byte code left out.
+
+Each run of words comes with where it starts and ends; runs side by side are joined into a
+line, with a space where there's room for one. What `pdf_words` gives is those lines with the
+size of their letters and where each starts and ends across the page, which is what lets a
+program tell a heading from what's under it, and a line broken to fit from one that ends.
+
+Three things real pages showed, each wrong the first time:
+
+1. **Letters shown one at a time.** A page from BBC Good Food had 1,719 runs for 336 words:
+   every letter placed by itself. Joining by place makes words of them. (`pdftotext -raw`
+   runs such words together: "topitwith170gstrawberryjamandsandwichthesecondspongeontop".)
+2. **A heading drawn after what's under it.** On that page "Ingredients" was drawn after its
+   list (a heading that stays put as the page is scrolled), so in the order shown the list
+   had no heading. First rule tried: put a line back above the lines that stand under it and
+   are in its way across the page. The heading was in the middle of the page and the short
+   lines of the list at its left: none was in its way. Second: on a page where few lines
+   have another beside them, take the lines from the top down. Eight of that page's sixty
+   did (the browser's own line at the top, a row of four things about the recipe), which was
+   over the mark set. What's in now: a page is in columns if five lines or more start at one
+   place and five or more that start well to the left stand beside them and end before it; a
+   page that isn't is read from the top down; one that is keeps the order shown (nearly
+   always a column at a time), with the first rule for a line shown late.
+3. **What the browser prints at a page's top and bottom** (the date, the title, the address,
+   "3/14") comes in the middle of a list that goes over a page. Lines that are the same but
+   for their figures on two pages or more, at a page's start or end, are left out by whoever
+   sorts the lines.
+
+Held to poppler's `pdftotext` on the 27 PDFs here (7 that were on this Pi, 20 web pages
+printed by Chromium): of 33,759 words it reads, 33,718 are read by this too; the 41 others are
+4 in a document made by LaTeX and 37 on the page above, which are the words `pdftotext` ran
+together. And 14 made-up pages (`bravotest pdf words`: each way words are shown, each way a
+font says its letters, the order lines are read in), whose answers were worked out by hand
+first, came out as worked out on the first run.
+
+What it costs, on this Pi: 13 to 300 thousandths of a second for most of the files; 1.3 to 2.1
+seconds for the longest (27 and 45 pages), where the cost is following the drawing a letter at
+a time, 76 millionths of a second a run. Nothing was done about that: a recipe is taken once.
+The PDF reader's program is 368 KB bigger as machine code for it (ARM: 838 to 1,206 KB).
+
+### A web page's lines sorted into a recipe
+
+`sorted_page` in `recipes.bravo` takes its best guess, and the app then shows every line with
+what it was taken for, to be put right with a brush (Ingredient, Step, Comment, Leave out) by
+a press or a drag. The guess doesn't have to be right for the import to be worth having; it
+has to save most of the work.
+
+The rules, each from a real page:
+
+- The recipe is at the last "Ingredients" heading that has a steps heading after it
+  (Instructions, Directions, Method, Preparation, and the same in German, French, Spanish
+  and Italian). Pages have the same headings higher up: in a list of what's on the page, and
+  over a talk about the ingredients.
+- A heading of ingredients or steps in smaller letters than the recipe's own headings is a
+  heading inside the steps ("Prep ingredients:"), and doesn't end them. A line as big as the
+  headings that isn't one of them ends the recipe.
+- Left out: buttons' words ("Print", "Jump to recipe", "Cook mode"), web addresses, who
+  wrote it, a page's number, the lines printed on every page.
+- Lines broken to fit are made one again: a line runs on into the next if the next one's
+  first word wouldn't have fitted before the edge the other lines reach.
+- Steps' numbers are taken off: "1. ", "Step 2: ", and a bare "3 " where it's the next in
+  turn. Where steps are numbered, a line among them that isn't numbered and doesn't run on
+  from the line before is something the page put in between, and is left out.
+- How much, on a line of its own, joins what it's of on the next ("200g", "caster sugar");
+  what's said of an ingredient in smaller letters under it joins it after a comma ("4 eggs,
+  beaten").
+- The name is the line in the biggest letters before the ingredients that shares most words
+  with the file's title; the food type is guessed from the name.
+
+Measured on 8 real pages (BBC Good Food, BBC Food, King Arthur Baking, Love and Lemons,
+Natasha's Kitchen, Once Upon a Chef, Pinch of Yum, RecipeTin Eats) against what each page says
+of its own recipe for search engines (JSON-LD): the name right on 8; 85 of 88 ingredients
+found as lines of their own, with 15 lines taken for ingredients that the pages' own lists
+don't have (headings such as "For the filling", and notes); 51 of 58 steps as lines of their
+own, with 6 others.
+
+How the pages were got matters to what that says. Chromium on this Pi hangs on anything from
+the network, so each page was fetched with curl, its style sheets put inside it, everything
+else that would be loaded taken out, and the file printed to PDF by Chromium from the disk:
+the sites' own words, headings and layout, without pictures and without anything a site only
+draws with scripts. Twelve of the twenty sites asked refused or gave an error page. A PDF
+printed by a person from their own browser hasn't been tried.
+
+### Tried
+
+- `tools/bravotest`: the app goes through a script of 230 lines, presses and keys
+  (`tests/apps/pinch.in`: a recipe typed in with a photo and a document, its page, a second
+  recipe, a letter, a food type, a search with a slip and without, two recipes paired, an
+  import with the brushes, delete and bring back, two renames, opened again, a recipe begun
+  and the window closed, one given up, and the wizard opened and nothing written), the same
+  with machine code as without, nothing left held. A second script opens a cook book written
+  by hand (a food type that isn't one, a photo that isn't there, a recipe with no name,
+  lines that say nothing): the app takes what it can and stops at nothing. The language's checks: 1,033, none failed; the whole suite, 1,363.
+- The test machine, as a 64-bit ARM computer: the book, the wizard's six pages, the chooser
+  with nine photos (one broken, one not a picture: a grey box and an empty one, no stop), a
+  recipe with two photos, a film, a sound and a document, its page, an ingredient ticked, a
+  search with a slip ("rise" finds Coconut rice), and an import of King Arthur's page from
+  its PDF (521 lines, the recipe's twelve ingredients and nine steps taken rightly, two
+  lines of a box between the steps taken for steps, which the rule above was then written
+  for).
+- The test machine as a PC (without KVM, so slowly; the app is made ready in 4.5 seconds
+  there where the ARM one, with KVM, takes 0.23): the book, and a recipe taken from the
+  made-up page's PDF, from the chooser through the brushes' page and the wizard to its own
+  page, the words the same as on ARM.
+- A recipe kept as it's written, on the ARM test machine: a name and two ingredients typed,
+  the machine ended under it six seconds later; started again, the book offered "Lemon
+  cake", and the wizard had the name and both ingredients.
+- Not tried on a real computer. Reading aloud wasn't listened to. A film's or a sound's
+  opening from the page was tried by script only.
+
+For the test machine at 1024 by 768 the window's inside starts at (32, 40): New recipe (782,
+72), Import (912, 72), Next (724, 662), Save recipe (867, 662), a recipe's first row (432,
+170).
+
+### Not done
+
+- **Finding a recipe by saying it.** Theos doesn't listen yet (listening is one of the two
+  uses of a small network that are in view: STATUS.md). The search is typed.
+- A recipe's photo taken out of the web page's PDF; PDFs and photos chosen straight from a
+  stick (Files copies them into Theos storage first); printing a recipe; the Applications
+  menu's search finding recipes.
+- A page of columns shown out of their order isn't put right (Food Network's: the
+  ingredients are drawn after the directions, and all of it is taken for steps; the brush
+  puts it right).
+- A font with two-byte codes and no table of letters shows nothing (none met). Letters above
+  127 in a font that names no set are taken as Windows' (an old Mac's would be wrong).
+- 80 pages of a file are read, and a file up to 96 MB.
+
+Tools kept outside the repository (`~/.cache/theos-test/tools`): `fetchrecipes.py` (the
+pages), `pinchguess.py` (what Pinch would make of a PDF, or every line with its mark),
+`pinchscore.py` (held to the pages' own data), `pdfwordscmp.py` (held to `pdftotext`),
+`pinchlib.sh` (a Theos storage to try it with). In it: `bravotest app FILE.bravo SCRIPT.in`
+(an app run as a script says), `bravotest pdf-words FILE` (`PDF_WORDS_PLAIN=1` the words only,
+`PDF_WORDS_RUNS=1` the runs before they're lines), `bravotest pdf words` (the made-up pages).
+
+
 
 # Games and 3D
 

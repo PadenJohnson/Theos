@@ -378,7 +378,38 @@ end
 `keep(name, value)` keeps a value of any type; `kept(name)` gives it back as a maybe (the
 program says the type where it uses it). They go in a folder of the program's own,
 Documents, Bravo, and the program's name, as text files anyone can read. A program can
-reach no other folder.
+write in no other folder.
+
+Three words reach past it, to look and not to change. `files_of(kind)` gives the names of
+the files of a kind anywhere in Theos storage, the newest first: `"pictures"`, `"films"`,
+`"sounds"`, `"documents"` or `"pdfs"`. That's what an app shows to choose from. A file is
+known by its name from then on: `picture` draws one, and `open_file(name)` opens one in
+the app that opens such files, as a double click in Files does (it says whether there was
+such a file). And `pdf_words(file)` gives the words on a PDF's pages, a maybe: nothing if
+the file can't be read as a PDF.
+
+```bravo
+use store
+
+function main()
+    for each name in files_of("pdfs")
+        if have words = pdf_words(name) then
+            let rows = split(words, "\n")
+            show "{name}: {count(rows)} lines"
+        else
+            show "{name} can't be read"
+        end
+    end
+end
+```
+
+What `pdf_words` gives is lines, with tabs between each one's parts: `title` and the
+file's title (if it has one); `page` and a page's number, before its lines; an empty line
+where there's a gap down the page; and for each line of words the size of its letters,
+where it starts and where it ends across the page (all three in tenths of a dot, a
+seventy-second of an inch), and the words. So a program can tell a heading from what's
+under it, and a line that was broken to fit from one that ends. Theos's own Pinch takes a
+recipe out of a web page kept as a PDF that way.
 
 ## Games
 
@@ -1278,6 +1309,7 @@ What every program has:
 - `picture_sized(file, x, y, wide, tall)`: the same, made that wide and tall
 - `picture_wide(file)`: how wide the picture is, in dots (0 if there's no such picture)
 - `picture_tall(file)`: how tall it is
+- `picture_filling(file, x, y, wide, tall)`: the picture made to fill that box, its middle kept and what sticks out of the box left off; whether there was such a picture (it's kept small, so a program may show as many as it likes)
 - `next_frame()`: shows the picture and waits for the next frame (a fiftieth of a second)
 - `seconds()`: how long the program has been running
 - `key(name)`: is the key down? `"left"`, `"right"`, `"up"`, `"down"`, `"space"`, `"enter"`, a letter or a digit
@@ -1293,6 +1325,9 @@ What every program has:
 - `write_file(name, words)`: writes a file of words in the program's folder
 - `read_file(name)`: a file's words (a maybe)
 - `file_names()`: the files in the program's folder
+- `files_of(kind)`: the names of the files of a kind anywhere in Theos storage, the newest first: `"pictures"`, `"films"`, `"sounds"`, `"documents"`, `"pdfs"`
+- `open_file(name)`: opens a file (in the program's folder, or anywhere in Theos storage) in the app that opens such files; whether there was such a file
+- `pdf_words(file)`: the words on a PDF's pages, line by line with each line's place (a maybe: nothing if it can't be read as a PDF)
 
 `use time`:
 

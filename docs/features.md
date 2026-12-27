@@ -72,9 +72,9 @@ hardware, but haven't been confirmed on a real PC yet.
   speaker or the panel), the volume in figures, where the sound is going, and Sound
   settings. Changes are heard at once and kept a second after the last one; unmuting
   brings back the volume it had. Esc or a click elsewhere closes it.
-- A centred Applications launcher kept simple (new): fifteen tiles, the everyday apps
-  themselves (Photos, Videos, Music, Books, Mail, Calendar, Files, Writer, Spreadsheets, Paint,
-  Discover, Show me how, Settings) and two folders, Games and More (Clock, Notes,
+- A centred Applications launcher kept simple (new): sixteen tiles, the everyday apps
+  themselves (Photos, Videos, Music, Books, Pinch, Mail, Calendar, Files, Writer, Spreadsheets,
+  Paint, Discover, Show me how, Settings) and two folders, Games and More (Clock, Notes,
   Contacts, Calculator, PDF, the 3D Viewer, Experiments, Printers, Backup, Bravo, the
   Terminal). Apps that did one
   part of another's job are now buttons in it, so each thing has one place: Photos has
@@ -678,6 +678,64 @@ computer, without the internet.
   quick as the library it replaced). Checked with all of English Wikipedia's 6.9 million
   articles in 14 GB and the 50,000 best-known articles with pictures in 7 GB; on an exFAT
   drive Theos reads only the part of the file it needs, however far in.
+
+## Pinch (new)
+
+"A pinch of me": a cook book of your own recipes, kept on the computer. Written in Bravo,
+Theos's own language, like Notes and Contacts.
+
+- **The book**: every recipe from A to Z, each with its picture, under a letter each; the
+  letters down the right go straight to one. Type to find a recipe by anything in it (its
+  name first, then what's in it, then its steps and comments); a slip of the fingers is
+  forgiven ("chiken" finds the chicken). The food types down the left (breakfast, starters
+  and snacks, soups and stews, salads, main dishes, sides, breads, desserts, drinks, sauces
+  and preserves, other) show one type at a time, each with how many there are.
+- **A recipe's page**: its picture (and its other pictures to press), what it's called, its
+  food type, how many it serves and how long it takes; the ingredients, each with a ring to
+  tick as it goes in; the steps by number; comments. Its films, sounds and documents are
+  there to press: each opens in its own app (Videos, Music, PDF). **Read aloud** reads the
+  ingredients and the steps in Theos's voice, for hands that are busy. Change, and Delete
+  (asked first, and it can be brought back for a few seconds).
+- **New recipe** is a wizard of six pages, each one thing: what it is (name, food type,
+  serves, takes), the ingredients (one to a line), the steps (one to a line), comments,
+  photos and files (Add a photo, a film, a sound, a document: each shows what's in Theos
+  storage of that kind, the newest first, photos as pictures, with a line to find one by
+  name), and what it goes with. The pages' names along the top go to any of them, and Save
+  recipe is there on every page. Photos and files stay where they are in Theos storage; the
+  recipe keeps their names. A recipe is kept as you write it: close the window by mistake,
+  or lose the power, and the book offers to go on with it.
+- **Import** takes a recipe from a web page kept as a PDF (in a web browser on another
+  computer: Print, then Save as PDF; Files copies it into Theos storage). Theos reads the
+  words off the PDF's pages itself and takes its best guess at what each line is: the last
+  "Ingredients" heading that has "Instructions" (or Directions, Method, Preparation...) after
+  it is where the recipe is, the lines between are ingredients, the lines after are steps,
+  up to Notes (comments) or to what comes after a recipe (nutrition, reviews); buttons'
+  words, advertisements, web addresses and what the browser prints at a page's top and
+  bottom are left out. Then it shows you every line with what it took it for, and four
+  brushes (Ingredient, Step, Comment, Leave out): pick one and press the lines that are
+  that, or drag down them. Next, and the wizard has the recipe to look over, lines that were
+  broken to fit the page made one again, steps' numbers taken off, the name from the page's
+  biggest letters, the food type guessed from the name, and the PDF kept with it as its
+  document.
+- **What goes well with what**: a recipe's page says what's often served with a dish like
+  it, sides and drinks, from a table Theos carries (a curry: rice, naan, a yoghurt drink; a
+  pie: ice cream or custard, coffee); shows the recipes of your own book that might go
+  beside it, the ones of the right food types and those named in that table first, to press
+  ("they go together": each then says so of the other); and anything else you type. **Goes
+  well together**, down the left, lists every recipe that has something to go with.
+- **Its look**: the bar along the top in the app's own warm colour, with wavy lines along it
+  and a wave for its edge, and beside its name the bowl, whisk and cup of its icon, so it's
+  known at a glance in the menu and inside. Every food type has a colour: a dot beside it in
+  the list down the side, its name on that colour on each recipe's row, the wavy lines under
+  a recipe's headings and the rings to tick. A recipe with no picture shows its first letter
+  on its food type's colour, over waves; a book with nothing in it yet shows the bowl,
+  large.
+- The book is a file of plain words ("Pinch.txt", each person's own, kept with Theos's own
+  files and copied by Backup): each recipe under its name, its ingredients, steps and
+  comments under a heading each, so that it can be read without Pinch.
+- Not yet: finding a recipe by saying it (Theos doesn't listen yet); a recipe's photo taken
+  out of the web page's PDF; PDFs read straight from a stick; printing a recipe. Tried in
+  the test machine only.
 
 ## Mail
 
