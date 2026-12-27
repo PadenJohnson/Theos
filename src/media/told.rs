@@ -27,7 +27,9 @@ impl Host for Reading<'_, '_> {
             return Err(format!("`{}` isn't answered for a film's file", function));
         }
         let (at, n) = (args.first().map_or(0, Value::whole), args.get(1).map_or(0, Value::whole));
-        if at < 0 || n < 0 {
+        // (A place is 64 bits without a sign for whoever reads the file: one past the top of
+        // a whole number is asked for all the same, and comes back with nothing in it.)
+        if n < 0 {
             return Ok(Value::Nothing);
         }
         Ok((self.0)(at as u64, n as usize).map_or(Value::Nothing, Value::of_bytes))
@@ -82,6 +84,8 @@ fn video(p: &Value) -> VideoInfo {
         10 => VCodec::Vp8,
         11 => VCodec::Vp9,
         12 => VCodec::Theora { headers: bytes(p, 1) },
+        // (As the Windows header in the settings says: the AVI reader's to know.)
+        100 => super::avi::video_codec(&bytes(p, 1)),
         _ => VCodec::Other(text(p, 2)),
     };
     VideoInfo { codec, width: whole(p, 3) as u32, height: whole(p, 4) as u32, rotation: whole(p, 5) as u32 }

@@ -20,7 +20,6 @@ pub mod dts;
 pub mod engine;
 pub mod es;
 pub mod flac;
-pub mod mkv;
 pub mod mc;
 pub mod mpa;
 pub mod mpatab;
@@ -63,7 +62,7 @@ pub fn open_demux(read: &mut Read, size: u64) -> Result<Box<dyn Demux>, String> 
         return told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>);
     }
     if head.len() >= 4 && head[0..4] == [0x1A, 0x45, 0xDF, 0xA3] {
-        return mkv::MkvDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>);
+        return told::Told::open("mkv_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>);
     }
     // Transport streams: a 0x47 sync byte every 188 bytes (192 in .m2ts).
     if let Some(more) = read(0, 600) {

@@ -1,0 +1,1126 @@
+-- Matroska (.mkv) and WebM (.webm) films: EBML elements, clusters of blocks, and the Cues
+-- index for going to a time. Pictures and sound are read from the same clusters; the last
+-- few clusters read are kept, so that one needn't be read twice.
+--
+-- Step for step as Theos's Rust did it until 26 December 2026 (`src/media/mkv.rs`;
+-- `tools/bravotest media` holds it to that). Sizes and places are 64 bits without a sign
+-- there; here they're whole numbers with the same bits (`add64`, `mul64`), and a size that
+-- says "not known" (every bit a one) is -1.
+
+use machine
+use drive
+use maths
+use "film"
+
+-- An element inside others: which (its ID, marker bits and all), and where what's in it
+-- begins and ends in the bytes that hold it (counted from 0).
+record Element
+    id: whole
+    first: whole
+    past: whole
+end
+
+-- A cluster read: where it begins in the file, where the next thing begins, and its packets
+-- of pictures and of sound (each taken by whoever reads that track; the other's stay).
+record Laid
+    pos: whole
+    next: whole
+    video: list of Packet
+    audio: list of Packet
+end
+
+-- Where a track is being read: the cluster that comes next, the packets waiting from the last
+-- (`queue`, from `given` on), and, after going to a time, the time before which packets are
+-- passed over.
+record Reader
+    pos: whole
+    queue: list of Packet
+    given: whole
+    skipping: truth
+    skip_before: whole
+end
+
+-- An MKV film open. Its pictures' track and its sound's (their numbers, and the bytes every
+-- frame of theirs has had taken off its front); how many thousand-millionths of a second one
+-- unit of time is; where the segment begins and ends, and its first cluster; the Cues (when,
+-- in millionths of a second, and where the cluster is: two rows of numbers, eight bytes
+-- each); how long a packet of the sound lasts (for frames laced together); the last clusters
+-- read; and the two readers.
+record Mkv
+    seen: truth
+    v_number: whole
+    v_prefix: list of byte
+    heard: truth
+    a_number: whole
+    a_prefix: list of byte
+    scale: whole
+    seg_start: whole
+    seg_end: whole
+    first_cluster: whole
+    cue_times: list of byte
+    cue_places: list of byte
+    frame_us: whole
+    parsed: list of Laid
+    v: Reader
+    a: Reader
+end
+
+-- A Cue as it's read: when, and where.
+record Cue
+    moment: whole
+    place: whole
+end
+
+-- An MKV opened: how long it lasts, its pictures and its sound, and the film as it's kept.
+record Opened
+    lasts: whole
+    picture: Picture
+    sound: Sound
+    film: Mkv
+end
+
+-- A place worked out with what it's for: a cluster and its time.
+record Found
+    pos: whole
+    moment: whole
+end
+
+let segment = 408125543
+let cluster_id = 524531317
+let info_id = 357149030
+let tracks_id = 374648427
+let cues_id = 475249515
+let seekhead_id = 290298740
+let not_known = -1
+
+-- A whole number's lowest bytes added to a row, the lowest first; how many numbers a row of
+-- eight bytes each holds; and the one at a place (from 0).
+function row_put(change out: list of byte, v: whole)
+    for k from 0 to 7
+        add(change out, low_bits(shift_down(v, 8 * k), 8))
+    end
+end
+
+function row_long(row: list of byte) returns whole
+    return count(row) div 8
+end
+
+function row_at(row: list of byte, i: whole) returns whole
+    return unsigned(row, i * 8 + 1, 8)
+end
+
+-- How many bytes a number that begins with this byte takes: one more than the noughts at
+-- its top (9 for a nought).
+function long_of(first: whole) returns whole
+    return 8 - last_one(first)
+end
+
+-- An element's ID at a place (with its marker bits), and the place moved past it; nothing
+-- if it isn't all there or is longer than four bytes.
+function id_at(b: list of byte, change p: whole) returns maybe whole
+    if p >= count(b) then
+        return nothing
+    end
+    let long = long_of(b[p + 1])
+    if long > 4 or p + long > count(b) then
+        return nothing
+    end
+    var v = 0
+    for i from 0 to long - 1
+        v = v * 256 + b[p + i + 1]
+    end
+    p = p + long
+    return v
+end
+
+-- A size at a place (a number of one to eight bytes without its marker; every bit a one:
+-- not known), and the place moved past it.
+function size_at(b: list of byte, change p: whole) returns maybe whole
+    if p >= count(b) then
+        return nothing
+    end
+    let first = b[p + 1]
+    let long = long_of(first)
+    if long > 8 or p + long > count(b) then
+        return nothing
+    end
+    let mask = shift_down(255, long)
+    var v = bits_and(first, mask)
+    var all_ones = v is mask
+    for i from 1 to long - 1
+        let next = b[p + i + 1]
+        v = v * 256 + next
+        if next is not 255 then
+            all_ones = false
+        end
+    end
+    p = p + long
+    if all_ones then
+        return not_known
+    end
+    return v
+end
+
+-- Bytes as a whole number, the highest first (the last eight, if there are more).
+function uint(d: list of byte) returns whole
+    let n = count(d)
+    if n is 0 then
+        return 0
+    end
+    if n > 8 then
+        return unsigned_big(d, n - 7, 8)
+    end
+    return unsigned_big(d, 1, n)
+end
+
+-- Four or eight bytes as a number with a point (the highest byte first); nought for any
+-- other length.
+function pointed(d: list of byte) returns number
+    let n = count(d)
+    if n is not 4 and n is not 8 then
+        return 0.0
+    end
+    var low: list of byte = []
+    for i from 0 to n - 1
+        add(change low, d[n - i])
+    end
+    if n is 4 then
+        return float_at(low, 1)
+    end
+    return double_at(low, 1)
+end
+
+-- The elements straight inside some bytes.
+function children(d: list of byte) returns list of Element
+    var out: list of Element = []
+    let n = count(d)
+    var p = 0
+    while p < n
+        if have id = id_at(d, change p) then
+            if have long = size_at(d, change p) then
+                var past = n
+                if long is not not_known then
+                    past = min(add64(p, long), n)
+                end
+                add(change out, Element(id: id, first: p, past: past))
+                p = past
+            else
+                leave
+            end
+        else
+            leave
+        end
+    end
+    return out
+end
+
+-- What's in the first of them with an ID.
+function child(d: list of byte, id: whole) returns maybe list of byte
+    for each e in children(d)
+        if e.id is id then
+            return bytes_at(d, e.first + 1, e.past - e.first)
+        end
+    end
+    return nothing
+end
+
+-- The number in the first of them with an ID.
+function child_uint(d: list of byte, id: whole, usual: whole) returns whole
+    if have c = child(d, id) then
+        return uint(c)
+    end
+    return usual
+end
+
+-- The smaller of a size and a limit (a size that isn't known is the limit).
+function at_most(long: whole, limit: whole) returns whole
+    if long is not_known or below64(limit, long) then
+        return limit
+    end
+    return long
+end
+
+-- A number with a point as Rust makes a whole number of so many bits without a sign of it:
+-- what's after the point dropped, nought for anything below nought or that isn't a number,
+-- the most there is for anything past it.
+function whole_of(x: number, bits: whole) returns whole
+    if not (x >= 1.0) then
+        return 0
+    end
+    if bits is 32 then
+        if x >= 4294967295.0 then
+            return 4294967295
+        end
+        return floor(x)
+    end
+    if x >= 18446744073709551616.0 then
+        return -1
+    end
+    if x >= 9223372036854775808.0 then
+        -- (The top bit, and the rest below it: `floor` won't make the lowest whole number.)
+        return add64(floor(x - 9223372036854775808.0), shift_left(1, 63))
+    end
+    return floor(x)
+end
+
+-- One whole number of 64 bits with a sign times another, going round past the top as Rust's
+-- does, then divided by a thousand towards nought.
+function thousandth(a: whole, b: whole) returns whole
+    let p = mul64(a, b)
+    if p < 0 then
+        return 0 - sub64(0, p) div 1000
+    end
+    return p div 1000
+end
+
+-- The bytes taken off the front of every frame of a track ("header stripping"), to be put
+-- back.
+function stripped(track: list of byte) returns list of byte
+    if have encodings = child(track, 28032) then
+        for each e in children(encodings)
+            if e.id is 25152 then
+                let encoding = bytes_at(encodings, e.first + 1, e.past - e.first)
+                if have packed = child(encoding, 20532) then
+                    if have how = child(packed, 16980) then
+                        if uint(how) is 3 then
+                            return child(packed, 16981) or else []
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return []
+end
+
+-- How long one packet of sound lasts, in millionths of a second (nought where that isn't
+-- always the same), for the frames laced together in a block.
+function packet_lasts(s: Sound) returns whole
+    var samples = 0
+    if s.codec is 3 then
+        samples = 1152
+    else if s.codec is 4 or s.codec is 5 then
+        samples = 1536
+    else if s.codec is 1 or s.codec is 2 then
+        samples = 1024
+    else if s.codec is 8 then
+        samples = 960
+    end
+    return samples * 1000000 div max(s.rate, 1)
+end
+
+-- A track's pictures, by its codec's name and private bytes. (100: by the Windows header in
+-- the private bytes, which the AVI reader knows.)
+function pictures_by(id: text, private: list of byte) returns Picture
+    if id is "V_MPEG4/ISO/AVC" then
+        return picture_of(1, private, "")
+    end
+    if id is "V_MPEGH/ISO/HEVC" then
+        return picture_of(3, private, "")
+    end
+    if id is "V_MPEG4/ISO/ASP" or id is "V_MPEG4/ISO/SP" or id is "V_MPEG4/ISO/AP" then
+        return picture_of(5, private, "")
+    end
+    if id is "V_MPEG1" or id is "V_MPEG2" then
+        return picture_of(7, private, "")
+    end
+    if id is "V_MJPEG" then
+        return picture_of(8, [], "")
+    end
+    if id is "V_VP8" then
+        return picture_of(10, [], "")
+    end
+    if id is "V_VP9" then
+        return picture_of(11, [], "")
+    end
+    if id is "V_AV1" then
+        return picture_of(0, [], "AV1")
+    end
+    if id is "V_MS/VFW/FOURCC" then
+        return picture_of(100, private, "")
+    end
+    if id is "V_REAL/RV40" or id is "V_REAL/RV30" then
+        return picture_of(0, [], "RealVideo")
+    end
+    if id is "V_THEORA" then
+        return picture_of(12, private, "")
+    end
+    return picture_of(0, [], id)
+end
+
+-- Its sound.
+function sounds_by(id: text, private: list of byte, rate: whole, channels: whole, bits: whole) returns Sound
+    if id is "A_AAC" then
+        return sound_of(1, private, "")
+    end
+    if starts_with(id, "A_AAC/") then
+        if count(private) >= 2 then
+            return sound_of(1, private, "")
+        end
+        -- (The old way: the settings made from what the track says.)
+        let rates = [
+            96000,
+            88200,
+            64000,
+            48000,
+            44100,
+            32000,
+            24000,
+            22050,
+            16000,
+            12000,
+            11025,
+            8000,
+            7350,
+        ]
+        var which = 4
+        for k from 1 to count(rates)
+            if rates[k] is rate then
+                which = k - 1
+                leave
+            end
+        end
+        var kind = 2
+        if contains(id, "SBR") then
+            kind = 5
+        else if contains(id, "MAIN") then
+            kind = 1
+        end
+        let first = bits_or(shift_left(kind, 3), shift_down(which, 1))
+        let second = bits_or(
+            low_bits(shift_left(bits_and(which, 1), 7), 8),
+            low_bits(shift_left(low_bits(channels, 8), 3), 8),
+        )
+        return sound_of(1, [first, second], "")
+    end
+    if id is "A_MPEG/L3" or id is "A_MPEG/L2" or id is "A_MPEG/L1" then
+        return sound_of(3, [], "")
+    end
+    if id is "A_AC3" or id is "A_AC3/BSID9" or id is "A_AC3/BSID10" then
+        return sound_of(4, [], "")
+    end
+    if id is "A_EAC3" then
+        return sound_of(5, [], "")
+    end
+    if id is "A_PCM/INT/LIT" then
+        return pcm(bits, false, false)
+    end
+    if id is "A_PCM/INT/BIG" then
+        return pcm(bits, true, false)
+    end
+    if id is "A_PCM/FLOAT/IEEE" then
+        return pcm(bits, false, true)
+    end
+    if id is "A_VORBIS" then
+        return sound_of(7, private, "")
+    end
+    if id is "A_OPUS" then
+        return sound_of(8, private, "")
+    end
+    if id is "A_ALAC" then
+        return sound_of(12, private, "")
+    end
+    if id is "A_DTS" then
+        return sound_of(10, [], "")
+    end
+    if id is "A_FLAC" then
+        -- (The private bytes: "fLaC" and the blocks of what the file says of itself, the
+        -- STREAMINFO first.)
+        if count(private) >= 42 and unsigned_big(private, 1, 4) is 1716281667 then
+            return sound_of(11, bytes_at(private, 9, 34), "")
+        end
+        return sound_of(0, [], "FLAC")
+    end
+    if id is "A_TRUEHD" then
+        return sound_of(0, [], "Dolby TrueHD")
+    end
+    if id is "A_MS/ACM" then
+        return sound_of(0, [], "Windows sound format")
+    end
+    return sound_of(0, [], id)
+end
+
+-- A codec's name: the bytes as words, without the noughts some files end it with.
+function named_by(c: list of byte) returns text
+    var n = count(c)
+    while n > 0 and c[n] is 0
+        n = n - 1
+    end
+    if n is 0 then
+        return ""
+    end
+    return text_at(c, 1, n)
+end
+
+function no_reader() returns Reader
+    return Reader(pos: 0, queue: [], given: 0, skipping: false, skip_before: 0)
+end
+
+function no_mkv() returns Mkv
+    return Mkv(
+        seen: false,
+        v_number: 0,
+        v_prefix: [],
+        heard: false,
+        a_number: 0,
+        a_prefix: [],
+        scale: 1000000,
+        seg_start: 0,
+        seg_end: 0,
+        first_cluster: 0,
+        cue_times: [],
+        cue_places: [],
+        frame_us: 0,
+        parsed: [],
+        v: no_reader(),
+        a: no_reader(),
+    )
+end
+
+-- The Cues read (at a place the segment's beginning or its SeekHead gave): when each is, and
+-- where its cluster is, for the pictures' track if there is one; in order of time, one for a
+-- cluster.
+function cues_read(change m: Mkv, pos: whole)
+    if have h = read_drive(pos, 16) then
+        var hp = 0
+        if (id_at(h, change hp) or else 0) is not cues_id then
+            return
+        end
+        if have long = size_at(h, change hp) then
+            if have c = read_drive(add64(pos, hp), at_most(long, 33554432)) then
+                var found: list of Cue = []
+                for each e in children(c)
+                    if e.id is 187 then
+                        let point = bytes_at(c, e.first + 1, e.past - e.first)
+                        if have stamped = child(point, 179) then
+                            let moment = uint(stamped)
+                            for each t in children(point)
+                                if t.id is 183 then
+                                    let place = bytes_at(point, t.first + 1, t.past - t.first)
+                                    var mine = true
+                                    if m.seen then
+                                        if have track = child(place, 247) then
+                                            mine = uint(track) is m.v_number
+                                        else
+                                            mine = false
+                                        end
+                                    end
+                                    if mine then
+                                        if have lies = child(place, 241) then
+                                            add(
+                                                change found,
+                                                Cue(
+                                                    moment: div64(mul64(moment, m.scale), 1000),
+                                                    place: add64(m.seg_start, uint(lies)),
+                                                ),
+                                            )
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                -- (In order of time, then of place; and of those that follow one another to
+                -- the same cluster, the first.)
+                let by_place = from x in found sort by x.place
+                let ordered = from x in by_place sort by x.moment
+                var times: list of byte = []
+                var places: list of byte = []
+                var last = 0
+                var any = false
+                for each x in ordered
+                    if not any or x.place is not last then
+                        row_put(change times, x.moment)
+                        row_put(change places, x.place)
+                    end
+                    any = true
+                    last = x.place
+                end
+                m.cue_times = times
+                m.cue_places = places
+            end
+        end
+    end
+end
+
+-- An MKV or WebM file opened (so many bytes long).
+function mkv_begun(size: whole) returns Opened can fail
+    -- The EBML header, then the Segment.
+    if have head = read_drive(0, 4096) then
+        var p = 0
+        let first = id_at(head, change p)
+        if have header_long = size_at(head, change p) then
+            p = add64(p, header_long)
+        else
+            fail "Not a Matroska file"
+        end
+        var q = p
+        if q < 0 or (id_at(head, change q) or else 0) is not segment then
+            fail "Not a Matroska file"
+        end
+        var seg_long = 0
+        if have long = size_at(head, change q) then
+            seg_long = long
+        else
+            fail "Not a Matroska file"
+        end
+        let seg_start = q
+        var seg_end = size
+        if seg_long is not not_known then
+            seg_end = min(seg_start + seg_long, size)
+        end
+        -- Along the segment's top as far as the first cluster (the Cues found by the
+        -- SeekHead on the way).
+        var pos = seg_start
+        var info: list of byte = []
+        var tracks: list of byte = []
+        var have_tracks = false
+        var cues_pos = -1
+        var first_cluster = 0
+        var guard = 0
+        while pos < seg_end and guard < 10000
+            guard = guard + 1
+            if have h = read_drive(pos, 16) then
+                var hp = 0
+                var id = 0
+                var long = 0
+                if have i = id_at(h, change hp) then
+                    id = i
+                else
+                    leave
+                end
+                if have l = size_at(h, change hp) then
+                    long = l
+                else
+                    leave
+                end
+                let body = pos + hp
+                if id is cluster_id then
+                    first_cluster = pos
+                    if have_tracks then
+                        leave
+                    end
+                else if id is info_id then
+                    info = read_drive(body, at_most(long, 1048576)) or else []
+                else if id is tracks_id then
+                    if have t = read_drive(body, at_most(long, 4194304)) then
+                        tracks = t
+                        have_tracks = true
+                    else
+                        have_tracks = false
+                    end
+                else if id is cues_id then
+                    cues_pos = pos
+                else if id is seekhead_id then
+                    if have sh = read_drive(body, at_most(long, 1048576)) then
+                        for each e in children(sh)
+                            if e.id is 19899 then
+                                let seek = bytes_at(sh, e.first + 1, e.past - e.first)
+                                if have target = child(seek, 21419) then
+                                    if have at = child(seek, 21420) then
+                                        if uint(target) is cues_id then
+                                            cues_pos = add64(seg_start, uint(at))
+                                        end
+                                    end
+                                end
+                            end
+                        end
+                    end
+                end
+                if long is not_known then
+                    leave
+                end
+                pos = add64(body, long)
+            else
+                fail "Can't read the file"
+            end
+        end
+        if not have_tracks then
+            fail "This file has no list of tracks"
+        end
+        var scale = 1000000
+        var duration = 0.0
+        if have s = child(info, 2807729) then
+            if uint(s) > 0 or uint(s) < 0 then
+                scale = uint(s)
+            end
+        end
+        if have d = child(info, 17545) then
+            duration = pointed(d)
+        end
+        var scale_number = number(scale)
+        if scale < 0 then
+            scale_number = scale_number + 18446744073709551616.0
+        end
+        var m = Mkv(
+            seen: false,
+            v_number: 0,
+            v_prefix: [],
+            heard: false,
+            a_number: 0,
+            a_prefix: [],
+            scale: scale,
+            seg_start: seg_start,
+            seg_end: seg_end,
+            first_cluster: first_cluster,
+            cue_times: [],
+            cue_places: [],
+            frame_us: 0,
+            parsed: [],
+            v: no_reader(),
+            a: no_reader(),
+        )
+        var picture = picture_of(0, [], "")
+        var sound = sound_of(0, [], "")
+        for each e in children(tracks)
+            if e.id is 174 then
+                let t = bytes_at(tracks, e.first + 1, e.past - e.first)
+                let numbered = child_uint(t, 215, 0)
+                let kind = child_uint(t, 131, 0)
+                var codec = ""
+                if have c = child(t, 134) then
+                    codec = named_by(c)
+                end
+                let private = child(t, 25506) or else []
+                let prefix = stripped(t)
+                if kind is 1 and not m.seen then
+                    let v = child(t, 224) or else []
+                    picture = pictures_by(codec, private)
+                    picture.wide = low_bits(child_uint(v, 176, 0), 32)
+                    picture.tall = low_bits(child_uint(v, 186, 0), 32)
+                    m.seen = true
+                    m.v_number = numbered
+                    m.v_prefix = prefix
+                else if kind is 2 and not m.heard then
+                    let a = child(t, 225) or else []
+                    var rate = 8000
+                    if have r = child(a, 181) then
+                        rate = whole_of(pointed(r), 32)
+                    end
+                    let channels = low_bits(child_uint(a, 159, 1), 16)
+                    let bits = low_bits(child_uint(a, 25188, 16), 16)
+                    sound = sounds_by(codec, private, rate, channels, bits)
+                    sound.rate = rate
+                    sound.channels = channels
+                    m.heard = true
+                    m.a_number = numbered
+                    m.a_prefix = prefix
+                end
+            end
+        end
+        if not m.seen and not m.heard then
+            fail "This file has no pictures or sound"
+        end
+        if m.heard then
+            m.frame_us = packet_lasts(sound)
+        end
+        if first_cluster is 0 then
+            m.first_cluster = pos
+        end
+        m.v.pos = m.first_cluster
+        m.a.pos = m.first_cluster
+        if cues_pos is not -1 then
+            cues_read(change m, cues_pos)
+        end
+        return Opened(
+            lasts: whole_of(duration * scale_number / 1000000.0, 64),
+            picture: picture,
+            sound: sound,
+            film: m,
+        )
+    end
+    fail "Can't read the file"
+end
+
+-- The frames laced together in a block (0: one frame; 1: the Xiph way; 2: all one size; 3:
+-- the EBML way).
+function laced(d: list of byte, lacing: whole) returns list of list of byte
+    var out: list of list of byte = []
+    let long = count(d)
+    if lacing is 0 or long is 0 then
+        add(change out, d)
+        return out
+    end
+    let n = d[1] + 1
+    var p = 1
+    var sizes: list of whole = []
+    if lacing is 1 then
+        for k from 1 to n - 1
+            var s = 0
+            while true
+                if p >= long then
+                    return out
+                end
+                let b = d[p + 1]
+                p = p + 1
+                s = s + b
+                if b is not 255 then
+                    leave
+                end
+            end
+            add(change sizes, s)
+        end
+    else if lacing is 3 then
+        if have first = size_at(d, change p) then
+            add(change sizes, first)
+        else
+            return out
+        end
+        for k from 1 to n - 2
+            let at = p
+            if have raw = size_at(d, change p) then
+                -- (With a sign: less the middle of what so many bytes can say.)
+                let bias = shift_left(1, 7 * (p - at) - 1) - 1
+                add(change sizes, max(sizes[count(sizes)] + raw - bias, 0))
+            else
+                return out
+            end
+        end
+    else
+        let each_long = (long - 1) div n
+        for k from 1 to n - 1
+            add(change sizes, each_long)
+        end
+    end
+    for each s in sizes
+        if p + s > long then
+            return out
+        end
+        add(change out, bytes_at(d, p + 1, s))
+        p = p + s
+    end
+    let from_here = min(p, long)
+    add(change out, bytes_at(d, from_here + 1, long - from_here))
+    return out
+end
+
+-- One block: its track's frames (apart, if they're laced) with their time, added to the
+-- cluster's packets. `grouped`: it's a Block in a BlockGroup, which says whether it's a key
+-- picture (`group_key`); a SimpleBlock has a flag.
+function block(m: Mkv, b: list of byte, cluster_time: whole, grouped: truth, group_key: truth, change out: Laid)
+    var p = 0
+    if have track = size_at(b, change p) then
+        if p + 3 > count(b) then
+            return
+        end
+        let rel = signed_big(b, p + 1, 2)
+        let flags = b[p + 3]
+        p = p + 3
+        let is_video = m.seen and track is m.v_number
+        if not is_video and not (m.heard and track is m.a_number) then
+            return
+        end
+        var key = bits_and(flags, 128) is not 0
+        if grouped then
+            key = group_key
+        end
+        let t = thousandth(add64(cluster_time, rel), m.scale)
+        var prefix = m.a_prefix
+        var lasts = m.frame_us
+        if is_video then
+            prefix = m.v_prefix
+            lasts = 0
+        end
+        let frames = laced(bytes_at(b, p + 1, count(b) - p), bits_and(shift_down(flags, 1), 3))
+        var k = 0
+        for each f in frames
+            let packet = Packet(
+                timed: true,
+                at: t + k * lasts,
+                data: prefix & f,
+                key: key or not is_video,
+            )
+            if is_video then
+                add(change out.video, packet)
+            else
+                add(change out.audio, packet)
+            end
+            k = k + 1
+        end
+    end
+end
+
+-- The cluster at a place, or the first after it, read and kept (which of those kept it is,
+-- from 1; 0: there's none).
+function cluster(change m: Mkv, wanted: whole) returns whole
+    for k from 1 to count(m.parsed)
+        if m.parsed[k].pos is wanted then
+            return k
+        end
+    end
+    var pos = wanted
+    var guard = 0
+    var body = 0
+    var long = 0
+    while true
+        guard = guard + 1
+        if not below64(pos, m.seg_end) or guard > 1000 then
+            return 0
+        end
+        if have h = read_drive(pos, 16) then
+            var hp = 0
+            var id = 0
+            if have i = id_at(h, change hp) then
+                id = i
+            else
+                return 0
+            end
+            if have l = size_at(h, change hp) then
+                long = l
+            else
+                return 0
+            end
+            if id is cluster_id then
+                body = add64(pos, hp)
+                leave
+            end
+            if long is not_known then
+                return 0
+            end
+            pos = add64(add64(pos, hp), long)
+        else
+            return 0
+        end
+    end
+    var data: list of byte = []
+    if long is not_known then
+        -- (A recording as it was made: the cluster goes on to the next thing at the top.)
+        if have d = read_drive(body, at_most(sub64(m.seg_end, body), 16777216)) then
+            let n = count(d)
+            var p = 0
+            var past = n
+            while p < n
+                let at = p
+                if have id = id_at(d, change p) then
+                    if id is cluster_id or id is info_id or id is tracks_id or id is cues_id or id is seekhead_id or id is 307544935 or id is 272869232 or id is 423732329 then
+                        past = at
+                        leave
+                    end
+                    if have inside = size_at(d, change p) then
+                        if inside is not not_known then
+                            p = add64(p, inside)
+                            if p < 0 then
+                                leave
+                            end
+                        end
+                    else
+                        leave
+                    end
+                else
+                    leave
+                end
+            end
+            data = bytes_at(d, 1, past)
+        else
+            return 0
+        end
+    else
+        if have d = read_drive(body, at_most(long, 67108864)) then
+            data = d
+        else
+            return 0
+        end
+    end
+    var laid = Laid(pos: pos, next: add64(body, count(data)), video: [], audio: [])
+    var cluster_time = 0
+    for each e in children(data)
+        if e.id is 231 then
+            cluster_time = uint(bytes_at(data, e.first + 1, e.past - e.first))
+        else if e.id is 163 then
+            block(
+                m,
+                bytes_at(data, e.first + 1, e.past - e.first),
+                cluster_time,
+                false,
+                false,
+                change laid,
+            )
+        else if e.id is 160 then
+            -- (A BlockGroup: the Block, a key picture unless there's a ReferenceBlock.)
+            let group = bytes_at(data, e.first + 1, e.past - e.first)
+            let kids = children(group)
+            var key = true
+            for each kid in kids
+                if kid.id is 251 then
+                    key = false
+                end
+            end
+            for each kid in kids
+                if kid.id is 161 then
+                    block(
+                        m,
+                        bytes_at(group, kid.first + 1, kid.past - kid.first),
+                        cluster_time,
+                        true,
+                        key,
+                        change laid,
+                    )
+                    leave
+                end
+            end
+        end
+    end
+    if count(m.parsed) >= 3 then
+        remove(change m.parsed, 1)
+    end
+    add(change m.parsed, laid)
+    return count(m.parsed)
+end
+
+-- The next packet of pictures (or of sound), and the film moved on.
+function mkv_next(change m: Mkv, video: truth) returns maybe Packet
+    if video and not m.seen then
+        return nothing
+    end
+    if not video and not m.heard then
+        return nothing
+    end
+    while true
+        var r = m.a
+        if video then
+            r = m.v
+        end
+        while r.given < count(r.queue)
+            let p = r.queue[r.given + 1]
+            r.given = r.given + 1
+            if not r.skipping or p.at >= r.skip_before then
+                r.skipping = false
+                if video then
+                    m.v = r
+                else
+                    m.a = r
+                end
+                return p
+            end
+        end
+        r.queue = []
+        r.given = 0
+        if video then
+            m.v = r
+        else
+            m.a = r
+        end
+        let k = cluster(change m, r.pos)
+        if k is 0 then
+            return nothing
+        end
+        -- (Each reader takes its own half of the cluster; the other half stays for the other.)
+        var c = m.parsed[k]
+        if video then
+            r.queue = c.video
+            c.video = []
+        else
+            r.queue = c.audio
+            c.audio = []
+        end
+        r.pos = c.next
+        m.parsed[k] = c
+        if video then
+            m.v = r
+        else
+            m.a = r
+        end
+    end
+    return nothing
+end
+
+-- How many of the Cues are at a time or before it, found by halving as Rust's
+-- `partition_point` halves; less one, or nought.
+function cue_before(m: Mkv, us: whole) returns whole
+    let times = m.cue_times
+    var size = row_long(times)
+    var base = 0
+    while size > 1
+        let half = size div 2
+        let mid = base + half
+        if row_at(times, mid) <= us then
+            base = mid
+        end
+        size = size - half
+    end
+    var past = base
+    if row_at(times, base) <= us then
+        past = base + 1
+    end
+    return max(past - 1, 0)
+end
+
+-- The cluster to begin at for a time: by the Cues, or by going along the clusters from the
+-- first, each one's time alone read.
+function cluster_for(m: Mkv, us: whole) returns Found
+    if row_long(m.cue_times) > 0 then
+        let k = cue_before(m, us)
+        return Found(pos: row_at(m.cue_places, k), moment: row_at(m.cue_times, k))
+    end
+    var pos = m.first_cluster
+    var best = Found(pos: pos, moment: 0)
+    var guard = 0
+    while below64(pos, m.seg_end) and guard < 100000
+        guard = guard + 1
+        if have h = read_drive(pos, 32) then
+            var hp = 0
+            var id = 0
+            var long = 0
+            let got = id_at(h, change hp)
+            let sized = size_at(h, change hp)
+            if have i = got then
+                id = i
+            else
+                leave
+            end
+            if have l = sized then
+                long = l
+            else
+                leave
+            end
+            if id is cluster_id then
+                var q = hp
+                if (id_at(h, change q) or else 0) is 231 then
+                    if have time_long = size_at(h, change q) then
+                        var stamp: list of byte = []
+                        if time_long >= 0 and q + time_long <= count(h) then
+                            stamp = bytes_at(h, q + 1, time_long)
+                        end
+                        let t = thousandth(uint(stamp), m.scale)
+                        if t > us then
+                            leave
+                        end
+                        best = Found(pos: pos, moment: t)
+                    end
+                end
+            end
+            if long is not_known then
+                leave
+            end
+            pos = add64(add64(pos, hp), long)
+        else
+            leave
+        end
+    end
+    return best
+end
+
+-- The pictures put at the cluster for a time: that cluster's time.
+function mkv_sought(change m: Mkv, us: whole) returns whole
+    let found = cluster_for(m, us)
+    m.parsed = []
+    m.v = Reader(pos: found.pos, queue: [], given: 0, skipping: false, skip_before: 0)
+    return found.moment
+end
+
+-- The sound put there, with what's more than a tenth of a second before the time passed
+-- over.
+function mkv_sought_sound(change m: Mkv, us: whole)
+    let found = cluster_for(m, us)
+    m.parsed = []
+    m.a = Reader(pos: found.pos, queue: [], given: 0, skipping: true, skip_before: us - 100000)
+end
+
+-- When the Cue at a time or before it is (nothing: the film has no Cues).
+function mkv_key_before(m: Mkv, us: whole) returns maybe whole
+    if row_long(m.cue_times) is 0 then
+        return nothing
+    end
+    return row_at(m.cue_times, cue_before(m, us))
+end

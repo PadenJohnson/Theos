@@ -4,16 +4,17 @@
 -- (`tools/bravotest media` holds each kind of file to the Rust that read it). It reads the
 -- file itself, by `drive`'s word, which whoever asks answers (`src/media/told.rs`).
 --
--- The kinds of file so far: MP4, MOV, M4V and 3GP (`mp4.bravo`).
+-- The kinds of file so far: MP4, MOV, M4V and 3GP (`mp4.bravo`); MKV and WebM (`mkv.bravo`).
 
 use machine
 use drive
 use "film"
 use "mp4"
+use "mkv"
 
--- A film or a song open: which kind of file (1: MP4 and its like), how long it lasts in
--- thousandths of a second, its pictures and its sound if it has them, and where each is
--- being read.
+-- A film or a song open: which kind of file (1: MP4 and its like; 2: MKV and WebM), how
+-- long it lasts in thousandths of a second, its pictures and its sound if it has them, and
+-- where each is being read (an MP4's two tracks, or an MKV as it's kept).
 record Film
     kind: whole
     lasts: whole
@@ -23,6 +24,7 @@ record Film
     sound: Sound
     v: Cursor
     a: Cursor
+    mkv: Mkv
 end
 
 -- An MP4's index with every sample of its two tracks written out (`rows`), for the Video
@@ -51,6 +53,7 @@ function mp4_opened(size: whole) returns Film can fail
         sound: sound_of(0, [], ""),
         v: no_cursor(),
         a: no_cursor(),
+        mkv: no_mkv(),
     )
     if m.seen then
         f.picture = pictures(m.picture)
@@ -69,29 +72,61 @@ function mp4_indexed(size: whole) returns Indexed can fail
     return Indexed(movie: m, picture_rows: rows(m.picture.table), sound_rows: rows(m.sound.table))
 end
 
+-- An MKV or WebM file opened.
+function mkv_opened(size: whole) returns Film can fail
+    let o = try mkv_begun(size)
+    return Film(
+        kind: 2,
+        lasts: o.lasts,
+        seen: o.film.seen,
+        picture: o.picture,
+        heard: o.film.heard,
+        sound: o.sound,
+        v: no_cursor(),
+        a: no_cursor(),
+        mkv: o.film,
+    )
+end
+
 -- The next packet of pictures, and of sound (nothing: there are no more).
 function next_video(change f: Film) returns maybe Packet
+    if f.kind is 2 then
+        return mkv_next(change f.mkv, true)
+    end
     return following(change f.v)
 end
 
 function next_audio(change f: Film) returns maybe Packet
+    if f.kind is 2 then
+        return mkv_next(change f.mkv, false)
+    end
     return following(change f.a)
 end
 
 -- The pictures put at the key picture at a time (millionths of a second) or before it, as
 -- near as the file allows: when that one is shown.
 function seek_video(change f: Film, us: whole) returns whole
+    if f.kind is 2 then
+        return mkv_sought(change f.mkv, us)
+    end
     return sought(change f.v, us)
 end
 
 -- The sound put at a time.
 function seek_audio(change f: Film, us: whole)
-    sought_sound(change f.a, us)
+    if f.kind is 2 then
+        mkv_sought_sound(change f.mkv, us)
+    else
+        sought_sound(change f.a, us)
+    end
 end
 
 -- When the key picture at a time or before it is shown, with nothing read (nothing: the
 -- file has no list of them).
 function key_before(f: Film, us: whole) returns maybe whole
+    if f.kind is 2 then
+        return mkv_key_before(f.mkv, us)
+    end
     if not f.v.there then
         return nothing
     end
