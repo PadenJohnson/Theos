@@ -1397,6 +1397,7 @@ What every program has:
 - `bytes_of(n, count)`, `bytes_of_big(n, count)`: a whole number as bytes
 - `bytes_of_text(words)`: a text as bytes
 - `float_bytes(n)`, `double_bytes(n)`: a number as four or eight bytes
+- `single(n)`: a number as four bytes can keep it (the nearest of those there is)
 - `crc32c_over(bytes, place, count, sum)`, `crc32_over(bytes, place, count, sum)`, `crc16_over(bytes, place, count, sum)`: a checksum over bytes from a place, carried on from a running value
 - `sha256_of(bytes)`: the SHA-256 of some bytes (32 bytes)
 - `aes_locked(key, bytes)`, `aes_opened(key, bytes)`: every sixteen bytes locked or opened by AES (a key of 16, 24 or 32 bytes)
@@ -1430,6 +1431,7 @@ What every program has:
 - `finite(n)`: is it a number (not infinity, not "not a number")?
 - `divided(a, b)`: a divided by b, by nought too (infinity, where `/` stops the program)
 - `decimals(n, places)`: the number written with so many figures after the point
+- `sin32(n)`, `cos32(n)`, `ln32(n)`, `log10_32(n)`, `power32(a, b)`, `atan2_32(a, b)`: the same worked out in numbers of 32 bits
 
 `use shade` (in a shader: "Shaders"):
 

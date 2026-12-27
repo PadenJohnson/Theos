@@ -150,6 +150,7 @@ may point the other way now.)
 - [MKV and WebM films read in Bravo (2026-12-26, evening)](#mkv-and-webm-films-read-in-bravo-2026-12-26-evening)
 - [Pinch, a cook book written in Bravo, and the words on a PDF's pages (2026-12-26, night)](#pinch-a-cook-book-written-in-bravo-and-the-words-on-a-pdfs-pages-2026-12-26-night)
 - [Dictation: a small network that listens, written in Bravo on the maths core's sums (2026-12-27)](#dictation-a-small-network-that-listens-written-in-bravo-on-the-maths-cores-sums-2026-12-27)
+- [PDF colour functions in Bravo (2026-12-27, later)](#pdf-colour-functions-in-bravo-2026-12-27-later)
 
 **Games and 3D**
 
@@ -9025,6 +9026,94 @@ hears it is doubted.
 - A line in Settings saying what Theos listens with, and a switch.
 - The ear's filter and the network's sums in Bravo, when Bravo has wide registers.
 - `signed` as quick as `unsigned` in Bravo's machine code.
+
+## PDF colour functions in Bravo (2026-12-27, later)
+
+Asked for on 27 December, after the listening: the PDF reader's colour functions. A PDF
+works some colours out rather than naming them: a tint's colour from its strength, the
+colours along a gradient from how far along. The standard has four kinds of function for it
+(a table of samples; an exponential; several stitched end to end; a small program in
+PostScript's words) and files use all four. `src/pdf/func.rs` was 333 lines of Rust; it's
+now `src/pdf/func.bravo`, 809 lines in the standard form, in the PDF reader's program, and
+`func.rs` is 28 lines that keep a function as the program made it and ask for its value.
+The drawing itself (`render.rs`) is still Rust and wasn't touched: it asks as it did.
+
+### The same bits
+
+The drawing works in numbers of 32 bits, and a colour function's answer goes straight into
+a colour, so the Bravo has to give the bits the Rust gave. Bravo's numbers are 64 bits.
+Two things make that exact:
+
+- **Sums.** Adding, taking away, multiplying, dividing and the square root, done in 64 bits
+  and then rounded to 32, give the 32-bit answer (the 64-bit one is near enough to the true
+  one that rounding twice can't land elsewhere). So every sum in `func.bravo` is rounded
+  where the Rust's was a 32-bit sum, in the same order: `rounded32(c0 + rounded32(t *
+  rounded32(c1 - c0)))`.
+- **What isn't a sum.** A power, a sine, a logarithm rounded twice can land elsewhere. Six
+  new words of `maths` hand those to the maths core's own 32-bit functions, the ones the
+  Rust called: `sin32`, `cos32`, `ln32`, `log10_32`, `power32`, `atan2_32`. And `single(n)`
+  (`machine`) rounds a number to 32 bits in one go. That's the new Rust in this piece: some
+  twenty lines.
+
+Small things had to be matched as they are: degrees to radians is a multiplication by a
+32-bit constant that is itself a 32-bit division; a whole number is made of a number
+towards nought, with the largest and smallest there are for one beyond them and nought for
+what isn't a number; `roll` turns the pile's top the way Rust's `rotate_right` does.
+
+### What it's held to
+
+The old Rust is in the test tool word for word (`reference/pdf/func.rs`), and `bravotest
+pdf functions` asks both the same things:
+
+- **Functions made up**, eight a file: every kind, with limits missing, the wrong way round
+  and out of range; tables of one and two directions with samples of every size, too few
+  bytes and too many; calculated functions of every word, braces inside braces, words that
+  aren't words; functions inside functions. Each asked for its value on twelve sets of
+  numbers. In 6,000 rounds: 48,004 functions, 499,474 answers, every one the same bits.
+- **Forty programs written to go at each word's edges**, on numbers that fill all of 32
+  bits (where a sum that wasn't rounded at once shows).
+- **The functions in the PDFs here**: only five, in three files. Those files' ten pages
+  were drawn before and after: the pictures are the same byte for byte.
+- **Thirty mistakes planted** in `func.bravo` one at a time (a sign, a limit, a rounding
+  left out, two words swapped): the check caught 27 at first. The three it missed (a shift
+  by 31 places, a product not rounded before it was added to, the pile's limit) are what
+  the forty programs were then written for; it catches all thirty now.
+
+### Where the Rust stopped, and what's different on purpose
+
+The Rust stopped the program (a panic, which in the app is a fault) on 11 in a hundred of
+the made-up functions. The Bravo stops on none:
+
+1. **Limits the wrong way round** (`/Domain [1 0]`): Rust's `clamp` refuses them. Now what's
+   given is left as it is.
+2. **The smallest whole number divided by minus one**, in a calculated function's `idiv`
+   and `mod`. Now it goes round, as the processor's own division would.
+3. **Samples of 12, 24 and 32 bits** were read as 8 bits from the wrong place. They're read
+   as the standard says now (held to answers worked out by hand), and a size there's no
+   such thing as makes no function instead of colours from nowhere.
+4. **Functions inside each other without end**, and braces likewise, used up the Rust's
+   stack. Sixteen deep and a hundred deep are the limits now.
+5. A table that says it has more than a million samples one way has a million.
+
+### How long it takes
+
+A value takes 6 millionths of a second for an exponential function, 13 for a calculated
+one and 22 for a table, where the Rust took 0.17, 0.44 and 0.47: thirty to forty-five times
+as long. A gradient is 256 values, so a millisecond and a half; a page's worth of tints,
+about the same. Nearly all of it is one thing: each of a sub-language's words that isn't
+the compiler's own code (`single`, `power32`, `rounded_down`) costs about half a millionth
+of a second to reach from machine code, because it's found by its name, as text, every
+time, and an exponential function's value is ten of them. `single` in place of
+`float_at(float_bytes(x), 1)` (two words and a list of four bytes made for each rounding)
+took the three from 10, 18 and 40 millionths to what they are. Reaching a word by its
+number, and making the commonest the compiler's own, is in STATUS.md (Speed, 8), with
+`signed`, which is the same thing.
+
+### What's left of the PDF reader in Rust
+
+The drawing (`render.rs`, 1,704 lines), the fonts (`fonts.rs`, `type1.rs`, `ttf.rs`: 1,279)
+and new PDFs written (`write.rs`, 333). Type 1 fonts are next, then the others, the drawing
+last.
 
 # Games and 3D
 
