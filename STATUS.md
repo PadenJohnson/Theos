@@ -125,6 +125,28 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Bravo's machine code made quicker, the second step: lists emptied where they are,
+  `maths`'s words called straight, a pile's top taken off** (27 December, evening; in the
+  test machine only): asked for that afternoon ("please continue work on the machine code as
+  well"). First a figure put right: a Type 1 font's reading takes 10.5 thousandths of a
+  second, not the 39 said that afternoon (the yardstick's first font had the program's own
+  compiling in it). Then counted, not only timed: a letter's outline took memory 189 times
+  where the Rust took it 40, most of it a pile made anew after every word. Three things
+  taught to the compiler: a list set to `[]` is emptied where it is when nothing else holds
+  it (and keeps its room); `maths`'s 24 words of numbers (`sin32`, `power32`,
+  `rounded_down`, `divided` ...) are sums for which machine code calls Rust's own function
+  straight, with the numbers as they are; `remove(change pile, n)` is machine code where `n`
+  is the last item. Where things aren't as usual (a list held twice, an item from the
+  middle) Rust is asked from where machine code is, not the interpreter gone back to.
+  Measured on the Pi 4: a calculated colour function's value in 5.4 millionths of a second
+  where it took 11.0, a letter's outline in 45 where it took 73.5 (memory taken 75 times,
+  not 189), a table of samples 8.9 for 10.6, an exponential function 2.4 for 2.8, a font
+  read 9.4 thousandths for 10.5. The same bits throughout: 35,591 colour answers and 59,160
+  letters as the Rust gave them, three test programs the same with machine code and without,
+  on ARM and as a PC's code, and `maths`'s answers as Python has them. Found by the way, and
+  said: finding a part's function by halves among its names gained nothing that could be
+  measured.
+
 - **Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a
   sum** (27 December, towards evening): the first step of the work asked for that day.
   Measured first: of a colour function's time and a Type 1 font's, 9% is in Bravo's own
@@ -139,20 +161,21 @@ Newest first; each has its account, with figures, in
 - **PDF Type 1 fonts in Bravo** (27 December, late afternoon; drawn in the test machine
   only): the fonts of PostScript, which papers made with LaTeX carry. `type1.bravo`, in the
   PDF program (727 lines, where there were 433 of Rust; 112 lines of Rust are left, which
-  keep a font as the program made it): the font unscrambled, its letters' names and
-  programs found, a letter's program run for its outline and its width. Held to the Rust
-  bit for bit: whether a file is a font, each letter by name and by code, every letter's
-  width and outline, on this computer's 72 Type 1 fonts (some 58,000 letters), 600 made-up
-  fonts a run, 41 at the words' edges and seven by hand; of 74 mistakes planted, all are
-  caught. Pages come out the same pictures, byte for byte. One place the Rust stopped: a
-  letter built of itself ran it out of stack (a PDF could have stopped the PDF app so);
-  the Bravo follows such letters four deep. The price: a whole font is read in 39
-  thousandths of a second where the Rust took 1.9 (a paper's first pages 38, 25 and 26
-  where they took 18, 14 and 16; later pages a tenth more), a letter's outline in 152
-  millionths where it took 9, kept after the first time. Found on the way, in the Rust
-  that's next to move (`fonts.rs`): where a PDF gives a Type 1 font Windows' table of
-  codes and no names, letters with accents are drawn as the font's first letter (before
-  this change as after); put right when that file moves.
+  keep a font as the program made it): the font unscrambled, its letters' names and programs
+  found, a letter's program run for its outline and its width. Held to the Rust bit for bit:
+  whether a file is a font, each letter by name and by code, every letter's width and
+  outline, on this computer's 72 Type 1 fonts (some 58,000 letters), 600 made-up fonts a
+  run, 41 at the words' edges and seven by hand; of 74 mistakes planted, all are caught.
+  Pages come out the same pictures, byte for byte. One place the Rust stopped: a letter
+  built of itself ran it out of stack (a PDF could have stopped the PDF app so); the Bravo
+  follows such letters four deep. The price: a whole font is read in 10.5 thousandths of a
+  second where the Rust took 1.9 (given as 39 until that evening, when the yardstick was
+  found to have the program's own compiling in it; a paper's first pages 38, 25 and 26 where
+  they took 18, 14 and 16; later pages a tenth more), a letter's outline in 152 millionths
+  where it took 9, kept after the first time. Found on the way, in the Rust that's next to
+  move (`fonts.rs`): where a PDF gives a Type 1 font Windows' table of codes and no names,
+  letters with accents are drawn as the font's first letter (before this change as after);
+  put right when that file moves.
 
 - **Listening with a network that has heard more kinds of speech: Moonshine, in Bravo** (27
   December, afternoon; not tried with a real microphone): asked for that morning ("a
@@ -1019,9 +1042,10 @@ Across everything below, in this order:
 2. **The machine code Bravo writes, made quicker** (asked for on 27 December 2026, as the
    work after the second listening network and the Type 1 fonts; The kernel in Bravo, 1,
    and Speed, 6 to 8). What has moved into Bravo is right, and slow beside the Rust it took
-   the place of: on 27 December a Type 1 font was read in 39 thousandths of a second where
-   the Rust took 1.9, a letter's outline made in 152 millionths where it took 9, a colour
-   function's value in 6 to 21 where it took 0.2 to 0.5. Where Bravo's machine code keeps
+   the place of: on 27 December a Type 1 font was read in 10.5 thousandths of a second where
+   the Rust took 1.9 (39 was said at first, wrongly: the program's own compiling was in
+   it), a letter's outline made in 152 millionths where it took 9, a colour function's
+   value in 6 to 21 where it took 0.2 to 0.5. Where Bravo's machine code keeps
    plain numbers in the processor's registers it's already as quick as Rust (the shaders:
    0.8 to 1.35 times). So, in this order, each step timed on those three and on the table
    of every part against its Rust (docs/development.md, "Frames that cost what they use"):
@@ -1048,6 +1072,23 @@ Across everything below, in this order:
    lock where a value stays on its core), the words still asked of Rust (10%: (a) above,
    and the plain ones done by machine code), memory (8%: (c) above), what's left to the
    interpreter (7%).
+   **The second step, that evening**: a list set to `[]` emptied where it is, `maths`'s
+   words of numbers called straight from machine code, a pile's top taken off by machine
+   code, and Rust asked from where machine code is when things aren't as usual. A calculated
+   colour function's value in 5.4 millionths of a second (the Rust: 0.45), a table of
+   samples in 8.9 (0.47), an exponential function in 2.4 (0.18), a letter's outline in 45
+   (10), a font read in 9.4 thousandths (1.85): from 4 to 19 times the Rust's now. What the
+   counting and the trees left over say is next, in the order it weighs: **(1)** a call that
+   hands over a record's field to be changed (`taken_off(change s.pile, ...)`) is the
+   interpreter's still, with memory taken for it, five times a letter; **(2)** small records
+   made for one use (where a word begins and ends: 4,000 a font read, two takings each) kept
+   as their parts in places, never made; **(3)** the rest of the trees with numbers in them:
+   `finite`, `floor`, `abs`, the square root and a minus sign as sums machine code does;
+   **(4)** the asking itself: six takings of memory for an exponential function's value, the
+   list handed in, the list handed back and the frames; **(5)** a table of samples takes
+   memory sixteen times a value: its numbers read out of bytes by a word asked of Rust
+   (`unsigned_big` with the count in a name), and lists made for each corner; then the
+   counts without a lock, as before.
    What the profiles said before (22 December, after the frames), and what's done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
@@ -1252,9 +1293,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    words of `maths`; a calculated function's text is read by the program's own reader of
    things, so the page's lexer in Rust wasn't needed); and Type 1 fonts (27 December, late
    afternoon: 433 lines; a font unscrambled, its letters' programs run, every width and
-   outline the same bits on 72 real fonts and 600 made up; a font is read in 39 thousandths
-   of a second where the Rust took 1.9, which the next work on the machine code is measured
-   by). Next the other fonts (TrueType's and OpenType's tables, CFF, and which letter a
+   outline the same bits on 72 real fonts and 600 made up; a font is read in 10.5
+   thousandths of a second where the Rust took 1.9 (not 39, as was said until that evening),
+   which the next work on the machine code is measured by). Next the other fonts (TrueType's and OpenType's tables, CFF, and which letter a
    code means: 846 lines), each numbers or bytes in and out, held exactly; the page's
    instructions themselves last,
    and writing new PDFs, 480); (c) Settings,
@@ -1410,6 +1451,11 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    the 32-bit sine and power. To do: words reached by a number worked out when the program
    is made ready, not by name; and the commonest made the compiler's own (`signed`,
    `single`, rounding down). The input devices' part and the file systems use `signed` too.
+   **Done of it on 27 December**: `single` is a sum (the afternoon), and `maths`'s 24 words
+   of numbers are sums for which machine code calls Rust's function straight, by the word's
+   number (the evening): a calculated colour function is 12 times the Rust's now, not 30 to
+   45. Left: `signed` and the other words of `machine` that read bytes with the count in a
+   name, `finite`, and the words of the other sub-languages, which are still found by name.
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and
