@@ -66,6 +66,11 @@ ways. **Its next log**, the lines to read:
   ready in N us`, then `library: on ...` with as much free as before, and every photo, song
   and document where it was; Settings and Notes kept over a start; and, with an app open, a
   hibernation or a sleep the app comes back from (it was closed before).
+- **Pinch** (since 26 December, night): it opens from the Applications menu (the fifth
+  tile); New recipe's Add a photo shows the photos in Theos storage as pictures within a few
+  seconds; Import reads a web page's PDF and shows its lines (the log says nothing of it
+  unless the reader stops: `pdf: ... stopped`); a film, a sound and a document pressed on a
+  recipe's page open in Videos, Music and PDF; Read aloud is heard.
 - **The EDID reader in Bravo**: `parts: edid ready in N us, with N bytes of machine code`
   once a monitor is lit by Theos's own driver, with the same sizes and rates in Settings >
   Display as before.
@@ -108,6 +113,23 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Pinch, a cook book ("A pinch of me"), written in Bravo; and the words on a PDF's pages**
+  (26 December, night; not tried on a real computer): asked for that day. The book from A to
+  Z with pictures, a search that forgives a slip of the fingers, the food types, and what
+  goes well with what; a recipe's page (ingredients to tick, steps, its films, sounds and
+  documents, which open in their apps, Read aloud); a wizard of six pages for a new recipe;
+  and Import, which takes a recipe from a web page kept as a PDF, shows every line with what
+  it took it for, and lets a press or a drag put that right. 5,499 lines of Bravo and about
+  250 of Rust (four words a Bravo app lacked: the files of a kind, a file opened in its app,
+  a PDF's words, a photo filling a box). The PDF reader's program can now say what's written
+  on a page: of the 33,759 words `pdftotext` reads off the 27 PDFs here it has 33,718, the
+  rest being 4 in one document and 37 that `pdftotext` runs together on a page whose letters
+  are placed one by one. On 8 real recipe pages, held to what each says of its own recipe:
+  the name right on all 8, 85 of 88 ingredients and 51 of 58 steps found. Its icon is a
+  mixing bowl with a whisk and a cup pouring in, and the app wears the same bowl, the icon's
+  colour, a colour for each food type and wavy lines (asked for that night). Not there:
+  finding a recipe by saying it (Theos doesn't listen yet), a photo taken out of the PDF,
+  PDFs straight from a stick, printing.
 - **MKV and WebM films read in Bravo** (26 December, evening; not tried on a real
   computer): the second kind of file in the films' program (595 lines of Rust gone,
   1,125 of Bravo), with nothing changed in the Rust that asks. Held to the Rust on 495
@@ -848,6 +870,10 @@ Newest first; each has its account, with figures, in
   proposals; going back through days waits for storage that can.)
 - **The stick's boot loader is replaced** with the push of 23 December (asked first),
   so the stick at hand goes back to the version before by itself too.
+- **Characters and stories from the public domain may be used** (26 December 2026) in the
+  games, sounds, voices and clips made for Theos, so that they're about someone people know:
+  the original works' own versions (a book's, not a later film's look, music or voices),
+  each one's standing checked first and said in the notes.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
@@ -1556,6 +1582,27 @@ log, which may come later. In the order I'd take it:
 5. **Its graphics chip** (AMD): drawn by the processor until then, as on any card Theos
    doesn't know. The largest piece, and the one the end goal (Steam's games running on
    Theos) rests on: AMD's graphics are openly documented.
+
+### Pinch, the cook book
+
+([docs/features.md](docs/features.md), "Pinch"; how it was built: docs/development.md.)
+
+1. **Finding a recipe by saying it** (asked for with the app): waits for listening ("The
+   voice and the neural engine", 3, of which this is now the first use wanted); the search
+   box has room for its button.
+2. **The recipe's photo from the web page**: the biggest picture on the PDF's first pages,
+   kept with the recipe (a JPEG in the PDF as it is; others packed as one).
+3. **From a stick**: PDFs and photos chosen where they are, and copied in.
+4. **Cooking from it**: a page in big letters, a step at a time, read aloud as it's turned,
+   with a timer where a step says how long (the Clock's); the amounts for more people or
+   fewer; a shopping list into Notes.
+5. **Printing a recipe**, and the Applications menu's search finding recipes (the book's
+   reader as one of the kernel's parts, as Notes' is).
+6. **The import**: a person's own PDFs from Chrome, Edge, Firefox and Safari tried (only
+   Chromium's were, from pages fetched without their scripts); columns shown out of their
+   order; headings in more languages; the 76 millionths of a second the reader takes for
+   each run of letters.
+7. **Food types of one's own**, and a recipe under more than one.
 
 ### Bravo
 
