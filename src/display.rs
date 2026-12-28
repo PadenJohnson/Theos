@@ -372,9 +372,10 @@ fn with_boot_esp<R>(storage: &mut Storage, usb: &mut Usb, f: impl FnOnce(&mut fs
 }
 
 /// The logs a Theos installed on one of the computer's own disks left on its boot partition
-/// (LASTLOG.TXT, THEOSLOG.TXT), when Theos runs from its stick: copied with the stick's own
-/// diagnostics as DISK-LASTLOG.TXT and DISK-THEOSLOG.TXT, so a start from the disk that went
-/// wrong can be read on another computer too.
+/// (LASTLOG.TXT, THEOSLOG.TXT, and STOPPED.TXT from when an app last stopped there), when
+/// Theos runs from its stick: copied with the stick's own diagnostics as DISK-LASTLOG.TXT,
+/// DISK-THEOSLOG.TXT and DISK-STOPPED.TXT, so a start from the disk that went wrong can be
+/// read on another computer too.
 pub fn installed_logs(storage: &mut Storage, usb: &Usb) -> Vec<(&'static str, Vec<u8>)> {
     let boot = usb.boot_disk_id();
     let mut out = Vec::new();
@@ -390,7 +391,7 @@ pub fn installed_logs(storage: &mut Storage, usb: &Usb) -> Vec<(&'static str, Ve
                 let boot_dir = vol.find(dev, &root, "boot").ok().flatten().filter(|d| d.is_dir).ok_or("no Theos")?;
                 vol.find(dev, &boot_dir, "kernel").ok().flatten().ok_or("no Theos")?;
                 let mut logs = Vec::new();
-                for (name, copy) in [("LASTLOG.TXT", "DISK-LASTLOG.TXT"), ("THEOSLOG.TXT", "DISK-THEOSLOG.TXT")] {
+                for (name, copy) in [("LASTLOG.TXT", "DISK-LASTLOG.TXT"), ("THEOSLOG.TXT", "DISK-THEOSLOG.TXT"), ("STOPPED.TXT", "DISK-STOPPED.TXT")] {
                     if let Some(f) = vol.find(dev, &root, name).ok().flatten() {
                         if let Ok(data) = vol.read_file(dev, &f) {
                             logs.push((copy, data));

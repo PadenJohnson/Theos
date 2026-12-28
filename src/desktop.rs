@@ -2217,7 +2217,17 @@ impl Desktop {
         self.windows.retain(|w| w.app != app);
         self.order.retain(|a| *a != app);
         self.fresh_state(app);
-        self.toast = Some((format!("{} stopped working and was closed. Everything else is as it was.", app.name()), now + 12 * HZ));
+        // What happened is saved at once, under a name of its own (STOPPED.TXT: the log as it
+        // stood when an app last stopped), on the drive Theos started from, and on a Theos
+        // stick too if that was the computer's own disk: so it's there to be read however
+        // the computer is turned off after, with nobody having to think of F12. (Photos was
+        // stopped on a laptop on 28 December 2026 and the log that came back was of another
+        // start, with nothing of it.)
+        let saved = self.save_log_files("STOPPED.TXT", true);
+        self.toast = Some((
+            format!("{} stopped working and was closed. Everything else is as it was.{}", app.name(), if saved { " Log saved: STOPPED.TXT." } else { "" }),
+            now + 12 * HZ,
+        ));
         // (Boot option "failtest" with more ways to fail: open again for the next.)
         if let Some(next) = self.fail_more.pop() {
             self.fail_test = Some((app, next));
@@ -3573,7 +3583,9 @@ impl Desktop {
         self.save_log_files(name, false);
     }
 
-    fn save_log_files(&mut self, name: &'static str, quiet: bool) {
+    /// The log to the drive Theos started from (and the rest, as F12 then S saves them),
+    /// under `name`; with `quiet`, no notice of it. Whether it was saved anywhere.
+    fn save_log_files(&mut self, name: &'static str, quiet: bool) -> bool {
         // What's plugged into the monitor sockets right now belongs in it.
         crate::intel::log_sockets();
         let mut text = String::new();
@@ -3617,20 +3629,20 @@ impl Desktop {
         // Started from the computer's own disk (installed): to a Theos stick or USB drive as
         // well, to carry to another computer.
         let internal = self.usb.boot_disk_id().is_some_and(|id| self.storage.boot_internal(id).is_some());
-        let msg = if internal {
+        let (msg, kept) = if internal {
             let usb = self.usb.save_diagnostics(&files).or_else(|e| {
                 kprintln!("diagnostics: to USB: {} (trying again)", e);
                 self.usb.save_diagnostics(&files)
             });
             match (usb, saved) {
-                (Ok(label), _) => format!("Saved {} on {} (and on this computer's disk)", names.join(", "), label),
-                (Err(e), Ok(())) => format!("Saved {} on this computer's disk; not on a USB drive: {}", names.join(", "), e),
-                (Err(e), Err(e2)) => format!("Couldn't save: {} ({})", e, e2),
+                (Ok(label), _) => (format!("Saved {} on {} (and on this computer's disk)", names.join(", "), label), true),
+                (Err(e), Ok(())) => (format!("Saved {} on this computer's disk; not on a USB drive: {}", names.join(", "), e), true),
+                (Err(e), Err(e2)) => (format!("Couldn't save: {} ({})", e, e2), false),
             }
         } else {
             match saved {
-                Ok(()) => format!("Saved {} on the Theos stick", names.join(", ")),
-                Err(e) => format!("Couldn't save to the Theos stick: {}", e),
+                Ok(()) => (format!("Saved {} on the Theos stick", names.join(", ")), true),
+                Err(e) => (format!("Couldn't save to the Theos stick: {}", e), false),
             }
         };
         drop(report);
@@ -3638,6 +3650,7 @@ impl Desktop {
         if !quiet {
             self.toast = Some((msg, Self::now() + 8 * HZ));
         }
+        kept
     }
 
     fn draw_log(&self, c: &mut Canvas) {
@@ -6437,6 +6450,17 @@ impl Desktop {
         }
     }
 
+    /// The box to type in at the top of the Applications menu, to find anything (a folder's
+    /// own view has none).
+    fn find_field(&self) -> Option<Rect> {
+        if self.folder.is_some() {
+            return None;
+        }
+        let b = self.menu_box();
+        let fw = (b.w - text_width("Applications", Size::Medium, true) - 90).min(300);
+        Some(Rect::new(b.x + b.w - 24 - fw, b.y + 16, fw, 36))
+    }
+
     fn draw_apps_menu(&self, c: &mut Canvas) {
         let Some(sel) = self.apps_menu else { return };
         let b = self.menu_box();
@@ -6445,17 +6469,18 @@ impl Desktop {
         // The heading, and the box to type in to find an app.
         let title = self.folder.map(|f| f.name()).unwrap_or("Applications");
         c.text(b.x + 26, b.y + 22, title, Size::Medium, true, INK);
-        if self.folder.is_none() {
-            let fw = (b.w - text_width(title, Size::Medium, true) - 90).min(300);
-            let f = Rect::new(b.x + b.w - 24 - fw, b.y + 16, fw, 36);
+        if let Some(f) = self.find_field() {
             c.round_rect_alpha(f.x, f.y, f.w, f.h, 18, rgb(255, 255, 255), 190);
             // A magnifying glass.
             let (gx, gy) = (f.x + 20, f.y + 16);
             c.circle(gx, gy, 7, INK_DIM);
             c.circle(gx, gy, 5, rgb(250, 251, 253));
             c.line_thick(gx + 4, gy + 4, gx + 9, gy + 9, 3, INK_DIM);
+            // (The mark where typing goes is there from the first: whatever's typed with the
+            // menu open goes into this box, clicked or not.)
             if self.menu_find.is_empty() {
-                c.text(f.x + 38, f.y + 9, "Type to find anything", Size::Small, false, INK_DIM);
+                c.fill_rect(f.x + 38, f.y + 9, 2, 18, crate::gfx::accent());
+                c.text(f.x + 46, f.y + 9, "Type to find anything", Size::Small, false, INK_DIM);
             } else {
                 let tw = c.text(f.x + 38, f.y + 9, &self.menu_find, Size::Small, true, INK);
                 c.fill_rect(f.x + 38 + tw + 2, f.y + 9, 2, 18, crate::gfx::accent());
@@ -7493,6 +7518,12 @@ impl Desktop {
             if let Some(k) = (0..self.find_area().3).find(|&k| self.find_item(k).contains(x, y)) {
                 let h = self.find_hits[k].clone();
                 return self.open_hit(h);
+            }
+            // (The box to type in: what's typed with the menu open goes there already, so a
+            // click on it has only to leave the menu open. It closed the menu, as a click on
+            // an empty part of it does, until 28 December 2026.)
+            if self.find_field().is_some_and(|f| f.contains(x, y)) {
+                return true;
             }
             let on_menu = self.menu_box().contains(x, y);
             let on_button = self.apps_button().contains(x, y);
