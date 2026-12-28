@@ -835,10 +835,23 @@ function fax(d: list of byte, k: whole, across: whole, down: whole, black_is_one
         if two then
             var a0 = -1
             var on_white = true
+            -- (How far along the row above the looking has got: every change before `from`
+            -- is at or before where this row has got to, so the next is looked for from
+            -- there and not from the row's beginning. Only if this row goes back, which a
+            -- damaged page can make it do, is it looked for from the beginning again.)
+            var from = 1
+            var was = -1
             while a0 < wide
                 -- The first change in the row above right of where this row has got to, of
                 -- the other colour (the odd ones are where black begins).
-                var i = 1
+                if a0 < was then
+                    from = 1
+                end
+                was = a0
+                while from <= count(above) and above[from] <= a0
+                    from = from + 1
+                end
+                var i = from
                 while i <= count(above) and (above[i] <= a0 or (i mod 2 is 1) is not on_white)
                     i = i + 1
                 end
