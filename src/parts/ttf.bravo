@@ -1,0 +1,258 @@
+-- A TrueType font cut down to the shapes a new PDF uses: the shapes keep their numbers, the
+-- ones not used become empty, and only the tables a PDF's reader needs are kept. (Writer's
+-- "Save as PDF" and a window's picture printed to a PDF put Theos's own fonts in so; an
+-- app asks for it as Theos itself does.)
+--
+-- This was Rust until 28 December 2026 (`src/pdf/ttf.rs`), and is held to what that made,
+-- byte for byte: `bravotest ttf`.
+
+use machine
+
+-- Where one of a font's tables is: how far into the file it begins, and how long it is
+-- (-1: there's no such table).
+record Table
+    at: whole
+    long: whole
+end
+
+-- Two bytes so far into a row, the higher first (0 if they aren't all there); and four.
+function two_at(b: list of byte, o: whole) returns whole
+    if o + 2 > count(b) then
+        return 0
+    end
+    return unsigned_big(b, o + 1, 2)
+end
+
+function four_at(b: list of byte, o: whole) returns whole
+    if o + 4 > count(b) then
+        return 0
+    end
+    return unsigned_big(b, o + 1, 4)
+end
+
+-- The same so far into one of the font's tables.
+function two_in(font: list of byte, t: Table, o: whole) returns whole
+    if o + 2 > t.long then
+        return 0
+    end
+    return unsigned_big(font, t.at + o + 1, 2)
+end
+
+function four_in(font: list of byte, t: Table, o: whole) returns whole
+    if o + 4 > t.long then
+        return 0
+    end
+    return unsigned_big(font, t.at + o + 1, 4)
+end
+
+-- The font's table of a name of four letters: the first of that name that lies inside the
+-- file. (A table whose place and length aren't in the file to be read is one at the file's
+-- start with nothing in it, as it was to the Rust.)
+function table(font: list of byte, name: text) returns Table
+    let many = two_at(font, 4)
+    let wanted = bytes_of_text(name)
+    for i from 0 to many - 1
+        let r = 12 + i * 16
+        if r + 4 > count(font) then
+            leave
+        end
+        let at = four_at(font, r + 8)
+        let long = four_at(font, r + 12)
+        if at + long <= count(font) and bytes_at(font, r + 1, 4) is wanted then
+            return Table(at: at, long: long)
+        end
+    end
+    return Table(at: 0, long: -1)
+end
+
+-- A table's sum: its bytes as numbers of four, the higher first (the last filled out with
+-- noughts), added up in 32 bits.
+function sum_of(d: list of byte) returns whole
+    var s = 0
+    let whole_ones = count(d) div 4
+    for k from 0 to whole_ones - 1
+        s = low_bits(s + unsigned_big(d, k * 4 + 1, 4), 32)
+    end
+    let left = count(d) - whole_ones * 4
+    if left > 0 then
+        var w = 0
+        for k from 1 to 4
+            w = w * 256
+            if k <= left then
+                w = w + d[whole_ones * 4 + k]
+            end
+        end
+        s = low_bits(s + w, 32)
+    end
+    return s
+end
+
+-- Where a shape begins and ends in the table of shapes, by the table of places (`long`:
+-- its places are four bytes each; else two, and half what they mean).
+function begins(font: list of byte, loca: Table, long: truth, g: whole) returns whole
+    if long then
+        return four_in(font, loca, g * 4)
+    end
+    return two_in(font, loca, g * 2) * 2
+end
+
+function ends(font: list of byte, loca: Table, long: truth, g: whole) returns whole
+    if long then
+        return four_in(font, loca, g * 4 + 4)
+    end
+    return two_in(font, loca, g * 2 + 2) * 2
+end
+
+-- A place in the table of shapes written at the end of the table of places: four bytes, the
+-- highest first.
+function put_place(change places: list of byte, at: whole)
+    add(change places, low_bits(shift_right(at, 24), 8))
+    add(change places, low_bits(shift_right(at, 16), 8))
+    add(change places, low_bits(shift_right(at, 8), 8))
+    add(change places, low_bits(at, 8))
+end
+
+-- The font with only the shapes `used` says (and those they're built from): nothing if it
+-- can't be read as a font.
+function subset(font: list of byte, used: list of whole) returns maybe list of byte
+    let head = table(font, "head")
+    let maxp = table(font, "maxp")
+    let loca = table(font, "loca")
+    let glyf = table(font, "glyf")
+    if head.long < 0 or maxp.long < 0 or loca.long < 0 or glyf.long < 0 then
+        return nothing
+    end
+    -- (A `head` too short for what's written into it below: the Rust this was stopped
+    -- Theos there.)
+    if head.long < 52 then
+        return nothing
+    end
+    let long = two_in(font, head, 50) is not 0
+    let n = two_in(font, maxp, 4)
+    -- Which shapes are kept, by number (a byte each: there can be 65,536), and those still
+    -- to be looked into for the shapes they're built from.
+    var kept: list of byte = [0]
+    while count(kept) < 65536
+        kept = kept & kept
+    end
+    var todo: list of whole = []
+    for each g in used
+        if g >= 0 and g < n and kept[g + 1] is 0 then
+            kept[g + 1] = 1
+            add(change todo, g)
+        end
+    end
+    if kept[1] is 0 then
+        kept[1] = 1
+        add(change todo, 0)
+    end
+    while count(todo) > 0
+        let g = todo[count(todo)]
+        remove(change todo, count(todo))
+        let a = begins(font, loca, long, g)
+        let b = ends(font, loca, long, g)
+        if b <= a or b > glyf.long then
+            skip
+        end
+        -- (A shape built from others: its count of outlines is below nought.)
+        if b - a >= 2 and unsigned_big(font, glyf.at + a + 1, 2) >= 32768 then
+            let d = Table(at: glyf.at + a, long: b - a)
+            var p = 10
+            while true
+                let flags = two_in(font, d, p)
+                let part = two_in(font, d, p + 2)
+                if kept[part + 1] is 0 then
+                    kept[part + 1] = 1
+                    add(change todo, part)
+                end
+                p = p + 6
+                if bits_and(flags, 1) is not 0 then
+                    p = p + 2
+                end
+                if bits_and(flags, 8) is not 0 then
+                    p = p + 2
+                else if bits_and(flags, 64) is not 0 then
+                    p = p + 4
+                else if bits_and(flags, 128) is not 0 then
+                    p = p + 8
+                end
+                if bits_and(flags, 32) is 0 or p >= d.long then
+                    leave
+                end
+            end
+        end
+    end
+    -- The shapes kept, one after another, each filled out to a multiple of four bytes; and
+    -- where each begins (four bytes a place).
+    -- (A byte at a time: a row joined onto with `&` is copied whole each time, and there can
+    -- be thousands of shapes.)
+    var shapes: list of byte = []
+    var places: list of byte = []
+    for g from 0 to n - 1
+        put_place(change places, count(shapes))
+        if kept[g + 1] is not 0 then
+            let a = begins(font, loca, long, g)
+            let b = ends(font, loca, long, g)
+            if b > a and b <= glyf.long then
+                for k from glyf.at + a + 1 to glyf.at + b
+                    add(change shapes, font[k])
+                end
+                while count(shapes) mod 4 is not 0
+                    add(change shapes, 0)
+                end
+            end
+        end
+    end
+    put_place(change places, count(shapes))
+    -- The head: its own sum's correction nought, and its places said to be four bytes.
+    var new_head = bytes_at(font, head.at + 1, head.long)
+    for k from 9 to 12
+        new_head[k] = 0
+    end
+    new_head[51] = 0
+    new_head[52] = 1
+    -- The tables kept, in the order of their names.
+    var tables: list of list of byte = []
+    var names: list of text = []
+    for each name in ["cvt ", "fpgm", "glyf", "head", "hhea", "hmtx", "loca", "maxp", "prep"]
+        if name is "glyf" then
+            add(change tables, shapes)
+            add(change names, name)
+        else if name is "loca" then
+            add(change tables, places)
+            add(change names, name)
+        else if name is "head" then
+            add(change tables, new_head)
+            add(change names, name)
+        else
+            let t = table(font, name)
+            if t.long >= 0 then
+                add(change tables, bytes_at(font, t.at + 1, t.long))
+                add(change names, name)
+            end
+        end
+    end
+    -- The file: its head (what it is, how many tables, and three numbers that help a
+    -- search of them), each table's name, sum, place and length, then the tables.
+    let many = count(tables)
+    var power = 1
+    var log = 0
+    while power * 2 <= many
+        power = power * 2
+        log = log + 1
+    end
+    var out = bytes_of_big(65536, 4) & bytes_of_big(many, 2) & bytes_of_big(power * 16, 2) & bytes_of_big(log, 2) & bytes_of_big(many * 16 - power * 16, 2)
+    var at = 12 + many * 16
+    for k from 1 to many
+        out = out & bytes_of_text(names[k]) & bytes_of_big(sum_of(tables[k]), 4) & bytes_of_big(at, 4) & bytes_of_big(count(tables[k]), 4)
+        at = at + count(tables[k])
+        at = at + (4 - at mod 4) mod 4
+    end
+    for k from 1 to many
+        out = out & tables[k]
+        while count(out) mod 4 is not 0
+            add(change out, 0)
+        end
+    end
+    return out
+end

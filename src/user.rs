@@ -2710,13 +2710,15 @@ fn player(v: u64) -> u32 {
 
 /// The functions of Theos's parts an app may ask for (`call::PART`): those that only work
 /// values out, for what apps carry of the kernel's own code (spelling, what was meant
-/// despite a slip of the fingers, and what an email says about itself). (Notes, Contacts
-/// and the Calendar, in Bravo, work their files out with the parts themselves.)
-const PARTS_FOR_APPS: [(&str, &[&str]); 4] = [
+/// despite a slip of the fingers, what an email says about itself, and a font cut down to
+/// the shapes a new PDF uses). (Notes, Contacts and the Calendar, in Bravo, work their files
+/// out with the parts themselves.)
+const PARTS_FOR_APPS: [(&str, &[&str]); 5] = [
     ("spell", &["distance", "sound_key", "sound_keys", "sound_swaps", "edits", "ranked"]),
     ("fuzzy", &["near_all", "near_alls"]),
     ("mail", &["message", "part_head", "default_name", "safe_name"]),
     ("tags", &["song_tags", "photo_date", "photo_turn", "tiff_turn"]),
+    ("ttf", &["subset"]),
 ];
 
 /// An app's `call::PART`: the request read from its memory (at most 8 MB), the function asked
