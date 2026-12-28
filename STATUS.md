@@ -1085,7 +1085,10 @@ Across everything below, in this order:
    interpreter's still, with memory taken for it, five times a letter; **(2)** small records
    made for one use (where a word begins and ends: 4,000 a font read, two takings each) kept
    as their parts in places, never made; **(3)** the rest of the trees with numbers in them:
-   `finite`, `floor`, `abs`, the square root and a minus sign as sums machine code does;
+   `floor`, `abs`, the square root and a minus sign as sums machine code does (`finite` is
+   one since later that evening: five million of them in 55 thousandths of a second where
+   they took 1,051; and dividing by a power of two written out is a shift, which gained
+   nothing on the Pi 4);
    **(4)** the asking itself: six takings of memory for an exponential function's value, the
    list handed in, the list handed back and the frames; **(5)** a table of samples takes
    memory sixteen times a value: its numbers read out of bytes by a word asked of Rust
