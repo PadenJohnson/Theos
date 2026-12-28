@@ -161,6 +161,7 @@ may point the other way now.)
 - [Texts in Bravo's machine code: written out, compared, emptied and joined without the interpreter (2026-12-28, towards morning)](#texts-in-bravos-machine-code-written-out-compared-emptied-and-joined-without-the-interpreter-2026-12-28-towards-morning)
 - [Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)](#scanned-pages-at-the-old-speed-again-and-abs-and-a-minus-sign-as-sums-2026-12-28-morning)
 - [A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)](#a-try-on-the-laptop-started-by-uefi-photos-stopped-the-menus-box-to-type-in-and-what-the-second-screens-engine-drops-2026-12-28-midday)
+- [The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)](#the-second-screen-lit-on-the-laptop-with-rows-of-older-pictures-left-in-it-blank-pages-in-the-pdf-app-2026-12-28-afternoon)
 
 **Games and 3D**
 
@@ -10620,6 +10621,125 @@ onto carries the same loader, so the one approval serves both.
   Secure Boot on (the kernel's signature checked)` and the desktop.
 - The language's and the parts' suite wasn't run again: nothing it holds was changed (no
   Bravo, no part).
+
+## The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)
+
+The stick came back a second time that day, with build 1299's log and a photo of the HDMI
+monitor: lit, the desktop on it, and streaks of other pictures all through it.
+
+### What this log says went right
+
+- **Secure Boot on**: `theos: started by UEFI with Secure Boot on (the kernel's signature
+  checked)`, after the one approval of the stick's boot loader.
+- **The Terminal's `selftest`** on the laptop's own processor: forty lines, every one "ok":
+  the 39 programs the same with machine code as by the interpreter alone, and the shaders
+  bit for bit.
+- **Writer's "Save as PDF"**: `parts: ttf ready in 155 us`, then `Writer: saved new
+  "Untitled.pdf" (9818 bytes)`: the font cutter in Bravo, asked for by an app, on a PC.
+- **The HDMI monitor lit**, on the NVIDIA chip, for the first time since the work on it
+  began on 3 December: `head 0 as it is after start-up: it keeps its timing`, the three
+  supervisor requests, `HDMI 1: lit, 1920x1080 at 60.00 Hz, and the desktop can draw to it
+  through BAR1`, `theos: second monitor "ASUS VG249" (1920x1080): showing the desktop`.
+  Mirror and Extend, and which screen is the main one, were changed in Settings and taken.
+
+### Why it lit
+
+The head kept all of its timing at the first asking, where that morning it had dropped
+where the sync and the blanking lie. One thing was different in what it was sent: the
+raster's four values (size, sync end, blanking end and start) went in one command, the
+first time the head heard of a raster at all. Until then the check sent the size alone
+first, and the rest came later with the mode. So the likeliest reading, and only that: a
+head given a raster's size by itself holds the places it already had against the new size,
+finds they don't fit, and from then on takes no others. None of the things tried in turn
+was needed; they and the five ways of handing the raster over stay, for a chip that wants
+them.
+
+### The picture on the monitor
+
+The photo shows the desktop right in the large (the sky, the trees, the taskbar's place)
+and wrong in the small: dark streaks along rows, and pieces of the taskbar several times
+over at different heights. Those are older pictures: rows that were written once, changed
+since, and never written again on the monitor. Theos sends a screen only the rows that
+changed, so a row that doesn't arrive stays wrong until it changes again. Two things could
+lose them, and the log can't say which:
+
+- **What's written through BAR1 doesn't all reach video memory.** Theos mapped the
+  picture by 4 KiB pages (2,025 of them), written across by eight cores at once; nouveau
+  maps video memory that's lined up for it by the chip's big pages (64 or 128 KiB), a few
+  dozen for a picture. A chip never started by its firmware may not take a write that
+  misses its table of pages.
+- **The record of what changed missed rows.** A second screen showing the same as the
+  first is sent by the first screen's record of changes, and on this laptop the first
+  screen goes by the graphics chip's blitter, a pairing no computer had had before.
+
+Changed, so that the next log says which and the likelier is mended:
+
+- **BAR1 by the chip's big pages**, and both ways tried each time the monitor is lit: a
+  whole picture of made-up pixels written through BAR1 on every core, as the desktop
+  writes, and read back through BAR0, then the test picture written back the same way.
+  How many pixels of each didn't arrive is said for the small pages and for the big, and
+  the big are used unless they lose more.
+- Whether what's written **waits to be flushed** is looked at with one pixel (read back
+  before a flush and after); where it does, the desktop flushes after each picture.
+- **The test picture stays four seconds** before the desktop is drawn there: a picture
+  put into video memory directly, so a person looking can tell whether the way from memory
+  to the glass is right by itself.
+- **`NVFB.BIN`** is saved with the diagnostics: the lowest quarter of what the monitor's
+  picture holds at that moment. Beside a photo, it says whether what's wrong is in the
+  picture or after it.
+- **A mirrored second screen is compared whole every 32nd picture**, not every 256th, and
+  says in the log if the record had missed rows (`display: the change map missed ...`).
+
+`tools/nvtest`'s pretend chip maps BAR1 either way and can be told to lose a word in a few
+hundred through the small pages, or to have no big pages: 45 checks with the laptop's
+VBIOS, none failed (41 before).
+
+### Blank pages in the PDF app
+
+Asked for with the photo: a new PDF should begin with a blank page, and more should be
+addable. "New empty PDF" made a PDF with no page at all, in which nothing could be done
+until another PDF or photos were added. Now it begins with one blank sheet of Letter paper
+to write, draw and sign on, and **Add page** puts another after the page in view, lying as
+that page lies. If the first thing done in a new PDF is to add a PDF or photos, they take
+the untouched blank page's place.
+
+A blank page is kept as a photo page whose photo is one white dot (the pages of photos are
+the only ones the editor makes itself), so the saved PDF's program in Bravo is as it was.
+This much is Rust, in the app's window, which hasn't moved to Bravo yet; a blank page can
+be a page of its own kind when it does. It's Letter whatever the other pages are.
+
+### Held to
+
+- **The second screen's driver**: `tools/nvtest`, 45 checks, none failed. On the chip
+  itself nothing can be tried here: every line above about what the next log shows is what
+  the code does, not what the laptop did.
+- **The PDF app**, in the ARM test machine at 1600 by 900: a new PDF opens on a blank
+  page; "Add page" twice makes three; words typed on the third; saved. The saved file read
+  by another program (poppler): three pages of Letter paper, the first two wholly white,
+  the words on the third.
+- **`tools/appcheck.sh`** on the ARM build, the PDF app added to its fifteen: 16 of 16 as
+  they should be.
+- **The emulated PC** (the PC's release kernel from the same source): started, the PDF app
+  opened, a new PDF on its blank page.
+- The language's and the parts' suite wasn't run again: no Bravo and no part was changed.
+
+### Asked the same day: could the blue box of Secure Boot's approval never show
+
+Not by anything Theos does before it's approved: the approval is the firmware's and shim's
+way of making sure a person at the computer agrees to a boot loader Microsoft hasn't
+signed, and a way round it would be a hole in Secure Boot. What can be had:
+
+- **Already so:** installing Theos from an approved stick asks nothing more (the disk gets
+  the same boot loader), and a new Theos asks nothing (only a new boot loader does).
+- **Once for each computer, for good:** approve Theos's signing key instead of one boot
+  loader's fingerprint, so later boot loaders need no approval. Shim then wants the loader
+  to have what it starts checked through shim, which only knows Windows-style files:
+  Theos's loader would hand shim a small signed file that names the kernel's fingerprint,
+  and check the kernel against that. A piece of work in the loader and the image tools,
+  with one more approval on each computer the day it lands.
+- **Never:** a boot loader of Theos's signed by Microsoft (through the shim review that
+  Linux distributions go through, or its own signing account). Not something done from
+  this desk; the loader is written so that it could be (its licence, its SBAT section).
 
 # Games and 3D
 

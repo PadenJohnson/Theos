@@ -150,8 +150,10 @@ means approving once more.) With Secure Boot off, none of this appears.
 - **A second monitor on Intel graphics** is lit on Sandy and Ivy Bridge laptops (HDMI, VGA, a
   dock's DVI); VGA works on a Latitude E6530. If it stays dark, F12 then S saves the log
   (lines starting `intel:`) to the stick. On laptops that also have an NVIDIA chip, the HDMI
-  and DisplayPort sockets may be wired to that chip, which Theos can't light yet (the log's
-  `nvidia:` lines say which sockets are its): use VGA there for now. To help with that, on a
+  and DisplayPort sockets may be wired to that chip (the log's `nvidia:` lines say which
+  sockets are its). An HDMI monitor there was lit on a Latitude E6530 on 28 December 2026,
+  with a picture that isn't right yet; DisplayPort isn't lit: VGA is the sure one for now.
+  To help with that, on a
   laptop whose HDMI monitor Linux lights: start a Linux live stick (Ubuntu or Fedora) with
   the monitor plugged in and showing the desktop, put `tools/nvdump.py` on the Theos stick,
   and run `sudo python3 nvdump.py` from there. It only reads the NVIDIA chip's display

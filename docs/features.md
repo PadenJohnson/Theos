@@ -328,6 +328,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   that changed are read again.
 - **PDF**: view any PDF, add text, draw, highlight, sign with the mouse, turn/move/delete
   pages, add pages from other PDFs or photos, save and print; "PDF from photos" makes new PDFs.
+  **A new PDF begins with a blank page, and "Add page" adds more** (new, 28 December 2026):
+  sheets of Letter paper to write, draw and sign on.
   Thick lines have the corners the PDF asks for (mitred to a point, round or bevelled)
   and their curves are as smooth at any zoom.
   Opens protected PDFs that have no open password (every way they've been locked, up to
@@ -2149,8 +2151,10 @@ Kids mode.
   models) the HDMI and DisplayPort sockets are wired to that chip only. Theos now reads which
   sockets are its (from the chip's VBIOS, which the laptop's firmware keeps) and what's
   plugged into them, and says so in the log; it can start such a chip from its VBIOS's
-  scripts (Fermi chips; *waiting for a try*); lighting the sockets is being built. VGA on
-  those laptops is the Intel chip's and is lit.
+  scripts (Fermi chips: seen on a Latitude E6530), and **light an HDMI monitor on it** (new:
+  lit there for the first time on 28 December 2026, at 1920 by 1080; the picture on it
+  isn't right yet, rows of older pictures stay in it: being mended, *waiting for a try*).
+  VGA on those laptops is the Intel chip's and is lit.
 - The session's log is left on the Theos stick as LASTLOG.TXT when Theos is turned off or
   restarted from its menu (F12, then S still saves THEOSLOG.TXT at any moment). **And when
   an app stops working and is closed, the log is saved by itself at that moment, as
