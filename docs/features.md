@@ -2013,7 +2013,10 @@ Kids mode.
   machines the graphics switch modes; on other PCs lower resolutions are drawn at their size
   and scaled smoothly to fill the screen, as a monitor does. Only one bigger than the screen's
   start-up mode needs a restart, after which Theos asks "Keep this resolution?" and goes back
-  by itself after 15 seconds.
+  by itself after 15 seconds. **With none chosen, Theos starts in the monitor's own, the
+  recommended one** (new, 28 December 2026): at once in virtual machines; on a PC whose
+  firmware started the screen smaller, from the next start, asked the same way, once
+  (*waiting for a try*).
 - The NVIDIA driver (GeForce RTX 20 series and newer) reads the card, its display engine and
   which connectors have monitors, and on RTX 30 series cards lights a second DisplayPort
   monitor when Theos starts. New, not yet tried on a card: HDMI and DVI monitors too, RTX 20
@@ -2022,7 +2025,9 @@ Kids mode.
   shows it). The desktop spreads across both: the pointer and windows move
   between them, windows maximize on the screen they're on, and each screen has its own
   wallpaper. Settings > Display > Screens: Extend (the default), Mirror or Main screen only;
-  which screen is the main one; where the second one stands and how they line up. See
+  which screen is the main one; and **the screens in its picture are dragged to where they
+  stand on the desk** (new, 28 December 2026: left, right, above or below, lined up the
+  nearest of three ways; there were two rows of buttons for it). See
   [graphics.md](graphics.md).
 
 ## Processor and motherboard

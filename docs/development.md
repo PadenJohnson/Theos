@@ -162,6 +162,7 @@ may point the other way now.)
 - [Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)](#scanned-pages-at-the-old-speed-again-and-abs-and-a-minus-sign-as-sums-2026-12-28-morning)
 - [A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)](#a-try-on-the-laptop-started-by-uefi-photos-stopped-the-menus-box-to-type-in-and-what-the-second-screens-engine-drops-2026-12-28-midday)
 - [The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)](#the-second-screen-lit-on-the-laptop-with-rows-of-older-pictures-left-in-it-blank-pages-in-the-pdf-app-2026-12-28-afternoon)
+- [The save to the stick that couldn't, the screens dragged into place, the recommended resolution, and the monitor's picture looked at from inside (2026-12-28, later afternoon)](#the-save-to-the-stick-that-couldnt-the-screens-dragged-into-place-the-recommended-resolution-and-the-monitors-picture-looked-at-from-inside-2026-12-28-later-afternoon)
 
 **Games and 3D**
 
@@ -10740,6 +10741,104 @@ signed, and a way round it would be a hole in Secure Boot. What can be had:
 - **Never:** a boot loader of Theos's signed by Microsoft (through the shim review that
   Linux distributions go through, or its own signing account). Not something done from
   this desk; the loader is written so that it could be (its licence, its SBAT section).
+
+## The save to the stick that couldn't, the screens dragged into place, the recommended resolution, and the monitor's picture looked at from inside (2026-12-28, later afternoon)
+
+A third time that day the stick came back, with two photos and nothing new on it: the
+installed Theos (build 1303, updated from the stick) had been asked to save its log and
+said `diagnostics: to USB: This drive is read-only`.
+
+### The save to a stick, from a Theos on the computer's own disk
+
+F12, then S, on a Theos started from the disk, saves on the disk and on a Theos stick or
+USB drive too. On the drive, a file of the same name already there was taken away first
+with the call that takes files away on exFAT; a Theos stick's boot partition is FAT32, where
+that call answers "read-only". So the save worked on a stick that had never been saved to,
+and failed on every one that had: since the day it was written (12 December), and never
+seen, because it was first tried on a real computer today. FAT has its own taking-away,
+which the same save already used when Theos runs from the stick; now it's used here.
+
+What the laptop saved that time is on its disk. A start from the stick brings an installed
+Theos's logs over as `DISK-...`; the chip's registers and the picture's memory saved beside
+them come too now (`DISK-NVREGS.BIN`, `DISK-NVFB.BIN`).
+
+### The Display page: screens dragged to where they stand
+
+Asked for: put the monitors in place by dragging them, and keep buttons only for which is
+the main one and whether they mirror or extend. The page had a picture of the two screens
+(pressing one made it the main one) and under it four rows: how they're used, which is the
+main one, which side the second is on, and how the two line up. The last two rows are
+gone. With the desktop across both, a screen in the picture is picked up by pressing it and
+follows the pointer; a pale shape shows where it would come to rest; let go, it's put on
+the side of the other screen it was left on (left, right, above or below, whichever it's
+furthest out on for its size) and lined up the nearest of the three ways (tops, middles or
+bottoms; or left edges, middles, right edges). Let go where it was pressed, it's made the
+main one, as before. The settings kept are the ones there were (a side and a lining-up), so
+nothing else changes.
+
+The page is the part in Bravo (`settingsui.bravo`): the two rows out, a line under the
+picture saying what to do. Following the pointer is the window's own code, in Rust with the
+rest of its presses (`settingsui.rs`: `ScreenDrag`), which the desktop hands the pointer to
+while a screen is held.
+
+### The monitor's picture, looked at from inside
+
+The afternoon's photo of the HDMI monitor: Theos's test picture clean for its four seconds
+(said by the person looking), then the desktop wrong again, and differently from before:
+the taskbar five times across at one height, the trees' outline five times, rows streaked.
+What the two ways of mapping lost was in the log, and the log was what couldn't be saved.
+
+So nothing is changed in how the picture is made, and one thing is added so that the next
+log settles it whatever the monitor shows: a few times in the monitor's first minute, its
+memory is read back (through BAR1, and through BAR0, the way the test picture goes in) and
+held against what the desktop last sent it, pixel for pixel. The log says how many pixels
+differ each way, and of the rows that differ, how many are what was sent so many columns
+along (a row turned round on itself, which is what the photo looks like) or are a row some
+rows away, or are like neither (`nvidia: the monitor's picture against what the desktop
+sent it ...`). If the memory is what was sent and the monitor still shows otherwise, the
+fault is after the memory, in how the engine reads the picture out, and not in how Theos
+writes it.
+
+### The recommended resolution, to start in
+
+Asked while this was being done: start at the recommended resolution by default. With no
+resolution chosen, Theos showed the desktop at whatever the firmware had started the
+screen in. That is normally the monitor's own, but not always. Now, with none chosen:
+
+- where Theos switches the card itself (virtual machines' cards), the desktop is at the
+  monitor's own resolution from the first;
+- elsewhere, if the firmware started the screen smaller than the monitor's own and offers
+  that, it's written into the boot settings for the next start, as a resolution being
+  tried like any chosen in Settings: that start asks "Keep this resolution?", and goes
+  back if nobody answers. A note in the boot settings says it's been done, so it happens
+  once, and a person who goes back isn't asked again at every start. A notice says so.
+
+The first start on such a PC is still in the firmware's size: to start in the monitor's
+own from the very first is the boot loader's to do, which is for the next time the loader
+changes. On the Latitude E6530 the firmware starts the panel at its own 1920 by 1080, and
+nothing changes there.
+
+### Held to
+
+- **The save**, on the emulated PC started from a disk image (the stick's own boot loader
+  and the new kernel on an internal drive) with an ordinary FAT32 stick plugged in that
+  already held a `THEOSLOG.TXT` and a file of its owner's: F12, then S: `diagnostics: Saved
+  THEOSLOG.TXT on USBSTICK (and on this computer's disk)`; on the stick afterwards the new
+  log (8,376 bytes) where the old one's 26 were, and the other file as it was.
+- **The Display page**: `bravotest settings`, the part against its reference with the rows
+  gone from both: 33,000 windows of every page, 2,285,988 things on them, the same. On the
+  emulated PC with two screens (the firmware's second one): the second screen dragged to
+  the left of the first and let go (`screens: Extend ... first Some((1280, 16, 1024, 768)),
+  second Some((0, 0, 1280, 800))`), dragged above it (`desktop 1280x1568 ... first
+  Some((128, 800, ...))`), and pressed without moving (`main screen 2`); the pictures taken
+  while it was held show it under the pointer and the pale shape where it came to rest.
+- **The monitor's memory against what was sent**: `tools/nvtest`, 45 checks, none failed,
+  with the new look built in; what it says can only be seen on the laptop.
+- **The recommended resolution**: read, not run where it matters: the test machines'
+  firmware starts at the monitor's own already, as the laptop's does.
+- **`tools/appcheck.sh`** on the ARM build: 16 of 16 apps as they should be.
+- The language's and the parts' whole suite wasn't run: the one part changed was held to
+  its reference by its own check.
 
 # Games and 3D
 

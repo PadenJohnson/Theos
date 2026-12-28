@@ -263,9 +263,10 @@ without NVIDIA's signed firmware, so screen modes and several monitors are possi
      messages and new windows, and the pointer only goes where a screen is (it crosses where
      they meet). Windows keep to the monitor they're on when the arrangement changes and
      maximize on it; each screen has its own wallpaper. Settings > Display > Screens: Extend
-     (the default), Mirror or Main screen only; the main screen; where the second monitor
+     (the default), Mirror or Main screen only; the main screen; and where the second monitor
      stands (left, right, above, below) and how the two line up (tops, middles, bottoms, or
-     left edges, middles, right edges). Boot option "secondtest" makes the right part of
+     left edges, middles, right edges), set since 28 December 2026 by dragging a screen in
+     the page's picture. Boot option "secondtest" makes the right part of
      QEMU's screen play a second monitor that lights 3 seconds after start.
    - 4c (done, waiting for a try): sound to the monitors over DisplayPort (`nvidia/audio.rs`),
      as nouveau switches it on for each monitor the card shows a picture on: DisplayPort audio
