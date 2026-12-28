@@ -125,6 +125,26 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Texts in Bravo's machine code: written out, compared, emptied and joined without the
+  interpreter** (28 December, towards morning; in the test machines only): the lesson the
+  night's counting chose. A text written out is one of the program's constants, read where
+  it lies; something compared with one is an instruction of its own, and so are two texts
+  compared and two lists or records compared for being the same; machine code asks Rust's
+  own comparison straight for them, as it has `maths`'s words since the 27th; a working
+  place that may hold anything is emptied by machine code; and `a & b` is an instruction
+  too, which adds what's joined on where the first lies when it's onto a name's own value
+  that nothing else holds (`out = out & more`: until now every join copied all that had
+  been joined so far, and 40,000 of them took a second and a half; now two hundredths of
+  one). Measured on the Pi 4: the spreadsheet's workbook worked out in 65 thousandths of a
+  second where it took 94, and in 32 after an edit where it took 39; its machine code asks
+  Rust 4 million times in the tool's run where it asked 19; the firmware's interpreter 2
+  to 3% quicker, the songs' tags 5%; the rest as they were. The same lines from three new
+  test programs with machine code as without, on ARM and as a PC's code, and as the tool
+  built before the change gives. **Found on the way**: the ARM code maker moved an
+  address on by no more than 4,095 bytes, so a program's 257th constant was read where
+  its first lies; no program had so many until now, and the spreadsheet's own check
+  caught it at once (`DEC2BIN(10)` said "N#N#"). Mended, with a test of 300 texts.
+
 - **What a PDF's fonts say, in Bravo, with letters with accents put right; and a font cut
   down for a new PDF** (28 December, the small hours; in the test machine only): the rest
   of the PDF reader's fonts, as planned the night before. `fonts.bravo`, in the PDF
@@ -148,7 +168,7 @@ Newest first; each has its account, with figures, in
   part and the PDF reader opens what it saved. Found in the Rust on the way: a name in a
   PDF's font that stopped the documents program ("uni" and half a letter), three sums that
   went round unseen, a font's head too short stopping the cutting; and in Bravo: a row
-  gathered with `&` is copied whole every time (the compiler's to mend).
+  gathered with `&` was copied whole every time (mended before morning: the entry above).
 
 - **Every part against its Rust again, and what machine code asks Rust for** (28 December,
   after midnight): the first piece of the night's plan. Every timing line the tools have,
@@ -1155,6 +1175,14 @@ Across everything below, in this order:
    row each time: found writing the font cutter, which pushes its bytes instead). In the
    parts themselves: a scanned page's search going on from where it was, and the songs'
    tags read without starting again.
+   **(1) and (4) are done, 28 December towards morning** ("Done lately": texts): the
+   workbook 94 ms to 65 the first time, 39 to 32 after an edit; a row joined onto grows
+   where it lies. What its going over still asks Rust for,
+   35,000 times each: a table's entry read (a fifth of them), records, lists and cases made
+   (a sixth), `abs` and a minus sign of numbers (a seventh), a `try` begun and ended. So
+   next of the compiler's, by that count: `abs`, a minus sign and rounding of numbers as
+   sums machine code does (small); a table's entry read by a straight call; then (2), the
+   records.
    What the profiles said before (22 December, after the frames), and what's done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
