@@ -1,0 +1,91 @@
+-- `abs` of a number and a minus sign before one: sums a processor does in an instruction
+-- each. Every kind of number there is: nought with either sign, the smallest, the biggest,
+-- infinity, and what isn't a number; as values, in sums and in comparisons, and in a loop.
+
+use machine
+use maths
+
+-- A number's eight bytes as one whole number, to see its sign bit and all.
+function bits_of(n: number) returns whole
+    return signed(double_bytes(n), 1, 8)
+end
+
+function signs(n: number) returns list of whole
+    let off = abs(n)
+    let turned = -n
+    let twice = -(-n)
+    let both = -abs(-n)
+    return [bits_of(off), bits_of(turned), bits_of(twice), bits_of(both)]
+end
+
+-- How far apart two numbers are, and whether they're near, the way sums of sums ask it.
+function near(a: number, b: number) returns truth
+    return abs(a - b) <= 0.000001 * (abs(a) + abs(b)) or abs(a - b) < 0.000000000001
+end
+
+function steps(times: whole) returns number
+    var x = 1.0
+    var sum = 0.0
+    for k from 1 to times
+        x = -x * 1.000001
+        sum = sum + abs(x) - -x / 3.0
+        if abs(sum) > 1000000.0 then
+            sum = -sum / 2.0
+        end
+    end
+    return sum
+end
+
+-- A number that a function which can fail gave, with its sign taken off or turned over:
+-- where the function is written into its caller, the place the number is in isn't sure to
+-- hold one by every way to it, and machine code looks as it runs.
+function half_of(n: number) returns number can fail
+    if n > 1000000.0 then
+        fail "too big"
+    end
+    return n / 2.0
+end
+
+function turned(n: number) returns number can fail
+    return -(try half_of(n))
+end
+
+function taken_off(n: number) returns number can fail
+    return abs(try half_of(n)) + 0.25
+end
+
+function main()
+    let nought = 0.0
+    let small = 0.0000000000000000000000001
+    for each n in [nought, -nought, 1.5, -1.5, small, -small, 123456789012345680000.0, -2.25]
+        show signs(n)
+    end
+    let big = power(10.0, 308.0)
+    let past = big * 10.0
+    show signs(past)
+    show signs(-past)
+    -- (What isn't a number: its sign taken off is the same bytes on any processor; turned
+    -- over, it depends which sign the processor gave it, so that isn't shown.)
+    let none = past - past
+    show bits_of(abs(none))
+    show bits_of(abs(-none))
+    show [
+        near(1.0, 1.0000001),
+        near(1.0, 1.1),
+        near(-1.0, 1.0),
+        near(0.0, -0.0),
+        near(-5.0, -5.0000001),
+    ]
+    show steps(200000)
+    var wholes = 0
+    for k from -5 to 5
+        wholes = wholes + abs(k) - -k
+    end
+    show wholes
+    show [try turned(3.0) else 0.0, try turned(-7.0) else 0.0, try turned(2000000.0) else 99.0]
+    show [
+        try taken_off(-3.0) else 0.0,
+        try taken_off(5.0) else 0.0,
+        try taken_off(2000000.0) else 99.0,
+    ]
+end
