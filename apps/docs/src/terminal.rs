@@ -75,8 +75,9 @@ enum Job {
     Copy { from: Drive, file: DirEntry, to: Pending, at: u64, name: String },
     /// (`top`: the folder it starts in is its drive's top.)
     Find { words: Vec<String>, todo: Vec<(String, DirEntry)>, drive: Drive, top: bool, seen: usize, found: usize },
-    /// `selftest`: which of its programs it's on, that program running, the most stack so far.
-    Test { at: usize, runner: Option<Runner>, worst: usize },
+    /// `test`: which of the tests it's on, that test's program running, the most stack so
+    /// far; the tests still to come, and how many lines of `ok` and of `FAIL` so far.
+    Test { at: usize, runner: Option<Runner>, worst: usize, todo: alloc::collections::VecDeque<usize>, good: u32, bad: u32 },
 }
 
 pub struct Terminal {
@@ -160,9 +161,14 @@ const MACHINE_CODE_TEST: [(&str, &str); 39] = [
     ("numbers without their signs and with them turned over", include_str!("../../../tools/bravotest/tests/run/native_signs.bravo")),
 ];
 
+/// The Bravo program that puts the tests in groups, lists them, finds them and picks the
+/// ones to run (`Terminal::tests`). It's kept with the language's own tests, where
+/// `run/terminal_tests.bravo` holds it to what it should say.
+const TESTS_FINDER: [(&str, &str); 1] = [("terminal_tests", include_str!("../../../tools/bravotest/tests/used/terminal_tests.bravo"))];
+
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
 /// it, and what it does.
-const COMMANDS: [(&[&str], &str, &str); 25] = [
+const COMMANDS: [(&[&str], &str, &str); 27] = [
     (&["help", "?"], "", "this list"),
     (&["list", "dir", "ls"], "[folder]", "what's in this folder, or in another"),
     (&["go", "cd"], "folder", "into a folder (`go ..` back out, `go /` to the drive's top)"),
@@ -187,6 +193,8 @@ const COMMANDS: [(&[&str], &str, &str); 25] = [
     (&["find"], "words", "files and folders with these words in their names, here and below"),
     (&["space", "free", "df"], "", "how much room is left in Theos storage"),
     (&["date", "time"], "", "today's date and the time"),
+    (&["tests"], "[group or words]", "the tests Theos runs on itself, in groups (`tests find words`)"),
+    (&["test"], "what", "run tests: `test all`, a group, a number, or words in their names"),
     (&["clear", "cls"], "", "wipe the screen"),
 ];
 
@@ -278,6 +286,15 @@ fn list_in(io: &mut Io, drive: &Drive, dir: &DirEntry, top: bool) -> Result<Vec<
     // Folders first, each lot in the order people expect (2 before 10).
     found.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| crate::fs::natural_cmp(&a.name, &b.name)));
     Ok(found)
+}
+
+/// The folder Tests at the top of Theos storage, and the Bravo programs in it: a person's
+/// own tests, which `tests` lists with the Terminal's.
+fn own_tests(io: &mut Io) -> Option<(DirEntry, Vec<DirEntry>)> {
+    let top = top_of(io, &Drive::Theos).ok()?;
+    let dir = list_in(io, &Drive::Theos, &top, true).ok()?.into_iter().find(|e| e.is_dir && e.name.eq_ignore_ascii_case("tests"))?;
+    let inside = list_in(io, &Drive::Theos, &dir, false).ok()?;
+    Some((dir, inside.into_iter().filter(|e| !e.is_dir && e.name.len() > 6 && e.name.to_lowercase().ends_with(".bravo")).collect()))
 }
 
 fn top_of(io: &mut Io, drive: &Drive) -> Result<DirEntry, String> {
@@ -468,12 +485,8 @@ impl Terminal {
                 self.say(rest, INK);
                 return;
             }
-            (None, "selftest") => {
-                // (`selftest shade`: only its last part, the shaders.)
-                let at = if rest.eq_ignore_ascii_case("shade") { SELFTEST.len() + MACHINE_CODE_TEST.len() } else { 0 };
-                self.job = Some(Job::Test { at, runner: None, worst: 0 });
-                return;
-            }
+            // (The older way to ask: `selftest` is `test all`, `selftest shade` the shaders.)
+            (None, "selftest") => (Some("test"), if rest.eq_ignore_ascii_case("shade") { "shaders" } else { "all" }),
             (k, _) => (k, rest),
         };
         let done = match known {
@@ -488,6 +501,7 @@ impl Terminal {
     fn command(&mut self, command: &str, rest: &str, io: &mut Io) -> Result<(), String> {
         match command {
             "help" => self.help(rest),
+            "tests" | "test" => self.tests(&format!("{} {}", command, rest), io)?,
             "list" => {
                 let found = self.find(io, &one(rest))?;
                 if let Some(f) = &found.file {
@@ -806,6 +820,67 @@ impl Terminal {
         self.say("between two names write `to` (`copy My notes.txt to Documents`).", DIM);
         self.say("Up and Down bring back earlier commands, Tab finishes a name, Esc stops a program.", DIM);
         self.say("Bravo's guide (the language, every word of it, examples) is in Bravo: the Help button, or F1.", DIM);
+        self.say("Theos's tests of itself: `tests` lists them in groups, `tests find words` looks for some,", DIM);
+        self.say("`test all` runs them. Bravo programs of your own in a folder called Tests are listed too.", DIM);
+    }
+
+    /// `tests` and `test`: the tests listed, found and picked by a Bravo program the Terminal
+    /// carries (`TESTS_FINDER`). This hands it the names of the tests there are, of the
+    /// person's own programs (the folder Tests at the top of Theos storage) and the line as
+    /// typed; shows what it shows; and runs what it picks.
+    fn tests(&mut self, typed: &str, io: &mut Io) -> Result<(), String> {
+        let quoted = |s: &str| format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('{', "\\{"));
+        let carried: Vec<String> = SELFTEST.iter().map(|t| format!("limits|{}", t.0)).chain(MACHINE_CODE_TEST.iter().map(|t| format!("machine|{}", t.0))).chain([String::from("shaders|the lit shader drawn with, against Rust's")]).map(|n| quoted(&n)).collect();
+        let own = own_tests(io);
+        let stem = |e: &DirEntry| String::from(&e.name[..e.name.len() - ".bravo".len()]);
+        let mine: Vec<String> = own.iter().flat_map(|o| o.1.iter()).map(|e| quoted(&stem(e))).collect();
+        let source = format!(
+            "use \"terminal_tests\"\n\nfunction main()\n    let carried: list of text = [{}]\n    let own: list of text = [{}]\n    answer(carried, own, {})\nend\n",
+            carried.join(", "),
+            mine.join(", "),
+            quoted(typed.trim())
+        );
+        let code = crate::bravorun::compile(&source, "", &crate::bravorun::Beside::Carried(&TESTS_FINDER)).map_err(|p| p.first().map_or_else(|| String::from("the tests couldn't be listed"), |p| p.message.clone()))?;
+        let mut finder = Runner::with(code, "", crate::bravo::run::Limits { native: false, ..crate::bravorun::LIMITS }, false);
+        let mut shown = Vec::new();
+        for _ in 0..500 {
+            let going = finder.turn(20);
+            shown.append(&mut finder.take().1);
+            if !going {
+                break;
+            }
+        }
+        if let Some(Err(s)) = finder.ended() {
+            return Err(format!("the tests couldn't be listed: {}", s.message));
+        }
+        for line in shown {
+            if let Some(name) = line.strip_prefix("run own ") {
+                // One of the person's own: run as `run` runs a program, its other files beside it.
+                let (dir, files) = own.as_ref().ok_or("the folder Tests isn't there any more")?;
+                let f = files.iter().find(|e| stem(e) == name).ok_or_else(|| format!("there's no `{}` in the folder Tests", name))?;
+                if f.size > PROGRAM {
+                    return Err(format!("`{}` is too big to be a program", f.name));
+                }
+                let bytes = read_part(io, &Drive::Theos, f, 0, f.size as usize)?;
+                let source = String::from_utf8(bytes).map_err(|_| format!("`{}` isn't a Bravo program (it isn't even text)", f.name))?;
+                match crate::bravorun::made_ready(&source, &f.name, &crate::bravorun::Beside::Folder(dir.clone()), false) {
+                    Ok(code) => self.job = Some(Job::Run(Runner::new(code, &f.name), false)),
+                    Err(problems) => problems.iter().for_each(|p| self.say(&format!("{}, {}", f.name, p), BAD)),
+                }
+            } else if let Some(numbers) = line.strip_prefix("run ") {
+                let mut todo: alloc::collections::VecDeque<usize> = numbers.split(' ').filter_map(|n| n.parse::<usize>().ok()).filter(|n| (1..=carried.len()).contains(n)).map(|n| n - 1).collect();
+                if let Some(at) = todo.pop_front() {
+                    self.test_lines.clear();
+                    self.test_first = None;
+                    self.job = Some(Job::Test { at, runner: None, worst: 0, todo, good: 0, bad: 0 });
+                }
+            } else if let Some(faint) = line.strip_prefix('~') {
+                self.say(faint, DIM);
+            } else {
+                self.say(&line, INK);
+            }
+        }
+        Ok(())
     }
 
     /// A line that isn't a command: worked out as Bravo, and its value shown.
@@ -935,7 +1010,26 @@ impl Terminal {
                     copied = Some(failed);
                 }
             }
-            Job::Test { at, runner, worst } => keep = self.selftest_step(at, runner, worst),
+            Job::Test { at, runner, worst, todo, good, bad } => {
+                let (was, said) = (*at, self.lines.len());
+                keep = self.selftest_step(at, runner, worst);
+                for l in self.lines.iter().skip(said.min(self.lines.len())) {
+                    *good += l.0.starts_with("ok  ") as u32;
+                    *bad += l.0.starts_with("FAIL") as u32;
+                }
+                // (One finished: on to the next of those asked for, or all said and done.)
+                if *at != was || !keep {
+                    match todo.pop_front() {
+                        Some(next) => (*at, keep) = (next, true),
+                        None => {
+                            keep = false;
+                            let verdict = if (*good, *bad) == (1, 0) { String::from("the one check as it should be") } else if *bad == 0 { format!("all {} checks as they should be", *good) } else { format!("{} of {} checks FAILED (the lines that begin FAIL)", *bad, *good + *bad) };
+                            self.say(&verdict, if *bad == 0 { GOOD } else { BAD });
+                            theos_app::log(&format!("bravo selftest: {}", verdict));
+                        }
+                    }
+                }
+            }
             Job::Find { words, todo, drive, top, seen, found } => {
                 let start = theos_app::cpu::now_us();
                 while let Some((path, dir)) = todo.pop() {
