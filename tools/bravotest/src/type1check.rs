@@ -740,7 +740,22 @@ pub fn speed() {
     let (mut old_read, mut new_read, mut old_draw, mut new_draw, mut letters) = (0.0, 0.0, 0.0, 0.0, 0usize);
     // (And how many times each side takes memory: for a font read, and for its letters.)
     let (mut old_read_took, mut new_read_took, mut old_draw_took, mut new_draw_took) = (0usize, 0usize, 0usize, 0usize);
-    for (_, data) in own.iter().take(12) {
+    // (`SPEED_ROUNDS=N`: the twelve fonts gone through N times, for a profiler: the
+    // program's own compiling is then a small part of what it sees. `SPEED_ONLY=fonts`:
+    // only the Bravo's reading of them, again and again.)
+    let rounds = std::env::var("SPEED_ROUNDS").ok().and_then(|n| n.parse::<usize>().ok()).unwrap_or(1).max(1);
+    if std::env::var("SPEED_ONLY").is_ok_and(|only| only == "fonts") {
+        let t = std::time::Instant::now();
+        let mut done = 0usize;
+        for (_, data) in own.iter().cycle().take(12 * rounds) {
+            if New::parse(data).is_some() {
+                done += 1;
+            }
+        }
+        println!("fonts only, in Bravo: {:.2} thousandths of a second each ({} of them)", t.elapsed().as_secs_f64() / done.max(1) as f64 * 1e3, done);
+        return;
+    }
+    for (_, data) in own.iter().cycle().take(12 * rounds) {
         let t = std::time::Instant::now();
         let (was, took) = crate::taken(|| Old::parse(data));
         let Some(was) = was else { continue };
@@ -770,7 +785,7 @@ pub fn speed() {
         new_draw += t.elapsed().as_secs_f64();
         letters += many;
     }
-    let fonts = own.len().min(12).max(1) as f64;
+    let fonts = (own.len().min(12).max(1) * rounds) as f64;
     println!(
         "memory taken: {:.0} times a font read in Rust, {:.0} in Bravo; {:.1} times a letter's outline in Rust, {:.1} in Bravo",
         old_read_took as f64 / fonts,

@@ -1,0 +1,117 @@
+-- A whole number divided by a power of two written out, and what's left over: the bits
+-- moved down and the low bits, which must be what dividing gives for every whole number,
+-- those below nought and the biggest and smallest there are among them. Each is held
+-- against the same sum with the divisor in a name, which is a division.
+
+function both_ways(x: whole) returns truth
+    let two = 2
+    let eight = 8
+    let big = 256
+    let bigger = 65536
+    let most = 1073741824
+    let one = 1
+    return x div 2 is x div two and x mod 2 is x mod two and x div 8 is x div eight and x mod 8 is x mod eight and x div 256 is x div big and x mod 256 is x mod big and x div 65536 is x div bigger and x mod 65536 is x mod bigger and x div 1073741824 is x div most and x mod 1073741824 is x mod most and x div 1 is x div one and x mod 1 is x mod one
+end
+
+-- A row of bytes put together and taken apart again, as a file's numbers are.
+function round_trip(n: whole) returns whole
+    var parts: list of whole = []
+    var left = n
+    for i from 1 to 8
+        add(change parts, left mod 256)
+        left = left div 256
+    end
+    var back = left
+    for i from 0 to 7
+        back = back * 256 + parts[8 - i]
+    end
+    return back
+end
+
+-- The sum a font's bytes are unscrambled with.
+function scrambled(many: whole) returns whole
+    var r = 55665
+    var sum = 0
+    for c from 1 to many
+        let byte = (c * 37 + 11) mod 256
+        sum = (sum * 31 + (byte + r div 256) mod 256) mod 1000000007
+        r = ((byte + r) * 52845 + 22719) mod 65536
+    end
+    return sum
+end
+
+function main()
+    show [
+        7 div 2,
+        7 mod 2,
+        -7 div 2,
+        -7 mod 2,
+        -1 div 256,
+        -1 mod 256,
+        -256 div 256,
+        -257 div 256,
+        -257 mod 256,
+    ]
+    show [
+        1000000 div 4096,
+        1000000 mod 4096,
+        -1000000 div 4096,
+        -1000000 mod 4096,
+        0 div 8,
+        0 mod 8,
+    ]
+    let least = -9223372036854775807 - 1
+    let most = 9223372036854775807
+    show [
+        least div 2,
+        least mod 2,
+        least div 1073741824,
+        least mod 1073741824,
+        most div 2,
+        most mod 2,
+        most div 65536,
+        most mod 65536,
+    ]
+    var all = true
+    var x = least
+    for i from 1 to 4000
+        if not both_ways(x) then
+            all = false
+        end
+        x = x div 3 + i * 7919 - 100000
+    end
+    for near from -5000 to 5000
+        if not both_ways(near) then
+            all = false
+        end
+    end
+    if not both_ways(most) or not both_ways(least) or not both_ways(most - 1) or not both_ways(least + 1) then
+        all = false
+    end
+    show all
+    show [
+        round_trip(0),
+        round_trip(1),
+        round_trip(255),
+        round_trip(256),
+        round_trip(1234567890123),
+        round_trip(most),
+    ]
+    show round_trip(-1)
+    show round_trip(least)
+    show scrambled(100000)
+    -- (Divisors that aren't powers of two, and a power of two below nought, are divisions
+    -- still.)
+    show [
+        100 div 3,
+        100 mod 3,
+        -100 div 3,
+        -100 mod 3,
+        100 div 6,
+        100 mod 6,
+        100 div -8,
+        100 mod -8,
+        -100 div -8,
+        -100 mod -8,
+    ]
+end

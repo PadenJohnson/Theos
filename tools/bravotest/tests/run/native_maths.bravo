@@ -68,6 +68,28 @@ function walked(steps: whole) returns number
     return single(p.a + p.b)
 end
 
+-- `finite`, which is a sum of its own: in a loop, in what an `if` asks, turned over, with
+-- other things asked beside it, and of a record's field.
+function countable(numbers: list of number) returns list of whole
+    var finite_ones = 0
+    var above = 0
+    var odd = 0
+    var p = Pair()
+    for each n in numbers
+        p.a = n
+        if finite(n) then
+            finite_ones = finite_ones + 1
+        end
+        if finite(p.a) and n > 0.0 then
+            above = above + 1
+        end
+        if not finite(n) or n is 0.0 then
+            odd = odd + 1
+        end
+    end
+    return [finite_ones, above, odd]
+end
+
 -- Numbers shown, and then every bit of them as one sum (what's shown is fifteen figures of
 -- each; the sum tells one bit's difference).
 function told(numbers: list of number)
@@ -112,6 +134,29 @@ function main()
         told(written(x))
     end
     told([walked(10), walked(1000)])
+    show countable(
+        [
+            1.0,
+            -2.5,
+            0.0,
+            huge,
+            -huge,
+            divided(0.0, 0.0),
+            1e308,
+            -1e-320,
+            exp(709.0),
+            exp(710.0),
+            ln(-1.0),
+            ln(0.0),
+        ],
+    )
+    show [
+        finite(1e308 * 10.0),
+        finite(-1e308 * 10.0),
+        finite(1e308),
+        finite(0.0),
+        finite(huge - huge),
+    ]
     show finite(exp(1000.0))
     show finite(rounded(2.5))
     show decimals(log10(1000.0), 3)

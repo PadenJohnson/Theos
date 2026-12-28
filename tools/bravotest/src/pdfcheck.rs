@@ -1622,6 +1622,10 @@ pub fn functions_speed() {
     let (Ok(old_file), Ok(new_file)) = (old::PdfFile::open(data.clone()), new::PdfFile::open(data)) else { return };
     for (number, what) in [(5u32, "an exponential function"), (6, "a table of samples"), (7, "a calculated function")] {
         let (Some(was), Some(now)) = (crate::reference::pdf::func::Func::load(&old_file, &old_obj::Obj::Ref(number, 0)), crate::pdf_new::func::Func::load(&new_file, &new_obj::Obj::Ref(number, 0))) else { continue };
+        // (`SPEED_ONLY=5`, `6` or `7`: only that kind of function, for a profiler.)
+        if std::env::var("SPEED_ONLY").is_ok_and(|only| only.parse::<u32>().is_ok_and(|n| n != number)) {
+            continue;
+        }
         let times = 100_000;
         let t = std::time::Instant::now();
         let mut sum = 0.0f32;
