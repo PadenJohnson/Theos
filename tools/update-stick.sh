@@ -127,11 +127,12 @@ fi
 
 # Keep the stick's last log (and the diagnostics saved with it) if it's one we haven't kept.
 # (All of them together: the one saved with F12 then S, the one Theos leaves when it's turned
-# off from its menu, which is the only one a computer without a keyboard gives, the ones
-# from before a sleep and from "Check this computer", and an older one from before the
-# rename if it's still there.)
+# off from its menu, which is the only one a computer without a keyboard gives, the one
+# from when an app last stopped, the ones from before a sleep and from "Check this
+# computer", those an installed Theos left on the computer's own disk, and an older one from
+# before the rename if it's still there.)
 here=()
-for n in THEOSLOG.TXT LASTLOG.TXT SLEEPLOG.TXT CHECKUP.TXT SOLONLOG.TXT boot/loader.txt; do [ -f "$mnt/$n" ] && here+=("$n"); done
+for n in THEOSLOG.TXT LASTLOG.TXT STOPPED.TXT SLEEPLOG.TXT CHECKUP.TXT SOLONLOG.TXT DISK-LASTLOG.TXT DISK-THEOSLOG.TXT DISK-STOPPED.TXT boot/loader.txt; do [ -f "$mnt/$n" ] && here+=("$n"); done
 if [ ${#here[@]} -gt 0 ] && [ -z "$test_dir" ]; then
   mkdir -p "$logs"
   last=$(ls -1dt "$logs"/*/ 2>/dev/null | head -1) # the newest kept
