@@ -26,11 +26,9 @@ fn text(t: &str) -> Value {
 }
 
 impl Type1 {
-    /// The font a file is (none: it has no letters). The program is handed the names
-    /// Adobe's standard table gives the 256 codes, which the fonts' tables here know.
+    /// The font a file is (none: it has no letters).
     pub fn parse(data: &[u8]) -> Option<Type1> {
-        let standard = Value::of_items((0..=255u8).map(|code| text(&super::fonts::std_glyph_name(code).unwrap_or_default())).collect());
-        let font = ask("type1_of", vec![Value::of_bytes(data.to_vec()), standard])?;
+        let font = ask("type1_read", vec![Value::of_bytes(data.to_vec())])?;
         if matches!(font, Value::Nothing) {
             return None;
         }

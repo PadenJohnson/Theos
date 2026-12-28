@@ -1,0 +1,1516 @@
+-- The fonts a PDF's pages are written in, as far as a font's own dictionary says: which
+-- letter each of its codes is (by Windows' table, the Macintosh's, Adobe's own, or the names
+-- the font gives its codes), how wide each is, a two-byte font's table of codes, and where
+-- the font's own program is kept (ISO 32000, 9.6 to 9.8). A file of functions for
+-- `pdf.bravo`.
+--
+-- The letters' shapes are found by `src/pdf/fonts.rs`, with what this says, in the font's
+-- program: a TrueType or OpenType font, a compact one, or a PostScript one (`type1.bravo`).
+
+use machine
+use "things"
+use "document"
+use "func"
+
+-- The letters Windows' table gives codes 128 to 159, as their numbers.
+let windows_high = [
+    8364,
+    8226,
+    8218,
+    402,
+    8222,
+    8230,
+    8224,
+    8225,
+    710,
+    8240,
+    352,
+    8249,
+    338,
+    8226,
+    381,
+    8226,
+    8226,
+    8216,
+    8217,
+    8220,
+    8221,
+    8226,
+    8211,
+    8212,
+    732,
+    8482,
+    353,
+    8250,
+    339,
+    8226,
+    382,
+    376,
+]
+
+-- The letters the Macintosh's table gives codes 128 to 255.
+let mac_high = [
+    196,
+    197,
+    199,
+    201,
+    209,
+    214,
+    220,
+    225,
+    224,
+    226,
+    228,
+    227,
+    229,
+    231,
+    233,
+    232,
+    234,
+    235,
+    237,
+    236,
+    238,
+    239,
+    241,
+    243,
+    242,
+    244,
+    246,
+    245,
+    250,
+    249,
+    251,
+    252,
+    8224,
+    176,
+    162,
+    163,
+    167,
+    8226,
+    182,
+    223,
+    174,
+    169,
+    8482,
+    180,
+    168,
+    8800,
+    198,
+    216,
+    8734,
+    177,
+    8804,
+    8805,
+    165,
+    181,
+    8706,
+    8721,
+    8719,
+    960,
+    8747,
+    170,
+    186,
+    937,
+    230,
+    248,
+    191,
+    161,
+    172,
+    8730,
+    402,
+    8776,
+    8710,
+    171,
+    187,
+    8230,
+    160,
+    192,
+    195,
+    213,
+    338,
+    339,
+    8211,
+    8212,
+    8220,
+    8221,
+    8216,
+    8217,
+    247,
+    9674,
+    255,
+    376,
+    8260,
+    8364,
+    8249,
+    8250,
+    64257,
+    64258,
+    8225,
+    183,
+    8218,
+    8222,
+    8240,
+    194,
+    202,
+    193,
+    203,
+    200,
+    205,
+    206,
+    207,
+    204,
+    211,
+    212,
+    63743,
+    210,
+    218,
+    219,
+    217,
+    305,
+    710,
+    732,
+    175,
+    728,
+    729,
+    730,
+    184,
+    733,
+    731,
+    711,
+]
+
+-- Adobe's own table above the plain letters: a code, then its letter, for each it has.
+let standard_high = [
+    161,
+    161,
+    162,
+    162,
+    163,
+    163,
+    164,
+    8260,
+    165,
+    165,
+    166,
+    402,
+    167,
+    167,
+    168,
+    164,
+    169,
+    39,
+    170,
+    8220,
+    171,
+    171,
+    172,
+    8249,
+    173,
+    8250,
+    174,
+    64257,
+    175,
+    64258,
+    177,
+    8211,
+    178,
+    8224,
+    179,
+    8225,
+    180,
+    183,
+    182,
+    182,
+    183,
+    8226,
+    184,
+    8218,
+    185,
+    8222,
+    186,
+    8221,
+    187,
+    187,
+    188,
+    8230,
+    189,
+    8240,
+    191,
+    191,
+    193,
+    96,
+    194,
+    180,
+    195,
+    710,
+    196,
+    732,
+    197,
+    175,
+    198,
+    728,
+    199,
+    729,
+    200,
+    168,
+    202,
+    730,
+    203,
+    184,
+    205,
+    733,
+    206,
+    731,
+    207,
+    711,
+    208,
+    8212,
+    225,
+    198,
+    227,
+    170,
+    232,
+    321,
+    233,
+    216,
+    234,
+    338,
+    235,
+    186,
+    241,
+    230,
+    245,
+    305,
+    248,
+    322,
+    249,
+    248,
+    250,
+    339,
+    251,
+    223,
+]
+
+-- The names letters go by in fonts where a name isn't the letter itself, and the letter
+-- each means, in step.
+let letter_names = [
+    "space",
+    "exclam",
+    "quotedbl",
+    "numbersign",
+    "dollar",
+    "percent",
+    "ampersand",
+    "quotesingle",
+    "quoteright",
+    "parenleft",
+    "parenright",
+    "asterisk",
+    "plus",
+    "comma",
+    "hyphen",
+    "period",
+    "slash",
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+    "colon",
+    "semicolon",
+    "less",
+    "equal",
+    "greater",
+    "question",
+    "at",
+    "bracketleft",
+    "backslash",
+    "bracketright",
+    "asciicircum",
+    "underscore",
+    "grave",
+    "quoteleft",
+    "braceleft",
+    "bar",
+    "braceright",
+    "asciitilde",
+    "exclamdown",
+    "cent",
+    "sterling",
+    "currency",
+    "yen",
+    "brokenbar",
+    "section",
+    "dieresis",
+    "copyright",
+    "ordfeminine",
+    "guillemotleft",
+    "logicalnot",
+    "registered",
+    "macron",
+    "degree",
+    "plusminus",
+    "twosuperior",
+    "threesuperior",
+    "acute",
+    "mu",
+    "paragraph",
+    "periodcentered",
+    "cedilla",
+    "onesuperior",
+    "ordmasculine",
+    "guillemotright",
+    "onequarter",
+    "onehalf",
+    "threequarters",
+    "questiondown",
+    "AE",
+    "Eth",
+    "multiply",
+    "Oslash",
+    "Thorn",
+    "germandbls",
+    "ae",
+    "eth",
+    "divide",
+    "oslash",
+    "thorn",
+    "dotlessi",
+    "Lslash",
+    "lslash",
+    "OE",
+    "oe",
+    "florin",
+    "circumflex",
+    "caron",
+    "breve",
+    "dotaccent",
+    "ring",
+    "ogonek",
+    "tilde",
+    "hungarumlaut",
+    "endash",
+    "emdash",
+    "quotesinglbase",
+    "quotedblleft",
+    "quotedblright",
+    "quotedblbase",
+    "dagger",
+    "daggerdbl",
+    "bullet",
+    "ellipsis",
+    "perthousand",
+    "guilsinglleft",
+    "guilsinglright",
+    "fraction",
+    "Euro",
+    "trademark",
+    "minus",
+    "fi",
+    "fl",
+    "ff",
+    "ffi",
+    "ffl",
+    "nbspace",
+    "sfthyphen",
+    "arrowright",
+    "arrowleft",
+    "arrowup",
+    "arrowdown",
+    "checkmark",
+    "infinity",
+    "lessequal",
+    "greaterequal",
+    "notequal",
+    "approxequal",
+    "summation",
+    "product",
+    "radical",
+    "integral",
+    "partialdiff",
+    "pi",
+    "alpha",
+    "beta",
+    "gamma",
+    "delta",
+    "epsilon",
+    "theta",
+    "lambda",
+    "sigma",
+    "omega",
+    "Omega",
+    "Delta",
+]
+let letter_numbers = [
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    8217,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63,
+    64,
+    91,
+    92,
+    93,
+    94,
+    95,
+    96,
+    8216,
+    123,
+    124,
+    125,
+    126,
+    161,
+    162,
+    163,
+    164,
+    165,
+    166,
+    167,
+    168,
+    169,
+    170,
+    171,
+    172,
+    174,
+    175,
+    176,
+    177,
+    178,
+    179,
+    180,
+    181,
+    182,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    189,
+    190,
+    191,
+    198,
+    208,
+    215,
+    216,
+    222,
+    223,
+    230,
+    240,
+    247,
+    248,
+    254,
+    305,
+    321,
+    322,
+    338,
+    339,
+    402,
+    710,
+    711,
+    728,
+    729,
+    730,
+    731,
+    732,
+    733,
+    8211,
+    8212,
+    8218,
+    8220,
+    8221,
+    8222,
+    8224,
+    8225,
+    8226,
+    8230,
+    8240,
+    8249,
+    8250,
+    8260,
+    8364,
+    8482,
+    8722,
+    64257,
+    64258,
+    64256,
+    64259,
+    64260,
+    160,
+    173,
+    8594,
+    8592,
+    8593,
+    8595,
+    10003,
+    8734,
+    8804,
+    8805,
+    8800,
+    8776,
+    8721,
+    8719,
+    8730,
+    8747,
+    8706,
+    960,
+    945,
+    946,
+    947,
+    948,
+    949,
+    952,
+    955,
+    963,
+    969,
+    937,
+    916,
+]
+
+-- The names of the accents a letter's name may end in ("eacute"); the first six are those
+-- the letters below are made with, in this order.
+let accent_names = [
+    "grave",
+    "acute",
+    "circumflex",
+    "tilde",
+    "dieresis",
+    "ring",
+    "cedilla",
+    "caron",
+    "macron",
+    "breve",
+    "ogonek",
+    "dotaccent",
+    "hungarumlaut",
+]
+
+-- The letters that take those six accents, and each with each of them (nought: there's no
+-- such letter), six to a letter.
+let latin_bases = [65, 69, 73, 79, 85, 89, 97, 101, 105, 111, 117, 121]
+let latin_letters = [
+    192,
+    193,
+    194,
+    195,
+    196,
+    197,
+    200,
+    201,
+    202,
+    0,
+    203,
+    0,
+    204,
+    205,
+    206,
+    0,
+    207,
+    0,
+    210,
+    211,
+    212,
+    213,
+    214,
+    0,
+    217,
+    218,
+    219,
+    0,
+    220,
+    0,
+    0,
+    221,
+    0,
+    0,
+    376,
+    0,
+    224,
+    225,
+    226,
+    227,
+    228,
+    229,
+    232,
+    233,
+    234,
+    0,
+    235,
+    0,
+    236,
+    237,
+    238,
+    0,
+    239,
+    0,
+    242,
+    243,
+    244,
+    245,
+    246,
+    0,
+    249,
+    250,
+    251,
+    0,
+    252,
+    0,
+    0,
+    253,
+    0,
+    0,
+    255,
+    0,
+]
+
+-- The usual tables of letters, by number: Adobe's own, Windows', the Macintosh's, and a font
+-- of signs.
+let adobes_table = 0
+let windows_table = 1
+let mac_table = 2
+let signs_table = 3
+
+-- ---- letters and their names ------------------------------------------------------------------
+
+-- The letter a code is by one of the usual tables, as the letter's number; nothing where the
+-- table has none.
+function base_letter(base: whole, code: whole) returns maybe whole
+    if base is windows_table then
+        if code >= 128 and code <= 159 then
+            return windows_high[code - 127]
+        end
+        if (code >= 32 and code <= 126) or (code >= 160 and code <= 255) then
+            return code
+        end
+        return nothing
+    end
+    if base is mac_table then
+        if code >= 128 and code <= 255 then
+            return mac_high[code - 127]
+        end
+        if code >= 32 and code <= 126 then
+            return code
+        end
+        return nothing
+    end
+    if base is adobes_table then
+        if code is 39 then
+            return 8217
+        end
+        if code is 96 then
+            return 8216
+        end
+        if code >= 32 and code <= 126 then
+            return code
+        end
+        for k from 1 to count(standard_high) div 2
+            if standard_high[2 * k - 1] is code then
+                return standard_high[2 * k]
+            end
+        end
+        return nothing
+    end
+    if code >= 32 and code <= 126 then
+        return code
+    end
+    return nothing
+end
+
+-- A name's own bytes. (Names are kept a letter to a byte, `letters_of`.)
+function name_bytes(name: text) returns list of byte
+    let u = bytes_of_text(name)
+    var out: list of byte = []
+    var k = 1
+    while k <= count(u)
+        let b = u[k]
+        if b is 194 and k < count(u) then
+            add(change out, u[k + 1])
+            k = k + 2
+        else if b is 195 and k < count(u) then
+            add(change out, u[k + 1] + 64)
+            k = k + 2
+        else
+            add(change out, b)
+            k = k + 1
+        end
+    end
+    return out
+end
+
+-- A name as words: its bytes read as UTF-8, with the mark for what isn't. (A name of plain
+-- letters is itself.)
+function name_said(name: text) returns text
+    let b = name_bytes(name)
+    if count(b) is count(name) and count(bytes_of_text(name)) is count(name) then
+        return name
+    end
+    if count(b) is 0 then
+        return ""
+    end
+    return text_at(b, 1, count(b))
+end
+
+-- The letter that begins at a place of a text's bytes, as its number.
+function letter_at(b: list of byte, at: whole) returns whole
+    let c = b[at]
+    if c < 128 then
+        return c
+    end
+    if c < 224 then
+        return (c - 192) * 64 + (b[at + 1] - 128)
+    end
+    if c < 240 then
+        return (c - 224) * 4096 + (b[at + 1] - 128) * 64 + (b[at + 2] - 128)
+    end
+    return (c - 240) * 262144 + (b[at + 1] - 128) * 4096 + (b[at + 2] - 128) * 64 + (b[at + 3] - 128)
+end
+
+-- A letter as words, by its number.
+function letter_said(c: whole) returns text
+    var out: list of byte = []
+    put_letter(change out, c)
+    return text_at(out, 1, count(out))
+end
+
+function hex_figure(c: whole) returns whole
+    if c >= 48 and c <= 57 then
+        return c - 48
+    else if c >= 97 and c <= 102 then
+        return c - 87
+    else if c >= 65 and c <= 70 then
+        return c - 55
+    end
+    return -1
+end
+
+-- So many bytes of figures in hex as a number, read as Rust reads them: a plus before them
+-- or not, and one figure at least. Nothing for anything else.
+function hex_number(b: list of byte, from: whole, many: whole) returns maybe whole
+    var at = from
+    let after = from + many
+    if at < after and b[at] is 43 then
+        at = at + 1
+    end
+    if at >= after then
+        return nothing
+    end
+    var n = 0
+    for k from at to after - 1
+        let worth = hex_figure(b[k])
+        if worth < 0 then
+            return nothing
+        end
+        n = n * 16 + worth
+    end
+    return n
+end
+
+-- A number that's a letter's: not one of the halves two of which make a letter, nor past
+-- the last there is.
+function real_letter(v: whole) returns maybe whole
+    if (v >= 55296 and v <= 57343) or v > 1114111 then
+        return nothing
+    end
+    return v
+end
+
+-- A letter with one of the six accents, or with one of the few others a letter takes.
+function composed(base: whole, accent: text) returns maybe whole
+    if have k = find(accent_names, accent) then
+        if k <= 6 then
+            if have which = find(latin_bases, base) then
+                let c = latin_letters[(which - 1) * 6 + k]
+                if c is not 0 then
+                    return c
+                end
+            end
+        end
+    end
+    if accent is "cedilla" then
+        if base is 67 then
+            return 199
+        end
+        if base is 99 then
+            return 231
+        end
+    end
+    if accent is "tilde" then
+        if base is 78 then
+            return 209
+        end
+        if base is 110 then
+            return 241
+        end
+    end
+    if accent is "caron" then
+        if base is 83 then
+            return 352
+        end
+        if base is 115 then
+            return 353
+        end
+        if base is 90 then
+            return 381
+        end
+        if base is 122 then
+            return 382
+        end
+    end
+    return nothing
+end
+
+-- The letter a name means, as its number: the name up to a full stop or an underline; one
+-- letter by itself; a name of the list; "uni" and four figures in hex, or "u" and four to
+-- six; a letter and an accent's name ("eacute"; with an accent it hasn't a letter of its own
+-- for, the letter bare).
+function letter_of_name(given: text) returns maybe whole
+    let all = bytes_of_text(given)
+    var n = count(all)
+    for k from 1 to count(all)
+        if all[k] is 46 then
+            n = k - 1
+            leave
+        end
+    end
+    for k from 1 to n
+        if all[k] is 95 then
+            n = k - 1
+            leave
+        end
+    end
+    if n is 0 then
+        return nothing
+    end
+    let b = bytes_at(all, 1, n)
+    let name = text_at(b, 1, n)
+    if count(name) is 1 then
+        return letter_at(b, 1)
+    end
+    if have k = find(letter_names, name) then
+        return letter_numbers[k]
+    end
+    if n >= 7 and b[1] is 117 and b[2] is 110 and b[3] is 105 then
+        -- (Where the four bytes after "uni" end in the middle of a letter, the Rust this was
+        -- stopped the app; here they aren't figures, and the name means no letter.)
+        if have v = hex_number(b, 4, 4) then
+            return real_letter(v)
+        end
+        return nothing
+    end
+    if b[1] is 117 and n >= 5 and n <= 7 then
+        if have v = hex_number(b, 2, n - 1) then
+            return real_letter(v)
+        end
+    end
+    let first = letter_at(b, 1)
+    if (first >= 65 and first <= 90) or (first >= 97 and first <= 122) then
+        var rest = ""
+        if n > 1 then
+            rest = text_at(b, 2, n - 1)
+        end
+        if have c = composed(first, rest) then
+            return c
+        end
+        if contains(accent_names, rest) then
+            return first
+        end
+    end
+    return nothing
+end
+
+-- The name a letter goes by in fonts: a plain letter is its own name, the list has the
+-- signs', and a letter with an accent is the letter and the accent's name ("eacute",
+-- "Udieresis", "ccedilla").
+--
+-- (Until 28 December 2026 the last had no name here, in the Rust this was: a font asked for
+-- "é" by its name, as it is where a file gives a PostScript or a compact font Windows'
+-- table and no names of its own, was given its first shape.)
+function name_of_letter(c: whole) returns maybe text
+    if (c >= 65 and c <= 90) or (c >= 97 and c <= 122) then
+        return letter_said(c)
+    end
+    if have k = find(letter_numbers, c) then
+        return letter_names[k]
+    end
+    if c is not 0 then
+        if have at = find(latin_letters, c) then
+            return letter_said(latin_bases[(at - 1) div 6 + 1]) & accent_names[(at - 1) mod 6 + 1]
+        end
+    end
+    if c is 199 then
+        return "Ccedilla"
+    else if c is 231 then
+        return "ccedilla"
+    else if c is 209 then
+        return "Ntilde"
+    else if c is 241 then
+        return "ntilde"
+    else if c is 352 then
+        return "Scaron"
+    else if c is 353 then
+        return "scaron"
+    else if c is 381 then
+        return "Zcaron"
+    else if c is 382 then
+        return "zcaron"
+    end
+    return nothing
+end
+
+-- The name Adobe's own table gives a code ("": none), which a PostScript font's letters
+-- built of two are found by; and all 256 of them.
+function standard_name(code: whole) returns text
+    if have c = base_letter(adobes_table, code) then
+        if c is 8217 then
+            return "quoteright"
+        end
+        if c is 8216 then
+            return "quoteleft"
+        end
+        return name_of_letter(c) or else ""
+    end
+    return ""
+end
+
+function standard_names() returns list of text
+    var out: list of text = []
+    for code from 0 to 255
+        add(change out, standard_name(code))
+    end
+    return out
+end
+
+-- Words with their plain capitals made small (and nothing else changed).
+function small_letters(words_given: text) returns text
+    let b = bytes_of_text(words_given)
+    if count(b) is 0 then
+        return ""
+    end
+    var out: list of byte = []
+    for each c in b
+        if c >= 65 and c <= 90 then
+            add(change out, c + 32)
+        else
+            add(change out, c)
+        end
+    end
+    return text_at(out, 1, count(out))
+end
+
+-- Which of Theos's own fonts stands in for one a file doesn't carry, by its name and its
+-- descriptor's flags: with serifs, bold, slanted.
+function stand_in(name: text, flags: whole) returns list of truth
+    let n = small_letters(name)
+    let bold = contains(n, "bold") or contains(n, "black") or contains(n, "heavy") or contains(n, "semibold") or contains(n, ",bold")
+    let slanted = contains(n, "italic") or contains(n, "oblique") or bits_and(flags, 64) is not 0
+    let named_so = contains(n, "times") or contains(n, "serif") or contains(n, "georgia") or contains(n, "garamond") or contains(n, "cambria") or contains(n, "book") or contains(n, "roman") or contains(n, "minion") or contains(n, "palatino") or contains(n, "courier")
+    let serifs = (named_so or bits_and(flags, 2) is not 0) and not contains(n, "sans") and not contains(n, "arial") and not contains(n, "helvetica")
+    return [serifs, bold, slanted]
+end
+
+-- ---- a font's dictionary ----------------------------------------------------------------------
+
+-- A thing's number as a number of 32 bits (nothing: it isn't a number).
+function amount_if(t: Thing) returns maybe number
+    when t
+        is whole_one(n)
+            return rounded32(number(n))
+        is number_one(x)
+            return rounded32(x)
+        else
+            return nothing
+    end
+end
+
+-- A whole number as 32 bits without a sign keep it.
+function in_32(n: whole) returns whole
+    return low_bits(n, 32)
+end
+
+-- What a simple font's Encoding says: the usual table it's by (the one it names, or
+-- `usual`), and the names it gives codes itself (`named`: which codes).
+record Encoded
+    base: whole
+    named: list of truth
+    names: list of text
+end
+
+function table_named(name: text) returns maybe whole
+    if name is "WinAnsiEncoding" then
+        return windows_table
+    else if name is "MacRomanEncoding" then
+        return mac_table
+    else if name is "StandardEncoding" then
+        return adobes_table
+    end
+    return nothing
+end
+
+function encoding_of(change f: File, font: list of Pair, usual: whole) returns Encoded
+    var e = Encoded(base: usual, named: [], names: [])
+    for code from 0 to 255
+        add(change e.named, false)
+        add(change e.names, "")
+    end
+    when under(change f, font, "Encoding")
+        is named(n)
+            e.base = table_named(n) or else usual
+        is lookup(about)
+            if have n = name_under(about, "BaseEncoding") then
+                e.base = table_named(n) or else usual
+            end
+            when under(change f, about, "Differences")
+                is row(items)
+                    var code = 0
+                    for each item in items
+                        when followed(change f, item)
+                            is whole_one(i)
+                                code = min(max(i, 0), 255)
+                            is named(n)
+                                if code < 256 then
+                                    e.named[code + 1] = true
+                                    e.names[code + 1] = name_said(n)
+                                end
+                                code = code + 1
+                            else
+                                skip_it()
+                        end
+                    end
+                else
+                    skip_it()
+            end
+        else
+            skip_it()
+    end
+    return e
+end
+
+-- A code's worth in a font's table of codes: a word's bytes as one number (its last four),
+-- or a whole number; and how many bytes it is (nought for a number).
+function code_worth(t: Thing) returns whole
+    when t
+        is words(b)
+            var a = 0
+            for each c in b
+                a = low_bits(a * 256 + c, 32)
+            end
+            return a
+        is whole_one(n)
+            return in_32(n)
+        else
+            return 0
+    end
+end
+
+function code_long(t: Thing) returns whole
+    when t
+        is words(b)
+            return low_bits(count(b), 8)
+        else
+            return 0
+    end
+end
+
+-- A two-byte font's own table of codes (an embedded CMap): for each stretch of codes, the
+-- lowest, the highest, the font's number for the lowest, and how many bytes such a code is;
+-- four numbers a stretch. Stretches are between "begincidrange" and the next bare word (three
+-- things each), single codes between "begincidchar" and the next (two each).
+function code_ranges(d: list of byte) returns list of whole
+    var r = reading(0)
+    var out: list of whole = []
+    var mode = 0
+    var had: list of Thing = []
+    while true
+        next(d, change r)
+        if r.came is 0 then
+            leave
+        end
+        if r.came is 1 then
+            if mode is 1 then
+                add(change had, r.thing)
+                if count(had) is 3 then
+                    add(change out, code_worth(had[1]))
+                    add(change out, code_worth(had[2]))
+                    add(change out, code_worth(had[3]))
+                    add(change out, code_long(had[1]))
+                    had = []
+                end
+            else if mode is 2 then
+                add(change had, r.thing)
+                if count(had) is 2 then
+                    let c = code_worth(had[1])
+                    add(change out, c)
+                    add(change out, c)
+                    add(change out, code_worth(had[2]))
+                    add(change out, code_long(had[1]))
+                    had = []
+                end
+            end
+        else if r.came is 2 then
+            if r.word is "begincidrange" then
+                mode = 1
+            else if r.word is "begincidchar" then
+                mode = 2
+            else
+                mode = 0
+            end
+            had = []
+        else
+            had = []
+        end
+    end
+    return out
+end
+
+-- What a font's dictionary says before its program is looked at.
+--
+-- `kind`: 0 a font of one-byte codes, 1 one of two-byte codes (Type 0), 2 one whose letters
+-- are drawn by instructions like a page's (Type 3). `name`: its BaseFont. `described`: it
+-- has a descriptor. The font's program, where the descriptor has one, unpacked: `file2` a
+-- TrueType font, `file3` a compact or an OpenType one (`open_type`: it says OpenType),
+-- `file1` a PostScript one. `stands_in`: which of Theos's own fonts to draw it with if it
+-- carries none (serifs, bold, slanted). `flags`: the descriptor's (32 with none).
+-- `usual_wide`: how wide a letter is that the widths don't say. For two-byte codes: `spans`,
+-- stretches of the font's numbers (a first and a last each) that are `span_wide` wide, in
+-- the order the font gives them (a later one counts over an earlier); `ranges`, its own
+-- table of codes (`code_ranges`); `gids`, which shape each of its numbers is, two bytes each.
+-- For one-byte codes: `first`, the code the widths begin at, and `wide`. For Type 3:
+-- `matrix`, the codes that have a drawing and each one's drawing, and what the drawings use.
+record FontBegun
+    kind: whole
+    name: text
+    described: truth
+    has2: truth
+    file2: list of byte
+    has3: truth
+    file3: list of byte
+    open_type: truth
+    has1: truth
+    file1: list of byte
+    stands_in: list of truth
+    flags: whole
+    usual_wide: number
+    spans: list of whole
+    span_wide: list of number
+    has_ranges: truth
+    ranges: list of whole
+    has_gids: truth
+    gids: list of byte
+    first: whole
+    wide: list of number
+    matrix: list of number
+    drawn_codes: list of whole
+    drawn: list of Thing
+    has_resources: truth
+    resources: list of Pair
+end
+
+-- The font's program as its descriptor has it, and what stands in for it.
+function programs_of(change f: File, descriptor: Thing, change b: FontBegun)
+    if have d = pairs_of(descriptor) then
+        b.described = true
+        if have data = stream_unpacked(change f, under(change f, d, "FontFile2")) then
+            b.has2 = true
+            b.file2 = data
+        end
+        let three = under(change f, d, "FontFile3")
+        if have data = stream_unpacked(change f, three) then
+            b.has3 = true
+            b.file3 = data
+            b.open_type = says(pairs_of(three) or else [], "Subtype", "OpenType")
+        end
+        if have data = stream_unpacked(change f, under(change f, d, "FontFile")) then
+            b.has1 = true
+            b.file1 = data
+        end
+        b.stands_in = stand_in(b.name, whole_of(under(change f, d, "Flags")) or else 32)
+    else
+        b.stands_in = stand_in(b.name, 0)
+    end
+end
+
+-- A dictionary's entry by a name as words, where the dictionary's own names are bytes: the
+-- first whose bytes are the name's.
+function entry_said(keys: list of list of byte, pairs: list of Pair, name: text) returns maybe Thing
+    let wanted = bytes_of_text(name)
+    for k from 1 to count(keys)
+        if keys[k] is wanted then
+            return pairs[k].value
+        end
+    end
+    return nothing
+end
+
+function font_begun(change f: File, t: Thing) returns FontBegun
+    let font = pairs_of(t) or else []
+    var b = FontBegun(
+        kind: 0,
+        name: name_said(name_under(font, "BaseFont") or else ""),
+        described: false,
+        has2: false,
+        file2: [],
+        has3: false,
+        file3: [],
+        open_type: false,
+        has1: false,
+        file1: [],
+        stands_in: [false, false, false],
+        flags: 32,
+        usual_wide: 500.0,
+        spans: [],
+        span_wide: [],
+        has_ranges: false,
+        ranges: [],
+        has_gids: false,
+        gids: [],
+        first: 0,
+        wide: [],
+        matrix: [],
+        drawn_codes: [],
+        drawn: [],
+        has_resources: false,
+        resources: [],
+    )
+    let kind_name = name_under(font, "Subtype") or else "Type1"
+    if kind_name is "Type0" then
+        b.kind = 1
+        b.usual_wide = 1000.0
+        var about: list of Pair = []
+        when under(change f, font, "DescendantFonts")
+            is row(items)
+                if count(items) > 0 then
+                    about = pairs_of(followed(change f, items[1])) or else []
+                end
+            else
+                skip_it()
+        end
+        if have w = amount_if(under(change f, about, "DW")) then
+            b.usual_wide = w
+        end
+        when under(change f, about, "W")
+            is row(items)
+                var w: list of Thing = []
+                for each item in items
+                    add(change w, followed(change f, item))
+                end
+                var i = 1
+                while i + 1 <= count(w)
+                    let c0 = in_32(whole_of(w[i]) or else 0)
+                    when w[i + 1]
+                        is row(widths)
+                            for k from 1 to count(widths)
+                                let key = in_32(c0 + k - 1)
+                                add(change b.spans, key)
+                                add(change b.spans, key)
+                                add(
+                                    change b.span_wide,
+                                    amount_if(followed(change f, widths[k])) or else b.usual_wide,
+                                )
+                            end
+                            i = i + 2
+                        else
+                            let c1 = in_32(whole_of(w[i + 1]) or else 0)
+                            var v = b.usual_wide
+                            if i + 2 <= count(w) then
+                                v = amount_if(w[i + 2]) or else b.usual_wide
+                            end
+                            let top = min(c1, in_32(c0 + 65535))
+                            if top >= c0 then
+                                add(change b.spans, c0)
+                                add(change b.spans, top)
+                                add(change b.span_wide, v)
+                            end
+                            i = i + 3
+                    end
+                end
+            else
+                skip_it()
+        end
+        if have e = entry(font, "Encoding") then
+            if have data = stream_unpacked(change f, e) then
+                b.has_ranges = true
+                b.ranges = code_ranges(data)
+            end
+        end
+        if have data = stream_unpacked(change f, under(change f, about, "CIDToGIDMap")) then
+            b.has_gids = true
+            b.gids = data
+        end
+        programs_of(change f, under(change f, about, "FontDescriptor"), change b)
+        return b
+    end
+    b.first = min(max(whole_of(under(change f, font, "FirstChar")) or else 0, 0), 255)
+    when under(change f, font, "Widths")
+        is row(items)
+            for each item in items
+                add(change b.wide, amount_if(followed(change f, item)) or else 0.0)
+            end
+        else
+            skip_it()
+    end
+    let descriptor = under(change f, font, "FontDescriptor")
+    if have d = pairs_of(descriptor) then
+        if have missing = amount_if(under(change f, d, "MissingWidth")) then
+            b.usual_wide = missing
+        end
+        b.flags = whole_of(under(change f, d, "Flags")) or else 32
+    end
+    if kind_name is "Type3" then
+        b.kind = 2
+        var m: list of number = []
+        when under(change f, font, "FontMatrix")
+            is row(items)
+                for each item in items
+                    add(change m, amount_if(item) or else 0.0)
+                end
+            else
+                m = [rounded32(0.001), 0.0, 0.0, rounded32(0.001), 0.0, 0.0]
+        end
+        if count(m) is not 6 then
+            m = [rounded32(0.001), 0.0, 0.0, rounded32(0.001), 0.0, 0.0]
+        end
+        b.matrix = m
+        if have resources = pairs_of(under(change f, font, "Resources")) then
+            b.has_resources = true
+            b.resources = resources
+        end
+        let e = encoding_of(change f, font, adobes_table)
+        if have drawings = pairs_of(under(change f, font, "CharProcs")) then
+            var keys: list of list of byte = []
+            for each p in drawings
+                add(change keys, name_bytes(p.key))
+            end
+            for code from 0 to 255
+                var name = ""
+                var has_name = e.named[code + 1]
+                if has_name then
+                    name = e.names[code + 1]
+                else if have c = base_letter(adobes_table, code) then
+                    if have n = name_of_letter(c) then
+                        name = n
+                        has_name = true
+                    end
+                end
+                if has_name then
+                    if have drawing = entry_said(keys, drawings, name) then
+                        add(change b.drawn_codes, code)
+                        add(change b.drawn, drawing)
+                    end
+                end
+            end
+        end
+        -- (A Type 3 font's widths are in its own measure.)
+        let by = rounded32(m[1] * 1000.0)
+        for k from 1 to count(b.wide)
+            b.wide[k] = rounded32(b.wide[k] * by)
+        end
+        return b
+    end
+    programs_of(change f, descriptor, change b)
+    b.stands_in = stand_in(b.name, b.flags)
+    return b
+end
+
+-- Which letter each of a one-byte font's 256 codes is, once it's known what its program is
+-- (`program`: 0 none, one of Theos's own stands in; 1 a TrueType or OpenType font; 2 a
+-- compact one; 3 a PostScript one).
+--
+-- `encoded`: the font says how its codes are to be read. `symbolic`: its flags say its
+-- letters are signs. For each code: `named` and `names`, the name the font itself gives it;
+-- `letters`, the letter it is, as its number (-1: none); `lettered` and `letter_names`, the
+-- name that letter goes by.
+record FontLetters
+    encoded: truth
+    symbolic: truth
+    named: list of truth
+    names: list of text
+    letters: list of whole
+    lettered: list of truth
+    letter_names: list of text
+end
+
+function font_letters(change f: File, t: Thing, program: whole) returns FontLetters
+    let font = pairs_of(t) or else []
+    let name = name_said(name_under(font, "BaseFont") or else "")
+    var flags = 32
+    if have d = pairs_of(under(change f, font, "FontDescriptor")) then
+        flags = whole_of(under(change f, d, "Flags")) or else 32
+    end
+    let symbolic = bits_and(flags, 4) is not 0 and bits_and(flags, 32) is 0
+    var usual = adobes_table
+    if program is 0 and (contains(name, "Symbol") or contains(name, "Dingbats")) then
+        usual = signs_table
+    else if program is 1 and not symbolic then
+        usual = windows_table
+    end
+    let e = encoding_of(change f, font, usual)
+    var l = FontLetters(
+        encoded: true,
+        symbolic: symbolic,
+        named: e.named,
+        names: e.names,
+        letters: [],
+        lettered: [],
+        letter_names: [],
+    )
+    when under(change f, font, "Encoding")
+        is nought
+            l.encoded = false
+        else
+            skip_it()
+    end
+    for code from 0 to 255
+        var letter = -1
+        if e.named[code + 1] then
+            letter = letter_of_name(e.names[code + 1]) or else -1
+        else
+            letter = base_letter(e.base, code) or else -1
+        end
+        add(change l.letters, letter)
+        var known = false
+        var known_as = ""
+        if letter >= 0 then
+            if have n = name_of_letter(letter) then
+                known = true
+                known_as = n
+            end
+        end
+        add(change l.lettered, known)
+        add(change l.letter_names, known_as)
+    end
+    return l
+end

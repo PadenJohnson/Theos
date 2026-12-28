@@ -187,6 +187,16 @@ impl PdfFile {
         said.unwrap_or(Value::Nothing)
     }
 
+    /// A thing as the program gave it, as the drawing's (a stream's bytes are the file's);
+    /// and a dictionary.
+    pub(super) fn obj_of(&self, v: &Value) -> Obj {
+        obj(bytes_of(&self.file.borrow()), v)
+    }
+
+    pub(super) fn dict_of(&self, v: &Value) -> Dict {
+        dict(bytes_of(&self.file.borrow()), v)
+    }
+
     /// An object by number (Null if missing).
     pub fn get(&self, num: u32) -> Obj {
         if let Some(o) = self.cache.borrow().get(&num) {

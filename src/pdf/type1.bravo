@@ -17,6 +17,7 @@ use machine
 use maths
 use "things"
 use "func"
+use "fonts"
 
 -- A font as it's kept: its letters' names and their programs, the programs they share
 -- (`routines`), and which letter each of the 256 codes is by the font's own table (`encoded`;
@@ -382,6 +383,12 @@ function letters_between(d: list of byte, w: Stretch) returns text
         return ""
     end
     return text_at(d, w.first, w.past - w.first)
+end
+
+-- A font from its file, with the names Adobe's own table gives the 256 codes (`fonts.bravo`),
+-- which a letter built of two is found by.
+function type1_read(file: list of byte) returns maybe Type1
+    return type1_of(file, standard_names())
 end
 
 -- Which of the font's letters has this name (from 0; -1: none has).
