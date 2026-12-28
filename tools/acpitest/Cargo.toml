@@ -12,3 +12,8 @@ overflow-checks = true
 [dependencies]
 # (Bravo, for the kernel's parts that battery.rs asks: src/parts/battery.bravo.)
 bravotest = { path = "../bravotest" }
+
+# (`counted`: what machine code asked of Rust the most, said as the tool ends: see
+# tools/bravotest/Cargo.toml.)
+[features]
+counted = ["bravotest/counted"]

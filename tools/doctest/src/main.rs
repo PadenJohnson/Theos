@@ -389,10 +389,30 @@ fn check(what: &str, got: &str, want: &str) {
     }
 }
 
+/// (A build that counts, `--features counted`: what machine code asked of Rust the most.)
+#[cfg(feature = "counted")]
+fn asked_said() {
+    let (all, let_go) = crate::bravo::native::asked::taken();
+    let most = std::env::var("ASKED").ok().and_then(|n| n.parse().ok()).unwrap_or(40);
+    let times: u64 = all.iter().map(|a| a.0).sum();
+    println!("asked of Rust by machine code {} times, by {} instructions; values let go of by Rust {} times", times, all.len(), let_go);
+    let mut kinds = std::collections::BTreeMap::new();
+    for (n, what) in &all {
+        *kinds.entry(what.split(' ').next().unwrap_or("")).or_insert(0u64) += n;
+    }
+    println!("by kind: {:?}", kinds);
+    for (n, what) in all.iter().take(most) {
+        println!("{:>9}  {}", n, what.chars().take(260).collect::<String>());
+    }
+}
+
 fn main() {
     // The formula engine in Bravo held against the Rust one (`ab.rs`).
     if std::env::args().nth(1).as_deref() == Some("formulas") {
-        std::process::exit(ab::formulas(std::env::args().nth(2).as_deref() == Some("native")));
+        let done = ab::formulas(std::env::args().nth(2).as_deref() == Some("native"));
+        #[cfg(feature = "counted")]
+        asked_said();
+        std::process::exit(done);
     }
     if std::env::args().nth(1).as_deref() == Some("pattern") {
         // FNV-1a of the test phone's pretend video (src/phone.rs), to check imports.

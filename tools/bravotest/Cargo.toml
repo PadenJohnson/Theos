@@ -13,6 +13,11 @@ real = { path = "../../src/math/real" }
 # of tests/run and the kernel's parts' checks so; a build without it answers that it isn't one.
 [features]
 watched = []
+# `counted`: a build that counts how many times each instruction was asked of Rust by
+# machine code (src/bravo/native.rs: `asked`), and says the most asked as the tool ends
+# (`ASKED=N`: the N most; 40 as it's left). For finding what to teach the makers of machine
+# code next; acpitest and doctest have the same.
+counted = []
 
 [profile.release]
 overflow-checks = true

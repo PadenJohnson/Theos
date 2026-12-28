@@ -317,7 +317,7 @@ fn some_text(d: &mut Dice, deep: u32) -> String {
 }
 
 /// A thing as the Rust read it against one as the new files have it.
-fn same_thing(a: &old_obj::Obj, b: &new_obj::Obj) -> bool {
+pub(crate) fn same_thing(a: &old_obj::Obj, b: &new_obj::Obj) -> bool {
     use new_obj::Obj as N;
     use old_obj::Obj as O;
     match (a, b) {
@@ -334,11 +334,11 @@ fn same_thing(a: &old_obj::Obj, b: &new_obj::Obj) -> bool {
     }
 }
 
-fn same_dict(a: &old_obj::Dict, b: &new_obj::Dict) -> bool {
+pub(crate) fn same_dict(a: &old_obj::Dict, b: &new_obj::Dict) -> bool {
     a.0.len() == b.0.len() && a.0.iter().zip(&b.0).all(|((k, v), (l, w))| k == l && same_thing(v, w))
 }
 
-fn short(s: String) -> String {
+pub(crate) fn short(s: String) -> String {
     s.chars().take(700).collect()
 }
 
@@ -1657,7 +1657,7 @@ pub fn functions_only(score: &mut Score, rounds: usize) {
 
 /// The PDFs this computer has to try things on: each with its name, how many things it says
 /// it has, and its bytes.
-fn own_files() -> Vec<(String, u32, Vec<u8>)> {
+pub(crate) fn own_files() -> Vec<(String, u32, Vec<u8>)> {
     let home = std::env::var("HOME").unwrap_or_default();
     let mut files = Vec::new();
     if std::env::var("PDF_OWN").is_ok_and(|v| v == "0") {

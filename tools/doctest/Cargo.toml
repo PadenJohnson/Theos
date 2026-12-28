@@ -7,3 +7,8 @@ description = "Host tests for the spreadsheet engine in src/doc (formulas, xlsx,
 [dependencies]
 real = { path = "../../src/math/real" }
 bravotest = { path = "../bravotest" }
+
+# (`counted`: what machine code asked of Rust the most, said as the tool ends: see
+# tools/bravotest/Cargo.toml.)
+[features]
+counted = ["bravotest/counted"]

@@ -2488,6 +2488,17 @@ fn work(args: Vec<String>) -> i32 {
         }
         // The PDF reader's way round a file (24 December), by itself. (`pdf speed`: only how
         // long it takes.)
+        // A TrueType font cut down to the shapes a new PDF uses (28 December), held to the
+        // Rust it was: `ttf [ROUNDS]`. (`ttf speed`: only how long it takes.)
+        Some("ttf") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            if args.get(1).map(|s| s.as_str()) == Some("speed") {
+                ttfcheck::speed();
+            } else {
+                ttfcheck::exact(&mut score, args.get(1).and_then(|n| n.parse().ok()).unwrap_or(200));
+            }
+            score.bad as i32
+        }
         Some("pdf") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             if args.get(1).map(|s| s.as_str()) == Some("speed") {
@@ -2504,6 +2515,13 @@ fn work(args: Vec<String>) -> i32 {
                     pdfcheck::functions_speed();
                 } else {
                     pdfcheck::functions_only(&mut score, args.get(2).and_then(|n| n.parse().ok()).unwrap_or(400));
+                }
+            } else if args.get(1).map(|s| s.as_str()) == Some("fonts") {
+                // (Only what a font's dictionary says: `pdf fonts [ROUNDS]`, or `pdf fonts speed`.)
+                if args.get(2).map(|s| s.as_str()) == Some("speed") {
+                    fontscheck::speed();
+                } else {
+                    fontscheck::exact(&mut score, args.get(2).and_then(|n| n.parse().ok()).unwrap_or(600));
                 }
             } else if args.get(1).map(|s| s.as_str()) == Some("type1") {
                 // (Only the Type 1 fonts: `pdf type1 [ROUNDS]`, or `pdf type1 speed`.)
@@ -2789,6 +2807,23 @@ fn on_cores(n: usize, work: &(dyn Fn(usize) + Sync)) {
     });
 }
 
+/// (A build that counts, `--features counted`: what machine code asked of Rust the most.)
+#[cfg(feature = "counted")]
+fn asked_said() {
+    let (all, let_go) = bravotest::bravo::native::asked::taken();
+    let most = std::env::var("ASKED").ok().and_then(|n| n.parse().ok()).unwrap_or(40);
+    let times: u64 = all.iter().map(|a| a.0).sum();
+    println!("asked of Rust by machine code {} times, by {} instructions; values let go of by Rust {} times", times, all.len(), let_go);
+    let mut kinds = std::collections::BTreeMap::new();
+    for (n, what) in &all {
+        *kinds.entry(what.split(' ').next().unwrap_or("")).or_insert(0u64) += n;
+    }
+    println!("by kind: {:?}", kinds);
+    for (n, what) in all.iter().take(most) {
+        println!("{:>9}  {}", n, what.chars().take(260).collect::<String>());
+    }
+}
+
 fn main() {
     host_parts::processor();
     // As many cores as the computer has (`BRAVO_CORES=1` for none but this one).
@@ -2801,7 +2836,10 @@ fn main() {
     host_parts::sure();
     // Everything on a thread with the stack a Theos app has.
     let worker = std::thread::Builder::new().stack_size(APP_STACK).spawn(move || work(args)).expect("starting a thread");
-    std::process::exit(worker.join().unwrap_or(101));
+    let done = worker.join().unwrap_or(101);
+    #[cfg(feature = "counted")]
+    asked_said();
+    std::process::exit(done);
 }
 
 /// `bravotest engine`: the first part of Theos's kernel written in Bravo, the deflate
@@ -3203,16 +3241,57 @@ mod pdfpart {
 mod pdf_new;
 mod pdfcheck;
 mod type1check;
-/// (What a letter's outline is drawn with, as the kernel's font code has it.)
-mod fontfile {
-    #[allow(dead_code)]
-    pub trait OutlineBuilder {
-        fn move_to(&mut self, x: f32, y: f32);
-        fn line_to(&mut self, x: f32, y: f32);
-        fn quad_to(&mut self, x1: f32, y1: f32, x: f32, y: f32);
-        fn curve_to(&mut self, x1: f32, y1: f32, x2: f32, y2: f32, x: f32, y: f32);
-        fn close(&mut self);
+mod fontscheck;
+mod ttfcheck;
+/// (The kernel's own reader of TrueType, OpenType and compact fonts, in which the PDF
+/// reader looks up a font's glyphs: as it is in the kernel.)
+#[path = "../../../src/fontfile/mod.rs"]
+#[allow(dead_code, unused_imports)]
+mod fontfile;
+/// (Theos's own fonts, as far as the PDF reader names them: which of them stands in for a
+/// font a file doesn't carry. The tool has none of their files, and nothing it checks asks
+/// for a stand-in's width or its outline.)
+#[allow(dead_code)]
+mod font {
+    #[derive(Clone, Copy, PartialEq, Eq, Debug)]
+    pub enum Face {
+        Sans,
+        SansBold,
+        SansItalic,
+        SansBoldItalic,
+        Serif,
+        SerifBold,
+        SerifItalic,
+        SerifBoldItalic,
+        Math,
+        Mono,
     }
+    impl Face {
+        const ALL: [Face; 8] = [Face::Sans, Face::SansBold, Face::SansItalic, Face::SansBoldItalic, Face::Serif, Face::SerifBold, Face::SerifItalic, Face::SerifBoldItalic];
+        pub fn new(serif: bool, bold: bool, italic: bool) -> Face {
+            Self::ALL[(serif as usize) * 4 + (italic as usize) * 2 + bold as usize]
+        }
+    }
+    pub struct Fonts;
+    impl Fonts {
+        pub fn face(&mut self, _: Face) -> &crate::fontfile::Face<'static> {
+            unimplemented!("the tool has none of Theos's own fonts")
+        }
+        pub fn char_units(&mut self, _: Face, _: char) -> i32 {
+            unimplemented!("the tool has none of Theos's own fonts")
+        }
+        pub fn vmetrics(&mut self, _: Face) -> (i32, i32, i32, i32) {
+            unimplemented!("the tool has none of Theos's own fonts")
+        }
+    }
+    /// (A lock that hands over what it holds, as the kernel's does.)
+    pub struct Lock(std::sync::Mutex<Fonts>);
+    impl Lock {
+        pub fn lock(&self) -> std::sync::MutexGuard<'_, Fonts> {
+            self.0.lock().unwrap_or_else(|e| e.into_inner())
+        }
+    }
+    pub static FONTS: Lock = Lock(std::sync::Mutex::new(Fonts));
 }
 /// (Theos's unpacker in Rust, which the PDF reader's filters use.)
 mod flate {
@@ -4214,6 +4293,9 @@ fn parts_exact(score: &mut Score) {
     // PDF files opened and saved: the docs program's, not the kernel's.
     pdfcheck::exact(score, 150);
     type1check::exact(score, 300);
+    fontscheck::exact(score, 300);
+    // A TrueType font cut down to the shapes a new PDF uses: the kernel's part.
+    ttfcheck::exact(score, 60);
     six::part(score, &folder, "ntfs");
     ntfscheck::exact(score);
     six::part(score, &folder, "ext");

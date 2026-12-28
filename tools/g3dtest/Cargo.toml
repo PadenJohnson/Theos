@@ -9,5 +9,6 @@ real = { path = "../../src/math/real" }
 
 [features]
 # Bravo's sources ask whether the build is one that watches (tools/bravotest makes those):
-# never here.
+# never here. (Nor one that counts what machine code asks of Rust, `counted`.)
 watched = []
+counted = []
