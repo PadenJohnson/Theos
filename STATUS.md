@@ -59,17 +59,17 @@ font cutter in Bravo; and **the HDMI monitor on its NVIDIA chip lit**, 1920 by 1
 with the desktop on it, Mirror and Extend both taken. The picture there isn't right yet:
 rows of older pictures are left in it. **Its next log**, the lines to read:
 
-- **The HDMI monitor's picture** (it lit on 28 December, in the afternoon's try, with rows
-  of older pictures left in it; changed since): after `nvidia: HDMI 1: lighting it`, two
-  lines `nvidia:   a whole picture written through BAR1 by 4 KiB pages on 8 core(s): N of
-  2073600 pixels didn't arrive ...` and the same `by 64 KiB pages` (or 128), then `BAR1 is
-  used by ...`: **N for each way is what's wanted** (if the small pages lose pixels and
-  the big don't, that was it). On the monitor: Theos's test picture (its name, colour bars,
-  a white edge) for four seconds, **whether that is clean**, then the desktop. And
-  `NVFB.BIN` beside the log on the stick: what the picture's memory held when the log was
-  saved (best with the fault on the monitor at that moment: F12, then S). In Mirror, a
-  line `display: the change map missed N row(s) on a screen showing the same` would say
-  the other cause.
+- **The HDMI monitor's picture** (lit since 28 December; the test picture clean, the
+  desktop on it wrong, twice, in two different ways): the log's lines after `nvidia: HDMI
+  1: lighting it`: `a whole picture written through BAR1 by 4 KiB pages on 8 core(s): N of
+  2073600 pixels didn't arrive ...`, the same `by 64 KiB pages` (or 128), `BAR1 is used by
+  ...`; and, from six seconds after the desktop takes the monitor, up to four lines
+  `nvidia: the monitor's picture against what the desktop sent it (N s on): N of 2073600
+  pixels differ read back through BAR1, N through BAR0; N row(s) differ ...: N row(s) are
+  what was sent K columns along ...`. **Those lines settle where the fault is**: in what's
+  written (and then how it's moved), or, if nothing differs while the monitor shows
+  otherwise, after the memory. `NVFB.BIN` comes with the log (F12, then S, with the fault on
+  the monitor: saved to the stick now, also from a Theos started off the disk).
 - **Photos** on the installed Theos, where it was stopped: the log's `Photos: theos: N
   photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`.
 - **The log saved when an app stops** (since 28 December; seen in the test machine with an
@@ -161,6 +161,26 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **The save to the stick that couldn't, the screens dragged into place, the recommended
+  resolution, and the monitor's picture looked at from inside** (28 December, later
+  afternoon). A Theos started from the
+  computer's own disk couldn't save its log to a Theos stick that already held one ("This
+  drive is read-only"): it took the old file away the exFAT way on a FAT partition. Wrong
+  since the day it was written and never seen until it was tried on the laptop; mended, and
+  a start from the stick now brings the disk's saved registers and picture over with its
+  logs. **Settings > Display**: the two screens in the picture are dragged to where they
+  stand (a pale shape shows where one will rest; let go, it takes the side it was left on
+  and the nearest lining-up), and the rows of buttons for the side and the lining-up are
+  gone: what's left is how the screens are used and which is the main one, as asked. **The
+  recommended resolution is the one Theos starts in** when none is chosen: at once where
+  Theos switches the card itself, from the next start where the boot loader has to (asked
+  the same afternoon; untried on a real PC, and the E6530's firmware starts at it anyway).
+  **The HDMI monitor**: its test picture was clean and the desktop on it wrong again, another
+  way (five of everything across), and the log that would have said why was the one that
+  couldn't be saved. Nothing is changed in how the picture is made; Theos now reads the
+  monitor's memory back, both ways, and holds it against what the desktop sent, and the
+  log says how they differ.
 
 - **The second screen lit on the laptop, with rows of older pictures left in it; blank
   pages in the PDF app** (28 December, afternoon). The HDMI monitor on the Latitude E6530's
