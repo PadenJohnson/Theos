@@ -2250,6 +2250,9 @@ fn present_all(canvas: &Canvas, lay: &Layout, scale: u32, screen: &Screen, first
         if let Some(p) = part(1, dst1) {
             let track = if first == Some(p) { Track::Hint(changes) } else { Track::Mark(changes) };
             s2.present_tracked(canvas, p, scale, dst1, area, track);
+            // (A monitor on a laptop's second NVIDIA chip, where what's written to it has
+            // to be flushed through: `evo::bar1`.)
+            nvidia::evo::sent();
         }
     }
 }

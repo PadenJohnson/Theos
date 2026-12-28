@@ -103,6 +103,14 @@ pub struct Bar0 {
 }
 
 impl Bar0 {
+    /// Where the registers are in Theos's memory, and the registers at such a place again
+    /// (for something that has to reach them later, from elsewhere: `evo::sent`).
+    pub fn place(&self) -> u64 {
+        self.base
+    }
+    pub fn at(base: u64) -> Bar0 {
+        Bar0 { base }
+    }
     pub fn rd(&self, off: u32) -> u32 {
         unsafe { core::ptr::read_volatile((self.base + off as u64) as *const u32) }
     }

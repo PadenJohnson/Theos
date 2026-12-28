@@ -752,14 +752,18 @@ impl Screen {
                 return;
             }
             // Where to look in each row: all of c0..c1, or with a hint only its tiles' columns
-            // (and what `forget` asked for). Every 256th hinted picture is compared whole, to
+            // (and what `forget` asked for). Every 32nd hinted picture is compared whole, to
             // see that the hint held.
             let mut look: Vec<Option<(usize, usize)>> = Vec::new();
             let mut checking = false;
             if let Track::Hint(map) = &track {
                 let n = self.hinted.get() + 1;
                 self.hinted.set(n);
-                checking = n % 256 == 0;
+                // (Every 32nd picture the whole part is looked at all the same: it was every
+                // 256th until 28 December 2026, when a second monitor showing the same as the
+                // first had rows of older pictures left on it and nothing in the log could say
+                // whether the map had missed them.)
+                checking = n % 32 == 0;
                 if !checking {
                     look = alloc::vec![None; src.h];
                     let mut widen = |y: usize, a: usize, b: usize| {

@@ -15,6 +15,14 @@ impl Bar0 {
     pub fn plain() -> Bar0 {
         Bar0 { regs: Default::default(), writes: Default::default(), chip: RefCell::new(None) }
     }
+    /// (As Theos's own: where the registers are, and the registers at such a place again;
+    /// here there's no such place, and what's reached later is nothing.)
+    pub fn place(&self) -> u64 {
+        1
+    }
+    pub fn at(_base: u64) -> Bar0 {
+        Bar0::plain()
+    }
     pub fn rd(&self, off: u32) -> u32 {
         let off = off & !3;
         if let Some(c) = self.chip.borrow().as_ref() {
@@ -175,6 +183,11 @@ pub struct Faults {
     pub sync: Option<Wants>,
     /// Only head 1 keeps a timing at all.
     pub head1: bool,
+    /// BAR1 mapped by 4 KiB pages loses some of what's written through it (as the Latitude
+    /// E6530's seemed to on 28 December: rows of older pictures left on the monitor).
+    pub small_pages_lose: bool,
+    /// BAR1 can't be mapped by the chip's big pages at all.
+    pub no_big_pages: bool,
 }
 
 /// Something a head may want before it keeps its timing.
@@ -247,6 +260,8 @@ pub struct Chip {
     pub bar1: Option<u64>,
     /// BAR1 as it was at the last flush.
     bar1_was: Vec<u32>,
+    /// BAR1 is mapped by 4 KiB pages (not the chip's big ones).
+    pub bar1_small: bool,
     pub pll_set: bool,
     /// GET_CAPABILITIES answered through the notifier.
     pub caps_read: bool,
@@ -329,7 +344,12 @@ impl Chip {
             }
             0x001704 => {
                 regs.insert(off, v);
-                self.bar1 = self.bar1_shows(v);
+                // (The chip's big pages are 64 KiB where 0x100c80's lowest bit is set, as it
+                // is in what this chip answers there; else 128.)
+                let big = if self.rd(regs, 0x100c80).or(regs.get(&0x100c80).copied()).unwrap_or(0) & 1 != 0 { 16 } else { 17 };
+                let shown = self.bar1_shows(v, big);
+                self.bar1 = shown.map(|s| s.0);
+                self.bar1_small = shown.is_some_and(|s| s.1);
             }
             0x070000 => {
                 // Flushed: what the processor wrote through BAR1 since the last time reaches
@@ -337,9 +357,13 @@ impl Chip {
                 if let Some(from) = self.bar1 {
                     let mut b = crate::mmio::BAR1.lock().unwrap();
                     self.bar1_was.resize(b.len(), 0);
+                    let lose = self.faults.small_pages_lose && self.bar1_small;
                     for k in 0..b.len() {
                         if b[k] != self.bar1_was[k] {
-                            self.vram_wr(from + k as u64 * 4, b[k]);
+                            // (One word in a few hundred lost, where the fault is asked for.)
+                            if !(lose && k % 331 == 7) {
+                                self.vram_wr(from + k as u64 * 4, b[k]);
+                            }
                         } else {
                             b[k] = self.vram_rd(from + k as u64 * 4);
                         }
@@ -354,19 +378,23 @@ impl Chip {
     }
 
     /// Where BAR1 shows video memory from, if its page tables are right for that (as
-    /// nouveau's gf100 tables go: the instance block's directory, a table of 4 KiB
-    /// pages in video memory, each page valid).
-    fn bar1_shows(&self, v: u32) -> Option<u64> {
+    /// nouveau's gf100 tables go: the instance block's directory, then a table of the chip's
+    /// big pages named in the entry's low half, or one of 4 KiB pages in its high half;
+    /// either in video memory, each page valid), and whether by 4 KiB pages.
+    fn bar1_shows(&self, v: u32, big: u32) -> Option<(u64, bool)> {
         if v & 0x8000_0000 == 0 {
             return None;
         }
         let inst = ((v & 0x0fff_ffff) as u64) << 12;
         let pd = self.vram_rd(inst + 0x200) as u64 | (self.vram_rd(inst + 0x204) as u64) << 32;
         let pde = self.vram_rd(pd) as u64 | (self.vram_rd(pd + 4) as u64) << 32;
-        if pde >> 32 & 3 != 1 {
+        let (pt, step, small) = if pde >> 32 & 3 == 1 {
+            ((pde >> 32 & !0xf) << 8, 4096, true)
+        } else if pde & 3 == 1 && !self.faults.no_big_pages {
+            ((pde & 0xffff_fff0) << 8, 1u64 << big, false)
+        } else {
             return None;
-        }
-        let pt = (pde >> 32 & !0xf) << 8;
+        };
         let first = self.vram_rd(pt) as u64 | (self.vram_rd(pt + 4) as u64) << 32;
         if first & 1 == 0 {
             return None;
@@ -374,7 +402,7 @@ impl Chip {
         let from = (first & !0xf) << 8;
         // (The second page follows the first.)
         let second = self.vram_rd(pt + 8) as u64 | (self.vram_rd(pt + 12) as u64) << 32;
-        ((second & !0xf) << 8 == from + 4096).then_some(from)
+        ((second & !0xf) << 8 == from + step).then_some((from, small))
     }
 
     /// A word of the command buffer, from where the driver said it is.

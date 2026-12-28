@@ -71,6 +71,15 @@ mod cpu {
     }
     pub fn write_fence() {}
 }
+mod smp {
+    /// (One core here: the parts of shared work one after another.)
+    pub fn threads() -> usize {
+        4
+    }
+    pub fn run(n: usize, f: &(dyn Fn(usize) + Sync)) {
+        (0..n).for_each(f);
+    }
+}
 mod pci {
     pub struct Dev {
         pub vendor: u16,
@@ -293,7 +302,11 @@ fn light(rom: &[u8]) {
     check("lit: the pixel clock was set before the last supervisor request", chip.pll_set, ());
     check("lit: the test picture is where the engine shows from", lit.is_some_and(|l| chip.vram(l.picture_at) == PICTURE && chip.vram(l.picture_at + l.pitch as u64 * 1079 + 1919 * 4) == PICTURE), lit);
     check("lit: BAR1 shows the picture, and the driver says the desktop can draw to it", res.as_ref().is_ok_and(|s| s.contains("BAR1")) && chip.bar1 == lit.map(|l| l.picture_at), (&res, chip.bar1));
-    check("lit: the desktop is given the screen", nvidia::evo::second_screen().is_some_and(|s| (s.1, s.2) == (1920, 1080)) && nvidia::evo::take_fresh(), ());
+    // (Not at once: the test picture has its few seconds first. The clock here moves a tenth
+    // of a thousandth of a second each time it's asked.)
+    let at_once = nvidia::evo::take_fresh();
+    let later = (0..200_000).any(|_| nvidia::evo::take_fresh());
+    check("lit: the desktop is given the screen, once the test picture has had its seconds", nvidia::evo::second_screen().is_some_and(|s| (s.1, s.2) == (1920, 1080)) && !at_once && later, (at_once, later));
     // As on the Latitude E6530, had the buffer been in the computer's memory: with video
     // memory not read right either, the driver falls back to memory below 4 GiB.
     let (res, chip) = light_with(rom, Faults { vram: true, host_high: true, ..Default::default() });
@@ -340,6 +353,17 @@ fn light(rom: &[u8]) {
     let (res, chip) = light_with(rom, Faults { head1: true, ..Default::default() });
     println!("-> {:?}", res);
     check("only head 1 keeps a timing: the monitor is lit from head 1", res.is_ok() && chip.lit.is_some_and(|l| l.head == 1 && l.khz == 148_500), (&res, chip.lit));
+    // BAR1: by the chip's big pages where they hold everything written; by small ones where
+    // the big can't be had; and where the small lose some of what's written (as the E6530's
+    // seemed to), the big are what's used.
+    let (res, chip) = light_with(rom, Faults::default());
+    check("BAR1 is mapped by the chip's big pages when a whole picture written through them arrives", res.is_ok() && chip.bar1.is_some() && !chip.bar1_small, (&res, chip.bar1, chip.bar1_small));
+    let (res, chip) = light_with(rom, Faults { small_pages_lose: true, ..Default::default() });
+    check("small pages that lose what's written are never used while the big ones hold it", res.is_ok() && chip.bar1.is_some() && !chip.bar1_small, (&res, chip.bar1_small));
+    let (res, chip) = light_with(rom, Faults { no_big_pages: true, ..Default::default() });
+    check("no big pages to be had: BAR1 by small ones, and the desktop can draw to it", res.as_ref().is_ok_and(|s| s.contains("through BAR1")) && chip.bar1.is_some() && chip.bar1_small, (&res, chip.bar1_small));
+    let (res, chip) = light_with(rom, Faults { no_big_pages: true, small_pages_lose: true, ..Default::default() });
+    check("no big pages and small ones that lose: used all the same, and said", res.is_ok() && chip.bar1.is_some() && chip.bar1_small, (&res, chip.bar1_small));
     // One command refused (the colour setting): said, passed over, and it still lights.
     let (res, chip) = light_with(rom, Faults { refuse: Some(0x08a8), ..Default::default() });
     println!("-> {:?}", res);

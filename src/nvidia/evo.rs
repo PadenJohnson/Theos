@@ -44,7 +44,7 @@
 use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
-use core::sync::atomic::{fence, AtomicBool, Ordering::SeqCst};
+use core::sync::atomic::{fence, AtomicBool, AtomicU64, Ordering::SeqCst};
 
 use crate::sync::Mutex;
 
@@ -101,9 +101,45 @@ pub fn second_name() -> Option<String> {
 }
 
 /// A monitor was lit since this was last asked (it's lit on another core, after the desktop
-/// has started: the desktop spreads onto it).
+/// has started: the desktop spreads onto it), and its test picture has had its few seconds.
 pub fn take_fresh() -> bool {
+    let lit = LIT_AT.load(SeqCst);
+    if lit != 0 && crate::cpu::now_us() < lit + TEST_SECONDS * 1_000_000 {
+        return false;
+    }
     FRESH.swap(false, SeqCst)
+}
+
+/// How long the test picture is left on a monitor just lit.
+const TEST_SECONDS: u64 = 4;
+/// When the monitor was lit (the processor's clock, in millionths of a second; 0: not yet).
+static LIT_AT: AtomicU64 = AtomicU64::new(0);
+/// The chip's registers, where what's written through BAR1 arrives only once flushed (0: it
+/// arrives by itself).
+static FLUSH_AT: AtomicU64 = AtomicU64::new(0);
+
+/// The desktop has written a picture to the monitor: flushed through, where the chip wants
+/// that (`bar1`).
+pub fn sent() {
+    let base = FLUSH_AT.load(SeqCst);
+    if base != 0 && SHOWN.lock().is_some() {
+        flush(&Bar0::at(base));
+    }
+}
+
+/// The lowest rows of what the monitor's picture holds just now (a quarter of it), read back
+/// through BAR1, for the diagnostics: held beside a photo of the monitor, it says whether
+/// what's wrong is in the picture's memory or on the way to the glass.
+pub fn sample() -> Option<Vec<u8>> {
+    let shown = SHOWN.lock();
+    let s = shown.as_ref()?;
+    let rows = (s.h / 4) as usize;
+    let from = (s.h as usize - rows) * s.pitch as usize;
+    let len = rows * s.pitch as usize;
+    let mut out = alloc::vec![0u8; len];
+    // SAFETY: inside the mapping of BAR1 the picture was given.
+    unsafe { core::ptr::copy_nonoverlapping((s.virt as *const u8).add(from), out.as_mut_ptr(), len) };
+    Some(out)
 }
 
 /// A display mode.
@@ -710,10 +746,15 @@ impl Light<'_, '_> {
         );
         let what = format!("{}x{} at {}.{:02} Hz", self.mode.hdisplay, self.mode.vdisplay, self.mode.refresh() / 100, self.mode.refresh() % 100);
         // The desktop on it, through BAR1.
-        match self.bar1(fb_bytes) {
+        match self.bar1(fb_bytes, pitch) {
             Ok(virt) => {
                 let name = super::parse_edid(self.edid).0.unwrap_or_else(|| String::from("HDMI monitor"));
                 *SHOWN.lock() = Some(Shown { name, virt, w: self.mode.hdisplay, h: self.mode.vdisplay, pitch });
+                // (The test picture stays a few seconds before the desktop takes the monitor:
+                // whoever is looking can tell whether the monitor shows a picture that's in
+                // video memory rightly, apart from how the desktop's gets there.)
+                LIT_AT.store(crate::cpu::now_us().max(1), SeqCst);
+                kprintln!("nvidia:   the test picture stays for {} seconds, then the desktop is drawn there", TEST_SECONDS);
                 FRESH.store(true, SeqCst);
                 Ok(format!("{}, and the desktop can draw to it through BAR1", what))
             }
@@ -725,23 +766,123 @@ impl Light<'_, '_> {
     }
 
     /// BAR1 made to show the picture (nouveau gf100_bar_bar1_init over a gf100 VMM): the
-    /// picture's pages from BAR1's start, the chip's TLB flushed, then checked with a pixel.
-    /// Ok: where the processor sees it.
-    fn bar1(&self, bytes: u64) -> Result<u64, String> {
+    /// picture's pages from BAR1's start, the chip's TLB flushed, then a whole picture written
+    /// through it on every core, as the desktop writes one, and read back through BAR0.
+    ///
+    /// By the chip's big pages first (128 KiB, or 64 where the chip is set so), as nouveau
+    /// maps video memory that's lined up to them; then by 4 KiB pages, which is all Theos
+    /// used until 28 December 2026. That day the Latitude E6530's HDMI monitor was lit for
+    /// the first time and showed the desktop with rows of older pictures left in it: what's
+    /// written through BAR1 didn't all arrive (2,025 small pages, written across by eight
+    /// cores at once), and why isn't known. So each way is tried with a whole picture, what
+    /// didn't arrive is counted and said, and the first way that loses nothing is used.
+    fn bar1(&self, bytes: u64, pitch: u32) -> Result<u64, String> {
         let r = self.r;
         let dev = crate::pci::scan().into_iter().find(|d| d.vendor == 0x10de && d.class == 0x03).ok_or_else(|| String::from("the chip isn't on the PCI bus"))?;
         let (base, size) = dev.bar(1).ok_or_else(|| String::from("the chip has no BAR1"))?;
         if base == 0 || size < bytes {
             return Err(format!("BAR1 is too small or missing ({:#x}, {} MiB)", base, size >> 20));
         }
+        let virt = crate::mmio::map_wc(base, bytes.next_multiple_of(4096));
+        let big = if r.rd(0x100c80) & 1 != 0 { 16 } else { 17 };
+        // (Both ways are tried every time, the small pages first, so that the log says what
+        // each loses on this chip; the last one made is the big pages'.)
+        let mut least: Option<(Option<u32>, u64)> = None;
+        let mut last = None;
+        for pages in [None, Some(big)] {
+            last = Some(pages);
+            let flushed = self.bar1_table(bytes, size, pages);
+            // A pixel through BAR1, read back through BAR0: before anything is flushed, and
+            // after (whether what's written waits somewhere on the way).
+            let at = 64u64;
+            let old = unsafe { core::ptr::read_volatile((virt + at) as *const u32) };
+            unsafe { core::ptr::write_volatile((virt + at) as *mut u32, 0x5a17_0b17) };
+            crate::cpu::write_fence();
+            let word = |r: &Bar0| {
+                let b = vram_read(r, FB + at, 4);
+                u32::from_le_bytes([b[0], b[1], b[2], b[3]])
+            };
+            let unflushed = word(r);
+            flush(r);
+            let back = word(r);
+            unsafe { core::ptr::write_volatile((virt + at) as *mut u32, old) };
+            crate::cpu::write_fence();
+            let how = match pages {
+                Some(shift) => format!("by {} KiB pages", (1u32 << shift) / 1024),
+                None => String::from("by 4 KiB pages"),
+            };
+            kprintln!(
+                "nvidia:   BAR1 at {:#x} ({} MiB) {}: TLB flush {}, a pixel written through it reads back {:#x} ({:#x} before a flush; read through it before: {:#x})",
+                base,
+                size >> 20,
+                how,
+                if flushed { "done" } else { "not confirmed" },
+                back,
+                unflushed,
+                old
+            );
+            if back != 0x5a17_0b17 {
+                kprintln!("nvidia:   BAR1 {}: what's written through it doesn't reach video memory", how);
+                continue;
+            }
+            if unflushed != 0x5a17_0b17 {
+                // (It arrives only once flushed: the desktop flushes after each picture.)
+                FLUSH_AT.store(r.place(), SeqCst);
+            }
+            let (lost, lost_back, first) = self.bar1_whole(virt, bytes, pitch);
+            kprintln!(
+                "nvidia:   a whole picture written through BAR1 {} on {} core(s): {} of {} pixels didn't arrive{}; the test picture written back the same way: {}",
+                how,
+                crate::smp::threads(),
+                lost,
+                bytes / 4,
+                match first {
+                    Some((row, x, wrote, holds)) => format!(" (the first at row {}, pixel {}: wrote {:#x}, video memory holds {:#x})", row, x, wrote, holds),
+                    None => String::new(),
+                },
+                if lost_back == 0 { String::from("all of it there") } else { format!("{} pixels not there", lost_back) }
+            );
+            // (The big pages' when they lose no more than the small: they're what nouveau
+            // maps a picture by.)
+            let worst = lost.max(lost_back);
+            if least.is_none_or(|(_, n)| worst <= n) {
+                least = Some((pages, worst));
+            }
+        }
+        let Some((pages, lost)) = least else {
+            return Err(String::from("what's written through it doesn't reach video memory"));
+        };
+        if last != Some(pages) {
+            self.bar1_table(bytes, size, pages);
+        }
+        kprintln!(
+            "nvidia:   BAR1 is used {}{}",
+            match pages {
+                Some(shift) => format!("by {} KiB pages", (1u32 << shift) / 1024),
+                None => String::from("by 4 KiB pages"),
+            },
+            if lost != 0 { format!(": it loses some of what's written through it either way, and this way lost least ({} pixels of a picture)", lost) } else { String::new() }
+        );
+        Ok(virt)
+    }
+
+    /// BAR1's own memory map made: the picture from BAR1's start, by the chip's big pages
+    /// (`pages`: their shift, 16 or 17) or by 4 KiB ones; the instance block; the chip's TLBs
+    /// flushed. Whether the flush was seen done.
+    fn bar1_table(&self, bytes: u64, size: u64, pages: Option<u32>) -> bool {
+        let r = self.r;
         vram_write(r, BAR1_INST, &[0u32; 0x1000 / 4]);
         vram_write(r, BAR1_PD, &[0u32; 0x10000 / 4]);
         vram_write(r, BAR1_PT, &[0u32; 0x40000 / 4]);
-        // The directory's first entry: a table of small pages, in video memory.
-        let pde = 1u64 << 32 | BAR1_PT << 24;
+        // The directory's first entry (nouveau gf100_vmm_pgd_pde): a table of big pages in
+        // its low half, or one of small pages in its high half; either in video memory.
+        let (pde, shift) = match pages {
+            Some(shift) => (BAR1_PT >> 8 | 1, shift),
+            None => (1u64 << 32 | BAR1_PT << 24, 12),
+        };
         vram_write(r, BAR1_PD, &[pde as u32, (pde >> 32) as u32]);
-        // A page a 4 KiB: video memory, valid.
-        let ptes: Vec<u32> = (0..bytes.div_ceil(4096)).flat_map(|k| { let pte = (FB + k * 4096) >> 8 | 1; [pte as u32, (pte >> 32) as u32] }).collect();
+        // A page each: video memory, valid.
+        let ptes: Vec<u32> = (0..bytes.div_ceil(1 << shift)).flat_map(|k| { let pte = (FB + (k << shift)) >> 8 | 1; [pte as u32, (pte >> 32) as u32] }).collect();
         vram_write(r, BAR1_PT, &ptes);
         // The instance block: where the directory is, and how far BAR1 goes.
         let limit = size - 1;
@@ -753,26 +894,55 @@ impl Light<'_, '_> {
         let flushed = super::poll_ms(r, 100_000_000, 2000, |r| r.rd(0x100c80) & 0x8000 != 0);
         r.wr(0x001704, 0x8000_0000 | (BAR1_INST >> 12) as u32);
         for _ in 0..2 {
-            r.wr(0x070000, 1);
-            super::poll_ms(r, 100_000_000, 2000, |r| r.rd(0x070000) & 2 == 0);
+            flush(r);
         }
-        let virt = crate::mmio::map_wc(base, bytes.next_multiple_of(4096));
-        // A pixel through BAR1, read back through BAR0.
-        let at = 64u64;
-        let old = unsafe { core::ptr::read_volatile((virt + at) as *const u32) };
-        unsafe { core::ptr::write_volatile((virt + at) as *mut u32, 0x5a17_0b17) };
-        crate::cpu::write_fence();
-        r.wr(0x070000, 1);
-        super::poll_ms(r, 100_000_000, 2000, |r| r.rd(0x070000) & 2 == 0);
-        let b = vram_read(r, FB + at, 4);
-        let back = u32::from_le_bytes([b[0], b[1], b[2], b[3]]);
-        unsafe { core::ptr::write_volatile((virt + at) as *mut u32, old) };
-        crate::cpu::write_fence();
-        kprintln!("nvidia:   BAR1 at {:#x} ({} MiB): TLB flush {}, a pixel written through it reads back {:#x} (read through it before: {:#x})", base, size >> 20, if flushed { "done" } else { "not confirmed" }, back, old);
-        if back != 0x5a17_0b17 {
-            return Err(format!("what's written through it doesn't reach video memory (read back {:#x})", back));
+        flushed
+    }
+
+    /// A picture of made-up pixels (each its own) written through BAR1 as the desktop
+    /// writes one, rows at a time on every core, and read back through BAR0; then what was
+    /// there before (the test picture) written back the same way and read back. How many
+    /// pixels of each didn't arrive, and the first of the made-up ones that didn't (row,
+    /// pixel, what was written, what video memory holds).
+    fn bar1_whole(&self, virt: u64, bytes: u64, pitch: u32) -> (u64, u64, Option<(u32, u32, u32, u32)>) {
+        let r = self.r;
+        let words = (bytes / 4) as usize;
+        let row = (pitch / 4) as usize;
+        let was = vram_read(r, FB, bytes as usize);
+        let made: Vec<u32> = (0..words).map(|i| (i as u32).wrapping_mul(0x9e37_79b1) | 1).collect();
+        let rows = words / row.max(1);
+        let bands = crate::smp::threads().clamp(1, 16);
+        let write = |from: &[u32]| {
+            crate::smp::run(bands, &|b| {
+                let (y0, y1) = (rows * b / bands, rows * (b + 1) / bands);
+                for y in y0..y1 {
+                    // SAFETY: a row of the picture, inside the mapping of BAR1.
+                    unsafe { core::ptr::copy_nonoverlapping(from.as_ptr().add(y * row), (virt as *mut u32).add(y * row), row) };
+                }
+                crate::cpu::write_fence();
+            });
+            if FLUSH_AT.load(SeqCst) != 0 {
+                flush(r);
+            }
+        };
+        write(&made);
+        let back = vram_read(r, FB, bytes as usize);
+        let at = |b: &[u8], i: usize| u32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]);
+        let mut lost = 0u64;
+        let mut first = None;
+        for i in 0..words.min(back.len() / 4) {
+            if at(&back, i) != made[i] {
+                lost += 1;
+                if first.is_none() {
+                    first = Some(((i / row.max(1)) as u32, (i % row.max(1)) as u32, made[i], at(&back, i)));
+                }
+            }
         }
-        Ok(virt)
+        let before: Vec<u32> = (0..words.min(was.len() / 4)).map(|i| at(&was, i)).collect();
+        write(&before);
+        let back = vram_read(r, FB, bytes as usize);
+        let lost_back = (0..before.len().min(back.len() / 4)).filter(|&i| at(&back, i) != before[i]).count() as u64;
+        (lost, lost_back, first)
     }
 
     /// nouveau nv50_disp_init: the capabilities where the engine reads them, the display
