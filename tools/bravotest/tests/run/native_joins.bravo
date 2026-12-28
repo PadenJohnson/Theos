@@ -1,0 +1,223 @@
+-- Things joined with `&`: texts, lists, lists of bytes and of numbers of a size. Onto a
+-- name's own value (`out = out & more`) what's joined on is added where the first lies,
+-- if nothing else holds it: so every way something can be held twice is tried here, and
+-- the other holder must be as it was. The lines must come out the same with machine code
+-- as without.
+
+use machine
+
+record Kept
+    words: text
+    row: list of whole
+end
+
+-- A text gathered a letter at a time, with a copy of it kept part of the way through.
+function gathered(times: whole) returns list of text
+    var out = ""
+    var half = ""
+    for k from 1 to times
+        out = out & "ab"
+        if k is times div 2 then
+            half = out
+        end
+    end
+    return [out, half]
+end
+
+-- The same of a list of whole numbers, and of a list of bytes.
+function gathered_rows(times: whole) returns list of whole
+    var row: list of whole = []
+    var bytes: list of byte = []
+    var early: list of whole = []
+    var early_bytes: list of byte = []
+    for k from 1 to times
+        row = row & [k, k * 2]
+        bytes = bytes & bytes_of(k mod 251, 2)
+        if k is 3 then
+            early = row
+            early_bytes = bytes
+        end
+    end
+    var sum = 0
+    for each x in row
+        sum = sum + x
+    end
+    var sum_bytes = 0
+    for each b in bytes
+        sum_bytes = sum_bytes + b
+    end
+    return [
+        count(row),
+        sum,
+        count(bytes),
+        sum_bytes,
+        count(early),
+        count(early_bytes),
+        early[6],
+        early_bytes[5],
+    ]
+end
+
+-- Held twice before anything is joined on: the other must stay as it was.
+function held_twice() returns list of text
+    var a = "one"
+    let b = a
+    a = a & " two"
+    var c = a
+    c = c & " three"
+    var d = c
+    var e = d
+    d = d & "!"
+    e = e & "?"
+    return [a, b, c, d, e]
+end
+
+function held_twice_rows() returns list of list of whole
+    var a = [1, 2]
+    let b = a
+    a = a & [3]
+    var c = a
+    c = c & [4]
+    let inside = [a, c]
+    a = a & [5]
+    return [a, b, c, inside[1], inside[2]]
+end
+
+-- Joined into another name, before the name's own value, and onto itself.
+function other_ways() returns list of text
+    var a = "left"
+    var b = "right"
+    let c = a & b
+    a = b & a
+    b = b & b
+    var d = "x"
+    d = "(" & d & ")"
+    d = d & d & d
+    var e = "é"
+    e = e & "€" & e
+    return [a, b, c, d, e]
+end
+
+-- What's joined on reads what it's joined onto.
+function reads_itself() returns text
+    var out = "a"
+    for k from 1 to 5
+        out = out & "{count(out)}"
+    end
+    out = out & out & "|" & out
+    return out
+end
+
+-- A name handed over to be changed, joined onto there; and a record's fields.
+function add_to(change out: text, more: text)
+    out = out & more
+end
+
+function add_row(change k: Kept, n: whole)
+    k.words = k.words & "{n},"
+    k.row = k.row & [n]
+end
+
+function handed_over() returns text
+    var out = "start"
+    let before = out
+    for k from 1 to 4
+        add_to(change out, "+{k}")
+    end
+    var k = Kept(words: "", row: [])
+    let empty = k
+    for n from 1 to 5
+        add_row(change k, n * n)
+    end
+    return "{out} / {before} / {k.words} / {count(k.row)} / {count(empty.row)}{empty.words}"
+end
+
+-- Lists of numbers of a size.
+function sized() returns list of whole
+    var small: list of int16 = [1, -2]
+    var wide: list of int32 = [70000]
+    let small_was = small
+    for k from 1 to 300
+        small = small & [k, -k]
+        wide = wide & [k * 100000]
+    end
+    return [count(small), small[602], count(small_was), count(wide), wide[301]]
+end
+
+-- A long text, and what it comes to: its length and a sum over its letters.
+function long_one(times: whole) returns list of whole
+    var out = ""
+    for k from 1 to times
+        if k mod 7 is 0 then
+            out = out & "seven"
+        else
+            out = out & "{k mod 10}"
+        end
+    end
+    var sum = 0
+    for each b in bytes_of_text(out)
+        sum = (sum * 31 + b) mod 1000003
+    end
+    return [count(out), sum]
+end
+
+-- Several pieces joined in a row: onto a name's own value, with a piece that reads that
+-- name, into another name, and round a name's own value.
+function in_rows() returns list of text
+    var s = ""
+    for k from 1 to 4
+        s = s & "{k}" & "," & " "
+    end
+    var t = "<"
+    t = t & s & ">" & t
+    let u = s & t & s
+    var v = "v"
+    v = "(" & v & ")" & v & "!"
+    var w = "w"
+    for k from 1 to 3
+        w = w & part(w, 1, 1) & "{count(w)}"
+    end
+    var row = [0]
+    for k from 1 to 3
+        row = row & [k] & [k * 10, k * 100]
+    end
+    return [s, t, u, v, w, "{row}"]
+end
+
+-- A piece that fails, part of the way along a row: nothing of that row has been joined on
+-- when it does, as whoever answers the failure can see.
+function risky(n: whole) returns text can fail
+    if n > 1 then
+        fail "too many"
+    end
+    return "fine"
+end
+
+function joined_past(change s: text, n: whole) returns text can fail
+    s = s & "a"
+    s = s & "b" & try risky(n) & "c"
+    return "went through"
+end
+
+function stopped_part_way() returns text
+    var s = "kept"
+    let said = try joined_past(change s, 2) else problem
+    var t = "kept"
+    let said_too = try joined_past(change t, 1) else problem
+    return "{s}: {said} / {t}: {said_too}"
+end
+
+function main()
+    let g = gathered(1000)
+    show "{count(g[1])} {count(g[2])} {part(g[1], 1995, 2000)} {part(g[2], 997, 1000)}"
+    show gathered_rows(4000)
+    show held_twice()
+    show held_twice_rows()
+    show other_ways()
+    show reads_itself()
+    show handed_over()
+    show sized()
+    show long_one(60000)
+    show in_rows()
+    show stopped_part_way()
+end

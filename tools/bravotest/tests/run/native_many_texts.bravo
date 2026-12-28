@@ -1,0 +1,924 @@
+-- Three hundred texts written out, each one of the program's constants: machine code reads a
+-- constant by its number, and on a Raspberry Pi's processor the 257th was read where the
+-- first lies until 28 December 2026 (an address moved on by 4,096 bytes or more wasn't).
+-- Nothing showed it while a program had a handful of constants.
+
+function nth(k: whole) returns text
+    if k is 0 then
+        return "word 0"
+    end
+    if k is 1 then
+        return "word 1"
+    end
+    if k is 2 then
+        return "word 2"
+    end
+    if k is 3 then
+        return "word 3"
+    end
+    if k is 4 then
+        return "word 4"
+    end
+    if k is 5 then
+        return "word 5"
+    end
+    if k is 6 then
+        return "word 6"
+    end
+    if k is 7 then
+        return "word 7"
+    end
+    if k is 8 then
+        return "word 8"
+    end
+    if k is 9 then
+        return "word 9"
+    end
+    if k is 10 then
+        return "word 10"
+    end
+    if k is 11 then
+        return "word 11"
+    end
+    if k is 12 then
+        return "word 12"
+    end
+    if k is 13 then
+        return "word 13"
+    end
+    if k is 14 then
+        return "word 14"
+    end
+    if k is 15 then
+        return "word 15"
+    end
+    if k is 16 then
+        return "word 16"
+    end
+    if k is 17 then
+        return "word 17"
+    end
+    if k is 18 then
+        return "word 18"
+    end
+    if k is 19 then
+        return "word 19"
+    end
+    if k is 20 then
+        return "word 20"
+    end
+    if k is 21 then
+        return "word 21"
+    end
+    if k is 22 then
+        return "word 22"
+    end
+    if k is 23 then
+        return "word 23"
+    end
+    if k is 24 then
+        return "word 24"
+    end
+    if k is 25 then
+        return "word 25"
+    end
+    if k is 26 then
+        return "word 26"
+    end
+    if k is 27 then
+        return "word 27"
+    end
+    if k is 28 then
+        return "word 28"
+    end
+    if k is 29 then
+        return "word 29"
+    end
+    if k is 30 then
+        return "word 30"
+    end
+    if k is 31 then
+        return "word 31"
+    end
+    if k is 32 then
+        return "word 32"
+    end
+    if k is 33 then
+        return "word 33"
+    end
+    if k is 34 then
+        return "word 34"
+    end
+    if k is 35 then
+        return "word 35"
+    end
+    if k is 36 then
+        return "word 36"
+    end
+    if k is 37 then
+        return "word 37"
+    end
+    if k is 38 then
+        return "word 38"
+    end
+    if k is 39 then
+        return "word 39"
+    end
+    if k is 40 then
+        return "word 40"
+    end
+    if k is 41 then
+        return "word 41"
+    end
+    if k is 42 then
+        return "word 42"
+    end
+    if k is 43 then
+        return "word 43"
+    end
+    if k is 44 then
+        return "word 44"
+    end
+    if k is 45 then
+        return "word 45"
+    end
+    if k is 46 then
+        return "word 46"
+    end
+    if k is 47 then
+        return "word 47"
+    end
+    if k is 48 then
+        return "word 48"
+    end
+    if k is 49 then
+        return "word 49"
+    end
+    if k is 50 then
+        return "word 50"
+    end
+    if k is 51 then
+        return "word 51"
+    end
+    if k is 52 then
+        return "word 52"
+    end
+    if k is 53 then
+        return "word 53"
+    end
+    if k is 54 then
+        return "word 54"
+    end
+    if k is 55 then
+        return "word 55"
+    end
+    if k is 56 then
+        return "word 56"
+    end
+    if k is 57 then
+        return "word 57"
+    end
+    if k is 58 then
+        return "word 58"
+    end
+    if k is 59 then
+        return "word 59"
+    end
+    if k is 60 then
+        return "word 60"
+    end
+    if k is 61 then
+        return "word 61"
+    end
+    if k is 62 then
+        return "word 62"
+    end
+    if k is 63 then
+        return "word 63"
+    end
+    if k is 64 then
+        return "word 64"
+    end
+    if k is 65 then
+        return "word 65"
+    end
+    if k is 66 then
+        return "word 66"
+    end
+    if k is 67 then
+        return "word 67"
+    end
+    if k is 68 then
+        return "word 68"
+    end
+    if k is 69 then
+        return "word 69"
+    end
+    if k is 70 then
+        return "word 70"
+    end
+    if k is 71 then
+        return "word 71"
+    end
+    if k is 72 then
+        return "word 72"
+    end
+    if k is 73 then
+        return "word 73"
+    end
+    if k is 74 then
+        return "word 74"
+    end
+    if k is 75 then
+        return "word 75"
+    end
+    if k is 76 then
+        return "word 76"
+    end
+    if k is 77 then
+        return "word 77"
+    end
+    if k is 78 then
+        return "word 78"
+    end
+    if k is 79 then
+        return "word 79"
+    end
+    if k is 80 then
+        return "word 80"
+    end
+    if k is 81 then
+        return "word 81"
+    end
+    if k is 82 then
+        return "word 82"
+    end
+    if k is 83 then
+        return "word 83"
+    end
+    if k is 84 then
+        return "word 84"
+    end
+    if k is 85 then
+        return "word 85"
+    end
+    if k is 86 then
+        return "word 86"
+    end
+    if k is 87 then
+        return "word 87"
+    end
+    if k is 88 then
+        return "word 88"
+    end
+    if k is 89 then
+        return "word 89"
+    end
+    if k is 90 then
+        return "word 90"
+    end
+    if k is 91 then
+        return "word 91"
+    end
+    if k is 92 then
+        return "word 92"
+    end
+    if k is 93 then
+        return "word 93"
+    end
+    if k is 94 then
+        return "word 94"
+    end
+    if k is 95 then
+        return "word 95"
+    end
+    if k is 96 then
+        return "word 96"
+    end
+    if k is 97 then
+        return "word 97"
+    end
+    if k is 98 then
+        return "word 98"
+    end
+    if k is 99 then
+        return "word 99"
+    end
+    if k is 100 then
+        return "word 100"
+    end
+    if k is 101 then
+        return "word 101"
+    end
+    if k is 102 then
+        return "word 102"
+    end
+    if k is 103 then
+        return "word 103"
+    end
+    if k is 104 then
+        return "word 104"
+    end
+    if k is 105 then
+        return "word 105"
+    end
+    if k is 106 then
+        return "word 106"
+    end
+    if k is 107 then
+        return "word 107"
+    end
+    if k is 108 then
+        return "word 108"
+    end
+    if k is 109 then
+        return "word 109"
+    end
+    if k is 110 then
+        return "word 110"
+    end
+    if k is 111 then
+        return "word 111"
+    end
+    if k is 112 then
+        return "word 112"
+    end
+    if k is 113 then
+        return "word 113"
+    end
+    if k is 114 then
+        return "word 114"
+    end
+    if k is 115 then
+        return "word 115"
+    end
+    if k is 116 then
+        return "word 116"
+    end
+    if k is 117 then
+        return "word 117"
+    end
+    if k is 118 then
+        return "word 118"
+    end
+    if k is 119 then
+        return "word 119"
+    end
+    if k is 120 then
+        return "word 120"
+    end
+    if k is 121 then
+        return "word 121"
+    end
+    if k is 122 then
+        return "word 122"
+    end
+    if k is 123 then
+        return "word 123"
+    end
+    if k is 124 then
+        return "word 124"
+    end
+    if k is 125 then
+        return "word 125"
+    end
+    if k is 126 then
+        return "word 126"
+    end
+    if k is 127 then
+        return "word 127"
+    end
+    if k is 128 then
+        return "word 128"
+    end
+    if k is 129 then
+        return "word 129"
+    end
+    if k is 130 then
+        return "word 130"
+    end
+    if k is 131 then
+        return "word 131"
+    end
+    if k is 132 then
+        return "word 132"
+    end
+    if k is 133 then
+        return "word 133"
+    end
+    if k is 134 then
+        return "word 134"
+    end
+    if k is 135 then
+        return "word 135"
+    end
+    if k is 136 then
+        return "word 136"
+    end
+    if k is 137 then
+        return "word 137"
+    end
+    if k is 138 then
+        return "word 138"
+    end
+    if k is 139 then
+        return "word 139"
+    end
+    if k is 140 then
+        return "word 140"
+    end
+    if k is 141 then
+        return "word 141"
+    end
+    if k is 142 then
+        return "word 142"
+    end
+    if k is 143 then
+        return "word 143"
+    end
+    if k is 144 then
+        return "word 144"
+    end
+    if k is 145 then
+        return "word 145"
+    end
+    if k is 146 then
+        return "word 146"
+    end
+    if k is 147 then
+        return "word 147"
+    end
+    if k is 148 then
+        return "word 148"
+    end
+    if k is 149 then
+        return "word 149"
+    end
+    if k is 150 then
+        return "word 150"
+    end
+    if k is 151 then
+        return "word 151"
+    end
+    if k is 152 then
+        return "word 152"
+    end
+    if k is 153 then
+        return "word 153"
+    end
+    if k is 154 then
+        return "word 154"
+    end
+    if k is 155 then
+        return "word 155"
+    end
+    if k is 156 then
+        return "word 156"
+    end
+    if k is 157 then
+        return "word 157"
+    end
+    if k is 158 then
+        return "word 158"
+    end
+    if k is 159 then
+        return "word 159"
+    end
+    if k is 160 then
+        return "word 160"
+    end
+    if k is 161 then
+        return "word 161"
+    end
+    if k is 162 then
+        return "word 162"
+    end
+    if k is 163 then
+        return "word 163"
+    end
+    if k is 164 then
+        return "word 164"
+    end
+    if k is 165 then
+        return "word 165"
+    end
+    if k is 166 then
+        return "word 166"
+    end
+    if k is 167 then
+        return "word 167"
+    end
+    if k is 168 then
+        return "word 168"
+    end
+    if k is 169 then
+        return "word 169"
+    end
+    if k is 170 then
+        return "word 170"
+    end
+    if k is 171 then
+        return "word 171"
+    end
+    if k is 172 then
+        return "word 172"
+    end
+    if k is 173 then
+        return "word 173"
+    end
+    if k is 174 then
+        return "word 174"
+    end
+    if k is 175 then
+        return "word 175"
+    end
+    if k is 176 then
+        return "word 176"
+    end
+    if k is 177 then
+        return "word 177"
+    end
+    if k is 178 then
+        return "word 178"
+    end
+    if k is 179 then
+        return "word 179"
+    end
+    if k is 180 then
+        return "word 180"
+    end
+    if k is 181 then
+        return "word 181"
+    end
+    if k is 182 then
+        return "word 182"
+    end
+    if k is 183 then
+        return "word 183"
+    end
+    if k is 184 then
+        return "word 184"
+    end
+    if k is 185 then
+        return "word 185"
+    end
+    if k is 186 then
+        return "word 186"
+    end
+    if k is 187 then
+        return "word 187"
+    end
+    if k is 188 then
+        return "word 188"
+    end
+    if k is 189 then
+        return "word 189"
+    end
+    if k is 190 then
+        return "word 190"
+    end
+    if k is 191 then
+        return "word 191"
+    end
+    if k is 192 then
+        return "word 192"
+    end
+    if k is 193 then
+        return "word 193"
+    end
+    if k is 194 then
+        return "word 194"
+    end
+    if k is 195 then
+        return "word 195"
+    end
+    if k is 196 then
+        return "word 196"
+    end
+    if k is 197 then
+        return "word 197"
+    end
+    if k is 198 then
+        return "word 198"
+    end
+    if k is 199 then
+        return "word 199"
+    end
+    if k is 200 then
+        return "word 200"
+    end
+    if k is 201 then
+        return "word 201"
+    end
+    if k is 202 then
+        return "word 202"
+    end
+    if k is 203 then
+        return "word 203"
+    end
+    if k is 204 then
+        return "word 204"
+    end
+    if k is 205 then
+        return "word 205"
+    end
+    if k is 206 then
+        return "word 206"
+    end
+    if k is 207 then
+        return "word 207"
+    end
+    if k is 208 then
+        return "word 208"
+    end
+    if k is 209 then
+        return "word 209"
+    end
+    if k is 210 then
+        return "word 210"
+    end
+    if k is 211 then
+        return "word 211"
+    end
+    if k is 212 then
+        return "word 212"
+    end
+    if k is 213 then
+        return "word 213"
+    end
+    if k is 214 then
+        return "word 214"
+    end
+    if k is 215 then
+        return "word 215"
+    end
+    if k is 216 then
+        return "word 216"
+    end
+    if k is 217 then
+        return "word 217"
+    end
+    if k is 218 then
+        return "word 218"
+    end
+    if k is 219 then
+        return "word 219"
+    end
+    if k is 220 then
+        return "word 220"
+    end
+    if k is 221 then
+        return "word 221"
+    end
+    if k is 222 then
+        return "word 222"
+    end
+    if k is 223 then
+        return "word 223"
+    end
+    if k is 224 then
+        return "word 224"
+    end
+    if k is 225 then
+        return "word 225"
+    end
+    if k is 226 then
+        return "word 226"
+    end
+    if k is 227 then
+        return "word 227"
+    end
+    if k is 228 then
+        return "word 228"
+    end
+    if k is 229 then
+        return "word 229"
+    end
+    if k is 230 then
+        return "word 230"
+    end
+    if k is 231 then
+        return "word 231"
+    end
+    if k is 232 then
+        return "word 232"
+    end
+    if k is 233 then
+        return "word 233"
+    end
+    if k is 234 then
+        return "word 234"
+    end
+    if k is 235 then
+        return "word 235"
+    end
+    if k is 236 then
+        return "word 236"
+    end
+    if k is 237 then
+        return "word 237"
+    end
+    if k is 238 then
+        return "word 238"
+    end
+    if k is 239 then
+        return "word 239"
+    end
+    if k is 240 then
+        return "word 240"
+    end
+    if k is 241 then
+        return "word 241"
+    end
+    if k is 242 then
+        return "word 242"
+    end
+    if k is 243 then
+        return "word 243"
+    end
+    if k is 244 then
+        return "word 244"
+    end
+    if k is 245 then
+        return "word 245"
+    end
+    if k is 246 then
+        return "word 246"
+    end
+    if k is 247 then
+        return "word 247"
+    end
+    if k is 248 then
+        return "word 248"
+    end
+    if k is 249 then
+        return "word 249"
+    end
+    if k is 250 then
+        return "word 250"
+    end
+    if k is 251 then
+        return "word 251"
+    end
+    if k is 252 then
+        return "word 252"
+    end
+    if k is 253 then
+        return "word 253"
+    end
+    if k is 254 then
+        return "word 254"
+    end
+    if k is 255 then
+        return "word 255"
+    end
+    if k is 256 then
+        return "word 256"
+    end
+    if k is 257 then
+        return "word 257"
+    end
+    if k is 258 then
+        return "word 258"
+    end
+    if k is 259 then
+        return "word 259"
+    end
+    if k is 260 then
+        return "word 260"
+    end
+    if k is 261 then
+        return "word 261"
+    end
+    if k is 262 then
+        return "word 262"
+    end
+    if k is 263 then
+        return "word 263"
+    end
+    if k is 264 then
+        return "word 264"
+    end
+    if k is 265 then
+        return "word 265"
+    end
+    if k is 266 then
+        return "word 266"
+    end
+    if k is 267 then
+        return "word 267"
+    end
+    if k is 268 then
+        return "word 268"
+    end
+    if k is 269 then
+        return "word 269"
+    end
+    if k is 270 then
+        return "word 270"
+    end
+    if k is 271 then
+        return "word 271"
+    end
+    if k is 272 then
+        return "word 272"
+    end
+    if k is 273 then
+        return "word 273"
+    end
+    if k is 274 then
+        return "word 274"
+    end
+    if k is 275 then
+        return "word 275"
+    end
+    if k is 276 then
+        return "word 276"
+    end
+    if k is 277 then
+        return "word 277"
+    end
+    if k is 278 then
+        return "word 278"
+    end
+    if k is 279 then
+        return "word 279"
+    end
+    if k is 280 then
+        return "word 280"
+    end
+    if k is 281 then
+        return "word 281"
+    end
+    if k is 282 then
+        return "word 282"
+    end
+    if k is 283 then
+        return "word 283"
+    end
+    if k is 284 then
+        return "word 284"
+    end
+    if k is 285 then
+        return "word 285"
+    end
+    if k is 286 then
+        return "word 286"
+    end
+    if k is 287 then
+        return "word 287"
+    end
+    if k is 288 then
+        return "word 288"
+    end
+    if k is 289 then
+        return "word 289"
+    end
+    if k is 290 then
+        return "word 290"
+    end
+    if k is 291 then
+        return "word 291"
+    end
+    if k is 292 then
+        return "word 292"
+    end
+    if k is 293 then
+        return "word 293"
+    end
+    if k is 294 then
+        return "word 294"
+    end
+    if k is 295 then
+        return "word 295"
+    end
+    if k is 296 then
+        return "word 296"
+    end
+    if k is 297 then
+        return "word 297"
+    end
+    if k is 298 then
+        return "word 298"
+    end
+    if k is 299 then
+        return "word 299"
+    end
+    return "none"
+end
+
+function main()
+    var wrong = 0
+    var long = 0
+    for k from 0 to 299
+        let word = nth(k)
+        long = long + count(word)
+        if word is not "word {k}" then
+            wrong = wrong + 1
+            if wrong < 4 then
+                show "{k}: {word}"
+            end
+        end
+    end
+    show "{wrong} wrong; {long} letters in all; {nth(300)}"
+end

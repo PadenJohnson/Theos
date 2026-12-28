@@ -1,0 +1,221 @@
+-- Texts compared: with a text written out and with another text, for being the same and
+-- for which comes first, as a value and as what an `if` or a `while` goes by; a text
+-- written out as a value, kept in a name, a list, a record; and working places emptied.
+-- Machine code asks Rust's comparison straight for these: the lines below must come out
+-- the same with it as without.
+
+record Word
+    said: text
+    times: whole
+end
+
+-- What kind of letter this is: 1 a capital, 2 a small letter, 3 a figure, 4 a space, 0
+-- anything else.
+function kind_of(c: text) returns whole
+    if c >= "A" and c <= "Z" then
+        return 1
+    end
+    if c >= "a" and c <= "z" then
+        return 2
+    end
+    if c >= "0" and c <= "9" then
+        return 3
+    end
+    if c is " " then
+        return 4
+    end
+    return 0
+end
+
+-- The same asked the other way round: the text written out first.
+function kind_turned(c: text) returns whole
+    if "A" <= c and "Z" >= c then
+        return 1
+    end
+    if "a" <= c and "z" >= c then
+        return 2
+    end
+    if "0" <= c and "9" >= c then
+        return 3
+    end
+    if " " is c then
+        return 4
+    end
+    return 0
+end
+
+-- Words made small, a letter at a time (as the spreadsheet does it).
+function small(words: text) returns text
+    var out = ""
+    for each c in split(words, "")
+        if c >= "A" and c <= "Z" then
+            out = out & lower(c)
+        else
+            out = out & c
+        end
+    end
+    return out
+end
+
+-- How many of a list's texts come before a text, are it, and come after it.
+function placed(all: list of text, among: text) returns list of whole
+    var before = 0
+    var same = 0
+    var after = 0
+    for each one in all
+        if one < among then
+            before = before + 1
+        else if one is among then
+            same = same + 1
+        else
+            after = after + 1
+        end
+    end
+    return [before, same, after]
+end
+
+-- Comparisons as values, kept in names of their own.
+function truths(a: text, b: text) returns list of truth
+    let same = a is b
+    let other = a is not b
+    let less = a < b
+    let less_or = a <= b
+    let more = a > b
+    let more_or = a >= b
+    let is_yes = a is "yes"
+    let not_yes = a is not "yes"
+    let before_m = a < "m"
+    let from_m = a >= "m"
+    let yes_is = "yes" is a
+    let m_before = "m" < a
+    return [
+        same,
+        other,
+        less,
+        less_or,
+        more,
+        more_or,
+        is_yes,
+        not_yes,
+        before_m,
+        from_m,
+        yes_is,
+        m_before,
+    ]
+end
+
+-- A text that may not be there, compared with one written out and with another.
+function maybe_same(a: maybe text, b: text) returns whole
+    var n = 0
+    if a is "yes" then
+        n = n + 1
+    end
+    if a is not "no" then
+        n = n + 10
+    end
+    if a is b then
+        n = n + 100
+    end
+    if a is nothing then
+        n = n + 1000
+    end
+    return n
+end
+
+-- Words counted, by a list of records looked through for each (texts in fields compared).
+function counted(words: list of text) returns list of Word
+    var out: list of Word = []
+    for each w in words
+        var found = false
+        for each change o in out
+            if o.said is w then
+                o.times = o.times + 1
+                found = true
+            end
+        end
+        if not found then
+            add(change out, Word(said: w, times: 1))
+        end
+    end
+    return out
+end
+
+-- The first word of a row that isn't empty and isn't a full stop, looked for with `while`.
+function first_word(words: list of text) returns text
+    var k = 1
+    while k <= count(words) and (words[k] is "" or words[k] is ".")
+        k = k + 1
+    end
+    if k > count(words) then
+        return "(none)"
+    end
+    return words[k]
+end
+
+-- A text written out as a value, again and again: put in a list, joined, and let go.
+function written(times: whole) returns whole
+    var n = 0
+    for k from 1 to times
+        var word = "left"
+        if k mod 3 is 0 then
+            word = "right"
+        else if k mod 3 is 1 then
+            word = ""
+        end
+        let pair = [word, "middle"]
+        if pair[1] is "right" or pair[2] is "left" then
+            n = n + 1
+        end
+        if word is "" then
+            n = n + 100
+        end
+        n = n + count(word & "!")
+    end
+    return n
+end
+
+-- Lists and records compared for being the same (asked of Rust as texts are).
+function same_things(a: list of whole, b: list of whole, w: Word, v: Word) returns list of truth
+    let texts_a = ["x", "y"]
+    let texts_b = ["x", "y"]
+    return [a is b, a is not b, w is v, w is not v, texts_a is texts_b]
+end
+
+function main()
+    var kinds: list of whole = []
+    var turned: list of whole = []
+    for each c in split("Az09 !é~@[`|", "")
+        add(change kinds, kind_of(c))
+        add(change turned, kind_turned(c))
+    end
+    show kinds
+    show turned
+    show small("The Quick BROWN fox, 42 ÉCLAIRS")
+    show placed(["pear", "apple", "fig", "pear", "plum", "", "Pear", "pears", "péar"], "pear")
+    show placed([], "x")
+    show truths("yes", "yes")
+    show truths("no", "yes")
+    show truths("z", "m")
+    show truths("", "")
+    show truths("m", "ma")
+    show truths("été", "etc")
+    show maybe_same("yes", "yes")
+    show maybe_same("no", "yes")
+    show maybe_same(nothing, "yes")
+    for each w in counted(split("a b a c b a  d", " "))
+        show "{w.said}: {w.times}"
+    end
+    show first_word(["", ".", "", "word", "."])
+    show first_word(["", "."])
+    show first_word([])
+    show written(30000)
+    show same_things([1, 2, 3], [1, 2, 3], Word(said: "a", times: 1), Word(said: "a", times: 1))
+    show same_things([1, 2, 3], [1, 2, 4], Word(said: "a", times: 1), Word(said: "a", times: 2))
+    var total = 0
+    for round from 1 to 2000
+        for each c in split("Hello, World 2026", "")
+            total = total + kind_of(c) + kind_turned(c)
+        end
+    end
+    show total
+end
