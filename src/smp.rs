@@ -513,14 +513,36 @@ mod pc {
         up
     }
 
+    /// How big each other core's stack is: as big as the first core's (and as the other
+    /// cores' on a Raspberry Pi, where the boot loader makes them), since a core does whatever
+    /// work it's handed, and that may be one of Theos's parts in Bravo answering an app's
+    /// shared work (`user.rs`). They were 64 KiB until 28 December 2026.
+    const STACK: usize = 1024 * 1024;
+
+    /// Each other core's stack (its top), by the core's local APIC ID: made once and kept, so
+    /// that the cores started again after deep sleep go on the stacks they had. (A new one
+    /// was made at every waking until 28 December 2026, and the old ones never given back.)
+    static STACKS: Mutex<Vec<(u32, u64)>> = Mutex::new(Vec::new());
+
     /// INIT, then STARTUP at the wake-up code, one core at a time: how many came up.
     fn start(ids: &[u32]) -> usize {
         PARK.store(false, SeqCst);
         STARTED.store(0, SeqCst);
         let mut up = 0;
         for &id in ids {
-            let stack: &'static mut [u8] = alloc::vec![0u8; 64 * 1024].leak();
-            let top = (stack.as_ptr() as u64 + stack.len() as u64) & !15;
+            // (Its stack: the one it had, if it has been started before.)
+            let top = {
+                let mut stacks = STACKS.lock();
+                match stacks.iter().find(|(i, _)| *i == id) {
+                    Some(&(_, top)) => top,
+                    None => {
+                        let stack: &'static mut [u8] = alloc::vec![0u8; STACK].leak();
+                        let top = (stack.as_ptr() as u64 + stack.len() as u64) & !15;
+                        stacks.push((id, top));
+                        top
+                    }
+                }
+            };
             let Some(low) = crate::sleep::prepare_trampoline(ap_resume_entry as *const () as usize as u64, top) else { break };
             let before = STARTED.load(SeqCst);
             crate::interrupts::send_ipi(id, 0x4500); // INIT, assert

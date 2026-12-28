@@ -2233,6 +2233,12 @@ impl Process {
                                 }
                                 regs.answer(0);
                             }
+                            // (One of the functions of Theos's parts an app may ask for, which
+                            // only work values out: answered on this core, as on the app's own
+                            // turn. A photo decoded as a part of shared work asks which way up
+                            // it is so; Photos was stopped for it from 21 December 2026, when
+                            // that reading became a part, until the 28th.)
+                            call::PART => regs.answer(part_asked(mem, a, b, regs.arg(2), regs.arg(3))),
                             other => {
                                 *failed.lock() = Some(format!("a part of its shared work asked for something parts may not (call {})", other));
                                 break;
