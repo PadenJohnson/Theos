@@ -84,6 +84,7 @@ enum Btn {
     MoveUp,
     MoveDown,
     Delete,
+    AddPage,
     AddPdf,
     AddPhotos,
 }
@@ -127,9 +128,32 @@ pub struct PdfEd {
     note: Option<String>,
     /// Main area size last drawn (for fitting).
     view_w: core::cell::Cell<i32>,
+    /// The one blank page a new PDF starts with is still all there is, untouched: the first
+    /// PDF or photos added take its place and don't come after it.
+    starter: bool,
 }
 
+/// A blank page: a sheet of Letter paper, upright or on its side, to write, draw and sign
+/// on. (Kept as a photo page whose photo is one white dot, or two side by side for a sheet
+/// on its side: the pages of photos are the only ones the editor makes itself, and the PDF
+/// saved holds that dot. The app's window is still Rust; when it moves to Bravo a blank page
+/// can be a page of its own kind.)
+fn blank(on_its_side: bool) -> Photo {
+    let w = if on_its_side { 2 } else { 1 };
+    Photo::Rgb { px: alloc::vec![255u8; 3 * w], w, h: 1 }
+}
+
+/// A new PDF: one blank page to begin on (it had none, and nothing could be done in it
+/// until a PDF or photos were added, until 28 December 2026).
 pub fn new_doc() -> PdfEd {
+    let mut ed = empty();
+    ed.photos.push(blank(false));
+    ed.pages.push(PageItem { src: Src::Photo(0), rotate: 0, overlays: Vec::new(), ver: 0 });
+    ed.starter = true;
+    ed
+}
+
+fn empty() -> PdfEd {
     PdfEd {
         docs: Vec::new(),
         photos: Vec::new(),
@@ -155,12 +179,13 @@ pub fn new_doc() -> PdfEd {
         pad: None,
         note: None,
         view_w: core::cell::Cell::new(900),
+        starter: false,
     }
 }
 
 pub fn load(_name: &str, b: &[u8]) -> Result<PdfEd, String> {
     let file = PdfFile::open(b.to_vec())?;
-    let mut ed = new_doc();
+    let mut ed = empty();
     let n = file.pages.len();
     if file.encrypted() {
         ed.note = Some(String::from("This PDF was protected; saving makes an unprotected copy"));
@@ -384,7 +409,7 @@ impl PdfEd {
 
     fn buttons(&self, r: Rect) -> Vec<(Btn, Rect, &'static str)> {
         let row1: [(Btn, &str); 8] = [(Btn::Back, "< PDFs"), (Btn::Save, "Save"), (Btn::SaveAs, "Save as"), (Btn::Print, "Print"), (Btn::Undo, "Undo"), (Btn::ZoomOut, "-"), (Btn::ZoomIn, "+"), (Btn::Fit, "Fit width")];
-        let row2: [(Btn, &str); 17] = [
+        let row2: [(Btn, &str); 18] = [
             (Btn::Tool(Tool::Select), "Select"),
             (Btn::Tool(Tool::Text), "Text"),
             (Btn::Tool(Tool::Draw), "Draw"),
@@ -400,6 +425,7 @@ impl PdfEd {
             (Btn::MoveUp, "Up"),
             (Btn::MoveDown, "Down"),
             (Btn::Delete, "Delete page"),
+            (Btn::AddPage, "Add page"),
             (Btn::AddPdf, "Add PDF"),
             (Btn::AddPhotos, "Add photos"),
         ];
@@ -524,6 +550,22 @@ impl PdfEd {
                 return EdAction::Toast(format!("Page {} deleted (Undo brings it back)", cur + 1));
             }
             Btn::Delete => return EdAction::Toast(String::from("A PDF needs at least one page")),
+            Btn::AddPage => {
+                // A blank page after the one in view, lying as that one does.
+                self.snapshot();
+                self.starter = false;
+                let on_its_side = n > 0 && {
+                    let (w, h) = self.page_pt(cur);
+                    w > h
+                };
+                self.photos.push(blank(on_its_side));
+                let pos = if n == 0 { 0 } else { cur + 1 };
+                self.pages.insert(pos, PageItem { src: Src::Photo(self.photos.len() - 1), rotate: 0, overlays: Vec::new(), ver: 0 });
+                self.current = pos;
+                self.selected = None;
+                self.scroll_to(r, pos);
+                return EdAction::Toast(format!("A blank page added, as page {}", pos + 1));
+            }
             Btn::AddPdf => return EdAction::Pick { purpose: PICK_PDF, exts: &["pdf"], title: "Add the pages of which PDF?", many: false },
             Btn::AddPhotos => return EdAction::Pick { purpose: PICK_PHOTOS, exts: &crate::image::PHOTO_EXTS, title: "Choose photos to add as pages", many: true },
             _ => {}
@@ -1035,11 +1077,17 @@ impl DocEditor for PdfEd {
     }
 
     fn picked(&mut self, purpose: u8, name: &str, bytes: Vec<u8>) -> EdAction {
-        let at = if self.pages.is_empty() { 0 } else { self.current + 1 };
+        // (A new PDF's one blank page, with nothing on it yet: what's added takes its place.)
+        let starter = self.starter && self.pages.len() == 1 && self.pages[0].overlays.is_empty();
+        let at = if self.pages.is_empty() || starter { 0 } else { self.current + 1 };
         match purpose {
             PICK_PDF => match PdfFile::open(bytes) {
                 Ok(f) => {
                     self.snapshot();
+                    if starter {
+                        self.pages.clear();
+                    }
+                    self.starter = false;
                     let n = f.pages.len();
                     self.docs.push(Rc::new(PdfDoc::new(f)));
                     let d = self.docs.len() - 1;
@@ -1053,6 +1101,10 @@ impl DocEditor for PdfEd {
             PICK_PHOTOS => match photo_from(&bytes) {
                 Some(ph) => {
                     self.snapshot();
+                    if starter {
+                        self.pages.clear();
+                    }
+                    self.starter = false;
                     self.photos.push(ph);
                     let k = self.photos.len() - 1;
                     let pos = at.min(self.pages.len());
