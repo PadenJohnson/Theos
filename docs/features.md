@@ -335,8 +335,11 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   (Fax-style pictures are unpacked by the reader's own program in Bravo since 25 December
   2026.)
   **PDFs made with LaTeX show every letter** (new): papers and manuals made with it had most of
-  theirs missing. Finding the way round a file, opening its locks and saving a changed one are
-  written in Theos's own language (new). JPEG 2000 and JBIG2 pictures in PDFs show as grey
+  theirs missing. **Letters with accents show in every font** (new, 28 December 2026): where a
+  file's font gave them no names of its own (as PDFs written by ReportLab don't), "Café déjà
+  vu" was drawn "CafA dAjA vu". Finding the way round a file, opening its locks, saving a
+  changed one, and what every font in it says of its letters, their names and their widths
+  are written in Theos's own language (new). JPEG 2000 and JBIG2 pictures in PDFs show as grey
   boxes for now.
 - **Text Editor**: opens by itself for a text file (it isn't in the menu); plain text and code files, keeping their encoding and line endings; wrap,
   find and replace, bigger text, printing.
