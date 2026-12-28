@@ -320,6 +320,14 @@ pub mod asked {
         LET_GO.fetch_add(1, Relaxed);
     }
 
+    /// An instruction the interpreter carried out in a function that has machine code (its
+    /// machine code had none for it, or was left just before it): counted with the askings.
+    pub fn walked(code: &Code, k: usize, pc: usize) {
+        note(code, WALKED, k, pc);
+    }
+
+    const WALKED: u64 = 100;
+
     /// One asking: of whose program, what for, and which instruction of which chunk.
     pub fn note(code: &Code, what: u64, k: usize, pc: usize) {
         with(|seen| seen.entry((code as *const Code as usize, what, k, pc)).or_insert_with(|| (0, said(code, what, k, pc))).0 += 1);
@@ -340,6 +348,7 @@ pub mod asked {
             super::HELP_TRY => "try",
             super::HELP_TRIED => "tried",
             super::HELP_INS => "plain",
+            WALKED => "walked",
             _ => "other",
         };
         let mut text = format!("{} {}.{} line {}: {:?}", kind, code.functions.get(k).map_or("", |f| f.name.as_str()), pc, line, ins);
@@ -1133,6 +1142,9 @@ pub trait Asm {
     /// A number made the nearest that four bytes can keep (rounded to one of 32 bits, and
     /// made one of 64 again).
     fn single_n(&mut self, f: u8);
+    /// A number's sign taken off (`turned` false: `abs`) or turned over (true: a minus sign
+    /// before it), whatever the number is (nought, infinity and what isn't a number too).
+    fn sign_n(&mut self, f: u8, turned: bool);
     /// One of `maths`'s words of numbers (`which`: its place among them): the numbers in
     /// number registers 0 and 1 handed to Rust's function for them, as they are, by the
     /// address the `Ctx` keeps (`Ctx::maths`); its answer in number register 0. Whatever a
@@ -3262,6 +3274,20 @@ impl<A: Asm> Maker<'_, A> {
                     0,
                     1,
                 );
+                self.put_number(d, 0);
+            }
+            // A number without its sign, and with its sign turned over: an instruction each.
+            // (Where the place isn't sure to hold a number by what's known of the ways here,
+            // as after a function that can fail was written in, what it holds is looked at
+            // as the code runs, and anything but a number is the interpreter's to answer.)
+            Op::AbsN | Op::NegN if kd == Number && (kx == Number || !kx.plain()) => {
+                if kx != Number {
+                    let out = self.out(pc);
+                    self.ld_byte(2, x, 0);
+                    self.a.if_cmp_k(Cond::Ne, 2, self.lay.number as i64, out);
+                }
+                self.ld_n(0, x);
+                self.a.sign_n(0, op == Op::NegN);
                 self.put_number(d, 0);
             }
             // `finite`: the number less itself is nought, or isn't a number if it was infinity

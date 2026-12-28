@@ -1041,6 +1041,20 @@ impl Asm for X64 {
         self.regs(f, f);
     }
 
+    fn sign_n(&mut self, f: u8, turned: bool) {
+        // pcmpeqd xmm2, xmm2 (every bit 1); then, to turn the sign over, psllq xmm2, 63 (only
+        // the sign's bit left) and xorpd f, xmm2; or, to take it off, psrlq xmm2, 1 (every
+        // bit but the sign's) and andpd f, xmm2
+        self.put(&[0x66, 0x0F, 0x76, 0xD2]);
+        if turned {
+            self.put(&[0x66, 0x0F, 0x73, 0xF2, 0x3F]);
+            self.put(&[0x66, 0x0F, 0x57, 0xC2 | (f & 7) << 3]);
+        } else {
+            self.put(&[0x66, 0x0F, 0x73, 0xD2, 0x01]);
+            self.put(&[0x66, 0x0F, 0x54, 0xC2 | (f & 7) << 3]);
+        }
+    }
+
     fn maths_n(&mut self, which: u8) {
         // As `help_keeping` keeps things: push rdi; push r9; push r10; push r11; sub rsp, 8;
         // mov edi, which; call [r9 + maths] (the numbers are in xmm0 and xmm1, where a

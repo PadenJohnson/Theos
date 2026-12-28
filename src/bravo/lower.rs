@@ -888,7 +888,7 @@ fn kind_of(t: &Type) -> Kind {
 fn op_kind(op: Op) -> Kind {
     match op {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
-        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) => Kind::Number,
+        Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) | Op::AbsN | Op::NegN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC => Kind::Truth,
     }
@@ -1432,7 +1432,7 @@ fn made_of(e: &Expr) -> bool {
 
 /// Is it worked on numbers?
 fn of_numbers(op: Op) -> bool {
-    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN | Op::Maths(_) | Op::FiniteN)
+    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN | Op::Maths(_) | Op::FiniteN | Op::AbsN | Op::NegN)
 }
 
 impl<'a> Lower<'a> {
@@ -1723,6 +1723,18 @@ impl<'a> Lower<'a> {
             Expr::Neg(inner, ..) if matches!(*inner, Expr::Number(n) if n.is_finite()) => {
                 let Expr::Number(n) = *inner else { return };
                 self.emit(Ins::Number(dst, -n));
+            }
+            // (A number with a minus sign before it, and `abs` of a number: sums of the one
+            // number, which a processor does in an instruction each, `Op::NegN` and
+            // `Op::AbsN`. They were trees for the interpreter.)
+            Expr::Neg(inner, true, line) if self.kind(&inner) == Kind::Number => {
+                let a = self.operand(*inner, false);
+                self.emit_at(Ins::BinaryF(Op::NegN, dst, a, 0.0), line);
+            }
+            Expr::Builtin(Builtin::AbsN, args, line) if args.len() == 1 && matches!(args.first(), Some(Arg::Value(v)) if self.kind(v) == Kind::Number) => {
+                let Some(Arg::Value(v)) = args.into_iter().next() else { return };
+                let a = self.operand(v, false);
+                self.emit_at(Ins::BinaryF(Op::AbsN, dst, a, 0.0), line);
             }
             Expr::Truth(t) => {
                 self.emit(Ins::Truth(dst, t));

@@ -292,6 +292,12 @@ pub enum Op {
     LeC,
     GtC,
     GeC,
+    /// A number without its sign (`abs`), and a number with its sign turned over (a minus
+    /// sign before it): of the one number (the other side of the sum is written out as
+    /// nought and means nothing). One instruction of a processor's each, where they were
+    /// expressions handed to the interpreter.
+    AbsN,
+    NegN,
 }
 
 impl Op {

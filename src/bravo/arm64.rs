@@ -803,6 +803,11 @@ impl Asm for Arm64 {
         self.put(0x1E22_C000 | d(f) << 5 | d(f));
     }
 
+    fn sign_n(&mut self, f: u8, turned: bool) {
+        // fneg d, d; or fabs d, d
+        self.put(if turned { 0x1E61_4000 } else { 0x1E60_C000 } | d(f) << 5 | d(f));
+    }
+
     fn maths_n(&mut self, which: u8) {
         // As `help_keeping` keeps things (the frame's address and the Ctx's, the kept
         // registers, the fields' address and the return address, on the stack): then

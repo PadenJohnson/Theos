@@ -2819,6 +2819,13 @@ impl<'a> Machine<'a> {
                         return stop(chunk.lines[pc - 1], wrong);
                     }
                 }
+                // (A build that counts, the tools' own: what the interpreter carries out of a
+                // function that has machine code, which is what its machine code had no code
+                // for, and what comes after it until the next way back in.)
+                #[cfg(feature = "counted")]
+                if !chunk.fast.is_empty() && !matches!(ins, Ins::Native(_)) {
+                    super::native::asked::walked(code, frame.chunk as usize, pc - 1);
+                }
                 match ins {
                     // ---- machine code ----
                     Ins::Native(entry) => {
@@ -3072,6 +3079,8 @@ impl<'a> Machine<'a> {
                             (Op::SingleN, Value::Number(x)) => Value::Number(*x as f32 as f64),
                             (Op::Maths(which), Value::Number(x)) => Value::Number(super::kit::maths_number(which as u64, *x, k)),
                             (Op::FiniteN, Value::Number(x)) => Value::Truth(x.is_finite()),
+                            (Op::AbsN, Value::Number(x)) => Value::Number(real::fabs(*x)),
+                            (Op::NegN, Value::Number(x)) => Value::Number(-*x),
                             _ => {
                                 let x = at!(a).clone();
                                 tri!(binary(op, x, Value::Number(k), chunk.lines[pc - 1], &mut self.room))
@@ -4522,6 +4531,9 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::Maths(which), Value::Number(x), Value::Number(y)) => Value::Number(super::kit::maths_number(which as u64, x, y)),
         // (`finite`: of the one number.)
         (Op::FiniteN, Value::Number(x), _) => Value::Truth(x.is_finite()),
+        // (And `abs` of a number, and a minus sign before one.)
+        (Op::AbsN, Value::Number(x), _) => Value::Number(real::fabs(x)),
+        (Op::NegN, Value::Number(x), _) => Value::Number(-x),
         (Op::Join, Value::Text(x), Value::Text(y)) => {
             room.takes(x.len() + y.len() + HEAD)?;
             let mut out = String::with_capacity(x.len() + y.len());
