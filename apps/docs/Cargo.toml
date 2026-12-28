@@ -9,6 +9,7 @@ theos-app = { path = "../sdk" }
 real = { path = "../../src/math/real" }
 
 # (`watched`: only tools/bravotest ever turns it on, for src/bravo. Named here so the same
-# source builds here without a warning.)
+# source builds here without a warning. `counted` likewise.)
 [features]
 watched = []
+counted = []

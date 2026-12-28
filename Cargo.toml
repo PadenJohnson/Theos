@@ -18,9 +18,11 @@ real = { path = "src/math/real" }
 
 # (`watched`: only tools/bravotest ever turns it on. A build with it has the interpreter look,
 # at every instruction, at what the maker of machine code would go by there: src/bravo/run.rs.
-# It's named here so the same source builds here without a warning.)
+# It's named here so the same source builds here without a warning. `counted` likewise: a
+# tools' build that counts what machine code asks of Rust, src/bravo/native.rs.)
 [features]
 watched = []
+counted = []
 
 [profile.dev]
 opt-level = 2  # unoptimized pixel loops are far too slow

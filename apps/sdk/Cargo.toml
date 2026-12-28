@@ -8,6 +8,7 @@ description = "What a separate Theos app is built with: the calls into Theos, me
 real = { path = "../../src/math/real" }
 
 # (`watched`: only tools/bravotest ever turns it on, for src/bravo, which is built in here
-# too. Named here so the same files build without a warning.)
+# too. Named here so the same files build without a warning. `counted` likewise.)
 [features]
 watched = []
+counted = []

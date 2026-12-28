@@ -204,6 +204,77 @@ pub fn added_to_field(e: &Expr) -> Option<(u32, u32, u32, bool)> {
     }
 }
 
+/// A build that counts (`counted`, the host tools' only: `tools/bravotest`'s Cargo.toml):
+/// how many times each instruction was asked of Rust, and what it is, so that a person can
+/// see what machine code leaves for most. Nothing of it is in Theos.
+#[cfg(feature = "counted")]
+pub mod asked {
+    use alloc::collections::BTreeMap;
+    use alloc::format;
+    use alloc::string::String;
+    use alloc::vec::Vec;
+    use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
+
+    use super::{Code, Ins};
+
+    type Seen = BTreeMap<(usize, u64, usize, usize), (u64, String)>;
+    static BUSY: AtomicBool = AtomicBool::new(false);
+    static mut SEEN: Option<Seen> = None;
+    static LET_GO: AtomicU64 = AtomicU64::new(0);
+
+    fn with<T>(f: impl FnOnce(&mut Seen) -> T) -> T {
+        while BUSY.swap(true, Acquire) {
+            core::hint::spin_loop();
+        }
+        // SAFETY: one at a time (`BUSY`).
+        let seen = unsafe { (*core::ptr::addr_of_mut!(SEEN)).get_or_insert_with(BTreeMap::new) };
+        let out = f(seen);
+        BUSY.store(false, Release);
+        out
+    }
+
+    pub fn let_go() {
+        LET_GO.fetch_add(1, Relaxed);
+    }
+
+    /// One asking: of whose program, what for, and which instruction of which chunk.
+    pub fn note(code: &Code, what: u64, k: usize, pc: usize) {
+        with(|seen| seen.entry((code as *const Code as usize, what, k, pc)).or_insert_with(|| (0, said(code, what, k, pc))).0 += 1);
+    }
+
+    fn said(code: &Code, what: u64, k: usize, pc: usize) -> String {
+        let chunk = code.chunks.get(k);
+        let ins = chunk.and_then(|c| c.ops.get(pc));
+        let tree = match ins {
+            Some(Ins::Eval(t, _)) | Some(Ins::Do(t)) => chunk.and_then(|c| c.exprs.get(*t as usize)),
+            _ => None,
+        };
+        let line = chunk.and_then(|c| c.lines.get(pc)).map_or(0, |l| super::super::line_of(*l));
+        let kind = match what {
+            0 => "made",
+            super::HELP_GROW => "room",
+            super::HELP_TREE => "tree",
+            super::HELP_TRY => "try",
+            super::HELP_TRIED => "tried",
+            super::HELP_INS => "plain",
+            _ => "other",
+        };
+        let mut text = format!("{} {}.{} line {}: {:?}", kind, code.functions.get(k).map_or("", |f| f.name.as_str()), pc, line, ins);
+        if let Some(t) = tree {
+            text.push_str(&format!(" = {:?}", t));
+        }
+        text
+    }
+
+    /// Everything asked since this was last called, the most asked first: how many times,
+    /// and what; and how many times a place's value was let go of by Rust.
+    pub fn taken() -> (Vec<(u64, String)>, u64) {
+        let mut all: Vec<(u64, String)> = with(|seen| core::mem::take(seen).into_values().collect());
+        all.sort_by(|a, b| b.0.cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
+        (all, LET_GO.swap(0, Relaxed))
+    }
+}
+
 /// What machine code calls for an instruction that makes a value `helps` says can be made
 /// (`Ins::Eval`): instruction `which & 0xFFFF_FFFF` of chunk `which >> 32`, in this frame.
 /// It makes the value, puts it in its place (letting go of what was there), and gives back
@@ -218,6 +289,8 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
     if which == HELP_LET_GO << 56 {
         // A place's value let go of, whoever else counts it (`Shared::let_go`): `frame` is
         // the place itself.
+        #[cfg(feature = "counted")]
+        asked::let_go();
         // SAFETY: a place of a frame, as the caller promises.
         unsafe { *frame = Value::Nothing };
         return 0;
@@ -230,6 +303,8 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
     let what = which >> 56;
     let (k, pc) = if which & SHORT != 0 { ((which >> 16 & 0xFFFF) as usize, (which & 0xFFFF) as usize) } else { ((which >> 32 & 0x7F_FFFF) as usize, (which & 0xFFFF_FFFF) as usize) };
     let Some(chunk) = code.chunks.get(k) else { return 1 };
+    #[cfg(feature = "counted")]
+    asked::note(code, what, k, pc);
     match what {
         // A list about to get an item, with no room for it, held only here: room for
         // twice as many (counted as the interpreter counts it, `grows`).
