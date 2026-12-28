@@ -9,7 +9,7 @@
 use std::cell::RefCell;
 
 use self::kernel::gfx::{rgb, text_width, Rect, Size};
-use self::kernel::settings::{days_in_month, weekday, ALIGNS_SIDE, ALIGNS_STACKED, BEDTIMES, BREAKS, BRIGHTNESS, COLOURS, DOUBLE_CLICK, KIDS_CHOICES, MAGNIFIER, NIGHT, NO_PIN, POINTER_SIZES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLEEP_WAIT, SLIDE_TIME, SPEECH_SPEEDS, TONE_STEPS, VOICES, VOLUMES, WARMTH};
+use self::kernel::settings::{days_in_month, weekday, BEDTIMES, BREAKS, BRIGHTNESS, COLOURS, DOUBLE_CLICK, KIDS_CHOICES, MAGNIFIER, NIGHT, NO_PIN, POINTER_SIZES, SAVERS, SAVER_WAIT, SCREENS, SIZES, SLEEP_WAIT, SLIDE_TIME, SPEECH_SPEEDS, TONE_STEPS, VOICES, VOLUMES, WARMTH};
 use crate::reference::settings::Settings;
 use crate::settingsfacts::Facts;
 
@@ -2219,7 +2219,7 @@ impl SettingsApp {
         let res1 = if info.framebuffer.0 > 0 { info.framebuffer } else { info.current };
         let res2 = if res2.0 > 0 && res2.1 > 0 { res2 } else { (1920, 1080) };
         let ((cw, ch), parts) = kernel::arranged();
-        let row = ui.row("", "", 220);
+        let row = ui.row("", "", 244);
         let (aw, ah) = ((row.w - 40) as usize, 188usize);
         let f = (aw * 1000 / cw.max(1)).min(ah * 1000 / ch.max(1)) as i64;
         let map = |v: usize| (v as i64 * f / 1000) as i32;
@@ -2236,6 +2236,11 @@ impl SettingsApp {
             };
             ui.items.push((r, It::Monitor { name: name.clone(), res: format!("{} x {}", res.0, res.1), main: k == main, shows, act: Act::MainScreen(k) }));
         }
+        // (Where the second screen is and how the two line up are set by dragging one in the
+        // picture, since 28 December 2026: the window's own code follows the drag. There
+        // were two rows of buttons for them here.)
+        let hint = if s.screens == 0 { "Drag a screen to where it stands; press one to make it the main one" } else { "Press a screen to make it the main one" };
+        ui.text(row.x, row.y + 214, hint, Size::Small, false, DIM);
         let help = match s.screens {
             0 => "One desktop across both",
             1 => "The same picture on both",
@@ -2246,15 +2251,6 @@ impl SettingsApp {
         ui.seg(row, &opts);
         let row = ui.row("Main screen", "Has the dock, the clock, messages and new windows", ROW + 8);
         ui.seg(row, &[(first.as_str(), main == 0, true, Act::MainScreen(0)), (second.as_str(), main == 1, true, Act::MainScreen(1))]);
-        if s.screens == 0 {
-            let row = ui.row(&format!("Where {} is", second), &format!("Next to {}, as they stand on your desk", first), ROW + 8);
-            let opts: Vec<(&str, bool, bool, Act)> = SIDES.iter().enumerate().map(|(i, l)| (*l, s.side == i, true, Act::Where(i))).collect();
-            ui.seg(row, &opts);
-            let labels = if s.side >= 2 { ALIGNS_STACKED } else { ALIGNS_SIDE };
-            let row = ui.row("Line up", "Where they meet, when one screen is bigger", ROW + 8);
-            let opts: Vec<(&str, bool, bool, Act)> = labels.iter().enumerate().map(|(i, l)| (*l, s.align == i, true, Act::Align(i))).collect();
-            ui.seg(row, &opts);
-        }
         ui.end_card();
     }
 

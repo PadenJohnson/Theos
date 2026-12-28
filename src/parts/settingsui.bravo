@@ -2448,8 +2448,10 @@ function this_pc(change page: Page, f: Facts, s: Settings)
     sensors_card(change page, c)
 end
 
--- Two screens: a picture of how they're arranged (press one to make it the main one), how
--- they're used, which is the main one, where the second one is, and how they line up.
+-- Two screens: a picture of how they're arranged (press one to make it the main one; drag
+-- one to where it stands, which the window's own code follows and turns into a side and a
+-- lining-up), how they're used, and which is the main one. (Where the second one is and how
+-- they line up were two rows of buttons until 28 December 2026.)
 function screens_card(change page: Page, f: Facts, s: Settings)
     let d = f.screens
     card(change page, "Screens")
@@ -2484,7 +2486,7 @@ function screens_card(change page: Page, f: Facts, s: Settings)
         other_wide = d.second_wide
         other_tall = d.second_tall
     end
-    r = row(change page, "", "", 220)
+    r = row(change page, "", "", 244)
     let scale = min(
         (r.wide - 40) * 1000 div max(d.arranged[1], 1),
         188 * 1000 div max(d.arranged[2], 1),
@@ -2518,6 +2520,11 @@ function screens_card(change page: Page, f: Facts, s: Settings)
         it.act = asks(act_main_screen, k)
         add(change page.items, it)
     end
+    var hint = "Press a screen to make it the main one"
+    if s.screens is 0 then
+        hint = "Drag a screen to where it stands; press one to make it the main one"
+    end
+    write_at(change page, r.x, r.y + 214, hint, false, quiet)
     var help = "The other screen stays dark"
     if s.screens is 0 then
         help = "One desktop across both"
@@ -2533,21 +2540,6 @@ function screens_card(change page: Page, f: Facts, s: Settings)
         row_tall + 8,
     )
     joined_list(change page, r, [one, d.second], main, act_main_screen)
-    if s.screens is 0 then
-        r = row(
-            change page,
-            "Where {d.second} is",
-            "Next to {one}, as they stand on your desk",
-            row_tall + 8,
-        )
-        joined_list(change page, r, f.labels.sides, s.side, act_where)
-        r = row(change page, "Line up", "Where they meet, when one screen is bigger", row_tall + 8)
-        if s.side >= 2 then
-            joined_list(change page, r, f.labels.aligns_stacked, s.align, act_align)
-        else
-            joined_list(change page, r, f.labels.aligns_side, s.align, act_align)
-        end
-    end
     end_card(change page)
 end
 

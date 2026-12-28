@@ -100,6 +100,64 @@ pub struct SettingsApp {
     all_outputs: bool,
     /// People: "Remove" was clicked for this person (the button now asks to be sure).
     remove_ask: Option<u32>,
+    /// Display: one of the two screens in the picture is held, to be put where it stands.
+    screen_drag: Option<ScreenDrag>,
+}
+
+/// A screen of the Display page's picture held by the pointer: which (0: the one the PC
+/// started on), where it was pressed and where the pointer is now, whether it has moved
+/// further than a click's wobble, and where the two screens were in the picture.
+#[derive(Clone, Copy)]
+struct ScreenDrag {
+    which: usize,
+    from: (i32, i32),
+    to: (i32, i32),
+    moved: bool,
+    at: [Rect; 2],
+}
+
+impl ScreenDrag {
+    /// The two screens' places in the picture with the held one where the pointer has it.
+    fn now(&self) -> [Rect; 2] {
+        let mut at = self.at;
+        let r = &mut at[self.which];
+        *r = Rect::new(r.x + self.to.0 - self.from.0, r.y + self.to.1 - self.from.1, r.w, r.h);
+        at
+    }
+
+    /// Where the second screen is next to the first, and how the two line up, as the picture
+    /// has them now: the side it's furthest out on (for its size), and of the three ways of
+    /// lining up the nearest (the one in use, where it makes no difference).
+    fn placed(&self, s: &Settings) -> (usize, usize) {
+        let [a, b] = self.now();
+        let (dx, dy) = ((b.x * 2 + b.w) - (a.x * 2 + a.w), (b.y * 2 + b.h) - (a.y * 2 + a.h));
+        let beside = (dx.abs() as i64) * (a.h + b.h).max(1) as i64 >= (dy.abs() as i64) * (a.w + b.w).max(1) as i64;
+        let nearest = |off: i32, len_a: i32, len_b: i32| {
+            let ways = [0, (len_a - len_b) / 2, len_a - len_b];
+            let far = |k: usize| (off - ways[k]).abs();
+            let best = (0..3).map(far).min().unwrap_or(0);
+            if far(s.align.min(2)) == best { s.align.min(2) } else { (0..3).find(|&k| far(k) == best).unwrap_or(1) }
+        };
+        if beside {
+            (if dx < 0 { 0 } else { 1 }, nearest(b.y - a.y, a.h, b.h))
+        } else {
+            (if dy < 0 { 2 } else { 3 }, nearest(b.x - a.x, a.w, b.w))
+        }
+    }
+
+    /// Where the held screen would come to rest if let go now, next to the other one as the
+    /// picture has that one: the two as `Settings::arrange` puts them for that side and
+    /// lining-up, moved so that the other one lies where it's drawn.
+    fn rest(&self, s: &Settings) -> Rect {
+        let (side, align) = self.placed(s);
+        let mut n = *s;
+        (n.side, n.align) = (side, align);
+        let [a, b] = self.at;
+        let (_, parts) = n.arrange((a.w.max(1) as usize, a.h.max(1) as usize), (b.w.max(1) as usize, b.h.max(1) as usize));
+        let (other, there) = (self.at[1 - self.which], parts[1 - self.which]);
+        let p = parts[self.which];
+        Rect::new(other.x + p.0 as i32 - there.0 as i32, other.y + p.1 as i32 - there.1 as i32, p.2 as i32, p.3 as i32)
+    }
 }
 
 /// The resolutions offered: the PC's modes that are big enough for Theos's desktop.
@@ -111,7 +169,7 @@ fn res_modes() -> Vec<(u32, u32)> {
 impl SettingsApp {
     pub fn new() -> SettingsApp {
         let thumbs = PHOTOS.iter().filter_map(|p| crate::image::decode(p.2).ok()).collect();
-        let mut s = SettingsApp { page: Page::Appearance, t: (2026, 1, 1, 0, 0), edited: false, month: (2026, 1), open: None, bg_picker: false, pick_layout: None, region: None, scroll: 0, thumbs, custom_thumb: None, all_outputs: false, remove_ask: None };
+        let mut s = SettingsApp { page: Page::Appearance, t: (2026, 1, 1, 0, 0), edited: false, month: (2026, 1), open: None, bg_picker: false, pick_layout: None, region: None, scroll: 0, thumbs, custom_thumb: None, all_outputs: false, remove_ask: None, screen_drag: None };
         s.reload_time();
         s
     }
@@ -294,8 +352,17 @@ impl SettingsApp {
         }
         let body = Rect::new(cr.x, cr.y + 64, cr.w, cr.h - 64);
         c.set_clip(body);
-        for (b, it) in items.iter().filter(|(_, it)| !matches!(it, It::Side { .. })) {
+        // (A screen of Display's picture that's held and has moved is drawn last, where the
+        // pointer has it, over a pale mark of where it would come to rest.)
+        let held = self.screen_drag.filter(|d| d.moved);
+        let is_held = |it: &It| held.is_some_and(|d| matches!(it, It::Monitor { .. }) && it.act() == Act::MainScreen(d.which));
+        for (b, it) in items.iter().filter(|(_, it)| !matches!(it, It::Side { .. }) && !is_held(it)) {
             Self::draw_item(self, c, *b, it, s);
+        }
+        if let (Some(d), Some((_, it))) = (held, items.iter().find(|(_, it)| is_held(it))) {
+            let rest = d.rest(s);
+            c.round_rect_alpha(rest.x, rest.y, rest.w, rest.h, 8, crate::gfx::accent(), 70);
+            Self::draw_item(self, c, d.now()[d.which], it, s);
         }
         c.reset_clip();
         c.set_clip(r);
@@ -506,6 +573,16 @@ impl SettingsApp {
         let hit = items.iter().rev().find(|(b, it)| b.contains(x, y) && it.act() != Act::None && (matches!(it, It::Side { .. }) || body.contains(x, y)));
         let Some((b, it)) = hit else { return SettingsAction::None };
         let (b, act) = (*b, it.act());
+        // One of the two screens in Display's picture, with the desktop across both: held
+        // until the button comes up (`on_release`), to be put where it stands on the desk; let
+        // go where it was pressed, it's made the main one, as a press has always done.
+        if let (It::Monitor { .. }, Act::MainScreen(which), 0) = (it, act, s.screens) {
+            let place = |k: usize| items.iter().find(|(_, i)| matches!(i, It::Monitor { .. }) && i.act() == Act::MainScreen(k)).map(|(r, _)| *r);
+            if let (Some(first), Some(second), true) = (place(0), place(1), which < 2) {
+                self.screen_drag = Some(ScreenDrag { which, from: (x, y), to: (x, y), moved: false, at: [first, second] });
+                return SettingsAction::Redraw;
+            }
+        }
         let (yy, mo, d, h, mi) = self.t;
         let mut n = *s;
         match act {
@@ -662,6 +739,41 @@ impl SettingsApp {
             Act::Align(i) => n.align = i,
         }
         n.mouse = if n.pointer_speed <= 7 { 0 } else if n.pointer_speed <= 11 { 1 } else { 2 };
+        if n != *s {
+            SettingsAction::Change(n)
+        } else {
+            SettingsAction::Redraw
+        }
+    }
+
+    /// A screen of Display's picture is held (the pointer's moves and the button's coming up
+    /// are this window's until then).
+    pub fn dragging(&self) -> bool {
+        self.screen_drag.is_some()
+    }
+
+    /// The pointer moved with a screen held: it follows. True if the picture changed.
+    pub fn on_drag(&mut self, x: i32, y: i32) -> bool {
+        let Some(d) = self.screen_drag.as_mut() else { return false };
+        if (x, y) == d.to {
+            return false;
+        }
+        d.to = (x, y);
+        d.moved |= (x - d.from.0).abs() > 5 || (y - d.from.1).abs() > 5;
+        true
+    }
+
+    /// The button came up: a screen that was moved is put on the side of the other it was
+    /// left on, lined up the nearest of the three ways; one that wasn't is made the main one.
+    pub fn on_release(&mut self, x: i32, y: i32, s: &Settings) -> SettingsAction {
+        self.on_drag(x, y);
+        let Some(d) = self.screen_drag.take() else { return SettingsAction::None };
+        let mut n = *s;
+        if d.moved {
+            (n.side, n.align) = d.placed(s);
+        } else {
+            n.main_screen = d.which;
+        }
         if n != *s {
             SettingsAction::Change(n)
         } else {
