@@ -76,6 +76,9 @@ pub struct Ctx {
     /// Where Rust's function for `maths`'s words of numbers is (`kit::maths_number`), which
     /// machine code calls straight (`Op::Maths`).
     pub maths: usize,
+    /// Where Rust's function is for what machine code asks straight of two things where
+    /// they lie (`straight`): whether they're the same, and which of two texts comes first.
+    pub straight: usize,
 }
 
 /// What stands in for a list of bytes where a place doesn't hold one: nobody's (so nothing
@@ -93,6 +96,8 @@ pub(super) const CTX_HELP: u32 = 40;
 pub(super) const CTX_CAN: u32 = 96;
 const CTX_NOUGHT: u32 = 104;
 pub(super) const CTX_MATHS: u32 = 112;
+pub(super) const CTX_STRAIGHT: u32 = 120;
+const _: () = assert!(core::mem::offset_of!(Ctx, maths) == CTX_MATHS as usize && core::mem::offset_of!(Ctx, straight) == CTX_STRAIGHT as usize);
 
 /// What the processor can do that not every processor machine code is made for can, a bit
 /// each: machine code is made before it's known where it will run (a kernel part's is made
@@ -203,6 +208,84 @@ pub fn added_to_field(e: &Expr) -> Option<(u32, u32, u32, bool)> {
         _ => None,
     }
 }
+
+/// What machine code asks of the things in a frame's places without the interpreter:
+/// called straight, by the address the `Ctx` keeps (`Ctx::straight`), with the frame, the
+/// places (`places`: the first's number in its lowest sixteen bits, the second's in the
+/// next, a third's after) and which question it is.
+///
+/// 0 to 5: the first place's thing compared with the second's: are they the same, or not
+/// (`Op::Eq`, `Op::Ne`: of anything); does the first text come before the second, before or
+/// the same, after, after or the same. 6 to 11: the same six with one of the program's
+/// constants as the second (its number where the second place's would be): a text written
+/// out. The answer: 1 for yes, 0 for no, and 2 where it can't be asked of those two (a
+/// comparison of texts handed something that isn't one). Nothing is made, counted or let
+/// go of.
+///
+/// 12: the first place's thing and the second's joined into the third place (`a & b`: two
+/// texts, two lists), onto the first where it lies if that's the third and nothing else
+/// holds it (`run::join_onto`). 1: done; 2: not done, and nothing touched (they aren't two
+/// that join, or it's more than the program may make without whoever runs it being asked).
+///
+/// On 2, machine code goes back to the interpreter for the instruction, which does it or
+/// says what's wrong.
+///
+/// # Safety
+/// `frame` is the frame of the function whose machine code asks (the places are among its
+/// own), and `ctx` the `Ctx` machine code was gone into with.
+pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx: *mut Ctx) -> u64 {
+    let (first, second, third) = ((places & 0xFFFF) as usize, (places >> 16 & 0xFFFF) as usize, (places >> 32 & 0xFFFF) as usize);
+    // SAFETY: as the caller promises.
+    let ctx = unsafe { &mut *ctx };
+    match what {
+        0..=5 => {
+            // SAFETY: places of the frame.
+            let (a, b) = unsafe { (&*frame.add(first), &*frame.add(second)) };
+            super::run::compare(STRAIGHT[what as usize], a, b).map_or(2, |so| so as u64)
+        }
+        6..=11 => {
+            // SAFETY: a place of the frame; and the program's constants, as the `Ctx` has them.
+            let (a, constants) = unsafe { (&*frame.add(first), core::slice::from_raw_parts(ctx.constants, ctx.constants_len as usize)) };
+            let Some(b) = constants.get(second) else { return 2 };
+            super::run::compare(STRAIGHT[what as usize - 6], a, b).map_or(2, |so| so as u64)
+        }
+        STRAIGHT_JOIN => {
+            let room = |bytes: usize| {
+                if ctx.bytes + bytes as u64 > ctx.budget {
+                    return Err(());
+                }
+                ctx.bytes += bytes as u64;
+                Ok(())
+            };
+            // SAFETY: places of the frame. What's joined on is held once more while it's
+            // read, so that the first can be changed where it lies.
+            let more = unsafe { (*frame.add(second)).clone() };
+            if third == first && first != second {
+                // SAFETY: as above.
+                match super::run::join_onto(unsafe { &mut *frame.add(first) }, &more, room) {
+                    Ok(true) => 1,
+                    _ => 2,
+                }
+            } else {
+                // SAFETY: as above.
+                let mut made = unsafe { (*frame.add(first)).clone() };
+                match super::run::join_onto(&mut made, &more, room) {
+                    Ok(true) => {
+                        // SAFETY: as above; what was there is let go of as it's written over.
+                        unsafe { *frame.add(third) = made };
+                        1
+                    }
+                    _ => 2,
+                }
+            }
+        }
+        _ => 2,
+    }
+}
+
+/// The comparisons `straight` is asked for, by their numbers (and six on, with a constant).
+const STRAIGHT: [Op; 6] = [Op::Eq, Op::Ne, Op::LtT, Op::LeT, Op::GtT, Op::GeT];
+const STRAIGHT_JOIN: u64 = 12;
 
 /// A build that counts (`counted`, the host tools' only: `tools/bravotest`'s Cargo.toml):
 /// how many times each instruction was asked of Rust, and what it is, so that a person can
@@ -937,7 +1020,7 @@ pub trait Asm {
     fn copy16(&mut self, to: At, from: At);
     fn store_two(&mut self, to: At, a: u8, b: u8);
     fn store_whole(&mut self, to: At, kind: u8, r: u8);
-    /// `d = base` and so many bytes more (under 4096).
+    /// `d = base` and so many bytes more (under sixteen million).
     fn plus(&mut self, d: u8, base: u8, bytes: u32);
     /// `d = a + 1`, with no check (a count, or a loop's place in a list).
     fn one_more(&mut self, d: u8, a: u8);
@@ -1057,6 +1140,13 @@ pub trait Asm {
     /// and the `Ctx`'s; the working registers and number register 1 may hold anything
     /// after.
     fn maths_n(&mut self, which: u8);
+    /// Rust's function for what's asked of two things where they lie (`straight`), called
+    /// by the address the `Ctx` keeps (`Ctx::straight`): working registers 0, 1 and 2 are
+    /// what it's handed (the two addresses, and which question), with the `Ctx`'s address
+    /// after them; its answer in working register 0. Whatever a register keeps from one
+    /// instruction to the next is kept, and the frame's address and the `Ctx`'s; the other
+    /// working registers and the number registers may hold anything after.
+    fn straight(&mut self);
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label);
     fn if_zero_n(&mut self, f: u8, to: Label);
     /// Eight bytes of the `Ctx` (so many bytes into it) into a register, and back.
@@ -2909,6 +2999,14 @@ impl<A: Asm> Maker<'_, A> {
             return false;
         }
         match op {
+            // Something compared with a text written out, or two things that aren't numbers
+            // compared: Rust's own comparison, asked straight (`ask_straight`).
+            _ if kd == Truth && self.straight_of(op, x, y, whole).is_some() => {
+                let what = self.straight_of(op, x, y, whole).unwrap_or(0);
+                let out = self.out(pc);
+                self.ask_straight(what, op, x, y, whole, out);
+                self.put_truth(d, 0);
+            }
             // A number read out of a list of bytes (`unsigned`, `unsigned_big`): so many
             // bytes at a place, which have to be there, in one instruction (two with the
             // highest byte first: turned end for end, and moved down). Anything else (not
@@ -3207,6 +3305,65 @@ impl<A: Asm> Maker<'_, A> {
         true
     }
 
+    /// The number `straight` knows a comparison by, where it's one that's asked of it:
+    /// something compared with one of the program's constants (a text written out,
+    /// `Op::EqC` and the rest: `whole` is the constant's number), or two places compared
+    /// neither of which is sure to hold a whole number, a number or a truth (those, machine
+    /// code compares itself): whether they're the same, or which of two texts comes first.
+    fn straight_of(&self, op: Op, x: u32, y: Option<u32>, whole: i64) -> Option<u64> {
+        let (two, on) = match (op.of_constant(), y) {
+            (Some(two), None) if (0..0x1_0000).contains(&whole) => (two, 6),
+            (None, Some(y)) if !self.kind(y).plain() && matches!(op, Op::Eq | Op::Ne | Op::LtT | Op::LeT | Op::GtT | Op::GeT) => (op, 0),
+            _ => return None,
+        };
+        if self.kind(x).plain() {
+            return None;
+        }
+        STRAIGHT.iter().position(|o| *o == two).map(|n| n as u64 + on)
+    }
+
+    /// `straight` asked its question `what` of a place and another place, or one of the
+    /// program's constants: the answer in working register 0, 1 for yes and 0 for no. (Which
+    /// of two texts comes first can only be asked of texts: with anything else there the
+    /// answer is neither, and it's to `out`, for the interpreter to say what's wrong.)
+    fn ask_straight(&mut self, what: u64, op: Op, x: u32, y: Option<u32>, whole: i64, out: Label) {
+        // (Rust reads them where they lie in the frame: whatever is only in a register
+        // goes there first.)
+        for slot in [Some(x), y].into_iter().flatten() {
+            if let Some(k) = self.kept_of(slot) {
+                self.write_back(k);
+            }
+        }
+        self.a.frame_plus(0, 0);
+        self.a.number(1, x as i64 | (y.map_or(whole, |y| y as i64)) << 16);
+        self.a.number(2, what as i64);
+        self.a.straight();
+        if !matches!(op.of_constant().unwrap_or(op), Op::Eq | Op::Ne) {
+            self.a.if_cmp_k(Cond::Ge, 0, 2, out);
+        }
+    }
+
+    /// Two places' things joined into a third (`a & b`), by `straight`: back to the
+    /// interpreter for the instruction if it says it didn't (they aren't two that join, or
+    /// whoever runs the program is to be asked about the room first).
+    fn join(&mut self, pc: usize, d: u32, x: u32, y: u32) {
+        let out = self.out(pc);
+        for slot in [x, y, d] {
+            if let Some(k) = self.kept_of(slot) {
+                self.write_back(k);
+            }
+        }
+        // (One more holder of something, perhaps, or one fewer: a record held only here
+        // may not be any more.)
+        self.fields_of = self.fields_of.map(|(s, _)| (s, false));
+        self.a.frame_plus(0, 0);
+        self.a.number(1, x as i64 | (y as i64) << 16 | (d as i64) << 32);
+        self.a.number(2, STRAIGHT_JOIN as i64);
+        self.a.straight();
+        self.a.if_cmp_k(Cond::Ne, 0, 1, out);
+        self.release(d);
+    }
+
     /// How an instruction's two things are compared, if machine code can: the `Cond`, and
     /// the kind both are. (With no second place the second is written out: a whole number
     /// for whole comparisons and `is`, a number for numbers'.)
@@ -3241,6 +3398,15 @@ impl<A: Asm> Maker<'_, A> {
 
     /// Go to an instruction if two things compare so (`so`), or if they don't.
     fn branch(&mut self, op: Op, x: u32, y: Option<u32>, whole: i64, number: f64, so: bool, to: u32) -> bool {
+        // (Something compared with a text written out, or two things that aren't numbers:
+        // asked straight of Rust, and gone by its answer.)
+        if let Some(what) = self.straight_of(op, x, y, whole) {
+            let out = self.out(self.pc);
+            self.ask_straight(what, op, x, y, whole, out);
+            let to = self.to(to);
+            self.a.if_cmp_k(Cond::Eq, 0, so as i64, to);
+            return true;
+        }
         let (kx, ky) = (self.kind(x), y.map(|y| self.kind(y)));
         // (A number written out is for numbers' comparisons only.)
         let Some((cond, kind)) = self.compares(op, kx, ky) else { return false };
@@ -3540,11 +3706,20 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Clear(r) if self.held(r) == Holds::Counted => {
                 self.let_go(r);
             }
+            // (A place that may hold anything: what's counted is let go of, whatever it
+            // is, and the place says it holds nothing.)
+            Ins::Clear(r) if self.held(r) == Holds::Other => {
+                self.let_go_any(r);
+                self.st_kind(r, self.lay.nothing);
+            }
             Ins::Not(d, s) if self.kind(s) == Truth && self.free(d, Truth) => {
                 self.ld_byte(0, s, TRUTH);
                 self.a.flip(0);
                 self.put_truth(d, 0);
             }
+            // Two things joined: neither a number or a truth (the interpreter says what's
+            // wrong with those).
+            Ins::Binary(Op::Join, d, x, y) if !self.kind(x).plain() && !self.kind(y).plain() => self.join(pc, d, x, y),
             Ins::Binary(op, d, x, y) => return self.binary(pc, op, d, x, Some(y), 0, 0.0),
             Ins::BinaryK(op, d, x, v) => return self.binary(pc, op, d, x, None, v as i64, 0.0),
             Ins::BinaryF(op, d, x, v) => return self.binary(pc, op, d, x, None, 0, v as f64),
@@ -3568,8 +3743,8 @@ impl<A: Asm> Maker<'_, A> {
             }
             Ins::IfOp(op, x, y, to) => return self.branch(op, x, Some(y), 0, 0.0, true, to),
             Ins::UnlessOp(op, x, y, to) => return self.branch(op, x, Some(y), 0, 0.0, false, to),
-            Ins::IfOpK(op, x, v, to) if self.kind(x) == Whole => return self.branch(op, x, None, v as i64, 0.0, true, to),
-            Ins::UnlessOpK(op, x, v, to) if self.kind(x) == Whole => return self.branch(op, x, None, v as i64, 0.0, false, to),
+            Ins::IfOpK(op, x, v, to) if self.kind(x) == Whole || op.of_constant().is_some() => return self.branch(op, x, None, v as i64, 0.0, true, to),
+            Ins::UnlessOpK(op, x, v, to) if self.kind(x) == Whole || op.of_constant().is_some() => return self.branch(op, x, None, v as i64, 0.0, false, to),
             Ins::IfOpF(op, x, v, to) if cond_of(op).is_some() => return self.branch(op, x, None, 0, v as f64, true, to),
             Ins::UnlessOpF(op, x, v, to) if cond_of(op).is_some() => return self.branch(op, x, None, 0, v as f64, false, to),
             Ins::Round => {

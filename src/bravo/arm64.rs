@@ -336,8 +336,14 @@ impl Asm for Arm64 {
     }
 
     fn plus(&mut self, d: u8, base: u8, bytes: u32) {
-        // add d, base, #bytes
+        // add d, base, #(the low twelve bits of bytes); and, from 4096 on, add d, d, #(the
+        // twelve above them), lsl #12. (Until 28 December 2026 only the first was written,
+        // and the 257th of a program's constants was read where the first lies; no program
+        // had so many until every text written out became one.)
         self.put(0x9100_0000 | (bytes & 0xFFF) << 10 | x(base) << 5 | x(d));
+        if bytes >> 12 != 0 {
+            self.put(0x9140_0000 | (bytes >> 12 & 0xFFF) << 10 | x(d) << 5 | x(d));
+        }
     }
 
     fn one_more(&mut self, d: u8, a: u8) {
@@ -816,6 +822,33 @@ impl Asm for Arm64 {
         self.put(0xD63F_0200);
         // fmov d16, d0
         self.put(0x1E60_4000 | d(0));
+        self.put(0xF940_0000 | (80 / 8) << 10 | 31 << 5 | 30);
+        for (a, b, at) in pairs {
+            self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA8C0_0000 | (96 / 8) << 15 | 2 << 10 | 31 << 5);
+    }
+
+    fn straight(&mut self) {
+        // As `help_keeping` keeps things (the frame's address and the Ctx's, the kept
+        // registers, the fields' address and the return address, on the stack): then
+        // ldr x16, [x2, #straight]; x3 = the Ctx's address; x0, x1, x2 = the first three
+        // working registers; blr x16; the first working register = x0; all put back.
+        let pairs = KEPT_PAIRS;
+        self.put(0xA980_0000 | (((-96i32 / 8) as u32) & 0x7F) << 15 | 2 << 10 | 31 << 5);
+        for (a, b, at) in pairs {
+            self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xF900_0000 | (80 / 8) << 10 | 31 << 5 | 30);
+        self.ldr(16, CTX, super::native::CTX_STRAIGHT);
+        // mov x3, x2; mov x0, x9; mov x1, x10; mov x2, x11
+        self.put(0xAA00_03E0 | CTX << 16 | 3);
+        self.put(0xAA00_03E0 | x(0) << 16);
+        self.put(0xAA00_03E0 | x(1) << 16 | 1);
+        self.put(0xAA00_03E0 | x(2) << 16 | 2);
+        self.put(0xD63F_0200);
+        // mov x9, x0
+        self.put(0xAA00_03E0 | x(0));
         self.put(0xF940_0000 | (80 / 8) << 10 | 31 << 5 | 30);
         for (a, b, at) in pairs {
             self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);

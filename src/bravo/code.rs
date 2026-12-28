@@ -280,9 +280,62 @@ pub enum Op {
     /// nought and means nothing. Machine code takes the number from itself, which leaves
     /// nought unless it's one of those, and asks whether that's under one.
     FiniteN,
+    /// Something compared with a text written out (`if key is "enter"`, `c >= "a"`): the
+    /// second side of the sum is the text's number among the program's constants, where
+    /// the lowering puts each such text once (`lower.rs`: `Lower::text_constant`). The same
+    /// answers as `Eq`, `Ne` and the four comparisons of texts give with the text itself
+    /// there; what's different is that nothing is made, counted or let go of to get them,
+    /// and machine code asks Rust's own comparison straight (`native::straight`).
+    EqC,
+    NeC,
+    LtC,
+    LeC,
+    GtC,
+    GeC,
 }
 
 impl Op {
+    /// For a comparison with a text written out (`EqC` and the rest): the comparison it is
+    /// of two values (`Eq`, `Ne`, `LtT`, `LeT`, `GtT`, `GeT`).
+    pub fn of_constant(self) -> Option<Op> {
+        Some(match self {
+            Op::EqC => Op::Eq,
+            Op::NeC => Op::Ne,
+            Op::LtC => Op::LtT,
+            Op::LeC => Op::LeT,
+            Op::GtC => Op::GtT,
+            Op::GeC => Op::GeT,
+            _ => return None,
+        })
+    }
+
+    /// The comparison with a text written out that one of two values is, if it has one.
+    pub fn with_constant(self) -> Option<Op> {
+        Some(match self {
+            Op::Eq => Op::EqC,
+            Op::Ne => Op::NeC,
+            Op::LtT => Op::LtC,
+            Op::LeT => Op::LeC,
+            Op::GtT => Op::GtC,
+            Op::GeT => Op::GeC,
+            _ => return None,
+        })
+    }
+
+    /// A comparison of texts with its sides changed over (`a < b` is `b > a`); `Eq` and
+    /// `Ne` are themselves.
+    pub fn turned(self) -> Option<Op> {
+        Some(match self {
+            Op::Eq => Op::Eq,
+            Op::Ne => Op::Ne,
+            Op::LtT => Op::GtT,
+            Op::LeT => Op::GeT,
+            Op::GtT => Op::LtT,
+            Op::GeT => Op::LeT,
+            _ => return None,
+        })
+    }
+
     /// For the operations that read a number out of bytes: how many bytes, and whether the
     /// highest comes first.
     pub fn read(self) -> Option<(u8, bool)> {

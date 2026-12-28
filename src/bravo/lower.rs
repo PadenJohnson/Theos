@@ -890,7 +890,7 @@ fn op_kind(op: Op) -> Kind {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) => Kind::Number,
         Op::Join => Kind::Other,
-        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN => Kind::Truth,
+        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC => Kind::Truth,
     }
 }
 
@@ -1272,6 +1272,27 @@ fn changes(e: &Expr) -> bool {
     }
 }
 
+/// Is it sure not to read one of the function's names, nor to change anything? (Anything
+/// this doesn't know the inside of is taken to.)
+fn apart(e: &Expr, name: u32) -> bool {
+    let all = |v: &[Expr]| v.iter().all(|x| apart(x, name));
+    let values = |args: &[Arg]| args.iter().all(|a| matches!(a, Arg::Value(x) if apart(x, name)));
+    match e {
+        Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Constant(_) | Expr::Colour(_) => true,
+        Expr::Local(s) | Expr::Take(s) => *s != name,
+        Expr::Field(x, _) | Expr::Not(x) | Expr::Neg(x, ..) => apart(x, name),
+        Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::Binary(_, a, b, _) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) => apart(a, name) && apart(b, name),
+        Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => all(v),
+        Expr::Builtin(_, args, _) | Expr::Call(_, args, _) => values(args),
+        Expr::Kit(_, _, args, _) => all(args),
+        Expr::Pieces(pieces) => pieces.iter().all(|p| match p {
+            TextPiece::Lit(_) => true,
+            TextPiece::Code(x) => apart(x, name),
+        }),
+        _ => false,
+    }
+}
+
 /// Is its value sure to be a whole number, a number or a truth: something that takes no
 /// room of its own? (Such a value can be left lying in a working place.)
 fn plain(e: &Expr) -> bool {
@@ -1285,7 +1306,7 @@ fn plain(e: &Expr) -> bool {
 /// Sums and comparisons of whole numbers and of numbers: the ones with an instruction of
 /// their own.
 fn sums(op: Op) -> bool {
-    !matches!(op, Op::Join | Op::Eq | Op::Ne | Op::LtT | Op::LeT | Op::GtT | Op::GeT)
+    !matches!(op, Op::Join | Op::Eq | Op::Ne | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC)
 }
 
 /// A comparison (its answer is a truth).
@@ -1709,7 +1730,57 @@ impl<'a> Lower<'a> {
             Expr::Number(n) => {
                 self.emit(Ins::Number(dst, n));
             }
-            Expr::Binary(op, l, r, line) if sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) => {
+            // Two things joined (`a & b`), each in a place: an instruction, which machine code
+            // asks Rust for straight. Onto a name's own value (`out = out & more`), what's
+            // joined on is added where the first lies, if nothing else holds it.
+            // (Several joined in a row, `a & b & c`: every piece into a place first, in the
+            // order written, so that whatever goes wrong in one goes wrong before anything
+            // is joined; then the first two joined into a working place and each of the
+            // rest onto that where it lies. And where the first is the very name the whole
+            // goes into and no other piece reads it, `s = s & line & "\n"`, each piece is
+            // joined onto the name's own value, which is never copied.)
+            Expr::Binary(Op::Join, l, r, line) => {
+                let mut pieces = vec![(*r, line)];
+                let mut first = *l;
+                while let Expr::Binary(Op::Join, inner, piece, at) = first {
+                    pieces.push((*piece, at));
+                    first = *inner;
+                }
+                pieces.reverse();
+                // (Does anything after each hand something over to be changed? Then a name
+                // before it is read now, not where it is later.)
+                let mut later = vec![false; pieces.len() + 1];
+                for k in (0..pieces.len()).rev() {
+                    later[k] = later[k + 1] || changes(&pieces[k].0);
+                }
+                let onto_itself = pieces.len() > 1 && dst < self.locals && matches!(first, Expr::Local(s) if s == dst) && pieces.iter().all(|(piece, _)| apart(piece, dst));
+                let a = if onto_itself { dst } else { self.operand(first, later[0]) };
+                let places: Vec<(u32, u32)> = pieces.into_iter().enumerate().map(|(k, (piece, at))| (self.operand(piece, later[k + 1]), at)).collect();
+                if places.len() == 1 {
+                    self.emit_at(Ins::Binary(Op::Join, dst, a, places[0].0), places[0].1);
+                } else if onto_itself {
+                    for (b, at) in places {
+                        self.emit_at(Ins::Binary(Op::Join, dst, dst, b), at);
+                    }
+                } else {
+                    let t = self.temp();
+                    let mut onto = a;
+                    for (b, at) in places {
+                        self.emit_at(Ins::Binary(Op::Join, t, onto, b), at);
+                        onto = t;
+                    }
+                    self.emit(Ins::Take(dst, t));
+                }
+            }
+            // Something compared with a text written out (`key is "enter"`, `c >= "a"`): the
+            // text is one of the program's constants, read where it lies, and the comparison
+            // an instruction of its own (`Op::EqC` and the rest), which machine code asks
+            // Rust's comparison for straight. Nothing is made or let go of for it.
+            Expr::Binary(op, l, r, line) if self.with_text(op, &l, &r) => {
+                let (c, a, k) = self.against_text(op, *l, *r);
+                self.emit_at(Ins::BinaryK(c, dst, a, k), line);
+            }
+            Expr::Binary(op, l, r, line) if sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) || self.two_texts(op, &l, &r) => {
                 if let (true, Some(k)) = (of_wholes(op), small(&r)) {
                     let a = self.operand(*l, false);
                     // (By a power of two written out, `div` is the bits moved down that many
@@ -1844,6 +1915,13 @@ impl<'a> Lower<'a> {
                 if t != dst {
                     self.emit(Ins::Take(dst, t));
                 }
+            }
+            // A text written out: one of the program's constants, made once as it starts
+            // (`All::hoisted`); here it gets one more holder, which machine code does itself.
+            Expr::Text(_) if !self.all.stepping => {
+                let k = self.text_constant(e);
+                let tree = self.tree(Expr::Constant(k));
+                self.emit(Ins::Eval(tree, dst));
             }
             // A list written out in full: made once (`All::hoisted`), and only shared here.
             Expr::List(items) if !self.all.stepping && items.len() >= 2 && items.iter().all(|i| matches!(i, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_))) => {
@@ -1981,6 +2059,60 @@ impl<'a> Lower<'a> {
                 let tree = self.tree(made);
                 self.emit(Ins::Eval(tree, dst));
             }
+        }
+    }
+
+    /// Is this a comparison of something with a text written out, to be made the instruction
+    /// for that (`against_text`)? (Not in a program that's to be stepped through, whose
+    /// written-out values stay where they're written.)
+    fn with_text(&self, op: Op, l: &Expr, r: &Expr) -> bool {
+        !self.all.stepping && op.with_constant().is_some() && (matches!(l, Expr::Text(_)) || matches!(r, Expr::Text(_)))
+    }
+
+    /// A comparison of something with a text written out, as what its instruction takes:
+    /// the operation, the place the something is in (worked out into one if need be), and
+    /// the text's number among the program's constants. With the text written first, the
+    /// comparison is turned round (`"m" < name` is `name > "m"`).
+    fn against_text(&mut self, op: Op, l: Expr, r: Expr) -> (Op, u32, i32) {
+        let (op, other, text) = match (l, r) {
+            (other, text @ Expr::Text(_)) => (op, other, text),
+            (text, other) => (op.turned().unwrap_or(op), other, text),
+        };
+        let k = self.text_constant(text);
+        let a = self.operand(other, false);
+        (op.with_constant().unwrap_or(op), a, k as i32)
+    }
+
+    /// A text written out, as one of the program's constants: made once as the program
+    /// starts and only read after (`All::hoisted`, where each text is kept once however
+    /// often it's written). Its number among the constants.
+    fn text_constant(&mut self, text: Expr) -> u32 {
+        let Expr::Text(t) = &text else { return 0 };
+        let k = match self.all.hoisted.iter().position(|h| matches!(h, Expr::Text(o) if o.as_str() == t.as_str())) {
+            Some(k) => k,
+            None => {
+                self.all.constant_types.push(Type::Text);
+                self.all.hoisted.push(text);
+                self.all.hoisted.len() - 1
+            }
+        };
+        self.all.constants + k as u32
+    }
+
+    /// Are these two texts being compared (which comes first; or whether they're the same,
+    /// where their types say both are texts)? Then each goes into a place, if it isn't in
+    /// one, and an instruction compares them: machine code asks Rust's comparison straight,
+    /// where a tree would be handed to the interpreter whole.
+    fn two_texts(&self, op: Op, l: &Expr, r: &Expr) -> bool {
+        let text = |e: &Expr| matches!(e, Expr::Text(_)) || self.type_of(e) == Some(&Type::Text);
+        // (And two things of any kind that takes room of its own, a list, a record, a text
+        // that a function gave: each in a place already, or to be worked out into one
+        // whatever is done with it.)
+        let placed = |e: &Expr| !self.kind(e).plain() && !plain(e) && (matches!(e, Expr::Local(_) | Expr::Take(_)) || busy(e));
+        match op {
+            Op::LtT | Op::LeT | Op::GtT | Op::GeT => true,
+            Op::Eq | Op::Ne => (text(l) && text(r)) || (placed(l) && placed(r)),
+            _ => false,
         }
     }
 
@@ -2335,7 +2467,14 @@ impl<'a> Lower<'a> {
                     no
                 }
             }
-            Expr::Binary(op, l, r, line) if compares(op) && (sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) || (self.comparable(&l) && self.comparable(&r))) => {
+            Expr::Binary(op, l, r, line) if self.with_text(op, &l, &r) => {
+                let mark = self.temp;
+                let (c, a, k) = self.against_text(op, *l, *r);
+                let at = self.emit_at(if sense { Ins::IfOpK(c, a, k, 0) } else { Ins::UnlessOpK(c, a, k, 0) }, line);
+                self.temp = mark;
+                vec![at]
+            }
+            Expr::Binary(op, l, r, line) if compares(op) && (sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) || (self.comparable(&l) && self.comparable(&r)) || self.two_texts(op, &l, &r)) => {
                 let mark = self.temp;
                 let at = if let (true, Some(k)) = (of_wholes(op), small(&r)) {
                     let a = self.operand(*l, false);

@@ -1053,6 +1053,20 @@ impl Asm for X64 {
         self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
     }
 
+    fn straight(&mut self) {
+        // As `help_keeping` keeps things: push rdi; push r9; push r10; push r11; sub rsp, 8;
+        // then what a function takes, where it takes it: mov rdi, rax; mov rsi, rcx (rdx is
+        // the third already); mov rcx, r9 (the Ctx's address); call [r9 + straight]; add
+        // rsp, 8; pop r11; pop r10; pop r9; pop rdi. Its answer is in rax, the first
+        // working register.
+        self.put(&[0x57, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53, 0x48, 0x83, 0xEC, 0x08]);
+        self.put(&[0x48, 0x89, 0xC7]);
+        self.put(&[0x48, 0x89, 0xCE]);
+        self.put(&[0x4C, 0x89, 0xC9]);
+        self.put(&[0x41, 0xFF, 0x51, super::native::CTX_STRAIGHT as u8]);
+        self.put(&[0x48, 0x83, 0xC4, 0x08, 0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
+    }
+
     fn if_cmp_n(&mut self, c: Cond, a: u8, b: u8, so: bool, to: Label) {
         // ("Not a number" leaves the flags a comparison "below or the same" leaves, with
         // one more set; so "more" is asked for, turned round for "less".)

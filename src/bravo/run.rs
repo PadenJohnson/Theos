@@ -1794,6 +1794,63 @@ fn packed_change<T: Size>(b: Builtin, list: &mut Counted<Packed<T>>, b2: &Value,
     })
 }
 
+/// `x = x & y` with `x` where it lies: two texts, two lists, or two lists of numbers of a
+/// size. Where nothing else holds the first, the second is added on at its end, so that
+/// something gathered a piece at a time (`out = out & more`) costs what's added each time
+/// and not all that's there; else one is made of both, as `binary`'s `Join` makes it. The
+/// room it takes is asked for first, as `binary` asks (what `room` refuses comes back, with
+/// nothing touched). False, with nothing touched: they aren't two things that join.
+pub(super) fn join_onto<E>(x: &mut Value, y: &Value, room: impl FnOnce(usize) -> Result<(), E>) -> Result<bool, E> {
+    macro_rules! packed {
+        ($a:expr, $b:expr, $size:expr, $make:path) => {{
+            room(($a.len() + $b.len()) * $size + HEAD)?;
+            if Counted::alone($a) {
+                Counted::make_mut($a).0.extend_from_slice(&$b.0);
+                None
+            } else {
+                let mut out = Vec::with_capacity($a.len() + $b.len());
+                out.extend_from_slice(&$a.0);
+                out.extend_from_slice(&$b.0);
+                Some($make(Counted::new(Packed(out))))
+            }
+        }};
+    }
+    let made = match (&mut *x, y) {
+        (Value::Text(a), Value::Text(b)) => {
+            room(a.len() + b.len() + HEAD)?;
+            if Counted::alone(a) {
+                Counted::make_mut(a).push_str(b);
+                None
+            } else {
+                let mut out = String::with_capacity(a.len() + b.len());
+                out.push_str(a);
+                out.push_str(b);
+                Some(Value::Text(Counted::new(out)))
+            }
+        }
+        (Value::List(a), Value::List(b)) => {
+            room((a.len() + b.len()) * VALUE + HEAD)?;
+            if Counted::alone(a) {
+                Counted::make_mut(a).0.extend(b.iter().cloned());
+                None
+            } else {
+                let mut out = Vec::with_capacity(a.len() + b.len());
+                out.extend(a.iter().cloned());
+                out.extend(b.iter().cloned());
+                Some(Value::List(Counted::new(Items(out))))
+            }
+        }
+        (Value::Bytes(a), Value::Bytes(b)) => packed!(a, b, 1, Value::Bytes),
+        (Value::Int16s(a), Value::Int16s(b)) => packed!(a, b, 2, Value::Int16s),
+        (Value::Int32s(a), Value::Int32s(b)) => packed!(a, b, 4, Value::Int32s),
+        _ => return Ok(false),
+    };
+    if let Some(made) = made {
+        *x = made;
+    }
+    Ok(true)
+}
+
 /// Two lists of numbers of a size, one after the other.
 fn joined<T: Size>(x: &[T], y: &[T], room: &mut Room) -> Res<Value> {
     room.takes((x.len() + y.len()) * core::mem::size_of::<T>() + HEAD)?;
@@ -2806,6 +2863,7 @@ impl<'a> Machine<'a> {
                             can: super::native::can(),
                             nought: super::native::NOUGHT.as_ptr(),
                             maths: super::kit::maths_number as *const () as usize,
+                            straight: super::native::straight as *const () as usize,
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
@@ -2918,6 +2976,17 @@ impl<'a> Machine<'a> {
                     Ins::Small(dst, k) => at!(dst) = Value::Whole(k as i64),
                     Ins::Number(dst, n) => at!(dst) = Value::Number(n),
                     Ins::Truth(dst, t) => at!(dst) = Value::Truth(t),
+                    // (Something joined onto a name's own value, `out = out & more`: where
+                    // it lies, if nothing else holds it.)
+                    Ins::Binary(Op::Join, dst, a, b) if dst == a && a != b => {
+                        let more = at!(b).clone();
+                        let room = &mut self.room;
+                        if !tri!(join_onto(&mut self.stack[base + a as usize], &more, |bytes| room.takes(bytes))) {
+                            let x = at!(a).clone();
+                            let v = tri!(binary(Op::Join, x, more, chunk.lines[pc - 1], &mut self.room));
+                            at!(dst) = v;
+                        }
+                    }
                     Ins::Binary(op, dst, a, b) => {
                         let v = match (op, &at!(a), &at!(b)) {
                             (Op::AddW, Value::Whole(x), Value::Whole(y)) => x.checked_add(*y).map(Value::Whole),
@@ -2952,6 +3021,12 @@ impl<'a> Machine<'a> {
                             }
                         };
                         at!(dst) = v;
+                    }
+                    // (Something compared with a text written out: the text is the program's
+                    // constant of that number.)
+                    Ins::BinaryK(op, dst, a, k) if op.of_constant().is_some() => {
+                        let so = tri!(compare_constant(op, &at!(a), &self.constants, k));
+                        at!(dst) = Value::Truth(so);
                     }
                     Ins::BinaryK(op, dst, a, k) => {
                         let k = k as i64;
@@ -3119,6 +3194,16 @@ impl<'a> Machine<'a> {
                     }
                     Ins::UnlessOp(op, a, b, to) => {
                         if !tri!(compare(op, &at!(a), &at!(b))) {
+                            pc = to as usize;
+                        }
+                    }
+                    Ins::IfOpK(op, a, k, to) if op.of_constant().is_some() => {
+                        if tri!(compare_constant(op, &at!(a), &self.constants, k)) {
+                            pc = to as usize;
+                        }
+                    }
+                    Ins::UnlessOpK(op, a, k, to) if op.of_constant().is_some() => {
+                        if !tri!(compare_constant(op, &at!(a), &self.constants, k)) {
                             pc = to as usize;
                         }
                     }
@@ -4304,7 +4389,7 @@ pub(super) fn by_key(a: &Value, b: &Value) -> core::cmp::Ordering {
 
 /// Do two values compare so?
 #[inline]
-fn compare(op: Op, a: &Value, b: &Value) -> Res<bool> {
+pub(super) fn compare(op: Op, a: &Value, b: &Value) -> Res<bool> {
     Ok(match (op, a, b) {
         (Op::LtU, Value::Whole(x), Value::Whole(y)) => (*x as u64) < (*y as u64),
         (Op::LtW, Value::Whole(x), Value::Whole(y)) => x < y,
@@ -4323,6 +4408,13 @@ fn compare(op: Op, a: &Value, b: &Value) -> Res<bool> {
         (Op::GeT, Value::Text(x), Value::Text(y)) => x >= y,
         _ => return broken(),
     })
+}
+
+/// Does something compare so with a text written out, which is the program's constant of
+/// that number (`Op::EqC` and the rest)? As `compare` says of the two.
+fn compare_constant(op: Op, a: &Value, constants: &[Value], k: i32) -> Res<bool> {
+    let (Some(op), Some(text)) = (op.of_constant(), constants.get(k as usize)) else { return broken() };
+    compare(op, a, text)
 }
 
 /// Does a whole number compare so with one written in the instruction?

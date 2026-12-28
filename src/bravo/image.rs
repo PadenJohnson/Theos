@@ -46,8 +46,10 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// set to `[]` is emptied where it is, by a step the instructions didn't have, and
 /// `maths`'s words of numbers are sums that machine code calls Rust's function for; 14:
 /// `finite` is a sum too, and a whole number divided by a power of two written out, or what's
-/// left over of it, is its bits moved down, or its low bits).
-const FORMAT: u16 = 14;
+/// left over of it, is its bits moved down, or its low bits; 15: a text written out is one
+/// of the program's constants, something compared with one is a sum of its own, and machine
+/// code asks Rust's comparison of two things straight, by an address the `Ctx` has).
+const FORMAT: u16 = 15;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -374,6 +376,12 @@ choice!(Op {
     46 => SingleN,
     47 => Maths(which),
     48 => FiniteN,
+    49 => EqC,
+    50 => NeC,
+    51 => LtC,
+    52 => LeC,
+    53 => GtC,
+    54 => GeC,
 });
 
 choice!(Builtin {
