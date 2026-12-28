@@ -1545,6 +1545,16 @@ Kids mode.
     `copy ... to ...` (`cp`), `move ... to ...` (`mv`), `rename ... to ...` (`ren`), `delete`
     (`del`, `rm`), `undo`, `folder` (`mkdir`, `md`), `find`, `space`, `date`, `clear`
     (`cls`), `drives`, `drive`, `help`, `close`. `help` lists them with what each does.
+  - **Theos's tests of itself, listed and found** (new, 28 December 2026): `tests` lists
+    them in groups with how many each holds and what it holds Theos to (programs that must
+    be stopped, machine code against the interpreter, the shaders: 46 in all); `tests
+    machine` lists a group's, each with its number; `tests find words` lists those with the
+    words in their names. `test all` runs every one, `test machine` a group, `test 12` or
+    `test 7 9 12` by number, `test texts joined` those with the words in their names; each
+    says `ok` or `FAIL`, and a last line says how many checks were as they should be. Bravo
+    programs of your own put in a folder called Tests, at the top of Theos storage, are
+    listed with them (the group `yours`) and run by `test` and a name or number. The
+    listing, finding and picking is itself a Bravo program the Terminal carries.
   - Names don't need their capitals or all their letters (`go doc` goes into Documents if
     nothing else there starts that way), a name with spaces needs no quotes after a
     one-name command (`go My Photos`), and Tab finishes a name. Up and Down bring earlier
@@ -1938,7 +1948,11 @@ Kids mode.
 - **A second monitor on a laptop's NVIDIA chip** (new): on laptops whose HDMI socket is
   wired to the NVIDIA chip (Dell's Latitude E6430/E6530 with the NVS 5200M, and other
   Fermi chips of 2010 to 2012), Theos starts the chip from its VBIOS and lights the monitor
-  at 1920 x 1080: a test picture, then the desktop spread onto it. *Waiting for a try.*
+  at 1920 x 1080: a test picture, then the desktop spread onto it. *On a Latitude E6530
+  the monitor lit on 28 December 2026 and showed everything as five copies side by side;
+  a film of it showed why (the chip's display engine reads the picture's memory in another
+  order than the way Theos wrote it), and Theos now writes it the engine's way. Waiting
+  for a try.*
 - **Wi-Fi** (new), for the network printers: the Wi-Fi button in Printers lists the
   networks heard (signal, padlock, and why when one can't be joined); pick the house's,
   type its password, Join; it's joined by itself next time. WPA2 (and open networks), all

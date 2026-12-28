@@ -163,6 +163,7 @@ may point the other way now.)
 - [A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)](#a-try-on-the-laptop-started-by-uefi-photos-stopped-the-menus-box-to-type-in-and-what-the-second-screens-engine-drops-2026-12-28-midday)
 - [The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)](#the-second-screen-lit-on-the-laptop-with-rows-of-older-pictures-left-in-it-blank-pages-in-the-pdf-app-2026-12-28-afternoon)
 - [The save to the stick that couldn't, the screens dragged into place, the recommended resolution, and the monitor's picture looked at from inside (2026-12-28, later afternoon)](#the-save-to-the-stick-that-couldnt-the-screens-dragged-into-place-the-recommended-resolution-and-the-monitors-picture-looked-at-from-inside-2026-12-28-later-afternoon)
+- [The second screen's five copies and the chip's two orders of memory; the Terminal's tests listed and found (2026-12-28, evening)](#the-second-screens-five-copies-and-the-chips-two-orders-of-memory-the-terminals-tests-listed-and-found-2026-12-28-evening)
 
 **Games and 3D**
 
@@ -10839,6 +10840,173 @@ nothing changes there.
 - **`tools/appcheck.sh`** on the ARM build: 16 of 16 apps as they should be.
 - The language's and the parts' whole suite wasn't run: the one part changed was held to
   its reference by its own check.
+
+## The second screen's five copies and the chip's two orders of memory; the Terminal's tests listed and found (2026-12-28, evening)
+
+The stick came back a fourth time that day, with a log this time (build 1307) and, a few
+minutes after, a film of the HDMI monitor as Theos lit it, 24 seconds long. The film settled
+in ten minutes what three logs hadn't.
+
+### What the log says went right
+
+- **The save to a stick from a Theos started off the disk** (mended that afternoon):
+  `diagnostics: Saved THEOSLOG.TXT, FWEDID.BIN, NVVBIOS.ROM, NVREGS.BIN, NVEDID4.BIN,
+  NVFB.BIN on THEOSBOOT (and on this computer's disk)`, on a stick that held a log already.
+- **Display's screens dragged into place**: the settings change side four times, the
+  desktop following each time (3840 by 1080, then 1920 by 2160, and back).
+- Photos opened on the installed Theos, in 163 thousandths of a second. It had its
+  thumbnails remembered, so the mending of that morning (a photo decoded on another core)
+  still hasn't been seen on the laptop itself.
+- The Wi-Fi joined the house's network by itself and found its printer.
+- The Terminal was opened, 103 turns were taken in it, and it was closed: looking for the
+  tests, which `help` didn't mention. That is the second half of this section.
+
+### What the log didn't say, and why
+
+Two things were put in that afternoon to say whether the monitor's memory holds what the
+desktop sent. Neither did:
+
+- **The comparison never ran.** It was set going where a monitor is lit after the desktop
+  has started. On the laptop the monitor was lit before the desktop was ready, the desktop
+  took it as it started, and nothing set the comparison going. In the test machines the
+  order is the other one. My miss: the two ways in weren't both thought of.
+- **`NVFB.BIN` was one colour**, all 518,400 pixels of it: the lowest quarter of the
+  "Shutting down" message, which is what the monitor held when the last log was saved. As
+  it should be, and no use.
+
+And the check that was there said the wrong thing, in good order: `a whole picture written
+through BAR1 by 4 KiB pages on 8 core(s): 0 of 2073600 pixels didn't arrive`, then `by 64
+KiB pages ...: 1944064 of 2073600 pixels didn't arrive (the first at row 0, pixel 256: wrote
+0x3779b101, video memory holds 0x779b1001)`, so `BAR1 is used by 4 KiB pages`.
+
+### What the film shows
+
+Held against the log's lines, second by second:
+
+| In the film | What Theos was doing | The monitor shows |
+|---|---|---|
+| 8.0 s | lit; the test picture was written through the BAR0 window before | five copies of the test picture side by side, rows mixed |
+| 8.5 to 9.5 s | the made-up picture written through BAR1 by 4 KiB pages | noise, as it should |
+| 10 to 14.5 s | the test picture written back by 4 KiB pages | the five copies again |
+| 15 to 17.5 s | the made-up picture by 64 KiB pages | noise |
+| 18 to 21.5 s | the test picture written back by 64 KiB pages | **the test picture, right** |
+| 22 s on | the desktop, drawn through BAR1 by 4 KiB pages | five copies of the desktop, rows mixed |
+
+So the one way the log called wrong is the one way the monitor shows right. The check read
+every picture back through the BAR0 window and took that reading as what is in the
+picture's memory. **The display engine reads that memory in another order than the BAR0
+window does**, and BAR1 by the chip's big pages goes by the engine's order; BAR1 by small
+pages goes by the window's.
+
+The two orders can be worked out from the one line of the log. A made-up pixel's value says
+which pixel it is, and `0x779b1001` is pixel 4096's: with the big pages, what's written at
+byte 16,384 of the picture is found by the window at byte 1,024. And 1,944,064 of 2,073,600
+is fifteen in sixteen, to within 64 pixels. Both fit one rule: **inside each 64 KiB, the
+kibibytes change places; the one numbered n (0 to 62) one way is the one numbered 4n mod 63
+the other way** (16 goes to 1; four of the sixty-four stay where they are, which is one in
+sixteen). Worked out for a picture 7,680 bytes a row, that rule puts the picture's left edge
+on the monitor at columns 0, 384, 768, 1,152 and 1,536, each on every fifth row or so:
+which is where the film has the test picture's white edge, five times. So the rule is
+right for the whole picture, not for one pixel.
+
+Why the chip has two orders isn't known here. Nouveau always maps a picture by big pages
+and never looks at one through the BAR0 window, so it would never meet the other.
+
+### What I had wrong before, said plainly
+
+- After the second try: "what's written through the chip's second window doesn't all
+  arrive". It all arrived, in an order the engine doesn't read.
+- After the third try: "the test picture is clean, the desktop wrong". The clean test
+  picture that was seen was the one written back through the big pages at the end of the
+  check, a moment before the desktop took the monitor through the small ones. The first
+  test picture, written through the BAR0 window, was as wrong as the desktop: it was on the
+  monitor for half a second.
+- The rule "use the way that loses least" then picked the wrong way every time it ran.
+
+### Changed (`src/nvidia/evo.rs`)
+
+- **BAR1 is mapped by the chip's big pages** (64 KiB on this chip, 128 where the chip is
+  set so), which is what the desktop then draws through. Small pages only where a pixel
+  written through the big ones doesn't arrive at all, and the log then says a picture may
+  be shown cut up.
+- **The test picture is written through BAR1**, as the desktop's pictures are, once BAR1
+  shows the memory. Before the monitor is lit the picture's memory is made one plain colour
+  through the BAR0 window (one colour is the same in any order), so that is what a monitor
+  shows for the moment between.
+- The two-way trial with its made-up picture is gone (some four seconds of noise on the
+  monitor at every lighting, by the film), and so are the comparison that never ran and
+  `NVFB.BIN` (two megabytes more written to the stick at every save of the log).
+
+All of this is Rust, in a driver that will move to Bravo with the other graphics chips'.
+The kernel's Rust is 188 lines shorter for it.
+
+`tools/nvtest`'s pretend chip is the laptop's now: its engine reads the picture's memory
+by the rule above, and so does its BAR1 when mapped by big pages. The checks ask what the
+pretend *monitor* shows, pixel by pixel at places the two orders put differently, where
+they asked what the window reads; and one check holds that, mapped by small pages, the
+pretend monitor shows the picture cut up, as the laptop's did (so the check above it can
+fail). 45 checks with the laptop's VBIOS, none failed.
+
+**Not tried on the laptop yet.** What the next try should show: the monitor one dark colour
+for a moment, then the test picture, right, for four seconds, then the desktop, right. In
+the log: `nvidia:   BAR1 at 0xe0000000 (256 MiB) by 64 KiB pages: ...` and `nvidia:   the
+test picture, written through BAR1, stays for 4 seconds; then the desktop is drawn there`.
+
+### The Terminal's tests, listed and found
+
+Asked with the stick: something in the Terminal for organising and finding the test
+scripts, and in `help`. The Terminal had one word for them, `selftest`, which ran all 46
+and which `help` never mentioned.
+
+Now:
+
+- **`tests`** lists them in groups, with how many each holds and what it holds Theos to:
+  `limits` (6: programs that must be stopped), `machine` (39: machine code against the
+  interpreter alone) and `shaders` (1). **`tests machine`** lists a group's tests, each with
+  its number. **`tests find words`** (or `tests words`) lists the tests with those words in
+  their names.
+- **`test`** runs them: `test all`, `test machine`, `test 12`, `test 7 9 12`, or `test
+  texts joined` for every test with those words in its name. Each says `ok` or `FAIL` as
+  before, and a last line says how many checks were as they should be.
+- **A person's own**: Bravo programs put in a folder called Tests, at the top of Theos
+  storage, are listed as the group `yours`, numbered after the Terminal's, and `test` with
+  one's name or number runs it, as `run` would.
+- `help` lists both words and says so in its last two lines. `selftest` and `selftest
+  shade` still do what they did.
+
+**The listing, the finding and the picking are a Bravo program**
+(`tools/bravotest/tests/used/terminal_tests.bravo`, 289 lines, kept with the language's own
+tests the way the 39 machine-code programs the Terminal carries are). The Terminal's Rust
+hands it the tests' names, the person's programs' names and the line typed, shows what it
+shows and runs what it picks: about 95 lines of Rust that weren't there, said plainly, in
+an app that is itself still Rust.
+
+What it doesn't do: a person's own programs are run one at a time and get no `ok` or
+`FAIL` of their own (a program that stops says where, as with `run`); the checks Theos
+makes of itself as it starts (the boot words `selftest=...`) can't be asked for from the
+Terminal; and Tab doesn't finish a test's name.
+
+### Held to
+
+- **The finder**, off Theos: `tools/bravotest/tests/run/terminal_tests.bravo` asks it 25
+  lines with a made-up set of tests (every way of listing, finding and picking, a number
+  that isn't there, words nothing has, capitals and stray spaces, with and without programs
+  of one's own) and holds all it says to the file beside it; with the suite's other checks
+  on it (the same with machine code as without, kept as bytes and read back, nothing left
+  held, the standard form). The whole suite with it: 1,469 checks, none failed (1,462
+  before, and these seven).
+- **In the test machine** (ARM under KVM): `help` shows both words; `tests`, `tests
+  machine`, `tests find texts` (6 found); `test texts joined` ran two and said `all 2 checks
+  as they should be`; `test limits` ran its six; `test 46 3` ran the shaders and one of the
+  limits. With three programs copied into a folder Tests: listed as 47 to 49, `test hello`
+  and `test 48` ran it, `test broken` said the two things wrong with that program, `test
+  yours` said they're run one at a time; `selftest shade` as before.
+- **The second screen's driver**: `tools/nvtest`, 45 checks, none failed. On the chip
+  itself, nothing here can try it.
+- **`tools/appcheck.sh`** on the ARM build, with the PDF app and the Terminal added to its
+  usual fifteen: 17 of 17 apps as they should be.
+- Not run: the emulated PC with this kernel (its second-screen driver can only be tried on
+  the chip), and nothing on the laptop yet.
 
 # Games and 3D
 

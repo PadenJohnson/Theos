@@ -851,6 +851,29 @@ laptop with the monitor showing the desktop, reads the same registers Theos save
 NVREGS.BIN (the same list, the same form) and writes NVREGS-LINUX.BIN beside itself. The two
 files, held register by register, say what nouveau's engine holds that Theos's doesn't.
 
+**28 December: lit, and the chip's two orders of memory.** The monitor lit once the
+raster's four values (its size, where its sync ends, where its blanking ends and starts)
+went to a head in one command the first time the head heard of a raster; sent the size
+alone first, the head kept the size and dropped the other three, and every update was
+refused as "invalid state". No dump from Linux was needed.
+
+What the monitor then showed was everything five times side by side, rows mixed. A film of
+it, held against the log, showed why: **the display engine reads the picture's memory in
+another order than the BAR0 window (PRAMIN) does.** BAR1 mapped by the chip's big pages (64
+KiB here; register 0x100c80's lowest bit says 64 or 128) goes by the engine's order; BAR1
+mapped by 4 KiB pages goes by the window's, to the pixel. Inside each 64 KiB the kibibytes
+change places: the one numbered n (0 to 62) the engine's way is the one numbered 4n mod 63
+the window's way, so one in sixteen is in the same place both ways. Why the chip has two
+orders isn't known here; nouveau always maps a picture by big pages, and would never meet
+the other.
+
+So on these chips (`evo.rs`): a picture is only ever written through BAR1 mapped by big
+pages (the page directory's entry names a table of big pages in its low half, as nouveau's
+`gf100_vmm_pgd_pde` does), the test picture included; the BAR0 window is for the engine's
+own objects, the page tables, and for filling the picture's memory with one colour. And
+nothing read back through the window says what a monitor shows. *Waiting for a try with
+that.*
+
 ## Tested PCs
 
 - **GeForce RTX 3080 Founders Edition 10 GB (GA102, Ampere, 2020)**, 1920x1080: recognised

@@ -135,7 +135,8 @@ means approving once more.) With Secure Boot off, none of this appears.
 - **How fast a shader written in Bravo is on this PC** (new, 23 December 2026; tried on
   one real PC so far, a Core i7 laptop of 2012: right, and 1 to 1.5 times the Rust
   shader's time). Open
-  the **Terminal** (Applications, More), type `selftest shade` and press Enter. After a
+  the **Terminal** (Applications, More), type `test shaders` and press Enter (`tests`
+  lists every test the Terminal carries, in groups; `test all` runs them all). After a
   few seconds it says `ok    shaders: ...`, with how long a cube and a ball took to draw
   by the shader written in Rust, by the Bravo one's instructions worked out, and by the
   processor's own code made from them. The same line goes into the log (F12, then S
