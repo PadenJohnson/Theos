@@ -3617,13 +3617,6 @@ impl Desktop {
                 files.push((name, data));
             }
         }
-        // What the picture of a monitor lit on a laptop's second NVIDIA chip holds just now
-        // (its lowest quarter): beside a photo of the monitor, it says whether what's wrong
-        // there is in the picture or on the way to the glass.
-        let shown = crate::nvidia::evo::sample().unwrap_or_default();
-        if !shown.is_empty() {
-            files.push(("NVFB.BIN", &shown));
-        }
         // Running from the stick with Theos installed on this computer's disk too: that one's
         // logs as well.
         let installed = if self.usb.boot_drive().is_some() { crate::display::installed_logs(&mut self.storage, &self.usb) } else { Vec::new() };

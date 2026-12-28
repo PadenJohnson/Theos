@@ -117,8 +117,6 @@ static LIT_AT: AtomicU64 = AtomicU64::new(0);
 /// The chip's registers, where what's written through BAR1 arrives only once flushed (0: it
 /// arrives by itself).
 static FLUSH_AT: AtomicU64 = AtomicU64::new(0);
-/// The chip's registers, once a monitor is lit (for looking at its memory later: `held`).
-static REGS_AT: AtomicU64 = AtomicU64::new(0);
 
 /// The desktop has written a picture to the monitor: flushed through, where the chip wants
 /// that (`bar1`).
@@ -127,95 +125,6 @@ pub fn sent() {
     if base != 0 && SHOWN.lock().is_some() {
         flush(&Bar0::at(base));
     }
-}
-
-/// The monitor's memory held against what the desktop last sent it (`sent`: rows of the
-/// monitor's width, the whole picture), and what's found said in the log: how many pixels
-/// differ, read back through BAR1 and (the first time, and whenever BAR1's reading differs)
-/// through BAR0, which is the way the test picture went in; and for the rows that differ,
-/// whether they're what was sent some columns along or some rows away, which is what a
-/// photo of the Latitude E6530's monitor looked like on 28 December 2026. `nth`: which
-/// look this is since the monitor was taken on.
-pub fn held(sent: &[u32], nth: u32) {
-    let shown = SHOWN.lock();
-    let Some(s) = shown.as_ref() else { return };
-    let (w, h, row) = (s.w as usize, s.h as usize, s.pitch as usize / 4);
-    if sent.len() != w * h || w == 0 {
-        return;
-    }
-    let through = |read: &dyn Fn(usize) -> u32| -> (u64, Vec<usize>) {
-        let (mut differ, mut rows) = (0u64, Vec::new());
-        for y in 0..h {
-            let n = (0..w).filter(|&x| read(y * row + x) & 0x00ff_ffff != sent[y * w + x] & 0x00ff_ffff).count();
-            if n != 0 {
-                differ += n as u64;
-                rows.push(y);
-            }
-        }
-        (differ, rows)
-    };
-    // SAFETY: inside the mapping of BAR1 the picture was given.
-    let by_bar1 = |i: usize| unsafe { core::ptr::read_volatile((s.virt as *const u32).add(i)) };
-    let (differ, rows) = through(&by_bar1);
-    let base = REGS_AT.load(SeqCst);
-    let mut by_bar0 = None;
-    if base != 0 && (nth == 0 || differ != 0) {
-        let b = vram_read(&Bar0::at(base), FB, row * h * 4);
-        let at = |i: usize| b.get(i * 4..i * 4 + 4).map_or(0, |x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
-        by_bar0 = Some(through(&at).0);
-    }
-    // The rows that differ: are they what was sent, some columns along (the row turned round
-    // on itself), or the row some rows up or down? Looked at 64 pixels of each.
-    let (mut along, mut away, mut neither) = (alloc::collections::BTreeMap::<usize, u32>::new(), alloc::collections::BTreeMap::<i32, u32>::new(), 0u32);
-    let picks: Vec<usize> = (0..64).map(|k| (k * w / 64 + 7) % w).collect();
-    for &y in rows.iter() {
-        let fits = |sy: usize, shift: usize| picks.iter().filter(|&&x| by_bar1(y * row + x) & 0x00ff_ffff == sent[sy * w + (x + shift) % w] & 0x00ff_ffff).count();
-        // (A row of one colour fits any way: only a clear best counts.)
-        let best_along = (1..w / 16).map(|k| k * 16).map(|k| (fits(y, k), k)).max().unwrap_or((0, 0));
-        let best_away = (-24i32..=24).filter(|d| *d != 0 && (y as i32 + d) >= 0 && ((y as i32 + d) as usize) < h).map(|d| (fits((y as i32 + d) as usize, 0), d)).max().unwrap_or((0, 0));
-        let as_it_is = fits(y, 0);
-        if best_along.0 >= 56 && best_along.0 > as_it_is + 8 && best_along.0 >= best_away.0 {
-            *along.entry(best_along.1).or_insert(0) += 1;
-        } else if best_away.0 >= 56 && best_away.0 > as_it_is + 8 {
-            *away.entry(best_away.1).or_insert(0) += 1;
-        } else {
-            neither += 1;
-        }
-    }
-    let most = |m: &mut Vec<(u32, String)>| {
-        m.sort_by(|a, b| b.0.cmp(&a.0));
-        m.iter().take(6).map(|(n, what)| format!("{} row(s) {}", n, what)).collect::<Vec<_>>().join(", ")
-    };
-    let mut said: Vec<(u32, String)> = along.iter().map(|(k, n)| (*n, format!("are what was sent {} columns along", k))).collect();
-    said.extend(away.iter().map(|(d, n)| (*n, format!("are the row {} {}", d.unsigned_abs(), if *d < 0 { "above" } else { "below" }))));
-    kprintln!(
-        "nvidia: the monitor's picture against what the desktop sent it ({} s on): {} of {} pixels differ read back through BAR1{}; {} row(s) differ{}{}",
-        (crate::cpu::now_us().saturating_sub(LIT_AT.load(SeqCst))) / 1_000_000,
-        differ,
-        w * h,
-        match by_bar0 {
-            Some(n) => format!(", {} through BAR0", n),
-            None => String::new(),
-        },
-        rows.len(),
-        if rows.is_empty() { String::new() } else { format!(" (the first row {}, the last {})", rows[0], rows[rows.len() - 1]) },
-        if rows.is_empty() { String::new() } else { format!(": {}{}{} like neither", most(&mut said), if said.is_empty() { "" } else { "; " }, neither) }
-    );
-}
-
-/// The lowest rows of what the monitor's picture holds just now (a quarter of it), read back
-/// through BAR1, for the diagnostics: held beside a photo of the monitor, it says whether
-/// what's wrong is in the picture's memory or on the way to the glass.
-pub fn sample() -> Option<Vec<u8>> {
-    let shown = SHOWN.lock();
-    let s = shown.as_ref()?;
-    let rows = (s.h / 4) as usize;
-    let from = (s.h as usize - rows) * s.pitch as usize;
-    let len = rows * s.pitch as usize;
-    let mut out = alloc::vec![0u8; len];
-    // SAFETY: inside the mapping of BAR1 the picture was given.
-    unsafe { core::ptr::copy_nonoverlapping((s.virt as *const u8).add(from), out.as_mut_ptr(), len) };
-    Some(out)
 }
 
 /// A display mode.
@@ -580,15 +489,15 @@ impl Light<'_, '_> {
             return Err(format!("video memory doesn't keep what's written through the BAR0 window (wrote {:x?}, read {:x?})", probe, got));
         }
         kprintln!("nvidia:   video memory: {} MiB, written and read back through the BAR0 window", mib);
-        // The picture first, so the monitor shows it the moment it lights.
+        // The picture's memory made one plain colour first (whatever order it's read in, it's
+        // the same), so the monitor shows that the moment it lights; the test picture goes in
+        // once BAR1 shows the memory, the way the desktop's pictures will (`bar1`).
         let t0 = crate::cpu::now_us();
-        let info = format!("HDMI, {}x{} at {}.{:02} Hz, NVIDIA chipset {:#x}", self.mode.hdisplay, self.mode.vdisplay, self.mode.refresh() / 100, self.mode.refresh() % 100, r.rd(0) >> 20 & 0x1ff);
-        let pic = test_picture(self.mode.hdisplay, self.mode.vdisplay, &info);
-        for y in 0..self.mode.vdisplay as usize {
-            let row = &pic.px[y * self.mode.hdisplay as usize..(y + 1) * self.mode.hdisplay as usize];
-            vram_write(r, FB + y as u64 * pitch as u64, row);
+        let plain = alloc::vec![crate::gfx::rgb(14, 20, 28); pitch as usize / 4];
+        for y in 0..self.mode.vdisplay as u64 {
+            vram_write(r, FB + y * pitch as u64, &plain);
         }
-        kprintln!("nvidia:   test picture written to video memory ({} KiB in {} ms)", fb_bytes / 1024, (crate::cpu::now_us() - t0) / 1000);
+        kprintln!("nvidia:   the picture's memory made one colour ({} KiB in {} ms)", fb_bytes / 1024, (crate::cpu::now_us() - t0) / 1000);
         // The display engine's memory: the object table, and the context DMA over all of
         // video memory, as nouveau makes the one a picture is shown from on these chips
         // (nv50_wndw_ctxdma_new with gf100 arguments: kind 0, a plain picture; privilege 0,
@@ -821,21 +730,34 @@ impl Light<'_, '_> {
             r.rd(0x610ad0 + self.head * 0x540 + 4)
         );
         let what = format!("{}x{} at {}.{:02} Hz", self.mode.hdisplay, self.mode.vdisplay, self.mode.refresh() / 100, self.mode.refresh() % 100);
-        // The desktop on it, through BAR1.
-        match self.bar1(fb_bytes, pitch) {
+        // The desktop on it, through BAR1; and the test picture first, the same way.
+        let (w, h) = (self.mode.hdisplay as usize, self.mode.vdisplay as usize);
+        let info = format!("HDMI, {}, NVIDIA chipset {:#x}", what, r.rd(0) >> 20 & 0x1ff);
+        let pic = test_picture(self.mode.hdisplay, self.mode.vdisplay, &info);
+        match self.bar1(fb_bytes) {
             Ok(virt) => {
+                for y in 0..h {
+                    // SAFETY: a row of the picture, inside the mapping of BAR1.
+                    unsafe { core::ptr::copy_nonoverlapping(pic.px.as_ptr().add(y * w), (virt as *mut u32).add(y * pitch as usize / 4), w) };
+                }
+                crate::cpu::write_fence();
+                if FLUSH_AT.load(SeqCst) != 0 {
+                    flush(r);
+                }
                 let name = super::parse_edid(self.edid).0.unwrap_or_else(|| String::from("HDMI monitor"));
                 *SHOWN.lock() = Some(Shown { name, virt, w: self.mode.hdisplay, h: self.mode.vdisplay, pitch });
-                // (The test picture stays a few seconds before the desktop takes the monitor:
-                // whoever is looking can tell whether the monitor shows a picture that's in
-                // video memory rightly, apart from how the desktop's gets there.)
+                // (The test picture stays a few seconds before the desktop takes the monitor.)
                 LIT_AT.store(crate::cpu::now_us().max(1), SeqCst);
-                REGS_AT.store(r.place(), SeqCst);
-                kprintln!("nvidia:   the test picture stays for {} seconds, then the desktop is drawn there", TEST_SECONDS);
+                kprintln!("nvidia:   the test picture, written through BAR1, stays for {} seconds; then the desktop is drawn there", TEST_SECONDS);
                 FRESH.store(true, SeqCst);
                 Ok(format!("{}, and the desktop can draw to it through BAR1", what))
             }
             Err(e) => {
+                // (Through the BAR0 window then: on the Latitude E6530 that way's picture is
+                // shown cut up, see `bar1`; it's all there is without BAR1.)
+                for y in 0..h {
+                    vram_write(r, FB + y as u64 * pitch as u64, &pic.px[y * w..(y + 1) * w]);
+                }
                 kprintln!("nvidia:   BAR1: {}", e);
                 Ok(format!("{} with a test picture (the desktop can't reach it: {})", what, e))
             }
@@ -843,17 +765,21 @@ impl Light<'_, '_> {
     }
 
     /// BAR1 made to show the picture (nouveau gf100_bar_bar1_init over a gf100 VMM): the
-    /// picture's pages from BAR1's start, the chip's TLB flushed, then a whole picture written
-    /// through it on every core, as the desktop writes one, and read back through BAR0.
+    /// picture's pages from BAR1's start, by the chip's big pages (128 KiB, or 64 where the
+    /// chip is set so), as nouveau maps video memory that's lined up to them; the chip's TLB
+    /// flushed; a pixel written through it and read back through BAR0.
     ///
-    /// By the chip's big pages first (128 KiB, or 64 where the chip is set so), as nouveau
-    /// maps video memory that's lined up to them; then by 4 KiB pages, which is all Theos
-    /// used until 28 December 2026. That day the Latitude E6530's HDMI monitor was lit for
-    /// the first time and showed the desktop with rows of older pictures left in it: what's
-    /// written through BAR1 didn't all arrive (2,025 small pages, written across by eight
-    /// cores at once), and why isn't known. So each way is tried with a whole picture, what
-    /// didn't arrive is counted and said, and the first way that loses nothing is used.
-    fn bar1(&self, bytes: u64, pitch: u32) -> Result<u64, String> {
+    /// By the big pages because that is the order the display engine reads the picture in.
+    /// Found on the Latitude E6530 (NVS 5200M) on 28 December 2026, from a film of its HDMI
+    /// monitor: a picture written through the BAR0 window, or through BAR1 mapped by 4 KiB
+    /// pages (the two agree to the pixel), is shown cut up, as five copies side by side with
+    /// their rows mixed; written through BAR1 mapped by 64 KiB pages it's shown right. Held
+    /// against each other, the two orders differ inside each 64 KiB by the kibibytes changing
+    /// places: the one numbered n (0 to 62) the big-page way is the one numbered 4n mod 63
+    /// the other way, so one in sixteen is where both say. Why the chip has two orders isn't
+    /// known here. Small pages are used only where a pixel written through the big ones
+    /// doesn't arrive, and said.
+    fn bar1(&self, bytes: u64) -> Result<u64, String> {
         let r = self.r;
         let dev = crate::pci::scan().into_iter().find(|d| d.vendor == 0x10de && d.class == 0x03).ok_or_else(|| String::from("the chip isn't on the PCI bus"))?;
         let (base, size) = dev.bar(1).ok_or_else(|| String::from("the chip has no BAR1"))?;
@@ -862,15 +788,11 @@ impl Light<'_, '_> {
         }
         let virt = crate::mmio::map_wc(base, bytes.next_multiple_of(4096));
         let big = if r.rd(0x100c80) & 1 != 0 { 16 } else { 17 };
-        // (Both ways are tried every time, the small pages first, so that the log says what
-        // each loses on this chip; the last one made is the big pages'.)
-        let mut least: Option<(Option<u32>, u64)> = None;
-        let mut last = None;
-        for pages in [None, Some(big)] {
-            last = Some(pages);
+        for pages in [Some(big), None] {
             let flushed = self.bar1_table(bytes, size, pages);
             // A pixel through BAR1, read back through BAR0: before anything is flushed, and
-            // after (whether what's written waits somewhere on the way).
+            // after (whether what's written waits somewhere on the way). (In the picture's
+            // first kibibyte, which is the same place in either order.)
             let at = 64u64;
             let old = unsafe { core::ptr::read_volatile((virt + at) as *const u32) };
             unsafe { core::ptr::write_volatile((virt + at) as *mut u32, 0x5a17_0b17) };
@@ -886,7 +808,7 @@ impl Light<'_, '_> {
             crate::cpu::write_fence();
             let how = match pages {
                 Some(shift) => format!("by {} KiB pages", (1u32 << shift) / 1024),
-                None => String::from("by 4 KiB pages"),
+                None => String::from("by 4 KiB pages (a picture may be shown cut up)"),
             };
             kprintln!(
                 "nvidia:   BAR1 at {:#x} ({} MiB) {}: TLB flush {}, a pixel written through it reads back {:#x} ({:#x} before a flush; read through it before: {:#x})",
@@ -902,45 +824,11 @@ impl Light<'_, '_> {
                 kprintln!("nvidia:   BAR1 {}: what's written through it doesn't reach video memory", how);
                 continue;
             }
-            if unflushed != 0x5a17_0b17 {
-                // (It arrives only once flushed: the desktop flushes after each picture.)
-                FLUSH_AT.store(r.place(), SeqCst);
-            }
-            let (lost, lost_back, first) = self.bar1_whole(virt, bytes, pitch);
-            kprintln!(
-                "nvidia:   a whole picture written through BAR1 {} on {} core(s): {} of {} pixels didn't arrive{}; the test picture written back the same way: {}",
-                how,
-                crate::smp::threads(),
-                lost,
-                bytes / 4,
-                match first {
-                    Some((row, x, wrote, holds)) => format!(" (the first at row {}, pixel {}: wrote {:#x}, video memory holds {:#x})", row, x, wrote, holds),
-                    None => String::new(),
-                },
-                if lost_back == 0 { String::from("all of it there") } else { format!("{} pixels not there", lost_back) }
-            );
-            // (The big pages' when they lose no more than the small: they're what nouveau
-            // maps a picture by.)
-            let worst = lost.max(lost_back);
-            if least.is_none_or(|(_, n)| worst <= n) {
-                least = Some((pages, worst));
-            }
+            // (Where it arrives only once flushed, the desktop flushes after each picture.)
+            FLUSH_AT.store(if unflushed != 0x5a17_0b17 { r.place() } else { 0 }, SeqCst);
+            return Ok(virt);
         }
-        let Some((pages, lost)) = least else {
-            return Err(String::from("what's written through it doesn't reach video memory"));
-        };
-        if last != Some(pages) {
-            self.bar1_table(bytes, size, pages);
-        }
-        kprintln!(
-            "nvidia:   BAR1 is used {}{}",
-            match pages {
-                Some(shift) => format!("by {} KiB pages", (1u32 << shift) / 1024),
-                None => String::from("by 4 KiB pages"),
-            },
-            if lost != 0 { format!(": it loses some of what's written through it either way, and this way lost least ({} pixels of a picture)", lost) } else { String::new() }
-        );
-        Ok(virt)
+        Err(String::from("what's written through it doesn't reach video memory"))
     }
 
     /// BAR1's own memory map made: the picture from BAR1's start, by the chip's big pages
@@ -974,52 +862,6 @@ impl Light<'_, '_> {
             flush(r);
         }
         flushed
-    }
-
-    /// A picture of made-up pixels (each its own) written through BAR1 as the desktop
-    /// writes one, rows at a time on every core, and read back through BAR0; then what was
-    /// there before (the test picture) written back the same way and read back. How many
-    /// pixels of each didn't arrive, and the first of the made-up ones that didn't (row,
-    /// pixel, what was written, what video memory holds).
-    fn bar1_whole(&self, virt: u64, bytes: u64, pitch: u32) -> (u64, u64, Option<(u32, u32, u32, u32)>) {
-        let r = self.r;
-        let words = (bytes / 4) as usize;
-        let row = (pitch / 4) as usize;
-        let was = vram_read(r, FB, bytes as usize);
-        let made: Vec<u32> = (0..words).map(|i| (i as u32).wrapping_mul(0x9e37_79b1) | 1).collect();
-        let rows = words / row.max(1);
-        let bands = crate::smp::threads().clamp(1, 16);
-        let write = |from: &[u32]| {
-            crate::smp::run(bands, &|b| {
-                let (y0, y1) = (rows * b / bands, rows * (b + 1) / bands);
-                for y in y0..y1 {
-                    // SAFETY: a row of the picture, inside the mapping of BAR1.
-                    unsafe { core::ptr::copy_nonoverlapping(from.as_ptr().add(y * row), (virt as *mut u32).add(y * row), row) };
-                }
-                crate::cpu::write_fence();
-            });
-            if FLUSH_AT.load(SeqCst) != 0 {
-                flush(r);
-            }
-        };
-        write(&made);
-        let back = vram_read(r, FB, bytes as usize);
-        let at = |b: &[u8], i: usize| u32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]]);
-        let mut lost = 0u64;
-        let mut first = None;
-        for i in 0..words.min(back.len() / 4) {
-            if at(&back, i) != made[i] {
-                lost += 1;
-                if first.is_none() {
-                    first = Some(((i / row.max(1)) as u32, (i % row.max(1)) as u32, made[i], at(&back, i)));
-                }
-            }
-        }
-        let before: Vec<u32> = (0..words.min(was.len() / 4)).map(|i| at(&was, i)).collect();
-        write(&before);
-        let back = vram_read(r, FB, bytes as usize);
-        let lost_back = (0..before.len().min(back.len() / 4)).filter(|&i| at(&back, i) != before[i]).count() as u64;
-        (lost, lost_back, first)
     }
 
     /// nouveau nv50_disp_init: the capabilities where the engine reads them, the display
