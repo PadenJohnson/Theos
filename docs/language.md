@@ -1106,7 +1106,8 @@ computer. A spreadsheet's formulas are written with them (`src/doc/formulas.brav
 of them but `finite` and `decimals` is a sum that machine code calls Theos's own function
 for straight, with the numbers as they are (since 27 December 2026; before, a word was
 found by its name each time, half a millionth of a second), and `finite` is a sum machine
-code does itself, in three of the processor's instructions.
+code does itself, in three of the processor's instructions. So are `abs` of a number and a
+number with a minus sign before it, in one each (since 28 December 2026).
 
 ### nets
 

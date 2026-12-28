@@ -159,6 +159,7 @@ may point the other way now.)
 - [Every part against its Rust again, and what machine code asks Rust for (2026-12-28)](#every-part-against-its-rust-again-and-what-machine-code-asks-rust-for-2026-12-28)
 - [What a PDF's fonts say, in Bravo, with letters with accents put right; and a font cut down for a new PDF (2026-12-28)](#what-a-pdfs-fonts-say-in-bravo-with-letters-with-accents-put-right-and-a-font-cut-down-for-a-new-pdf-2026-12-28)
 - [Texts in Bravo's machine code: written out, compared, emptied and joined without the interpreter (2026-12-28, towards morning)](#texts-in-bravos-machine-code-written-out-compared-emptied-and-joined-without-the-interpreter-2026-12-28-towards-morning)
+- [Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)](#scanned-pages-at-the-old-speed-again-and-abs-and-a-minus-sign-as-sums-2026-12-28-morning)
 
 **Games and 3D**
 
@@ -10309,6 +10310,139 @@ workbook: a table's entry read by a straight call; records, lists and cases made
 machine code; `abs`, a minus sign and rounding of numbers as sums the processor does; a
 `try` begun and ended without Rust. And, noted while reading the profile, a loop over a
 list of whole numbers as tight as a loop over bytes is.
+
+## Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)
+
+Two things the night's counting and profiles had pointed at, done once the texts were in;
+and one more thing the counting build says, which gives the order from here.
+
+### A scanned page's search goes on from where it was
+
+A page a scanner wrote (Group 4, and Group 3 in two dimensions) is unpacked a row at a
+time against the row above: for each run of dots, the next change of colour in the row
+above, right of where this row has got to. The part looked for it from the row's first
+change every time, as the Rust it was held to does; and where a loop over a list of whole
+numbers is 45 of the processor's instructions a round in Bravo's machine code, not the
+handful a compiler would write, that search was a quarter of all the time and the reason a
+page took three times as long as in Rust.
+
+Where this row has got to never goes back on a page that isn't damaged, so every change
+already passed stays passed: `fax.bravo` now keeps how far along the row above it had
+looked and goes on from there. If this row does go back (a damaged page can make it), it
+looks from the beginning again, so what's found is what was always found, for any page.
+
+Held to the Rust as before (`bravotest fax`): 1,500 pictures packed three ways, whole and
+damaged, unpacked 81,000 times, every dot the same. Mistakes planted in the new lines
+(`mutate_fax_from.py`): eight, of which the five that change anything are caught, the
+ones about going back among them (so damaged pages do go back, and it's tried). The three
+scanned test PDFs are drawn the same pictures by `pdftest` with the lines as they were and
+as they are.
+
+Measured on the Pi 4 with nothing else running, by the same tool with the part as it was
+and as it is:
+
+| A page of 1728 by 2200 dots | The Rust | Bravo before | Bravo now |
+|---|---|---|---|
+| Group 4 (what scanners write) | 117 ms | 356 ms | 127 ms |
+| Group 3, two dimensions | 157 ms | 331 ms | 160 ms |
+| Group 3, one dimension (no such search in it) | 291 ms | 266 ms | 266 ms |
+
+A scanned page costs what it cost before it moved to Bravo, to within a tenth. This one
+was the part's own doing, not the compiler's: the loop over a list of whole numbers is as
+long as it was, the page only goes round it far fewer times.
+
+### `abs` of a number and a minus sign before one
+
+A seventh of what the spreadsheet's going over still asked Rust for (above) was `abs` of
+a number and a number with a minus sign before it: each an expression handed to the
+interpreter. They're two more of the sums that have a number on one side only
+(`Op::AbsN`, `Op::NegN`): the interpreter does them as instructions, and machine code in
+one of the processor's own each (the sign's bit taken off, or turned over, whatever the
+number is: nought with either sign, infinity, what isn't a number). A kept program's
+format is 16.
+
+One thing the first try of it got wrong, found by the list of instructions that have no
+machine code (`COVER=1`), not by a check: a name that a function which can fail was
+written into is known to the maker only as "a plain thing or nothing", not as a number,
+and for those the new instructions had no machine code, where the expression they
+replaced had been asked of Rust without leaving machine code: one function of the
+engine's had gained a way out. Now, where what's known isn't enough, the code looks at
+what the place holds as it runs, and only something that isn't a number goes back to the
+interpreter (which says what's wrong with it, as before). The same would serve the other
+sums whose side isn't sure (below).
+
+`tests/run/native_signs.bravo` holds them to the interpreter and to the tool before the
+change on every kind of number, by the numbers' own bytes: nought and minus nought, the
+smallest and biggest, infinity both ways, what isn't a number with its sign taken off
+(with its sign turned over it depends which sign the processor gave it, as found on the
+27th, so that isn't shown), and numbers that come from functions that can fail, some of
+which did. `bravotest language`, made sure of: 1,098 checks, none failed. The
+spreadsheet's own check: none different.
+
+What it changed: the spreadsheet's going over of its workbook asks Rust 6,384,639 times in
+220 goes where it asked 7,695,822 (29,000 a go where there were 35,000), and takes 64.3
+thousandths of a second the first time where it took 65.0, and 31.1 after an edit where
+it took 31.9: a hundredth or two, since what's saved is the cheapest kind of asking. (The
+workbook the tool tries has statistics in it that take `abs` a great many times; a
+household's sums would gain less.) Of the engine's 34,769 instructions, 1,459 have no
+machine code now; there were 1,802 before the texts and 1,474 after them.
+
+### What the interpreter still carries out, counted
+
+The build that counts (`--features counted`) says one more thing since this morning:
+every instruction the interpreter carried out itself in a function that has machine code
+(lines beginning `walked`), because machine code has none for it or had left just before
+it. For the workbook gone over 220 times that's 1,084,064 instructions, 4,900 a go, beside
+the 29,000 askings: a function's `return` reached after a way out, a call that hands
+something over to be changed where the maker couldn't see it through, a failure, and the
+instructions after a sum whose side isn't known to be a whole number until it runs.
+
+And where the time of that going over is now, by the profile (every sample's chain
+summed by what stands above it):
+
+| Where | Share of the time |
+|---|---|
+| What machine code asks Rust for (the 29,000 askings a go) | 39% |
+| Machine code itself | 22% |
+| The interpreter with no machine code above it | 18% |
+| The tool around it, and the Rust engine it's compared with | 13% |
+| Comparisons, joins and `maths`'s words called straight | 8% |
+
+The interpreter's 18% is mostly its own loop (7%), a failure carried back to the `try`
+that answers it and the frames between emptied (3%), and values let go of and held again
+around those. Failures are common in this engine by the way it's written: its three files
+ask each other for a formula's function in turn, and a file whose function it isn't says
+so by failing (291 times a go, by the count), besides the formulas of the tool's workbook
+that end in an error on purpose (199 a go).
+
+### In Theos itself
+
+In the ARM test machine (the release kernel, under KVM), with every part's machine code
+made again by the makers as they are now: the Terminal's `selftest`, which runs 39
+programs now (the signs' is the new one): 40 lines, every one "the same as the interpreter
+alone shows", and the shaders bit for bit; the three scanned test PDFs opened in the PDF
+reader and drawn, to the eye what `pdftest` draws of them (and dot for dot what the run
+before the last change to the makers showed, but for the clock); and the Calculator, a
+Bravo program that takes `abs` of every answer before it shows it, working 12 × 34 + 5
+out: 413, the picture it showed after the texts, but for the clock.
+
+On the emulated PC (the PC's release kernel, the same makers' x86-64 code): the Terminal's
+`selftest`, the same 40 lines, each "the same as the interpreter alone shows". And as a
+PC's code in the tool, under emulation (`pcbravo.sh`): the signs', the texts' and the
+joins' programs, the same lines with machine code and without; and the scanned pages'
+check (5,400 unpackings with the new lines, and 3,240 more once the last of the makers'
+changes was written).
+
+### Left
+
+By the count and the profile together, for the spreadsheet's going over, in the order
+they weigh: a table's entry read (a quarter of what's still asked: a straight call would
+do it, with one thing to mind, that the table isn't held by a working place when it's
+next changed, or the whole table is copied); records, lists and cases made (a fifth); a
+`try` begun and ended, and a failure carried back to it, without the interpreter (a tenth
+of the askings, and the larger part of the interpreter's own share); the sums whose side
+isn't sure looked at as they run, as `abs` is now. And, for other parts, the loop over a
+list of whole numbers that the scanned page no longer leans on.
 
 # Games and 3D
 

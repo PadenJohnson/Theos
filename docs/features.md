@@ -333,7 +333,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   Opens protected PDFs that have no open password (every way they've been locked, up to
   AES-256), damaged ones as far as they can be made out, and scanned (fax-style) pages.
   (Fax-style pictures are unpacked by the reader's own program in Bravo since 25 December
-  2026.)
+  2026, and since the 28th as quickly as before that: a scanned page of 1728 by 2200 dots in
+  0.13 s on a Raspberry Pi 4, where it took 0.36.)
   **PDFs made with LaTeX show every letter** (new): papers and manuals made with it had most of
   theirs missing. **Letters with accents show in every font** (new, 28 December 2026): where a
   file's font gave them no names of its own (as PDFs written by ReportLab don't), "Café déjà
