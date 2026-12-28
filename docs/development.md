@@ -9710,8 +9710,8 @@ stop a program, and there's no way from it to the interpreter.
 
 ### A pile's top taken off
 
-`remove(change list, count(list))` has been machine code since 22 December. A pile is more
-often written with how high it is in a name:
+`remove(change list, count(list))` was machine code already. A pile is more often written
+with how high it is in a name:
 
     let n = count(pile)
     let top = pile[n]
@@ -9724,10 +9724,11 @@ number, checking that as it goes; any other item is Rust's to take out, as befor
 ### When things aren't as usual: Rust asked from where machine code is
 
 Each of these has a usual case that machine code does and others it doesn't (a list held
-twice, an item from the middle, nothing in the place yet). For those it used to be the
-interpreter that was gone back to, which carries on by itself until the next loop or call.
-For the two new steps on lists, Rust is asked to do the one step from where machine code
-is (as it already was for a field set in a record held twice), and machine code goes on. A name's first `= []`, which finds nothing there, comes this way every time,
+twice, an item from the middle, nothing in the place yet). A step with code of its own that
+meets one of the others goes back to the interpreter, as a rule, which carries on by
+itself until the next loop or call. For the two new steps on lists, Rust is asked to do
+the one step from where machine code is instead (as it already was for a field set in a
+record held twice), and machine code goes on. A name's first `= []`, which finds nothing there, comes this way every time,
 so it had to be cheap.
 
 ### Also
@@ -9795,15 +9796,21 @@ is 13.
   opens the page of twelve Type 1 fonts and the paper made with LaTeX, and the pictures
   are the afternoon's but for the clock; and two PDFs whose colours are worked out by
   functions (a recipe's page, a chapter with a heading in pink) are drawn as they should
-  be.
-- The language's suite: 1,056 checks, none failed.
+  be. The PC's kernel as it's shipped, on an emulated PC (no timing there means anything),
+  makes two million bytes of a PC's machine code for the PDF app and draws the same two:
+  the pages are the ARM machine's pictures, dot for dot.
+- The whole of `bravotest`, every program's machine code made sure of as it comes back:
+  1,418 checks. One failed on the first run, and it was the third test program's own
+  expected last line: a program's stop is written in brackets there, and it wasn't (the
+  language's suite hadn't been run again after that test was added). Put right, and the
+  language's suite run again, made sure of: 1,063 checks, none failed.
 
 ### What it didn't gain, and what's next
 
 A table of samples still takes memory sixteen times a value and an exponential function
 six: nothing here touched the asking itself (the list handed in, the list handed back, the
 frames) nor the numbers read out of a table's bytes by a word asked of Rust. A font's
-reading gained a tenth, all of it from the source, none from the compiler.
+reading gained a tenth only.
 
 By the counts and the trees left over, in the order they weigh:
 
