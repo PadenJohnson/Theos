@@ -39,7 +39,44 @@ proven; Theos's memory is kept out of apps' reach and 20 devices are kept to its
 USB, the disk, sound, Wi-Fi and the video engine all working; the voice chooses its weights'
 size by measuring there, and the 3D Viewer's grain filter rightly keeps 32-bit; Theos installs on
 its disk and starts from it in 4.5 s. HDMI on its NVIDIA chip was refused again on all six
-ways. **Its next log**, the lines to read:
+ways.
+
+**Its log of 28 December** (build 1293) says: it starts Theos by UEFI, for the first time
+(the boot loader was made safe for old firmware on the 23rd), counts a new version's first
+start and proves it (`starts: on trial (Try 1)`, then `boot/starts.txt says good`); the look
+for a newly plugged-in monitor takes 3 thousandths of a second at most, where it stalled for
+90; the keys' and the touchpad's part and the storage's parts in Bravo are made ready and the
+library is where it was; Pinch opens from the menu; and Theos installs onto its disk (159
+files, none failed). Two things were wrong there and are mended ("Done lately"): Photos was
+stopped wherever it had thumbnails to make, and a click on the menu's box to type in closed
+the menu. HDMI was refused again, and for the first time the log has what the head held when
+it was. **Its next log**, the lines to read:
+
+- **HDMI on its NVIDIA chip** (since 28 December, midday): the head kept its pixel clock
+  and its raster's size and dropped where the sync and the blanking lie, which Theos hadn't
+  looked at; now it does, and goes on through the things it tries first. The lines: `nvidia:
+  head 0 as it is after start-up: it keeps its clock and its raster's size, but not where
+  the sync and the blanking lie (...)`, then the same line for `with the cursor channels
+  started`, `with the display taken from the VGA side`, `with the head's pixel clock set`
+  and `with the base channels started`: **the first that says `it keeps its timing`** is
+  what the engine wanted, and the mode change after it should go through (`supervisor`
+  lines, then `HDMI 1: lit`). If none does: five lines beginning `nvidia:     the raster`
+  say what the engine takes for those values at all, and the register dump from Linux
+  (below) is the way on.
+- **With Secure Boot on**, the blue box ("Verification failed") is the PC asking once to
+  accept the stick's boot loader, which was replaced on 23 December: Enter, any key within
+  ten seconds, "Enroll hash from disk", the stick (THEOSBOOT), `THEOS-SECURE-BOOT.efi`,
+  Continue, Yes, Reboot ([docs/real-pc-guide.md](docs/real-pc-guide.md); gone through in
+  the test machine with the stick's own boot files on the 28th). After it the log has
+  `theos: started by UEFI with Secure Boot on (the kernel's signature checked)`, from the
+  stick and from the disk alike.
+- **Photos** on the installed Theos, where it was stopped: the log's `Photos: theos: N
+  photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`.
+- **The log saved when an app stops** (since 28 December; seen in the test machine with an
+  app made to fail): should any app stop there, its notice ends "Log saved: STOPPED.TXT."
+  and that file is on the stick's boot partition beside the others (from
+  a start off the disk without the stick: `DISK-STOPPED.TXT`, after one start from the
+  stick).
 
 - **The night of 28 December's work** (in the test machines only so far): in the Terminal,
   `selftest` (typed, then Enter): every line beginning "ok" down to the shaders' and the
@@ -54,18 +91,12 @@ ways. **Its next log**, the lines to read:
   the installed Theos's log (DISK-LASTLOG.TXT, started from the disk) with the stick's
   `"USB Flash Drive"` line, then `later: copying 3 file(s) ...` and diagnostics saved on
   the stick.
-- **HDMI on its NVIDIA chip**: needs a register dump from Linux on the laptop with the
-  monitor lit (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)); then
-  Theos's and nouveau's are held register by register.
-- **A start by UEFI** (since 23 December, night, last; it has never been seen to work
-  there): chosen under UEFI in its F12 menu, the line "Starting Theos: ...", then Theos;
-  and if it stops, what the screen shows (the line, or how many squares in the lower left
-  corner) and `boot/loader.txt` on the stick say where.
-- **No more stops of 90 ms** (since 23 December, night; the first fix left 30 of them):
-  `intel: looking for a newly plugged-in monitor (I2C pin N): nothing in N us`, about 4,000
-  or less for every pin, and no `feel:
-  busy for ...` lines with 30 ms or more "on what was asked of the desktop". And a monitor
-  plugged into its VGA socket after the start still lit by itself, within four seconds.
+- **A register dump from Linux** on the laptop with the HDMI monitor lit, if the lines
+  above don't settle it (`tools/nvdump.py`, [docs/real-pc-guide.md](docs/real-pc-guide.md)):
+  then Theos's and nouveau's are held register by register.
+- **A monitor plugged into its VGA socket after the start** still lit by itself, within
+  four seconds (the look for it was made quick on 23 December; seen quick on the 28th, with
+  nothing plugged in there).
 - **The beach in a full window** (since then): `3d: Experiments: pictures took long: now at
   half the size, enlarged`, and how many ms a picture takes after it (143 before).
 - **Its touchpad, pointing stick and keys through Bravo** (since 24 December, evening): `parts:
@@ -102,12 +133,12 @@ ways. **Its next log**, the lines to read:
   monitors, sound to an HDMI monitor, and RTX 20 and GTX 16 cards
 - Apps at Settings > Size's Large and Extra large on a real big screen (28 are drawn at its
   own pixels)
-- **The going back to the version before, on real firmware** (since 23 December; the
-  E6530 starts its stick by BIOS, which has none of this, and doesn't yet start by UEFI):
-  the loader writes one byte to the boot partition through the firmware's own driver and reads
-  its keyboard as it starts. The log says which loader started Theos (`starts: the boot
-  loader keeps count ...`, or that it doesn't), `starts: on trial (Try 1)` at a new
-  version's first start, then `starts: this version has reached the desktop`
+- **The going back to the version before, on real firmware** (since 23 December): the
+  loader writes one byte to the boot partition through the firmware's own driver and reads
+  its keyboard as it starts. The counting is seen on the E6530 (28 December, by UEFI:
+  `starts: on trial (Try 1)` at a new version's first start, then `starts: this version has
+  reached the desktop`); a version that doesn't reach the desktop, and the one before it
+  started in its place, hasn't happened on a real computer
 - **A Steam Deck** (since 23 December): the desktop the right way up on its panel, which
   lies on its side, and touches landing where they're made. Its log should say `display:
   the firmware's picture is ...`, then `display: the panel stands otherwise in its case
@@ -133,6 +164,31 @@ ways. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and
+  what the second screen's engine drops** (28 December, midday). The Latitude E6530 started
+  Theos by UEFI for the first time and Theos was installed onto its disk from the stick.
+  Two faults a person met there are mended. **Photos was stopped wherever it had thumbnails
+  to make**, since 21 December: it decodes photos several at once, a photo to a core, and
+  the decoder asks which way up a photo is, which since that day is one of Theos's parts in
+  Bravo; an app's shared work wasn't allowed to ask one. Now it may ask the same functions
+  the app's own turn may, and a PC's other cores have stacks as big as the first's for it.
+  It went a week unnoticed because a library seen before has its thumbnails remembered:
+  `tools/appcheck.sh` is new, which opens each of the first fifteen apps once on a fresh
+  library in the test machine and reads the log for one that stopped. **A click on the
+  menu's box to type in closed the menu**; it leaves it open now, and the box shows where
+  typing goes from the first. **The second screen** (HDMI, on the laptop's NVIDIA chip) is
+  still dark, but the log has for the first time what the head held when the mode change
+  was refused: its pixel clock and its raster's size kept, where the sync and the blanking
+  lie dropped, which Theos hadn't looked at before calling a head ready. It looks at them
+  now, and goes on through the things it tries first (among them setting the head's pixel
+  clock beforehand, which the dump says had never been set). What that does only the laptop
+  can say. **The log is saved by itself when an app stops** (asked the same day: a crash
+  log for testing): as `STOPPED.TXT`, at that moment, on the drive Theos started from and
+  on a Theos stick too if that was the computer's own disk; the notice says so. Theos
+  itself failing (the red screen) still leaves only what a photo of it shows. And **the
+  blue box with Secure Boot on** is the PC asking once to accept the stick's boot loader
+  ("Waiting for a try", above).
 
 - **Scanned pages at the old speed again, and `abs` and a minus sign as sums** (28
   December, morning; in the test machines only): two things the night's counting and
