@@ -3091,6 +3091,19 @@ impl<A: Asm> Maker<'_, A> {
                 );
                 self.put_number(d, 0);
             }
+            // `finite`: the number less itself is nought, or isn't a number if it was infinity
+            // or wasn't one; and nought is under one, which what isn't a number never is.
+            Op::FiniteN if kd == Truth && kx == Number => {
+                self.ld_n(0, x);
+                self.a.sum_n(Sum::Sub, 0, 0);
+                self.a.number_n(1, 1.0f64.to_bits());
+                let yes = self.a.label();
+                self.a.number(0, 1);
+                self.a.if_cmp_n(Cond::Lt, 0, 1, true, yes);
+                self.a.number(0, 0);
+                self.a.bind(yes);
+                self.put_truth(d, 0);
+            }
             _ if kd == Truth => {
                 // A comparison: 1 or 0 by how the two compare.
                 let Some((cond, kind)) = self.compares(op, kx, ky) else { return false };

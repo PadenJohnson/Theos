@@ -44,8 +44,10 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// `machine` has four more words, and those after them are counted from further on; 12:
 /// `single` is a sum that machine code does, where it was a word asked of Rust; 13: a list
 /// set to `[]` is emptied where it is, by a step the instructions didn't have, and
-/// `maths`'s words of numbers are sums that machine code calls Rust's function for).
-const FORMAT: u16 = 13;
+/// `maths`'s words of numbers are sums that machine code calls Rust's function for; 14:
+/// `finite` is a sum too, and a whole number divided by a power of two written out, or what's
+/// left over of it, is its bits moved down, or its low bits).
+const FORMAT: u16 = 14;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -371,6 +373,7 @@ choice!(Op {
     45 => Big8,
     46 => SingleN,
     47 => Maths(which),
+    48 => FiniteN,
 });
 
 choice!(Builtin {

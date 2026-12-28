@@ -2996,6 +2996,7 @@ impl<'a> Machine<'a> {
                             (Op::GtN, Value::Number(x)) => Value::Truth(*x > k),
                             (Op::SingleN, Value::Number(x)) => Value::Number(*x as f32 as f64),
                             (Op::Maths(which), Value::Number(x)) => Value::Number(super::kit::maths_number(which as u64, *x, k)),
+                            (Op::FiniteN, Value::Number(x)) => Value::Truth(x.is_finite()),
                             _ => {
                                 let x = at!(a).clone();
                                 tri!(binary(op, x, Value::Number(k), chunk.lines[pc - 1], &mut self.room))
@@ -4427,6 +4428,8 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::SingleN, Value::Number(x), _) => Value::Number(x as f32 as f64),
         // (One of `maths`'s words of numbers: Rust's own function for it.)
         (Op::Maths(which), Value::Number(x), Value::Number(y)) => Value::Number(super::kit::maths_number(which as u64, x, y)),
+        // (`finite`: of the one number.)
+        (Op::FiniteN, Value::Number(x), _) => Value::Truth(x.is_finite()),
         (Op::Join, Value::Text(x), Value::Text(y)) => {
             room.takes(x.len() + y.len() + HEAD)?;
             let mut out = String::with_capacity(x.len() + y.len());

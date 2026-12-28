@@ -890,7 +890,7 @@ fn op_kind(op: Op) -> Kind {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) => Kind::Number,
         Op::Join => Kind::Other,
-        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU => Kind::Truth,
+        Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN => Kind::Truth,
     }
 }
 
@@ -1307,6 +1307,10 @@ fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
     // (And `maths`'s words that make a number of one number or two: sums on numbers, which
     // Rust's own function for the word does, `Op::Maths`.)
     if kit.name == "maths" {
+        // (`finite` is a sum of its own: machine code does it without a call.)
+        if kit.functions.get(f as usize)?.name == "finite" {
+            return Some((Op::FiniteN, Some(0)));
+        }
         let which = u8::try_from(f).ok()?;
         return Some((Op::Maths(which), (kit::maths_takes(f as usize)? == 1).then_some(0)));
     }
@@ -1407,7 +1411,7 @@ fn made_of(e: &Expr) -> bool {
 
 /// Is it worked on numbers?
 fn of_numbers(op: Op) -> bool {
-    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN | Op::Maths(_))
+    matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN | Op::Maths(_) | Op::FiniteN)
 }
 
 impl<'a> Lower<'a> {
@@ -1708,6 +1712,16 @@ impl<'a> Lower<'a> {
             Expr::Binary(op, l, r, line) if sums(op) || (matches!(op, Op::Eq | Op::Ne) && self.worth(&l) && self.worth(&r)) => {
                 if let (true, Some(k)) = (of_wholes(op), small(&r)) {
                     let a = self.operand(*l, false);
+                    // (By a power of two written out, `div` is the bits moved down that many
+                    // places and `mod` the low bits, for any whole number, those below nought
+                    // too: what `machine`'s `shift_right` and `low_bits` are. A processor
+                    // divides in tens of steps and does these in one; a file's bytes are
+                    // taken apart with `div 256` and `mod 8` all day.)
+                    let (op, k) = match op {
+                        Op::DivW if k > 0 && k & (k - 1) == 0 => (Op::ShrW, k.trailing_zeros() as i32),
+                        Op::ModW if k > 0 && k & (k - 1) == 0 => (Op::LowW, k.trailing_zeros() as i32),
+                        _ => (op, k),
+                    };
                     self.emit_at(Ins::BinaryK(op, dst, a, k), line);
                 } else if let (true, Some(k)) = (of_numbers(op), short(&r)) {
                     let a = self.operand(*l, false);

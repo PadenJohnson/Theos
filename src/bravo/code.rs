@@ -275,6 +275,11 @@ pub enum Op {
     /// it, called straight from machine code with the numbers as they are, where it was a
     /// tree for the interpreter to walk.
     Maths(u8),
+    /// `maths`'s `finite`: whether a number is one that can be counted with (not infinity,
+    /// and not "not a number"), as a truth; the other side of the sum is written out as
+    /// nought and means nothing. Machine code takes the number from itself, which leaves
+    /// nought unless it's one of those, and asks whether that's under one.
+    FiniteN,
 }
 
 impl Op {
