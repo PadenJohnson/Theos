@@ -118,7 +118,7 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// (And programs made of what machine code is made for: the same ones `tools/bravotest`
 /// holds against the interpreter off Theos.)
-const MACHINE_CODE_TEST: [(&str, &str); 30] = [
+const MACHINE_CODE_TEST: [(&str, &str); 38] = [
     ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
     ("functions calling functions", include_str!("../../../tools/bravotest/tests/run/native_calls.bravo")),
     ("texts, lists and records handed about", include_str!("../../../tools/bravotest/tests/run/native_held.bravo")),
@@ -149,6 +149,14 @@ const MACHINE_CODE_TEST: [(&str, &str); 30] = [
     ("lists of bytes kept in registers round a loop, numbers read out of bytes", include_str!("../../../tools/bravotest/tests/run/native_byte_lists.bravo")),
     ("a number read out of bytes that aren't there", include_str!("../../../tools/bravotest/tests/run/native_bytes_past.bravo")),
     ("a number read out of bytes before the first", include_str!("../../../tools/bravotest/tests/run/native_bytes_before.bravo")),
+    ("numbers rounded to 32 bits", include_str!("../../../tools/bravotest/tests/run/native_single.bravo")),
+    ("`maths`'s words of numbers, called straight", include_str!("../../../tools/bravotest/tests/run/native_maths.bravo")),
+    ("lists emptied where they are", include_str!("../../../tools/bravotest/tests/run/empty_in_place.bravo")),
+    ("a pile's top taken off", include_str!("../../../tools/bravotest/tests/run/remove_at_place.bravo")),
+    ("dividing by powers of two written out", include_str!("../../../tools/bravotest/tests/run/div_mod_powers.bravo")),
+    ("texts compared, with texts written out and with each other", include_str!("../../../tools/bravotest/tests/run/native_texts.bravo")),
+    ("texts and lists joined, onto a name's own value and held twice", include_str!("../../../tools/bravotest/tests/run/native_joins.bravo")),
+    ("three hundred texts written out", include_str!("../../../tools/bravotest/tests/run/native_many_texts.bravo")),
 ];
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
