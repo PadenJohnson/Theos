@@ -160,6 +160,7 @@ may point the other way now.)
 - [What a PDF's fonts say, in Bravo, with letters with accents put right; and a font cut down for a new PDF (2026-12-28)](#what-a-pdfs-fonts-say-in-bravo-with-letters-with-accents-put-right-and-a-font-cut-down-for-a-new-pdf-2026-12-28)
 - [Texts in Bravo's machine code: written out, compared, emptied and joined without the interpreter (2026-12-28, towards morning)](#texts-in-bravos-machine-code-written-out-compared-emptied-and-joined-without-the-interpreter-2026-12-28-towards-morning)
 - [Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)](#scanned-pages-at-the-old-speed-again-and-abs-and-a-minus-sign-as-sums-2026-12-28-morning)
+- [A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)](#a-try-on-the-laptop-started-by-uefi-photos-stopped-the-menus-box-to-type-in-and-what-the-second-screens-engine-drops-2026-12-28-midday)
 
 **Games and 3D**
 
@@ -10443,6 +10444,182 @@ next changed, or the whole table is copied); records, lists and cases made (a fi
 of the askings, and the larger part of the interpreter's own share); the sums whose side
 isn't sure looked at as they run, as `abs` is now. And, for other parts, the loop over a
 list of whole numbers that the scanned page no longer leans on.
+
+## A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)
+
+The stick came back from the Latitude E6530 with build 1293 (the morning's) and four things
+said: Photos failing, the menu's box to type in closing the menu when clicked, a blue box
+with Secure Boot on, and the second screen. The log on the stick is of its last start
+there, in which Theos was installed onto the laptop's own disk: nothing of Photos or of
+the menu's search is in it, so those two were found in the test machines.
+
+### What the log says went right
+
+- **The laptop started Theos by UEFI, for the first time** (`theos: started by UEFI,
+  Secure Boot off`): every start logged before was by its BIOS, and by UEFI it had shown a
+  lit black screen. The loader was made safe for old firmware on the night of the 23rd;
+  what in it the laptop needed still isn't known, only that it starts. The new start was
+  counted and proved (`starts: on trial (Try 1)`, then `boot/starts.txt says good`), in 3.6
+  seconds from the loader, 26 from the power button.
+- **The look for a newly plugged-in monitor no longer holds the desktop up**: `nothing in
+  14 us`, `nothing in 3007 us`, where it had stalled 90 thousandths of a second every four
+  seconds (mended on the 23rd, untried until now).
+- Theos was installed from the stick onto the laptop's disk: 159 files copied, none
+  failed, three big ones left for later.
+
+### Photos stopped: a photo decoded on another core asked one of Theos's parts
+
+In the ARM test machine, on a library whose thumbnails weren't remembered:
+`user: Photos stopped: a part of its shared work asked for something parts may not (call
+75)`. Photos makes its thumbnails several at once, a photo to a core, as shared work; the
+decoder asks which way up a photo is; and since 21 December that reading is one of Theos's
+parts in Bravo, which an app asks Theos for (call 75). An app's shared work could ask
+Theos for the time, for memory and to write in the log, and nothing else: so Photos was
+stopped at its first new thumbnail, for a week. It showed only where thumbnails had to be
+made (a library seen before has them remembered), which is why a stick that had been to
+the laptop before went on showing its photos, and why none of the checks told: none opens
+Photos on a library it hasn't seen, on more than one core.
+
+Mended in Theos, not in Photos: an app's shared work may ask the same functions of Theos's
+parts that the app's own turn may (those that only work values out: `PARTS_FOR_APPS`),
+answered on the core that asks (`user.rs`). And so that a part has the same room wherever
+it runs, a PC's other cores have stacks as big as the first core's, a megabyte each (they
+had 64 KiB, made by Theos as it starts them; a Raspberry Pi's already had a megabyte, from
+the boot loader). The stacks are made once and kept: a new one was made for every core at
+every waking from deep sleep, and the old never given back.
+
+`tools/appcheck.sh` is new, for before a new Theos goes onto a stick: each of the apps a
+person opens first, opened once in the test machine on a fresh copy of a library with
+photos, songs, films and books in it, and the log read for an app that stopped, a fault,
+or a line that should be there and isn't.
+
+### The menu's box to type in
+
+Whatever is typed with the Applications menu open goes into the box at its top, clicked or
+not; but a click on the box closed the menu, as a click on any empty part of it does. Now
+a click there leaves the menu open, and the mark where typing goes is in the box from the
+first, so it says of itself that it's ready. (On a touch screen with no keyboard the box
+still wants the on-screen keyboard brought up beside it: not done.)
+
+### The log, saved by itself when an app stops
+
+Asked the same day: is there a crash log that can be made and saved when testing. There
+was the log saved by hand (F12, then S: `THEOSLOG.TXT`) and the one Theos leaves when it's
+turned off or restarted from its menu (`LASTLOG.TXT`); neither was any use for Photos,
+which was stopped in a start that ended some other way, and whose words ("a part of its
+shared work asked for something parts may not") were only ever in memory.
+
+Now, when an app stops working and is closed (one of Theos's own that failed or never ended,
+or one that runs separately and was stopped), the log is saved at that moment as
+`STOPPED.TXT`, with everything F12 then S saves beside it, on the drive Theos started from;
+and, started from the computer's own disk, on a Theos stick too if one is plugged in. The
+notice that says the app was closed ends "Log saved: STOPPED.TXT." A start from the stick
+brings an installed Theos's `STOPPED.TXT` over as `DISK-STOPPED.TXT`, as it does its other
+two logs; `tools/update-stick.sh` keeps a copy of all of them.
+
+What it doesn't cover: Theos itself failing (the red screen: nothing can be trusted enough
+to write to a drive then, so a photo of it is still the record), and a computer that's
+switched off by its button with no app having stopped. And one risk taken knowingly: work
+that failed inside Theos is abandoned where it stood, with any lock it held still held, so
+a save right after it could wait for ever on such a lock, as a save by hand could.
+
+### The second screen: what the engine keeps and what it drops
+
+The laptop's HDMI socket is the NVIDIA chip's, whose display engine has refused every mode
+change since 6 December as "invalid state" (code 0x0e). Since the 17th Theos has asked
+each head first whether it keeps a timing it's sent, and went on when the head kept its
+pixel clock and its raster's size. This log has, for the first time, everything the head
+held when the change was refused, and the register dump beside it:
+
+| Sent to the head | What it held of it, at each of the six tries |
+|---|---|
+| The pixel clock; the raster's size; how long the blanking lasts; the picture's format and the name of its memory; the cursor's control; the viewport's size in | kept |
+| Where the raster's sync ends, where its blanking ends and where it starts | dropped: it held what it starts with (1, 0; 3, 1; 4, 3) |
+| The picture's place and its size; the viewport's two sizes out; what the base channel may show | dropped |
+| The picture's pitch | dropped, until the fifth try (the first after the base channel was started), then kept |
+
+A raster 2200 by 1125 whose blanking starts at 4 and ends at 3 agrees with nothing, and
+"invalid state" is what an engine would say of it. So the question was never the update:
+it's why the head drops some of what it's sent, and what makes it keep them (one of them
+it did start keeping, once the base channel ran). The dump has one more thing to say: the
+head's pixel clock generator had never been set (its register still holds what the chip
+starts with; nouveau sets it in the middle of the mode change, at the engine's asking).
+Values that belong to the part of a head that runs on the pixel clock may want that clock
+running to be taken. That is a guess. Setting the clock beforehand was already one of the
+things Theos tries in turn; but it stopped at the first where a head "kept its timing",
+and by the clock and the size alone that was the first.
+
+Changed (`evo.rs`):
+
+- A head counts as keeping its timing only with all five kept (the clock, the size, the
+  three places), so the things tried in turn go on past the first: the cursor channels
+  started, the display taken from the chip's VGA side, **the pixel clock set**, the base
+  channels started.
+- After each of them the head is sent everything the mode change will send it (no output
+  attached, nothing updated), and what it holds of each is said in the line the refusals
+  already had (`head 0 (sent, being put together/in use): ...`): which settings each thing
+  makes it keep is then in the log, not only the timing's.
+- If none makes it keep its timing, what the raster's registers take is tried five ways
+  and said (each value in a command of its own; from the last back to the first; a small
+  raster that agrees with itself; one a single step from what the engine starts with; the
+  mode's own again), which tells whether the engine takes no such value just now or turns
+  these ones down.
+
+The longest way through all of that fills 2,780 of the 4,044 bytes the engine's command
+buffer has.
+
+`tools/nvtest` holds the driver to a pretend engine that does what the laptop's did (keeps
+the clock and the size, drops the three places until one more thing is done, refuses an
+update with such a raster in the laptop's own words): 41 checks with the laptop's VBIOS,
+none failed (36 before). What the pretend engine wants there is whatever the check says;
+what the real one wants only the next log can say. If it lights nothing, the register dump
+from Linux is the way on, and `nvdump.py` is on the stick's boot partition for it (as
+`docs/real-pc-guide.md` asks a person to put it).
+
+### The blue box with Secure Boot on
+
+It's shim's ("Verification failed: (0x1A) Security Violation"), and it is the one question
+a PC asks once for each boot loader of Theos's it hasn't met: the stick's loader was
+replaced on the 23rd, and this laptop had not been asked since. The stick's
+`THEOS-SECURE-BOOT.efi` is the loader it carries, byte for byte (checked on the stick), so
+the steps in `docs/real-pc-guide.md` accept it: Enter, any key within ten seconds, "Enroll
+hash from disk", the stick, that file, Continue, Yes, Reboot. The disk Theos was installed
+onto carries the same loader, so the one approval serves both.
+
+### Noticed, not changed
+
+- A Theos installed from a stick takes the stick's own logs with it (the whole boot
+  partition is copied), and the next start from the stick brings them back as
+  `DISK-LASTLOG.TXT`, as if the installed Theos had written them. They're written over at
+  the installed Theos's first shutdown.
+- Once, just after the first click, Theos was busy for 0.68 of a second "on the desktop's
+  small jobs" (the first write to the stick, or the disk asked for its health: the log
+  doesn't say which).
+
+### Held to
+
+- **Photos**, in the ARM test machine (the release kernel under KVM, four cores) on a
+  library whose thumbnails weren't remembered: stopped before, with the words above; after,
+  26 photos decoded four at a time, `all photos loaded`, and one opened. On the emulated PC
+  (the PC's release kernel, four cores) the same, and once more with apps' memory kept
+  apart from Theos's as the laptop keeps it (boot word `pti`).
+- **`tools/appcheck.sh`** on the ARM build: 15 of 15 apps as they should be; and its search
+  finds the stop in the log of the morning's failing run.
+- **The menu's box**, in both machines: clicked, the menu stays; "calc" typed finds the
+  Calculator; Enter opens it.
+- **The log saved when an app stops**, on the emulated PC started from a stick image made
+  of the stick's own boot loader and the new kernel, with the Calculator made to fail
+  (`failtest=fault:Calculator`): `user: Calculator stopped: it used memory that isn't its
+  own ...`, `diagnostics: Saved STOPPED.TXT on the Theos stick`, and the file in the
+  stick's root folder afterwards, the stop's own line near its end.
+- **The second screen's driver**: `tools/nvtest`, 41 checks, none failed. On the chip itself
+  nothing can be tried here.
+- **Secure Boot's approval**, in the test machine with Secure Boot on and Microsoft's keys,
+  from a stick image of the stick's own shim, key manager, boot loader and kernel (build
+  1293): the blue box, the guide's steps, a restart, then `theos: started by UEFI with
+  Secure Boot on (the kernel's signature checked)` and the desktop.
+- The language's and the parts' suite wasn't run again: nothing it holds was changed (no
+  Bravo, no part).
 
 # Games and 3D
 

@@ -91,7 +91,9 @@ Theos starts through *shim*, the Microsoft-signed starter Linux uses. The first 
 doesn't know Theos yet and asks you to approve it:
 
 1. A blue box says **Verification failed: (0x1A) Security Violation**. Press **Enter**.
-2. "Shim UEFI key management" counts down: press any key.
+2. "Shim UEFI key management" counts down from ten: press any key before it ends. (If it
+   ends, the PC goes on to whatever it starts next: start from the stick again and the box
+   comes back.)
 3. Choose **Enroll hash from disk** (with the arrow keys and Enter).
 4. Choose the stick (**THEOSBOOT**), then **THEOS-SECURE-BOOT.efi**. (On a stick made
    before Theos was renamed in December 2026: **SOLONBOOT** and **SOLON-SECURE-BOOT.efi**.)
@@ -179,8 +181,17 @@ means approving once more.) With Secure Boot off, none of this appears.
   screen size were found. Take a photo of it, or press S there to save it on the stick as
   `THEOSLOG.TXT`. Turning Theos off or restarting it from its menu also leaves the session's
   log on the stick, as `LASTLOG.TXT`.
-- If Theos hits a problem it shows a **red "Theos stopped" screen** with details. Take a
-  photo of that too.
+- **If an app stops** (a notice says "... stopped working and was closed"), Theos saves the
+  log by itself at that moment, as `STOPPED.TXT`: nothing to press, and it's there however
+  the computer is turned off afterwards. The notice says when it was saved. A Theos started
+  from the computer's own disk saves it there, and on a Theos stick too if one is plugged
+  in; if none was, the next start from the stick brings it over as `DISK-STOPPED.TXT` (with
+  that Theos's other logs, `DISK-LASTLOG.TXT` and `DISK-THEOSLOG.TXT`), once the log is
+  saved in any of the ways above. So for something that went wrong while Theos ran from
+  the disk: plug the stick in before it happens, or start once from the stick afterwards
+  and turn Theos off from its menu.
+- If Theos itself hits a problem it shows a **red "Theos stopped" screen** with details.
+  Nothing can be saved then: take a photo of it.
 - If nothing appears after choosing the stick, note the last thing on screen (a black
   screen, a "Theos couldn't start" message, or the PC returning to its boot menu) and the PC's
   make and model.

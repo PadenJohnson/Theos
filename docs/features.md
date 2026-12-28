@@ -1096,7 +1096,9 @@ smoothed (the picture is drawn four times a fraction of a pixel apart and averag
   side by side alike) with its own picture: Settings is a gear, the Games and More folders
   show the apps inside them. The line along the bottom says what the app the pointer (or the
   arrow keys) is on is for ("Contacts: Names, phone numbers, addresses and birthdays").
-  **Type to find an app**: just start typing while the menu is open; it finds apps by name or
+  **Type to find an app**: just start typing while the menu is open (the box at its top shows
+  where the letters go; clicking it first is fine too, though until 28 December 2026 that
+  closed the menu); it finds apps by name or
   by what they're for or known as ("word" finds Writer, "excel" Spreadsheets, "alarm" Clock,
   "wikipedia" or "encyclopedia" Discover), apps inside the folders too; Backspace takes letters away, Esc
   shows everything again, Enter opens the first. **It finds your things too**: under the apps
@@ -2150,7 +2152,10 @@ Kids mode.
   scripts (Fermi chips; *waiting for a try*); lighting the sockets is being built. VGA on
   those laptops is the Intel chip's and is lit.
 - The session's log is left on the Theos stick as LASTLOG.TXT when Theos is turned off or
-  restarted from its menu (F12, then S still saves THEOSLOG.TXT at any moment).
+  restarted from its menu (F12, then S still saves THEOSLOG.TXT at any moment). **And when
+  an app stops working and is closed, the log is saved by itself at that moment, as
+  STOPPED.TXT** (new, 28 December 2026: the notice says it was saved; a Theos started from
+  the computer's own disk saves it there, and on a Theos stick too if one is plugged in).
 - **Brightness**: the brightness keys (with a notice) and Settings > Display. On Intel
   graphics Theos sets the backlight itself, as Linux's Intel driver does; elsewhere through
   the firmware's methods.
