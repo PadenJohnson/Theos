@@ -1105,7 +1105,8 @@ They're worked out by Theos's own maths, as `sqrt` and `sin` are: the same bits 
 computer. A spreadsheet's formulas are written with them (`src/doc/formulas.bravo`). Each
 of them but `finite` and `decimals` is a sum that machine code calls Theos's own function
 for straight, with the numbers as they are (since 27 December 2026; before, a word was
-found by its name each time, half a millionth of a second).
+found by its name each time, half a millionth of a second), and `finite` is a sum machine
+code does itself, in three of the processor's instructions.
 
 ### nets
 
@@ -1588,7 +1589,11 @@ they are. And `remove(change l, n)`, with the item's number in a name, is machin
 where that turns out to be the last item. What isn't the usual case (a list held twice, an
 item from the middle) Rust does, asked from where machine code is. A PDF's calculated
 colour function takes half the time it did for these, and a font's letter three fifths
-(`docs/development.md`, "Bravo's machine code made quicker, the second step").
+(`docs/development.md`, "Bravo's machine code made quicker, the second step"). And a whole
+number divided by a power of two written out (`x div 256`, `x mod 8`) is the bits moved
+down, or the low bits, not a division: the same answer for every whole number, and
+quicker where a processor is slow to divide (not on a Raspberry Pi 4, where nothing was
+gained).
 
 The two hand over to each other. The interpreter goes
 into machine code where two or more instructions in a row have some (`Ins::Native`), and

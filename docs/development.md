@@ -9820,10 +9820,50 @@ By the counts and the trees left over, in the order they weigh:
 2. **Small records made for one use**: where a word begins and ends, made by a function
    written into its caller and read from twice. Some 4,000 a font read, two takings each.
    Kept as their parts in places, they'd never be made.
-3. **The rest of the trees with numbers in them**: `finite`, `floor`, `abs`, the square
-   root and a minus sign, as sums machine code does itself.
+3. **The rest of the trees with numbers in them**: `finite` (done later that evening,
+   below), `floor`, `abs`, the square root and a minus sign, as sums machine code does
+   itself.
 4. **The asking itself**, and words of `machine` that read bytes with the count in a name.
 5. The counts without a lock, and functions' frames, as the first step's profile said.
+
+### Later that evening: `finite` as a sum, and dividing by a power of two
+
+Two small things more, each timed by itself as well as on the yardsticks, since one of
+them shows on no yardstick and the other shows nowhere at all.
+
+**`finite(n)` is a sum machine code does itself** (the operation `FiniteN`). A number less
+itself is nought, unless it's infinity or isn't a number, when the answer isn't a number
+either; and nought is under one, which what isn't a number never is. Three of the
+processor's instructions and a comparison, where it was a tree asked of Rust. Five million
+of them in a loop took 1,051 thousandths of a second and take 55 (the whole program, its
+start with it): a fifth of a millionth of a second each before, a few thousand-millionths
+now. The PDF's yardsticks don't move for it: `finite` guards a number being made a whole
+one, which none of the three timed functions does on its way. It's every place a number is
+tested before it's used, in the spreadsheet's formulas above all.
+
+**A whole number divided by a power of two written out** (`x div 256`), and what's left
+over (`x mod 8`), are the bits moved down and the low bits, as `machine`'s `shift_right`
+and `low_bits` are: the lowering writes those two operations in the place of the division,
+so the interpreter and machine code both do them, with nothing new to make code for. They
+give what dividing gives for every whole number, those below nought and the smallest there
+is too. Theos's own Bravo does this 566 times in its source (a file's bytes are taken
+apart with it). **On the Pi 4 it gains nothing that can be measured**: five million rounds
+of four such sums took 38 thousandths of a second before and after, and a font's reading,
+which does two for every byte it unscrambles, is as it was (9.4 to 9.7). This processor
+divides small numbers nearly as quickly as it shifts them. A PC's processor of the test
+laptop's age takes far longer over a division of 64 bits than over a shift, by its makers'
+own tables; that hasn't been measured here, where a PC's code only runs emulated. It's
+kept because it's exact and can't be slower, and said here so that nobody expects more of
+it than was found.
+
+Held to: `tests/run/div_mod_powers.bravo`, in which every such sum with the divisor
+written out is held against the same sum with the divisor in a name (which is a
+division), for 14,000 whole numbers, the biggest, the smallest and their neighbours among
+them; a row of bytes put together and taken apart; and the sum a font is unscrambled with.
+Its lines are what Python's own division gives. `finite` went into the test of `maths`'s
+words: in a loop, in what an `if` asks, turned over, beside other things asked, and of a
+record's field, on twelve numbers of every kind. Every colour function and every letter
+still the bits the Rust gave. The format of a kept program is 14.
 
 
 # Games and 3D
