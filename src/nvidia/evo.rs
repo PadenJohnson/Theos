@@ -246,6 +246,12 @@ const HEAD_REGS: [(u32, u32); 42] = [
     (0x08d8, 0x610b48), (0x08dc, 0x610b50), (0x0900, 0x610a18), (0x0904, 0x610ab8), (0x0910, 0x610c70), (0x0914, 0x610c78),
 ];
 
+/// The head methods `keeps` sends and looks for again, and where the engine holds each
+/// (`HEAD_REGS`): the pixel clock, the raster's size, its sync's end, its blanking's end and
+/// start, the cursor's control, the viewport's size.
+const KEPT_METHODS: [u32; 7] = [0x0804, 0x0814, 0x0818, 0x081c, 0x0820, 0x0880, 0x08c8];
+const KEPT_AT: [u32; 7] = [0x610ad0, 0x610af8, 0x610b00, 0x610ae8, 0x610af0, 0x610a58, 0x610b40];
+
 /// What's done, in turn, until a head keeps the timing it's sent (each keeps what the ones
 /// before it did).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -382,8 +388,12 @@ fn flush(r: &Bar0) {
 struct Kept {
     clock: bool,
     raster: bool,
+    /// Where the raster's sync and blanking lie: all three of them.
+    sync: bool,
     other: bool,
-    read: [u32; 4],
+    /// The pixel clock, the raster's size, its sync's end, its blanking's end and start,
+    /// the cursor's control and the viewport's size, as the engine holds them.
+    read: [u32; 7],
 }
 
 /// The output being lit, and how.
@@ -513,10 +523,7 @@ impl Light<'_, '_> {
         let mut bases_on = false;
         let mut keeper = None;
         // (What each head held before it was asked, to put back on the one left unused.)
-        let was: [[u32; 4]; 2] = core::array::from_fn(|h| {
-            let off = h as u32 * 0x540;
-            [r.rd(0x610ad0 + off), r.rd(0x610af8 + off), r.rd(0x610a58 + off), r.rd(0x610b40 + off)]
-        });
+        let was: [[u32; 7]; 2] = core::array::from_fn(|h| core::array::from_fn(|k| r.rd(KEPT_AT[k] + h as u32 * 0x540)));
         for ready in READY {
             match ready {
                 Ready::AsItIs => {}
@@ -540,24 +547,43 @@ impl Light<'_, '_> {
             let mut kept = [false; 2];
             for h in 0..2u32 {
                 let k = self.keeps(&mut core, h, ready == Ready::ByRegister)?;
-                kept[h as usize] = k.clock && k.raster;
+                // (All of it: the E6530's head kept its clock and its raster's size on 17
+                // December and since, which Theos took for its timing, and dropped where the
+                // sync and the blanking lie, which only the log of the 28th showed; the
+                // update that followed was refused each time.)
+                kept[h as usize] = k.clock && k.raster && k.sync;
                 kprintln!(
-                    "nvidia:   head {} {}: it keeps {} (pixel clock {:#x}, raster {:#x}, cursor {:#x}, viewport {:#x}; in use: {})",
+                    "nvidia:   head {} {}: it keeps {} (pixel clock {:#x}, raster {:#x}, sync end {:#x}, blanking end {:#x} and start {:#x}, cursor {:#x}, viewport {:#x}; in use: {})",
                     h,
                     ready.words(),
-                    match (k.clock, k.raster, k.other) {
-                        (true, true, _) => "its timing",
-                        (false, false, true) => "other settings but no timing",
-                        (false, false, false) => "nothing it's sent",
+                    match (k.clock, k.raster, k.sync, k.other) {
+                        (true, true, true, _) => "its timing",
+                        (true, true, false, _) => "its clock and its raster's size, but not where the sync and the blanking lie",
+                        (false, false, false, true) => "other settings but no timing",
+                        (false, false, false, false) => "nothing it's sent",
                         _ => "part of its timing",
                     },
                     k.read[0],
                     k.read[1],
                     k.read[2],
                     k.read[3],
+                    k.read[4],
+                    k.read[5],
+                    k.read[6],
                     if r.rd(0x610050) & (2 << (h * 8)) != 0 { "yes" } else { "no" }
                 );
             }
+            // Everything the mode set will send our head, with no output attached and no
+            // update, and what it holds of each: so the log says which of its settings each
+            // thing done first makes it keep, not only its timing's. (On 28 December it
+            // dropped the picture's place and size and the viewport's sizes out as well,
+            // and kept the picture's pitch only once the base channel had been started.)
+            let from = core.put();
+            self.head_timing(&mut core, 0)?;
+            self.head_picture(&mut core, pitch)?;
+            core.kick(r);
+            self.settle(&core);
+            self.log_head(&core, from);
             // Our head if it keeps its timing; else the other, where the output can use it.
             let other = self.head ^ 1;
             if kept[self.head as usize] {
@@ -576,7 +602,9 @@ impl Light<'_, '_> {
             }
             Some(_) => self.on(self.head),
             None => {
-                kprintln!("nvidia:   neither head keeps a timing, whatever was done first; the mode set is tried all the same");
+                kprintln!("nvidia:   neither head keeps a whole timing, whatever was done first; the mode set is tried all the same");
+                // (What the sync and the blanking will take, if anything: for the next look.)
+                self.raster_tries(&mut core)?;
                 self.on(self.head)
             }
         };
@@ -584,10 +612,9 @@ impl Light<'_, '_> {
         // keeps it must not go into the mode change.
         let unused = on.head ^ 1;
         let w = was[unused as usize];
-        core.mthd(0x0804 + unused * 0x400, &[w[0]])?;
-        core.mthd(0x0814 + unused * 0x400, &[w[1]])?;
-        core.mthd(0x0880 + unused * 0x400, &[w[2]])?;
-        core.mthd(0x08c8 + unused * 0x400, &[w[3]])?;
+        for (k, m) in KEPT_METHODS.into_iter().enumerate() {
+            core.mthd(m + unused * 0x400, &[w[k]])?;
+        }
         core.kick(r);
         self.settle(&core);
         on.set(core, pitch, fb_bytes, cursors_on, bases_on)
@@ -842,25 +869,92 @@ impl Light<'_, '_> {
         }
     }
 
-    /// What a head keeps of what it's sent, with no update: its pixel clock, its raster and
-    /// its cursor's control (none of which the E6530's engine kept), and the viewport's
-    /// size (which it did). `skip`: only look (something else has just handed it a value).
+    /// The raster as the mode set sends it (nouveau nv50_head_atomic_check_mode): its size,
+    /// then where the sync ends, the blanking ends and the blanking starts, each counted
+    /// from one pixel into the sync pulse.
+    fn raster(&self) -> [u32; 4] {
+        let m = &self.mode;
+        let hsynce = m.hsync_end - m.hsync_start - 1;
+        let hblanke = m.htotal - m.hsync_start - 1;
+        let hblanks = hblanke + m.hdisplay;
+        let vsynce = m.vsync_end - m.vsync_start - 1;
+        let vblanke = m.vtotal - m.vsync_start - 1;
+        let vblanks = vblanke + m.vdisplay;
+        [m.htotal | m.vtotal << 16, hsynce | vsynce << 16, hblanke | vblanke << 16, hblanks | vblanks << 16]
+    }
+
+    /// What a head keeps of what it's sent, with no update: its pixel clock, its raster's
+    /// size and its cursor's control (none of which the E6530's engine kept until its
+    /// outputs' power was set), where the raster's sync and blanking lie (which it still
+    /// dropped on 28 December, with the clock and the size kept), and the viewport's size
+    /// (which it always kept). `skip`: only look (something else has just handed it a
+    /// value).
     fn keeps(&self, c: &mut Core, head: u32, skip: bool) -> Result<Kept, String> {
         let r = self.r;
         let m = &self.mode;
         let h = head * 0x400;
-        let (clock, raster, cursor, view) = (m.khz | 2 << 22, m.htotal | m.vtotal << 16, 1u32 << 24 | 1 << 26, m.hdisplay | m.vdisplay << 16);
+        let raster = self.raster();
+        let (clock, cursor, view) = (m.khz | 2 << 22, 1u32 << 24 | 1 << 26, m.hdisplay | m.vdisplay << 16);
         if !skip {
             c.mthd(0x0804 + h, &[clock])?;
-            c.mthd(0x0814 + h, &[raster])?;
+            // (The four in one go, as the mode set sends them.)
+            c.mthd(0x0814 + h, &raster)?;
             c.mthd(0x0880 + h, &[cursor])?;
             c.mthd(0x08c8 + h, &[view])?;
             c.kick(r);
             self.settle(c);
         }
-        let off = head * 0x540;
-        let read = [r.rd(0x610ad0 + off), r.rd(0x610af8 + off), r.rd(0x610a58 + off), r.rd(0x610b40 + off)];
-        Ok(Kept { clock: read[0] & 0x003f_ffff == m.khz, raster: read[1] == raster, other: read[3] == view || read[2] == cursor, read })
+        let read: [u32; 7] = core::array::from_fn(|k| r.rd(KEPT_AT[k] + head * 0x540));
+        Ok(Kept {
+            clock: read[0] & 0x003f_ffff == m.khz,
+            raster: read[1] == raster[0],
+            sync: read[2] == raster[1] && read[3] == raster[2] && read[4] == raster[3],
+            other: read[6] == view || read[5] == cursor,
+            read,
+        })
+    }
+
+    /// No head keeps where its raster's sync and blanking lie, whatever was done first: what
+    /// it does with them handed over other ways is said, so that the next log tells whether
+    /// the engine takes no such value at all just now (something still has to be switched on
+    /// for it) or turns down these values (and which it would take). Nothing is updated; the
+    /// head's own values are sent again after.
+    fn raster_tries(&self, c: &mut Core) -> Result<(), String> {
+        let r = self.r;
+        let h = self.head * 0x400;
+        let off = self.head * 0x540;
+        let ours = self.raster();
+        let held = |r: &Bar0| [r.rd(0x610af8 + off), r.rd(0x610b00 + off), r.rd(0x610ae8 + off), r.rd(0x610af0 + off)];
+        let say = |what: &str, sent: [u32; 4], c: &mut Core| {
+            c.kick(r);
+            self.settle(c);
+            let now = held(r);
+            let kept: Vec<&str> = ["size", "sync end", "blanking end", "blanking start"].into_iter().enumerate().filter(|(k, _)| now[*k] == sent[*k]).map(|(_, n)| n).collect();
+            kprintln!("nvidia:     the raster {}: sent {:x?}, held {:x?}: kept {}", what, sent, now, if kept.is_empty() { String::from("none of it") } else { kept.join(", ") });
+        };
+        // Each in a command of its own.
+        for k in 0..4u32 {
+            c.mthd(0x0814 + h + k * 4, &[ours[k as usize]])?;
+        }
+        say("each value in a command of its own", ours, c);
+        // From the last to the first (should the engine hold each to the ones it has).
+        for k in (0..4u32).rev() {
+            c.mthd(0x0814 + h + k * 4, &[ours[k as usize]])?;
+        }
+        say("from the blanking's start back to the size", ours, c);
+        // A small raster that agrees with itself: 64 by 32, sync to 4 and 2, blanking to 8
+        // and 4, the picture to 56 and 28.
+        let small = [64 | 32 << 16, 3 | 1 << 16, 7 | 3 << 16, 55 | 27 << 16];
+        c.mthd(0x0814 + h, &small)?;
+        say("as a small one (64 by 32)", small, c);
+        // One step from what the engine holds as it starts (8 by 5; 1, 0; 3, 1; 4, 3).
+        let near = [8 | 5 << 16, 2, 3 | 1 << 16, 5 | 3 << 16];
+        c.mthd(0x0814 + h, &near)?;
+        say("one step from what it starts with", near, c);
+        // And the mode's own again, for the mode set that follows.
+        c.mthd(0x0814 + h, &ours)?;
+        say("as the mode's own once more", ours, c);
+        Ok(())
     }
 
     /// The core channel stopped (nouveau nv50_disp_core_fini).
@@ -1108,7 +1202,6 @@ impl Light<'_, '_> {
     /// `update`: the update's interlocks (0: the core channel alone).
     fn commands(&self, c: &mut Core, pitch: u32, bounds: u32, part: u8, update: u32) -> Result<(), String> {
         let m = &self.mode;
-        let h = self.head * 0x400;
         if part == 0 {
             return c.mthd(0x0080, &[0]);
         }
@@ -1119,17 +1212,27 @@ impl Light<'_, '_> {
         if part == 1 {
             return c.mthd(0x0080, &[0]);
         }
+        self.head_timing(c, bounds)?;
+        if part == 2 {
+            return c.mthd(0x0080, &[0]);
+        }
+        self.head_picture(c, pitch)?;
+        c.mthd(0x0080, &[update])?; // UPDATE
+        Ok(())
+    }
+
+    /// A mode set's settings for the head but its picture: the pixel clock and the raster,
+    /// then everything it's told not to do, the viewport, and what the base channel may show
+    /// (`bounds`; 0: nothing).
+    fn head_timing(&self, c: &mut Core, bounds: u32) -> Result<(), String> {
+        let m = &self.mode;
+        let h = self.head * 0x400;
         // Timings, as nouveau nv50_head_atomic_check_mode works them out: from one pixel into
         // the sync pulse.
-        let hsynce = m.hsync_end - m.hsync_start - 1;
-        let hblanke = m.htotal - m.hsync_start - 1;
-        let hblanks = hblanke + m.hdisplay;
-        let vsynce = m.vsync_end - m.vsync_start - 1;
-        let vblanke = m.vtotal - m.vsync_start - 1;
-        let vblanks = vblanke + m.vdisplay;
+        let raster = self.raster();
         let blankus = ((m.vtotal - m.vdisplay - 2) * m.htotal) as u64 * 1000 / m.khz.max(1) as u64;
         c.mthd(0x0804 + h, &[m.khz | 2 << 22, 0])?; // pixel clock (custom), progressive
-        c.mthd(0x0810 + h, &[0, m.htotal | m.vtotal << 16, hsynce | vsynce << 16, hblanke | vblanke << 16, hblanks | vblanks << 16, 1, blankus as u32])?;
+        c.mthd(0x0810 + h, &[0, raster[0], raster[1], raster[2], raster[3], 1, blankus as u32])?;
         c.mthd(0x082c + h, &[0])?; // default colour: black
         // No colour table, cursor, dithering; colours as they are; no scaling.
         c.mthd(0x0840 + h, &[0])?;
@@ -1148,15 +1251,17 @@ impl Light<'_, '_> {
             // (As the older nouveau did, for both heads.)
             c.mthd(0x0900 + (self.head ^ 1) * 0x400, &[bounds])?;
         }
-        if part == 2 {
-            return c.mthd(0x0080, &[0]);
-        }
+        Ok(())
+    }
+
+    /// The picture the head shows: the core channel's own, where the test picture is.
+    fn head_picture(&self, c: &mut Core, pitch: u32) -> Result<(), String> {
+        let m = &self.mode;
+        let h = self.head * 0x400;
         c.mthd(0x0860 + h, &[(FB >> 8) as u32])?;
         // Size; pitch layout and the pitch in 256-byte units; A8R8G8B8; the context DMA.
         c.mthd(0x0868 + h, &[m.hdisplay | m.vdisplay << 16, 1 << 20 | (pitch >> 8) << 8, 0xcf << 8, VRAM_HANDLE])?;
-        c.mthd(0x08c0 + h, &[0])?;
-        c.mthd(0x0080, &[update])?; // UPDATE
-        Ok(())
+        c.mthd(0x08c0 + h, &[0])
     }
 
     /// Answer the engine's supervisor requests until the update is done (nouveau

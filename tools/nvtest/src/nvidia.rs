@@ -167,6 +167,12 @@ pub struct Faults {
     /// cursor control): until then it keeps everything else and drops those, as the
     /// Latitude E6530's did on 13 and 15 December.
     pub timing: Option<Wants>,
+    /// What a head wants before it also keeps where its raster's sync and blanking lie:
+    /// until then it keeps its clock and its raster's size and drops those three, and an
+    /// update with such a raster is refused as "invalid state", code 0x0e, as the Latitude
+    /// E6530's did on 28 December (what it wants there isn't known: these are the things
+    /// Theos tries).
+    pub sync: Option<Wants>,
     /// Only head 1 keeps a timing at all.
     pub head1: bool,
 }
@@ -230,6 +236,9 @@ pub struct Chip {
     /// The supervisor request waiting (1 to 3; 0: none).
     stage: u8,
     asked: HashMap<u32, u32>,
+    /// Methods a head dropped (it wasn't ready to keep them), until it's sent them again
+    /// and keeps them.
+    dropped: std::collections::HashSet<u32>,
     pub refused: Vec<(u32, u32, u32)>,
     /// Where the engine read its commands from (1: video memory, 3: the computer's).
     pub read_from: u32,
@@ -407,8 +416,18 @@ impl Chip {
 
     /// Whether a head keeps a timing sent to it now (see `Faults::timing`).
     fn keeps_timing(&self, regs: &HashMap<u32, u32>, head: u32) -> bool {
+        self.has(regs, self.faults.timing) && (!self.faults.head1 || head == 1)
+    }
+
+    /// Whether a head keeps where its raster's sync and blanking lie (see `Faults::sync`).
+    fn keeps_sync(&self, regs: &HashMap<u32, u32>) -> bool {
+        self.has(regs, self.faults.sync)
+    }
+
+    /// Whether what a head may want first has been done.
+    fn has(&self, regs: &HashMap<u32, u32>, wants: Option<Wants>) -> bool {
         let on = |a: u32, bits: u32| regs.get(&a).unwrap_or(&0) & bits == bits;
-        let met = match self.faults.timing {
+        match wants {
             None => true,
             Some(Wants::Power) => (0..4).all(|s| on(0x61c004 + s * 0x800, 1)),
             Some(Wants::Cursors) => [0x610270u32, 0x610280].iter().all(|a| regs.get(a).unwrap_or(&0) & 0x0003_0000 == 0x0001_0000),
@@ -416,8 +435,7 @@ impl Chip {
             Some(Wants::Clock) => regs.iter().any(|(&a, &v)| (0x614100..0x614a00).contains(&a) && a & 0xff == 0x44 && v & 0xffff != 0),
             Some(Wants::Bases) => on(0x610210, 3) && on(0x610220, 3),
             Some(Wants::Never) => false,
-        };
-        met && (!self.faults.head1 || head == 1)
+        }
     }
 
     fn run(&mut self, regs: &mut HashMap<u32, u32>) {
@@ -444,12 +462,18 @@ impl Chip {
             if (0x800..0x1000).contains(&m) {
                 let (head, hm) = ((m - 0x800) / 0x400, 0x800 + (m - 0x800) % 0x400);
                 let timing = matches!(hm, 0x804 | 0x814 | 0x818 | 0x81c | 0x820 | 0x828 | 0x880);
-                if timing && !self.keeps_timing(regs, head) {
+                let sync = matches!(hm, 0x818 | 0x81c | 0x820);
+                if timing && !self.keeps_timing(regs, head) || sync && !self.keeps_sync(regs) {
+                    self.dropped.insert(m);
                     continue;
                 }
+                self.dropped.remove(&m);
                 let at = match hm {
                     0x804 => Some(0x610ad0),
                     0x814 => Some(0x610af8),
+                    0x818 => Some(0x610b00),
+                    0x81c => Some(0x610ae8),
+                    0x820 => Some(0x610af0),
                     0x880 => Some(0x610a58),
                     0x8c8 => Some(0x610b40),
                     _ => None,
@@ -487,7 +511,10 @@ impl Chip {
                         Some(Need::Base) => self.asked.get(&0x0900).is_some_and(|&b| b & 1 != 0) && regs.get(&0x610210).unwrap_or(&0) & 3 == 3,
                         Some(Need::Never) => false,
                     };
-                    if !met {
+                    // (A head with a clock whose raster doesn't agree with itself, its size
+                    // kept and where its sync and blanking lie dropped: refused the same way.)
+                    let torn = (0..2u32).any(|h| self.asked.get(&(0x804 + h * 0x400)).is_some_and(|&c| c & 0x003f_ffff != 0) && [0x818u32, 0x81c, 0x820].iter().any(|hm| self.dropped.contains(&(hm + h * 0x400))));
+                    if !met || torn {
                         self.refuse(regs, m, w, 5);
                         *regs.entry(0x610080).or_insert(0) |= 0x0e << 16;
                         continue;

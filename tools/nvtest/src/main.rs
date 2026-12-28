@@ -327,6 +327,16 @@ fn light(rom: &[u8]) {
     let (res, chip) = light_with(rom, Faults { timing: Some(Wants::Never), ..Default::default() });
     println!("-> {:?}", res);
     check("a head that never keeps a timing: the driver says the head took no mode, and nothing is called lit", res.as_ref().is_err_and(|e| e.contains("took no mode")) && chip.lit.is_none(), &res);
+    // A head that keeps its clock and its raster's size but drops where the sync and the
+    // blanking lie until one more thing is done (the E6530 on 28 December; what it wants
+    // isn't known): asked in turn as above, then one mode set, nothing refused.
+    for wants in [Wants::Cursors, Wants::VgaGone, Wants::Clock, Wants::Bases] {
+        let (res, chip) = light_with(rom, Faults { sync: Some(wants), ..Default::default() });
+        check(&format!("a head that drops its raster's sync and blanking until {:?}: found out before anything is attached, and it lights without a refusal", wants), res.is_ok() && chip.lit.is_some_and(|l| l.head == 0 && l.khz == 148_500) && chip.refused.is_empty(), (&res, &chip.refused));
+    }
+    let (res, chip) = light_with(rom, Faults { sync: Some(Wants::Never), ..Default::default() });
+    println!("-> {:?}", res);
+    check("a head that never keeps them: every update refused as invalid state, code 0x0e, as the laptop's was, and nothing is called lit", res.as_ref().is_err_and(|e| e.contains("refused every update") && e.contains("0x0e")) && chip.lit.is_none() && !chip.refused.is_empty() && chip.refused.iter().all(|r| r.0 == 0x0080 && r.2 == 5), (&res, &chip.refused));
     let (res, chip) = light_with(rom, Faults { head1: true, ..Default::default() });
     println!("-> {:?}", res);
     check("only head 1 keeps a timing: the monitor is lit from head 1", res.is_ok() && chip.lit.is_some_and(|l| l.head == 1 && l.khz == 148_500), (&res, chip.lit));
