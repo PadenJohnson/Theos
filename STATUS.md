@@ -125,6 +125,49 @@ ways. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **What a PDF's fonts say, in Bravo, with letters with accents put right; and a font cut
+  down for a new PDF** (28 December, the small hours; in the test machine only): the rest
+  of the PDF reader's fonts, as planned the night before. `fonts.bravo`, in the PDF
+  program: the usual tables of letters, letters' names and the letter a name means, which
+  of Theos's own fonts stands in, a font's widths, a two-byte font's own table of codes,
+  where its program is, a drawn font's drawings (453 lines of Rust left where there were
+  696: they read the font's program with Theos's own font reader and answer the page's
+  drawing). And `ttf.bravo`, one of Theos's own parts, which the documents program asks as
+  Theos does: a TrueType font cut down to the shapes a new PDF uses (150 lines of Rust
+  became 20 that ask). **Letters with accents**, as decided on the 27th ("do it with the
+  move"): a font given Windows' table and no names of its own drew its first shape for
+  them ("CafA dAjA vu"); 58 letters now go by the names Adobe's list gives them, checked
+  by itself against the names written out and against this computer's 33 PostScript fonts.
+  Held to the Rust: 52,360 answers of the functions one at a time, 241 fonts of this
+  computer's PDFs and 1,522 made up loaded both ways and asked what a page asks, the same
+  to the bit; 5,576 cuttings of 4,056 fonts byte for byte, and 6,204 shapes drawn from what
+  was cut as from the font itself. Of 185 mistakes planted, 179 are caught; the six others
+  change nothing a font is asked for. Pages: 96 of 98 the same to the byte before and
+  after, the other two the ones with accents; they take 0.8% longer. In the test machine:
+  the accents read as they should in every font, and Writer's "Save as PDF" asks the new
+  part and the PDF reader opens what it saved. Found in the Rust on the way: a name in a
+  PDF's font that stopped the documents program ("uni" and half a letter), three sums that
+  went round unseen, a font's head too short stopping the cutting; and in Bravo: a row
+  gathered with `&` is copied whole every time (the compiler's to mend).
+
+- **Every part against its Rust again, and what machine code asks Rust for** (28 December,
+  after midnight): the first piece of the night's plan. Every timing line the tools have,
+  taken with the tools as built the morning of the 27th and as they are after that day's
+  three lessons to the makers of machine code: the PDF's colour functions take two fifths
+  of the time (what the lessons were for), folders are listed a fifth quicker on FAT32 and
+  a seventh on exFAT (memory taken half as often), 6% on NTFS, and nothing else moved. The
+  table of every part against the Rust it replaced is in docs/development.md, with the
+  parts moved since the 22nd. What a person would feel, in order: a big spreadsheet (39
+  thousandths of a second after each edit for 599 formulas), scanned pages in a PDF (a
+  quarter of a second more each), a big music library's first reading, a locked Windows
+  drive read at half its speed. Then counted, with a build of the tools made for it
+  (`--features counted`): the spreadsheet's machine code asks Rust 19 million times in the
+  tool's run, nearly all of them to compare a letter with one written out, join two texts,
+  make an empty text or empty a place, and 71% of its time goes there; the firmware's
+  interpreter asks 650,000 times on the test laptop's tables, half of them to make a small
+  record or an empty list; a scanned page's time is one loop of three instructions over a
+  list of whole numbers. So the next lesson is texts (What I'd do next, 2).
+
 - **Bravo's machine code made quicker, the second step: lists emptied where they are,
   `maths`'s words called straight, a pile's top taken off** (27 December, evening; in the
   test machine only): asked for that afternoon ("please continue work on the machine code as
@@ -175,7 +218,7 @@ Newest first; each has its account, with figures, in
   where it took 9, kept after the first time. Found on the way, in the Rust that's next to
   move (`fonts.rs`): where a PDF gives a Type 1 font Windows' table of codes and no names,
   letters with accents are drawn as the font's first letter (before this change as after);
-  put right when that file moves.
+  put right when that file moves (it was, the night after: above).
 
 - **Listening with a network that has heard more kinds of speech: Moonshine, in Bravo** (27
   December, afternoon; not tried with a real microphone): asked for that morning ("a
@@ -1094,6 +1137,24 @@ Across everything below, in this order:
    memory sixteen times a value: its numbers read out of bytes by a word asked of Rust
    (`unsigned_big` with the count in a name), and lists made for each corner; then the
    counts without a lock, as before.
+   **Measured again and counted, 28 December**: every part's timing lines taken with the
+   morning's tools and the night's (docs/development.md, "Every part against its Rust
+   again"): the day's lessons moved the PDF's functions and the folders' listings and
+   nothing else. A build of the tools that counts what machine code asks of Rust says why
+   the rest stands still, and what's next. The spreadsheet, which is what a person feels:
+   19 million askings in the tool's run, 71% of its time, nearly all for a letter compared
+   with one written out, two texts joined, an empty text made, a place emptied. The
+   firmware's interpreter: 650,000 on the test laptop's tables, half of them small records
+   and empty lists made. So, in this order: **(1) texts**: a written-out text made, two
+   texts compared, a place emptied by machine code itself, two texts joined by a call
+   straight to Rust; **(2)** records and lists made by machine code, and a record that
+   only carries two results back not made at all; **(3)** a loop over a list of whole
+   numbers kept as a loop over bytes is (a scanned page's time is one such loop: 45 of
+   the processor's instructions a round where 8 would do); **(4)** a row joined onto with
+   `&` grown where it lies when nobody else holds it (`out = out & more` copies the whole
+   row each time: found writing the font cutter, which pushes its bytes instead). In the
+   parts themselves: a scanned page's search going on from where it was, and the songs'
+   tags read without starting again.
    What the profiles said before (22 December, after the frames), and what's done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
@@ -1300,10 +1361,15 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    afternoon: 433 lines; a font unscrambled, its letters' programs run, every width and
    outline the same bits on 72 real fonts and 600 made up; a font is read in 10.5
    thousandths of a second where the Rust took 1.9 (not 39, as was said until that evening),
-   which the next work on the machine code is measured by). Next the other fonts (TrueType's and OpenType's tables, CFF, and which letter a
-   code means: 846 lines), each numbers or bytes in and out, held exactly; the page's
-   instructions themselves last,
-   and writing new PDFs, 480); (c) Settings,
+   which the next work on the machine code is measured by); and what every font's
+   dictionary says (28 December: which letter a code means and what it's called, with
+   the names of letters with accents the Rust lacked, widths, a two-byte font's codes,
+   a drawn font's drawings: 696 lines became 453, and the 150 that cut a TrueType font
+   down for a new PDF became a part of Theos's own). Left of the fonts: reading a
+   TrueType, OpenType or compact font's own tables and outlines, which is Theos's font
+   reader for everything it draws (`src/fontfile`, about 2,300 lines), not the PDF
+   reader's alone; then the page's instructions themselves last, and writing new PDFs,
+   480); (c) Settings,
    then Files, as Bravo apps (about 2,100 lines each): what's on Settings' pages is a
    part's since 25 December (1,180 lines of the window's 2,124; left there: what a press
    changes, the drawing, and its becoming an app of its own, which waits for permissions;
@@ -1755,7 +1821,12 @@ on a real computer yet, which is the first thing on the list):
    processor (The voice, 1).
 6. **What moved to Bravo and is felt**: a search of 5,000 names takes 106 ms a key (20 in
    Rust), a workbook's 599 formulas 103 ms the first time (4 in Rust). The compiler
-   before more of what runs often moves (What I'd do next, 2).
+   before more of what runs often moves (What I'd do next, 2). Measured again on 28
+   December, every part: the workbook 94 ms the first time and 39 after each edit, a
+   scanned page of a PDF 356 ms (123 in Rust), 10,000 songs' tags three seconds the first
+   time (a tenth of one), a locked Windows drive read at half its speed; the search as it
+   was. The workbook's time is texts compared a letter at a time, each one asked of Rust:
+   the compiler's next lesson.
 7. **Drawing by the processor on every PC**: dragging and scrolling on a 4K screen, and
    tearing; 3D in a small window at 24 ms a picture on a Pi. A graphics chip doing it
    (Graphics, 1; the Steam Deck's is the one to begin with).
