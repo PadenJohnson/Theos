@@ -50,26 +50,26 @@ library is where it was; Pinch opens from the menu; and Theos installs onto its 
 files, none failed). Two things were wrong there and are mended ("Done lately"): Photos was
 stopped wherever it had thumbnails to make, and a click on the menu's box to type in closed
 the menu. HDMI was refused again, and for the first time the log has what the head held when
-it was. **Its next log**, the lines to read:
+it was.
 
-- **HDMI on its NVIDIA chip** (since 28 December, midday): the head kept its pixel clock
-  and its raster's size and dropped where the sync and the blanking lie, which Theos hadn't
-  looked at; now it does, and goes on through the things it tries first. The lines: `nvidia:
-  head 0 as it is after start-up: it keeps its clock and its raster's size, but not where
-  the sync and the blanking lie (...)`, then the same line for `with the cursor channels
-  started`, `with the display taken from the VGA side`, `with the head's pixel clock set`
-  and `with the base channels started`: **the first that says `it keeps its timing`** is
-  what the engine wanted, and the mode change after it should go through (`supervisor`
-  lines, then `HDMI 1: lit`). If none does: five lines beginning `nvidia:     the raster`
-  say what the engine takes for those values at all, and the register dump from Linux
-  (below) is the way on.
-- **With Secure Boot on**, the blue box ("Verification failed") is the PC asking once to
-  accept the stick's boot loader, which was replaced on 23 December: Enter, any key within
-  ten seconds, "Enroll hash from disk", the stick (THEOSBOOT), `THEOS-SECURE-BOOT.efi`,
-  Continue, Yes, Reboot ([docs/real-pc-guide.md](docs/real-pc-guide.md); gone through in
-  the test machine with the stick's own boot files on the 28th). After it the log has
-  `theos: started by UEFI with Secure Boot on (the kernel's signature checked)`, from the
-  stick and from the disk alike.
+**Its second log that day** (build 1299): started with Secure Boot on, after the one
+approval (`started by UEFI with Secure Boot on (the kernel's signature checked)`); the
+Terminal's `selftest` forty lines "ok" on its own processor; Writer's "Save as PDF" by the
+font cutter in Bravo; and **the HDMI monitor on its NVIDIA chip lit**, 1920 by 1080 at 60 Hz,
+with the desktop on it, Mirror and Extend both taken. The picture there isn't right yet:
+rows of older pictures are left in it. **Its next log**, the lines to read:
+
+- **The HDMI monitor's picture** (it lit on 28 December, in the afternoon's try, with rows
+  of older pictures left in it; changed since): after `nvidia: HDMI 1: lighting it`, two
+  lines `nvidia:   a whole picture written through BAR1 by 4 KiB pages on 8 core(s): N of
+  2073600 pixels didn't arrive ...` and the same `by 64 KiB pages` (or 128), then `BAR1 is
+  used by ...`: **N for each way is what's wanted** (if the small pages lose pixels and
+  the big don't, that was it). On the monitor: Theos's test picture (its name, colour bars,
+  a white edge) for four seconds, **whether that is clean**, then the desktop. And
+  `NVFB.BIN` beside the log on the stick: what the picture's memory held when the log was
+  saved (best with the fault on the monitor at that moment: F12, then S). In Mirror, a
+  line `display: the change map missed N row(s) on a screen showing the same` would say
+  the other cause.
 - **Photos** on the installed Theos, where it was stopped: the log's `Photos: theos: N
   photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`.
 - **The log saved when an app stops** (since 28 December; seen in the test machine with an
@@ -78,15 +78,12 @@ it was. **Its next log**, the lines to read:
   a start off the disk without the stick: `DISK-STOPPED.TXT`, after one start from the
   stick).
 
-- **The night of 28 December's work** (in the test machines only so far): in the Terminal,
-  `selftest` (typed, then Enter): every line beginning "ok" down to the shaders' and the
-  prompt, which says the laptop's own processor runs the new machine code as the
-  interpreter runs the same programs (texts compared and joined, numbers' signs, 300
-  texts written out; `bravo selftest: ok` forty times in the log); and Writer's
-  "Save as PDF" of a few typed lines, then that PDF opened: the log's `parts: ttf ready in
-  N us` and `Writer: saved new "....pdf"`, and the lines shown. A PDF with accented
-  letters from a program that names none of its letters (ReportLab's do), if there's one
-  to hand, should read "Café" where it read "CafA".
+- **A PDF with accented letters** from a program that names none of its letters
+  (ReportLab's do), if there's one to hand: it should read "Café" where it read "CafA"
+  (since 28 December; the rest of that night's work was seen on the laptop the same day:
+  the Terminal's `selftest`, forty lines "ok", and Writer's "Save as PDF").
+- **The PDF app's blank pages** (since 28 December, afternoon): "New empty PDF" opens on a
+  blank page; "Add page" adds another; what's written on them is in the PDF saved.
 - **The stick, seen from the installed Theos** (seen from the stick's own on 19 December):
   the installed Theos's log (DISK-LASTLOG.TXT, started from the disk) with the stick's
   `"USB Flash Drive"` line, then `later: copying 3 file(s) ...` and diagnostics saved on
@@ -164,6 +161,23 @@ it was. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **The second screen lit on the laptop, with rows of older pictures left in it; blank
+  pages in the PDF app** (28 December, afternoon). The HDMI monitor on the Latitude E6530's
+  NVIDIA chip was lit by Theos for the first time, 25 days after the work on it began: the
+  head kept its whole timing at the first asking, the one difference being that the
+  raster's four values now go to it in one command (a guess at why that matters is in the
+  notes). The desktop was on it, right in the large and wrong in the small: rows that had
+  changed since they were first written still showed older pictures. Either what's written
+  through the chip's second window doesn't all arrive (Theos mapped the picture by 2,025
+  small pages; nouveau would use a few dozen big ones), or the record of what changed
+  missed rows where the first screen goes by the graphics chip's blitter. Theos now maps
+  it by the big pages, tries both ways with a whole picture each time the monitor is lit
+  and says what each loses, leaves its test picture up four seconds, saves what the
+  picture's memory holds with the diagnostics (`NVFB.BIN`), and compares a mirrored screen
+  whole eight times as often. The same log has Secure Boot on, the Terminal's `selftest`
+  and Writer's "Save as PDF" as they should be on the laptop. And **the PDF app**: a new
+  PDF begins with a blank page, and "Add page" adds more (asked for with the photo).
 
 - **A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and
   what the second screen's engine drops** (28 December, midday). The Latitude E6530 started
