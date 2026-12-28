@@ -1017,9 +1017,11 @@ Newest first; each has its account, with figures, in
   order, with what was measured, is "What I'd do next", 2.
 - **The images carry the bigger network that writes dictation, too** (27 December 2026,
   evening): 123 MB more on a stick (112 MB more in a download), and Theos chooses on each
-  computer by trying it. Asked whether published images should; the answer was taken as
-  yes, and is to be confirmed before the next release (`THEOS_LISTEN=tiny` makes an image
-  without it).
+  computer by trying it. The published images as well, all three (the PC's, the small one
+  and the Raspberry Pi's): Theos never reaches the internet, so what isn't in an image is
+  what its user never has. What counts as a computer quick enough is still a first guess
+  from the Pi, to be set by the laptop's log before the next release
+  (`THEOS_LISTEN=tiny` makes an image without it).
 - **Letters with accents in a PDF's fonts are put right when the fonts' code moves to
   Bravo**, with a check that holds it, and not before (27 December 2026).
 - **Of old images, three of a kind are kept** on the computer Theos is written on (27
