@@ -184,8 +184,6 @@ function subset(font: list of byte, used: list of whole) returns maybe list of b
     end
     -- The shapes kept, one after another, each filled out to a multiple of four bytes; and
     -- where each begins (four bytes a place).
-    -- (A byte at a time: a row joined onto with `&` is copied whole each time, and there can
-    -- be thousands of shapes.)
     var shapes: list of byte = []
     var places: list of byte = []
     for g from 0 to n - 1
@@ -194,9 +192,7 @@ function subset(font: list of byte, used: list of whole) returns maybe list of b
             let a = begins(font, loca, long, g)
             let b = ends(font, loca, long, g)
             if b > a and b <= glyf.long then
-                for k from glyf.at + a + 1 to glyf.at + b
-                    add(change shapes, font[k])
-                end
+                shapes = shapes & bytes_at(font, glyf.at + a + 1, b - a)
                 while count(shapes) mod 4 is not 0
                     add(change shapes, 0)
                 end
