@@ -290,7 +290,7 @@ impl Volume {
     fn is_linux(&self) -> bool {
         matches!(self.kind, FsKind::Ext2 | FsKind::Ext3 | FsKind::Ext4)
     }
-    fn is_fat(&self) -> bool {
+    pub fn is_fat(&self) -> bool {
         matches!(self.kind, FsKind::Fat12 | FsKind::Fat16 | FsKind::Fat32)
     }
 

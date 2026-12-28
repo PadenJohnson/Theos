@@ -697,6 +697,17 @@ impl Screen {
         self.present_part(c, (0, 0, c.w, c.h), scale, dst);
     }
 
+    /// What was last sent to this screen, when it's the desktop's own pixels one for one
+    /// over all of it (rows of `width`): for holding the screen's memory against it (a
+    /// monitor on a laptop's second NVIDIA chip that showed rows that weren't the desktop's,
+    /// `nvidia::evo::held`).
+    pub fn sent(&self) -> Option<Vec<u32>> {
+        let last = self.last.borrow();
+        let l = last.as_ref()?;
+        let whole = l.dst == (0, 0, self.width, self.height) && l.part.2 * l.scale as usize / 2 == self.width && l.part.3 * l.scale as usize / 2 == self.height && l.scale == 2;
+        (whole && self.turn == Turn::No && (self.r_shift, self.g_shift, self.b_shift) == (16, 8, 0) && tint().is_none()).then(|| l.px.to_vec())
+    }
+
     /// Put part of the canvas (x, y, w, h: this screen's share of an extended desktop) on
     /// the screen in `dst`, as `present` does with all of it.
     pub fn present_part(&self, c: &crate::gfx::Canvas, part: (usize, usize, usize, usize), scale: u32, dst: (usize, usize, usize, usize)) {

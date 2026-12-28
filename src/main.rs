@@ -912,7 +912,13 @@ extern "C" fn kernel_main() -> ! {
     // screen is drawn again if the picture changed size.
     let before = (screen.width, screen.height, screen.base_addr());
     bootscreen::pause();
-    let mut view = apply_view(&mut screen, (w, h), boot_resolution().unwrap_or(settings.resolution));
+    // (With no resolution chosen, the monitor's own, the one Settings calls recommended,
+    // where Theos switches the card itself. Elsewhere the screen is as the firmware started
+    // it, and the boot loader is asked for the monitor's own from the next start:
+    // `Desktop::recommend_resolution`.)
+    let chosen = boot_resolution().unwrap_or(settings.resolution);
+    let recommended = display::INFO.lock().as_ref().and_then(|i| i.native).filter(|&m| display::vbe_present() && display::usable(m));
+    let mut view = apply_view(&mut screen, (w, h), if chosen == (0, 0) { recommended.unwrap_or(chosen) } else { chosen });
     if (screen.width, screen.height, screen.base_addr()) != before {
         bootscreen::show(&screen);
         bootscreen::step(&screen, 86, 90, "Opening your settings...");
@@ -945,6 +951,7 @@ extern "C" fn kernel_main() -> ! {
     // diagnostics (F12, then L: its test picture shows for 3 seconds before the desktop).
     let no_light = boot_option("nolight");
     let mut second: Option<Screen> = None;
+    let mut evo_look: Option<(u32, u64)> = None;
     let mut second_lit_at: Option<u64> = None;
     // Tries so far (a monitor that doesn't answer gets one more, when Settings change).
     let mut light_tries = 0;
@@ -1545,10 +1552,21 @@ extern "C" fn kernel_main() -> ! {
             { let r = desktop.set_date(rtc::date()); redraw |= r; body_only &= !r; }
             // A monitor lit after the desktop started, on another core (a laptop's second
             // NVIDIA chip is started from its VBIOS then): the desktop spreads onto it.
+            // (Such a monitor's memory held against what the desktop sent it, a few times in
+            // its first minute, for the log: `evo::held`.)
+            if let (Some((nth, at)), Some(s2)) = (evo_look, &second) {
+                if cpu::now_us() >= at {
+                    if let Some(sent) = s2.sent() {
+                        nvidia::evo::held(&sent, nth);
+                    }
+                    evo_look = (nth < 3).then(|| (nth + 1, cpu::now_us() + [10, 20, 30][nth as usize % 3] * 1_000_000));
+                }
+            }
             if nvidia::evo::take_fresh() && second.is_none() && !no_light && desktop.settings().screens != 2 {
                 if let Some(found) = display::lit_monitor() {
                     cursor.hide(&screen);
                     second = Some(use_second(found, false));
+                    evo_look = Some((0, cpu::now_us() + 6_000_000));
                     let (old, at) = (lay, ps2::mouse_pos());
                     lay = spread(&mut desktop, &mut canvas, (lw, lh), second.as_ref(), scale);
                     carry_pointer(&old, &lay, at);

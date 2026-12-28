@@ -1354,7 +1354,14 @@ impl Usb {
         self.with_writable(drive, vol, |v, dev| {
             let root = v.root();
             for (name, data) in files {
-                if let Some(old) = v.find(dev, &root, name)? {
+                // (A file of that name there already goes first. On a FAT volume, which a
+                // Theos stick's boot partition is, that's `fat_delete`: `delete` is exFAT's
+                // alone, and asking it here made every save to a stick that already held a
+                // log fail as "This drive is read-only", from the day this was written, 12
+                // December 2026, until the 28th, when it was first tried on a laptop.)
+                if v.is_fat() {
+                    v.fat_delete(dev, &root, name)?;
+                } else if let Some(old) = v.find(dev, &root, name)? {
                     v.delete(dev, &old)?;
                 }
                 v.create_file(dev, &root, name, data)?;

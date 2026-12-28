@@ -3490,6 +3490,9 @@ impl Desktop {
                     kprintln!("display: trying a new resolution (previous {:?})", prev);
                     self.display_trial = Some((prev, now + 15 * HZ));
                     redraw = true;
+                } else if let Some(said) = self.recommend_resolution(&text) {
+                    self.toast = Some((said, now + 12 * HZ));
+                    redraw = true;
                 }
             }
         }
@@ -5191,6 +5194,34 @@ impl Desktop {
     }
 
     // ---- screen resolution ---------------------------------------------------------------
+
+    /// The monitor's own resolution as the one Theos starts in, when nobody has chosen one:
+    /// where the firmware started the screen smaller than that and offers it, it's written
+    /// into the boot settings for the next start, as a trial like any other (that start asks
+    /// "Keep this resolution?", and goes back if nobody answers). Once only: a note left in
+    /// the boot settings says it's been done, so a person who goes back isn't asked at every
+    /// start. What to tell the person, if it was written. (Where Theos switches the card
+    /// itself the desktop is at the monitor's own from the first: `main.rs`.)
+    fn recommend_resolution(&mut self, text: &str) -> Option<String> {
+        const DONE: &str = "# theos-recommended";
+        let info = crate::display::INFO.lock().clone()?;
+        let best = info.native?;
+        let fits = best != info.boot && best.0 >= info.boot.0 && best.1 >= info.boot.1 && info.modes.contains(&best) && crate::display::usable(best);
+        if self.settings.resolution != (0, 0) || crate::display::vbe_present() || !fits || crate::display::configured(text).is_some() || text.contains(DONE) {
+            return None;
+        }
+        let new = format!("{}{} {}x{}\n", crate::display::with_resolution(text, Some(best), Some(None)), DONE, best.0, best.1);
+        match crate::display::write_config(&mut self.storage, &mut self.usb, &new) {
+            Ok(()) => {
+                kprintln!("display: this monitor's own resolution, {}x{}, is asked of the boot loader from the next start (the firmware started it at {}x{})", best.0, best.1, info.boot.0, info.boot.1);
+                Some(format!("This screen's recommended resolution, {} x {}, will be used from the next start", best.0, best.1))
+            }
+            Err(e) => {
+                kprintln!("display: the monitor's own resolution couldn't be written for the next start: {}", e);
+                None
+            }
+        }
+    }
 
     /// Write a new resolution into the boot settings as a trial (restart follows).
     fn try_resolution(&mut self, m: Option<(u32, u32)>) -> Result<(), String> {
@@ -6973,7 +7004,13 @@ impl Desktop {
             }
             App::Settings => {
                 let screen = self.screen;
-                match self.settings_app.on_press(x, y, body, &self.settings, screen) {
+                let action = self.settings_app.on_press(x, y, body, &self.settings, screen);
+                // (A screen of Display's picture held: the pointer is this window's until the
+                // button comes up.)
+                if self.settings_app.dragging() {
+                    self.capture = true;
+                }
+                match action {
                     SettingsAction::None => {}
                     SettingsAction::Redraw => redraw = true,
                     SettingsAction::Change(n) => {
@@ -7350,12 +7387,26 @@ impl Desktop {
                 let (app, body) = (self.windows[i].app, self.windows[i].body());
                 if released {
                     self.capture = false;
+                    if app == App::Settings && self.settings_app.dragging() {
+                        // (A screen put where it stands, or made the main one.)
+                        return match self.settings_app.on_release(x, y, &self.settings) {
+                            SettingsAction::Change(n) => {
+                                self.apply_settings(n);
+                                true
+                            }
+                            SettingsAction::None => redraw,
+                            _ => true,
+                        };
+                    }
                     if let Some(h) = self.hosted(app) {
                         return redraw | h.on_release(x, y, body);
                     }
                     return redraw;
                 }
                 if buttons & 1 != 0 {
+                    if app == App::Settings && self.settings_app.dragging() {
+                        return redraw | self.settings_app.on_drag(x, y);
+                    }
                     if let Some(h) = self.hosted(app) {
                         return redraw | h.on_drag(x, y, body);
                     }

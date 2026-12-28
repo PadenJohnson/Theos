@@ -117,6 +117,8 @@ static LIT_AT: AtomicU64 = AtomicU64::new(0);
 /// The chip's registers, where what's written through BAR1 arrives only once flushed (0: it
 /// arrives by itself).
 static FLUSH_AT: AtomicU64 = AtomicU64::new(0);
+/// The chip's registers, once a monitor is lit (for looking at its memory later: `held`).
+static REGS_AT: AtomicU64 = AtomicU64::new(0);
 
 /// The desktop has written a picture to the monitor: flushed through, where the chip wants
 /// that (`bar1`).
@@ -125,6 +127,80 @@ pub fn sent() {
     if base != 0 && SHOWN.lock().is_some() {
         flush(&Bar0::at(base));
     }
+}
+
+/// The monitor's memory held against what the desktop last sent it (`sent`: rows of the
+/// monitor's width, the whole picture), and what's found said in the log: how many pixels
+/// differ, read back through BAR1 and (the first time, and whenever BAR1's reading differs)
+/// through BAR0, which is the way the test picture went in; and for the rows that differ,
+/// whether they're what was sent some columns along or some rows away, which is what a
+/// photo of the Latitude E6530's monitor looked like on 28 December 2026. `nth`: which
+/// look this is since the monitor was taken on.
+pub fn held(sent: &[u32], nth: u32) {
+    let shown = SHOWN.lock();
+    let Some(s) = shown.as_ref() else { return };
+    let (w, h, row) = (s.w as usize, s.h as usize, s.pitch as usize / 4);
+    if sent.len() != w * h || w == 0 {
+        return;
+    }
+    let through = |read: &dyn Fn(usize) -> u32| -> (u64, Vec<usize>) {
+        let (mut differ, mut rows) = (0u64, Vec::new());
+        for y in 0..h {
+            let n = (0..w).filter(|&x| read(y * row + x) & 0x00ff_ffff != sent[y * w + x] & 0x00ff_ffff).count();
+            if n != 0 {
+                differ += n as u64;
+                rows.push(y);
+            }
+        }
+        (differ, rows)
+    };
+    // SAFETY: inside the mapping of BAR1 the picture was given.
+    let by_bar1 = |i: usize| unsafe { core::ptr::read_volatile((s.virt as *const u32).add(i)) };
+    let (differ, rows) = through(&by_bar1);
+    let base = REGS_AT.load(SeqCst);
+    let mut by_bar0 = None;
+    if base != 0 && (nth == 0 || differ != 0) {
+        let b = vram_read(&Bar0::at(base), FB, row * h * 4);
+        let at = |i: usize| b.get(i * 4..i * 4 + 4).map_or(0, |x| u32::from_le_bytes([x[0], x[1], x[2], x[3]]));
+        by_bar0 = Some(through(&at).0);
+    }
+    // The rows that differ: are they what was sent, some columns along (the row turned round
+    // on itself), or the row some rows up or down? Looked at 64 pixels of each.
+    let (mut along, mut away, mut neither) = (alloc::collections::BTreeMap::<usize, u32>::new(), alloc::collections::BTreeMap::<i32, u32>::new(), 0u32);
+    let picks: Vec<usize> = (0..64).map(|k| (k * w / 64 + 7) % w).collect();
+    for &y in rows.iter() {
+        let fits = |sy: usize, shift: usize| picks.iter().filter(|&&x| by_bar1(y * row + x) & 0x00ff_ffff == sent[sy * w + (x + shift) % w] & 0x00ff_ffff).count();
+        // (A row of one colour fits any way: only a clear best counts.)
+        let best_along = (1..w / 16).map(|k| k * 16).map(|k| (fits(y, k), k)).max().unwrap_or((0, 0));
+        let best_away = (-24i32..=24).filter(|d| *d != 0 && (y as i32 + d) >= 0 && ((y as i32 + d) as usize) < h).map(|d| (fits((y as i32 + d) as usize, 0), d)).max().unwrap_or((0, 0));
+        let as_it_is = fits(y, 0);
+        if best_along.0 >= 56 && best_along.0 > as_it_is + 8 && best_along.0 >= best_away.0 {
+            *along.entry(best_along.1).or_insert(0) += 1;
+        } else if best_away.0 >= 56 && best_away.0 > as_it_is + 8 {
+            *away.entry(best_away.1).or_insert(0) += 1;
+        } else {
+            neither += 1;
+        }
+    }
+    let most = |m: &mut Vec<(u32, String)>| {
+        m.sort_by(|a, b| b.0.cmp(&a.0));
+        m.iter().take(6).map(|(n, what)| format!("{} row(s) {}", n, what)).collect::<Vec<_>>().join(", ")
+    };
+    let mut said: Vec<(u32, String)> = along.iter().map(|(k, n)| (*n, format!("are what was sent {} columns along", k))).collect();
+    said.extend(away.iter().map(|(d, n)| (*n, format!("are the row {} {}", d.unsigned_abs(), if *d < 0 { "above" } else { "below" }))));
+    kprintln!(
+        "nvidia: the monitor's picture against what the desktop sent it ({} s on): {} of {} pixels differ read back through BAR1{}; {} row(s) differ{}{}",
+        (crate::cpu::now_us().saturating_sub(LIT_AT.load(SeqCst))) / 1_000_000,
+        differ,
+        w * h,
+        match by_bar0 {
+            Some(n) => format!(", {} through BAR0", n),
+            None => String::new(),
+        },
+        rows.len(),
+        if rows.is_empty() { String::new() } else { format!(" (the first row {}, the last {})", rows[0], rows[rows.len() - 1]) },
+        if rows.is_empty() { String::new() } else { format!(": {}{}{} like neither", most(&mut said), if said.is_empty() { "" } else { "; " }, neither) }
+    );
 }
 
 /// The lowest rows of what the monitor's picture holds just now (a quarter of it), read back
@@ -754,6 +830,7 @@ impl Light<'_, '_> {
                 // whoever is looking can tell whether the monitor shows a picture that's in
                 // video memory rightly, apart from how the desktop's gets there.)
                 LIT_AT.store(crate::cpu::now_us().max(1), SeqCst);
+                REGS_AT.store(r.place(), SeqCst);
                 kprintln!("nvidia:   the test picture stays for {} seconds, then the desktop is drawn there", TEST_SECONDS);
                 FRESH.store(true, SeqCst);
                 Ok(format!("{}, and the desktop can draw to it through BAR1", what))

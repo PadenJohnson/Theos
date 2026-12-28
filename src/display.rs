@@ -391,7 +391,9 @@ pub fn installed_logs(storage: &mut Storage, usb: &Usb) -> Vec<(&'static str, Ve
                 let boot_dir = vol.find(dev, &root, "boot").ok().flatten().filter(|d| d.is_dir).ok_or("no Theos")?;
                 vol.find(dev, &boot_dir, "kernel").ok().flatten().ok_or("no Theos")?;
                 let mut logs = Vec::new();
-                for (name, copy) in [("LASTLOG.TXT", "DISK-LASTLOG.TXT"), ("THEOSLOG.TXT", "DISK-THEOSLOG.TXT"), ("STOPPED.TXT", "DISK-STOPPED.TXT")] {
+                // (And what was saved beside them of a monitor on a laptop's second NVIDIA
+                // chip: the chip's registers and what the picture's memory held.)
+                for (name, copy) in [("LASTLOG.TXT", "DISK-LASTLOG.TXT"), ("THEOSLOG.TXT", "DISK-THEOSLOG.TXT"), ("STOPPED.TXT", "DISK-STOPPED.TXT"), ("NVREGS.BIN", "DISK-NVREGS.BIN"), ("NVFB.BIN", "DISK-NVFB.BIN")] {
                     if let Some(f) = vol.find(dev, &root, name).ok().flatten() {
                         if let Ok(data) = vol.read_file(dev, &f) {
                             logs.push((copy, data));
