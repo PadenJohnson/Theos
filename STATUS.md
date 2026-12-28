@@ -59,19 +59,21 @@ font cutter in Bravo; and **the HDMI monitor on its NVIDIA chip lit**, 1920 by 1
 with the desktop on it, Mirror and Extend both taken. The picture there isn't right yet:
 rows of older pictures are left in it. **Its next log**, the lines to read:
 
-- **The HDMI monitor's picture** (lit since 28 December; the test picture clean, the
-  desktop on it wrong, twice, in two different ways): the log's lines after `nvidia: HDMI
-  1: lighting it`: `a whole picture written through BAR1 by 4 KiB pages on 8 core(s): N of
-  2073600 pixels didn't arrive ...`, the same `by 64 KiB pages` (or 128), `BAR1 is used by
-  ...`; and, from six seconds after the desktop takes the monitor, up to four lines
-  `nvidia: the monitor's picture against what the desktop sent it (N s on): N of 2073600
-  pixels differ read back through BAR1, N through BAR0; N row(s) differ ...: N row(s) are
-  what was sent K columns along ...`. **Those lines settle where the fault is**: in what's
-  written (and then how it's moved), or, if nothing differs while the monitor shows
-  otherwise, after the memory. `NVFB.BIN` comes with the log (F12, then S, with the fault on
-  the monitor: saved to the stick now, also from a Theos started off the disk).
+- **The HDMI monitor's picture** (lit since 28 December; shown as five copies side by side
+  on three tries, and a film of the fourth showed why: the chip's display engine reads the
+  picture's memory in another order than the way Theos wrote it; "Done lately"). Theos now
+  writes it the engine's way. What the try should show: the monitor one dark colour for a
+  moment, then the test picture, right, for four seconds, then the desktop, right. The
+  log's lines: `nvidia:   BAR1 at 0xe0000000 (256 MiB) by 64 KiB pages: ...` and `the test
+  picture, written through BAR1, stays for 4 seconds; then the desktop is drawn there`. A
+  photo or a film of the monitor says more than the log can.
+- **The Terminal's tests** (since 28 December, evening): `tests` lists them, `test all`
+  runs the 46 and ends with `all 47 checks as they should be`.
 - **Photos** on the installed Theos, where it was stopped: the log's `Photos: theos: N
-  photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`.
+  photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`
+  (on the evening of the 28th it opened there with its thumbnails remembered, so the
+  decoding on other cores still hasn't been seen on the laptop: a photo it hasn't seen,
+  copied into Theos storage, would show it).
 - **The log saved when an app stops** (since 28 December; seen in the test machine with an
   app made to fail): should any app stop there, its notice ends "Log saved: STOPPED.TXT."
   and that file is on the stick's boot partition beside the others (from
@@ -161,6 +163,28 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **The second screen's five copies and the chip's two orders of memory; the Terminal's
+  tests listed and found** (28 December, evening). The laptop's fourth log of the day came
+  with a film of the HDMI monitor, and the film settled it: the monitor shows a picture
+  right only when it's written through the chip's second window mapped by the chip's big
+  pages. The display engine reads the picture's memory in another order than the first
+  window does (inside each 64 KiB the kibibytes change places, by a rule worked out from
+  one line of the log and borne out by where the film has the picture's edge five times).
+  My check had read every picture back through the first window, called the right way
+  wrong and picked the other, three tries running; and what I'd reported as a clean test
+  picture was the one the check itself had written back the right way. Theos now maps the
+  picture by the big pages and writes the test picture the way the desktop writes; the
+  trial with its seconds of noise, the comparison that never ran on the laptop and the
+  two-megabyte sample saved with every log are gone (188 lines of the kernel's Rust
+  fewer). Untried on the laptop. The same log has the save to the stick from a Theos
+  started off the disk, and Display's screens dragged, as they should be. **The Terminal**:
+  `tests` lists Theos's tests of itself in groups, `tests find words` looks for some, `test`
+  runs all, a group, numbers or those with words in their names, and ends with a count;
+  Bravo programs of one's own in a folder called Tests are listed and run too; `help` says
+  so (asked for with the stick: `selftest` was never in `help`). The listing and finding is
+  a Bravo program the Terminal carries, with a check beside it; the Terminal's Rust that
+  hands it the names and runs what it picks is about 95 lines more.
 
 - **The save to the stick that couldn't, the screens dragged into place, the recommended
   resolution, and the monitor's picture looked at from inside** (28 December, later
@@ -1203,9 +1227,35 @@ Newest first; each has its account, with figures, in
 - **Of old images, three of a kind are kept** on the computer Theos is written on (27
   December 2026): the current one, the one before it, and the last one checked that's kept
   long. Copies a test wrote into go when the work's done.
+- **The windows themselves move into Bravo next** (28 December 2026, evening; recommended
+  that afternoon and taken up: "Please work on the recommended"). Three things asked for on
+  the laptop tries of that day (blank pages in the PDF app, the screens dragged in Settings,
+  the menu's box to type in) had to be written in Rust, because a part in Bravo can lay a
+  page out and can't yet own its presses, its drags or its drawing; and two faults found
+  there by hand were in that Rust. Before it, the boot loader's round. The order is under
+  "What I'd do next".
+- **Secure Boot asks once for each PC** ("once per pc is good for now", 28 December 2026):
+  today it asks once for each boot loader of Theos's a PC hasn't met.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
+
+**In hand since 28 December 2026, evening**, before the numbered list below:
+
+- **The boot loader's round**, one change of loader: Secure Boot approved once for each PC
+  whatever loader of Theos's comes after (the loader signed with Theos's own key, and that
+  key's certificate what a PC is asked to accept, where today it's each loader's own hash),
+  and the recommended resolution chosen by the loader at the first start, where today a
+  PC whose firmware starts smaller gets it from the second. It replaces the stick's loader,
+  which means one more approval on each PC with Secure Boot on: asked before it goes on.
+- **The windows into Bravo**, a push at each step: **(1)** what a window needs given to a
+  part in Bravo (presses, drags, letting go, keys, and drawing by its own strokes, as the
+  Files window already draws); **(2)** Settings whole, so that the drag of Display's screens
+  is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
+  and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
+  them, a walk through every app in the test machine (opened, its main thing done, saved,
+  opened again), which would have caught Photos and the save to the stick before the laptop
+  did.
 
 Across everything below, in this order:
 
