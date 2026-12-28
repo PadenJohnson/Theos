@@ -41,6 +41,15 @@ size by measuring there, and the 3D Viewer's grain filter rightly keeps 32-bit; 
 its disk and starts from it in 4.5 s. HDMI on its NVIDIA chip was refused again on all six
 ways. **Its next log**, the lines to read:
 
+- **The night of 28 December's work** (in the test machines only so far): in the Terminal,
+  `selftest` (typed, then Enter): every line beginning "ok" down to the shaders' and the
+  prompt, which says the laptop's own processor runs the new machine code as the
+  interpreter runs the same programs (texts compared and joined, numbers' signs, 300
+  texts written out; `bravo selftest: ok` forty times in the log); and Writer's
+  "Save as PDF" of a few typed lines, then that PDF opened: the log's `parts: ttf ready in
+  N us` and `Writer: saved new "....pdf"`, and the lines shown. A PDF with accented
+  letters from a program that names none of its letters (ReportLab's do), if there's one
+  to hand, should read "Café" where it read "CafA".
 - **The stick, seen from the installed Theos** (seen from the stick's own on 19 December):
   the installed Theos's log (DISK-LASTLOG.TXT, started from the disk) with the stick's
   `"USB Flash Drive"` line, then `later: copying 3 file(s) ...` and diagnostics saved on
@@ -124,6 +133,20 @@ ways. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **Scanned pages at the old speed again, and `abs` and a minus sign as sums** (28
+  December, morning; in the test machines only): two things the night's counting and
+  profiles had pointed at. A scanned page in a PDF (the fax packings scanners write) took
+  three times as long to unpack as in the Rust it replaced, a quarter of it in one search
+  that began at the row's beginning every time, as the Rust's does; `fax.bravo` now goes
+  on from where it had got to (and from the beginning again only if a damaged page takes
+  the row back): a page of 1728 by 2200 dots in 127 thousandths of a second where it took
+  356 (the Rust: 117), and the two-dimension kind in 160 where it took 331 (the Rust:
+  157). Every dot as the Rust unpacks it, on 81,000 unpackings of whole and damaged
+  pictures. And `abs` of a number and a number with a minus sign before it are an
+  instruction of the processor's each, where each was an expression handed to the
+  interpreter: the spreadsheet's going over asks Rust a sixth less often for it, and is a
+  hundredth or two quicker (64 thousandths of a second the first time, 31 after an edit).
 
 - **Texts in Bravo's machine code: written out, compared, emptied and joined without the
   interpreter** (28 December, towards morning; in the test machines only): the lesson the
@@ -1182,7 +1205,21 @@ Across everything below, in this order:
    (a sixth), `abs` and a minus sign of numbers (a seventh), a `try` begun and ended. So
    next of the compiler's, by that count: `abs`, a minus sign and rounding of numbers as
    sums machine code does (small); a table's entry read by a straight call; then (2), the
-   records.
+   records. **`abs` and a minus sign are done** (that morning: a hundredth or two off the
+   workbook's going over, which asks 29,000 times a go now); rounding isn't. And the
+   scanned page no longer waits on (3): its search goes on from where it was, and a page
+   is back at the speed it had in Rust.
+   **Where the workbook's going over spends its time after all that** (the profile of
+   that morning, and the counting build's new count of what the interpreter carries out
+   itself): 39% in what machine code still asks Rust for, 22% in machine code, 18% in the
+   interpreter with no machine code above it (its own loop, and failures carried back to
+   the `try` that answers them: the engine's three files say "not my function" to each
+   other by failing, 291 times a go), 8% in the straight calls. So the order from here, of
+   the compiler's: a table's entry read by a straight call (a quarter of the askings);
+   records, lists and cases made by machine code (a fifth; (2) above); a `try` begun and
+   ended and a failure carried back without the interpreter; the sums whose side isn't
+   known to be a whole number looked at as they run, as `abs` is now (they send machine
+   code back to the interpreter today); then (3).
    What the profiles said before (22 December, after the frames), and what's done so far:
    what the ACPI interpreter showed (21 December), machine code that isn't left for a
    tree, a `try` or a plain instruction (left a twentieth as often, 5 to 12% quicker), and
@@ -1854,7 +1891,8 @@ on a real computer yet, which is the first thing on the list):
    scanned page of a PDF 356 ms (123 in Rust), 10,000 songs' tags three seconds the first
    time (a tenth of one), a locked Windows drive read at half its speed; the search as it
    was. The workbook's time is texts compared a letter at a time, each one asked of Rust:
-   the compiler's next lesson.
+   the compiler's next lesson. **Done before that morning was out**: the workbook 64 ms
+   the first time and 31 after each edit; a scanned page 127 ms.
 7. **Drawing by the processor on every PC**: dragging and scrolling on a 4K screen, and
    tearing; 3D in a small window at 24 ms a picture on a Pi. A graphics chip doing it
    (Graphics, 1; the Steam Deck's is the one to begin with).
