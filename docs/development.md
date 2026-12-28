@@ -158,6 +158,7 @@ may point the other way now.)
 - [Bravo's machine code made quicker, the second step: lists emptied where they are, `maths`'s words called straight, a pile's top taken off (2026-12-27, evening)](#bravos-machine-code-made-quicker-the-second-step-lists-emptied-where-they-are-mathss-words-called-straight-a-piles-top-taken-off-2026-12-27-evening)
 - [Every part against its Rust again, and what machine code asks Rust for (2026-12-28)](#every-part-against-its-rust-again-and-what-machine-code-asks-rust-for-2026-12-28)
 - [What a PDF's fonts say, in Bravo, with letters with accents put right; and a font cut down for a new PDF (2026-12-28)](#what-a-pdfs-fonts-say-in-bravo-with-letters-with-accents-put-right-and-a-font-cut-down-for-a-new-pdf-2026-12-28)
+- [Texts in Bravo's machine code: written out, compared, emptied and joined without the interpreter (2026-12-28, towards morning)](#texts-in-bravos-machine-code-written-out-compared-emptied-and-joined-without-the-interpreter-2026-12-28-towards-morning)
 
 **Games and 3D**
 
@@ -10124,9 +10125,10 @@ loop).
   Rust where it wrote into it (in Theos itself, that's a stop of everything). None of
   Theos's own fonts is like that, and nothing else is cut down; the part says the font
   can't be read, and the whole font goes into the PDF, as for any other it can't read.
-- **A row gathered with `&`** is copied whole each time (above): the part pushes a
+- **A row gathered with `&`** was copied whole each time (above): the part pushed a
   shape's bytes one at a time where the Rust copied them at once, and takes 2 to 5
-  thousandths of a second where the Rust took 1 to 4.
+  thousandths of a second where the Rust took 1 to 4. (Mended in the compiler before
+  morning, below, and the part joins them on again.)
 
 ### Pages, and Theos itself
 
@@ -10165,6 +10167,148 @@ Of a PDF's fonts, what's Rust now is Theos's own reader of TrueType, OpenType an
 fonts (`src/fontfile`, 2,300 lines), which everything Theos draws goes through, and the
 few hundred lines in `fonts.rs` that ask it. Of the PDF reader: a page's instructions
 (`render.rs`, 1,700 lines), and new PDFs written (`write.rs`, 330).
+
+## Texts in Bravo's machine code: written out, compared, emptied and joined without the interpreter (2026-12-28, towards morning)
+
+The third piece of the night's plan: the lesson the counting chose (above). A Bravo
+program compares words with words written out all day (`if key is "enter"`, `c >= "a"`),
+and for every one of them machine code asked the interpreter: the expression handed over
+whole, both texts counted once more, compared, and let go of again. A text written out by
+itself was made by a call. A working place that might hold anything was emptied by a
+call. And two texts joined were a call that copied both.
+
+### What machine code does now
+
+- **A text written out is one of the program's constants.** The lowering keeps each
+  different text once (`Lower::text_constant`, beside the lists written out in full that
+  were kept so already), made as the program starts; where a program wants the text as a
+  value, machine code reads the constant where it lies and counts one more holder, which
+  it did for lists already. (Not in a program that's being stepped through.)
+- **Something compared with a text written out is an instruction of its own**: six new
+  operations, `EqC`, `NeC`, `LtC`, `LeC`, `GtC`, `GeC`, whose second side is the text's
+  number among the constants. Nothing is counted or let go of. With the text written first
+  the comparison is turned round.
+- **Two texts compared, or two things of any kind that takes room** (lists, records, a
+  text a function gave back) **compared for being the same**, are the instructions there
+  were for numbers, where they were expressions for the interpreter.
+- **Machine code asks Rust's own comparison straight** for all of those: a new address in
+  what machine code is handed as it's gone into (`Ctx::straight`), called with the frame,
+  the places and which question it is, as `maths`'s words have been called since the day
+  before. The answer is yes or no; or "can't say" where a comparison of texts is handed
+  something that isn't one, and then the interpreter is gone back to and says what's
+  wrong.
+- **A working place that may hold anything is emptied by machine code** (`Clear`): what's
+  counted is let go of by the piece of code frames are emptied with.
+- **Two things joined (`a & b`) are an instruction**, asked of the same function. And
+  **onto a name's own value, what's joined on is added where the first lies**, if nothing
+  else holds it (`run::join_onto`: texts, lists, lists of bytes and of numbers of a size),
+  with the interpreter as with machine code. A row of pieces (`s = s & line & "\n"`) has
+  every piece worked out first, in the order written, and then each joined onto the
+  name's own value; into another name, the first two are joined in a working place and
+  the rest onto that. Until now every join copied everything joined so far.
+
+Programs kept made ready have a new format number (15).
+
+### A fault it uncovered in the ARM code maker
+
+The spreadsheet's own check failed on the first try: `DEC2BIN(10)` came out "N#N#". The
+engine's text of figures ("0123456789AB...") had become its 290-somethingth constant, and
+machine code on the Raspberry Pi's processor read the constant 256 before it. The
+instruction that moves an address on by a number of bytes takes twelve bits of them, and
+only those twelve were written: an address moved on by 4,096 bytes or more wasn't. It had
+been so since constants were first read by machine code; no program had 257 of them
+until every text written out became one. Now the bits above the twelve are added by a
+second instruction (`arm64.rs`: `plus`). A PC's code never had the fault (its instruction
+takes the whole number). `tests/run/native_many_texts.bravo` has 300 texts written out and
+looks at every one.
+
+### Held to
+
+Three new programs in `tests/run`, each run with machine code (made sure of) and without,
+kept as bytes and read back, and on a PC's code under emulation; all three come out the
+same lines as the tool built before the change gives, which is what says nothing a
+program can see has changed:
+
+- `native_texts.bravo`: letters sorted into kinds with the text written second and first;
+  texts compared six ways as values kept in names and as what an `if` and a `while` go by;
+  a text that may not be there; texts in a record's fields; the same text written out
+  thirty thousand times; lists and records compared for being the same. Every line worked
+  out by hand as well.
+- `native_joins.bravo`: texts, lists, lists of bytes and of 16- and 32-bit numbers
+  gathered a piece at a time, with a copy kept part of the way through (which must stay as
+  it was: where something is held twice it's never changed where it lies); joined into
+  another name, before a name's own value, onto itself; rows of several pieces, with a
+  piece that reads the name it's joined onto; a name handed over to be changed and joined
+  onto there; a record's fields; and a piece that fails part of the way along a row, where
+  whoever answers the failure must find that nothing of that row had been joined on.
+- `native_many_texts.bravo`: the 300 texts.
+
+`bravotest language`, made sure of: 1,091 checks, none failed. The spreadsheet's own check
+(586 formulas, 592 fills, 3,103 help answers against the Rust engine, to the bit): none
+different; it's what caught the fault above.
+
+### What it changed
+
+Counted first, by the build that counts. The spreadsheet's machine code asked Rust
+19,199,822 times in its tool's run and asks 4,023,721 times now. Working the workbook out
+220 times with its formulas read (which is what happens after an edit) asked 22,584,692
+times and asks 7,695,822: for each going over of 599 formulas, 35,000 askings where there
+were 103,000. What's left there, in the order it weighs: a table's entry read (a fifth), a
+record, a list or a case made (a sixth), `abs` and a minus sign of numbers (a seventh),
+a `try` begun and ended, something put in a table.
+
+Timed on the Pi 4 with nothing else running, by the tools as they were after the fonts
+(59ff29f) and as they are now, every timing line there is:
+
+| | The Rust | Bravo before | Bravo now |
+|---|---|---|---|
+| The spreadsheet's workbook, first time | 3.8 ms | 94.0 ms | 64.8 ms |
+| The same after an edit | 3.8 ms | 39.3 ms | 31.7 ms |
+| The firmware's methods, all 94 machines together | 3.0 s | 28.1 s | 27.4 s |
+| The firmware loaded and started, all 94 | 2.1 s | 18.8 s | 18.5 s |
+| The table of what firmware seldom does, its methods | 9.1 ms | 164 ms | 146 ms |
+| The songs' tags, 200 songs | 1.8 ms | 66.7 ms | 63.2 ms |
+| A key typed, by the keys in Bravo | | 4.57 µs | 4.43 µs |
+| 40,000 pieces of eight bytes joined onto a row, one at a time | | 1.5 s | 0.02 s |
+| A million of them | | (not waited for) | 0.2 s |
+
+The workbook is a third quicker the first time and a fifth quicker after an edit. The
+firmware's interpreter gains 2 to 3%: its askings are records made, not texts. The rest
+are as they were, to within what two runs differ by: the folders' listings, files read and
+written, the fuzzy matching, the unpacker, scanned pages, the Files window, Settings'
+pages, reading aloud, locked drives. And one reads slower, said plainly: a PDF's colour
+function takes 4 to 8% longer in this build (2.7, 9.4 and 5.8 millionths of a second
+where the build before took 2.5, 8.8 and 5.5), while the processor's instructions for it,
+counted, are 0.3 to 0.6% more (1,363.7 million where there were 1,356.1, for the first):
+the same work laid out otherwise in memory, which is how two builds of this code have
+differed before, by up to 8% either way.
+
+A font cut down for a new PDF joins each shape's bytes on again (it pushed them a byte at
+a time while joins copied everything): the same bytes as before.
+
+### In Theos itself
+
+In the ARM test machine (the release kernel, under KVM), with every part's machine code
+made again by the new makers: the PDF reader's three pictures of the night before, dot
+for dot; the Terminal's `selftest`, which now runs 38 programs with machine code and with
+the interpreter alone (the three new ones, and the five of the 27th that weren't in it
+yet): 39 lines, every one "the same as the interpreter alone shows", and the shaders bit
+for bit; Writer's "Save as PDF", the same 12,587 bytes and the same page shown; and the
+Calculator, which is a Bravo program, working a sum out (12 × 34 + 5: 413).
+
+On the emulated PC (the PC's release kernel, every part's machine code made for x86-64 by
+the same makers): the Terminal's `selftest`, the same 39 lines, each "the same as the
+interpreter alone shows". And as a PC's code in the tool, under emulation (`pcbravo.sh`):
+the three new programs, the same lines with machine code and without; the font cutter's
+check (968 cuttings), the fonts' and the colour functions', as before.
+
+### Left
+
+What the count says is next, in the order it weighs in the spreadsheet's going over of a
+workbook: a table's entry read by a straight call; records, lists and cases made by
+machine code; `abs`, a minus sign and rounding of numbers as sums the processor does; a
+`try` begun and ended without Rust. And, noted while reading the profile, a loop over a
+list of whole numbers as tight as a loop over bytes is.
 
 # Games and 3D
 

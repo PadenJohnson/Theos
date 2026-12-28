@@ -1469,6 +1469,21 @@ being held meanwhile, as is anything read out of a record inside a record. And a
 item or a field in the middle of something bigger (a word's arguments, a text's pieces) is
 worked out by instructions before the bigger thing is, in the order written.
 
+**Texts compared and joined** (28 December 2026). A text written out (`"enter"`) is one of
+the program's constants, kept once however often it's written and read where it lies.
+Something compared with one (`key is "enter"`, `c >= "a"`) is an instruction with the
+constant's number in it (`Op::EqC` and five more); two texts compared, and two lists or
+records compared for being the same, are the instructions numbers had. For all of them
+machine code calls Rust's own comparison straight, with the frame and the places, by an
+address it's handed as it's gone into (`Ctx::straight`), and goes by the answer; nothing
+is counted, made or let go of. `a & b` is an instruction too, asked of the same function.
+Onto a name's own value (`out = out & more`), what's joined on is added where the first
+lies, if nothing else holds it, so that a text or a row gathered a piece at a time costs
+what's added and not everything gathered so far; where something else holds it (a copy
+was kept), a new one is made of both, as before, and the copy is as it was. A row of
+pieces (`s = s & line & "\n"`) has each piece worked out first, in the order written,
+and then each joined on. The interpreter does the same where there's no machine code.
+
 **`for each change` in machine code** (16 December 2026). A loop that changes each item
 of a list where it stands goes round in machine code when the list is one of the
 function's own names: the next item is moved out of the list into its place (the list's

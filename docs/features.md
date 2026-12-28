@@ -1495,7 +1495,13 @@ Kids mode.
     set to `[]` is emptied where it is and keeps its room, and the top of a pile is taken
     off by machine code: a PDF's calculated colour function takes two fifths of the time it
     took that morning (5.4 millionths of a second for 13.6, on a Raspberry Pi 4), and a
-    letter of a PostScript font under a third (45 for 152).
+    letter of a PostScript font under a third (45 for 152). Since 28 December 2026 words
+    compared with words written out (`if key is "enter"`), two texts compared, and texts
+    and lists joined are machine code's too, and something gathered a piece at a time
+    (`out = out & more`) grows where it lies and is no longer copied whole each time:
+    a spreadsheet of 599 formulas is worked out in 65 thousandths of a second where it took
+    94, and in 32 after an edit where it took 39, and forty thousand pieces joined onto a
+    text take two hundredths of a second where they took one and a half.
   - **Made ready once (new)**: a program opened again starts at once. The first time,
     Theos reads, checks and makes machine code for it (the Calculator: 41 ms on a
     Raspberry Pi 4's speed); then it keeps it made ready, machine code and all, until it
