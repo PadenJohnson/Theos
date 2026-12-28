@@ -1,0 +1,33 @@
+-- The Terminal's finder of tests (`used/terminal_tests.bravo`, which the Terminal carries
+-- and asks whenever `tests` or `test` is typed there), asked each of the lines in the
+-- `.in` file beside this with a made-up set of tests: what it lists, what it finds, what
+-- it picks to run and what it says when there's nothing to pick.
+
+use "terminal_tests"
+
+function main()
+    let carried = [
+        "limits|a call as a statement",
+        "limits|a list added to for ever",
+        "machine|sums, loops, lists and records",
+        "machine|texts compared, with texts written out and with each other",
+        "machine|texts and lists joined, onto a name's own value and held twice",
+        "machine|`try` begun and ended, failures caught from calls down",
+        "shaders|the lit shader",
+    ]
+    let own = ["Wi-Fi joins", "Printer answers"]
+    let none: list of text = []
+    while true
+        let typed = ask("")
+        if typed is "" then
+            leave
+        end
+        if starts_with(typed, "alone ") then
+            show "> {part(typed, 7, count(typed))}   (no programs of one's own)"
+            answer(carried, none, part(typed, 7, count(typed)))
+        else
+            show "> {typed}"
+            answer(carried, own, typed)
+        end
+    end
+end

@@ -1,0 +1,289 @@
+-- The Terminal's tests, put in groups, listed, found and picked to be run. The Terminal
+-- carries this file and asks `answer` each time `tests` or `test` is typed there
+-- (apps/docs/src/terminal.rs); `run/terminal_tests.bravo` here holds it to what it should
+-- say.
+--
+-- `answer` is given the tests the Terminal carries, in the order it keeps them, each as
+-- "group|name"; the names of the Bravo programs in the folder Tests at the top of Theos
+-- storage; and the line as it was typed ("tests", "tests find joined", "test 12").
+--
+-- What it shows is what the Terminal shows, but for two kinds of line. One that begins
+-- "~" is shown faint, without the "~". One that begins "run " is for the Terminal itself:
+-- "run 7 8 9" is the numbers of the tests it carries to run now, one after another, and
+-- "run own " with a name after it is one of the person's own programs to run.
+
+record Test
+    number: whole
+    group: text
+    name: text
+end
+
+-- What a group of tests holds Theos to, in a line.
+function about(group: text) returns text
+    if group is "limits" then
+        return "programs that must be stopped: calls without end, memory filled"
+    end
+    if group is "machine" then
+        return "machine code against the interpreter alone: both must show the same"
+    end
+    if group is "shaders" then
+        return "the 3D core's shader written in Bravo against the one in Rust"
+    end
+    if group is "yours" then
+        return "the Bravo programs in the folder Tests of Theos storage"
+    end
+    return ""
+end
+
+-- Every test, numbered from 1: the Terminal's own in its order, then the person's.
+function every(carried: list of text, own: list of text) returns list of Test
+    var out: list of Test = []
+    for each line in carried
+        let at = find(line, "|") or else 0
+        if at > 0 then
+            add(
+                change out,
+                Test(
+                    number: count(out) + 1,
+                    group: part(line, 1, at - 1),
+                    name: part(line, at + 1, count(line)),
+                ),
+            )
+        end
+    end
+    for each name in own
+        add(change out, Test(number: count(out) + 1, group: "yours", name: name))
+    end
+    return out
+end
+
+-- The groups there are, in the order their first tests come.
+function groups(tests: list of Test) returns list of text
+    var out: list of text = []
+    for each t in tests
+        if not contains(out, t.group) then
+            add(change out, t.group)
+        end
+    end
+    return out
+end
+
+function in_group(tests: list of Test, group: text) returns list of Test
+    var out: list of Test = []
+    for each t in tests
+        if t.group is group then
+            add(change out, t)
+        end
+    end
+    return out
+end
+
+-- The tests with every one of the words in their names (or in their group's name).
+function with_words(tests: list of Test, words: list of text) returns list of Test
+    var out: list of Test = []
+    for each t in tests
+        let where = lower(t.group & " " & t.name)
+        var all = true
+        for each w in words
+            if not contains(where, w) then
+                all = false
+            end
+        end
+        if all then
+            add(change out, t)
+        end
+    end
+    return out
+end
+
+-- Words with spaces after them, to a width; and a number with spaces before it.
+function wide(words: text, to: whole) returns text
+    var out = words
+    while count(out) < to
+        out = out & " "
+    end
+    return out
+end
+
+function numbered(n: whole, to: whole) returns text
+    var out = text(n)
+    while count(out) < to
+        out = " " & out
+    end
+    return out
+end
+
+function plural(n: whole, one: text, many: text) returns text
+    if n is 1 then
+        return "1 {one}"
+    end
+    return "{n} {many}"
+end
+
+-- What can be typed, said faintly under a list.
+function hints()
+    show "~tests machine       the tests of a group, each with its number"
+    show "~tests find words    the tests with these words in their names"
+    show "~test all            run every test the Terminal carries"
+    show "~test machine        run a group          test 12    run one, by its number"
+    show "~test joined         run the tests with a word in their names"
+end
+
+function none_of_ones_own()
+    show "Your own: none yet. A Bravo program put in a folder called Tests, at the top of"
+    show "Theos storage, is listed here and run with `test` and its name."
+end
+
+function overview(tests: list of Test)
+    let mine = in_group(tests, "yours")
+    let theirs = count(tests) - count(mine)
+    show "The Terminal carries {plural(theirs, "test", "tests")}, in these groups:"
+    for each g in groups(tests)
+        if g is not "yours" then
+            show "  {wide(g, 10)}{numbered(count(in_group(tests, g)), 3)}   {about(g)}"
+        end
+    end
+    if count(mine) is 0 then
+        none_of_ones_own()
+    else
+        show "  {wide("yours", 10)}{numbered(count(mine), 3)}   {about("yours")}"
+    end
+    show ""
+    hints()
+end
+
+function listed(tests: list of Test, with_group: truth)
+    for each t in tests
+        if with_group then
+            show "{numbered(t.number, 4)}  {wide(t.group, 9)}{t.name}"
+        else
+            show "{numbered(t.number, 4)}  {t.name}"
+        end
+    end
+end
+
+-- The numbers to run: the Terminal's own tests among these, or one program of the
+-- person's (they're run one at a time, as `run` runs them).
+function run(picked: list of Test)
+    var numbers: list of text = []
+    var mine: list of Test = []
+    for each t in picked
+        if t.group is "yours" then
+            add(change mine, t)
+        else
+            add(change numbers, text(t.number))
+        end
+    end
+    if count(numbers) > 0 then
+        if count(mine) > 0 then
+            show "~(your own programs are run one at a time: `test` and one's name or number)"
+        end
+        show "run {join(numbers, " ")}"
+    else if count(mine) is 1 then
+        show "run own {mine[1].name}"
+    else
+        show "Your own programs are run one at a time:"
+        listed(mine, false)
+        show "~test {mine[1].number} runs the first"
+    end
+end
+
+function answer(carried: list of text, own: list of text, asked: text)
+    let tests = every(carried, own)
+    var words: list of text = []
+    for each w in split(lower(trim(asked)), " ")
+        if w is not "" then
+            add(change words, w)
+        end
+    end
+    let command = first(words) or else "tests"
+    if count(words) > 0 then
+        remove(change words, 1)
+    end
+    let names = groups(tests)
+    if count(words) is 1 and words[1] is "yours" and not contains(names, "yours") then
+        none_of_ones_own()
+        return
+    end
+
+    if command is "tests" then
+        if count(words) is 0 then
+            overview(tests)
+            return
+        end
+        if count(words) is 1 and contains(names, words[1]) then
+            let these = in_group(tests, words[1])
+            show "{words[1]}: {about(words[1])}"
+            listed(these, false)
+            show "~test {words[1]} runs them; test {these[1].number} runs the first alone"
+            return
+        end
+        if words[1] is "find" then
+            remove(change words, 1)
+            if count(words) is 0 then
+                show "Find which? `tests find joined` lists the tests with \"joined\" in their names."
+                return
+            end
+        end
+        let found = with_words(tests, words)
+        if count(found) is 0 then
+            show "No test has `{join(words, " ")}` in its name. `tests` lists the groups."
+            return
+        end
+        listed(found, true)
+        show "~{plural(count(found), "test", "tests")} found; test {join(words, " ")} runs {if_one(count(found))}"
+        return
+    end
+
+    -- `test`: something to run.
+    if count(words) is 0 then
+        overview(tests)
+        return
+    end
+    if count(words) is 1 and words[1] is "all" then
+        var theirs: list of Test = []
+        for each t in tests
+            if t.group is not "yours" then
+                add(change theirs, t)
+            end
+        end
+        run(theirs)
+        return
+    end
+    -- Numbers, every one of them?
+    var by_number: list of Test = []
+    var numbers = true
+    for each w in words
+        if have n = whole(w) then
+            if n >= 1 and n <= count(tests) then
+                add(change by_number, tests[n])
+            else
+                show "There's no test numbered {n}: they go from 1 to {count(tests)}. `tests` lists the groups."
+                return
+            end
+        else
+            numbers = false
+        end
+    end
+    if numbers then
+        run(by_number)
+        return
+    end
+    if count(words) is 1 and contains(names, words[1]) then
+        run(in_group(tests, words[1]))
+        return
+    end
+    let found = with_words(tests, words)
+    if count(found) is 0 then
+        show "No test has `{join(words, " ")}` in its name. `tests` lists the groups, `tests find` looks for words."
+        return
+    end
+    run(found)
+end
+
+function if_one(n: whole) returns text
+    if n is 1 then
+        return "it"
+    end
+    return "them"
+end

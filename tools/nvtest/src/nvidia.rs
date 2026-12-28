@@ -183,9 +183,6 @@ pub struct Faults {
     pub sync: Option<Wants>,
     /// Only head 1 keeps a timing at all.
     pub head1: bool,
-    /// BAR1 mapped by 4 KiB pages loses some of what's written through it (as the Latitude
-    /// E6530's seemed to on 28 December: rows of older pictures left on the monitor).
-    pub small_pages_lose: bool,
     /// BAR1 can't be mapped by the chip's big pages at all.
     pub no_big_pages: bool,
 }
@@ -219,6 +216,17 @@ pub enum Need {
     Base,
     /// Something Theos never does.
     Never,
+}
+
+/// Where in video memory, as the BAR0 window and BAR1's 4 KiB pages read it, the engine and
+/// BAR1's big pages find the byte they number `off`: inside each 64 KiB the kibibytes change
+/// places, the one they number n (0 to 62) being the one numbered 4n mod 63 the other way.
+/// As the Latitude E6530's NVS 5200M was found to do on 28 December 2026 (a picture written
+/// through the BAR0 window was shown as five copies side by side, their rows mixed).
+pub fn engine_order(off: u64) -> u64 {
+    let n = off >> 10 & 63;
+    let other = if n == 63 { 63 } else { n * 4 % 63 };
+    off & !0xfc00 | other << 10
 }
 
 /// What the engine ended up showing.
@@ -279,6 +287,11 @@ impl Chip {
     }
     pub fn vram(&self, addr: u64) -> u32 {
         self.vram_rd(addr)
+    }
+    /// What the monitor shows at a pixel: the engine reads the picture's memory in its own
+    /// order (`engine_order`).
+    pub fn shown(&self, l: &Lit, x: u32, y: u32) -> u32 {
+        self.vram_rd(l.picture_at + engine_order(y as u64 * l.pitch as u64 + x as u64 * 4))
     }
 
     fn rd(&self, regs: &HashMap<u32, u32>, off: u32) -> Option<u32> {
@@ -357,15 +370,15 @@ impl Chip {
                 if let Some(from) = self.bar1 {
                     let mut b = crate::mmio::BAR1.lock().unwrap();
                     self.bar1_was.resize(b.len(), 0);
-                    let lose = self.faults.small_pages_lose && self.bar1_small;
+                    // (By the big pages, video memory in the order the engine shows it in;
+                    // by the small ones, in the order the BAR0 window reads it in.)
+                    let small = self.bar1_small;
                     for k in 0..b.len() {
+                        let at = from + if small { k as u64 * 4 } else { engine_order(k as u64 * 4) };
                         if b[k] != self.bar1_was[k] {
-                            // (One word in a few hundred lost, where the fault is asked for.)
-                            if !(lose && k % 331 == 7) {
-                                self.vram_wr(from + k as u64 * 4, b[k]);
-                            }
+                            self.vram_wr(at, b[k]);
                         } else {
-                            b[k] = self.vram_rd(from + k as u64 * 4);
+                            b[k] = self.vram_rd(at);
                         }
                         self.bar1_was[k] = b[k];
                     }
