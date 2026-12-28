@@ -9863,7 +9863,13 @@ them; a row of bytes put together and taken apart; and the sum a font is unscram
 Its lines are what Python's own division gives. `finite` went into the test of `maths`'s
 words: in a loop, in what an `if` asks, turned over, beside other things asked, and of a
 record's field, on twelve numbers of every kind. Every colour function and every letter
-still the bits the Rust gave. The format of a kept program is 14.
+still the bits the Rust gave, on ARM, and the colour functions as a PC's machine code too
+(7,460 answers); both tests the same lines as a PC's code and by a PC's interpreter. In
+Theos itself (the ARM kernel as it's shipped, in the test machine) the PDF app draws the
+two Type 1 PDFs and the two of colour functions as it did before the change, dot for dot:
+its program has some hundreds of these divisions in it. The whole of `bravotest`, every
+program's machine code made sure of as it comes back: 1,425 checks, none failed. The
+format of a kept program is 14.
 
 
 # Games and 3D
