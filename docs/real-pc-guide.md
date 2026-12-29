@@ -330,7 +330,8 @@ tried also gives up its own record of the start (`boot/loader.txt`).
 White words on a blue or black screen, with lines above them such as `Could not create
 MokListXRT: Volume Full`, before anything of Theos's shows. They're *shim*'s, the
 Microsoft-signed starter every Theos stick begins with, and Theos's own boot loader was
-never reached. Seen on an ASUS Q524U laptop (28 December 2026). People who have met the
+never reached. Seen on an ASUS Q524U laptop (28 December 2026), with Secure Boot off as
+far as its owner knows: shim stops there whichever way Secure Boot is set. People who have met the
 same words with Linux sticks report that it's the computer's record of its own start (kept
 for its security chip, the TPM) that's full, not its disk and not the stick, and that shim
 gives up when it can't add to it. Theos can't change shim, which is Microsoft's signature

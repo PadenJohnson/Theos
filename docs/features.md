@@ -1951,8 +1951,11 @@ Kids mode.
   at 1920 x 1080: a test picture, then the desktop spread onto it. *On a Latitude E6530
   the monitor lit on 28 December 2026 and showed everything as five copies side by side;
   a film of it showed why (the chip's display engine reads the picture's memory in another
-  order than the way Theos wrote it), and Theos now writes it the engine's way. Waiting
-  for a try.*
+  order than the way Theos wrote it), and Theos now writes it the engine's way; lit that
+  way there the same night. A monitor plugged in after Theos has started (or one the
+  start missed) is told by the chip's own hot-plug interrupt, proven before it's relied on,
+  and lit a second later; where the interrupt can't be proven the sockets are looked at
+  every two seconds. The interrupt is new and untried on a laptop.*
 - **Wi-Fi** (new), for the network printers: the Wi-Fi button in Printers lists the
   networks heard (signal, padlock, and why when one can't be joined); pick the house's,
   type its password, Join; it's joined by itself next time. WPA2 (and open networks), all

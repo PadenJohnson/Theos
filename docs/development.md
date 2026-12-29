@@ -166,6 +166,7 @@ may point the other way now.)
 - [The second screen's five copies and the chip's two orders of memory; the Terminal's tests listed and found (2026-12-28, evening)](#the-second-screens-five-copies-and-the-chips-two-orders-of-memory-the-terminals-tests-listed-and-found-2026-12-28-evening)
 - [Secure Boot approved once for each PC: the boot loader signed with Theos's key (2026-12-28, night)](#secure-boot-approved-once-for-each-pc-the-boot-loader-signed-with-theoss-key-2026-12-28-night)
 - [The windows into Bravo, a first piece: the dragging of Display's screens (2026-12-28, late)](#the-windows-into-bravo-a-first-piece-the-dragging-of-displays-screens-2026-12-28-late)
+- [A press in Settings is the part's; a monitor plugged in later told by the chip's interrupt (2026-12-28, last thing)](#a-press-in-settings-is-the-parts-a-monitor-plugged-in-later-told-by-the-chips-interrupt-2026-12-28-last-thing)
 
 **Games and 3D**
 
@@ -11148,6 +11149,139 @@ The part has `half_in` for it.
 
 Presses, keys and the wheel given to a part the same way; a part's own strokes drawn for
 Settings as the Files window's are; then the Settings window whole.
+
+## A press in Settings is the part's; a monitor plugged in later told by the chip's interrupt (2026-12-28, last thing)
+
+The first stage of the windows' move into Bravo, taken up that night for ten to fourteen
+hours' work in five stages; and, before it, what the laptop's owner said of the evening's
+try, with the two things asked for with it.
+
+### From the laptop: the monitor that was missed, and Secure Boot onto the stick
+
+- **The key-signed boot loader is on the stick**, asked for that night (`tools/update-stick.sh`
+  with `THEOS_STICK_LOADER=1`; the loader, its copy at the top and the certificate checked
+  byte for byte against what was built; the loader it had is beside it as `grubx64.old`). On
+  a PC with Secure Boot on, the one question is now "Enroll key from disk",
+  `THEOS-SECURE-BOOT.cer`. The stick's exact loader was started once more in the test
+  machine, Secure Boot off as the laptop has it.
+- **The ASUS Q524U had Secure Boot off**, its owner believes: so shim stops there whatever
+  Secure Boot is set to, and the stick's entry without "UEFI:" (with CSM on) is the way to
+  try.
+- **The HDMI monitor wasn't lit at first**: "missed at boot", then unplugged and plugged in
+  again, and still dark until, as the log shows, the diagnostics were asked for (F12), which
+  start the NVIDIA chip for the log's sake. At start-up its hot-plug pin said nothing was
+  there (`HDMI 1 ...: nothing plugged in`), the chip was left unstarted, and nothing looked
+  again. Once lit, the picture went through the chip's big pages and nothing more was said
+  against it.
+
+### A monitor plugged in later, told by the chip itself
+
+First a look at the pins every two seconds was written; its owner asked for the chip's
+hot-plug detection to be looked up and used, so that nothing is checked all the time. Looked
+up in nouveau (`subdev/gpio/g94.c`, `mc/gt215.c`, `mc/gf100.c`, `pci/nv40.c`, Linux 6.6) and
+in envytools' notes on the chip's interrupts:
+
+- a hot-plug pin's change is switched on in register 0xe050 (pins 0 to 15: going high in
+  the low half, going low in the high half) and 0xe070 (pins 16 to 31), and shows in 0xe054
+  and 0xe074, where writing it back puts it away;
+- the pins are bit 21 of the chip's interrupts (0x100), let through by the same bit of
+  0x640; 0x140 switches hardware interrupts (bit 0) and the software one (bit 1) on;
+- bit 31 of 0x100 is an interrupt software raises itself;
+- after each interrupt by MSI the chip is told it may send the next: 0xff to byte 0x68 of
+  its PCI configuration.
+
+So (`optimus.rs`, `listen` and `plugged_in`): a chip left unstarted is given an interrupt of
+its own (MSI, through `irq.rs`, as the USB and sound chips have theirs), both changes of
+its sockets' pins are switched on, and **the interrupt is proven before it's relied on**:
+the software interrupt is raised and must arrive within a twentieth of a second. Proven,
+nothing is looked at until the chip says a pin changed; then, a second later (a monitor
+just plugged in can't say what it is at once), the pins are read, and if a monitor is there
+the chip is started and the monitor lit, as at start-up, with the registers put back as
+they were. Not proven (or no MSI to be had, or the interrupt switched off by the guard
+against storms), the pins are read every two seconds, and the log says which it is. After
+deep sleep the listening is set up again.
+
+This is Rust, 186 lines of it, in a driver that moves to Bravo with the other graphics
+chips': written because the fault was met on the laptop that day.
+
+**None of it can be tried here** (the test machines have no such chip, and
+`tools/nvtest`'s pretend chip stands in for the display engine, not for this file): it
+builds, and the PC and ARM kernels start with it. What the laptop's log should show, with
+the monitor plugged in after Theos has started: `irq: NVIDIA hot-plug interrupts by MSI on
+vector ...: proven`, `nvidia: a monitor plugged in later is told by the chip's hot-plug
+interrupt (pins 0x...): nothing is looked at meanwhile`; then, at the plug, `nvidia: the
+chip's hot-plug interrupt came (pins changed: ...)`, `nvidia: starting the chip (a monitor
+was plugged into one of its sockets)` and the lighting. If it says `couldn't be proven`
+instead, the monitor is still found, by the look every two seconds, and the line says what
+to mend.
+
+Why the pin said "nothing plugged in" at that start, with the cable in, isn't known: a
+monitor asleep, or slow to say it's there. Either way it's caught now when it does say so.
+
+(The built-in Intel chip's sockets are still looked at: their hot-plug bits read every
+second, and a socket asked over its I2C lines every two. On this laptop none of them is a
+real socket. That could go to the chip's interrupt the same way; not done.)
+
+### Stage 1: a press, a choice from a list, the wheel
+
+What the Settings window does with a press was 200 lines of Rust (`on_press`, `choose`): find
+the thing under the pointer, and a `match` of seventy-one arms for what each asks. It's the
+part's now (`settingsui.bravo`, 541 lines more with the wheel's):
+
+- **`pressed(facts, shown, settings, window, x, y)`** gives back an `Outcome`: what the window
+  remembers afterwards (`Shown`, the record it already told the part for laying a page
+  out), the settings afterwards (the `Settings` record of the settings' own part, which
+  this one uses), a screen of Display's picture taken hold of, whether to draw again, and
+  **what's asked of Theos**: the sixteen things only Theos can do (set the clock, read it
+  again, open the Photo Frame or the Recorder, choose a PIN, People's five, speak, check
+  the computer, take a spelling word out, a test sound, the brightness, Bluetooth's three,
+  start again in another resolution, open the background chooser).
+- **`chosen`** is a choice from an open list; **`wheeled`** the wheel; **`furthest`** how far
+  a page scrolls.
+
+The window's Rust hands the part what it remembers, takes it back, and does what's asked:
+`settingsui.rs` is 151 lines shorter (215 out, 64 in; 1,110 left, most of it the drawing
+and the gathering of what the computer knows, which are stages 2 and 3). `settingsacts.rs`
+has the asks as an `enum` the kernel and the check both read (64 lines more).
+
+`tools/partrecords.py` learnt one thing: a record's field that is a record of another
+file's (here the settings) is kept as the part gave it, for whoever knows that record.
+
+Two things met on the way:
+
+- The reference stood in for "the chosen town" by its place among the towns, the kernel
+  too; the part first looked for the town by its number. The same thing wherever a town's
+  number is its place, which it always is; written the kernel's way all the same.
+- `number` and `step` are Bravo's own words: a name can't be either.
+
+### Held to
+
+- **`bravotest settings`**: the Rust that was taken out is the reference
+  (`reference/settingsui.rs`: `on_press`, `choose`, `on_wheel`, `max_scroll`, word for word
+  but for naming what they did to the kernel). In each of 33,000 made-up windows: a press
+  somewhere, two on things that ask for something, one on a choice of the open list where
+  there is one, a turn of the wheel, and how far the page goes. **175,531 presses and
+  turns, each leaving what the Rust left**: what the window remembers, the settings, what's
+  asked. With the pages' own check as before (2,288,915 things) and the held screen's
+  (598,576 answers).
+- **That it can fail**: ten mistakes put into the part one at a time (a switch that doesn't
+  switch, the mouse's older speeds a step off, a press let through outside the page, an
+  afternoon hour wrong, the wrong refresh rate, the kids' switch asking for a PIN when it
+  shouldn't, the wheel's sixty dots made fifty, a list's box remembered after it's put
+  away, the next town for the one chosen, a kids' app switched the wrong way). Seven were
+  caught in 660 windows, two more in 6,600, the last only in the full 33,000: which is what
+  the full size is for.
+- **In the test machine** (ARM under KVM, the Settings window opened): the sidebar's pages
+  by presses; on Date & time, "24-hour" and "Show the date" (`settings: clock24 true`, then
+  `show_date false`); the Region list opened above its box, "US Central" chosen, the towns'
+  list then showing that region's towns in three columns, Esc putting it away, "Chicago,
+  IL" chosen (`settings: ... place 36`, with its sunrise and sunset under it); the scroll
+  bar dragged; back to Appearance, at its top. The wheel isn't carried to the test
+  machine's pointer, so `wheeled` was seen only in the check.
+- **On the emulated PC with two screens** (the PC's release kernel): a press on a screen of
+  Display's picture, through `pressed`, let go where it was (`main screen 2`); then held and
+  dragged to the left of the other (`first Some((1280, 16, 1024, 768)), second Some((0, 0,
+  1280, 800))`).
 
 # Games and 3D
 

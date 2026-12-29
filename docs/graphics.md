@@ -871,8 +871,21 @@ So on these chips (`evo.rs`): a picture is only ever written through BAR1 mapped
 pages (the page directory's entry names a table of big pages in its low half, as nouveau's
 `gf100_vmm_pgd_pde` does), the test picture included; the BAR0 window is for the engine's
 own objects, the page tables, and for filling the picture's memory with one colour. And
-nothing read back through the window says what a monitor shows. *Waiting for a try with
-that.*
+nothing read back through the window says what a monitor shows. Lit that way on the
+laptop the same night.
+
+**A monitor plugged in later: the chip's hot-plug interrupt (`optimus.rs`).** A chip left
+unstarted because nothing was plugged in as Theos started isn't looked at again and again:
+it's made to interrupt when a socket's hot-plug pin changes (nouveau's `gpio/g94.c`,
+`mc/gt215.c`, `pci/nv40.c`; envytools on PMC's interrupts). The pins' changes are switched
+on in 0xe050 and 0xe070 (going high in each one's low half, going low in its high half)
+and show in 0xe054 and 0xe074; the pins are bit 21 of 0x100, let through by 0x640; 0x140
+switches hardware (bit 0) and software (bit 1) interrupts on; bit 31 of 0x100 is the
+software interrupt, which Theos raises once to prove the interrupt arrives before relying
+on it; after each MSI, 0xff to byte 0x68 of the chip's PCI configuration lets it send the
+next. A second after a pin changes the pins are read, and a monitor that's there has the
+chip started and is lit as at start-up, with those registers put back first. Unproven,
+the pins are read every two seconds. *Untried on a laptop.*
 
 ## Tested PCs
 
