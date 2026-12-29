@@ -168,6 +168,7 @@ may point the other way now.)
 - [The windows into Bravo, a first piece: the dragging of Display's screens (2026-12-28, late)](#the-windows-into-bravo-a-first-piece-the-dragging-of-displays-screens-2026-12-28-late)
 - [A press in Settings is the part's; a monitor plugged in later told by the chip's interrupt (2026-12-28, last thing)](#a-press-in-settings-is-the-parts-a-monitor-plugged-in-later-told-by-the-chips-interrupt-2026-12-28-last-thing)
 - [The Settings window drawn by its part, and one piece of Rust that draws for every such window (2026-12-29, small hours)](#the-settings-window-drawn-by-its-part-and-one-piece-of-rust-that-draws-for-every-such-window-2026-12-29-small-hours)
+- [A walk through the apps: one thing done in each, and come back for (2026-12-29, small hours)](#a-walk-through-the-apps-one-thing-done-in-each-and-come-back-for-2026-12-29-small-hours)
 
 **Games and 3D**
 
@@ -11381,6 +11382,74 @@ hands its own records over. What the two windows now share is the drawing.
 - `tools/appcheck.sh` opens its apps on the Family Pack's library, which has photos and
   films and nothing else: Music, Books, Mail and Writer open on "nothing yet". The walk
   through the apps (stage 4) uses a library with something in every folder.
+
+## A walk through the apps: one thing done in each, and come back for (2026-12-29, small hours)
+
+Stage 4 of the night's work. On 28 December two faults were found by hand on a laptop that
+nothing here had ever looked at: Photos stopped at its first new thumbnail (for a week), and
+a log couldn't be saved to a stick that already held one (for two weeks). `tools/appcheck.sh`,
+written that day, opens each app and looks no further. **`tools/appwalk.sh`** does one thing
+in each, and looks for what it left.
+
+A walk is a few lines in the script: what's pressed and typed, the lines Theos's log must
+then hold, the files that must be in the library afterwards (read out of the library's
+image as another computer would read them, with words they must hold where that's said),
+and, for some, a second start of Theos on the same library with the lines its log must
+hold then. An app that stops, or Theos failing, fails any walk. Fifteen so far:
+
+| App | What's done | What's looked for |
+|---|---|---|
+| Photos | a photo opened | every photo loaded and its small pictures kept; at the next start, that many remembered |
+| Videos | a film pressed | `videos: playing "..."` |
+| Music | a song double-clicked | `music: playing "..."` |
+| Books | a book pressed | `books: reading "..."` |
+| Writer | a new document, a line typed, Ctrl+S, a name | `Writer: saved new "Walk.docx"`, and the file in the library |
+| Spreadsheets | a new sheet, a number, Ctrl+S, a name | `docs: saved new "Walk.xlsx"`, and the file |
+| Paint | a new picture, a stroke, Ctrl+S, a name | `Paint: saved new "Walk.png"`, and the file |
+| PDF | a new empty PDF, Ctrl+S, a name | `PDF: saved new "Walk.pdf"`, and the file |
+| Files | "New folder", a name | `files: Created "Walked"` |
+| Calendar | "Add an event", its name | `Calendar.txt` in the library holds it |
+| Notes | "New note", a line | `Notes.txt` in the library holds it |
+| Calculator | a sum | at the next start, `what it remembered was read` |
+| Settings | the clock set to 24 hours (a press that goes through the Settings part) | the setting changed; at the next start, still so |
+| Terminal | `test limits` | `all 7 checks as they should be` |
+| Save to a stick | on the emulated PC, started with Theos on its disk and a stick that holds an old log and somebody's notes: F12, then S | `Saved THEOSLOG.TXT ... on USBSTICK`; the stick's log is the new one; the notes are still there |
+
+The fourteen on the ARM build take a minute or two each under KVM; the last, some four
+minutes more on a Raspberry Pi. `tools/appwalk.sh --list` names them; any can be run alone.
+
+The library is `~/.cache/theos-test/review.img`, which has something in every folder
+(photos, a film, seven songs in five formats, four books, documents, notes, contacts). The
+Family Pack's library, which `appcheck.sh` uses, has photos and films and nothing else, so
+there Music, Books and the editors only ever opened on "nothing yet".
+
+### What it found
+
+Nothing wrong in Theos. The first run had three walks fail on my own account: Writer, Paint
+and the PDF app say `saved new "..."` under their own names, not under `docs:` as
+Spreadsheets does, and the lines looked for were written for the latter.
+
+### Held to
+
+- **All fifteen walks went as they should** on the kernel with the night's work in it (the
+  fourteen on the ARM build under KVM, the stick's on the emulated PC with the PC's kernel
+  as shipped).
+- **The stick's walk fails on the fault it's there for.** The save was put back as it was
+  before 28 December (the old file taken away the exFAT way on a FAT stick), the PC's kernel
+  built so, and the walk run: `FAIL  Save to a stick`, the log saying what the laptop's
+  screen said, `diagnostics: to USB: This drive is read-only`. Then the file was put back.
+- **An app that stops fails its walk**, by the same words `appcheck.sh` looks for, which were
+  tried on the log of Photos stopping the day it was written.
+
+### Not done
+
+- No walk yet for Pinch (its new recipe is a wizard of several pages), Mail (the library has
+  no mail), Discover, Show me how, the games, the Recording Studio or the Camera.
+- A walk looks for what Theos says and what it leaves in the library, not at the picture: a
+  page drawn wrongly passes. The pictures are kept (`test-out/appwalk-<App>/`) to be looked
+  at by eye.
+- The walks press at fixed places on a screen 1,024 by 768: a button that moves needs its
+  walk changed.
 
 # Games and 3D
 
