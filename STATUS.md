@@ -181,6 +181,18 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **What each press in the PDF window comes to, said by its part** (29 December,
+  morning). The part that says where a press landed now says what it comes to: what the
+  window says of itself afterwards (the tool, the ink, fitted or not, the signature's box
+  and whether there's a signature), which button it was, and which of 23 things is left
+  for the window to do, with a number and the words that go with it (the notices and
+  messages are the part's). Whether there's anything to do at all is the part's too (the
+  only page isn't deleted, the first not moved up). The window's Rust carries it out and
+  loses its own names for the buttons; Ctrl+Z, Ctrl+= and Ctrl+- ask the part as the
+  buttons do. `bravotest pdfui`: what 2,400,000 presses come to is the same as by the
+  Rust before; 36 planted mistakes found; sixteen pictures of the screen the same before
+  and after but for the clock.
+
 - **The PDF window's frame drawn and pressed by a part the docs program carries** (29
   December, early morning). The first window's part that an app carries
   (`apps/docs/src/pdfui.bravo`): where the 26 buttons are, how tall their part of the
@@ -1372,9 +1384,9 @@ Newest first; each has its account, with figures, in
   written (`tools/appwalk.sh`, fifteen walks), and a blank page is a page of its own kind in
   the PDF app. The PDF app's window has begun: its frame (the buttons, on as many lines
   as the window needs, the line of words, the signature's box) and what a press lands on
-  are a part the docs program carries. Next: what each button does, the pages' and the
-  small pages' places, the wheel and the keys, so that the window's Rust is left only its
-  pages to draw*; **(2)** Settings whole, so that the drag of Display's screens
+  are a part the docs program carries, and so is what each press comes to. Next: the
+  pages' and the small pages' places, the wheel and the keys, so that the window's Rust
+  is left only its pages to draw and its file to change*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
