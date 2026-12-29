@@ -62,13 +62,21 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 - **The HDMI monitor's picture** (lit since 28 December; shown as five copies side by side
   on three tries, and a film of the fourth showed why: the chip's display engine reads the
   picture's memory in another order than the way Theos wrote it; "Done lately"). Theos now
-  writes it the engine's way. What the try should show: the monitor one dark colour for a
+  writes it the engine's way; the laptop's log of that night has it lit that way (`BAR1 ...
+  by 64 KiB pages`, `the test picture, written through BAR1`), and its owner's word is
+  "getting better": what's still wrong to the eye, if anything, isn't said yet. What it
+  should show: the monitor one dark colour for a
   moment, then the test picture, right, for four seconds, then the desktop, right. The
   log's lines: `nvidia:   BAR1 at 0xe0000000 (256 MiB) by 64 KiB pages: ...` and `the test
   picture, written through BAR1, stays for 4 seconds; then the desktop is drawn there`. A
   photo or a film of the monitor says more than the log can.
-- **The Terminal's tests** (since 28 December, evening): `tests` lists them, `test all`
-  runs the 46 and ends with `all 47 checks as they should be`.
+- **The Terminal's tests** (seen on the laptop the same night: `bravo selftest: all 47
+  checks as they should be`).
+- **An ASUS Q524U** (tried 28 December, night): shim stopped before Theos's loader, "Something
+  has gone seriously wrong: import_mok_state() failed: Volume Full". Not Theos's to mend
+  (shim is carried as Microsoft signed it); the guide says what has been reported to get
+  past it (the stick's entry without "UEFI:" with CSM on, or the security chip off), neither
+  tried yet. Whether Secure Boot was on there isn't known.
 - **Photos** on the installed Theos, where it was stopped: the log's `Photos: theos: N
   photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`
   (on the evening of the 28th it opened there with its thumbnails remembered, so the
