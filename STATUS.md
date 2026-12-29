@@ -74,9 +74,8 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
   checks as they should be`).
 - **An ASUS Q524U** (tried 28 December, night): shim stopped before Theos's loader, "Something
   has gone seriously wrong: import_mok_state() failed: Volume Full", with Secure Boot off as
-  far as its owner knows. Not Theos's to mend (shim is carried as Microsoft signed it); the
-  guide says what has been reported to get past it (the stick's entry without "UEFI:" with
-  CSM on, or the security chip off), neither tried yet.
+  far as its owner knows. A fault of the shim the stick then carried (15.8), mended in shim
+  16.0; the stick carries 16.1 since 29 December. **To try again on that laptop.**
 - **A monitor plugged into the laptop's HDMI socket after Theos has started** (new, 28
   December, last thing; untried): the log's `irq: NVIDIA hot-plug interrupts by MSI ...:
   proven` and `nvidia: a monitor plugged in later is told by the chip's hot-plug interrupt`,
@@ -180,6 +179,28 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **A current shim, and Secure Boot kept as simple as it can be** (29 December; asked after
+  the laptop's try of build 1351). Decided: Secure Boot stays, for the one reason that a PC
+  with it on starts nothing unsigned, and nothing more is built on it. The shim every stick
+  begins with is Debian's 16.1 now, where it was Ubuntu's 15.8: it carries both of
+  Microsoft's signatures (the older certificate ran out in June 2026), and it goes on with
+  a warning where the 15.8 one stopped the ASUS Q524U ("Volume Full"). In the test machine
+  with Secure Boot on: the same approval as before, once; no question at the next start;
+  straight to Theos with Secure Boot off. What it costs: on firmware that hands shim stray
+  words (the E6530's F12 menu may), two lines and two seconds before Theos starts.
+  `tools/update-stick.sh` replaces a stick's shim and key manager with the loader, when
+  told to. **On the stick since that morning**, as asked. Not tried on the ASUS yet.
+- **The hot-plug watcher mended after the laptop's log** (29 December). The log of build
+  1351: started by UEFI with the new loader; the HDMI monitor, plugged in from the start,
+  lit once; the chip's interrupt proven on the chip itself (`irq: NVIDIA hot-plug
+  interrupts by MSI on vector 0x92: proven`). But the watcher had begun listening while the
+  chip was already being started for that monitor, and took an interrupt of the start's
+  own making for a plug. It no longer listens while a start is under way or when a monitor
+  is there from the beginning. A monitor plugged in *after* Theos has started is still
+  untried on the laptop: until a log shows the interrupt alone to be enough for it, the
+  sockets' pins are also read every five seconds (four registers, nothing written to the
+  log), and the log says which of the two noticed.
 
 - **Four more walks** (29 December, morning): Mail (a message brought on a stick made for
   the walk, found and opened), Discover (an article read; in the file of articles read
@@ -1369,6 +1390,10 @@ Newest first; each has its account, with figures, in
   (`~/.config/theos/`): the one kernels are signed with and, since 28 December 2026, the
   one boot loaders are signed with for Secure Boot. A copy of both kept somewhere safe is
   what lets another computer make a Theos that PCs already trust.
+- **Secure Boot is kept, as simple as it can be** (29 December 2026): not for protection (a
+  free system for homes needs none of it) but because a PC with it on starts nothing
+  unsigned, and turning it off can cost somebody their Windows. Legacy BIOS, UEFI and UEFI
+  with Secure Boot on all stay; shim is kept current; nothing more is built on it.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
