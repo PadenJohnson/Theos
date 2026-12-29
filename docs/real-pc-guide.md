@@ -325,6 +325,29 @@ one without "UEFI:", often under *Legacy*): most computers from before about 201
 Theos either way. Plugged back into the computer the stick is updated from, a stick being
 tried also gives up its own record of the start (`boot/loader.txt`).
 
+## If it stops with "Something has gone seriously wrong: import_mok_state() failed: Volume Full"
+
+White words on a blue or black screen, with lines above them such as `Could not create
+MokListXRT: Volume Full`, before anything of Theos's shows. They're *shim*'s, the
+Microsoft-signed starter every Theos stick begins with, and Theos's own boot loader was
+never reached. Seen on an ASUS Q524U laptop (28 December 2026). People who have met the
+same words with Linux sticks report that it's the computer's record of its own start (kept
+for its security chip, the TPM) that's full, not its disk and not the stick, and that shim
+gives up when it can't add to it. Theos can't change shim, which is Microsoft's signature
+on somebody else's program. What has been reported to get past it, neither tried by Theos's
+maker:
+
+- **Start the stick the older way.** In the computer's setup (F2 on an ASUS as it's switched
+  on): Secure Boot off, then "Launch CSM" on; then in the boot menu (Esc on an ASUS) the
+  stick's entry **without** "UEFI:". Theos starts by its BIOS loader, and shim isn't used.
+- **Or turn the security chip off** in the setup ("PTT", "TPM" or "Security Device
+  Support"), and start the stick as before.
+
+**If the computer has Windows on it that matters, find its BitLocker recovery key first**
+(a Microsoft account lists it): Windows often locks its drive with that chip and with
+Secure Boot, and asks for the key the next time it starts after either is changed. Put the
+settings back afterwards and it starts as before.
+
 ## If the install button is missing
 
 The **Install Theos here** button only appears when Theos can see the USB stick it started
