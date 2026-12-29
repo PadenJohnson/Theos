@@ -181,6 +181,21 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The Settings window drawn by its part, and one piece of Rust that draws for every such
+  window** (29 December, small hours). **Stages 2 and 3 of the windows' move.** Every stroke
+  of the Settings window is `drawn` in its part now (cards, buttons, switches, sliders, the
+  screens of Display's picture, the sidebar, an open list, the background chooser), given
+  as a list of strokes as the Files window's part gives its own; the chooser's presses and
+  Esc are the part's too. The kernel's Rust has no idea of its own left of what's on a
+  page: the window's Rust was 1,636 lines that afternoon and is 951, a third of it the
+  gathering of what the computer knows. `src/strokes.rs` (50 lines) makes any part's strokes
+  on the screen, and the Settings and Files windows both draw through it. The Rust that
+  drew is the check's reference, on a canvas that only notes what's drawn: 3,986,746
+  strokes on 33,000 made-up windows, each the same; eleven planted mistakes, ten caught
+  (two only after the check was given window heights it had never tried), one that no
+  made-up window can show. In the test machine nine pictures of Settings taken before and
+  after are the same to the pixel but for the clock.
+
 - **A press in Settings is the part's; a monitor plugged in later told by the chip's
   interrupt** (28 December, last thing). **Stage 1 of the windows' move**: what a press, a
   choice from a list and the wheel do in the Settings window is `pressed`, `chosen` and
@@ -1309,11 +1324,12 @@ Newest first; each has its account, with figures, in
   start, on trial, with a way back), not with the loader, which would have none.
 - **The windows into Bravo**, a push at each step: **(1)** what a window needs given to a
   part in Bravo (presses, drags, letting go, keys, and drawing by its own strokes, as the
-  Files window already draws). *Done so far: the dragging of Display's screens, then
-  presses, choices from lists and the wheel (28 December). Next, stage 2: the page drawn
-  from the part's own strokes, with the lists that drop down and the background chooser;
-  stage 3 the shared piece of Rust any window can use; stage 4 the walk through every app;
-  stage 5 a start on the PDF app's window*; **(2)** Settings whole, so that the drag of Display's screens
+  Files window already draws). *Done: the dragging of Display's screens, presses, choices
+  from lists and the wheel (28 December); the page, the lists and the background chooser
+  drawn from the part's strokes, keys, and the one piece of Rust that draws for every such
+  window (29 December). Not done of "one shared piece": a window's memory kept and its
+  presses passed on by code that isn't the window's own. Next: the walk through every app,
+  and a start on the PDF app's window*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
