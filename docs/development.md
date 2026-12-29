@@ -172,6 +172,7 @@ may point the other way now.)
 - [A blank page of its own kind in the PDF app (2026-12-29, small hours)](#a-blank-page-of-its-own-kind-in-the-pdf-app-2026-12-29-small-hours)
 - [The PDF window's frame drawn and pressed by a part the docs program carries, its buttons on as many lines as they need (2026-12-29, early morning)](#the-pdf-windows-frame-drawn-and-pressed-by-a-part-the-docs-program-carries-its-buttons-on-as-many-lines-as-they-need-2026-12-29-early-morning)
 - [What each press in the PDF window comes to, said by its part (2026-12-29, morning)](#what-each-press-in-the-pdf-window-comes-to-said-by-its-part-2026-12-29-morning)
+- [Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)](#four-more-walks-mail-discover-pinch-show-me-how-2026-12-29-morning)
 
 **Games and 3D**
 
@@ -11725,6 +11726,34 @@ frame and 1,157 before it.
   PC's kernel couldn't be built; and it was run again by itself, with nothing beside it,
   on this step's kernel: passed. From here on nothing that builds a kernel is set going
   while the whole of `bravotest` runs.
+
+## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
+
+With the hours left of the night's work, the walk through the apps (`tools/appwalk.sh`) was
+given four apps it had no walk for. Nothing in Theos changed for it. Nineteen walks now.
+
+- **Mail**: a message saved as a file (`Walk.eml`, as a mail program saves one) is brought
+  on a USB stick, made for the walk and plugged into the test machine; Mail must say it
+  found one mail file, and on a press open it with its one message. (A walk can now have a
+  stick of its own: what fills it is a few lines in the script.)
+- **Discover**: the day's article is read ("Read more"); the log must name an article and
+  its size, and the file of articles read (`Discoveries.txt`), read out of the library's
+  image, must hold one.
+- **Pinch**: a recipe is written (its name typed, "Soups and stews" pressed, "Save
+  recipe"); the cook book's file (`Pinch.txt`) must hold the recipe under its name, and
+  its type.
+- **Show me how**: a guide is pressed ("Play music"); the log must say that guide opened.
+
+All four went as they should. **That they can fail**: with another kind of file on the
+stick, Mail's walk says the log has no line for a mail file found; with the press for
+"Save recipe" put elsewhere, Pinch's says the library has no `Pinch.txt`.
+
+Then the whole walk with the script as it now is: 19 of 19, the stick's step on a PC kernel
+built in that same run (its date looked at, after the morning's two lessons).
+
+Still without a walk: the games, the Game Studio, the Recording Studio, the Voice Recorder
+and the Camera (the test machine has no camera, and its microphone hears nothing), Backup,
+Printers, and the windows that are a few lines each (the Clock, Contacts).
 
 # Games and 3D
 
