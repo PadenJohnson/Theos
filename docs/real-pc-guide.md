@@ -84,9 +84,6 @@ Theos's desktop should appear within a few seconds.
 
 ### The first time with Secure Boot on (once per PC)
 
-(And once more per PC after a stick's boot loader has been replaced by a newer one: the PC
-shows the same blue box again, and the same steps accept the new loader.)
-
 Theos starts through *shim*, the Microsoft-signed starter Linux uses. The first time, shim
 doesn't know Theos yet and asks you to approve it:
 
@@ -94,16 +91,21 @@ doesn't know Theos yet and asks you to approve it:
 2. "Shim UEFI key management" counts down from ten: press any key before it ends. (If it
    ends, the PC goes on to whatever it starts next: start from the stick again and the box
    comes back.)
-3. Choose **Enroll hash from disk** (with the arrow keys and Enter).
-4. Choose the stick (**THEOSBOOT**), then **THEOS-SECURE-BOOT.efi**. (On a stick made
-   before Theos was renamed in December 2026: **SOLONBOOT** and **SOLON-SECURE-BOOT.efi**.)
+3. Choose **Enroll key from disk** (with the arrow keys and Enter).
+4. Choose the stick (**THEOSBOOT**), then **THEOS-SECURE-BOOT.cer**.
 5. Choose **Continue**, then **Yes**, then **Reboot**.
 
-After that, Theos starts with no questions, from the stick or after installing it. Theos's
-boot loader then checks that Theos itself is signed by its makers, so a new version of Theos
-needs no new approval; only a new boot loader does, which the release notes will say. (A
-stick made before December 2026 has Limine as its boot loader: writing the new image onto it
-means approving once more.) With Secure Boot off, none of this appears.
+After that, Theos starts with no questions, from the stick or after installing it, and so
+does every later Theos: what the PC accepted is the key Theos's boot loaders are signed
+with, and the boot loader in its turn checks that Theos itself is signed by its makers.
+With Secure Boot off, none of this appears.
+
+**A stick with no THEOS-SECURE-BOOT.cer** (one made before 28 December 2026, or made on a
+computer without the signing tool): in step 3 choose **Enroll hash from disk**, and in step
+4 **THEOS-SECURE-BOOT.efi** (on a stick made before Theos was renamed in December 2026:
+**SOLONBOOT** and **SOLON-SECURE-BOOT.efi**). That accepts the one boot loader the stick
+carries; a PC asks again, the same way, when a stick comes with a newer boot loader. The
+first stick that has the `.cer` file is the last time it asks.
 
 ## 4. What to expect
 

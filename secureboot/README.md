@@ -8,11 +8,15 @@ kernel. Theos starts like this:
    so every PC that trusts Microsoft's third-party UEFI key starts it.
 2. Shim starts **Theos's boot loader** ([`loader/`](../loader), `EFI/BOOT/grubx64.efi`, the
    name shim looks for). It carries an `.sbat` section (`sbat.csv`, added by
-   `mkimg add-sbat`), which shim requires.
-3. The first time, shim doesn't know the loader, so it opens its key manager (MokManager,
-   `EFI/BOOT/mmx64.efi`): choose **Enroll hash from disk**, pick `THEOS-SECURE-BOOT.efi` (the
-   same file as `grubx64.efi`, at the top of the stick), Continue, Yes, Reboot. From then on
-   Theos just starts.
+   `mkimg add-sbat`), which shim requires, and it's signed, the way Windows programs are
+   signed, with Theos's own Secure Boot key (`sbsign`, in `tools/make-usb.sh`).
+3. The first time, shim doesn't know that key, so it opens its key manager (MokManager,
+   `EFI/BOOT/mmx64.efi`): choose **Enroll key from disk**, pick `THEOS-SECURE-BOOT.cer` (the
+   key's certificate, at the top of the stick), Continue, Yes, Reboot. From then on that PC
+   starts this boot loader of Theos's and every later one signed with the same key, with no
+   question. (Or **Enroll hash from disk** and `THEOS-SECURE-BOOT.efi`, the same file as
+   `grubx64.efi`: that accepts this one loader by its fingerprint, and is all a stick offers
+   whose loader couldn't be signed, such as one made on Windows.)
 4. The loader sees that Secure Boot is on and starts the kernel (`boot/kernel`) only if it
    carries a valid signature by the key built into the loader. Otherwise it stops with a
    message saying why (not signed, signed by someone else, or changed since it was signed).
@@ -23,16 +27,31 @@ kernel. Theos starts like this:
    taken out first, so the settings file (which nothing signs) can't claim it. Settings >
    This PC's Security card, the check of this computer and the start of the log say it.
 
-So the chain stays checked all the way to Theos itself, and the fingerprint shim keeps is the
-loader's alone: a new Theos (a new kernel) needs no new approval, only a new boot loader
-does, which should be rare. (The loader changed on 17 December 2026, to tell the kernel the
-above: a computer that enrolled an earlier loader asks once more.)
+So the chain stays checked all the way to Theos itself: a new Theos (a new kernel) needs no
+new approval, and since 28 December 2026 a new boot loader needs none either on a PC that
+has accepted the key.
 
-Why a fingerprint and not a signing key for the loader: when shim approves the next program
-by a key, it requires that program to have the kernel checked by shim too (shim's own check
-only understands Windows-style programs, and Theos's kernel is an ELF file), and halts with
-"Bootloader has not verified loaded image" otherwise; programs approved by fingerprint are
-exempt. Theos's loader does its own checking instead.
+**By a key, since 28 December 2026; by each loader's fingerprint before.** When shim
+approves the next program by a key, it requires that program to take part in the checking:
+to hand shim what it loads, through shim's own protocol, before it takes the computer; a
+loader that never does is stopped with "Bootloader has not verified loaded image". (Programs
+approved by fingerprint are exempt, which is why Theos used fingerprints at first.) Shim's
+check only understands Windows-style programs, and Theos's kernel is an ELF file, so the
+loader can't hand it the kernel. It hands shim its own file, which shim checks as it did to
+start it (`tell_shim` in `loader/src/main.rs`), and goes on checking the kernel itself, with
+the Ed25519 key it carries, as before. What's trusted is the same as it was: whoever holds
+Theos's keys.
+
+One thing to know about shim's protocol: its functions are called the way Unix programs
+call theirs, not the way the firmware's are. Called the firmware's way, `verify` took its
+values from the wrong registers and the PC stopped inside shim with a general protection
+fault (seen in the test machine).
+
+The Secure Boot key lives where the kernel's does, on the computer that builds Theos and
+never in the repository: `~/.config/theos/secure-boot.key`, an RSA key of 2,048 bits, with
+its certificate `secure-boot.crt` beside it (or where `THEOS_SECURE_BOOT_KEY` says);
+`tools/make-usb.sh` makes them the first time. **Keep a copy somewhere safe:** a PC that
+accepted this certificate asks again for a loader signed with any other key.
 
 ## The kernel's signature
 
@@ -76,10 +95,22 @@ from disk"):
     wait:3000 key:ret wait:70000
 
 (Enter at "Verification failed", "Enroll hash from disk", the stick, THEOS-SECURE-BOOT.efi
-(third), Continue, Yes, Reboot.) Theos then reached its desktop. The next start, without
+(third), Continue, Yes, Reboot; for "Enroll key from disk" one "down" fewer at the first
+menu and one fewer in the list of files, where THEOS-SECURE-BOOT.cer is second. The
+firmware's settings, with what was enrolled, are kept in the `--out` folder: a second start
+that should find the key enrolled has to name the same one.) Theos then reached its desktop. The next start, without
 `--reset-secure-boot`, keeps the approval; with one byte of the kernel's build tag changed,
 the loader stopped with "Secure Boot is on, and this Theos kernel's signature doesn't match
 it (the file was changed or damaged)" (2026-12-11).
+
+**The key way, 28 December 2026**, all in the test machine with Secure Boot on and
+Microsoft's keys: with Theos's certificate enrolled once, the loader signed with its key
+started Theos (`theos: started by UEFI with Secure Boot on (the kernel's signature
+checked)`); **a changed loader signed with the same key started with no question**, on the
+firmware settings that held the certificate; a loader signed with someone else's key was
+refused ("Verification failed"); the fingerprint way still works for the signed loader; and
+the loader starts as before with Secure Boot off, on the ARM machine, and under
+`tools/oldfirmware` with every fault. Not tried on a real PC.
 
 ## Files
 

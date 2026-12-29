@@ -164,6 +164,7 @@ may point the other way now.)
 - [The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)](#the-second-screen-lit-on-the-laptop-with-rows-of-older-pictures-left-in-it-blank-pages-in-the-pdf-app-2026-12-28-afternoon)
 - [The save to the stick that couldn't, the screens dragged into place, the recommended resolution, and the monitor's picture looked at from inside (2026-12-28, later afternoon)](#the-save-to-the-stick-that-couldnt-the-screens-dragged-into-place-the-recommended-resolution-and-the-monitors-picture-looked-at-from-inside-2026-12-28-later-afternoon)
 - [The second screen's five copies and the chip's two orders of memory; the Terminal's tests listed and found (2026-12-28, evening)](#the-second-screens-five-copies-and-the-chips-two-orders-of-memory-the-terminals-tests-listed-and-found-2026-12-28-evening)
+- [Secure Boot approved once for each PC: the boot loader signed with Theos's key (2026-12-28, night)](#secure-boot-approved-once-for-each-pc-the-boot-loader-signed-with-theoss-key-2026-12-28-night)
 
 **Games and 3D**
 
@@ -11007,6 +11008,86 @@ Terminal; and Tab doesn't finish a test's name.
   usual fifteen: 17 of 17 apps as they should be.
 - Not run: the emulated PC with this kernel (its second-screen driver can only be tried on
   the chip), and nothing on the laptop yet.
+
+## Secure Boot approved once for each PC: the boot loader signed with Theos's key (2026-12-28, night)
+
+Asked on the laptop tries of that day: could the blue box of Secure Boot be approved by
+itself, so that it never shows. It can't (a PC's owner at its keyboard is the whole point of
+it), and "once per PC is good for now" was the answer. It wasn't once per PC, though: it was
+once for every boot loader of Theos's a PC hadn't met, because what a PC was asked to accept
+was the loader's own fingerprint. The laptop was asked again that morning for that reason.
+
+### What's built
+
+- **The boot loader is signed with a key of Theos's own**, the way Windows programs are
+  signed, and **the key's certificate is on the stick** (`THEOS-SECURE-BOOT.cer`). A PC with
+  Secure Boot on is asked once to accept it ("Enroll key from disk"); after that it starts
+  that loader and every later one signed with the same key, with no question.
+- **The loader takes part in shim's checking**, which shim requires of a loader it approved
+  by a key and not of one approved by fingerprint (that was why Theos used fingerprints):
+  before it takes the computer it hands shim its own file through shim's protocol, and goes
+  on checking the kernel itself, with the key it carries, as before. Shim can't check the
+  kernel: it only understands Windows-style programs. (`tell_shim`, `loader/src/main.rs`.)
+- `tools/make-usb.sh` signs the loader (`sbsign`) and puts the certificate on the stick
+  wherever sticks and images are made; `tools/update-stick.sh` brings the certificate with a
+  new loader. The key is made the first time, in `~/.config/theos/secure-boot.key`, beside
+  the one kernels are signed with, and never in the repository.
+- The fingerprint way is still there (`THEOS-SECURE-BOOT.efi`, "Enroll hash from disk"), and
+  is all a stick offers whose loader couldn't be signed: one made on Windows, where there's
+  no `sbsign`.
+
+This is 71 lines of Rust more, in the boot loader, said plainly: the loader is Rust, and
+moves last.
+
+### The fault found on the way
+
+The first loader that called shim stopped the test machine dead: a general protection fault
+inside shim. Shim's own functions are called the way Unix programs call theirs, not the way
+the firmware's are, and nothing in the protocol's shape says so. Called the right way, it
+went through.
+
+### The recommended resolution, left where it is
+
+The plan for this round had the loader choose the monitor's recommended resolution at the
+very first start too (that afternoon's work has Theos offer it from the second start, on
+PCs whose firmware starts smaller). Looked at again, it stays as it is: Theos's way puts
+the resolution on trial, once, and goes back if the screen didn't come up; a loader that
+picked a mode the firmware lists and can't show would leave a black screen at a first
+start, with no way back. Nothing was changed there.
+
+### Held to
+
+All in the test machine, with Secure Boot on and Microsoft's keys except where said:
+
+- A new PC, the certificate enrolled ("Enroll key from disk", `THEOS-SECURE-BOOT.cer`, the
+  second file listed): `theos: started by UEFI with Secure Boot on (the kernel's signature
+  checked)` and the desktop. Done once with a test key and once with the real key and the
+  files as `tools/make-usb.sh` leaves them.
+- **A changed loader** (one letter of one of its messages, so another fingerprint), signed
+  with the same key, on the firmware settings that held the certificate: started, no blue
+  box. That is the thing asked for.
+- A loader signed with somebody else's key, on those settings: "Verification failed: (0x1A)
+  Security Violation".
+- The signed loader accepted by its fingerprint on a new PC ("Enroll hash from disk"):
+  started.
+- Secure Boot off: started as before (`started by UEFI, Secure Boot off`); the ARM test
+  machine the same; and under `tools/oldfirmware` with all six faults of old firmware at
+  once, the kernel entered and the desktop reached.
+- `sbverify` accepts the loader against the certificate; the stick's copy
+  `THEOS-SECURE-BOOT.efi` is the same file as `EFI/BOOT/grubx64.efi`.
+
+### Not done
+
+- **It isn't on any stick.** Replacing a stick's loader means one more approval on each PC
+  with Secure Boot on (this time "Enroll key from disk"), and that is asked first. It needn't
+  be done for its own sake: the next time a loader has to change anyway costs the same one
+  approval, and is the last.
+- Not tried on a real PC. The Latitude E6530's firmware is old, and its start by UEFI was
+  only made to work on the 23rd; the old-firmware check passes, which isn't the laptop.
+- A stick made on Windows carries an unsigned loader and the fingerprint way.
+- The test first failed for a reason of its own worth knowing: the test machine keeps the
+  firmware's settings in the `--out` folder, so a second start under another folder's name
+  met a PC with no key enrolled.
 
 # Games and 3D
 

@@ -150,6 +150,9 @@ and where the signing key is kept.
 
 - 64-bit UEFI (OVMF): the development boot folder and the release image (shim, then the
   loader), 1 and 4 cores; Theos's desktop in 9.5-10 s after entering the kernel.
+- Secure Boot by Theos's key (OVMF with Microsoft's keys, 28 December 2026): the key's
+  certificate enrolled once, then the desktop; a changed loader signed with the same key
+  starts with no question; one signed with another key is refused (`secureboot/README.md`).
 - Secure Boot (OVMF with Microsoft's keys): shim's hash enrolment, then the desktop; a
   changed kernel refused.
 - 32-bit UEFI (OVMF built for IA32), 2 cores (no longer built: taken out on 22 December 2026).

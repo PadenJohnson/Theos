@@ -2395,6 +2395,14 @@ December 2026:
   come back into Theos (76 pages with four cores, in the emulator), so there's nothing
   for it to read. Every way an app can fail was tried with it on, and deep sleep and
   hibernation with an app running.
+- **Secure Boot, approved once for each PC** (new, 28 December 2026; in the images from the
+  next release, on a stick when its boot loader is next replaced): Theos's boot loader is
+  signed with a key of Theos's own, and a PC with Secure Boot on is asked once to accept
+  that key's certificate ("Enroll key from disk", `THEOS-SECURE-BOOT.cer`). After that it
+  starts every later Theos and every later boot loader of Theos's without asking, where
+  before it asked again for each new boot loader. *Tried in the test machine with Secure
+  Boot on: a changed loader signed with the same key starts with no question, one signed
+  with another key is refused. Not tried on a real PC.*
 - **Secure Boot, said** (new): Theos's boot loader tells Theos whether Secure Boot is on;
   Settings > This PC has a Security card with it, the memory and device protections and the
   processor's guards, and the check of this computer says it too.
