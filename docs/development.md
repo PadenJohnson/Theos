@@ -169,6 +169,7 @@ may point the other way now.)
 - [A press in Settings is the part's; a monitor plugged in later told by the chip's interrupt (2026-12-28, last thing)](#a-press-in-settings-is-the-parts-a-monitor-plugged-in-later-told-by-the-chips-interrupt-2026-12-28-last-thing)
 - [The Settings window drawn by its part, and one piece of Rust that draws for every such window (2026-12-29, small hours)](#the-settings-window-drawn-by-its-part-and-one-piece-of-rust-that-draws-for-every-such-window-2026-12-29-small-hours)
 - [A walk through the apps: one thing done in each, and come back for (2026-12-29, small hours)](#a-walk-through-the-apps-one-thing-done-in-each-and-come-back-for-2026-12-29-small-hours)
+- [A blank page of its own kind in the PDF app (2026-12-29, small hours)](#a-blank-page-of-its-own-kind-in-the-pdf-app-2026-12-29-small-hours)
 
 **Games and 3D**
 
@@ -11450,6 +11451,60 @@ Spreadsheets does, and the lines looked for were written for the latter.
   at by eye.
 - The walks press at fixed places on a screen 1,024 by 768: a button that moves needs its
   walk changed.
+
+## A blank page of its own kind in the PDF app (2026-12-29, small hours)
+
+Stage 5 of the night's work, and a start on the PDF app: the one thing in it that was a
+makeshift of the day before. A new PDF's blank page, and each one added, was kept as a photo
+page whose photo was one white dot, because photos were the only pages the editor made
+itself; and the PDF saved held that dot, stretched over a Letter sheet.
+
+Now a blank sheet is a page of its own kind, all the way down:
+
+- **In the part that writes PDFs** (`src/pdf/save.bravo`): a sheet to be written is from a
+  file, a photo, or (new) blank, upright or on its side; `blank_page` writes a Letter page
+  with no picture, only what was added on top.
+- **In the thin Rust that hands the part its pages** (`src/pdf/edit.rs`): `PageSrc::Blank`.
+- **In the app** (`apps/docs/src/pdfui.rs`, still Rust): `Src::Blank`, drawn as white paper
+  of the sheet's size. The white-dot photo is gone.
+
+A new PDF with its one blank page was 1,031 bytes saved; it's 775.
+
+The rest of the PDF app's window (its two rows of buttons, the pages down the side, the
+presses) hasn't moved: that is the next piece of the windows' move, with what the Settings
+window now has to build on (a part that owns what the window remembers, its presses and its
+strokes, and `strokes.rs` to draw them).
+
+### Held to
+
+- **`bravotest pdf`**: the saving check holds what the part writes to the Rust that wrote
+  PDFs before, byte for byte, for pages of files and photos (795 made-up savings); the Rust
+  never wrote a blank sheet, so there's nothing to hold one to but what it must be. Each
+  saving is done once more with a blank sheet put among its pages, upright or on its side,
+  turned or not, with things added on top: it must open again with one page more, that
+  page a Letter sheet lying as asked, turned as asked, with no picture on it. All 795 do.
+- **That it can fail**: four mistakes put into `blank_page` and where it's called (the
+  paper a point short; a sheet on its side written upright; the turn left out; a photo's
+  page written in its place): each caught in thirty savings.
+- **In the test machine** (ARM under KVM): a new PDF saved as it opens; another program
+  (poppler) reads one Letter page, wholly white, with no picture in the file. A second page
+  added ("A blank page added, as page 2"), words typed on it, saved: two Letter pages, the
+  first wholly white, the second with the words, which read back as text. Theos started
+  again on the same library: the PDF app lists the file and opens it with its two pages.
+- **The walk's PDF** (`tools/appwalk.sh`) now adds a page before it saves, and looks in the
+  saved file for two pages of Letter size.
+- **Everything else**: the whole of `bravotest`, 1,470 checks, none failed. The apps check
+  (`tools/appcheck.sh`), 17 of 17: the first time through it said 16, and the one was my
+  doing. Photos' turn is the one that builds Theos, and the build was stopped for want of
+  memory, because the whole of `bravotest` had been set going beside it; by itself
+  afterwards Photos passed. The walk through the apps, 15 of 15.
+
+### Noticed, not changed
+
+- With words being typed on a page, Ctrl+S does nothing until Esc ends the typing: what's
+  typed next goes onto the page.
+- In a window 1,024 dots wide the second row's last button shows as "Add": "Add page" is cut
+  off at the window's edge.
 
 # Games and 3D
 

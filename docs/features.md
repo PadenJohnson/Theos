@@ -329,7 +329,8 @@ Theos's own files (its settings, albums, places in books) aren't listed.
 - **PDF**: view any PDF, add text, draw, highlight, sign with the mouse, turn/move/delete
   pages, add pages from other PDFs or photos, save and print; "PDF from photos" makes new PDFs.
   **A new PDF begins with a blank page, and "Add page" adds more** (new, 28 December 2026):
-  sheets of Letter paper to write, draw and sign on.
+  sheets of Letter paper to write, draw and sign on (pages of their own kind in the file
+  saved, with no picture in them, since the 29th).
   Thick lines have the corners the PDF asks for (mitred to a point, round or bevelled)
   and their curves are as smooth at any zoom.
   Opens protected PDFs that have no open password (every way they've been locked, up to
