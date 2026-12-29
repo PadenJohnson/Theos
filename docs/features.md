@@ -331,6 +331,12 @@ Theos's own files (its settings, albums, places in books) aren't listed.
   **A new PDF begins with a blank page, and "Add page" adds more** (new, 28 December 2026):
   sheets of Letter paper to write, draw and sign on (pages of their own kind in the file
   saved, with no picture in them, since the 29th).
+  **Its buttons stay inside the window** (new, 29 December 2026): where the window is too
+  narrow for a row of them, the row goes on to another line and the pages begin lower. They
+  ran off the edge: in a window 1,024 dots wide "Add PDF" and "Add photos" couldn't be
+  reached. The window's frame (buttons, the line of words at the bottom, the box a
+  signature is written in) is drawn, and its presses found, by a program in Theos's own
+  language that the app carries.
   Thick lines have the corners the PDF asks for (mitred to a point, round or bevelled)
   and their curves are as smooth at any zoom.
   Opens protected PDFs that have no open password (every way they've been locked, up to

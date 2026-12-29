@@ -170,6 +170,7 @@ may point the other way now.)
 - [The Settings window drawn by its part, and one piece of Rust that draws for every such window (2026-12-29, small hours)](#the-settings-window-drawn-by-its-part-and-one-piece-of-rust-that-draws-for-every-such-window-2026-12-29-small-hours)
 - [A walk through the apps: one thing done in each, and come back for (2026-12-29, small hours)](#a-walk-through-the-apps-one-thing-done-in-each-and-come-back-for-2026-12-29-small-hours)
 - [A blank page of its own kind in the PDF app (2026-12-29, small hours)](#a-blank-page-of-its-own-kind-in-the-pdf-app-2026-12-29-small-hours)
+- [The PDF window's frame drawn and pressed by a part the docs program carries, its buttons on as many lines as they need (2026-12-29, early morning)](#the-pdf-windows-frame-drawn-and-pressed-by-a-part-the-docs-program-carries-its-buttons-on-as-many-lines-as-they-need-2026-12-29-early-morning)
 
 **Games and 3D**
 
@@ -11505,6 +11506,142 @@ strokes, and `strokes.rs` to draw them).
   typed next goes onto the page.
 - In a window 1,024 dots wide the second row's last button shows as "Add": "Add page" is cut
   off at the window's edge.
+
+## The PDF window's frame drawn and pressed by a part the docs program carries, its buttons on as many lines as they need (2026-12-29, early morning)
+
+The next piece of the windows' move, begun as soon as stage 5 was pushed: the PDF app's
+window. Not all of it; its frame. And the first window's part that an app carries, where
+the Settings and the Files windows' parts are the kernel's.
+
+### What moved
+
+`apps/docs/src/pdfui.bravo` (584 lines) says, for a window of any size:
+
+- **Where each of the 26 buttons is** (`buttons`): the upper row (back to the list, Save,
+  Save as, Print, Undo, smaller, bigger, Fit width) and the lower (the five tools, the five
+  inks, turn, move, delete and the three that add pages).
+- **How tall the buttons' part is and where the pages go** (`buttons_tall`, `pages_area`).
+- **Every stroke of the frame** (`drawn`): the ground, the strip the small pages go down,
+  each button (the tool and the ink in hand ringed, Save red while there's something to
+  save, the pages' size written between "-" and "+"), the line of words along the bottom
+  (which page, a hint for the tool in hand, cut short with dots where the window's narrow),
+  and over everything the box a signature is written in, with its three buttons.
+- **What a press lands on** (`pressed`): a button, the strip of small pages, or with the
+  signature's box open the place to write, Clear, Cancel, Use this.
+
+What only the window can draw are three strokes handed back to it, each with the box the
+part has for it: the pages (with what's been added to them, and what's being drawn just
+now), their small pictures down the side, and a signature as it's written. The Rust for
+those is what it was, in three functions of its own.
+
+What hasn't moved: what a button *does* once it's pressed, where each page and each small
+page is, the wheel and the keys, and the drawing of the pages themselves.
+
+### A part an app carries
+
+The kernel's build makes this part ready with the kernel's own (`build.rs` hands
+`bravoc` its file: read, checked, made into instructions and into the processor's code),
+and the docs program carries it in its own code beside the PDF reader's (`pdfpart.rs`). On
+the ARM test machine it is 49,024 bytes of machine code, and it's read back in about a
+thousandth of a second (992 and 1,017 millionths, two starts) the first time the PDF
+app's window is drawn.
+
+Two pieces of Rust that the kernel's two windows each had were made one, so that the docs
+program could use them and not write a third:
+
+- **`src/strokes.rs`**, the piece that makes a part's strokes on the canvas, now also holds
+  the one that answers a part's own question while it lays a window out (how wide are these
+  words?) and the few lines that say a part's `Stroke` record is a stroke. The Settings
+  and the Files windows each had their own of both.
+- **`src/partrun.rs`**, which carries a part in a program's code, now also asks one with
+  values as an app hands them and with somebody answering its questions (`ask_hosted`,
+  moved from `parts.rs` with the two functions that turn values one way and the other).
+  The kernel asks its windows' parts through it, and the docs program its own.
+
+**How much Rust**: written by hand, the same as before to the line (the docs program 7
+lines more, the kernel 9 fewer, the build 2 more). The frame's own reasoning is gone from
+it (the buttons' places, the bars, the signature's box, the first part of a press: some
+170 lines), and about as much came in to ask the part and to play what it gives. 121 more
+lines are the part's records as Rust, made by `tools/partrecords.py` from the part's text
+(`pdfuifacts.rs`). So this piece moves reasoning out of Rust; it doesn't yet make the
+Rust shorter. That comes when what a button does moves too, and the Rust's own names for
+the buttons go with it.
+
+### What's different to use: the buttons no longer run out of the window
+
+The Rust put each row of buttons on one line whatever the window's width. The lower row
+is 1,286 dots long in Theos's letters (measured on the picture), so in a window 1,280
+wide "Add photos" lost its last dots, and in one 1,024 wide "Add page" was cut at the
+edge and "Add PDF" and "Add photos" couldn't be reached at all (found by the walk through
+the apps, the night before).
+
+The part goes on to another line: a button that would pass the window's right edge (ten
+dots short of it) begins a line 45 dots lower, without the gap that set its group apart.
+"-" and "+" stay on one line, with the size between them, and so do the five inks. The
+buttons' part of the window grows by a line, and the pages begin lower. In the window
+1,024 wide: three lines, "Add page", "Add PDF" and "Add photos" on the third, the pages
+beginning 141 dots down where it was 96.
+
+Where both rows fit, nothing is anywhere else than it was.
+
+### Held to
+
+- **`bravotest pdfui`** makes up windows (from 100 to 2,700 dots wide, with letters one,
+  two and three times as wide, every tool and ink, with and without pages, the signature's
+  box open in one in four) and holds the part to the Rust it replaced, kept as the reference
+  (`reference/pdfui.rs`: `buttons`, the frame's part of `draw` on a canvas that only notes
+  what's drawn, the signature's box, the first part of `on_press`):
+  - where both rows fit the window, to that Rust as it was;
+  - where they don't, to the same Rust with its buttons put on more lines by the rule
+    above, which the reference states in Rust (`wrapped`; it's checked to move nothing in
+    rows that fit). And there the part's answer is looked at by itself too: every button
+    inside the window where there's room for the widest, none over another, in their
+    order, and a line begun only where the next button had no room.
+
+  60,000 windows, 36,102 of them too narrow for two rows: the places of 1,560,000 buttons,
+  5,933,689 strokes and what 2,400,000 presses land on (anywhere, and a dot inside and
+  outside every corner of everything that can be pressed) are the same. The suite runs
+  20,000 windows.
+- **That it can fail**: 22 mistakes planted in the part, one at a time (a button a dot
+  narrower, a gap kept at a line's beginning, the inks let apart, the strip a dot higher
+  for a press, the shadow a little darker, ...). 21 were found within 3,000 windows. The
+  last (the two size buttons kept together by a dot less) shows only in a window of
+  exactly one width in some thousands, and was found with 60,000.
+- **In the test machine** (ARM under KVM, 1,600 by 900), the same walk before and after: a
+  new PDF, the Text tool and the red ink chosen, a page added, a word typed, the pages made
+  smaller, the Sign tool, the signature's box opened and written in. Six pictures of the
+  whole screen: each the same before and after, but for the clock's digits (296 to 306
+  dots of 1,440,000).
+- **In a window 1,024 wide**: three lines of buttons; "Add page" pressed on the third adds
+  a page; a small page pressed is gone to; a line drawn with the mouse lies where the
+  pointer went; "Add photos" opens its list.
+- **The walk's PDF** presses "Add page" at its new place, and passes.
+- **On the emulated PC**, with the kernel as it's shipped: the part is read back (68,405
+  bytes of the PC's machine code); in a window 1,024 wide, three lines of buttons, "Add
+  page" pressed on the third adds a page, and a highlight dragged out lies where the
+  pointer went. And the part's PC machine code through the same check, run here by an
+  emulator of the PC's processor: 1,500 windows, the same.
+- **Everything else**: the whole of `bravotest`, 1,473 checks (three more: this part's
+  form, that it passes the checker, and the check above on 20,000 windows), none failed.
+  The apps check, 17 of 17 (its fifteen, then PDF and the Terminal). The walk through the
+  apps, 15 of 15; and its stick step again by itself on this piece's own PC kernel, for the
+  reason below: passed.
+
+### What I got wrong on the way
+
+- **The walk's stick step didn't try the kernel it was meant to.** The walk builds the test
+  machine's kernel once, before its first step, and takes that for done; the stick's step,
+  the last, is on the emulated PC and needs the PC's kernel built too, and took "done" as
+  its own. So in both whole walks of the night (after stages 4 and 5) the save to a stick
+  was tried with whatever PC kernel the push before had left: a Theos one push old. What
+  those walks said of the stick was true of that kernel, not of the one being pushed.
+  Found here because a PC run of the PDF app showed no line for the new part: the kernel's
+  date was an hour old. `tools/appwalk.sh` builds the PC's kernel for that step by itself
+  now, whatever came before, and the step was run again on this piece's kernel (below).
+
+- The walk's PDF failed the first time I ran it here ("doesn't hold /Count 2"): I'd told
+  it not to build, and it ran the kernel built before this piece, where "Add page" is
+  elsewhere. Nothing wrong in Theos; run as it's meant to be, it passed.
 
 # Games and 3D
 
