@@ -48,9 +48,10 @@ P=@1024x768
 # `said_again` (what the log must hold after each), `made` (files that must be in the
 # library after the first start, by name, with something in them; `name:words` if it must
 # hold those words), and `open_again` (the app to open at the second start, if not the
-# same). An app with no walk: returns 1.
+# same), and `stick` (what fills a USB stick plugged in for the walk, if one is: a function
+# handed the folder). An app with no walk: returns 1.
 plan() {
-  what= first=() again=() said_first=() said_again=() made=() open_again=$1
+  what= first=() again=() said_first=() said_again=() made=() open_again=$1 stick=
   case "$1" in
     Photos)
       what="a photo opened; its small pictures remembered at the next start"
@@ -114,6 +115,24 @@ plan() {
       what="a note written; in the notes' file afterwards"
       first=("point:290,183$P" click wait:3000 "type:Walk note" wait:6000)
       made=("Notes.txt:Walk note") ;;
+    Mail)
+      what="a message saved as a file, brought on a stick, found and opened"
+      stick=mail_stick
+      first=("point:300,178$P" click wait:4000)
+      said_first=("mail: 1 mailbox file\(s\) found" "mail: \"Walk\.eml\" has 1 message\(s\)") ;;
+    Discover)
+      what="the day's article read; among the articles read afterwards"
+      first=("point:918,318$P" click wait:6000)
+      said_first=("discover: [1-9][0-9]* encyclopedia file\(s\) found" "discover: \".+\" \([1-9][0-9]* bytes\)")
+      made=("Discoveries.txt:	0") ;;
+    Pinch)
+      what="a recipe written and saved; in the cook book's file afterwards"
+      first=("point:783,71$P" click wait:3000 "type:Walk soup" wait:1000 "point:679,253$P" click wait:1500 "point:866,661$P" click wait:4000)
+      made=("Pinch.txt:== Walk soup" "Pinch.txt:Type: Soups and stews") ;;
+    Show_me_how)
+      what="a guide opened"
+      first=("point:510,326$P" click wait:3000)
+      said_first=("guide: \"Play music\"") ;;
     Terminal)
       what="six of its tests of Theos run"
       first=("type:test limits" key:ret wait:15000)
@@ -123,7 +142,14 @@ plan() {
     *) return 1 ;;
   esac
 }
-all=(Photos Videos Music Books Writer Spreadsheets Paint PDF Files Calendar Notes Calculator Settings Terminal Save_to_a_stick)
+all=(Photos Videos Music Books Writer Spreadsheets Paint PDF Files Calendar Notes Mail Discover Pinch Show_me_how Calculator Settings Terminal Save_to_a_stick)
+
+# What a walk's stick holds. (Mail's: one message, saved as a mail program saves one.)
+mail_stick() {
+  printf '%s\r\n' 'From: Ann Walker <ann@example.org>' 'To: Sam <sam@example.org>' 'Subject: The walk on Sunday' \
+    'Date: Sun, 27 Dec 2026 10:15:00 -0500' 'MIME-Version: 1.0' 'Content-Type: text/plain; charset=utf-8' '' \
+    'Sam,' '' 'Shall we walk by the river on Sunday? Bring the dog.' '' 'Ann' > "$1/Walk.eml"
+}
 
 if [ $list = 1 ]; then
   for app in "${all[@]}"; do plan "$app" && printf '%-14s %s\n' "${app//_/ }" "$what"; done
@@ -143,7 +169,7 @@ mkimg=tools/mkimg/target/$host/release/mkimg
 start() {
   local out=$1 app=$2 log=$3; shift 3
   local nb=(); [ $build = 1 ] || nb=(--no-build)
-  ./test.sh "${machine[@]}" "${nb[@]}" --smp 4 --usb kbd tablet --resolution 1024x768 --no-boot-photos \
+  ./test.sh "${machine[@]}" "${nb[@]}" --smp 4 --usb kbd tablet "${plugged[@]}" --resolution 1024x768 --no-boot-photos \
     --internal "nvme:$run" --cmdline "open=$app" --wait-for "theos: desktop ready" --seconds 150 --out "$out" \
     --events "$@" > "$out.$log.out" 2>&1
   local status=$?
@@ -216,6 +242,14 @@ for app in "${apps[@]}"; do
   rm -rf "$out"; mkdir -p "$out"
   cp "$library" "$run" || { echo "appwalk: couldn't copy the library to $run" >&2; exit 1; }
   why=
+  # (A stick for the walk, if it has one: made here, looked at only by Theos, and thrown away.)
+  plugged=()
+  if [ -n "$stick" ]; then
+    rm -rf "$room/appwalk-$$-usb" "$room/appwalk-$$-usb.img"; mkdir -p "$room/appwalk-$$-usb"
+    "$stick" "$room/appwalk-$$-usb"
+    "$mkimg" fatstick "$room/appwalk-$$-usb.img" "$room/appwalk-$$-usb" 300 > /dev/null 2>&1 || { echo "appwalk: the walk's stick couldn't be made" >&2; exit 1; }
+    plugged=("disk:$room/appwalk-$$-usb.img")
+  fi
   start "$out" "$app" first.log wait:9000 "${first[@]}" wait:3000 shot:first
   why=$(missing "$out/first.log" "theos: desktop ready" "${said_first[@]}")
   # What it made: in the library itself, read as another computer would read it.
@@ -236,6 +270,7 @@ for app in "${apps[@]}"; do
     [ -z "$why" ] || why="started again: $why"
   fi
   rm -f "$run"
+  rm -rf "$room/appwalk-$$-usb" "$room/appwalk-$$-usb.img"
   if [ -z "$why" ]; then
     good=$((good + 1))
     echo "ok    ${app//_/ }: $what"
