@@ -164,6 +164,18 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Secure Boot approved once for each PC** (28 December, night). The blue box came back on
+  the laptop that morning because what a PC accepted was each boot loader's own
+  fingerprint. Now the loader is signed with a key of Theos's own and the PC accepts that
+  key's certificate, once ("Enroll key from disk", `THEOS-SECURE-BOOT.cer`): in the test
+  machine with Secure Boot on, a changed loader signed with the same key starts with no
+  question, one signed with another key is refused, and the fingerprint way still works.
+  Shim requires a loader approved by key to take part in its checking, so the loader hands
+  shim its own file before it takes the computer, and checks the kernel itself as before
+  (71 lines of Rust more, in the loader). One fault on the way: shim's functions are called
+  the way Unix programs call theirs, and called the firmware's way the PC stopped inside
+  shim. **Not on any stick**: that is asked first. Not tried on a real PC.
+
 - **The second screen's five copies and the chip's two orders of memory; the Terminal's
   tests listed and found** (28 December, evening). The laptop's fourth log of the day came
   with a film of the HDMI monitor, and the film settled it: the monitor shows a picture
@@ -1235,19 +1247,25 @@ Newest first; each has its account, with figures, in
   there by hand were in that Rust. Before it, the boot loader's round. The order is under
   "What I'd do next".
 - **Secure Boot asks once for each PC** ("once per pc is good for now", 28 December 2026):
-  today it asks once for each boot loader of Theos's a PC hasn't met.
+  until then it asked once for each boot loader of Theos's a PC hadn't met. Built that
+  night; on a stick when its loader is next replaced, which is asked first.
+- **Theos's keys are two now, both only on the computer that builds it**
+  (`~/.config/theos/`): the one kernels are signed with and, since 28 December 2026, the
+  one boot loaders are signed with for Secure Boot. A copy of both kept somewhere safe is
+  what lets another computer make a Theos that PCs already trust.
 - **Whether Theos ever reaches the internet** is undecided.
 
 ## What I'd do next
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
-- **The boot loader's round**, one change of loader: Secure Boot approved once for each PC
-  whatever loader of Theos's comes after (the loader signed with Theos's own key, and that
-  key's certificate what a PC is asked to accept, where today it's each loader's own hash),
-  and the recommended resolution chosen by the loader at the first start, where today a
-  PC whose firmware starts smaller gets it from the second. It replaces the stick's loader,
-  which means one more approval on each PC with Secure Boot on: asked before it goes on.
+- **The boot loader's round: built, not on a stick** (28 December, night; "Done lately").
+  Secure Boot is approved once for each PC: the loader is signed with Theos's own key, and
+  a PC accepts that key's certificate. Replacing a stick's loader means one more approval on
+  each PC with Secure Boot on, so it waits for its owner's word, and needn't be done for
+  its own sake: the next time a loader has to change anyway costs the same one approval,
+  and is the last. The recommended resolution stays with Theos (offered from the second
+  start, on trial, with a way back), not with the loader, which would have none.
 - **The windows into Bravo**, a push at each step: **(1)** what a window needs given to a
   part in Bravo (presses, drags, letting go, keys, and drawing by its own strokes, as the
   Files window already draws); **(2)** Settings whole, so that the drag of Display's screens
