@@ -26,7 +26,10 @@
 # (EFI/BOOT/grubx64.efi behind shim, and its copy THEOS-SECURE-BOOT.efi at the top; on a
 # Raspberry Pi's stick EFI/BOOT/BOOTAA64.EFI) is replaced by the one tools/make-usb.sh
 # --kernels built: copied in beside the old one, checked, then switched; the old one is kept
-# on the stick as grubx64.old (BOOTAA64.old) and in ~/.cache/theos-stick-backup. A stick
+# on the stick as grubx64.old (BOOTAA64.old) and in ~/.cache/theos-stick-backup. Shim and
+# its key manager (EFI/BOOT/BOOTX64.EFI and mmx64.efi, other people's programs that start
+# Theos's loader where Secure Boot is on: secureboot/README.md) are replaced the same way
+# when the project's are other than the stick's. A stick
 # that starts by Limine has no such file and is left alone. A new loader gets boot/loader.txt
 # beside it, 4 KB it writes its steps into at each start by UEFI (loader/src/trail.rs), so a
 # start that never comes back can be read here afterwards; without that file it writes nothing.
@@ -194,6 +197,34 @@ new_loader() {
   say "the stick has Theos's new boot loader (the one it had is beside it as $name.old); $how"
 }
 new_loader
+
+# Shim and its key manager, with the loader (see above): each copied in beside the old one,
+# checked, then switched; the old one kept on the stick (BOOTX64.old, mmx64.old) and in
+# ~/.cache/theos-stick-backup. Only on a stick that starts Theos's own loader behind shim.
+new_shim() {
+  [ "${THEOS_STICK_LOADER:-}" = 1 ] && [ "$kind" = PC ] || return 0
+  [ -f "$mnt/EFI/BOOT/grubx64.efi" ] && grep -a -q "Theos kernel signing key" "$mnt/EFI/BOOT/grubx64.efi" || return 0
+  local f src dst copy=""
+  for f in BOOTX64.EFI mmx64.efi; do
+    src=dist/theos-usb/EFI/BOOT/$f dst=$mnt/EFI/BOOT/$f
+    [ -f "$src" ] && [ -f "$dst" ] || continue
+    cmp -s "$src" "$dst" && continue
+    if [ -z "$test_dir" ]; then
+      [ -n "$copy" ] || copy=${THEOS_STICK_BACKUP:-$HOME/.cache/theos-stick-backup}/$(date +%Y-%m-%d_%H%M%S)_shim
+      mkdir -p "$copy" && cp "$dst" "$copy"/
+    fi
+    cp "$src" "$dst.new" && sync
+    if ! cmp -s "$src" "$dst.new"; then
+      rm -f "$dst.new"
+      say "the new $f's copy on the stick didn't match; the old one is still there"
+      continue
+    fi
+    cp "$dst" "$mnt/EFI/BOOT/${f%.*}.old" && sync
+    mv "$dst.new" "$dst" && sync
+    say "the stick has the project's $f now (the one it had is beside it as ${f%.*}.old${copy:+, and in $copy})"
+  done
+}
+new_shim
 
 if cmp -s "$kernel" "$mnt/boot/kernel"; then
   say "the stick ($disk) already has this Theos"

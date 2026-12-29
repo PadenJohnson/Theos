@@ -188,6 +188,10 @@ if [ "${1:-}" = --kernels ]; then
   # kernels, for tools/update-stick.sh to put on a stick when it's asked to
   # (THEOS_STICK_LOADER=1). A stick's loader is otherwise left as it is.
   mkdir -p dist/theos-usb/EFI/BOOT dist/theos-pi-usb/EFI/BOOT
+  # (And shim with its key manager, which start the PC's loader where Secure Boot is on:
+  # replaced on a stick with the loader, when one of them is a newer one.)
+  cp secureboot/shimx64.efi dist/theos-usb/EFI/BOOT/BOOTX64.EFI
+  cp secureboot/mmx64.efi dist/theos-usb/EFI/BOOT/mmx64.efi
   put_loader x86_64-unknown-uefi dist/theos-usb/theosboot.efi
   secure_loader dist/theos-usb/theosboot.efi dist/theos-usb/EFI/BOOT/grubx64.efi dist/theos-usb
   rm dist/theos-usb/theosboot.efi
