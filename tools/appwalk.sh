@@ -40,6 +40,8 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+# (The PC's kernel, for the walk on the emulated PC, is built by itself.)
+build_pc=$build
 
 P=@1024x768
 # plan App: sets `what` (said by --list), `first` and `again` (events), `said_first` and
@@ -85,7 +87,7 @@ plan() {
       made=("Walk.png") ;;
     PDF)
       what="a new PDF, a blank page added to its first, saved; the file in the library afterwards, two Letter pages"
-      first=("point:923,72$P" click wait:5000 "point:1003,107$P" click wait:3000 key:ctrl+s wait:3000 "type:Walk" key:ret wait:6000)
+      first=("point:923,72$P" click wait:5000 "point:56,152$P" click wait:3000 key:ctrl+s wait:3000 "type:Walk" key:ret wait:6000)
       said_first=("PDF: saved new \"Walk\.pdf\"")
       made=("Walk.pdf:/Count 2" "Walk.pdf:/MediaBox [0 0 612 792]") ;;
     Calculator)
@@ -171,9 +173,11 @@ save_to_a_stick() {
   local out=test-out/appwalk-Save_to_a_stick s=$room/appwalk-$$-stick nb=()
   [ -f dist/theos-usb/EFI/BOOT/grubx64.efi ] || { echo "there's no boot loader in dist/theos-usb (tools/make-usb.sh --kernels makes one)"; return; }
   rm -rf "$out" "$s"; mkdir -p "$out" "$s/disk/EFI/BOOT" "$s/disk/boot" "$s/stick"
-  [ $build = 1 ] || nb=(--no-build)
-  # (Built first, if it's to be: the disk carries the same kernel the machine starts.)
-  [ $build = 0 ] || ./test.sh --release --seconds 1 --out "$out" --expect "theos: kernel entered" > "$out.build.out" 2>&1
+  # (Built first, if it's to be: the disk carries the same kernel the machine starts. Whether
+  # it's to be is as the walk was asked, whatever walks came before: they build the other
+  # kernel, the test machine's, once, and until 29 December 2026 that once was taken for this
+  # one's too, so a whole walk tried the stick with whatever PC kernel was last built.)
+  [ $build_pc = 0 ] || ./test.sh --release --seconds 1 --out "$out" --expect "theos: kernel entered" > "$out.build.out" 2>&1
   local kernel=target/x86_64-theos/release/theos
   [ -f "$kernel" ] || { echo "there's no PC kernel at $kernel (./test.sh --release builds it)"; rm -rf "$s"; return; }
   cp dist/theos-usb/EFI/BOOT/* "$s/disk/EFI/BOOT/" && cp "$kernel" "$s/disk/boot/kernel" && cp theos.conf "$s/disk/boot/theos.conf"
@@ -182,7 +186,7 @@ save_to_a_stick() {
   "$mkimg" usbimg "$s/disk.img" "$s/disk" 256 > /dev/null 2>&1 && "$mkimg" fatstick "$s/stick.img" "$s/stick" 300 > /dev/null 2>&1 || { echo "the disk and stick images couldn't be made"; rm -rf "$s"; return; }
   ./test.sh --release --no-build --smp 4 --internal "nvme:$s/disk.img" --usb kbd tablet "rwdisk:$s/stick.img" --no-boot-photos \
     --wait-for "theos: desktop ready" --seconds 500 --out "$out" --events wait:40000 key:f12 wait:5000 type:s wait:30000 shot:first > "$out.first.out" 2>&1
-  build=0
+  build_pc=0
   [ -f "$out/serial.log" ] && cp "$out/serial.log" "$out/first.log"
   rm -rf "$out/esp" "$out"/*.fd
   local why

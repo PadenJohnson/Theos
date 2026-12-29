@@ -2461,6 +2461,16 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // The PDF window's frame (29 December), by itself. (`PDFUI_ROUNDS=N`: how many windows
+        // are made up; `PDFUI_PLAIN=1`: the part as instructions; `PDFUI_LOUD=1`: where the
+        // old Rust stopped, if it did.)
+        Some("pdfui") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src");
+            six::part(&mut score, &folder, "pdfui");
+            pdfuicheck::exact(&mut score);
+            score.bad as i32
+        }
         // Audio CDs (25 December), by themselves.
         Some("audiocd") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -3189,6 +3199,10 @@ mod video;
 mod filesfacts;
 #[path = "../../../src/filesacts.rs"]
 mod filesacts;
+mod pdfuicheck;
+/// (The records of the PDF window's part, as the docs program hands them over.)
+#[path = "../../../apps/docs/src/pdfuifacts.rs"]
+mod pdfuifacts;
 mod settingscheck;
 /// (The window's own kinds of things, and each made from what the part gives.)
 #[path = "../../../src/settingsacts.rs"]
@@ -3324,6 +3338,8 @@ mod six;
 mod reference {
     #[allow(dead_code)]
     pub mod pdf;
+    #[allow(dead_code)]
+    pub mod pdfui;
     #[allow(dead_code)]
     pub mod holidays;
     #[allow(dead_code)]
@@ -4315,6 +4331,8 @@ fn parts_exact(score: &mut Score) {
     settingscheck::exact(score);
     faxcheck::exact(score);
     filescheck::exact(score);
+    six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");
+    pdfuicheck::exact(score);
     let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
     for name in ["film", "mp4", "mkv", "avi", "media"] {
         six::part(score, &films, name);

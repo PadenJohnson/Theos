@@ -17,6 +17,14 @@ HEADS = {
 //! Made by `tools/partrecords.py` from the part's own records: change them there, and make
 //! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
 ''',
+    "pdfui": '''//! What the PDF window's frame is drawn from, and what it's drawn with: the records of the
+//! docs program's part `apps/docs/src/pdfui.bravo`, as Rust. `Shown` is what the window says
+//! of itself (gathered by `pdfui.rs`), `Button` where one of its buttons is, `Stroke` one
+//! thing drawn.
+//!
+//! Made by `tools/partrecords.py` from the part's own records: change them there, and make
+//! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
+''',
     "settingsui": '''//! What the Settings window's pages are made from, and what they're made of: the records of
 //! the kernel's part `parts/settingsui.bravo`, as Rust. `Facts` is everything the kernel knows
 //! that a page shows (gathered by `settingsui.rs`), `Shown` what the window itself remembers,
@@ -68,7 +76,9 @@ def main():
     part = path.split("/")[-1].split(".")[0]
     out = [HEADS.get(part, f"//! The records of the kernel's part `parts/{part}.bravo`, as Rust (made by `tools/partrecords.py`).\n")]
     out.append("// (Both ways are made for every record; a tool or the kernel uses the ones it needs.)\n#![allow(dead_code)]\n")
-    out.append("use alloc::string::String;\nuse alloc::vec;\nuse alloc::vec::Vec;\n\nuse crate::parts::Val;\n")
+    # (`Vec` only where a record wanted has a list in it.)
+    lists = any(kind(t)[0].startswith("Vec<") for r in wanted if r in records for _, t in records[r]["fields"])
+    out.append("use alloc::string::String;\nuse alloc::vec;\n" + ("use alloc::vec::Vec;\n" if lists else "") + "\nuse crate::parts::Val;\n")
     for r in wanted:
         if r not in records: raise SystemExit(f"the part has no record called {r}")
         fields = records[r]["fields"]

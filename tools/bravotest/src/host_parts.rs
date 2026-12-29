@@ -80,6 +80,10 @@ fn ready(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str) -> Option
         // (A program that isn't the kernel's: the PDF reader's.)
         folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src").join(part);
     }
+    if !folder.join(format!("{}.bravo", part)).exists() {
+        // (Or one the docs program carries for a window of its own.)
+        folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src");
+    }
     let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
     Some(made(r, part, &source, &folder))
 }
