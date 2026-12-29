@@ -398,7 +398,7 @@ impl Settings {
     }
 
     /// From the part's record (a field that isn't there: 0, or off).
-    fn of_val(v: &Val) -> Settings {
+    pub(crate) fn of_val(v: &Val) -> Settings {
         let f: Vec<u64> = (0..69).map(|k| v.field(k).whole().max(0) as u64).collect();
         let t = |i: usize| v.field(i).truth();
         Settings {

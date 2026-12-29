@@ -218,6 +218,191 @@ fn describe(rom: Vec<u8>, from: &str) {
     }
 }
 
+/// What a hot-plug pin reads: four bits a line in four registers with the level in bit 2
+/// (GeForce 8 to Fermi), or a register a line with it in bit 14 (`newer`). None: the chip
+/// can't be asked.
+fn pin(r: Option<&Bar0>, newer: Option<bool>, line: u8) -> Option<bool> {
+    let r = r?;
+    if newer? {
+        return Some(r.rd(0x00d610 + line as u32 * 4) & 0x4000 != 0);
+    }
+    let reg = [0xe104u32, 0xe108, 0xe280, 0xe284].get((line >> 3) as usize)?;
+    Some(r.rd(*reg) & (4 << ((line & 7) * 4)) != 0)
+}
+
+/// How a monitor plugged in later is to be noticed, on a chip left unstarted because none was
+/// there when Theos started.
+enum Watch {
+    /// Not settled yet (the chip's VBIOS isn't read yet, or the computer has just woken).
+    Unsettled,
+    /// By the chip's own hot-plug interrupt: the interrupt's line, the chip on the PCI bus,
+    /// the pins listened to (a bit a line), and what the registers written for it held
+    /// before (0x140, 0x640, 0xe050, 0xe070). Nothing is looked at while it's quiet.
+    Heard(crate::irq::Line, crate::pci::Device, u32, [u32; 4]),
+    /// By looking at the pins every two seconds: the interrupt couldn't be had or proven.
+    Asked,
+}
+
+static WATCH: Mutex<Watch> = Mutex::new(Watch::Unsettled);
+
+/// The sockets' hot-plug pins as they are now: whether one says a monitor is there (the
+/// laptop's own panel aside), and which pins the VBIOS gives its sockets (a bit a line).
+fn sockets_now(r: &Bar0) -> Option<(bool, u32)> {
+    let rep = REPORT.lock();
+    let rom = rep.as_ref().map(|rep| &rep.vbios).filter(|v| !v.is_empty())?;
+    let asked = core::cell::Cell::new(0u32);
+    let conns = super::connectors(rom, &|line| {
+        asked.set(asked.get() | 1u32.checked_shl(line as u32).unwrap_or(0));
+        pin(Some(r), Some(false), line)
+    });
+    Some((conns.iter().any(|c| c.plugged == Some(true) && !c.label.starts_with("LVDS") && !c.label.starts_with("eDP")), asked.get()))
+}
+
+/// The chip made to interrupt when one of these pins changes, and the interrupt proven
+/// before it's relied on. From nouveau (subdev/gpio/g94.c, mc/gt215.c, pci/nv40.c) and
+/// envytools' notes on PMC's interrupts:
+///
+/// - a pin's change is enabled in 0xe050 (pins 0 to 15: going high in the low half, going
+///   low in the high half) and 0xe070 (pins 16 to 31), and shows in 0xe054 and 0xe074, where
+///   writing it back puts it away;
+/// - the pins are bit 21 of the chip's interrupts (0x100), let through by the same bit of
+///   0x640, with 0x140 switching hardware interrupts (bit 0) and the software one (bit 1) on;
+/// - bit 31 of 0x100 is an interrupt software raises itself: what this is proven with;
+/// - after each interrupt by MSI the chip is told to send the next: 0xff to byte 0x68 of its
+///   configuration.
+///
+/// Both changes of a pin are listened to (which way says "a monitor" is the VBIOS's to say:
+/// the pins are read afterwards, as at start-up).
+fn listen(r: &Bar0, pins: u32) -> Watch {
+    let Some(dev) = crate::pci::scan().into_iter().find(|d| d.vendor == 0x10de && d.class == 0x03) else { return Watch::Asked };
+    if pins == 0 {
+        kprintln!("nvidia: its VBIOS gives its sockets no hot-plug pins: they're looked at every two seconds");
+        return Watch::Asked;
+    }
+    let Some(line) = crate::irq::attach_msi(&dev, "NVIDIA hot-plug") else {
+        kprintln!("nvidia: no interrupt of its own to be had for the chip: its sockets are looked at every two seconds");
+        return Watch::Asked;
+    };
+    let was = [r.rd(0x000140), r.rd(0x000640), r.rd(0x00e050), r.rd(0x00e070)];
+    let rearm = || crate::pci::write8(dev.bus, dev.dev, dev.func, 0x68, 0xff);
+    r.wr(0x000140, 0);
+    r.wr(0x00e050, (pins & 0xffff) | (pins & 0xffff) << 16);
+    r.wr(0x00e070, (pins >> 16) | (pins >> 16) << 16);
+    r.wr(0x00e054, r.rd(0x00e054));
+    r.wr(0x00e074, r.rd(0x00e074));
+    // (Proven with the software interrupt: let through, switched on, raised, put away.)
+    r.wr(0x000640, 0x8020_0000);
+    rearm();
+    r.wr(0x000140, 3);
+    let proven = crate::irq::prove(line, || r.wr(0x000100, 0x8000_0000));
+    r.wr(0x000100, 0);
+    crate::irq::rung(Some(line));
+    if !proven {
+        for (reg, v) in [0x000140u32, 0x000640, 0x00e050, 0x00e070].into_iter().zip(was) {
+            r.wr(reg, v);
+        }
+        kprintln!("nvidia: the chip's interrupt couldn't be proven: its sockets are looked at every two seconds");
+        return Watch::Asked;
+    }
+    r.wr(0x000640, 0x0020_0000);
+    r.wr(0x000140, 1);
+    rearm();
+    kprintln!("nvidia: a monitor plugged in later is told by the chip's hot-plug interrupt (pins {:#x}): nothing is looked at meanwhile", pins);
+    Watch::Heard(line, dev, pins, was)
+}
+
+/// Called about every second from the main loop while there's one screen: a monitor plugged
+/// into one of the chip's sockets since Theos started, when none was there at the first
+/// look and the chip was left unstarted. The chip's hot-plug interrupt says so (`listen`);
+/// where that can't be had or proven, the pins are read every two seconds. A second after
+/// a monitor is first seen, if it's still there, the chip is started and the monitor lit,
+/// as at start-up (the second: a monitor just plugged in isn't ready to say what it is at
+/// once). Once only: a chip that couldn't be started isn't tried again.
+///
+/// (On a Latitude E6530 on 28 December 2026 the HDMI monitor wasn't seen as Theos started,
+/// was unplugged and plugged in again, and stayed dark until the diagnostics were asked
+/// for, which start the chip for the log's sake: nothing had looked at the pins since.)
+pub fn plugged_in(now_us: u64) {
+    use core::sync::atomic::AtomicU64;
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    static SEEN_AT: AtomicU64 = AtomicU64::new(0);
+    static DONE: AtomicBool = AtomicBool::new(false);
+    if DONE.load(SeqCst) {
+        return;
+    }
+    let (base, chipset) = match CHIP.lock().as_ref() {
+        Some(Chip { bar0: Some(b), chipset }) => (*b, *chipset),
+        _ => return,
+    };
+    let r = Bar0 { base };
+    let mut watch = WATCH.lock();
+    let seen = SEEN_AT.load(SeqCst);
+    if seen == 0 {
+        match &*watch {
+            Watch::Unsettled => {
+                // (The chips `start` starts, not yet started; any other is never asked again.)
+                if !(0xc0..=0xcf).contains(&chipset) || r.rd(0x02240c) & 2 != 0 || r.rd(0x022500) & 1 != 0 {
+                    DONE.store(true, SeqCst);
+                    return;
+                }
+                // (Until the VBIOS has been read there's nothing to go by.)
+                if let Some((_, pins)) = sockets_now(&r) {
+                    *watch = listen(&r, pins);
+                }
+            }
+            Watch::Heard(line, dev, _, _) => {
+                if crate::irq::rung(Some(*line)) {
+                    let (low, high) = (r.rd(0x00e054), r.rd(0x00e074));
+                    r.wr(0x00e054, low);
+                    r.wr(0x00e074, high);
+                    crate::pci::write8(dev.bus, dev.dev, dev.func, 0x68, 0xff);
+                    kprintln!("nvidia: the chip's hot-plug interrupt came (pins changed: {:#x}, {:#x})", low, high);
+                    SEEN_AT.store(now_us.max(1), SeqCst);
+                } else if !crate::irq::heard(Some(*line)) {
+                    kprintln!("nvidia: the chip's interrupt was switched off: its sockets are looked at every two seconds");
+                    *watch = Watch::Asked;
+                }
+            }
+            Watch::Asked => {
+                if now_us >= NEXT.load(SeqCst) {
+                    NEXT.store(now_us + 2_000_000, SeqCst);
+                    if sockets_now(&r).is_some_and(|s| s.0) {
+                        SEEN_AT.store(now_us.max(1), SeqCst);
+                    }
+                }
+            }
+        }
+        return;
+    }
+    if now_us < seen + 1_000_000 {
+        return;
+    }
+    SEEN_AT.store(0, SeqCst);
+    if !sockets_now(&r).is_some_and(|s| s.0) {
+        // (Unplugged again, or a pin that only twitched: listened for as before.)
+        return;
+    }
+    // The registers as they were before the listening, and the chip started.
+    if let Watch::Heard(_, _, _, was) = &*watch {
+        for (reg, v) in [0x000140u32, 0x000640, 0x00e050, 0x00e070].into_iter().zip(*was) {
+            r.wr(reg, v);
+        }
+    }
+    *watch = Watch::Asked;
+    DONE.store(true, SeqCst);
+    drop(watch);
+    start("a monitor was plugged into one of its sockets");
+}
+
+/// After deep sleep or hibernation the chip has forgotten what it was told: the listening
+/// is set up again at the next look.
+pub fn after_sleep() {
+    let mut watch = WATCH.lock();
+    if matches!(*watch, Watch::Heard(..)) {
+        *watch = Watch::Unsettled;
+    }
+}
+
 /// There's something new to save with the log (asked once).
 pub fn take_new() -> bool {
     NEW.swap(false, SeqCst)
@@ -361,16 +546,7 @@ fn look(rom: &[u8], from: &str) -> bool {
         0xd0..=0x13f => Some(true),
         _ => None,
     };
-    // The hot-plug pins: four bits a line in four registers with the level in bit 2, or a
-    // register a line with it in bit 14.
-    let level = |line: u8| -> Option<bool> {
-        let r = r.as_ref()?;
-        if newer? {
-            return Some(r.rd(0x00d610 + line as u32 * 4) & 0x4000 != 0);
-        }
-        let reg = [0xe104u32, 0xe108, 0xe280, 0xe284].get((line >> 3) as usize)?;
-        Some(r.rd(*reg) & (4 << ((line & 7) * 4)) != 0)
-    };
+    let level = |line: u8| pin(r.as_ref(), newer, line);
     let mut conns = super::connectors(rom, &level);
     let outs = bios.dcb_outputs();
     if conns.is_empty() && outs.is_empty() {

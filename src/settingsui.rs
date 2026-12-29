@@ -19,7 +19,7 @@ use crate::gfx::{mix, rgb, text_width, Canvas, Rect, Size};
 use crate::settings::{Settings, ALIGNS_SIDE, ALIGNS_STACKED, BACKGROUNDS, POINTER_SIZES, DOUBLE_CLICK, VOICES, SPEECH_SPEEDS, COLOURS, MAGNIFIER, KIDS_CHOICES, NO_PIN, BREAKS, BEDTIMES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLIDE_TIME, VOLUMES, SLEEP_WAIT, BRIGHTNESS, TONE_STEPS, NIGHT, WARMTH};
 use crate::wallpaper::{CUSTOM, FIRST_PHOTO, PHOTOS};
 use crate::parts::{Val, Value};
-use crate::settingsacts::{thing, Act, Drop, It, DROPS};
+use crate::settingsacts::{asked, thing, Act, Asked, Drop, It, DROPS};
 pub use crate::settingsacts::{Page, PersonAct};
 use crate::settingsfacts as told;
 
@@ -226,49 +226,6 @@ impl SettingsApp {
     fn option_rects(&self, r: Rect, s: &Settings) -> Vec<Rect> {
         let said = ask("dropped_places", vec![facts(self.page, s, (0, 0), true).val(), self.shown().val(), s.to_val(), rect(r).val()]);
         said.map_or(Vec::new(), |v| v.items().iter().map(|b| unrect(&told::Rect::of(b))).collect())
-    }
-
-    fn choose(&mut self, d: Drop, i: usize, s: &Settings) -> SettingsAction {
-        let (y, mo, dd, h, mi) = self.t;
-        let mut n = *s;
-        match d {
-            Drop::Hour => {
-                let h = if s.clock24 { i as u8 } else { i as u8 + if h >= 12 { 12 } else { 0 } };
-                self.t = (y, mo, dd, h, mi);
-                self.edited = true;
-            }
-            Drop::Minute => {
-                self.t = (y, mo, dd, h, i as u8);
-                self.edited = true;
-            }
-            Drop::Resolution => {
-                let info = crate::display::INFO.lock().clone().unwrap_or_default();
-                if let Some(&m) = res_modes().get(i) {
-                    if m != info.current {
-                        return SettingsAction::Resolution(Some(m));
-                    }
-                }
-            }
-            Drop::Saver => n.saver = i,
-            Drop::SaverWait => n.saver_wait = i,
-            Drop::SleepWait => n.sleep_wait = i,
-            Drop::SlideTime => n.slide_time = i,
-            Drop::Bedtime => n.bedtime = i,
-            Drop::Refresh => n.refresh = if i == 0 { 0 } else { crate::display::refresh_choices().get(i - 1).copied().unwrap_or(0) },
-            Drop::Region => self.region = Some(i),
-            Drop::Town => {
-                let region = self.region.or_else(|| crate::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
-                if let Some(p) = crate::places::places().into_iter().filter(|p| p.region as usize == region).nth(i) {
-                    n.place = p.number;
-                }
-            }
-        }
-        n.mouse = if n.pointer_speed <= 7 { 0 } else if n.pointer_speed <= 11 { 1 } else { 2 };
-        if n != *s {
-            SettingsAction::Change(n)
-        } else {
-            SettingsAction::Redraw
-        }
     }
 
     // ---- drawing ------------------------------------------------------------------------
@@ -492,12 +449,6 @@ impl SettingsApp {
 
     // ---- input --------------------------------------------------------------------------
 
-    fn step_month(&mut self, delta: i32) {
-        let (y, m) = self.month;
-        let k = y as i32 * 12 + m as i32 - 1 + delta;
-        self.month = ((k / 12).clamp(2000, 2099) as u16, (k % 12 + 1) as u8);
-    }
-
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect, s: &Settings, screen: (usize, usize)) -> SettingsAction {
         let cr = Self::content(r);
         if self.bg_picker {
@@ -509,190 +460,88 @@ impl SettingsApp {
             }
             return self.bg_picker_press(x, y, cr, s);
         }
-        if let Some((d, _)) = self.open {
-            let picked = self.option_rects(cr, s).iter().position(|b| b.contains(x, y));
-            self.open = None;
-            return match picked {
-                Some(i) => self.choose(d, i, s),
-                None => SettingsAction::Redraw,
-            };
+        // What a press does is the part's to say (`pressed` in `parts/settingsui.bravo`): it's
+        // given what the window remembers and the settings, and gives both back as they are
+        // afterwards, with what only Theos can do named for Theos to do.
+        let f = facts(self.page, s, screen, true);
+        let said = ask("pressed", vec![f.val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)]);
+        let Some(out) = said.map(|v| told::Outcome::of(&v)) else { return SettingsAction::None };
+        self.remembers(&out.shown);
+        if out.holds {
+            self.screen_drag = Some(out.held.clone());
+            return SettingsAction::Redraw;
         }
-        let items = self.items(r, s, screen, true);
-        let body = Rect::new(cr.x, cr.y + 64, cr.w, cr.h - 64);
-        let hit = items.iter().rev().find(|(b, it)| b.contains(x, y) && it.act() != Act::None && (matches!(it, It::Side { .. }) || body.contains(x, y)));
-        let Some((b, it)) = hit else { return SettingsAction::None };
-        let (b, act) = (*b, it.act());
-        // One of the two screens in Display's picture, with the desktop across both: held
-        // until the button comes up (`on_release`), to be put where it stands on the desk; let
-        // go where it was pressed, it's made the main one, as a press has always done.
-        if let (It::Monitor { .. }, Act::MainScreen(which), 0) = (it, act, s.screens) {
-            let place = |k: usize| items.iter().find(|(_, i)| matches!(i, It::Monitor { .. }) && i.act() == Act::MainScreen(k)).map(|(r, _)| *r);
-            if let (Some(first), Some(second), true) = (place(0), place(1), which < 2) {
-                self.screen_drag = Some(told::Held { which: which as i64, from_x: x as i64, from_y: y as i64, to_x: x as i64, to_y: y as i64, moved: false, first: rect(first), second: rect(second) });
-                return SettingsAction::Redraw;
+        match asked(&out) {
+            Asked::Nothing => {}
+            Asked::SetClock => {
+                let (y, mo, d, h, mi) = self.t;
+                return SettingsAction::SetClock { y, mo, d, h, mi };
             }
-        }
-        let (yy, mo, d, h, mi) = self.t;
-        let mut n = *s;
-        match act {
-            Act::None => return SettingsAction::None,
-            Act::Page(p) => {
-                if p != self.page {
-                    self.show(p, false);
-                }
-                return SettingsAction::Redraw;
-            }
-            Act::BgPicker => {
-                self.bg_picker = true;
-                return SettingsAction::Redraw;
-            }
-            Act::Size(i) => n.size = i,
-            Act::Clock24(v) => n.clock24 = v,
-            Act::ShowDate => n.show_date = !n.show_date,
-            Act::Dst => {
-                n.dst_auto = !n.dst_auto;
-                // Turned on: take the clock as right now, and work out which time it shows.
-                n.dst_on = None;
-            }
-            Act::Month(k) => {
-                self.step_month(k);
-                return SettingsAction::Redraw;
-            }
-            Act::Day(day) => {
-                self.t = (self.month.0, self.month.1, day, h, mi);
-                self.edited = true;
-                return SettingsAction::Redraw;
-            }
-            Act::Open(dr) => {
-                self.open = Some((dr, b));
-                return SettingsAction::Redraw;
-            }
-            Act::Pm(pm) => {
-                let h = h % 12 + if pm { 12 } else { 0 };
-                self.t = (yy, mo, d, h, mi);
-                self.edited = true;
-                return SettingsAction::Redraw;
-            }
-            Act::SetClock => {
-                self.edited = false;
-                return SettingsAction::SetClock { y: yy, mo, d, h, mi };
-            }
-            Act::ResetClock => {
+            Asked::ResetClock => {
                 self.reload_time();
                 return SettingsAction::Redraw;
             }
-            Act::FrameApp => return SettingsAction::Screensaver,
-            Act::RecorderApp => return SettingsAction::Recorder,
-            Act::PointerSpeed(v) => n.pointer_speed = v.clamp(1, 20),
-            Act::PadSpeed(v) => n.pad_speed = v.clamp(1, 20),
-            Act::Slide(pad) => {
-                // The step under the pointer.
-                let v = (1 + (x - b.x).max(0) * 20 / b.w.max(1)).clamp(1, 20) as u8;
-                if pad {
-                    n.pad_speed = v;
-                } else {
-                    n.pointer_speed = v;
-                }
-            }
-            Act::PointerAccel => n.pointer_accel = !n.pointer_accel,
-            Act::LayoutList(second) => {
-                self.pick_layout = if self.pick_layout == Some(second) { None } else { Some(second) };
-                return SettingsAction::Redraw;
-            }
-            Act::LayoutPick(i) => {
-                match self.pick_layout.take() {
-                    Some(true) => n.keyboard2 = i,
-                    _ => n.keyboard = i,
-                }
-            }
-            Act::Scroll(i) => n.scroll = i,
-            Act::PointerSize(i) => n.pointer = i,
-            Act::PointerDark(v) => n.pointer_dark = v,
-            Act::ShakeFind => n.shake_find = !n.shake_find,
-            Act::DblSpeed(i) => n.dbl_speed = i,
-            Act::Kids if !n.kids && n.kids_pin == NO_PIN => return SettingsAction::KidsPin { then_on: true },
-            Act::Kids => n.kids = !n.kids,
-            Act::KidsApp(i) => n.kids_apps ^= 1 << i,
-            Act::KidsBreak(i) => n.kids_break = i,
-            Act::KidsPin => return SettingsAction::KidsPin { then_on: false },
-            Act::Person(a) => {
-                self.remove_ask = None;
-                return SettingsAction::People(a);
-            }
-            Act::AskRemove(id) => {
-                self.remove_ask = Some(id);
-                return SettingsAction::Redraw;
-            }
-            Act::Colours(i) => n.colours = i,
-            Act::BoldText => n.bold_text = !n.bold_text,
-            Act::Magnifier(i) => n.magnifier = i,
-            Act::Night(i) => n.night = i,
-            Act::Numbers(i) => n.numbers = i,
-            Act::Warmth(i) => n.warmth = i,
-            Act::Accent(i) => n.accent = i,
-            Act::Voice(i) => n.voice = i,
-            Act::SpeechSpeed(i) => n.speech_speed = i,
-            Act::ReadNotices => n.read_notices = !n.read_notices,
-            Act::NaturalVoice => n.natural_voice = !n.natural_voice,
-            Act::OwnBooks => n.own_cookbooks = !n.own_cookbooks,
-            Act::TrySpeech => return SettingsAction::TrySpeech,
-            Act::CheckComputer => return SettingsAction::CheckComputer,
-            Act::OneClick => n.one_click = !n.one_click,
-            Act::Steady => n.steady = !n.steady,
-            Act::Spell(i) => n.spelling = i,
-            Act::Remove(i) => {
+            Asked::Frame => return SettingsAction::Screensaver,
+            Asked::Recorder => return SettingsAction::Recorder,
+            Asked::KidsPin(then_on) => return SettingsAction::KidsPin { then_on },
+            Asked::Person(a) => return SettingsAction::People(a),
+            Asked::TrySpeech => return SettingsAction::TrySpeech,
+            Asked::Check => return SettingsAction::CheckComputer,
+            Asked::RemoveWord(i) => {
                 if let Some(w) = crate::spell::user_words().get(i) {
                     crate::spell::remove(w);
                 }
                 return SettingsAction::Redraw;
             }
-            Act::SoundOut(k) => n.sound_out = k,
-            Act::AllOutputs => {
-                self.all_outputs = !self.all_outputs;
-                return SettingsAction::Redraw;
-            }
-            Act::TestSound(k) => return SettingsAction::TestSound(k),
-            Act::Volume(v) => n.volume = v,
-            Act::Bass(i) => n.bass = i,
-            Act::Treble(i) => n.treble = i,
-            Act::Voices => n.voices = !n.voices,
-            Act::Even => n.even = !n.even,
-            Act::LidSleep(v) => n.lid_sleep = v,
-            Act::Shuffle(v) => n.shuffle = v,
-            Act::SlideClock(v) => n.slide_clock = v,
-            Act::SlideAlbum(v) => n.slide_album = v,
-            Act::SlideFill(v) => n.slide_fill = v,
-            Act::DeepSleep(v) => {
-                n.deep_sleep = v;
-                n.deep_chosen = v;
-            }
-            Act::BtSearch => {
-                crate::bt::request(crate::bt::Request::Search);
-                return SettingsAction::Redraw;
-            }
-            Act::BtPair(a) => {
-                crate::bt::request(crate::bt::Request::Pair(a));
-                return SettingsAction::Redraw;
-            }
-            Act::BtForget(a) => {
-                crate::bt::request(crate::bt::Request::Forget(a));
-                return SettingsAction::Redraw;
-            }
-            Act::Brightness(p) => {
+            Asked::TestSound(k) => return SettingsAction::TestSound(k),
+            Asked::Brightness(p) => {
                 crate::backlight::set(p);
                 return SettingsAction::Brightness(p);
             }
-            Act::Screens(i) => n.screens = i,
-            Act::MainScreen(i) => n.main_screen = i,
-            Act::Where(i) => n.side = i,
-            Act::Align(i) => n.align = i,
+            Asked::BtSearch => {
+                crate::bt::request(crate::bt::Request::Search);
+                return SettingsAction::Redraw;
+            }
+            Asked::BtPair(a) => {
+                crate::bt::request(crate::bt::Request::Pair(a));
+                return SettingsAction::Redraw;
+            }
+            Asked::BtForget(a) => {
+                crate::bt::request(crate::bt::Request::Forget(a));
+                return SettingsAction::Redraw;
+            }
+            Asked::Resolution(i) => {
+                if let Some(&m) = res_modes().get(i) {
+                    return SettingsAction::Resolution(Some(m));
+                }
+            }
+            Asked::Background => {
+                self.bg_picker = true;
+                return SettingsAction::Redraw;
+            }
         }
-        n.mouse = if n.pointer_speed <= 7 { 0 } else if n.pointer_speed <= 11 { 1 } else { 2 };
+        let n = out.settings.as_ref().map_or(*s, Settings::of_val);
         if n != *s {
             SettingsAction::Change(n)
-        } else {
+        } else if out.again {
             SettingsAction::Redraw
+        } else {
+            SettingsAction::None
         }
+    }
+
+    /// What the window remembers, as the part gave it back.
+    fn remembers(&mut self, sh: &told::Shown) {
+        self.page = Page::ALL[(sh.page.max(0) as usize).min(Page::ALL.len() - 1)];
+        self.t = (sh.year as u16, sh.month as u8, sh.day as u8, sh.hour as u8, sh.minute as u8);
+        self.edited = sh.edited;
+        self.month = (sh.calendar_year as u16, sh.calendar_month as u8);
+        self.open = usize::try_from(sh.open).ok().and_then(|k| DROPS.get(k)).map(|d| (*d, unrect(&sh.from)));
+        self.region = usize::try_from(sh.region).ok();
+        self.pick_layout = (sh.layouts >= 0).then_some(sh.layouts != 0);
+        self.scroll = sh.scrolled as i32;
+        self.all_outputs = sh.all_outputs;
+        self.remove_ask = u32::try_from(sh.remove_asked).ok();
     }
 
     /// A screen of Display's picture is held (the pointer's moves and the button's coming up
@@ -733,20 +582,20 @@ impl SettingsApp {
         }
     }
 
-    /// How far the page can scroll (0 when it fits).
+    /// How far the page can scroll (0 when it fits): the part's to say.
     fn max_scroll(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> i32 {
-        let unscrolled = SettingsApp { scroll: 0, thumbs: Vec::new(), custom_thumb: None, screen_drag: None, ..*self };
-        let bottom = unscrolled.items(r, s, screen, true).iter().filter(|(_, it)| !matches!(it, It::Side { .. })).map(|(b, _)| b.y + b.h).max().unwrap_or(0);
-        (bottom + 20 - (r.y + r.h)).max(0)
+        ask("furthest", vec![facts(self.page, s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val()]).map_or(0, |v| v.whole() as i32)
     }
 
-    /// Scroll a long page.
+    /// Scroll a long page (the part's `wheeled`).
     pub fn on_wheel(&mut self, delta: i8, r: Rect, s: &Settings, screen: (usize, usize)) -> bool {
-        if self.bg_picker || self.open.is_some() {
+        if self.bg_picker {
             return false;
         }
         let old = self.scroll;
-        self.scroll = (old + delta as i32 * 60).clamp(0, self.max_scroll(r, s, screen));
+        if let Some(v) = ask("wheeled", vec![facts(self.page, s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(delta as i64)]) {
+            self.scroll = told::Shown::of(&v).scrolled as i32;
+        }
         self.scroll != old
     }
 

@@ -1730,6 +1730,12 @@ extern "C" fn kernel_main() -> ! {
             if intel::plugged_in(cpu::now_us()) && !no_light && desktop.settings().screens != 2 {
                 kprintln!("theos: a monitor was plugged in; {}", intel::light_second());
             }
+            // And into a socket of a laptop's second NVIDIA chip, which was left unstarted
+            // with nothing plugged into it: started and lit (taken up just below). The chip's
+            // own hot-plug interrupt tells of it; this only asks whether it came.
+            if !no_light && desktop.settings().screens != 2 {
+                nvidia::optimus::plugged_in(cpu::now_us());
+            }
             // A monitor lit from the diagnostics, or just now (or the test one): the desktop
             // spreads onto it once its test picture has shown for 3 seconds.
             if let Some(found) = second_test.or_else(display::lit_monitor) {
@@ -1955,6 +1961,8 @@ fn hibernate_now(desktop: &mut Desktop, acpi: &power::Acpi, screen: [u64; 4], no
         pci::restore_all();
         #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
+        #[cfg(target_arch = "x86_64")]
+        nvidia::optimus::after_sleep();
         power::after_wake(acpi);
         feel::slept();
         cpu_irq::enable();
@@ -2016,6 +2024,8 @@ fn deep_sleep(desktop: &mut Desktop, acpi: &power::Acpi) -> bool {
         pci::restore_all();
         #[cfg(target_arch = "x86_64")]
         irq::after_sleep();
+        #[cfg(target_arch = "x86_64")]
+        nvidia::optimus::after_sleep();
         power::after_wake(acpi);
         feel::slept();
         cpu_irq::enable();

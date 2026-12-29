@@ -791,3 +791,32 @@ impl Stands {
         Stands { side: v.field(0).whole(), align: v.field(1).whole() }
     }
 }
+
+/// What a press, a choice from a list or a turn of the wheel leaves behind: what the window
+/// remembers and the settings, as they are afterwards; a screen of Display's picture taken
+/// hold of (`holds`, and then `held`); whether the window is to be drawn again; and what's
+/// asked of Theos, for the things only Theos can do (`ask`: one of the asks below, with the
+/// number or the address that goes with it).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Outcome {
+    pub shown: Shown,
+    pub settings: Option<Val>,
+    pub holds: bool,
+    pub held: Held,
+    pub again: bool,
+    pub ask: i64,
+    pub value: i64,
+    pub bytes: Vec<u8>,
+}
+
+impl Outcome {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Outcome"), vec![self.shown.val(), self.settings.clone().unwrap_or(Val::Nothing), Val::Truth(self.holds), self.held.val(), Val::Truth(self.again), Val::Whole(self.ask), Val::Whole(self.value), Val::Bytes(self.bytes.clone())])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Outcome {
+        Outcome { shown: Shown::of(v.field(0)), settings: Some(v.field(1).clone()), holds: v.field(2).truth(), held: Held::of(v.field(3)), again: v.field(4).truth(), ask: v.field(5).whole(), value: v.field(6).whole(), bytes: v.field(7).byte_list() }
+    }
+}

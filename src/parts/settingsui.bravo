@@ -3222,3 +3222,544 @@ function held_rest(h: Held, align: whole) returns Rect
         tall: mine.tall,
     )
 end
+
+-- What a press, a choice from a list or a turn of the wheel leaves behind: what the window
+-- remembers and the settings, as they are afterwards; a screen of Display's picture taken
+-- hold of (`holds`, and then `held`); whether the window is to be drawn again; and what's
+-- asked of Theos, for the things only Theos can do (`ask`: one of the asks below, with the
+-- number or the address that goes with it).
+record Outcome
+    shown: Shown
+    settings: Settings
+    holds: truth
+    held: Held
+    again: truth
+    ask: whole
+    value: whole
+    bytes: list of byte
+end
+
+let ask_nothing = 0
+-- The clock set to the time the window has; the time being set read from the clock again.
+let ask_set_clock = 1
+let ask_reset_clock = 2
+-- The Photo Frame app opened; the Voice Recorder opened.
+let ask_frame = 3
+let ask_recorder = 4
+-- The grown-up PIN chosen (value 1: and kids mode turned on after it).
+let ask_kids_pin = 5
+-- People: what `act_person` asked, as its number.
+let ask_person = 6
+let ask_try_speech = 7
+let ask_check = 8
+-- The word numbered `value` taken out of the person's own spelling words.
+let ask_remove_word = 9
+let ask_test_sound = 10
+let ask_brightness = 11
+-- Bluetooth: devices looked for; the one whose address is `bytes` paired with, or forgotten.
+let ask_search = 12
+let ask_pair = 13
+let ask_forget = 14
+-- Started again in the resolution numbered `value` among the modes.
+let ask_resolution = 15
+-- The background chooser opened.
+let ask_background = 16
+
+-- A grown-up PIN that hasn't been chosen yet, as the settings keep it.
+let no_pin_yet = 10000
+
+function no_hold() returns Held
+    let nowhere = Rect(x: 0, y: 0, wide: 0, tall: 0)
+    return Held(
+        which: 0,
+        from_x: 0,
+        from_y: 0,
+        to_x: 0,
+        to_y: 0,
+        moved: false,
+        first: nowhere,
+        second: nowhere,
+    )
+end
+
+-- Left just as it's given: nothing more worked out of the settings.
+function leaves(shown: Shown, s: Settings, again: truth, ask: whole, value: whole) returns Outcome
+    let none: list of byte = []
+    return Outcome(
+        shown: shown,
+        settings: s,
+        holds: false,
+        held: no_hold(),
+        again: again,
+        ask: ask,
+        value: value,
+        bytes: none,
+    )
+end
+
+-- A setting may have changed: the mouse's older three speeds follow its speed of twenty,
+-- as they have since there were twenty, and the window is drawn again.
+function settled(shown: Shown, s: Settings) returns Outcome
+    var n = s
+    n.mouse = 2
+    if n.pointer_speed <= 7 then
+        n.mouse = 0
+    else if n.pointer_speed <= 11 then
+        n.mouse = 1
+    end
+    return leaves(shown, n, true, ask_nothing, 0)
+end
+
+function has_point(r: Rect, x: whole, y: whole) returns truth
+    return x >= r.x and y >= r.y and x < r.x + r.wide and y < r.y + r.tall
+end
+
+function place_of(it: Item) returns Rect
+    return Rect(x: it.x, y: it.y, wide: it.wide, tall: it.tall)
+end
+
+-- What a press on a thing asks for: the sidebar's names their pages, the background's
+-- preview its chooser, a joined button nothing while it can't be pressed, and words, cards
+-- and faces nothing ever.
+function asked_of(it: Item) returns Act
+    if it.kind is is_side then
+        return asks(act_page, min(max(it.number, 0), pages - 1))
+    end
+    if it.kind is is_background then
+        return asks(act_background, 0)
+    end
+    if it.kind is is_joined and not it.ok then
+        return nothing_asked()
+    end
+    if it.kind < is_button or it.kind is is_face or it.kind > is_slider then
+        return nothing_asked()
+    end
+    let a = it.act
+    if a.kind < act_layout_list or a.kind > act_own_books then
+        return nothing_asked()
+    end
+    if a.kind is act_page and a.value >= pages then
+        return nothing_asked()
+    end
+    if a.kind is act_open and a.value > list_town then
+        return nothing_asked()
+    end
+    return a
+end
+
+-- Two to the power of a small whole number.
+function two_to(n: whole) returns whole
+    var out = 1
+    for k from 1 to n
+        out = out * 2
+    end
+    return out
+end
+
+-- One of an open list's choices was pressed: `which` list, and its choice numbered `i`
+-- from nought. `shown` has the list put away already.
+function chosen(f: Facts, shown: Shown, s: Settings, which: whole, i: whole) returns Outcome
+    var now = shown
+    var n = s
+    if which is list_hour then
+        now.hour = i
+        if not s.clock24 and shown.hour >= 12 then
+            now.hour = i + 12
+        end
+        now.edited = true
+    else if which is list_minute then
+        now.minute = i
+        now.edited = true
+    else if which is list_resolution then
+        if i < count(f.screens.modes) then
+            let mode = f.screens.modes[i + 1]
+            if mode.wide is not f.screens.now_wide or mode.tall is not f.screens.now_tall then
+                return leaves(now, s, true, ask_resolution, i)
+            end
+        end
+    else if which is list_saver then
+        n.saver = i
+    else if which is list_saver_wait then
+        n.saver_wait = i
+    else if which is list_sleep_wait then
+        n.sleep_wait = i
+    else if which is list_slide_time then
+        n.slide_time = i
+    else if which is list_bedtime then
+        n.bedtime = i
+    else if which is list_refresh then
+        n.refresh = 0
+        if i >= 1 and i <= count(f.screens.rates) then
+            n.refresh = f.screens.rates[i].rate
+        end
+    else if which is list_region then
+        now.region = i
+    else if which is list_town then
+        -- The towns of the region listed: the one chosen there, or the chosen town's own (a
+        -- town's number is its place among them all).
+        var region = 0
+        if shown.region >= 0 then
+            region = shown.region
+        else if s.place >= 1 and s.place <= count(f.towns) then
+            region = f.towns[s.place].region
+        end
+        var nth = 0
+        for each town in f.towns
+            if town.region is region then
+                if nth is i then
+                    n.place = town.number
+                    leave
+                end
+                nth = nth + 1
+            end
+        end
+    end
+    return settled(now, n)
+end
+
+-- A press at a point of the window. With a list open, it chooses from the list or puts it
+-- away. Otherwise it's for the last thing laid there that asks for anything (the page's
+-- things only where the page shows, under its name): what that asks is done here, to the
+-- settings or to what the window remembers, or asked of Theos.
+function pressed(f: Facts, shown: Shown, s: Settings, window: Rect, x: whole, y: whole) returns Outcome
+    let page = Rect(
+        x: window.x + sidebar,
+        y: window.y,
+        wide: window.wide - sidebar,
+        tall: window.tall,
+    )
+    if shown.open >= 0 then
+        let places = dropped_places(f, shown, s, page)
+        var picked = -1
+        for k from 1 to count(places)
+            if picked < 0 and has_point(places[k], x, y) then
+                picked = k - 1
+            end
+        end
+        var put_away = shown
+        put_away.open = -1
+        put_away.from = Rect(x: 0, y: 0, wide: 0, tall: 0)
+        if picked < 0 then
+            return leaves(put_away, s, true, ask_nothing, 0)
+        end
+        return chosen(f, put_away, s, shown.open, picked)
+    end
+
+    let all = items(f, shown, s, window)
+    let body = Rect(x: page.x, y: page.y + 64, wide: page.wide, tall: page.tall - 64)
+    var at = 0
+    var act = nothing_asked()
+    var k = count(all)
+    while k >= 1 and at is 0
+        if has_point(place_of(all[k]), x, y) then
+            let a = asked_of(all[k])
+            if a.kind is not no_act and (all[k].kind is is_side or has_point(body, x, y)) then
+                at = k
+                act = a
+            end
+        end
+        k = k - 1
+    end
+    if at is 0 then
+        return leaves(shown, s, false, ask_nothing, 0)
+    end
+    let it = all[at]
+    let value = act.value
+    let on = value is not 0
+    let natural = max(value, 0)
+
+    -- One of the two screens in Display's picture, with the desktop across both: held until
+    -- the button comes up, to be put where it stands on the desk; let go where it was
+    -- pressed, it's made the main one, as a press has always done.
+    if it.kind is is_monitor and act.kind is act_main_screen and s.screens is 0 and natural < 2 then
+        var first_at = 0
+        var second_at = 0
+        for j from 1 to count(all)
+            if all[j].kind is is_monitor then
+                let its = asked_of(all[j])
+                if its.kind is act_main_screen then
+                    if max(its.value, 0) is 0 and first_at is 0 then
+                        first_at = j
+                    end
+                    if max(its.value, 0) is 1 and second_at is 0 then
+                        second_at = j
+                    end
+                end
+            end
+        end
+        if first_at > 0 and second_at > 0 then
+            var out = leaves(shown, s, true, ask_nothing, 0)
+            out.holds = true
+            out.held = Held(
+                which: natural,
+                from_x: x,
+                from_y: y,
+                to_x: x,
+                to_y: y,
+                moved: false,
+                first: place_of(all[first_at]),
+                second: place_of(all[second_at]),
+            )
+            return out
+        end
+    end
+
+    var now = shown
+    var n = s
+    let kind = act.kind
+    -- What the window remembers, and what's asked of Theos: the settings stay as they are.
+    if kind is act_page then
+        if natural is not shown.page then
+            now.page = natural
+            now.scrolled = 0
+            now.open = -1
+            now.from = Rect(x: 0, y: 0, wide: 0, tall: 0)
+        end
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_background then
+        return leaves(now, s, true, ask_background, 0)
+    end
+    if kind is act_month then
+        let months = shown.calendar_year * 12 + shown.calendar_month - 1 + value
+        now.calendar_year = min(max(months div 12, 2000), 2099)
+        now.calendar_month = months mod 12 + 1
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_day then
+        now.year = shown.calendar_year
+        now.month = shown.calendar_month
+        now.day = value
+        now.edited = true
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_open then
+        now.open = natural
+        now.from = place_of(it)
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_afternoon then
+        now.hour = shown.hour mod 12
+        if on then
+            now.hour = now.hour + 12
+        end
+        now.edited = true
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_set_clock then
+        now.edited = false
+        return leaves(now, s, true, ask_set_clock, 0)
+    end
+    if kind is act_reset_clock then
+        return leaves(now, s, true, ask_reset_clock, 0)
+    end
+    if kind is act_frame then
+        return leaves(now, s, true, ask_frame, 0)
+    end
+    if kind is act_recorder then
+        return leaves(now, s, true, ask_recorder, 0)
+    end
+    if kind is act_layout_list then
+        var wanted = 0
+        if on then
+            wanted = 1
+        end
+        if shown.layouts is wanted then
+            now.layouts = -1
+        else
+            now.layouts = wanted
+        end
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_kids and not s.kids and s.kids_pin is no_pin_yet then
+        return leaves(now, s, true, ask_kids_pin, 1)
+    end
+    if kind is act_kids_pin then
+        return leaves(now, s, true, ask_kids_pin, 0)
+    end
+    if kind is act_person then
+        now.remove_asked = -1
+        return leaves(now, s, true, ask_person, value)
+    end
+    if kind is act_ask_remove then
+        now.remove_asked = value
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_try_speech then
+        return leaves(now, s, true, ask_try_speech, 0)
+    end
+    if kind is act_check then
+        return leaves(now, s, true, ask_check, 0)
+    end
+    if kind is act_remove_word then
+        return leaves(now, s, true, ask_remove_word, natural)
+    end
+    if kind is act_all_outputs then
+        now.all_outputs = not shown.all_outputs
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    if kind is act_test_sound then
+        return leaves(now, s, true, ask_test_sound, value)
+    end
+    if kind is act_brightness then
+        return leaves(now, s, true, ask_brightness, value)
+    end
+    if kind is act_search then
+        return leaves(now, s, true, ask_search, 0)
+    end
+    if kind is act_pair or kind is act_forget then
+        var out = leaves(now, s, true, ask_pair, 0)
+        if kind is act_forget then
+            out.ask = ask_forget
+        end
+        out.bytes = act.bytes
+        return out
+    end
+
+    -- The settings.
+    if kind is act_size then
+        n.size = natural
+    else if kind is act_clock24 then
+        n.clock24 = on
+    else if kind is act_show_date then
+        n.show_date = not n.show_date
+    else if kind is act_daylight then
+        -- (Turned on: the clock is taken as right now, and which time it shows worked out.)
+        n.dst_auto = not n.dst_auto
+        n.dst_on = 2
+    else if kind is act_pointer_speed then
+        n.pointer_speed = min(max(value, 1), 20)
+    else if kind is act_pad_speed then
+        n.pad_speed = min(max(value, 1), 20)
+    else if kind is act_slide then
+        -- The notch under the pointer.
+        let notch = min(max(1 + max(x - it.x, 0) * 20 div max(it.wide, 1), 1), 20)
+        if on then
+            n.pad_speed = notch
+        else
+            n.pointer_speed = notch
+        end
+    else if kind is act_accel then
+        n.pointer_accel = not n.pointer_accel
+    else if kind is act_layout_pick then
+        if shown.layouts is 1 then
+            n.keyboard2 = value
+        else
+            n.keyboard = value
+        end
+        now.layouts = -1
+    else if kind is act_scroll then
+        n.scroll = natural
+    else if kind is act_pointer_size then
+        n.pointer = natural
+    else if kind is act_pointer_dark then
+        n.pointer_dark = on
+    else if kind is act_shake then
+        n.shake_find = not n.shake_find
+    else if kind is act_double then
+        n.dbl_speed = natural
+    else if kind is act_kids then
+        n.kids = not n.kids
+    else if kind is act_kids_app then
+        let bit = two_to(natural)
+        if n.kids_apps div bit mod 2 is 1 then
+            n.kids_apps = n.kids_apps - bit
+        else
+            n.kids_apps = n.kids_apps + bit
+        end
+    else if kind is act_kids_break then
+        n.kids_break = natural
+    else if kind is act_colours then
+        n.colours = natural
+    else if kind is act_bold then
+        n.bold_text = not n.bold_text
+    else if kind is act_magnifier then
+        n.magnifier = natural
+    else if kind is act_night then
+        n.night = natural
+    else if kind is act_numbers then
+        n.numbers = value
+    else if kind is act_warmth then
+        n.warmth = natural
+    else if kind is act_accent then
+        n.accent = natural
+    else if kind is act_voice then
+        n.voice = natural
+    else if kind is act_speech_speed then
+        n.speech_speed = natural
+    else if kind is act_read_notices then
+        n.read_notices = not n.read_notices
+    else if kind is act_natural then
+        n.natural_voice = not n.natural_voice
+    else if kind is act_own_books then
+        n.own_cookbooks = not n.own_cookbooks
+    else if kind is act_one_click then
+        n.one_click = not n.one_click
+    else if kind is act_steady then
+        n.steady = not n.steady
+    else if kind is act_spell then
+        n.spelling = natural
+    else if kind is act_sound_out then
+        n.sound_out = value
+    else if kind is act_volume then
+        n.volume = value
+    else if kind is act_bass then
+        n.bass = natural
+    else if kind is act_treble then
+        n.treble = natural
+    else if kind is act_voices then
+        n.voices = not n.voices
+    else if kind is act_even then
+        n.even = not n.even
+    else if kind is act_lid then
+        n.lid_sleep = on
+    else if kind is act_shuffle then
+        n.shuffle = on
+    else if kind is act_slide_clock then
+        n.slide_clock = on
+    else if kind is act_slide_album then
+        n.slide_album = on
+    else if kind is act_slide_fill then
+        n.slide_fill = on
+    else if kind is act_deep_sleep then
+        n.deep_sleep = on
+        n.deep_chosen = on
+    else if kind is act_screens then
+        n.screens = natural
+    else if kind is act_main_screen then
+        n.main_screen = natural
+    else if kind is act_where then
+        n.side = natural
+    else if kind is act_align then
+        n.align = natural
+    end
+    return settled(now, n)
+end
+
+-- How far a page can be scrolled: nought when all of it shows.
+function furthest(f: Facts, shown: Shown, s: Settings, window: Rect) returns whole
+    var flat = shown
+    flat.scrolled = 0
+    var bottom = 0
+    var any = false
+    for each it in items(f, flat, s, window)
+        if it.kind is not is_side then
+            if not any or it.y + it.tall > bottom then
+                bottom = it.y + it.tall
+            end
+            any = true
+        end
+    end
+    return max(bottom + 20 - (window.y + window.tall), 0)
+end
+
+-- The wheel turned `steps` notches over the window (down is more): a long page moves,
+-- sixty dots a notch, unless a list is open over it.
+function wheeled(f: Facts, shown: Shown, s: Settings, window: Rect, steps: whole) returns Shown
+    if shown.open >= 0 then
+        return shown
+    end
+    var now = shown
+    now.scrolled = min(max(shown.scrolled + steps * 60, 0), furthest(f, shown, s, window))
+    return now
+end

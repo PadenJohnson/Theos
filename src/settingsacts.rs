@@ -212,6 +212,76 @@ pub const DROPS: [Drop; 11] = [Drop::Hour, Drop::Minute, Drop::Resolution, Drop:
 /// The three inks of a page's words: the words', the quieter one, a thin line's.
 pub const INKS: [u32; 3] = [crate::gfx::rgb(32, 36, 44), crate::gfx::rgb(108, 114, 126), crate::gfx::rgb(226, 229, 234)];
 
+/// What Settings > People is asked, from the number the part gives it.
+pub fn person_act(v: i64) -> PersonAct {
+    match v % 8 {
+        0 => PersonAct::Add,
+        1 => PersonAct::Edit,
+        2 => PersonAct::Pin,
+        3 => PersonAct::NoPin,
+        _ => PersonAct::Remove((v / 8) as u32),
+    }
+}
+
+/// What a press leaves for Theos to do, the things only Theos can: as the part names them
+/// (`Outcome::ask` in `parts/settingsui.bravo`, with the number or the address that goes
+/// with it).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Asked {
+    Nothing,
+    /// The clock set to the time the window has; the time being set read from the clock again.
+    SetClock,
+    ResetClock,
+    /// The Photo Frame app and the Voice Recorder opened.
+    Frame,
+    Recorder,
+    /// The grown-up PIN chosen (and then kids mode turned on).
+    KidsPin(bool),
+    Person(PersonAct),
+    TrySpeech,
+    Check,
+    /// This one of the person's own spelling words taken out.
+    RemoveWord(usize),
+    TestSound(u32),
+    Brightness(u8),
+    BtSearch,
+    BtPair([u8; 6]),
+    BtForget([u8; 6]),
+    /// Started again in this one of the resolutions offered.
+    Resolution(usize),
+    /// The background chooser opened.
+    Background,
+}
+
+pub fn asked(out: &told::Outcome) -> Asked {
+    let address = || {
+        let mut six = [0u8; 6];
+        if out.bytes.len() == 6 {
+            six.copy_from_slice(&out.bytes);
+        }
+        six
+    };
+    match out.ask {
+        1 => Asked::SetClock,
+        2 => Asked::ResetClock,
+        3 => Asked::Frame,
+        4 => Asked::Recorder,
+        5 => Asked::KidsPin(out.value != 0),
+        6 => Asked::Person(person_act(out.value)),
+        7 => Asked::TrySpeech,
+        8 => Asked::Check,
+        9 => Asked::RemoveWord(out.value.max(0) as usize),
+        10 => Asked::TestSound(out.value as u32),
+        11 => Asked::Brightness(out.value as u8),
+        12 => Asked::BtSearch,
+        13 => Asked::BtPair(address()),
+        14 => Asked::BtForget(address()),
+        15 => Asked::Resolution(out.value.max(0) as usize),
+        16 => Asked::Background,
+        _ => Asked::Nothing,
+    }
+}
+
 /// What a press asks for, from what the part says it does (anything it shouldn't say: nothing).
 pub fn act_of(a: &told::Act) -> Act {
     let (v, on, k) = (a.value, a.value != 0, a.value.max(0) as usize);
@@ -291,13 +361,7 @@ pub fn act_of(a: &told::Act) -> Act {
         66 => Act::BtPair(address()),
         67 => Act::BtForget(address()),
         68 => Act::DeepSleep(on),
-        69 => Act::Person(match v % 8 {
-            0 => PersonAct::Add,
-            1 => PersonAct::Edit,
-            2 => PersonAct::Pin,
-            3 => PersonAct::NoPin,
-            _ => PersonAct::Remove((v / 8) as u32),
-        }),
+        69 => Act::Person(person_act(v)),
         70 => Act::AskRemove(v as u32),
         71 => Act::OwnBooks,
         _ => Act::None,
