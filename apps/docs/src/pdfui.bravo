@@ -24,7 +24,8 @@ end
 -- Text, 3 Draw, 4 Highlight, 5 Sign), the ink (1 to 5), whether the pages are fitted to the
 -- window's width, whether anything's changed since it was saved, how big the pages are shown
 -- (in hundredths), the page it's at and how many there are, something to say at the bottom
--- ("": nothing), and whether the box a signature is written in is open.
+-- ("": nothing), whether the box a signature is written in is open, whether a signature
+-- is kept already, and whether there's a line written in the box.
 record Shown
     tool: whole
     ink: whole
@@ -35,6 +36,20 @@ record Shown
     pages: whole
     note: text
     signing: truth
+    signed: truth
+    written: truth
+end
+
+-- What a press comes to: what the window says of itself afterwards (the tool, the ink,
+-- whether the pages are fitted, the signature's box open or shut), which button it was on
+-- (0: none), and what's left for the window to do, which only it can: a number that goes
+-- with it, and words to tell the person.
+record Outcome
+    shown: Shown
+    button: whole
+    ask: whole
+    value: whole
+    says: text
 end
 
 -- A button: which (numbered along the upper row from 1, then the lower from 9), where it
@@ -103,6 +118,39 @@ let on_signature = 101
 let on_clear = 102
 let on_cancel = 103
 let on_use = 104
+
+-- What's left for the window to do after a press. Nothing; the press is on the pages or
+-- beside them, or on the strip of small pages (the window finds which). Back to the list;
+-- save, under a name; print; the last change undone; the pages smaller or bigger; held to
+-- the window's width; a tool taken (nothing stays chosen); the ink given to what's chosen
+-- too; the page turned (by 270 or 90); moved (-1 up, 1 down); deleted, or a blank one put
+-- in (at this place, counted from 0), each with a notice; pages added from a PDF, from
+-- photos; a message to show; a notice; and of a signature: a line begun where the press
+-- is, what's written cleared, what's written taken as the signature.
+let ask_nothing = 0
+let ask_pages = 1
+let ask_small_page = 2
+let ask_close = 3
+let ask_save = 4
+let ask_save_as = 5
+let ask_print = 6
+let ask_undo = 7
+let ask_smaller = 8
+let ask_bigger = 9
+let ask_fitted = 10
+let ask_tool = 11
+let ask_ink = 12
+let ask_turn = 13
+let ask_move = 14
+let ask_delete = 15
+let ask_add_page = 16
+let ask_add_pdf = 17
+let ask_add_photos = 18
+let ask_message = 19
+let ask_notice = 20
+let ask_write = 21
+let ask_clear = 22
+let ask_use = 23
 
 -- How wide the strip of small pages is, how tall the line of words at the bottom, and how
 -- far apart the buttons' lines are.
@@ -581,4 +629,144 @@ function pressed(window: Rect, shown: Shown, x: whole, y: whole) returns whole
         return on_small_pages
     end
     return 0
+end
+
+function outcome(shown: Shown, button: whole, ask: whole) returns Outcome
+    return Outcome(shown: shown, button: button, ask: ask, value: 0, says: "")
+end
+
+function telling(shown: Shown, button: whole, ask: whole, says: text) returns Outcome
+    var o = outcome(shown, button, ask)
+    o.says = says
+    return o
+end
+
+-- What a press that landed there comes to (`pressed` says where it landed).
+function comes_to(shown: Shown, landed: whole) returns Outcome
+    var next = shown
+    -- The signature's box: a line begun, what's written cleared, the box shut (back to
+    -- Select if there's no signature to sign with), or what's written taken, if there's
+    -- anything written.
+    if landed is on_signature then
+        return outcome(next, 0, ask_write)
+    end
+    if landed is on_clear then
+        return outcome(next, 0, ask_clear)
+    end
+    if landed is on_cancel then
+        next.signing = false
+        if not shown.signed then
+            next.tool = 1
+        end
+        return outcome(next, 0, ask_nothing)
+    end
+    if landed is on_use then
+        if shown.written then
+            next.signing = false
+            next.signed = true
+            next.tool = 5
+            return outcome(next, 0, ask_use)
+        end
+        return outcome(next, 0, ask_nothing)
+    end
+    if landed is on_nothing_signing then
+        return outcome(next, 0, ask_nothing)
+    end
+    if landed is on_small_pages then
+        return outcome(next, 0, ask_small_page)
+    end
+    if landed < 1 or landed > buttons_in_all then
+        return outcome(next, 0, ask_pages)
+    end
+    -- A button. The page it's about is the one the window's at, the last if it's past it.
+    let at = min(shown.page, shown.pages)
+    if landed is 1 then
+        return outcome(next, landed, ask_close)
+    end
+    if landed is save_button or landed is 3 then
+        if shown.pages is 0 then
+            return telling(next, landed, ask_message, "Add some pages first.")
+        end
+        if landed is save_button then
+            return outcome(next, landed, ask_save)
+        end
+        return outcome(next, landed, ask_save_as)
+    end
+    if landed is 4 then
+        return outcome(next, landed, ask_print)
+    end
+    if landed is 5 then
+        return outcome(next, landed, ask_undo)
+    end
+    if landed is smaller_button or landed is bigger_button then
+        next.fitted = false
+        if landed is smaller_button then
+            return outcome(next, landed, ask_smaller)
+        end
+        return outcome(next, landed, ask_bigger)
+    end
+    if landed is fit_button then
+        next.fitted = true
+        return outcome(next, landed, ask_fitted)
+    end
+    if landed < first_ink then
+        -- A tool. Sign opens the box if there's no signature yet, or if it's pressed again
+        -- for a new one.
+        let tool = landed - first_tool + 1
+        if tool is 5 and (not shown.signed or shown.tool is 5) then
+            next.signing = true
+        end
+        next.tool = tool
+        return outcome(next, landed, ask_tool)
+    end
+    if landed < first_ink + 5 then
+        next.ink = landed - first_ink + 1
+        var o = outcome(next, landed, ask_ink)
+        o.value = next.ink
+        return o
+    end
+    if landed is 19 or landed is 20 then
+        if shown.pages is 0 then
+            return outcome(next, landed, ask_nothing)
+        end
+        var o = outcome(next, landed, ask_turn)
+        o.value = 90
+        if landed is 19 then
+            o.value = 270
+        end
+        return o
+    end
+    if landed is 21 or landed is 22 then
+        var o = outcome(next, landed, ask_move)
+        if landed is 21 and at > 1 then
+            o.value = -1
+            return o
+        end
+        if landed is 22 and at < shown.pages then
+            o.value = 1
+            return o
+        end
+        return outcome(next, landed, ask_nothing)
+    end
+    if landed is 23 then
+        if shown.pages > 1 then
+            return telling(next, landed, ask_delete, "Page {at} deleted (Undo brings it back)")
+        end
+        return telling(next, landed, ask_notice, "A PDF needs at least one page")
+    end
+    if landed is 24 then
+        -- A blank page after the one the window's at.
+        var o = telling(next, landed, ask_add_page, "A blank page added, as page {at + 1}")
+        o.value = at
+        return o
+    end
+    if landed is 25 then
+        return outcome(next, landed, ask_add_pdf)
+    end
+    return outcome(next, landed, ask_add_photos)
+end
+
+-- A press: where it landed, and what that comes to.
+function press(window: Rect, shown: Shown, x: whole, y: whole) returns Outcome
+    return comes_to(shown, pressed(window, shown, x, y))
 end

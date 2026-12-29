@@ -69,19 +69,6 @@ fn pages_area(r: Rect) -> Rect {
     area
 }
 
-/// The buttons in the order the part numbers them: along the upper row from 1, then the
-/// lower from 9.
-const BUTTONS: [Btn; 26] = [
-    Btn::Back, Btn::Save, Btn::SaveAs, Btn::Print, Btn::Undo, Btn::ZoomOut, Btn::ZoomIn, Btn::Fit,
-    Btn::Tool(Tool::Select), Btn::Tool(Tool::Text), Btn::Tool(Tool::Draw), Btn::Tool(Tool::Highlight), Btn::Tool(Tool::Sign),
-    Btn::Color(0), Btn::Color(1), Btn::Color(2), Btn::Color(3), Btn::Color(4),
-    Btn::TurnLeft, Btn::TurnRight, Btn::MoveUp, Btn::MoveDown, Btn::Delete, Btn::AddPage, Btn::AddPdf, Btn::AddPhotos,
-];
-
-fn button_of(which: i64) -> Option<Btn> {
-    BUTTONS.get((which - 1) as usize).copied()
-}
-
 fn icon(c: &mut Canvas, x: i32, y: i32) {
     c.round_rect(x, y, 26, 28, 4, ACCENT);
     c.text_centered(x + 13, y + 7, "PDF", Size::Small, true, rgb(255, 255, 255));
@@ -124,28 +111,6 @@ enum Tool {
     Draw,
     Highlight,
     Sign,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Btn {
-    Back,
-    Save,
-    SaveAs,
-    Print,
-    ZoomOut,
-    ZoomIn,
-    Fit,
-    Undo,
-    Tool(Tool),
-    Color(usize),
-    TurnLeft,
-    TurnRight,
-    MoveUp,
-    MoveDown,
-    Delete,
-    AddPage,
-    AddPdf,
-    AddPhotos,
 }
 
 const COLORS: [u32; 5] = [rgb(20, 20, 20), rgb(30, 60, 170), rgb(200, 30, 30), rgb(20, 130, 60), rgb(255, 220, 0)];
@@ -491,6 +456,8 @@ impl PdfEd {
             pages: self.pages.len() as i64,
             note: self.note.clone().unwrap_or_default(),
             signing: self.pad.is_some(),
+            signed: self.signature.is_some(),
+            written: self.pad.as_ref().is_some_and(|pad| pad.strokes.iter().any(|s| s.len() > 1)),
         }
     }
 
@@ -608,16 +575,114 @@ impl PdfEd {
         }
     }
 
-    fn press_button(&mut self, b: Btn, r: Rect) -> EdAction {
-        self.finish_text();
+    /// What a press came to by the part, carried out.
+    fn carry_out(&mut self, o: told::Outcome, x: i32, y: i32, r: Rect) -> EdAction {
+        match o.ask {
+            // (On the pages or beside them, and on the strip of small pages: looked into here.)
+            1 => return self.press_pages(x, y, r),
+            2 => {
+                if let Some(i) = (0..self.pages.len()).find(|&i| self.thumb_rect(r, i).contains(x, y)) {
+                    self.finish_text();
+                    self.current = i;
+                    self.scroll_to(r, i);
+                    return EdAction::Redraw;
+                }
+                return EdAction::None;
+            }
+            _ => {}
+        }
+        if o.button != 0 {
+            self.finish_text();
+        }
+        // (What's asked first: making the pages bigger goes by how big they were, and a
+        // signature is taken from its box before the box is shut.)
+        let done = self.asked(&o, x, y, r);
+        self.tool = [Tool::Select, Tool::Text, Tool::Draw, Tool::Highlight, Tool::Sign][(o.shown.tool.clamp(1, 5) - 1) as usize];
+        self.color = (o.shown.ink.clamp(1, 5) - 1) as usize;
+        self.fit = o.shown.fitted;
+        if !o.shown.signing {
+            self.pad = None;
+        } else if self.pad.is_none() {
+            self.pad = Some(SigPad { strokes: Vec::new(), drawing: false });
+        }
+        done
+    }
+
+    /// A button pressed from the keyboard (Ctrl+Z is Undo, Ctrl+= and Ctrl+- make the pages
+    /// bigger and smaller): what the part says pressing it comes to.
+    fn button(&mut self, which: i64, r: Rect) -> EdAction {
+        let said = ask("comes_to", Vec::from([self.shown(r).val(), Val::Whole(which)]));
+        said.map_or(EdAction::None, |v| self.carry_out(told::Outcome::of(&v), 0, 0, r))
+    }
+
+    /// A press on the pages or beside them: by the tool in hand.
+    fn press_pages(&mut self, x: i32, y: i32, r: Rect) -> EdAction {
+        let Some((p, pt)) = self.hit_page(r, x, y) else {
+            self.finish_text();
+            self.selected = None;
+            return EdAction::Redraw;
+        };
+        self.current = p;
+        let col = COLORS[self.color];
+        match self.tool {
+            Tool::Select => {
+                self.finish_text();
+                self.selected = self.overlay_hit(p, pt).map(|k| (p, k));
+                if let Some((_, k)) = self.selected {
+                    self.snapshot();
+                    self.drag = Some(Drag::Move { page: p, idx: k, last: pt });
+                }
+            }
+            Tool::Text => {
+                if let Some(k) = self.overlay_hit(p, pt).filter(|&k| matches!(self.pages[p].overlays[k], Overlay::Text { .. })) {
+                    self.finish_text();
+                    self.editing = Some((p, k));
+                } else {
+                    self.finish_text();
+                    self.snapshot();
+                    let col = if self.color == 4 { COLORS[0] } else { col };
+                    self.pages[p].overlays.push(Overlay::Text { x: pt.0, y: pt.1 - 10.0, size: 14.0, color: col, text: String::new() });
+                    self.editing = Some((p, self.pages[p].overlays.len() - 1));
+                    self.touch(p);
+                }
+            }
+            Tool::Draw => {
+                self.finish_text();
+                self.drag = Some(Drag::Ink { page: p, pts: Vec::from([pt]) });
+            }
+            Tool::Highlight => {
+                self.finish_text();
+                self.drag = Some(Drag::Box { page: p, a: pt, b: pt });
+            }
+            Tool::Sign => {
+                self.finish_text();
+                if let Some(sig) = self.signature.clone() {
+                    self.snapshot();
+                    let w = 150.0;
+                    let strokes: Vec<Vec<(f32, f32)>> = sig.iter().map(|s| s.iter().map(|&(u, v)| (pt.0 - w / 2.0 + u * w, pt.1 + 20.0 + v * w)).collect()).collect();
+                    let c = if self.color == 4 { COLORS[1] } else { col };
+                    self.pages[p].overlays.push(Overlay::Ink { strokes, width: 1.6, color: c });
+                    self.touch(p);
+                } else {
+                    self.pad = Some(SigPad { strokes: Vec::new(), drawing: false });
+                }
+            }
+        }
+        EdAction::Redraw
+    }
+
+    /// What a press left for the window to do, done: the part's `ask` (numbered in
+    /// `pdfui.bravo`), with the number and the words that go with it. The part has seen to
+    /// it that there's a page to turn, somewhere to move one, more than one to delete from.
+    fn asked(&mut self, o: &told::Outcome, x: i32, y: i32, r: Rect) -> EdAction {
         let n = self.pages.len();
         let cur = self.current.min(n.saturating_sub(1));
-        match b {
-            Btn::Back => return EdAction::Close,
-            Btn::Save => return if n == 0 { EdAction::Message(String::from("Add some pages first.")) } else { EdAction::Save },
-            Btn::SaveAs => return if n == 0 { EdAction::Message(String::from("Add some pages first.")) } else { EdAction::SaveAs },
-            Btn::Print => return EdAction::Print,
-            Btn::Undo => {
+        match o.ask {
+            3 => return EdAction::Close,
+            4 => return EdAction::Save,
+            5 => return EdAction::SaveAs,
+            6 => return EdAction::Print,
+            7 => {
                 if let Some(p) = self.undo.pop() {
                     self.pages = p;
                     self.selected = None;
@@ -628,29 +693,22 @@ impl PdfEd {
                     self.dirty = true;
                 }
             }
-            Btn::ZoomOut | Btn::ZoomIn => {
+            8 | 9 => {
                 let z = self.zoom_now(r);
                 let frac = self.scroll as f32 / self.total_h(r).max(1) as f32;
                 self.fit = false;
-                self.zoom = (if b == Btn::ZoomIn { z * 1.25 } else { z / 1.25 }).clamp(0.2, 4.0);
+                self.zoom = (if o.ask == 9 { z * 1.25 } else { z / 1.25 }).clamp(0.2, 4.0);
                 self.scroll = (frac * self.total_h(r) as f32) as i32;
                 self.clamp(r);
             }
-            Btn::Fit => {
+            10 => {
                 self.fit = true;
                 self.clamp(r);
             }
-            Btn::Tool(t) => {
-                if t == Tool::Sign && (self.signature.is_none() || self.tool == Tool::Sign) {
-                    self.pad = Some(SigPad { strokes: Vec::new(), drawing: false });
-                }
-                self.tool = t;
-                self.selected = None;
-            }
-            Btn::Color(k) => {
-                self.color = k;
+            11 => self.selected = None,
+            12 => {
                 if let Some((p, i)) = self.selected.or(self.editing) {
-                    let c = COLORS[k];
+                    let c = COLORS[(o.value.clamp(1, 5) - 1) as usize];
                     self.snapshot();
                     match self.pages[p].overlays.get_mut(i) {
                         Some(Overlay::Text { color, .. }) | Some(Overlay::Ink { color, .. }) | Some(Overlay::Highlight { color, .. }) => *color = c,
@@ -659,33 +717,27 @@ impl PdfEd {
                     self.touch(p);
                 }
             }
-            Btn::TurnLeft | Btn::TurnRight if n > 0 => {
+            13 if n > 0 => {
                 self.snapshot();
-                self.pages[cur].rotate = (self.pages[cur].rotate + if b == Btn::TurnLeft { 270 } else { 90 }).rem_euclid(360);
+                self.pages[cur].rotate = (self.pages[cur].rotate + o.value as i32).rem_euclid(360);
                 self.clamp(r);
             }
-            Btn::MoveUp if cur > 0 => {
+            14 if (0..n as i64).contains(&(cur as i64 + o.value)) => {
                 self.snapshot();
-                self.pages.swap(cur, cur - 1);
-                self.current = cur - 1;
+                let to = (cur as i64 + o.value) as usize;
+                self.pages.swap(cur, to);
+                self.current = to;
                 self.scroll_to(r, self.current);
             }
-            Btn::MoveDown if cur + 1 < n => {
-                self.snapshot();
-                self.pages.swap(cur, cur + 1);
-                self.current = cur + 1;
-                self.scroll_to(r, self.current);
-            }
-            Btn::Delete if n > 1 => {
+            15 if n > 1 => {
                 self.snapshot();
                 self.pages.remove(cur);
                 self.current = cur.min(self.pages.len() - 1);
                 self.selected = None;
                 self.clamp(r);
-                return EdAction::Toast(format!("Page {} deleted (Undo brings it back)", cur + 1));
+                return EdAction::Toast(o.says.clone());
             }
-            Btn::Delete => return EdAction::Toast(String::from("A PDF needs at least one page")),
-            Btn::AddPage => {
+            16 => {
                 // A blank page after the one in view, lying as that one does.
                 self.snapshot();
                 self.starter = false;
@@ -693,15 +745,40 @@ impl PdfEd {
                     let (w, h) = self.page_pt(cur);
                     w > h
                 };
-                let pos = if n == 0 { 0 } else { cur + 1 };
+                let pos = (o.value.max(0) as usize).min(n);
                 self.pages.insert(pos, PageItem { src: Src::Blank(on_its_side), rotate: 0, overlays: Vec::new(), ver: 0 });
                 self.current = pos;
                 self.selected = None;
                 self.scroll_to(r, pos);
-                return EdAction::Toast(format!("A blank page added, as page {}", pos + 1));
+                return EdAction::Toast(o.says.clone());
             }
-            Btn::AddPdf => return EdAction::Pick { purpose: PICK_PDF, exts: &["pdf"], title: "Add the pages of which PDF?", many: false },
-            Btn::AddPhotos => return EdAction::Pick { purpose: PICK_PHOTOS, exts: &crate::image::PHOTO_EXTS, title: "Choose photos to add as pages", many: true },
+            17 => return EdAction::Pick { purpose: PICK_PDF, exts: &["pdf"], title: "Add the pages of which PDF?", many: false },
+            18 => return EdAction::Pick { purpose: PICK_PHOTOS, exts: &crate::image::PHOTO_EXTS, title: "Choose photos to add as pages", many: true },
+            19 => return EdAction::Message(o.says.clone()),
+            20 => return EdAction::Toast(o.says.clone()),
+            // The signature's box: a line begun at the press; what's written cleared; what's
+            // written taken as the signature (in a box 1.0 wide, y up, left and top at 0).
+            21 => {
+                if let Some(pad) = &mut self.pad {
+                    pad.strokes.push(Vec::from([(x, y)]));
+                    pad.drawing = true;
+                }
+            }
+            22 => {
+                if let Some(pad) = &mut self.pad {
+                    pad.strokes.clear();
+                }
+            }
+            23 => {
+                if let Some(pad) = &self.pad {
+                    let pts: Vec<(i32, i32)> = pad.strokes.iter().flatten().copied().collect();
+                    let x0 = pts.iter().map(|p| p.0).min().unwrap_or(0);
+                    let x1 = pts.iter().map(|p| p.0).max().unwrap_or(0);
+                    let y0 = pts.iter().map(|p| p.1).min().unwrap_or(0);
+                    let w = (x1 - x0).max(1) as f32;
+                    self.signature = Some(pad.strokes.iter().map(|s| s.iter().map(|&(px, py)| ((px - x0) as f32 / w, -((py - y0) as f32) / w)).collect()).collect());
+                }
+            }
             _ => {}
         }
         EdAction::Redraw
@@ -795,98 +872,11 @@ impl DocEditor for PdfEd {
     }
 
     fn on_press(&mut self, x: i32, y: i32, r: Rect, _now: u64) -> EdAction {
-        // What the press landed on, by the window's part: with the signature's box open the
-        // place to write (101), Clear, Cancel, Use this; otherwise a button (1 to 26) or the
-        // strip of small pages (50); 0 for the pages, looked into below.
-        let landed = ask("pressed", Vec::from([rect(r).val(), self.shown(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)])).map_or(0, |v| v.whole());
-        if let Some(pad) = &mut self.pad {
-            if landed == 101 {
-                pad.strokes.push(Vec::from([(x, y)]));
-                pad.drawing = true;
-            } else if landed == 102 {
-                pad.strokes.clear();
-            } else if landed == 103 {
-                self.pad = None;
-                if self.signature.is_none() {
-                    self.tool = Tool::Select;
-                }
-            } else if landed == 104 && pad.strokes.iter().any(|s| s.len() > 1) {
-                // Normalise to a box 1.0 wide (y up), left/top at 0.
-                let pts: Vec<(i32, i32)> = pad.strokes.iter().flatten().copied().collect();
-                let (x0, x1) = (pts.iter().map(|p| p.0).min().unwrap(), pts.iter().map(|p| p.0).max().unwrap());
-                let (y0, y1) = (pts.iter().map(|p| p.1).min().unwrap(), pts.iter().map(|p| p.1).max().unwrap());
-                let w = (x1 - x0).max(1) as f32;
-                let _ = y1;
-                self.signature = Some(pad.strokes.iter().map(|s| s.iter().map(|&(px, py)| ((px - x0) as f32 / w, -((py - y0) as f32) / w)).collect()).collect());
-                self.pad = None;
-                self.tool = Tool::Sign;
-            }
-            return EdAction::Redraw;
-        }
-        if let Some(b) = button_of(landed) {
-            return self.press_button(b, r);
-        }
-        if landed == 50 {
-            if let Some(i) = (0..self.pages.len()).find(|&i| self.thumb_rect(r, i).contains(x, y)) {
-                self.finish_text();
-                self.current = i;
-                self.scroll_to(r, i);
-                return EdAction::Redraw;
-            }
-            return EdAction::None;
-        }
-        let Some((p, pt)) = self.hit_page(r, x, y) else {
-            self.finish_text();
-            self.selected = None;
-            return EdAction::Redraw;
-        };
-        self.current = p;
-        let col = COLORS[self.color];
-        match self.tool {
-            Tool::Select => {
-                self.finish_text();
-                self.selected = self.overlay_hit(p, pt).map(|k| (p, k));
-                if let Some((_, k)) = self.selected {
-                    self.snapshot();
-                    self.drag = Some(Drag::Move { page: p, idx: k, last: pt });
-                }
-            }
-            Tool::Text => {
-                if let Some(k) = self.overlay_hit(p, pt).filter(|&k| matches!(self.pages[p].overlays[k], Overlay::Text { .. })) {
-                    self.finish_text();
-                    self.editing = Some((p, k));
-                } else {
-                    self.finish_text();
-                    self.snapshot();
-                    let col = if self.color == 4 { COLORS[0] } else { col };
-                    self.pages[p].overlays.push(Overlay::Text { x: pt.0, y: pt.1 - 10.0, size: 14.0, color: col, text: String::new() });
-                    self.editing = Some((p, self.pages[p].overlays.len() - 1));
-                    self.touch(p);
-                }
-            }
-            Tool::Draw => {
-                self.finish_text();
-                self.drag = Some(Drag::Ink { page: p, pts: Vec::from([pt]) });
-            }
-            Tool::Highlight => {
-                self.finish_text();
-                self.drag = Some(Drag::Box { page: p, a: pt, b: pt });
-            }
-            Tool::Sign => {
-                self.finish_text();
-                if let Some(sig) = self.signature.clone() {
-                    self.snapshot();
-                    let w = 150.0;
-                    let strokes: Vec<Vec<(f32, f32)>> = sig.iter().map(|s| s.iter().map(|&(u, v)| (pt.0 - w / 2.0 + u * w, pt.1 + 20.0 + v * w)).collect()).collect();
-                    let c = if self.color == 4 { COLORS[1] } else { col };
-                    self.pages[p].overlays.push(Overlay::Ink { strokes, width: 1.6, color: c });
-                    self.touch(p);
-                } else {
-                    self.pad = Some(SigPad { strokes: Vec::new(), drawing: false });
-                }
-            }
-        }
-        EdAction::Redraw
+        // What the press comes to, by the window's part: what the window says of itself
+        // afterwards (the tool, the ink, fitted or not, the signature's box), and what's
+        // left for it to do here.
+        let said = ask("press", Vec::from([rect(r).val(), self.shown(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)]));
+        said.map_or(EdAction::None, |v| self.carry_out(told::Outcome::of(&v), x, y, r))
     }
 
     fn on_drag(&mut self, x: i32, y: i32, r: Rect) -> bool {
@@ -1026,9 +1016,9 @@ impl DocEditor for PdfEd {
             }
             Key::Ctrl('s') => EdAction::Save,
             Key::Ctrl('p') => EdAction::Print,
-            Key::Ctrl('z') => self.press_button(Btn::Undo, r),
-            Key::Ctrl('=') => self.press_button(Btn::ZoomIn, r),
-            Key::Ctrl('-') => self.press_button(Btn::ZoomOut, r),
+            Key::Ctrl('z') => self.button(5, r),
+            Key::Ctrl('=') => self.button(7, r),
+            Key::Ctrl('-') => self.button(6, r),
             Key::Esc => {
                 if self.selected.take().is_some() {
                     return EdAction::Redraw;
