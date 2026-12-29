@@ -25,7 +25,7 @@ use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Limits};
 pub use crate::bravo::run::Value;
 use crate::bravo::share::Counted;
-use crate::partrun::{part, with, Part};
+use crate::partrun::{from_val, part, to_val, with, Part};
 pub use crate::appabi::bravo_values::Val;
 
 part!(EDID, "edid", theos_part_edid, theos_part_edid_end);
@@ -193,28 +193,10 @@ pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
     .flatten()
 }
 
-/// The same with someone answering the part's own words (the Settings window's part asks how
-/// wide words are, `settingsui.rs`).
+/// The same with someone answering the part's own words (a window's part asks how wide
+/// words are, `strokes.rs`).
 pub fn ask_hosted(part: &str, function: &str, args: Vec<Val>, host: &mut dyn Host) -> Option<Val> {
-    let p = named(part)?;
-    with(p, |code, kept| {
-        let f = code.functions.iter().find(|f| f.name == function)?;
-        if args.len() != f.params.len() || f.params.iter().any(|c| *c) || f.types.len() != args.len() {
-            return None;
-        }
-        let mut values = Vec::with_capacity(args.len());
-        for (a, t) in args.into_iter().zip(&f.types) {
-            values.push(from_val(code, a, t, 0)?);
-        }
-        match run::call_keeping(code, function, values, host, Limits { share: false, ..Limits::default() }, kept) {
-            Ok(v) => Some(to_val(code, &v)),
-            Err(s) => {
-                kprintln!("parts: {}'s `{}` stopped at line {}: {}", p.name, function, s.line, s.message);
-                None
-            }
-        }
-    })
-    .flatten()
+    crate::partrun::ask_hosted(named(part)?, function, args, host)
 }
 
 /// The same with Bravo's own values, and what the function gives back as it is: nothing
@@ -254,68 +236,6 @@ fn fits(code: &Code, v: &Value, t: &crate::bravo::code::Type, deep: u32) -> bool
         (Type::List(item), Value::List(items)) => matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) && items.iter().all(|i| fits(code, i, item, deep + 1)),
         (Type::Record(r), Value::Record(k, fields)) => *k as usize == *r && code.records.get(*r).is_some_and(|info| info.fields.len() == fields.len() && fields.iter().zip(&info.fields).all(|(f, (_, ft))| fits(code, f, ft, deep + 1))),
         _ => false,
-    }
-}
-
-/// A value handed over made a Bravo value, if it's of the type (None: it isn't).
-fn from_val(code: &Code, v: Val, t: &crate::bravo::code::Type, deep: u32) -> Option<Value> {
-    use crate::bravo::code::Type;
-    use crate::bravo::run::Items;
-    if deep > 16 {
-        return None;
-    }
-    Some(match (t, v) {
-        (Type::Maybe(_), Val::Nothing) => Value::Nothing,
-        (Type::Maybe(inner), v) => from_val(code, v, inner, deep + 1)?,
-        (Type::Whole, Val::Whole(w)) => Value::Whole(w),
-        (Type::Number, Val::Number(n)) => Value::Number(n),
-        (Type::Truth, Val::Truth(b)) => Value::Truth(b),
-        (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
-        // (A list of bytes: as bytes, or as whole numbers from 0 to 255.)
-        (Type::List(item), Val::Bytes(b)) if matches!(**item, Type::Byte) => Value::Bytes(Counted::new(crate::bravo::run::Packed(b))),
-        (Type::List(item), Val::List(items)) if matches!(**item, Type::Byte) => {
-            let mut out = Vec::with_capacity(items.len());
-            for i in items {
-                match i {
-                    Val::Whole(w) => out.push(u8::try_from(w).ok()?),
-                    _ => return None,
-                }
-            }
-            Value::Bytes(Counted::new(crate::bravo::run::Packed(out)))
-        }
-        (Type::List(item), Val::List(items)) if matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) => {
-            let mut out = Vec::with_capacity(items.len());
-            for i in items {
-                out.push(from_val(code, i, item, deep + 1)?);
-            }
-            Value::List(Counted::new(Items(out)))
-        }
-        (Type::Record(r), Val::Record(name, fields)) => {
-            let info = code.records.get(*r)?;
-            if info.name != name || info.fields.len() != fields.len() {
-                return None;
-            }
-            let mut out = Vec::with_capacity(fields.len());
-            for (f, (_, ft)) in fields.into_iter().zip(&info.fields) {
-                out.push(from_val(code, f, ft, deep + 1)?);
-            }
-            Value::Record(*r as u32, Counted::new(Items(out)))
-        }
-        _ => return None,
-    })
-}
-
-/// A Bravo value as it's handed back.
-fn to_val(code: &Code, v: &Value) -> Val {
-    match v {
-        Value::Whole(w) => Val::Whole(*w),
-        Value::Number(n) => Val::Number(*n),
-        Value::Truth(b) => Val::Truth(*b),
-        Value::Text(t) => Val::Text(String::from(t.as_str())),
-        Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
-        Value::Bytes(b) => Val::Bytes(b.0.clone()),
-        Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
-        _ => Val::Nothing,
     }
 }
 

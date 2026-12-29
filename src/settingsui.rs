@@ -18,10 +18,10 @@ use alloc::string::String;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use crate::gfx::{mix, rgb, text_width, Canvas, Rect, Size};
+use crate::gfx::{mix, rgb, Canvas, Rect, Size};
 use crate::settings::{Settings, ALIGNS_SIDE, ALIGNS_STACKED, BACKGROUNDS, POINTER_SIZES, DOUBLE_CLICK, VOICES, SPEECH_SPEEDS, COLOURS, MAGNIFIER, KIDS_CHOICES, NO_PIN, BREAKS, BEDTIMES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLIDE_TIME, VOLUMES, SLEEP_WAIT, BRIGHTNESS, TONE_STEPS, NIGHT, WARMTH};
 use crate::wallpaper::{CUSTOM, FIRST_PHOTO, PHOTOS};
-use crate::parts::{Val, Value};
+use crate::parts::Val;
 use crate::settingsacts::{asked, Asked, Drop, DROPS};
 pub use crate::settingsacts::{Page, PersonAct};
 use crate::settingsfacts as told;
@@ -412,26 +412,7 @@ static DRAWN: crate::sync::Mutex<Option<Drawn>> = crate::sync::Mutex::new(None);
 #[allow(clippy::type_complexity)]
 static FAR: crate::sync::Mutex<Option<(told::Facts, told::Shown, Settings, Rect, i32)>> = crate::sync::Mutex::new(None);
 
-impl crate::strokes::Stroke for told::Stroke {
-    fn kind(&self) -> i64 {
-        self.kind
-    }
-    fn numbers(&self) -> [i32; 6] {
-        [self.a as i32, self.b as i32, self.c as i32, self.d as i32, self.e as i32, self.f as i32]
-    }
-    fn shade(&self) -> u32 {
-        self.shade as u32
-    }
-    fn words(&self) -> &str {
-        &self.words
-    }
-    fn big(&self) -> bool {
-        self.big
-    }
-    fn strong(&self) -> bool {
-        self.strong
-    }
-}
+crate::strokes::is_stroke!(told::Stroke);
 
 fn rect(r: Rect) -> told::Rect {
     told::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
@@ -441,30 +422,8 @@ fn unrect(r: &told::Rect) -> Rect {
     Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
 }
 
-/// Whoever answers the part's drawing words: only how wide words are, in the window's letters.
-struct Measures {
-    bold: bool,
-}
-
-impl crate::bravo::run::Host for Measures {
-    fn show(&mut self, line: &str) {
-        kprintln!("settings: {}", line);
-    }
-
-    fn kit(&mut self, _kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
-        match function {
-            "bold" => {
-                self.bold = args.first().is_some_and(Value::truth);
-                Ok(Value::Nothing)
-            }
-            "written_wide" => Ok(Value::Number(text_width(args.first().map_or("", Value::text), Size::Small, self.bold) as f64)),
-            _ => Err(format!("the Settings window's part asked for `{}`", function)),
-        }
-    }
-}
-
 fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
-    crate::parts::ask_hosted("settingsui", function, args, &mut Measures { bold: false })
+    crate::parts::ask_hosted("settingsui", function, args, &mut crate::strokes::Measures::of("settings"))
 }
 
 /// What a jack or a connector says of what's plugged into it, as the part takes it.

@@ -37,6 +37,8 @@ fn main() {
     sources.push(format!("{dir}/src/pdf/pdf.bravo"));
     // (And the films' and songs': the kernel carries it, and so does each app that reads them.)
     sources.push(format!("{dir}/src/media/media.bravo"));
+    // (And the PDF window's own, which only the docs program carries.)
+    sources.push(format!("{dir}/apps/docs/src/pdfui.bravo"));
     let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).status();
     match made {
         Ok(s) if s.success() => {}

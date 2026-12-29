@@ -23,13 +23,13 @@ use crate::doc::zip;
 use crate::filesacts::in_sight;
 use crate::filesfacts as told;
 use crate::fs::{DirEntry, FsError};
-use crate::gfx::{text_width, Canvas, Rect, Size};
+use crate::gfx::{Canvas, Rect};
 use crate::icons;
 use crate::import::is_photo;
 use crate::library::{Storage, BIN};
 use crate::lockjob::{is_locked_name, LockJob, Outcome, Plain};
 use crate::math::argon2::Cost;
-use crate::parts::{Val, Value};
+use crate::parts::Val;
 use crate::photos::Source;
 use crate::textfield::{PassField, TextEvent, TextField};
 use crate::usb::Usb;
@@ -1719,55 +1719,8 @@ fn unrect(r: &told::Rect) -> Rect {
     Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
 }
 
-/// Whoever answers the part's drawing words: only how wide words are, in the window's smaller
-/// or bigger letters.
-struct Measures {
-    size: Size,
-    bold: bool,
-}
-
-impl crate::bravo::run::Host for Measures {
-    fn show(&mut self, line: &str) {
-        kprintln!("files: {}", line);
-    }
-
-    fn kit(&mut self, _kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
-        match function {
-            "letters" => {
-                self.size = if args.first().is_some_and(|v| v.whole() >= 18) { Size::Medium } else { Size::Small };
-                Ok(Value::Nothing)
-            }
-            "bold" => {
-                self.bold = args.first().is_some_and(Value::truth);
-                Ok(Value::Nothing)
-            }
-            "written_wide" => Ok(Value::Number(text_width(args.first().map_or("", Value::text), self.size, self.bold) as f64)),
-            _ => Err(format!("the Files window's part asked for `{}`", function)),
-        }
-    }
-}
-
 fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
-    crate::parts::ask_hosted("filesui", function, args, &mut Measures { size: Size::Small, bold: false })
+    crate::parts::ask_hosted("filesui", function, args, &mut crate::strokes::Measures::of("files"))
 }
 
-impl crate::strokes::Stroke for told::Stroke {
-    fn kind(&self) -> i64 {
-        self.kind
-    }
-    fn numbers(&self) -> [i32; 6] {
-        [self.a as i32, self.b as i32, self.c as i32, self.d as i32, self.e as i32, self.f as i32]
-    }
-    fn shade(&self) -> u32 {
-        self.shade as u32
-    }
-    fn words(&self) -> &str {
-        &self.words
-    }
-    fn big(&self) -> bool {
-        self.big
-    }
-    fn strong(&self) -> bool {
-        self.strong
-    }
-}
+crate::strokes::is_stroke!(told::Stroke);

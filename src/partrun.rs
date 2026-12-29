@@ -6,9 +6,12 @@
 //! a sum of it) among its code, where code may run. It's read back the first time it's asked.
 
 use alloc::string::String;
+use alloc::vec::Vec;
 
 use crate::bravo::code::Code;
-use crate::bravo::run;
+use crate::bravo::run::{self, Host, Limits, Value};
+use crate::bravo::share::Counted;
+use crate::parts::Val;
 use crate::sync::Mutex;
 
 /// A program carried: its name, its bytes made ready, its machine code where it is in the code
@@ -76,4 +79,93 @@ pub fn with<R>(part: &Part, f: impl FnOnce(&Code, &mut run::Kept) -> R) -> Optio
     }
     let (code, kept) = ready.as_mut()?.as_mut()?;
     Some(f(code, kept))
+}
+
+/// One of a carried program's functions asked for by name, with values as an app hands them
+/// to one of the kernel's parts (`Val`) and what it gives back likewise, and with someone
+/// answering the program's own words: how the kernel asks its windows' parts
+/// (`parts::ask_hosted`) and the docs program its PDF window's. Everything it's handed is
+/// held to the function's parameters' types first: None if it isn't, or there's no such
+/// function, or it stopped (which is logged).
+pub fn ask_hosted(part: &Part, function: &str, args: Vec<Val>, host: &mut dyn Host) -> Option<Val> {
+    with(part, |code, kept| {
+        let f = code.functions.iter().find(|f| f.name == function)?;
+        if args.len() != f.params.len() || f.params.iter().any(|c| *c) || f.types.len() != args.len() {
+            return None;
+        }
+        let mut values = Vec::with_capacity(args.len());
+        for (a, t) in args.into_iter().zip(&f.types) {
+            values.push(from_val(code, a, t, 0)?);
+        }
+        match run::call_keeping(code, function, values, host, Limits { share: false, ..Limits::default() }, kept) {
+            Ok(v) => Some(to_val(code, &v)),
+            Err(s) => {
+                kprintln!("parts: {}'s `{}` stopped at line {}: {}", part.name, function, s.line, s.message);
+                None
+            }
+        }
+    })
+    .flatten()
+}
+
+/// A value handed over made a Bravo value, if it's of the type (None: it isn't).
+pub fn from_val(code: &Code, v: Val, t: &crate::bravo::code::Type, deep: u32) -> Option<Value> {
+    use crate::bravo::code::Type;
+    use crate::bravo::run::Items;
+    if deep > 16 {
+        return None;
+    }
+    Some(match (t, v) {
+        (Type::Maybe(_), Val::Nothing) => Value::Nothing,
+        (Type::Maybe(inner), v) => from_val(code, v, inner, deep + 1)?,
+        (Type::Whole, Val::Whole(w)) => Value::Whole(w),
+        (Type::Number, Val::Number(n)) => Value::Number(n),
+        (Type::Truth, Val::Truth(b)) => Value::Truth(b),
+        (Type::Text, Val::Text(s)) => Value::Text(Counted::new(s)),
+        // (A list of bytes: as bytes, or as whole numbers from 0 to 255.)
+        (Type::List(item), Val::Bytes(b)) if matches!(**item, Type::Byte) => Value::Bytes(Counted::new(crate::bravo::run::Packed(b))),
+        (Type::List(item), Val::List(items)) if matches!(**item, Type::Byte) => {
+            let mut out = Vec::with_capacity(items.len());
+            for i in items {
+                match i {
+                    Val::Whole(w) => out.push(u8::try_from(w).ok()?),
+                    _ => return None,
+                }
+            }
+            Value::Bytes(Counted::new(crate::bravo::run::Packed(out)))
+        }
+        (Type::List(item), Val::List(items)) if matches!(**item, Type::Whole | Type::Number | Type::Truth | Type::Text | Type::List(_) | Type::Record(_) | Type::Maybe(_)) => {
+            let mut out = Vec::with_capacity(items.len());
+            for i in items {
+                out.push(from_val(code, i, item, deep + 1)?);
+            }
+            Value::List(Counted::new(Items(out)))
+        }
+        (Type::Record(r), Val::Record(name, fields)) => {
+            let info = code.records.get(*r)?;
+            if info.name != name || info.fields.len() != fields.len() {
+                return None;
+            }
+            let mut out = Vec::with_capacity(fields.len());
+            for (f, (_, ft)) in fields.into_iter().zip(&info.fields) {
+                out.push(from_val(code, f, ft, deep + 1)?);
+            }
+            Value::Record(*r as u32, Counted::new(Items(out)))
+        }
+        _ => return None,
+    })
+}
+
+/// A Bravo value as it's handed back.
+pub fn to_val(code: &Code, v: &Value) -> Val {
+    match v {
+        Value::Whole(w) => Val::Whole(*w),
+        Value::Number(n) => Val::Number(*n),
+        Value::Truth(b) => Val::Truth(*b),
+        Value::Text(t) => Val::Text(String::from(t.as_str())),
+        Value::List(items) => Val::List(items.iter().map(|i| to_val(code, i)).collect()),
+        Value::Bytes(b) => Val::Bytes(b.0.clone()),
+        Value::Record(r, fields) => Val::Record(code.records.get(*r as usize).map_or(String::new(), |i| i.name.clone()), fields.iter().map(|f| to_val(code, f)).collect()),
+        _ => Val::Nothing,
+    }
 }
