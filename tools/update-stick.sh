@@ -182,8 +182,16 @@ new_loader() {
     cp "$src" "$mnt/THEOS-SECURE-BOOT.new" && sync && cmp -s "$src" "$mnt/THEOS-SECURE-BOOT.new" && mv "$mnt/THEOS-SECURE-BOOT.new" "$mnt/THEOS-SECURE-BOOT.efi" && sync
     rm -f "$mnt/THEOS-SECURE-BOOT.new"
   fi
+  # (And the certificate of the key the loader is signed with, where it is: a PC that's
+  # shown it once starts every later loader signed with that key without asking.)
+  local cer=dist/theos-usb/THEOS-SECURE-BOOT.cer how="with Secure Boot on, a PC asks once to accept it"
+  if [ "$kind" = PC ] && [ -z "${THEOS_STICK_LOADER_FILE:-}" ] && [ -f "$cer" ]; then
+    cp "$cer" "$mnt/THEOS-SECURE-BOOT.new" && sync && cmp -s "$cer" "$mnt/THEOS-SECURE-BOOT.new" && mv "$mnt/THEOS-SECURE-BOOT.new" "$mnt/THEOS-SECURE-BOOT.cer" && sync
+    rm -f "$mnt/THEOS-SECURE-BOOT.new"
+    how="with Secure Boot on, a PC asks once more: \"Enroll key from disk\", THEOS-SECURE-BOOT.cer; after that it starts later boot loaders of Theos's without asking"
+  fi
   [ -f "$mnt/boot/loader.txt" ] || { head -c 4096 /dev/zero | tr '\0' ' ' > "$mnt/boot/loader.txt" && sync; }
-  say "the stick has Theos's new boot loader (the one it had is beside it as $name.old); with Secure Boot on, a PC asks once to accept it"
+  say "the stick has Theos's new boot loader (the one it had is beside it as $name.old); $how"
 }
 new_loader
 

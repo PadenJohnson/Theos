@@ -134,6 +134,41 @@ put_loader() {
   "$mkimg" sign-loader "loader/target/$1/release/theosboot.efi" "$2"
 }
 
+# Secure Boot (secureboot/README.md): the loader $1 made the one shim starts, $2
+# (EFI/BOOT/grubx64.efi: with an .sbat section), and signed with Theos's own Secure Boot key
+# where this computer has `sbsign` and `openssl`. The key's certificate goes at the top of
+# the stick, $3, as THEOS-SECURE-BOOT.cer: a PC with Secure Boot on is asked to accept it
+# once ("Enroll key from disk"), and then starts every loader of Theos's signed with that
+# key, this one and those after it. The loader's copy THEOS-SECURE-BOOT.efi stays beside it
+# for accepting this one loader by its fingerprint ("Enroll hash from disk"), which is all
+# there is where the loader couldn't be signed.
+# The key is made the first time, in ~/.config/theos/secure-boot.key with its certificate
+# beside it (or where THEOS_SECURE_BOOT_KEY says), never in the repository: keep a copy
+# somewhere safe, since a PC that accepted its certificate asks again for a loader signed
+# with any other.
+sb_key=${THEOS_SECURE_BOOT_KEY:-$HOME/.config/theos/secure-boot.key}
+sb_crt=${sb_key%.key}.crt
+sbsign=$(command -v sbsign 2>/dev/null || true)
+[ -n "$sbsign" ] || { [ -x "$HOME/.cache/tools/sbsign/root/usr/bin/sbsign" ] && sbsign=$HOME/.cache/tools/sbsign/root/usr/bin/sbsign; } || true
+secure_loader() {
+  "$mkimg" add-sbat "$1" "$2" secureboot/sbat.csv
+  rm -f "$3/THEOS-SECURE-BOOT.cer"
+  if [ -n "$sbsign" ] && command -v openssl > /dev/null; then
+    if [ ! -f "$sb_key" ] || [ ! -f "$sb_crt" ]; then
+      mkdir -p "$(dirname "$sb_key")"
+      (umask 077; openssl req -new -x509 -newkey rsa:2048 -nodes -sha256 -days 36500 -subj "/CN=Theos boot loader/" \
+        -addext "extendedKeyUsage=codeSigning" -keyout "$sb_key" -out "$sb_crt" 2> /dev/null)
+      echo "   (a key for Secure Boot was made: $sb_key, its certificate beside it. Keep a copy somewhere safe.)"
+    fi
+    "$sbsign" --key "$sb_key" --cert "$sb_crt" --output "$2.signed" "$2" > /dev/null 2>&1 && mv "$2.signed" "$2" \
+      && openssl x509 -in "$sb_crt" -outform DER -out "$3/THEOS-SECURE-BOOT.cer" \
+      || { rm -f "$2.signed" "$3/THEOS-SECURE-BOOT.cer"; echo "   (the boot loader couldn't be signed with the Secure Boot key: a PC accepts it by its fingerprint)"; }
+  else
+    echo "   (no sbsign or openssl here: the boot loader isn't signed with a Secure Boot key; a PC accepts it by its fingerprint)"
+  fi
+  cp "$2" "$3/THEOS-SECURE-BOOT.efi"
+}
+
 # For old BIOS PCs: its two stages, put into the disk image $1 (the first in the MBR, the
 # second before the boot partition).
 bios_install() {
@@ -154,9 +189,8 @@ if [ "${1:-}" = --kernels ]; then
   # (THEOS_STICK_LOADER=1). A stick's loader is otherwise left as it is.
   mkdir -p dist/theos-usb/EFI/BOOT dist/theos-pi-usb/EFI/BOOT
   put_loader x86_64-unknown-uefi dist/theos-usb/theosboot.efi
-  "$mkimg" add-sbat dist/theos-usb/theosboot.efi dist/theos-usb/EFI/BOOT/grubx64.efi secureboot/sbat.csv
+  secure_loader dist/theos-usb/theosboot.efi dist/theos-usb/EFI/BOOT/grubx64.efi dist/theos-usb
   rm dist/theos-usb/theosboot.efi
-  cp dist/theos-usb/EFI/BOOT/grubx64.efi dist/theos-usb/THEOS-SECURE-BOOT.efi
   put_loader aarch64-unknown-uefi dist/theos-pi-usb/EFI/BOOT/BOOTAA64.EFI
   echo "Ready: the sticks' kernels and boot loaders in dist/theos-usb and dist/theos-pi-usb"
   exit 0
@@ -238,15 +272,15 @@ stage=dist/theos-usb
 rm -rf "$stage"
 mkdir -p "$stage/EFI/BOOT" "$stage/boot"
 # Secure Boot (see secureboot/README.md and tools/secureboot.ps1): the firmware starts shim,
-# shim starts Theos's boot loader (with an .sbat section), and the first time shim's key
-# manager adds the loader's fingerprint; the loader then checks the kernel's signature.
-# THEOS-SECURE-BOOT.efi is the same file at the top of the stick.
+# shim starts Theos's boot loader (with an .sbat section, signed with Theos's Secure Boot
+# key), and the first time shim's key manager is shown that key's certificate,
+# THEOS-SECURE-BOOT.cer at the top of the stick (or the loader's own copy there,
+# THEOS-SECURE-BOOT.efi, for its fingerprint); the loader then checks the kernel's signature.
 cp secureboot/shimx64.efi "$stage/EFI/BOOT/BOOTX64.EFI"
 cp secureboot/mmx64.efi "$stage/EFI/BOOT/mmx64.efi"
 put_loader x86_64-unknown-uefi "$stage/theosboot.efi"
-"$mkimg" add-sbat "$stage/theosboot.efi" "$stage/EFI/BOOT/grubx64.efi" secureboot/sbat.csv
+secure_loader "$stage/theosboot.efi" "$stage/EFI/BOOT/grubx64.efi" "$stage"
 rm "$stage/theosboot.efi"
-cp "$stage/EFI/BOOT/grubx64.efi" "$stage/THEOS-SECURE-BOOT.efi"
 put_kernel target/x86_64-theos/release/theos "$stage/boot/kernel"
 # Same boot entry as development, without the test photos.
 cp theos.conf "$stage/boot/theos.conf"
@@ -260,9 +294,11 @@ Copy everything in this folder (EFI, boot, music, books, voices and firmware) on
 keeping the folder structure. Then boot the PC from the stick.
 
 Secure Boot can stay on. The first time, a blue screen says "Verification failed":
-press Enter, then any key. In "Shim UEFI key management" choose "Enroll hash from disk",
-the stick (THEOSBOOT), then THEOS-SECURE-BOOT.efi, then "Yes", then "Reboot".
-After that Theos starts normally.
+press Enter, then any key. In "Shim UEFI key management" choose "Enroll key from disk",
+the stick (THEOSBOOT), then THEOS-SECURE-BOOT.cer, then "Continue", "Yes" and "Reboot".
+After that Theos starts normally, and so does every later Theos on that PC.
+(If the stick has no THEOS-SECURE-BOOT.cer: "Enroll hash from disk" and
+THEOS-SECURE-BOOT.efi do the same for this one version of the boot loader.)
 
 See docs\real-pc-guide.md in the Theos project for the full guide.
 EOF
