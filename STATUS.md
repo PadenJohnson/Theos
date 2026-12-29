@@ -181,6 +181,25 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The PDF window's frame drawn and pressed by a part the docs program carries** (29
+  December, early morning). The first window's part that an app carries
+  (`apps/docs/src/pdfui.bravo`): where the 26 buttons are, how tall their part of the
+  window is, every stroke of the frame (buttons, the strip of small pages, the line of
+  words, the signature's box) and what a press lands on. The pages, their small pictures
+  and a signature being written stay the window's own drawing, each a stroke handed back
+  to it. **The buttons go on to another line where the window is too narrow** (they ran
+  off the edge: "Add PDF" and "Add photos" couldn't be reached at 1,024 wide). Where both
+  rows fit, nothing has moved: six pictures of the screen the same before and after but
+  for the clock. `bravotest pdfui`: 60,000 made-up windows, 5,933,689 strokes, 2,400,000
+  presses the same as the Rust it replaced; 22 planted mistakes found. The Rust written
+  by hand is no shorter yet (the frame's reasoning went out, the asking came in); the
+  Settings and Files windows' two copies of the word-measurer and of the stroke's glue
+  became one in `strokes.rs`, and the kernel and the docs program ask a window's part
+  through the same `partrun.rs`. Not moved: what each button does, the pages' places, the
+  wheel, the keys. Found on the way, and mended: in a whole walk through the apps the
+  stick's step tried whatever PC kernel was last built, not the one about to be pushed
+  (so twice that night it tried a Theos one push old).
+
 - **A blank page of its own kind in the PDF app** (29 December, small hours; stage 5). A
   new PDF's blank page was a photo of one white dot, saved as that. It's a page of its own
   now in the part that writes PDFs (`save.bravo`: a Letter sheet with no picture, only
@@ -1351,8 +1370,11 @@ Newest first; each has its account, with figures, in
   window (29 December). Not done of "one shared piece": a window's memory kept and its
   presses passed on by code that isn't the window's own. The walk through the apps is
   written (`tools/appwalk.sh`, fifteen walks), and a blank page is a page of its own kind in
-  the PDF app. Next: the PDF app's window itself (its rows of buttons, the pages down the
-  side, its presses), as the Settings window went*; **(2)** Settings whole, so that the drag of Display's screens
+  the PDF app. The PDF app's window has begun: its frame (the buttons, on as many lines
+  as the window needs, the line of words, the signature's box) and what a press lands on
+  are a part the docs program carries. Next: what each button does, the pages' and the
+  small pages' places, the wheel and the keys, so that the window's Rust is left only its
+  pages to draw*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
