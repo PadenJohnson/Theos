@@ -52,6 +52,25 @@ stopped wherever it had thumbnails to make, and a click on the menu's box to typ
 the menu. HDMI was refused again, and for the first time the log has what the head held when
 it was.
 
+**Its log of 29 December, evening** (build 1360, the first built from work done on the
+second Raspberry Pi; started by UEFI, Secure Boot off) says: the HDMI monitor, plugged in
+after Theos had started, was noticed by its socket's pin and lit (1920 by 1080 at 60 Hz,
+"ASUS VG249", the desktop extended onto it); the chip's hot-plug interrupt still never
+comes (`NVIDIA hot-plug 0 (asked)` each minute), so it's the pins, read every two seconds,
+that notice. **Settings > Display with two real screens**, which the test machine can't
+show: the second screen dragged to the other side and let go (`side: 0` to `side: 1`), and
+each screen pressed to make it the main one, six times; every change as it should be
+(`held_let_go`, the part's since that evening). **The PDF app** with its window's part
+(198,425 bytes of machine code, ready in 870 millionths of a second): a new PDF, things
+added to its page, a photo added; nothing stopped. Four things the log shows that want
+mending, none of them new that day: (1) in a new PDF every redraw of what's been added
+reads a small PDF made for the purpose, and the log has `pdf: rebuilding the
+cross-reference table` 89 times; (2) the PDF app gave back 285 MB when it was closed, for
+one page; (3) the desktop didn't look at the keys or the pointer for 2.3 seconds while the
+network found the printer (`feel: busy for 2348 ms ... on the network`), and for 0.8 of a
+second twice on the PDF app's start; (4) the boot loader takes 5.2 seconds to read the
+kernel from the stick (47 MB). Whether the HDMI picture is right to the eye isn't in a log.
+
 **Its second log that day** (build 1299): started with Secure Boot on, after the one
 approval (`started by UEFI with Secure Boot on (the kernel's signature checked)`); the
 Terminal's `selftest` forty lines "ok" on its own processor; Writer's "Save as PDF" by the
