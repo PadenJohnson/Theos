@@ -2356,3 +2356,93 @@ impl SettingsApp {
 
 }
 
+
+/// A screen of the Display page's picture held by the pointer, as the Settings window's own
+/// Rust had it until 28 December 2026, when the part's `held_moved`, `held_now`,
+/// `held_stands` and `held_rest` took its place; with `Settings::arrange` as it's needed
+/// here (the kernel's own still arranges the desktop).
+pub mod held {
+    use super::kernel::gfx::Rect;
+
+    /// Which screen (0: the one the PC started on), where it was pressed and where the
+    /// pointer is now, whether it has moved further than a click's wobble, and where the
+    /// two screens were in the picture.
+    #[derive(Clone, Copy)]
+    pub struct ScreenDrag {
+        pub which: usize,
+        pub from: (i32, i32),
+        pub to: (i32, i32),
+        pub moved: bool,
+        pub at: [Rect; 2],
+    }
+
+    pub fn arrange(side: usize, align: usize, one: (usize, usize), two: (usize, usize)) -> ((usize, usize), [(usize, usize, usize, usize); 2]) {
+        let (w1, h1, w2, h2) = (one.0 as i64, one.1 as i64, two.0 as i64, two.1 as i64);
+        let line = |len1: i64, len2: i64| match align {
+            0 => 0,
+            2 => len1 - len2,
+            _ => (len1 - len2) / 2,
+        };
+        let (x2, y2) = match side {
+            0 => (-w2, line(h1, h2)),
+            2 => (line(w1, w2), -h2),
+            3 => (line(w1, w2), h1),
+            _ => (w1, line(h1, h2)),
+        };
+        let (x0, y0) = (x2.min(0), y2.min(0));
+        let size = ((w1.max(x2 + w2) - x0) as usize, (h1.max(y2 + h2) - y0) as usize);
+        (size, [((-x0) as usize, (-y0) as usize, one.0, one.1), ((x2 - x0) as usize, (y2 - y0) as usize, two.0, two.1)])
+    }
+
+    impl ScreenDrag {
+        /// The pointer moved with a screen held: it follows. True if the picture changed.
+        pub fn drag(&mut self, x: i32, y: i32) -> bool {
+            if (x, y) == self.to {
+                return false;
+            }
+            self.to = (x, y);
+            self.moved |= (x - self.from.0).abs() > 5 || (y - self.from.1).abs() > 5;
+            true
+        }
+
+        /// The two screens' places in the picture with the held one where the pointer has it.
+        pub fn now(&self) -> [Rect; 2] {
+            let mut at = self.at;
+            let r = &mut at[self.which];
+            *r = Rect::new(r.x + self.to.0 - self.from.0, r.y + self.to.1 - self.from.1, r.w, r.h);
+            at
+        }
+
+        /// Where the second screen is next to the first, and how the two line up, as the
+        /// picture has them now: the side it's furthest out on (for its size), and of the
+        /// three ways of lining up the nearest (the one in use, `align`, where it makes no
+        /// difference).
+        pub fn placed(&self, align: usize) -> (usize, usize) {
+            let [a, b] = self.now();
+            let (dx, dy) = ((b.x * 2 + b.w) - (a.x * 2 + a.w), (b.y * 2 + b.h) - (a.y * 2 + a.h));
+            let beside = (dx.abs() as i64) * (a.h + b.h).max(1) as i64 >= (dy.abs() as i64) * (a.w + b.w).max(1) as i64;
+            let nearest = |off: i32, len_a: i32, len_b: i32| {
+                let ways = [0, (len_a - len_b) / 2, len_a - len_b];
+                let far = |k: usize| (off - ways[k]).abs();
+                let best = (0..3).map(far).min().unwrap_or(0);
+                if far(align.min(2)) == best { align.min(2) } else { (0..3).find(|&k| far(k) == best).unwrap_or(1) }
+            };
+            if beside {
+                (if dx < 0 { 0 } else { 1 }, nearest(b.y - a.y, a.h, b.h))
+            } else {
+                (if dy < 0 { 2 } else { 3 }, nearest(b.x - a.x, a.w, b.w))
+            }
+        }
+
+        /// Where the held screen would come to rest if let go now, next to the other one as
+        /// the picture has that one.
+        pub fn rest(&self, align: usize) -> Rect {
+            let (side, align) = self.placed(align);
+            let [a, b] = self.at;
+            let (_, parts) = arrange(side, align, (a.w.max(1) as usize, a.h.max(1) as usize), (b.w.max(1) as usize, b.h.max(1) as usize));
+            let (other, there) = (self.at[1 - self.which], parts[1 - self.which]);
+            let p = parts[self.which];
+            Rect::new(other.x + p.0 as i32 - there.0 as i32, other.y + p.1 as i32 - there.1 as i32, p.2 as i32, p.3 as i32)
+        }
+    }
+}

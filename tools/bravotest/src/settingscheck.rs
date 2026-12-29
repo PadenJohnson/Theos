@@ -672,6 +672,78 @@ pub fn speed() {
 
 const DROPS: [old::Drop; 11] = [old::Drop::Hour, old::Drop::Minute, old::Drop::Resolution, old::Drop::Saver, old::Drop::SaverWait, old::Drop::SlideTime, old::Drop::SleepWait, old::Drop::Bedtime, old::Drop::Refresh, old::Drop::Region, old::Drop::Town];
 
+/// A screen of Display's picture held and moved about, in rounds of made-up pictures: the
+/// part's `held_moved`, `held_now`, `held_stands` and `held_rest` against the Rust that did
+/// it before (`reference::settingsui::held`). How many answers were the same, or the first
+/// that wasn't.
+fn held_same(rounds: usize) -> Result<usize, String> {
+    use old::held::{arrange, ScreenDrag};
+    let mut d = Dice(0x4e1d_5c2e);
+    let mut answers = 0;
+    let rect_of = |r: &kernel::gfx::Rect| sf::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 };
+    let back = |r: &sf::Rect| kernel::gfx::Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32);
+    for round in 0..rounds {
+        // Two screens in a picture: of any sizes (now and then of no size at all); the
+        // second anywhere, or just where one of the twelve arrangements has it, or a dot or
+        // two off that, where two ways of lining up are as near as each other; or where the
+        // first is.
+        let size = |d: &mut Dice| match d.below(8) {
+            0 => (d.below(3) as i32, d.below(3) as i32),
+            1 => (160, 100),
+            _ => (20 + d.below(300) as i32, 20 + d.below(200) as i32),
+        };
+        let ((w1, h1), (w2, h2)) = (size(&mut d), size(&mut d));
+        let first = kernel::gfx::Rect::new(d.below(1500) as i32, d.below(900) as i32, w1, h1);
+        let second = if d.below(10) == 0 {
+            // (One right over the other, their middles in one place: neither beside nor
+            // above, which counts as beside.)
+            first
+        } else if d.below(3) == 0 {
+            kernel::gfx::Rect::new(d.below(1800) as i32 - 150, d.below(1100) as i32 - 100, w2, h2)
+        } else {
+            let (_, p) = arrange(d.below(4) as usize, d.below(3) as usize, (w1.max(1) as usize, h1.max(1) as usize), (w2.max(1) as usize, h2.max(1) as usize));
+            kernel::gfx::Rect::new(first.x + p[1].0 as i32 - p[0].0 as i32 + d.below(5) as i32 - 2, first.y + p[1].1 as i32 - p[0].1 as i32 + d.below(5) as i32 - 2, w2, h2)
+        };
+        let which = d.below(2) as usize;
+        let from = (d.below(2000) as i32, d.below(1200) as i32);
+        // (The lining-up in use: one of the three, or a number past them, taken as the last.)
+        let align = d.below(4) as usize;
+        let mut was = ScreenDrag { which, from, to: from, moved: false, at: [first, second] };
+        let mut held = sf::Held { which: which as i64, from_x: from.0 as i64, from_y: from.1 as i64, to_x: from.0 as i64, to_y: from.1 as i64, moved: false, first: rect_of(&first), second: rect_of(&second) };
+        // Moved a few times: a wobble, a little, a long way, and back to where it was.
+        for step in 0..1 + d.below(4) {
+            let to = match d.below(5) {
+                0 => from,
+                1 => (from.0 + d.below(13) as i32 - 6, from.1 + d.below(13) as i32 - 6),
+                2 => (from.0 + d.below(81) as i32 - 40, from.1 + d.below(81) as i32 - 40),
+                _ => (d.below(2400) as i32 - 200, d.below(1500) as i32 - 150),
+            };
+            let wrong = |what: &str, wanted: String, got: String| format!("round {}, move {}: {} (the Rust: {}; the part: {}); first {:?}, second {:?}, which {}, from {:?}, to {:?}, lining-up {}", round, step, what, wanted, got, first, second, which, from, to, align);
+            was.drag(to.0, to.1);
+            let moved = ask("held_moved", vec![held.val(), Val::Whole(to.0 as i64), Val::Whole(to.1 as i64)]).ok_or_else(|| wrong("`held_moved` gave nothing", String::new(), String::new()))?;
+            held = sf::Held::of(&moved);
+            if (held.to_x, held.to_y, held.moved, held.which, back(&held.first), back(&held.second)) != (to.0 as i64, to.1 as i64, was.moved, which as i64, first, second) {
+                return Err(wrong("the held screen after a move", format!("{:?} moved {}", was.to, was.moved), format!("{:?}", held)));
+            }
+            let now = ask("held_now", vec![held.val()]).map(|v| v.items().iter().map(|r| back(&sf::Rect::of(r))).collect::<Vec<_>>()).unwrap_or_default();
+            if now != was.now() {
+                return Err(wrong("where the two screens are drawn", format!("{:?}", was.now()), format!("{:?}", now)));
+            }
+            let stands = ask("held_stands", vec![held.val(), Val::Whole(align as i64)]).map(|v| sf::Stands::of(&v)).unwrap_or_default();
+            let placed = was.placed(align);
+            if (stands.side, stands.align) != (placed.0 as i64, placed.1 as i64) {
+                return Err(wrong("the side and the lining-up", format!("{:?}", placed), format!("{:?}", stands)));
+            }
+            let rest = ask("held_rest", vec![held.val(), Val::Whole(align as i64)]).map(|v| back(&sf::Rect::of(&v)));
+            if rest != Some(was.rest(align)) {
+                return Err(wrong("where it would come to rest", format!("{:?}", was.rest(align)), format!("{:?}", rest)));
+            }
+            answers += 4;
+        }
+    }
+    Ok(answers)
+}
+
 pub fn exact(score: &mut Score) {
     // (As the kernel runs it: with machine code. `SETTINGS_PLAIN=1`: as instructions.)
     if std::env::var_os("SETTINGS_PLAIN").is_none() {
@@ -691,5 +763,12 @@ pub fn exact(score: &mut Score) {
         &format!("settings window: {} windows of every page, {} things on them, {} lists that drop down and {} places of their choices are the Rust's", rounds * 11, things, lists, places),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),
+    );
+    // A screen of Display's picture held and moved about.
+    let held = held_same(rounds * 20);
+    score.check(
+        &format!("settings window: a screen of Display's picture held and moved, {} pictures: {} answers (where it's drawn, the side and the lining-up it's left on, where it would rest) are the Rust's", rounds * 20, held.as_ref().copied().unwrap_or(0)),
+        held.is_ok(),
+        || held.clone().err().unwrap_or_default(),
     );
 }
