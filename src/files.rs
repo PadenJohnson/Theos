@@ -435,8 +435,8 @@ impl Files {
     // ---- drawing ----------------------------------------------------------------
 
     /// The window drawn: the part lists the strokes (asked again only when something to be
-    /// shown has changed), and each is made on the screen here. A line to type on is the
-    /// text field's own drawing.
+    /// shown has changed), and each is made on the screen. A line to type on is the text
+    /// field's own drawing.
     pub fn draw(&self, c: &mut Canvas, r: Rect, storage: &Storage, usb: &Usb) {
         let f = self.facts(r, storage, usb);
         let mut drawn = DRAWN.lock();
@@ -445,32 +445,21 @@ impl Files {
             *drawn = Some(Drawn { facts: f, window: r, strokes });
         }
         let Some(d) = drawn.as_ref() else { return };
-        for s in &d.strokes {
-            let (a, b, w, h, e, f) = (s.a as i32, s.b as i32, s.c as i32, s.d as i32, s.e as i32, s.f as i32);
-            let (shade, size) = (s.shade as u32, if s.big { Size::Medium } else { Size::Small });
+        // (Made on the screen by the piece every such window shares, `strokes.rs`; the two
+        // kinds that are this window's own are made here.)
+        crate::strokes::play(c, &d.strokes, &mut |c, s| {
+            let place = Rect::new(s.a as i32, s.b as i32, s.c as i32, s.d as i32);
             match s.kind {
-                0 => c.fill_rect(a, b, w, h, shade),
-                1 => c.round_rect(a, b, w, h, e, shade),
-                2 => c.round_rect_alpha(a, b, w, h, e, shade, f as u32),
-                3 => c.fill_rect_alpha(a, b, w, h, shade, e as u32),
-                4 => c.circle(a, b, w, shade),
-                5 => c.line_thick(a, b, w, h, e, shade),
-                6 => c.triangle([(a, b), (w, h), (e, f)], shade),
-                7 => {
-                    c.text(a, b, &s.words, size, s.strong, shade);
-                }
-                8 => c.text_centered(a, b, &s.words, size, s.strong, shade),
-                9 => c.set_clip(Rect::new(a, b, w, h)),
-                10 => crate::import::sd_card(c, a, b, w, h),
+                10 => crate::import::sd_card(c, place.x, place.y, place.w, place.h),
                 11 => match &self.dialog {
-                    Dialog::Name(_, field) => field.draw(c, Rect::new(a, b, w, h)),
-                    Dialog::Unlock(field, _) | Dialog::VaultOpen(field, _, _) => field.draw(c, Rect::new(a, b, w, h), f != 0),
-                    Dialog::Lock(asked) => asked.fields[(e.max(0) as usize).min(1)].draw(c, Rect::new(a, b, w, h), f != 0),
+                    Dialog::Name(_, field) => field.draw(c, place),
+                    Dialog::Unlock(field, _) | Dialog::VaultOpen(field, _, _) => field.draw(c, place, s.f != 0),
+                    Dialog::Lock(asked) => asked.fields[(s.e.max(0) as usize).min(1)].draw(c, place, s.f != 0),
                     _ => {}
                 },
                 _ => {}
             }
-        }
+        });
     }
 
     fn selected_entry(&self) -> Option<DirEntry> {
@@ -1760,4 +1749,25 @@ impl crate::bravo::run::Host for Measures {
 
 fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
     crate::parts::ask_hosted("filesui", function, args, &mut Measures { size: Size::Small, bold: false })
+}
+
+impl crate::strokes::Stroke for told::Stroke {
+    fn kind(&self) -> i64 {
+        self.kind
+    }
+    fn numbers(&self) -> [i32; 6] {
+        [self.a as i32, self.b as i32, self.c as i32, self.d as i32, self.e as i32, self.f as i32]
+    }
+    fn shade(&self) -> u32 {
+        self.shade as u32
+    }
+    fn words(&self) -> &str {
+        &self.words
+    }
+    fn big(&self) -> bool {
+        self.big
+    }
+    fn strong(&self) -> bool {
+        self.strong
+    }
 }

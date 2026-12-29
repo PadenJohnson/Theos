@@ -115,17 +115,18 @@ pub struct Shown {
     pub scrolled: i64,
     pub all_outputs: bool,
     pub remove_asked: i64,
+    pub choosing: bool,
 }
 
 impl Shown {
     /// As the part takes it.
     pub fn val(&self) -> Val {
-        Val::Record(String::from("Shown"), vec![Val::Whole(self.page), Val::Whole(self.year), Val::Whole(self.month), Val::Whole(self.day), Val::Whole(self.hour), Val::Whole(self.minute), Val::Truth(self.edited), Val::Whole(self.calendar_year), Val::Whole(self.calendar_month), Val::Whole(self.open), self.from.val(), Val::Whole(self.region), Val::Whole(self.layouts), Val::Whole(self.scrolled), Val::Truth(self.all_outputs), Val::Whole(self.remove_asked)])
+        Val::Record(String::from("Shown"), vec![Val::Whole(self.page), Val::Whole(self.year), Val::Whole(self.month), Val::Whole(self.day), Val::Whole(self.hour), Val::Whole(self.minute), Val::Truth(self.edited), Val::Whole(self.calendar_year), Val::Whole(self.calendar_month), Val::Whole(self.open), self.from.val(), Val::Whole(self.region), Val::Whole(self.layouts), Val::Whole(self.scrolled), Val::Truth(self.all_outputs), Val::Whole(self.remove_asked), Val::Truth(self.choosing)])
     }
 
     /// One the part gave back.
     pub fn of(v: &Val) -> Shown {
-        Shown { page: v.field(0).whole(), year: v.field(1).whole(), month: v.field(2).whole(), day: v.field(3).whole(), hour: v.field(4).whole(), minute: v.field(5).whole(), edited: v.field(6).truth(), calendar_year: v.field(7).whole(), calendar_month: v.field(8).whole(), open: v.field(9).whole(), from: Rect::of(v.field(10)), region: v.field(11).whole(), layouts: v.field(12).whole(), scrolled: v.field(13).whole(), all_outputs: v.field(14).truth(), remove_asked: v.field(15).whole() }
+        Shown { page: v.field(0).whole(), year: v.field(1).whole(), month: v.field(2).whole(), day: v.field(3).whole(), hour: v.field(4).whole(), minute: v.field(5).whole(), edited: v.field(6).truth(), calendar_year: v.field(7).whole(), calendar_month: v.field(8).whole(), open: v.field(9).whole(), from: Rect::of(v.field(10)), region: v.field(11).whole(), layouts: v.field(12).whole(), scrolled: v.field(13).whole(), all_outputs: v.field(14).truth(), remove_asked: v.field(15).whole(), choosing: v.field(16).truth() }
     }
 }
 
@@ -709,17 +710,24 @@ pub struct Facts {
     pub computer: Computer,
     pub screens: Screens,
     pub words: Vec<String>,
+    pub accent: i64,
+    pub battery: bool,
+    pub photos: Vec<String>,
+    pub colours: Vec<String>,
+    pub inks: Vec<i64>,
+    pub first_photo: i64,
+    pub own_picture: bool,
 }
 
 impl Facts {
     /// As the part takes it.
     pub fn val(&self) -> Val {
-        Val::Record(String::from("Facts"), vec![self.labels.val(), Val::Whole(self.screen_wide), Val::Whole(self.screen_tall), Val::Truth(self.saved), Val::Text(self.background.clone()), Val::List(self.size_fits.iter().map(|n| Val::Truth(*n)).collect()), Val::Whole(self.today_year), Val::Whole(self.today_month), Val::Whole(self.today_day), Val::List(self.regions.iter().map(|n| Val::Text(n.clone())).collect()), Val::List(self.towns.iter().map(Town::val).collect()), self.sky.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone())), self.holidays.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone())), Val::Whole(self.pointer_percent), Val::Whole(self.pad_percent), Val::List(self.layouts.iter().map(|n| Val::Text(n.clone())).collect()), Val::List(self.kids_shown.iter().map(|n| Val::Truth(*n)).collect()), Val::Truth(self.kids_pin_chosen), Val::Text(self.version.clone()), self.started.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone())), Val::List(self.chips.iter().map(|n| Val::Text(n.clone())).collect()), self.sound.val(), Val::List(self.people.iter().map(Person::val).collect()), Val::Whole(self.me), self.bluetooth.val(), self.computer.val(), self.screens.val(), Val::List(self.words.iter().map(|n| Val::Text(n.clone())).collect())])
+        Val::Record(String::from("Facts"), vec![self.labels.val(), Val::Whole(self.screen_wide), Val::Whole(self.screen_tall), Val::Truth(self.saved), Val::Text(self.background.clone()), Val::List(self.size_fits.iter().map(|n| Val::Truth(*n)).collect()), Val::Whole(self.today_year), Val::Whole(self.today_month), Val::Whole(self.today_day), Val::List(self.regions.iter().map(|n| Val::Text(n.clone())).collect()), Val::List(self.towns.iter().map(Town::val).collect()), self.sky.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone())), self.holidays.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone())), Val::Whole(self.pointer_percent), Val::Whole(self.pad_percent), Val::List(self.layouts.iter().map(|n| Val::Text(n.clone())).collect()), Val::List(self.kids_shown.iter().map(|n| Val::Truth(*n)).collect()), Val::Truth(self.kids_pin_chosen), Val::Text(self.version.clone()), self.started.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone())), Val::List(self.chips.iter().map(|n| Val::Text(n.clone())).collect()), self.sound.val(), Val::List(self.people.iter().map(Person::val).collect()), Val::Whole(self.me), self.bluetooth.val(), self.computer.val(), self.screens.val(), Val::List(self.words.iter().map(|n| Val::Text(n.clone())).collect()), Val::Whole(self.accent), Val::Truth(self.battery), Val::List(self.photos.iter().map(|n| Val::Text(n.clone())).collect()), Val::List(self.colours.iter().map(|n| Val::Text(n.clone())).collect()), Val::List(self.inks.iter().map(|n| Val::Whole(*n)).collect()), Val::Whole(self.first_photo), Val::Truth(self.own_picture)])
     }
 
     /// One the part gave back.
     pub fn of(v: &Val) -> Facts {
-        Facts { labels: Labels::of(v.field(0)), screen_wide: v.field(1).whole(), screen_tall: v.field(2).whole(), saved: v.field(3).truth(), background: v.field(4).text(), size_fits: v.field(5).items().iter().map(Val::truth).collect(), today_year: v.field(6).whole(), today_month: v.field(7).whole(), today_day: v.field(8).whole(), regions: v.field(9).texts(), towns: v.field(10).items().iter().map(Town::of).collect(), sky: match v.field(11) { Val::Nothing => None, t => Some(t.text()) }, holidays: match v.field(12) { Val::Nothing => None, t => Some(t.text()) }, pointer_percent: v.field(13).whole(), pad_percent: v.field(14).whole(), layouts: v.field(15).texts(), kids_shown: v.field(16).items().iter().map(Val::truth).collect(), kids_pin_chosen: v.field(17).truth(), version: v.field(18).text(), started: match v.field(19) { Val::Nothing => None, t => Some(t.text()) }, chips: v.field(20).texts(), sound: Sound::of(v.field(21)), people: v.field(22).items().iter().map(Person::of).collect(), me: v.field(23).whole(), bluetooth: Bluetooth::of(v.field(24)), computer: Computer::of(v.field(25)), screens: Screens::of(v.field(26)), words: v.field(27).texts() }
+        Facts { labels: Labels::of(v.field(0)), screen_wide: v.field(1).whole(), screen_tall: v.field(2).whole(), saved: v.field(3).truth(), background: v.field(4).text(), size_fits: v.field(5).items().iter().map(Val::truth).collect(), today_year: v.field(6).whole(), today_month: v.field(7).whole(), today_day: v.field(8).whole(), regions: v.field(9).texts(), towns: v.field(10).items().iter().map(Town::of).collect(), sky: match v.field(11) { Val::Nothing => None, t => Some(t.text()) }, holidays: match v.field(12) { Val::Nothing => None, t => Some(t.text()) }, pointer_percent: v.field(13).whole(), pad_percent: v.field(14).whole(), layouts: v.field(15).texts(), kids_shown: v.field(16).items().iter().map(Val::truth).collect(), kids_pin_chosen: v.field(17).truth(), version: v.field(18).text(), started: match v.field(19) { Val::Nothing => None, t => Some(t.text()) }, chips: v.field(20).texts(), sound: Sound::of(v.field(21)), people: v.field(22).items().iter().map(Person::of).collect(), me: v.field(23).whole(), bluetooth: Bluetooth::of(v.field(24)), computer: Computer::of(v.field(25)), screens: Screens::of(v.field(26)), words: v.field(27).texts(), accent: v.field(28).whole(), battery: v.field(29).truth(), photos: v.field(30).texts(), colours: v.field(31).texts(), inks: v.field(32).wholes(), first_photo: v.field(33).whole(), own_picture: v.field(34).truth() }
     }
 }
 
@@ -818,5 +826,36 @@ impl Outcome {
     /// One the part gave back.
     pub fn of(v: &Val) -> Outcome {
         Outcome { shown: Shown::of(v.field(0)), settings: Some(v.field(1).clone()), holds: v.field(2).truth(), held: Held::of(v.field(3)), again: v.field(4).truth(), ask: v.field(5).whole(), value: v.field(6).whole(), bytes: v.field(7).byte_list() }
+    }
+}
+
+/// One thing drawn: which kind, the numbers it takes (in the order the kernel's canvas takes
+/// them), its colour, and for words what they say, whether they're the bigger letters and
+/// whether thick. The same record, and the same numbers for the kinds, as the Files
+/// window's part: one piece of the kernel draws either's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stroke {
+    pub kind: i64,
+    pub a: i64,
+    pub b: i64,
+    pub c: i64,
+    pub d: i64,
+    pub e: i64,
+    pub f: i64,
+    pub shade: i64,
+    pub words: String,
+    pub big: bool,
+    pub strong: bool,
+}
+
+impl Stroke {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Stroke"), vec![Val::Whole(self.kind), Val::Whole(self.a), Val::Whole(self.b), Val::Whole(self.c), Val::Whole(self.d), Val::Whole(self.e), Val::Whole(self.f), Val::Whole(self.shade), Val::Text(self.words.clone()), Val::Truth(self.big), Val::Truth(self.strong)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Stroke {
+        Stroke { kind: v.field(0).whole(), a: v.field(1).whole(), b: v.field(2).whole(), c: v.field(3).whole(), d: v.field(4).whole(), e: v.field(5).whole(), f: v.field(6).whole(), shade: v.field(7).whole(), words: v.field(8).text(), big: v.field(9).truth(), strong: v.field(10).truth() }
     }
 }

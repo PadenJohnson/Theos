@@ -4,11 +4,14 @@
 //! PC the processor, motherboard, memory and sensors, live. The desktop can open it at a
 //! given page (its right-click menus do).
 //!
-//! What's on a page, where, and what a press on it asks for is laid out by the kernel's part
-//! `parts/settingsui.bravo`, once for each change, from what the kernel knows (`facts`,
-//! below; `settingsfacts.rs` is the part's records) and what the window remembers; so
-//! drawing and pressing always agree. Here: gathering that, drawing the things the part
-//! lists (`settingsacts.rs`), carrying out what a press asks for, and the background chooser.
+//! Nearly all of it is the kernel's part `parts/settingsui.bravo`: what's on a page and
+//! where, what a press, a key and the wheel do, and every stroke that's drawn. The part is
+//! given what the kernel knows (`facts`, below; `settingsfacts.rs` is the part's records),
+//! what the window remembers and the settings, and gives back what to remember, the
+//! settings as they are afterwards, the strokes to draw, and what only Theos can do. Here:
+//! gathering what the kernel knows, keeping what the window remembers between whiles,
+//! carrying out what's asked of Theos (`settingsacts.rs` names those), and the two things
+//! drawn that are held here: a background's small picture and a person's face.
 
 use alloc::format;
 use alloc::string::String;
@@ -19,17 +22,12 @@ use crate::gfx::{mix, rgb, text_width, Canvas, Rect, Size};
 use crate::settings::{Settings, ALIGNS_SIDE, ALIGNS_STACKED, BACKGROUNDS, POINTER_SIZES, DOUBLE_CLICK, VOICES, SPEECH_SPEEDS, COLOURS, MAGNIFIER, KIDS_CHOICES, NO_PIN, BREAKS, BEDTIMES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLIDE_TIME, VOLUMES, SLEEP_WAIT, BRIGHTNESS, TONE_STEPS, NIGHT, WARMTH};
 use crate::wallpaper::{CUSTOM, FIRST_PHOTO, PHOTOS};
 use crate::parts::{Val, Value};
-use crate::settingsacts::{asked, thing, Act, Asked, Drop, It, DROPS};
+use crate::settingsacts::{asked, Asked, Drop, DROPS};
 pub use crate::settingsacts::{Page, PersonAct};
 use crate::settingsfacts as told;
 
 
-const INK: u32 = rgb(32, 36, 44);
 const DIM: u32 = rgb(108, 114, 126);
-const OFF: u32 = rgb(232, 235, 240);
-const LINE: u32 = rgb(226, 229, 234);
-const PAGE_BG: u32 = rgb(246, 247, 249);
-const SIDE_BG: u32 = rgb(238, 241, 245);
 const SIDEBAR: i32 = 220;
 
 pub enum SettingsAction {
@@ -55,24 +53,6 @@ pub enum SettingsAction {
     People(PersonAct),
     /// Check this computer (`checkup.rs`).
     CheckComputer,
-}
-
-/// The line under a page's name in the sidebar.
-fn blurb(page: Page) -> &'static str {
-    match page {
-        Page::Appearance => "Background, text, colours",
-        Page::DateTime => "Clock, date, time",
-        Page::Display => "Screens, resolution",
-        Page::Sound => "Speakers, reading aloud",
-        Page::Mouse => "Pointer, clicks, keyboard layout",
-        Page::Bluetooth => "Keyboards, mice, sound",
-        Page::Spelling => "Language, your words",
-        Page::Kids => "Kids mode, grown-up PIN",
-        Page::People => "Who uses this computer",
-        Page::ThisPc if crate::aml::latest().is_some_and(|p| p.has_battery()) => "Battery, CPU, memory",
-        Page::ThisPc => "CPU, memory, sensors",
-        Page::About => "Version, screen, graphics",
-    }
 }
 
 pub struct SettingsApp {
@@ -172,34 +152,8 @@ impl SettingsApp {
             scrolled: self.scroll as i64,
             all_outputs: self.all_outputs,
             remove_asked: self.remove_ask.map_or(-1, |id| id as i64),
+            choosing: self.bg_picker,
         }
-    }
-
-    /// Everything in the window (where, and what a press does): the sidebar's pages, then the
-    /// page that's shown, laid out by the part from what the kernel knows now.
-    fn items(&self, r: Rect, s: &Settings, screen: (usize, usize), saved: bool) -> Vec<(Rect, It)> {
-        let (f, shown) = (facts(self.page, s, screen, saved), self.shown());
-        // (A picture and the presses on it ask for the same page several times over: once to
-        // draw it, again for its scroll bar and for how far it goes. The part is asked once.)
-        let mut laid = LAID.lock();
-        if let Some(k) = laid.iter().position(|l| l.window == r && l.shown == shown && l.settings == *s && l.facts == f) {
-            return laid[k].items.clone();
-        }
-        let said = ask("items", vec![f.val(), shown.val(), s.to_val(), rect(r).val()]);
-        let items: Vec<(Rect, It)> = said.map_or(Vec::new(), |v| v.items().iter().map(|i| thing(&told::Item::of(i))).collect());
-        if laid.len() >= 3 {
-            laid.remove(0);
-        }
-        laid.push(Laid { facts: f, shown, settings: *s, window: r, items: items.clone() });
-        items
-    }
-
-    /// Where the sidebar's item `k` is: roomy (a name and a line under it), or closer
-    /// together and names only when the window is short.
-    fn side_item(r: Rect, k: usize) -> Rect {
-        let n = Page::ALL.len() as i32;
-        let pitch = ((r.h - 70 - 56) / n).clamp(30, 58);
-        Rect::new(r.x + 12, r.y + 70 + k as i32 * pitch, SIDEBAR - 24, pitch - 6)
     }
 
     /// The page shows readings that change (the desktop redraws it every second).
@@ -208,262 +162,42 @@ impl SettingsApp {
     }
 
 
-    // ---- drop-down lists ----------------------------------------------------------------
+    // ---- drawing: the part's strokes, made here ------------------------------------------
 
-    /// A list's choices, how many columns to show them in, and which is chosen.
-    fn options(&self, d: Drop, s: &Settings) -> (Vec<String>, usize, Option<usize>) {
-        let which = DROPS.iter().position(|x| *x == d).unwrap_or(0) as i64;
-        match ask("dropped", vec![facts(self.page, s, (0, 0), true).val(), self.shown().val(), s.to_val(), Val::Whole(which)]) {
-            Some(v) => {
-                let all = told::Dropped::of(&v);
-                (all.words, all.across.max(1) as usize, usize::try_from(all.chosen).ok())
-            }
-            None => (Vec::new(), 1, None),
-        }
-    }
-
-    /// Where the open list's choices are, below its box (above it if there's no room).
-    fn option_rects(&self, r: Rect, s: &Settings) -> Vec<Rect> {
-        let said = ask("dropped_places", vec![facts(self.page, s, (0, 0), true).val(), self.shown().val(), s.to_val(), rect(r).val()]);
-        said.map_or(Vec::new(), |v| v.items().iter().map(|b| unrect(&told::Rect::of(b))).collect())
-    }
-
-    // ---- drawing ------------------------------------------------------------------------
-
-    /// `screen` = physical screen size (decides which text sizes fit); `saved` says
+    /// The window drawn. What's drawn is the part's to say (`drawn` in
+    /// `parts/settingsui.bravo`: a list of strokes, asked again only when something to be
+    /// shown has changed), and `strokes.rs` makes each on the screen; the two things only
+    /// this window can draw are made here: a small picture of a background, and a person's
+    /// face. `screen` = physical screen size (decides which text sizes fit); `saved` says
     /// whether settings are kept across restarts.
     pub fn draw(&self, c: &mut Canvas, r: Rect, s: &Settings, screen: (usize, usize), saved: bool) {
-        c.fill_rect(r.x, r.y, r.w, r.h, PAGE_BG);
-        c.fill_rect(r.x, r.y, SIDEBAR, r.h, SIDE_BG);
-        c.fill_rect(r.x + SIDEBAR - 1, r.y, 1, r.h, LINE);
-        c.text(r.x + 24, r.y + 20, "Settings", Size::Medium, true, INK);
-        let cr = Self::content(r);
-        if self.bg_picker {
-            self.draw_sidebar_only(c, r, s);
-            self.draw_bg_picker(c, cr, s);
-            return;
+        let (f, shown) = (self.facts(s, screen, saved), self.shown());
+        let mut drawn = DRAWN.lock();
+        if !drawn.as_ref().is_some_and(|d| d.window == r && d.shown == shown && d.settings == *s && d.held == self.screen_drag && d.facts == f) {
+            let held = self.screen_drag.clone().unwrap_or_default();
+            let said = ask("drawn", vec![f.val(), shown.val(), s.to_val(), rect(r).val(), Val::Truth(self.screen_drag.is_some()), held.val()]);
+            let strokes = said.map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect());
+            *drawn = Some(Drawn { facts: f, shown, settings: *s, window: r, held: self.screen_drag.clone(), strokes });
         }
-        let items = self.items(r, s, screen, saved);
-        // Sidebar items aren't scrolled; the page is, under its title.
-        for (b, it) in items.iter().filter(|(_, it)| matches!(it, It::Side { .. })) {
-            Self::draw_item(self, c, *b, it, s);
-        }
-        // (Where there's room under the sidebar.)
-        let last = Self::side_item(r, Page::ALL.len() - 1);
-        if r.y + r.h - 34 > last.y + last.h + 8 {
-            c.text(r.x + 24, r.y + r.h - 34, if saved { "Changes are saved" } else { "Changes last until turned off" }, Size::Small, false, DIM);
-        }
-        let body = Rect::new(cr.x, cr.y + 64, cr.w, cr.h - 64);
-        c.set_clip(body);
-        // (A screen of Display's picture that's held and has moved is drawn last, where the
-        // pointer has it, over a pale mark of where it would come to rest.)
-        let held = self.screen_drag.as_ref().filter(|d| d.moved);
-        let is_held = |it: &It| held.is_some_and(|d| matches!(it, It::Monitor { .. }) && it.act() == Act::MainScreen(d.which as usize));
-        for (b, it) in items.iter().filter(|(_, it)| !matches!(it, It::Side { .. }) && !is_held(it)) {
-            Self::draw_item(self, c, *b, it, s);
-        }
-        if let (Some(d), Some((_, it))) = (held, items.iter().find(|(_, it)| is_held(it))) {
-            if let Some(rest) = ask("held_rest", vec![d.val(), Val::Whole(s.align as i64)]).map(|v| unrect(&told::Rect::of(&v))) {
-                c.round_rect_alpha(rest.x, rest.y, rest.w, rest.h, 8, crate::gfx::accent(), 70);
-            }
-            if let Some(now) = ask("held_now", vec![d.val()]).and_then(|v| v.items().get(d.which as usize).map(|r| unrect(&told::Rect::of(r)))) {
-                Self::draw_item(self, c, now, it, s);
-            }
-        }
-        c.reset_clip();
-        c.set_clip(r);
-        c.fill_rect(cr.x, cr.y, cr.w, 64, PAGE_BG);
-        c.text(cr.x + 32, cr.y + 22, self.page.name(), Size::Medium, true, INK);
-        // An open list goes over everything.
-        if let Some((d, _)) = self.open {
-            let rects = self.option_rects(cr, s);
-            let (opts, _, sel) = self.options(d, s);
-            if let (Some(f), Some(l)) = (rects.first(), rects.last()) {
-                let (x0, y0) = (rects.iter().map(|b| b.x).min().unwrap_or(f.x) - 6, f.y - 6);
-                let (x1, y1) = (rects.iter().map(|b| b.x + b.w).max().unwrap_or(l.x + l.w) + 6, l.y + l.h + 6);
-                c.shadow(x0, y0, x1 - x0, y1 - y0, 10, 14, 70);
-                c.round_rect(x0, y0, x1 - x0, y1 - y0, 10, rgb(255, 255, 255));
-                c.outline_rect(x0, y0, x1 - x0, y1 - y0, LINE);
-            }
-            for (i, b) in rects.iter().enumerate() {
-                let on = sel == Some(i);
-                if on {
-                    c.round_rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4, 6, crate::gfx::accent());
-                }
-                let col = if on { rgb(255, 255, 255) } else { INK };
-                if b.w <= 60 {
-                    c.text_centered(b.x + b.w / 2, b.y + 8, &opts[i], Size::Small, on, col);
-                } else {
-                    c.text(b.x + 14, b.y + 8, &opts[i], Size::Small, on, col);
+        let Some(d) = drawn.as_ref() else { return };
+        crate::strokes::play(c, &d.strokes, &mut |c, st| match st.kind {
+            20 => self.draw_bg_tile(c, Rect::new(st.a as i32, st.b as i32, st.c as i32, st.d as i32), st.e.max(0) as usize, st.f != 0),
+            21 => {
+                if let Some(person) = crate::people::STATUS.lock().0.iter().find(|p| p.id as i64 == st.e) {
+                    crate::people::draw_person(c, st.a as i32, st.b as i32, st.c as i32, person);
                 }
             }
-        }
-    }
-
-    fn draw_sidebar_only(&self, c: &mut Canvas, r: Rect, s: &Settings) {
-        for (k, p) in Page::ALL.iter().enumerate() {
-            let b = Self::side_item(r, k);
-            self.draw_item(c, b, &It::Side { page: *p, on: *p == self.page }, s);
-        }
-    }
-
-    fn draw_item(&self, c: &mut Canvas, b: Rect, it: &It, s: &Settings) {
-        match it {
-            It::Card => {
-                c.round_rect(b.x, b.y, b.w, b.h, 12, rgb(255, 255, 255));
-                c.outline_rect(b.x + 6, b.y, b.w - 12, 1, LINE);
-                c.outline_rect(b.x + 6, b.y + b.h - 1, b.w - 12, 1, LINE);
-            }
-            It::Text { s: t, size, bold, col } => {
-                if t.is_empty() {
-                    c.fill_rect(b.x, b.y, b.w, b.h, *col);
-                } else {
-                    c.text(b.x, b.y, t, *size, *bold, *col);
-                }
-            }
-            It::Button { label, primary, act } => {
-                let enabled = *act != Act::None;
-                let (bg, fg) = match (primary, enabled) {
-                    (true, true) => (crate::gfx::accent(), rgb(255, 255, 255)),
-                    (_, false) => (rgb(240, 242, 245), rgb(176, 182, 190)),
-                    _ => (OFF, INK),
-                };
-                c.round_rect(b.x, b.y, b.w, b.h, 8, bg);
-                c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
-            }
-            It::Seg { label, on, ok, ends, .. } => {
-                let bg = if *on { crate::gfx::accent() } else { OFF };
-                let fg = if *on { rgb(255, 255, 255) } else if *ok { INK } else { rgb(180, 186, 194) };
-                // Rounded only at the outer ends.
-                c.round_rect(b.x, b.y, b.w, b.h, 8, bg);
-                if !ends.0 {
-                    c.fill_rect(b.x, b.y, 10, b.h, bg);
-                }
-                if !ends.1 {
-                    c.fill_rect(b.x + b.w - 10, b.y, 10, b.h, bg);
-                    c.fill_rect(b.x + b.w - 1, b.y + 8, 1, b.h - 16, if *on { bg } else { rgb(210, 214, 220) });
-                }
-                c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
-            }
-            It::Face { id } => {
-                if let Some(person) = crate::people::STATUS.lock().0.iter().find(|p| p.id == *id) {
-                    crate::people::draw_person(c, b.x + b.w / 2, b.y + b.h / 2, b.w / 2, person);
-                }
-            }
-            It::Slider { value, max, .. } => {
-                // The track with a mark at each step (a bigger one at normal), filled up to
-                // the knob.
-                let (max, v) = (*max as i32, *value as i32);
-                let cy = b.y + b.h / 2;
-                let x_of = |k: i32| b.x + 8 + (b.w - 16) * (k - 1) / (max - 1).max(1);
-                c.round_rect(b.x, cy - 3, b.w, 6, 3, rgb(214, 218, 224));
-                c.round_rect(b.x, cy - 3, x_of(v) - b.x, 6, 3, crate::gfx::accent());
-                for k in 1..=max {
-                    let h = if k == 10 { 7 } else { 3 };
-                    c.fill_rect(x_of(k), cy + 6, 1, h, if k == 10 { INK } else { DIM });
-                }
-                c.circle(x_of(v), cy, 10, crate::gfx::accent());
-                c.circle(x_of(v), cy, 7, rgb(255, 255, 255));
-            }
-            It::Toggle { on, .. } => {
-                c.round_rect(b.x, b.y, b.w, b.h, b.h / 2, if *on { crate::gfx::accent() } else { rgb(204, 208, 214) });
-                let k = b.h - 6;
-                let kx = if *on { b.x + b.w - 3 - k } else { b.x + 3 };
-                c.circle(kx + k / 2, b.y + b.h / 2, k / 2, rgb(255, 255, 255));
-            }
-            It::Drop { label, act } => {
-                let enabled = *act != Act::None;
-                let open = matches!((self.open, act), (Some((d, _)), Act::Open(e)) if d == *e);
-                c.round_rect(b.x, b.y, b.w, b.h, 8, if open { crate::gfx::accent() } else { rgb(214, 218, 224) });
-                c.round_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 7, rgb(255, 255, 255));
-                c.text(b.x + 14, b.y + b.h / 2 - 9, label, Size::Small, false, if enabled { INK } else { DIM });
-                if enabled {
-                    let (ax, ay) = (b.x + b.w - 22, b.y + b.h / 2 - 2);
-                    c.triangle([(ax - 5, ay - 2), (ax + 5, ay - 2), (ax, ay + 4)], DIM);
-                }
-            }
-            It::Day { label, sel, today, .. } => {
-                if *sel {
-                    c.round_rect(b.x, b.y, b.w, b.h, 8, crate::gfx::accent());
-                } else if *today {
-                    c.round_rect(b.x, b.y, b.w, b.h, 8, rgb(222, 234, 252));
-                }
-                c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, *sel || *today, if *sel { rgb(255, 255, 255) } else { INK });
-            }
-            It::BgPreview => self.draw_bg_tile(c, b, s.background, false),
-            It::Radio { on, .. } => {
-                let (cx, cy, r) = (b.x + b.w / 2, b.y + b.h / 2, b.w / 2);
-                c.circle(cx, cy, r, if *on { crate::gfx::accent() } else { rgb(190, 196, 204) });
-                c.circle(cx, cy, r - 2, rgb(255, 255, 255));
-                if *on {
-                    c.circle(cx, cy, r - 6, crate::gfx::accent());
-                }
-            }
-            It::Hit { .. } => {}
-            It::Monitor { name, res, main, shows, .. } => {
-                c.round_rect(b.x, b.y, b.w, b.h, 8, if *main { crate::gfx::accent() } else { rgb(70, 76, 88) });
-                let glass = match (shows, main) {
-                    (2, _) => rgb(28, 30, 36),
-                    (_, true) => rgb(92, 158, 230),
-                    _ => rgb(126, 176, 228),
-                };
-                let inner = Rect::new(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
-                c.round_rect(inner.x, inner.y, inner.w, inner.h, 5, glass);
-                if *main {
-                    // The dock.
-                    let dw = (inner.w / 3).max(12);
-                    c.round_rect(inner.x + (inner.w - dw) / 2, inner.y + inner.h - 9, dw, 5, 2, rgb(240, 244, 250));
-                }
-                let white = rgb(255, 255, 255);
-                let line2 = match shows {
-                    1 => String::from("Same picture"),
-                    2 => String::from("Not used"),
-                    _ => res.clone(),
-                };
-                let n = crate::photos::ellipsize(name, inner.w - 8, Size::Small, true);
-                let l2 = crate::photos::ellipsize(&line2, inner.w - 8, Size::Small, false);
-                let cy = inner.y + inner.h / 2;
-                let col = if *shows == 2 { rgb(150, 156, 166) } else { white };
-                if inner.h >= 52 {
-                    c.text_centered(inner.x + inner.w / 2, cy - 21, &n, Size::Small, true, col);
-                    c.text_centered(inner.x + inner.w / 2, cy + 1, &l2, Size::Small, false, col);
-                } else {
-                    c.text_centered(inner.x + inner.w / 2, cy - 10, &n, Size::Small, true, col);
-                }
-            }
-            It::Side { page, on } => {
-                if *on {
-                    c.round_rect(b.x, b.y, b.w, b.h, 10, rgb(255, 255, 255));
-                    c.round_rect(b.x + 4, b.y + b.h / 4, 4, b.h / 2, 2, crate::gfx::accent());
-                }
-                if b.h >= 46 {
-                    c.text(b.x + 18, b.y + 6, page.name(), Size::Small, true, if *on { crate::gfx::accent() } else { INK });
-                    c.text(b.x + 18, b.y + 27, blurb(*page), Size::Small, false, DIM);
-                } else {
-                    // A short window: the names only.
-                    c.text(b.x + 18, b.y + (b.h - 18) / 2, page.name(), Size::Small, true, if *on { crate::gfx::accent() } else { INK });
-                }
-            }
-        }
+            _ => {}
+        });
     }
 
     // ---- input --------------------------------------------------------------------------
 
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect, s: &Settings, screen: (usize, usize)) -> SettingsAction {
-        let cr = Self::content(r);
-        if self.bg_picker {
-            for (k, p) in Page::ALL.iter().enumerate() {
-                if Self::side_item(r, k).contains(x, y) {
-                    self.show(*p, false);
-                    return SettingsAction::Redraw;
-                }
-            }
-            return self.bg_picker_press(x, y, cr, s);
-        }
         // What a press does is the part's to say (`pressed` in `parts/settingsui.bravo`): it's
         // given what the window remembers and the settings, and gives both back as they are
         // afterwards, with what only Theos can do named for Theos to do.
-        let f = facts(self.page, s, screen, true);
+        let f = self.facts(s, screen, true);
         let said = ask("pressed", vec![f.val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)]);
         let Some(out) = said.map(|v| told::Outcome::of(&v)) else { return SettingsAction::None };
         self.remembers(&out.shown);
@@ -515,10 +249,6 @@ impl SettingsApp {
                     return SettingsAction::Resolution(Some(m));
                 }
             }
-            Asked::Background => {
-                self.bg_picker = true;
-                return SettingsAction::Redraw;
-            }
         }
         let n = out.settings.as_ref().map_or(*s, Settings::of_val);
         if n != *s {
@@ -542,6 +272,7 @@ impl SettingsApp {
         self.scroll = sh.scrolled as i32;
         self.all_outputs = sh.all_outputs;
         self.remove_ask = u32::try_from(sh.remove_asked).ok();
+        self.bg_picker = sh.choosing;
     }
 
     /// A screen of Display's picture is held (the pointer's moves and the button's coming up
@@ -584,16 +315,21 @@ impl SettingsApp {
 
     /// How far the page can scroll (0 when it fits): the part's to say.
     fn max_scroll(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> i32 {
-        ask("furthest", vec![facts(self.page, s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val()]).map_or(0, |v| v.whole() as i32)
+        let (f, shown) = (self.facts(s, screen, true), self.shown());
+        // (Asked for with every picture, for the scroll bar: the part is asked once.)
+        let mut far = FAR.lock();
+        if let Some((_, _, _, _, v)) = far.as_ref().filter(|k| k.3 == r && k.1 == shown && k.2 == *s && k.0 == f) {
+            return *v;
+        }
+        let v = ask("furthest", vec![f.val(), shown.val(), s.to_val(), rect(r).val()]).map_or(0, |v| v.whole() as i32);
+        *far = Some((f, shown, *s, r, v));
+        v
     }
 
     /// Scroll a long page (the part's `wheeled`).
     pub fn on_wheel(&mut self, delta: i8, r: Rect, s: &Settings, screen: (usize, usize)) -> bool {
-        if self.bg_picker {
-            return false;
-        }
         let old = self.scroll;
-        if let Some(v) = ask("wheeled", vec![facts(self.page, s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(delta as i64)]) {
+        if let Some(v) = ask("wheeled", vec![self.facts(s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(delta as i64)]) {
             self.scroll = told::Shown::of(&v).scrolled as i32;
         }
         self.scroll != old
@@ -613,39 +349,26 @@ impl SettingsApp {
         self.scroll = v.max(0);
     }
 
-    /// Esc closes an open list or the background chooser.
+    /// A key (Esc closes an open list or the background chooser): the part's `keyed`. True
+    /// if it changed anything.
     pub fn on_key(&mut self, sc: u8) -> bool {
-        if sc == 0x01 && (self.open.is_some() || self.bg_picker) {
-            self.open = None;
-            self.bg_picker = false;
-            return true;
-        }
-        false
+        let was = self.shown();
+        let Some(now) = ask("keyed", vec![was.val(), Val::Whole(sc as i64)]).map(|v| told::Shown::of(&v)) else { return false };
+        let changed = now != was;
+        self.remembers(&now);
+        changed
+    }
+
+    /// What the kernel knows that this window's page shows (`facts`), with whether there's
+    /// a desktop picture of the person's own.
+    fn facts(&self, s: &Settings, screen: (usize, usize), saved: bool) -> told::Facts {
+        facts(self.page, s, screen, saved, self.custom_thumb.is_some())
     }
 }
 
 // ---- background chooser (drawn over the page) -------------------------------------------
 
 impl SettingsApp {
-    fn tile_w(r: Rect) -> i32 {
-        ((r.w - 64 - 4 * 16) / 5).min(170)
-    }
-    fn photo_tile(r: Rect, i: usize) -> Rect {
-        let tw = Self::tile_w(r);
-        Rect::new(r.x + 32 + i as i32 * (tw + 16), r.y + 112, tw, tw * 5 / 8)
-    }
-    fn colour_tile(r: Rect, i: usize) -> Rect {
-        let tw = Self::tile_w(r);
-        Rect::new(r.x + 32 + i as i32 * (tw + 16), Self::photo_tile(r, 0).y + tw * 5 / 8 + 72, tw, 56)
-    }
-    fn custom_tile(r: Rect) -> Rect {
-        let tw = Self::tile_w(r);
-        Rect::new(r.x + 32, Self::colour_tile(r, 0).y + 56 + 50, tw, tw * 5 / 8)
-    }
-    fn bg_done(r: Rect) -> Rect {
-        Rect::new(r.x + r.w - 148, r.y + 16, 116, 38)
-    }
-
     /// A small picture of background `bg` in `b`.
     fn draw_bg_tile(&self, c: &mut Canvas, b: Rect, bg: usize, selected: bool) {
         if selected {
@@ -672,73 +395,43 @@ impl SettingsApp {
         }
     }
 
-    fn draw_bg_picker(&self, c: &mut Canvas, r: Rect, s: &Settings) {
-        c.text(r.x + 32, r.y + 22, "Choose a background", Size::Medium, true, INK);
-        let b = Self::bg_done(r);
-        c.round_rect(b.x, b.y, b.w, b.h, 8, crate::gfx::accent());
-        c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, "Done", Size::Small, true, rgb(255, 255, 255));
-        c.text(r.x + 32, Self::photo_tile(r, 0).y - 32, "Nature photos", Size::Small, true, DIM);
-        for (i, p) in PHOTOS.iter().enumerate() {
-            let b = Self::photo_tile(r, i);
-            self.draw_bg_tile(c, b, FIRST_PHOTO + i, s.background == FIRST_PHOTO + i);
-            c.text_centered(b.x + b.w / 2, b.y + b.h + 8, p.0, Size::Small, false, INK);
-        }
-        c.text(r.x + 32, Self::colour_tile(r, 0).y - 32, "Colours", Size::Small, true, DIM);
-        for (i, (name, _, _)) in BACKGROUNDS.iter().enumerate() {
-            let b = Self::colour_tile(r, i);
-            self.draw_bg_tile(c, b, i, s.background == i);
-            c.text_centered(b.x + b.w / 2, b.y + 17, name, Size::Small, true, crate::wallpaper::ink(i));
-        }
-        let b = Self::custom_tile(r);
-        c.text(r.x + 32, b.y - 32, "Your photo", Size::Small, true, DIM);
-        self.draw_bg_tile(c, b, CUSTOM, s.background == CUSTOM && self.custom_thumb.is_some());
-        let x = b.x + b.w + 24;
-        c.text(x, b.y + 10, "To use one of your own photos, open it in Photos", Size::Small, false, INK);
-        c.text(x, b.y + 34, "and press \"Desktop picture\" at the top.", Size::Small, false, INK);
-        if self.custom_thumb.is_some() && s.background != CUSTOM {
-            c.text(x, b.y + 66, "Or click the picture on the left to use it again.", Size::Small, false, DIM);
-        }
-    }
-
-    fn bg_picker_press(&mut self, x: i32, y: i32, r: Rect, s: &Settings) -> SettingsAction {
-        if Self::bg_done(r).contains(x, y) {
-            self.bg_picker = false;
-            return SettingsAction::Redraw;
-        }
-        let mut n = *s;
-        for i in 0..PHOTOS.len() {
-            if Self::photo_tile(r, i).contains(x, y) {
-                n.background = FIRST_PHOTO + i;
-            }
-        }
-        for i in 0..BACKGROUNDS.len() {
-            if Self::colour_tile(r, i).contains(x, y) {
-                n.background = i;
-            }
-        }
-        if self.custom_thumb.is_some() && Self::custom_tile(r).contains(x, y) {
-            n.background = CUSTOM;
-        }
-        if n != *s {
-            SettingsAction::Change(n)
-        } else {
-            SettingsAction::None
-        }
-    }
 }
 
-/// A page as it was laid out, with everything it was laid out from.
-struct Laid {
+/// The window as it was last drawn, with everything it was drawn from.
+struct Drawn {
     facts: told::Facts,
     shown: told::Shown,
     settings: Settings,
     window: Rect,
-    items: Vec<(Rect, It)>,
+    held: Option<told::Held>,
+    strokes: Vec<told::Stroke>,
 }
 
-/// The last few pages laid out (the page as it's scrolled and as it would be unscrolled, which
-/// the scroll bar asks for, are two).
-static LAID: crate::sync::Mutex<Vec<Laid>> = crate::sync::Mutex::new(Vec::new());
+static DRAWN: crate::sync::Mutex<Option<Drawn>> = crate::sync::Mutex::new(None);
+/// How far the page scrolls, as last asked, with what it was asked for.
+#[allow(clippy::type_complexity)]
+static FAR: crate::sync::Mutex<Option<(told::Facts, told::Shown, Settings, Rect, i32)>> = crate::sync::Mutex::new(None);
+
+impl crate::strokes::Stroke for told::Stroke {
+    fn kind(&self) -> i64 {
+        self.kind
+    }
+    fn numbers(&self) -> [i32; 6] {
+        [self.a as i32, self.b as i32, self.c as i32, self.d as i32, self.e as i32, self.f as i32]
+    }
+    fn shade(&self) -> u32 {
+        self.shade as u32
+    }
+    fn words(&self) -> &str {
+        &self.words
+    }
+    fn big(&self) -> bool {
+        self.big
+    }
+    fn strong(&self) -> bool {
+        self.strong
+    }
+}
 
 fn rect(r: Rect) -> told::Rect {
     told::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
@@ -794,7 +487,7 @@ fn texts(of: &[&str]) -> Vec<String> {
 /// What the kernel knows that a page shows, gathered for the part: the shown page's only (the
 /// rest is left as nothing: the sun and the moon, the towns and the sensors aren't asked after
 /// for a page that doesn't show them, as the Rust that laid the pages out never did).
-fn facts(page: Page, s: &Settings, screen: (usize, usize), saved: bool) -> told::Facts {
+fn facts(page: Page, s: &Settings, screen: (usize, usize), saved: bool, own_picture: bool) -> told::Facts {
     let labels = told::Labels {
         sizes: firsts(&SIZES),
         colours: texts(&COLOURS),
@@ -1106,5 +799,13 @@ fn facts(page: Page, s: &Settings, screen: (usize, usize), saved: bool) -> told:
         computer,
         screens,
         words: if page == Page::Spelling { crate::spell::user_words() } else { Vec::new() },
+        // What the drawing goes by.
+        accent: crate::gfx::accent() as i64,
+        battery: crate::aml::latest().is_some_and(|p| p.has_battery()),
+        photos: PHOTOS.iter().map(|p| String::from(p.0)).collect(),
+        colours: BACKGROUNDS.iter().map(|b| String::from(b.0)).collect(),
+        inks: (0..BACKGROUNDS.len()).map(|i| crate::wallpaper::ink(i) as i64).collect(),
+        first_photo: FIRST_PHOTO as i64,
+        own_picture,
     }
 }

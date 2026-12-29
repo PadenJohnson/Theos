@@ -225,6 +225,7 @@ mod settings;
 mod settingsacts;
 mod settingsfacts;
 mod settingsui;
+mod strokes;
 mod clicks;
 mod speak;
 #[allow(dead_code)]

@@ -200,6 +200,7 @@ record Shown
     scrolled: whole
     all_outputs: truth
     remove_asked: whole
+    choosing: truth
 end
 
 -- The words of the settings' choices, as `src/settings.rs` lists them, and the numbers that
@@ -521,6 +522,13 @@ record Facts
     computer: Computer
     screens: Screens
     words: list of text
+    accent: whole
+    battery: truth
+    photos: list of text
+    colours: list of text
+    inks: list of whole
+    first_photo: whole
+    own_picture: truth
 end
 
 -- A page as it's being made: its things so far, the left edge and width of its cards, how far
@@ -3262,8 +3270,6 @@ let ask_pair = 13
 let ask_forget = 14
 -- Started again in the resolution numbered `value` among the modes.
 let ask_resolution = 15
--- The background chooser opened.
-let ask_background = 16
 
 -- A grown-up PIN that hasn't been chosen yet, as the settings keep it.
 let no_pin_yet = 10000
@@ -3417,6 +3423,47 @@ function chosen(f: Facts, shown: Shown, s: Settings, which: whole, i: whole) ret
     return settled(now, n)
 end
 
+-- A press with the background chooser open: one of the sidebar's pages (the chooser is put
+-- away), "Done", or one of the small pictures, which is then the background.
+function chooser_pressed(f: Facts, shown: Shown, s: Settings, window: Rect, x: whole, y: whole) returns Outcome
+    var now = shown
+    for k from 0 to pages - 1
+        if has_point(side_item(window, k), x, y) then
+            now.page = k
+            now.scrolled = 0
+            now.open = -1
+            now.from = Rect(x: 0, y: 0, wide: 0, tall: 0)
+            now.choosing = false
+            return leaves(now, s, true, ask_nothing, 0)
+        end
+    end
+    let page = Rect(
+        x: window.x + sidebar,
+        y: window.y,
+        wide: window.wide - sidebar,
+        tall: window.tall,
+    )
+    if has_point(done_button(page), x, y) then
+        now.choosing = false
+        return leaves(now, s, true, ask_nothing, 0)
+    end
+    var n = s
+    for i from 1 to count(f.photos)
+        if has_point(photo_tile(page, i - 1), x, y) then
+            n.background = f.first_photo + i - 1
+        end
+    end
+    for i from 1 to count(f.colours)
+        if has_point(colour_tile(page, i - 1), x, y) then
+            n.background = i - 1
+        end
+    end
+    if f.own_picture and has_point(own_tile(page), x, y) then
+        n.background = f.first_photo + count(f.photos)
+    end
+    return leaves(now, n, n.background is not s.background, ask_nothing, 0)
+end
+
 -- A press at a point of the window. With a list open, it chooses from the list or puts it
 -- away. Otherwise it's for the last thing laid there that asks for anything (the page's
 -- things only where the page shows, under its name): what that asks is done here, to the
@@ -3428,6 +3475,9 @@ function pressed(f: Facts, shown: Shown, s: Settings, window: Rect, x: whole, y:
         wide: window.wide - sidebar,
         tall: window.tall,
     )
+    if shown.choosing then
+        return chooser_pressed(f, shown, s, window, x, y)
+    end
     if shown.open >= 0 then
         let places = dropped_places(f, shown, s, page)
         var picked = -1
@@ -3514,11 +3564,13 @@ function pressed(f: Facts, shown: Shown, s: Settings, window: Rect, x: whole, y:
             now.scrolled = 0
             now.open = -1
             now.from = Rect(x: 0, y: 0, wide: 0, tall: 0)
+            now.choosing = false
         end
         return leaves(now, s, true, ask_nothing, 0)
     end
     if kind is act_background then
-        return leaves(now, s, true, ask_background, 0)
+        now.choosing = true
+        return leaves(now, s, true, ask_nothing, 0)
     end
     if kind is act_month then
         let months = shown.calendar_year * 12 + shown.calendar_month - 1 + value
@@ -3754,12 +3806,679 @@ function furthest(f: Facts, shown: Shown, s: Settings, window: Rect) returns who
 end
 
 -- The wheel turned `steps` notches over the window (down is more): a long page moves,
--- sixty dots a notch, unless a list is open over it.
+-- sixty dots a notch, unless a list or the background chooser is open over it.
 function wheeled(f: Facts, shown: Shown, s: Settings, window: Rect, steps: whole) returns Shown
-    if shown.open >= 0 then
+    if shown.open >= 0 or shown.choosing then
         return shown
     end
     var now = shown
     now.scrolled = min(max(shown.scrolled + steps * 60, 0), furthest(f, shown, s, window))
+    return now
+end
+
+-- One thing drawn: which kind, the numbers it takes (in the order the kernel's canvas takes
+-- them), its colour, and for words what they say, whether they're the bigger letters and
+-- whether thick. The same record, and the same numbers for the kinds, as the Files
+-- window's part: one piece of the kernel draws either's.
+record Stroke
+    kind: whole
+    a: whole
+    b: whole
+    c: whole
+    d: whole
+    e: whole
+    f: whole
+    shade: whole
+    words: text
+    big: truth
+    strong: truth
+end
+
+-- The kinds of stroke: a filled box (x, y, wide, tall); one with round corners (and the
+-- corners' size); the same seen through (and how solid, of 255); a disc (middle and
+-- radius); a triangle (three corners); words (x, y); words centred on an x; from now on only
+-- inside a box; a box's outline; a shadow under a box (the corners' size, how far it
+-- spreads, and in the colour's place how dark, of 255); everywhere again. And the two the
+-- kernel draws from what it holds itself: a small picture of a background (the box, which
+-- background, and 1 if it's the one chosen), and a person's face (middle, radius, and whose).
+let as_box = 0
+let as_round = 1
+let as_round_faint = 2
+let as_disc = 4
+let as_triangle = 6
+let as_words = 7
+let as_centred = 8
+let as_clip = 9
+let as_outline = 12
+let as_shadow = 13
+let as_unclip = 14
+let as_background = 20
+let as_face = 21
+
+function tint(much_red: whole, much_green: whole, much_blue: whole) returns whole
+    return much_red * 65536 + much_green * 256 + much_blue
+end
+
+let paper_white = 16777215
+let ink_words = 2106412
+let ink_quiet = 7107198
+let ink_line = 14869994
+let ground_off = 15264752
+let ground_page = 16185337
+let ground_side = 15659509
+
+-- A whole number divided by another, towards nought (-7 by 2 gives -3): how the drawing's
+-- sums have always halved and shared out widths, also where a width came out less than
+-- nothing.
+function shared(n: whole, by: whole) returns whole
+    if n < 0 then
+        return 0 - (0 - n) div by
+    end
+    return n div by
+end
+
+function stroke(kind: whole, a: whole, b: whole, c: whole, d: whole, e: whole, f: whole, shade: whole) returns Stroke
+    return Stroke(
+        kind: kind,
+        a: a,
+        b: b,
+        c: c,
+        d: d,
+        e: e,
+        f: f,
+        shade: shade,
+        words: "",
+        big: false,
+        strong: false,
+    )
+end
+
+function filled(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, shade: whole)
+    add(change strokes, stroke(as_box, x, y, wide, tall, 0, 0, shade))
+end
+
+function rounded(change strokes: list of Stroke, r: Rect, corner: whole, shade: whole)
+    add(change strokes, stroke(as_round, r.x, r.y, r.wide, r.tall, corner, 0, shade))
+end
+
+function outlined(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, shade: whole)
+    add(change strokes, stroke(as_outline, x, y, wide, tall, 0, 0, shade))
+end
+
+function disc(change strokes: list of Stroke, x: whole, y: whole, radius: whole, shade: whole)
+    add(change strokes, stroke(as_disc, x, y, radius, 0, 0, 0, shade))
+end
+
+function said_at(change strokes: list of Stroke, x: whole, y: whole, words: text, large: truth, strong: truth, shade: whole)
+    var s = stroke(as_words, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.big = large
+    s.strong = strong
+    add(change strokes, s)
+end
+
+function centred(change strokes: list of Stroke, x: whole, y: whole, words: text, strong: truth, shade: whole)
+    var s = stroke(as_centred, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.strong = strong
+    add(change strokes, s)
+end
+
+-- A small picture of a background, which the kernel draws (a colour's shading, a photo made
+-- small, or "None yet"), with a ring round it if it's the one chosen.
+function pictured(change strokes: list of Stroke, r: Rect, which: whole, chosen: truth)
+    var s = stroke(as_background, r.x, r.y, r.wide, r.tall, which, 0, 0)
+    if chosen then
+        s.f = 1
+    end
+    add(change strokes, s)
+end
+
+-- The pages' names, and the line under each in the sidebar.
+let page_names = [
+    "Appearance",
+    "Date & time",
+    "Display",
+    "Sound",
+    "Mouse & keyboard",
+    "Bluetooth",
+    "Spelling",
+    "Kids",
+    "People",
+    "This PC",
+    "About",
+]
+let page_lines = [
+    "Background, text, colours",
+    "Clock, date, time",
+    "Screens, resolution",
+    "Speakers, reading aloud",
+    "Pointer, clicks, keyboard layout",
+    "Keyboards, mice, sound",
+    "Language, your words",
+    "Kids mode, grown-up PIN",
+    "Who uses this computer",
+    "CPU, memory, sensors",
+    "Version, screen, graphics",
+]
+
+-- What an act's kind is, if it's one a press can ask (0 if not).
+function kind_asked(a: Act) returns whole
+    if a.kind < act_layout_list or a.kind > act_own_books then
+        return no_act
+    end
+    if a.kind is act_page and a.value >= pages then
+        return no_act
+    end
+    if a.kind is act_open and a.value > list_town then
+        return no_act
+    end
+    return a.kind
+end
+
+-- One of a page's things drawn at a place (its own, or where a held screen is just now).
+function thing_drawn(change strokes: list of Stroke, f: Facts, shown: Shown, s: Settings, b: Rect, it: Item)
+    let middle_x = b.x + shared(b.wide, 2)
+    let middle_y = b.y + shared(b.tall, 2)
+    if it.kind is is_card then
+        rounded(change strokes, b, 12, paper_white)
+        outlined(change strokes, b.x + 6, b.y, b.wide - 12, 1, ink_line)
+        outlined(change strokes, b.x + 6, b.y + b.tall - 1, b.wide - 12, 1, ink_line)
+    else if it.kind is is_button then
+        var ground = ground_off
+        var ink = ink_words
+        if kind_asked(it.act) is no_act then
+            ground = tint(240, 242, 245)
+            ink = tint(176, 182, 190)
+        else if it.on then
+            ground = f.accent
+            ink = paper_white
+        end
+        rounded(change strokes, b, 8, ground)
+        centred(change strokes, middle_x, middle_y - 9, it.words, true, ink)
+    else if it.kind is is_joined then
+        var ground = ground_off
+        var ink = tint(180, 186, 194)
+        if it.on then
+            ground = f.accent
+            ink = paper_white
+        else if it.ok then
+            ink = ink_words
+        end
+        -- Rounded only at the outer ends.
+        rounded(change strokes, b, 8, ground)
+        if not it.begins then
+            filled(change strokes, b.x, b.y, 10, b.tall, ground)
+        end
+        if not it.ends then
+            filled(change strokes, b.x + b.wide - 10, b.y, 10, b.tall, ground)
+            var between = tint(210, 214, 220)
+            if it.on then
+                between = ground
+            end
+            filled(change strokes, b.x + b.wide - 1, b.y + 8, 1, b.tall - 16, between)
+        end
+        centred(change strokes, middle_x, middle_y - 9, it.words, true, ink)
+    else if it.kind is is_face then
+        add(
+            change strokes,
+            stroke(as_face, middle_x, middle_y, shared(b.wide, 2), 0, it.number, 0, 0),
+        )
+    else if it.kind is is_slider then
+        -- The track with a mark at each step (a bigger one at normal), filled up to the knob.
+        let most = 20
+        let at = it.number
+        let knob = b.x + 8 + shared((b.wide - 16) * (at - 1), most - 1)
+        rounded(
+            change strokes,
+            Rect(x: b.x, y: middle_y - 3, wide: b.wide, tall: 6),
+            3,
+            tint(214, 218, 224),
+        )
+        rounded(
+            change strokes,
+            Rect(x: b.x, y: middle_y - 3, wide: knob - b.x, tall: 6),
+            3,
+            f.accent,
+        )
+        for k from 1 to most
+            let x = b.x + 8 + shared((b.wide - 16) * (k - 1), most - 1)
+            if k is 10 then
+                filled(change strokes, x, middle_y + 6, 1, 7, ink_words)
+            else
+                filled(change strokes, x, middle_y + 6, 1, 3, ink_quiet)
+            end
+        end
+        disc(change strokes, knob, middle_y, 10, f.accent)
+        disc(change strokes, knob, middle_y, 7, paper_white)
+    else if it.kind is is_switch then
+        var ground = tint(204, 208, 214)
+        if it.on then
+            ground = f.accent
+        end
+        rounded(change strokes, b, shared(b.tall, 2), ground)
+        let knob = b.tall - 6
+        var x = b.x + 3
+        if it.on then
+            x = b.x + b.wide - 3 - knob
+        end
+        disc(change strokes, x + shared(knob, 2), middle_y, shared(knob, 2), paper_white)
+    else if it.kind is is_list then
+        let asked = kind_asked(it.act)
+        var edge = tint(214, 218, 224)
+        if shown.open >= 0 and asked is act_open and max(it.act.value, 0) is shown.open then
+            edge = f.accent
+        end
+        rounded(change strokes, b, 8, edge)
+        rounded(
+            change strokes,
+            Rect(x: b.x + 1, y: b.y + 1, wide: b.wide - 2, tall: b.tall - 2),
+            7,
+            paper_white,
+        )
+        if asked is no_act then
+            said_at(change strokes, b.x + 14, middle_y - 9, it.words, false, false, ink_quiet)
+        else
+            said_at(change strokes, b.x + 14, middle_y - 9, it.words, false, false, ink_words)
+            let x = b.x + b.wide - 22
+            let y = middle_y - 2
+            add(
+                change strokes,
+                stroke(as_triangle, x - 5, y - 2, x + 5, y - 2, x, y + 4, ink_quiet),
+            )
+        end
+    else if it.kind is is_day then
+        if it.on then
+            rounded(change strokes, b, 8, f.accent)
+            centred(change strokes, middle_x, middle_y - 9, it.words, true, paper_white)
+        else
+            if it.ok then
+                rounded(change strokes, b, 8, tint(222, 234, 252))
+            end
+            centred(change strokes, middle_x, middle_y - 9, it.words, it.ok, ink_words)
+        end
+    else if it.kind is is_background then
+        pictured(change strokes, b, s.background, false)
+    else if it.kind is is_round then
+        let radius = shared(b.wide, 2)
+        if it.on then
+            disc(change strokes, middle_x, middle_y, radius, f.accent)
+            disc(change strokes, middle_x, middle_y, radius - 2, paper_white)
+            disc(change strokes, middle_x, middle_y, radius - 6, f.accent)
+        else
+            disc(change strokes, middle_x, middle_y, radius, tint(190, 196, 204))
+            disc(change strokes, middle_x, middle_y, radius - 2, paper_white)
+        end
+    else if it.kind is is_hit then
+        return
+    else if it.kind is is_monitor then
+        -- A screen of the picture: its frame (the main one's in the highlight colour), its
+        -- glass, the dock on the main one, and its name with what it shows under it.
+        let shows = it.number
+        var frame = tint(70, 76, 88)
+        var glass = tint(126, 176, 228)
+        if it.on then
+            frame = f.accent
+            glass = tint(92, 158, 230)
+        end
+        if shows is 2 then
+            glass = tint(28, 30, 36)
+        end
+        rounded(change strokes, b, 8, frame)
+        let inner = Rect(x: b.x + 4, y: b.y + 4, wide: b.wide - 8, tall: b.tall - 8)
+        rounded(change strokes, inner, 5, glass)
+        if it.on then
+            let dock = max(shared(inner.wide, 3), 12)
+            rounded(
+                change strokes,
+                Rect(
+                    x: inner.x + shared(inner.wide - dock, 2),
+                    y: inner.y + inner.tall - 9,
+                    wide: dock,
+                    tall: 5,
+                ),
+                2,
+                tint(240, 244, 250),
+            )
+        end
+        var under = it.more
+        var ink = paper_white
+        if shows is 1 then
+            under = "Same picture"
+        else if shows is 2 then
+            under = "Not used"
+            ink = tint(150, 156, 166)
+        end
+        let name = shortened(it.words, inner.wide - 8, true)
+        let across = inner.x + shared(inner.wide, 2)
+        let down = inner.y + shared(inner.tall, 2)
+        if inner.tall >= 52 then
+            centred(change strokes, across, down - 21, name, true, ink)
+            centred(
+                change strokes,
+                across,
+                down + 1,
+                shortened(under, inner.wide - 8, false),
+                false,
+                ink,
+            )
+        else
+            centred(change strokes, across, down - 10, name, true, ink)
+        end
+    else if it.kind is is_side then
+        let which = min(max(it.number, 0), pages - 1) + 1
+        var ink = ink_words
+        if it.on then
+            rounded(change strokes, b, 10, paper_white)
+            rounded(
+                change strokes,
+                Rect(x: b.x + 4, y: b.y + shared(b.tall, 4), wide: 4, tall: shared(b.tall, 2)),
+                2,
+                f.accent,
+            )
+            ink = f.accent
+        end
+        if b.tall >= 46 then
+            said_at(change strokes, b.x + 18, b.y + 6, page_names[which], false, true, ink)
+            var under_name = page_lines[which]
+            if which is page_this_pc + 1 and f.battery then
+                under_name = "Battery, CPU, memory"
+            end
+            said_at(change strokes, b.x + 18, b.y + 27, under_name, false, false, ink_quiet)
+        else
+            -- A short window: the names only.
+            said_at(
+                change strokes,
+                b.x + 18,
+                b.y + shared(b.tall - 18, 2),
+                page_names[which],
+                false,
+                true,
+                ink,
+            )
+        end
+    else
+        -- Words; or, with none, a box of their ink (a thin line).
+        var ink = ink_words
+        if it.shade is quiet then
+            ink = ink_quiet
+        else if it.shade >= thin then
+            ink = ink_line
+        end
+        if it.words is "" then
+            filled(change strokes, b.x, b.y, b.wide, b.tall, ink)
+        else
+            said_at(change strokes, b.x, b.y, it.words, false, it.strong, ink)
+        end
+    end
+end
+
+-- The background chooser's places in the page's part of the window: how wide a small
+-- picture is, where the photo numbered `i` from nought is, where a colour is, where the
+-- person's own picture is, and the "Done" button.
+function tile_wide(r: Rect) returns whole
+    return min(shared(r.wide - 64 - 4 * 16, 5), 170)
+end
+
+function photo_tile(r: Rect, i: whole) returns Rect
+    let wide = tile_wide(r)
+    return Rect(x: r.x + 32 + i * (wide + 16), y: r.y + 112, wide: wide, tall: shared(wide * 5, 8))
+end
+
+function colour_tile(r: Rect, i: whole) returns Rect
+    let wide = tile_wide(r)
+    return Rect(
+        x: r.x + 32 + i * (wide + 16),
+        y: r.y + 112 + shared(wide * 5, 8) + 72,
+        wide: wide,
+        tall: 56,
+    )
+end
+
+function own_tile(r: Rect) returns Rect
+    let wide = tile_wide(r)
+    return Rect(
+        x: r.x + 32,
+        y: colour_tile(r, 0).y + 56 + 50,
+        wide: wide,
+        tall: shared(wide * 5, 8),
+    )
+end
+
+function done_button(r: Rect) returns Rect
+    return Rect(x: r.x + r.wide - 148, y: r.y + 16, wide: 116, tall: 38)
+end
+
+-- The background chooser, drawn over the page's part of the window.
+function chooser_drawn(change strokes: list of Stroke, f: Facts, s: Settings, r: Rect)
+    said_at(change strokes, r.x + 32, r.y + 22, "Choose a background", true, true, ink_words)
+    let done = done_button(r)
+    rounded(change strokes, done, 8, f.accent)
+    centred(
+        change strokes,
+        done.x + shared(done.wide, 2),
+        done.y + shared(done.tall, 2) - 9,
+        "Done",
+        true,
+        paper_white,
+    )
+    said_at(
+        change strokes,
+        r.x + 32,
+        photo_tile(r, 0).y - 32,
+        "Nature photos",
+        false,
+        true,
+        ink_quiet,
+    )
+    for i from 1 to count(f.photos)
+        let b = photo_tile(r, i - 1)
+        pictured(change strokes, b, f.first_photo + i - 1, s.background is f.first_photo + i - 1)
+        centred(
+            change strokes,
+            b.x + shared(b.wide, 2),
+            b.y + b.tall + 8,
+            f.photos[i],
+            false,
+            ink_words,
+        )
+    end
+    said_at(change strokes, r.x + 32, colour_tile(r, 0).y - 32, "Colours", false, true, ink_quiet)
+    for i from 1 to count(f.colours)
+        let b = colour_tile(r, i - 1)
+        pictured(change strokes, b, i - 1, s.background is i - 1)
+        centred(change strokes, b.x + shared(b.wide, 2), b.y + 17, f.colours[i], true, f.inks[i])
+    end
+    let own = own_tile(r)
+    let own_is = f.first_photo + count(f.photos)
+    said_at(change strokes, r.x + 32, own.y - 32, "Your photo", false, true, ink_quiet)
+    pictured(change strokes, own, own_is, s.background is own_is and f.own_picture)
+    let x = own.x + own.wide + 24
+    said_at(
+        change strokes,
+        x,
+        own.y + 10,
+        "To use one of your own photos, open it in Photos",
+        false,
+        false,
+        ink_words,
+    )
+    said_at(
+        change strokes,
+        x,
+        own.y + 34,
+        "and press \"Desktop picture\" at the top.",
+        false,
+        false,
+        ink_words,
+    )
+    if f.own_picture and s.background is not own_is then
+        said_at(
+            change strokes,
+            x,
+            own.y + 66,
+            "Or click the picture on the left to use it again.",
+            false,
+            false,
+            ink_quiet,
+        )
+    end
+end
+
+-- The whole window, as strokes in the order they're made: the two grounds and the
+-- sidebar; then the background chooser, if it's open; or the page under its name, with a
+-- held screen of Display's picture drawn last where the pointer has it, over a pale mark of
+-- where it would come to rest; and an open list over everything.
+function drawn(f: Facts, shown: Shown, s: Settings, window: Rect, holds: truth, held: Held) returns list of Stroke
+    var strokes: list of Stroke = []
+    filled(change strokes, window.x, window.y, window.wide, window.tall, ground_page)
+    filled(change strokes, window.x, window.y, sidebar, window.tall, ground_side)
+    filled(change strokes, window.x + sidebar - 1, window.y, 1, window.tall, ink_line)
+    said_at(change strokes, window.x + 24, window.y + 20, "Settings", true, true, ink_words)
+    let page = Rect(
+        x: window.x + sidebar,
+        y: window.y,
+        wide: window.wide - sidebar,
+        tall: window.tall,
+    )
+    if shown.choosing then
+        for k from 0 to pages - 1
+            var side = item(0, 0, 0, 0, is_side)
+            side.number = k
+            side.on = k is shown.page
+            thing_drawn(change strokes, f, shown, s, side_item(window, k), side)
+        end
+        chooser_drawn(change strokes, f, s, page)
+        return strokes
+    end
+    let all = items(f, shown, s, window)
+    -- The sidebar's names aren't scrolled; the page is, under its name.
+    for each it in all
+        if it.kind is is_side then
+            thing_drawn(change strokes, f, shown, s, place_of(it), it)
+        end
+    end
+    -- (Where there's room under the sidebar.)
+    let last = side_item(window, pages - 1)
+    if window.y + window.tall - 34 > last.y + last.tall + 8 then
+        if f.saved then
+            said_at(
+                change strokes,
+                window.x + 24,
+                window.y + window.tall - 34,
+                "Changes are saved",
+                false,
+                false,
+                ink_quiet,
+            )
+        else
+            said_at(
+                change strokes,
+                window.x + 24,
+                window.y + window.tall - 34,
+                "Changes last until turned off",
+                false,
+                false,
+                ink_quiet,
+            )
+        end
+    end
+    add(change strokes, stroke(as_clip, page.x, page.y + 64, page.wide, page.tall - 64, 0, 0, 0))
+    let lifted = holds and held.moved
+    var lifted_at = 0
+    for k from 1 to count(all)
+        let it = all[k]
+        if it.kind is is_side then
+            skip
+        end
+        if lifted and it.kind is is_monitor and kind_asked(it.act) is act_main_screen and max(it.act.value, 0) is held.which then
+            if lifted_at is 0 then
+                lifted_at = k
+            end
+            skip
+        end
+        thing_drawn(change strokes, f, shown, s, place_of(it), it)
+    end
+    if lifted_at > 0 then
+        let rest = held_rest(held, s.align)
+        add(
+            change strokes,
+            stroke(as_round_faint, rest.x, rest.y, rest.wide, rest.tall, 8, 70, f.accent),
+        )
+        let now = held_now(held)
+        if held.which is 0 then
+            thing_drawn(change strokes, f, shown, s, now[1], all[lifted_at])
+        else if held.which is 1 then
+            thing_drawn(change strokes, f, shown, s, now[2], all[lifted_at])
+        end
+    end
+    add(change strokes, stroke(as_unclip, 0, 0, 0, 0, 0, 0, 0))
+    add(change strokes, stroke(as_clip, window.x, window.y, window.wide, window.tall, 0, 0, 0))
+    filled(change strokes, page.x, page.y, page.wide, 64, ground_page)
+    said_at(
+        change strokes,
+        page.x + 32,
+        page.y + 22,
+        page_names[min(max(shown.page, 0), pages - 1) + 1],
+        true,
+        true,
+        ink_words,
+    )
+    -- An open list goes over everything.
+    if shown.open >= 0 then
+        let places = dropped_places(f, shown, s, page)
+        let choices = dropped(f, shown, s, shown.open)
+        if count(places) > 0 then
+            var left = places[1].x
+            var right = places[1].x + places[1].wide
+            for each b in places
+                left = min(left, b.x)
+                right = max(right, b.x + b.wide)
+            end
+            let top = places[1].y - 6
+            let bottom = places[count(places)].y + places[count(places)].tall + 6
+            add(
+                change strokes,
+                stroke(as_shadow, left - 6, top, right - left + 12, bottom - top, 10, 14, 70),
+            )
+            rounded(
+                change strokes,
+                Rect(x: left - 6, y: top, wide: right - left + 12, tall: bottom - top),
+                10,
+                paper_white,
+            )
+            outlined(change strokes, left - 6, top, right - left + 12, bottom - top, ink_line)
+        end
+        for k from 1 to min(count(places), count(choices.words))
+            let b = places[k]
+            let on = choices.chosen is k - 1
+            var ink = ink_words
+            if on then
+                rounded(
+                    change strokes,
+                    Rect(x: b.x + 2, y: b.y + 2, wide: b.wide - 4, tall: b.tall - 4),
+                    6,
+                    f.accent,
+                )
+                ink = paper_white
+            end
+            if b.wide <= 60 then
+                centred(change strokes, b.x + shared(b.wide, 2), b.y + 8, choices.words[k], on, ink)
+            else
+                said_at(change strokes, b.x + 14, b.y + 8, choices.words[k], false, on, ink)
+            end
+        end
+    end
+    return strokes
+end
+
+-- A key: Esc puts an open list away, or the background chooser.
+function keyed(shown: Shown, key: whole) returns Shown
+    var now = shown
+    if key is 1 and (shown.open >= 0 or shown.choosing) then
+        now.open = -1
+        now.from = Rect(x: 0, y: 0, wide: 0, tall: 0)
+        now.choosing = false
+    end
     return now
 end
