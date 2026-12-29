@@ -73,10 +73,19 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 - **The Terminal's tests** (seen on the laptop the same night: `bravo selftest: all 47
   checks as they should be`).
 - **An ASUS Q524U** (tried 28 December, night): shim stopped before Theos's loader, "Something
-  has gone seriously wrong: import_mok_state() failed: Volume Full". Not Theos's to mend
-  (shim is carried as Microsoft signed it); the guide says what has been reported to get
-  past it (the stick's entry without "UEFI:" with CSM on, or the security chip off), neither
-  tried yet. Whether Secure Boot was on there isn't known.
+  has gone seriously wrong: import_mok_state() failed: Volume Full", with Secure Boot off as
+  far as its owner knows. Not Theos's to mend (shim is carried as Microsoft signed it); the
+  guide says what has been reported to get past it (the stick's entry without "UEFI:" with
+  CSM on, or the security chip off), neither tried yet.
+- **A monitor plugged into the laptop's HDMI socket after Theos has started** (new, 28
+  December, last thing; untried): the log's `irq: NVIDIA hot-plug interrupts by MSI ...:
+  proven` and `nvidia: a monitor plugged in later is told by the chip's hot-plug interrupt`,
+  then at the plug `the chip's hot-plug interrupt came` and the lighting. `couldn't be
+  proven` there means it's found by a look every two seconds instead, and says what to
+  mend. To try it: start Theos with the HDMI cable out, then plug it in.
+- **The stick's new boot loader** (on it since 28 December, night): the laptop starts from
+  it by UEFI as before (it has Secure Boot off); with Secure Boot turned on there, the blue
+  box once more, "Enroll key from disk", `THEOS-SECURE-BOOT.cer`, and then never again.
 - **Photos** on the installed Theos, where it was stopped: the log's `Photos: theos: N
   photos decoded at once on 8 cores`, then `all photos loaded`, and no line with `stopped`
   (on the evening of the 28th it opened there with its thumbnails remembered, so the
@@ -171,6 +180,23 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **A press in Settings is the part's; a monitor plugged in later told by the chip's
+  interrupt** (28 December, last thing). **Stage 1 of the windows' move**: what a press, a
+  choice from a list and the wheel do in the Settings window is `pressed`, `chosen` and
+  `wheeled` in the part, which is given what the window remembers and the settings and
+  gives both back as they are afterwards, with what only Theos can do named for Theos to
+  do (sixteen things: the clock, a test sound, Bluetooth, and so on). The Rust taken out
+  (200 lines of `on_press` and `choose`) is the check's reference: 175,531 presses and
+  turns of the wheel on 33,000 made-up windows, each leaving what the Rust left; ten
+  planted mistakes caught, the last only at the full size. The window's Rust is 151 lines
+  shorter. **From the laptop**: the HDMI monitor was missed as Theos started and stayed dark
+  when plugged in again, until the diagnostics were asked for. Asked to look up hot-plug
+  detection and use it in place of checking all the time: the chip's hot-plug interrupt
+  (from nouveau and envytools), proven by a software interrupt before it's relied on, with
+  a look every two seconds only where it can't be proven. Untried: nothing here has such a
+  chip. **The key-signed boot loader is on the stick**, as asked. **The ASUS Q524U** had
+  Secure Boot off, so shim stops there either way.
 
 - **The windows into Bravo, a first piece: the dragging of Display's screens** (28
   December, late). The drag written in Rust that afternoon is the Settings part's now: a
@@ -1276,19 +1302,18 @@ Newest first; each has its account, with figures, in
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
-- **The boot loader's round: built, not on a stick** (28 December, night; "Done lately").
-  Secure Boot is approved once for each PC: the loader is signed with Theos's own key, and
-  a PC accepts that key's certificate. Replacing a stick's loader means one more approval on
-  each PC with Secure Boot on, so it waits for its owner's word, and needn't be done for
-  its own sake: the next time a loader has to change anyway costs the same one approval,
-  and is the last. The recommended resolution stays with Theos (offered from the second
+- **The boot loader's round: built, and on the stick since the night of 28 December**
+  ("Done lately"). Secure Boot is approved once for each PC: the loader is signed with
+  Theos's own key, and a PC accepts that key's certificate ("Enroll key from disk",
+  `THEOS-SECURE-BOOT.cer`). In the published images from the next release. The recommended resolution stays with Theos (offered from the second
   start, on trial, with a way back), not with the loader, which would have none.
 - **The windows into Bravo**, a push at each step: **(1)** what a window needs given to a
   part in Bravo (presses, drags, letting go, keys, and drawing by its own strokes, as the
-  Files window already draws). *Begun: the dragging of Display's screens is the part's
-  (28 December, late), in the shape the rest will take: what the window remembers is a
-  record of the part's, and each move is a function that's given it and gives back the
-  next. Next: presses, keys and the wheel the same way, and the page's own strokes*; **(2)** Settings whole, so that the drag of Display's screens
+  Files window already draws). *Done so far: the dragging of Display's screens, then
+  presses, choices from lists and the wheel (28 December). Next, stage 2: the page drawn
+  from the part's own strokes, with the lists that drop down and the background chooser;
+  stage 3 the shared piece of Rust any window can use; stage 4 the walk through every app;
+  stage 5 a start on the PDF app's window*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
