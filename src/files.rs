@@ -438,16 +438,10 @@ impl Files {
     /// shown has changed), and each is made on the screen. A line to type on is the text
     /// field's own drawing.
     pub fn draw(&self, c: &mut Canvas, r: Rect, storage: &Storage, usb: &Usb) {
-        let f = self.facts(r, storage, usb);
-        let mut drawn = DRAWN.lock();
-        if !drawn.as_ref().is_some_and(|d| d.window == r && d.facts == f) {
-            let strokes = ask("drawn", vec![f.val(), rect(r).val()]).map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect());
-            *drawn = Some(Drawn { facts: f, window: r, strokes });
-        }
-        let Some(d) = drawn.as_ref() else { return };
+        let strokes = DRAWN.answer((self.facts(r, storage, usb), r), |(f, r)| alloc::sync::Arc::new(ask("drawn", vec![f.val(), rect(*r).val()]).map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect())));
         // (Made on the screen by the piece every such window shares, `strokes.rs`; the two
         // kinds that are this window's own are made here.)
-        crate::strokes::play(c, &d.strokes, &mut |c, s| {
+        crate::strokes::play(c, &strokes, &mut |c, s| {
             let place = Rect::new(s.a as i32, s.b as i32, s.c as i32, s.d as i32);
             match s.kind {
                 10 => crate::import::sd_card(c, place.x, place.y, place.w, place.h),
@@ -1702,14 +1696,9 @@ impl CopyJob {
     }
 }
 
-/// What was last drawn, with everything it was drawn from.
-struct Drawn {
-    facts: told::Facts,
-    window: Rect,
-    strokes: Vec<told::Stroke>,
-}
-
-static DRAWN: crate::sync::Mutex<Option<Drawn>> = crate::sync::Mutex::new(None);
+/// The window's strokes as its part last gave them, with what they were asked for
+/// (`strokes::Asked`: asked again when the window or what's to be shown differs).
+static DRAWN: crate::strokes::Asked<(told::Facts, Rect), alloc::sync::Arc<Vec<told::Stroke>>> = crate::strokes::Asked::new();
 
 fn rect(r: Rect) -> told::Rect {
     told::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }

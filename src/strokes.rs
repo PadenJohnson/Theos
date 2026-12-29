@@ -7,12 +7,78 @@
 //! corners, words, a clip, and so on (the kinds are numbered here as the parts number
 //! them). What only the window itself can draw (a photo made small, a person's face, a line
 //! being typed on) is a stroke of a kind this doesn't know, handed back to the window.
+//!
+//! And, since the night of 29 December 2026, the other half of what such windows share: what a part was
+//! last asked and what it said (`Asked`: a window asks for its strokes with every picture,
+//! and the part is asked again only when what it's asked for is other than the last time),
+//! and what a window remembers from one picture to the next, kept as its part's own record
+//! and taken back from what the part says when it's told of a press, a key or the wheel
+//! (`Kept`). Until then each window had its own of both.
 
 use alloc::format;
 use alloc::string::String;
 
 use crate::bravo::run::Value;
 use crate::gfx::{text_width, Canvas, Rect, Size};
+
+/// How wide the windows' letters are just now (they change with the settings' thicker
+/// letters): what a part laid out for one width isn't right for another.
+pub fn letters() -> i32 {
+    text_width("Delete page", Size::Small, true)
+}
+
+/// What a part was last asked, and what it said. `key`: everything the asking is made
+/// from (the window's place, what it remembers, what there is to show), compared with the
+/// last time's; the letters' width is looked at here, for every window. The part is asked
+/// (`ask`) only when one of them differs.
+pub struct Asked<K, T> {
+    last: crate::sync::Mutex<Option<(K, i32, T)>>,
+}
+
+impl<K: PartialEq, T: Clone> Asked<K, T> {
+    pub const fn new() -> Asked<K, T> {
+        Asked { last: crate::sync::Mutex::new(None) }
+    }
+
+    pub fn answer(&self, key: K, ask: impl FnOnce(&K) -> T) -> T {
+        let wide = letters();
+        let mut last = self.last.lock();
+        if let Some((k, w, said)) = last.as_ref() {
+            if *w == wide && *k == key {
+                return said.clone();
+            }
+        }
+        let said = ask(&key);
+        *last = Some((key, wide, said.clone()));
+        said
+    }
+}
+
+/// What a window remembers from one picture to the next (the page it's on, how far down
+/// it is, what's open in it), kept as its part's own record, not taken apart here: the
+/// part is handed it with whatever happens in the window, and says what it is afterwards.
+pub struct Kept<M> {
+    pub now: M,
+}
+
+impl<M: PartialEq> Kept<M> {
+    pub const fn new(now: M) -> Kept<M> {
+        Kept { now }
+    }
+
+    /// The part was told of something (a press, a key, the wheel) and this is what it said
+    /// the window remembers afterwards: taken. True if that's other than before. (None:
+    /// the part couldn't say, and the window remembers what it did.)
+    pub fn take(&mut self, said: Option<M>) -> bool {
+        match said {
+            Some(now) if now != self.now => {
+                self.now = now;
+                true
+            }
+            _ => false,
+        }
+    }
+}
 
 /// One stroke, as a part's record has it.
 pub trait Stroke {

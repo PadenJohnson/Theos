@@ -15,6 +15,7 @@
 
 use alloc::format;
 use alloc::string::String;
+use alloc::sync::Arc;
 use alloc::vec;
 use alloc::vec::Vec;
 
@@ -22,9 +23,10 @@ use crate::gfx::{mix, rgb, Canvas, Rect, Size};
 use crate::settings::{Settings, ALIGNS_SIDE, ALIGNS_STACKED, BACKGROUNDS, POINTER_SIZES, DOUBLE_CLICK, VOICES, SPEECH_SPEEDS, COLOURS, MAGNIFIER, KIDS_CHOICES, NO_PIN, BREAKS, BEDTIMES, SAVERS, SAVER_WAIT, SCREENS, SIDES, SIZES, SLIDE_TIME, VOLUMES, SLEEP_WAIT, BRIGHTNESS, TONE_STEPS, NIGHT, WARMTH};
 use crate::wallpaper::{CUSTOM, FIRST_PHOTO, PHOTOS};
 use crate::parts::Val;
-use crate::settingsacts::{asked, Asked, Drop, DROPS};
+use crate::settingsacts::{asked, Asked};
 pub use crate::settingsacts::{Page, PersonAct};
 use crate::settingsfacts as told;
+use crate::strokes::{Asked as AskedOnce, Kept};
 
 
 const DIM: u32 = rgb(108, 114, 126);
@@ -55,30 +57,18 @@ pub enum SettingsAction {
 }
 
 pub struct SettingsApp {
-    page: Page,
-    /// Date and time being edited: year, month, day, hour, minute.
-    t: (u16, u8, u8, u8, u8),
-    edited: bool,
-    /// The month shown in the date picker.
-    month: (u16, u8),
-    /// An open drop-down list and the box it drops from.
-    open: Option<(Drop, Rect)>,
-    /// The background chooser is open.
-    bg_picker: bool,
-    /// The region whose towns Date & time lists (None: the chosen town's).
-    region: Option<usize>,
-    /// The keyboard layouts are listed to choose from (Mouse & keyboard): for the second
-    /// layout?
-    pick_layout: Option<bool>,
-    /// How far the page is scrolled.
-    scroll: i32,
+    /// What the window remembers, as its part's own record (`Shown` in
+    /// `parts/settingsui.bravo`: the page, the date and time being set and the month the
+    /// date picker shows, a list that's open and the box it drops from, the background
+    /// chooser open, the region whose towns are listed, the keyboard layouts listed, how far
+    /// the page is scrolled, every sound output shown, the person "Remove" was pressed
+    /// for). The part is handed it with every press, key and turn of the wheel, and says
+    /// what it is afterwards (`strokes::Kept`); until 29 December 2026 it was eleven fields
+    /// of this window's own, put into the record and taken out of it again here.
+    kept: Kept<told::Shown>,
     /// Previews of the built-in photos, and of the user's own desktop picture.
     thumbs: Vec<crate::image::Image>,
     custom_thumb: Option<crate::image::Image>,
-    /// Sound: show every output, not only what's connected.
-    all_outputs: bool,
-    /// People: "Remove" was clicked for this person (the button now asks to be sure).
-    remove_ask: Option<u32>,
     /// Display: one of the two screens in the picture is held, to be put where it stands
     /// (the part's record: what's done with it is the part's, `held_moved`, `held_now`,
     /// `held_stands`, `held_rest`).
@@ -94,7 +84,9 @@ fn res_modes() -> Vec<(u32, u32)> {
 impl SettingsApp {
     pub fn new() -> SettingsApp {
         let thumbs = PHOTOS.iter().filter_map(|p| crate::image::decode(p.2).ok()).collect();
-        let mut s = SettingsApp { page: Page::Appearance, t: (2026, 1, 1, 0, 0), edited: false, month: (2026, 1), open: None, bg_picker: false, pick_layout: None, region: None, scroll: 0, thumbs, custom_thumb: None, all_outputs: false, remove_ask: None, screen_drag: None };
+        // (Nothing open, no region or layouts listed, nobody asked about: -1 in the record.)
+        let first = told::Shown { year: 2026, month: 1, day: 1, calendar_year: 2026, calendar_month: 1, open: -1, region: -1, layouts: -1, remove_asked: -1, ..told::Shown::default() };
+        let mut s = SettingsApp { kept: Kept::new(first), thumbs, custom_thumb: None, screen_drag: None };
         s.reload_time();
         s
     }
@@ -103,20 +95,22 @@ impl SettingsApp {
     pub fn reload_time(&mut self) {
         let (y, mo, d) = crate::rtc::date();
         let (h, mi, _) = crate::rtc::time();
-        self.t = (y, mo, d, h, mi);
-        self.month = (y, mo);
-        self.edited = false;
-        self.bg_picker = false;
-        self.open = None;
+        let now = &mut self.kept.now;
+        (now.year, now.month, now.day, now.hour, now.minute) = (y as i64, mo as i64, d as i64, h as i64, mi as i64);
+        (now.calendar_year, now.calendar_month) = (y as i64, mo as i64);
+        now.edited = false;
+        now.choosing = false;
+        (now.open, now.from) = (-1, told::Rect::default());
     }
 
     /// Show this page (the desktop's right-click menu), with the background chooser open
     /// if asked.
     pub fn show(&mut self, page: Page, bg_picker: bool) {
-        self.page = page;
-        self.scroll = 0;
-        self.open = None;
-        self.bg_picker = bg_picker;
+        let now = &mut self.kept.now;
+        now.page = Page::ALL.iter().position(|p| *p == page).unwrap_or(0) as i64;
+        now.scrolled = 0;
+        (now.open, now.from) = (-1, told::Rect::default());
+        now.choosing = bg_picker;
     }
 
     /// The user's own desktop picture changed (None = there isn't one).
@@ -129,26 +123,12 @@ impl SettingsApp {
 
     /// What the window itself remembers, as the part takes it.
     fn shown(&self) -> told::Shown {
-        let (year, month, day, hour, minute) = self.t;
-        told::Shown {
-            page: Page::ALL.iter().position(|p| *p == self.page).unwrap_or(0) as i64,
-            year: year as i64,
-            month: month as i64,
-            day: day as i64,
-            hour: hour as i64,
-            minute: minute as i64,
-            edited: self.edited,
-            calendar_year: self.month.0 as i64,
-            calendar_month: self.month.1 as i64,
-            open: self.open.map_or(-1, |(d, _)| DROPS.iter().position(|x| *x == d).unwrap_or(0) as i64),
-            from: self.open.map_or(told::Rect::default(), |(_, b)| rect(b)),
-            region: self.region.map_or(-1, |k| k as i64),
-            layouts: self.pick_layout.map_or(-1, |second| second as i64),
-            scrolled: self.scroll as i64,
-            all_outputs: self.all_outputs,
-            remove_asked: self.remove_ask.map_or(-1, |id| id as i64),
-            choosing: self.bg_picker,
-        }
+        self.kept.now.clone()
+    }
+
+    /// The page it's on.
+    fn page(&self) -> Page {
+        Page::ALL[(self.kept.now.page.max(0) as usize).min(Page::ALL.len() - 1)]
     }
 
     /// The page shows readings that change (the desktop redraws it every second).
@@ -167,16 +147,11 @@ impl SettingsApp {
     /// face. `screen` = physical screen size (decides which text sizes fit); `saved` says
     /// whether settings are kept across restarts.
     pub fn draw(&self, c: &mut Canvas, r: Rect, s: &Settings, screen: (usize, usize), saved: bool) {
-        let (f, shown) = (self.facts(s, screen, saved), self.shown());
-        let mut drawn = DRAWN.lock();
-        if !drawn.as_ref().is_some_and(|d| d.window == r && d.shown == shown && d.settings == *s && d.held == self.screen_drag && d.facts == f) {
-            let held = self.screen_drag.clone().unwrap_or_default();
-            let said = ask("drawn", vec![f.val(), shown.val(), s.to_val(), rect(r).val(), Val::Truth(self.screen_drag.is_some()), held.val()]);
-            let strokes = said.map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect());
-            *drawn = Some(Drawn { facts: f, shown, settings: *s, window: r, held: self.screen_drag.clone(), strokes });
-        }
-        let Some(d) = drawn.as_ref() else { return };
-        crate::strokes::play(c, &d.strokes, &mut |c, st| match st.kind {
+        let strokes = DRAWN.answer((self.facts(s, screen, saved), self.shown(), *s, r, self.screen_drag.clone()), |(f, shown, s, r, held)| {
+            let said = ask("drawn", vec![f.val(), shown.val(), s.to_val(), rect(*r).val(), Val::Truth(held.is_some()), held.clone().unwrap_or_default().val()]);
+            Arc::new(said.map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect()))
+        });
+        crate::strokes::play(c, &strokes, &mut |c, st| match st.kind {
             20 => self.draw_bg_tile(c, Rect::new(st.a as i32, st.b as i32, st.c as i32, st.d as i32), st.e.max(0) as usize, st.f != 0),
             21 => {
                 if let Some(person) = crate::people::STATUS.lock().0.iter().find(|p| p.id as i64 == st.e) {
@@ -196,7 +171,7 @@ impl SettingsApp {
         let f = self.facts(s, screen, true);
         let said = ask("pressed", vec![f.val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)]);
         let Some(out) = said.map(|v| told::Outcome::of(&v)) else { return SettingsAction::None };
-        self.remembers(&out.shown);
+        self.kept.take(Some(out.shown.clone()));
         if out.holds {
             self.screen_drag = Some(out.held.clone());
             return SettingsAction::Redraw;
@@ -204,8 +179,8 @@ impl SettingsApp {
         match asked(&out) {
             Asked::Nothing => {}
             Asked::SetClock => {
-                let (y, mo, d, h, mi) = self.t;
-                return SettingsAction::SetClock { y, mo, d, h, mi };
+                let t = &self.kept.now;
+                return SettingsAction::SetClock { y: t.year as u16, mo: t.month as u8, d: t.day as u8, h: t.hour as u8, mi: t.minute as u8 };
             }
             Asked::ResetClock => {
                 self.reload_time();
@@ -256,21 +231,6 @@ impl SettingsApp {
         }
     }
 
-    /// What the window remembers, as the part gave it back.
-    fn remembers(&mut self, sh: &told::Shown) {
-        self.page = Page::ALL[(sh.page.max(0) as usize).min(Page::ALL.len() - 1)];
-        self.t = (sh.year as u16, sh.month as u8, sh.day as u8, sh.hour as u8, sh.minute as u8);
-        self.edited = sh.edited;
-        self.month = (sh.calendar_year as u16, sh.calendar_month as u8);
-        self.open = usize::try_from(sh.open).ok().and_then(|k| DROPS.get(k)).map(|d| (*d, unrect(&sh.from)));
-        self.region = usize::try_from(sh.region).ok();
-        self.pick_layout = (sh.layouts >= 0).then_some(sh.layouts != 0);
-        self.scroll = sh.scrolled as i32;
-        self.all_outputs = sh.all_outputs;
-        self.remove_ask = u32::try_from(sh.remove_asked).ok();
-        self.bg_picker = sh.choosing;
-    }
-
     /// A screen of Display's picture is held (the pointer's moves and the button's coming up
     /// are this window's until then).
     pub fn dragging(&self) -> bool {
@@ -305,24 +265,14 @@ impl SettingsApp {
     /// The bar a long page is moved by, as the part says (`scroll_bar`: whether there's
     /// one, where, how far the page goes).
     fn bar(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> told::Bar {
-        let (f, shown) = (self.facts(s, screen, true), self.shown());
         // (Asked for with every picture: the part is asked once.)
-        let mut far = FAR.lock();
-        if let Some((_, _, _, _, bar)) = far.as_ref().filter(|k| k.3 == r && k.1 == shown && k.2 == *s && k.0 == f) {
-            return bar.clone();
-        }
-        let bar = ask("scroll_bar", vec![f.val(), shown.val(), s.to_val(), rect(r).val()]).map_or(told::Bar::default(), |v| told::Bar::of(&v));
-        *far = Some((f, shown, *s, r, bar.clone()));
-        bar
+        FAR.answer((self.facts(s, screen, true), self.shown(), *s, r), |(f, shown, s, r)| ask("scroll_bar", vec![f.val(), shown.val(), s.to_val(), rect(*r).val()]).map_or(told::Bar::default(), |v| told::Bar::of(&v)))
     }
 
     /// Scroll a long page (the part's `wheeled`).
     pub fn on_wheel(&mut self, delta: i8, r: Rect, s: &Settings, screen: (usize, usize)) -> bool {
-        let old = self.scroll;
-        if let Some(v) = ask("wheeled", vec![self.facts(s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(delta as i64)]) {
-            self.scroll = told::Shown::of(&v).scrolled as i32;
-        }
-        self.scroll != old
+        let said = ask("wheeled", vec![self.facts(s, screen, true).val(), self.shown().val(), s.to_val(), rect(r).val(), Val::Whole(delta as i64)]);
+        self.kept.take(said.map(|v| told::Shown::of(&v)))
     }
 
     /// For the desktop's scroll bar: (area, how far, where), when the page doesn't fit.
@@ -332,23 +282,20 @@ impl SettingsApp {
     }
 
     pub fn set_scroll(&mut self, v: i32) {
-        self.scroll = v.max(0);
+        self.kept.now.scrolled = v.max(0) as i64;
     }
 
     /// A key (Esc closes an open list or the background chooser): the part's `keyed`. True
     /// if it changed anything.
     pub fn on_key(&mut self, sc: u8) -> bool {
-        let was = self.shown();
-        let Some(now) = ask("keyed", vec![was.val(), Val::Whole(sc as i64)]).map(|v| told::Shown::of(&v)) else { return false };
-        let changed = now != was;
-        self.remembers(&now);
-        changed
+        let said = ask("keyed", vec![self.shown().val(), Val::Whole(sc as i64)]);
+        self.kept.take(said.map(|v| told::Shown::of(&v)))
     }
 
     /// What the kernel knows that this window's page shows (`facts`), with whether there's
     /// a desktop picture of the person's own.
     fn facts(&self, s: &Settings, screen: (usize, usize), saved: bool) -> told::Facts {
-        facts(self.page, s, screen, saved, self.custom_thumb.is_some())
+        facts(self.page(), s, screen, saved, self.custom_thumb.is_some())
     }
 }
 
@@ -383,20 +330,12 @@ impl SettingsApp {
 
 }
 
-/// The window as it was last drawn, with everything it was drawn from.
-struct Drawn {
-    facts: told::Facts,
-    shown: told::Shown,
-    settings: Settings,
-    window: Rect,
-    held: Option<told::Held>,
-    strokes: Vec<told::Stroke>,
-}
-
-static DRAWN: crate::sync::Mutex<Option<Drawn>> = crate::sync::Mutex::new(None);
-/// How far the page scrolls, as last asked, with what it was asked for.
+/// The window's strokes as its part last gave them, with everything they were asked for
+/// (`strokes::Asked`: asked again when any of it differs).
 #[allow(clippy::type_complexity)]
-static FAR: crate::sync::Mutex<Option<(told::Facts, told::Shown, Settings, Rect, told::Bar)>> = crate::sync::Mutex::new(None);
+static DRAWN: AskedOnce<(told::Facts, told::Shown, Settings, Rect, Option<told::Held>), Arc<Vec<told::Stroke>>> = AskedOnce::new();
+/// The page's bar, likewise.
+static FAR: AskedOnce<(told::Facts, told::Shown, Settings, Rect), told::Bar> = AskedOnce::new();
 
 crate::strokes::is_stroke!(told::Stroke);
 

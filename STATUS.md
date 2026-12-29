@@ -199,6 +199,14 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **One piece for what a window remembers and what its part was last asked** (29
+  December, night; the other half of the windows' "one shared piece"). `strokes.rs` has
+  `Asked` (a part asked again only when what it's asked for differs: five copies of that
+  were the windows' own) and `Kept` (what a window remembers, kept as its part's record
+  and taken back from what the part says). Settings' eleven fields and the PDF window's
+  five, and the functions that put them into records and took them out, are gone. 24
+  pictures of Settings, Files and the PDF app before and after: the same to the pixel.
+
 - **Settings whole** (29 December, last; stage 2 of the windows' move). The three things
   its window's Rust still decided are its part's: a held screen let go of
   (`held_let_go`), the bar a long page is moved by (`scroll_bar`), and whether the page is
@@ -1466,8 +1474,8 @@ Newest first; each has its account, with figures, in
   Files window already draws). *Done: the dragging of Display's screens, presses, choices
   from lists and the wheel (28 December); the page, the lists and the background chooser
   drawn from the part's strokes, keys, and the one piece of Rust that draws for every such
-  window (29 December). Not done of "one shared piece": a window's memory kept and its
-  presses passed on by code that isn't the window's own. The walk through the apps is
+  window (29 December); a window's memory kept and what its part was last asked, by code
+  that isn't the window's own (that night: "Done lately"). The walk through the apps is
   written (`tools/appwalk.sh`, fifteen walks), and a blank page is a page of its own kind in
   the PDF app. The PDF app's window has begun: its frame (the buttons, on as many lines
   as the window needs, the line of words, the signature's box) and what a press lands on

@@ -53,25 +53,6 @@ impl Page {
     }
 }
 
-/// Drop-down lists.
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
-pub enum Drop {
-    Hour,
-    Minute,
-    Resolution,
-    Saver,
-    SaverWait,
-    SlideTime,
-    SleepWait,
-    Bedtime,
-    Refresh,
-    Region,
-    Town,
-}
-
-/// The lists that drop down, in the part's order.
-pub const DROPS: [Drop; 11] = [Drop::Hour, Drop::Minute, Drop::Resolution, Drop::Saver, Drop::SaverWait, Drop::SlideTime, Drop::SleepWait, Drop::Bedtime, Drop::Refresh, Drop::Region, Drop::Town];
-
 /// What Settings > People is asked, from the number the part gives it.
 pub fn person_act(v: i64) -> PersonAct {
     match v % 8 {

@@ -11969,6 +11969,50 @@ a person's face), and the carrying out of what only Theos can do.
   changes by itself, with its bar; Display. The part is 1,166,163 bytes of the PC's
   machine code.
 
+## What a window remembers, and what its part was last asked: one piece for every window (2026-12-29, night)
+
+The other half of "one shared piece" (stage 3 gave the windows one piece that draws). Each
+window whose part is in Bravo had its own of two things, and they're `src/strokes.rs`'s now:
+
+- **`Asked`**: what a part was last asked, and what it said. A window asks for its strokes
+  with every picture; the part is asked again only when what it's asked for differs. The
+  Settings window had a record and a lock for that and another for its page's bar, the
+  Files window a record and a lock, the PDF window two of its own. One piece does it for
+  all five, and looks at the letters' width for every window (only the PDF window did: a
+  window laid out for thin letters and drawn after "Bold text" was switched on would have
+  kept the old layout until something else changed).
+- **`Kept`**: what a window remembers from one picture to the next, kept as its part's own
+  record and not taken apart. The part is handed it with every press, key and turn of the
+  wheel and says what it is afterwards; `take` takes that, says whether it's other than
+  before, and leaves the window as it was if the part couldn't say.
+
+  The Settings window remembered eleven things in eleven fields of its own, put them into
+  the part's record before every asking and took them out again after (`shown`,
+  `remembers`: forty lines, and a field forgotten in either was a setting that didn't
+  stick). It keeps the record now. The PDF window keeps its part's `View` (fitted, how big,
+  how far down, the page it's at) the same way, where it had five fields and two functions.
+
+Lines of Rust: `settingsui.rs` 695 (756), `files.rs` 1,715 (1,726), `pdfui.rs` 1,070
+(1,095), `strokes.rs` 183 (118): 32 fewer, and the next window brings neither.
+
+One thing behaves better: the wheel in the PDF window says the picture changed when the
+page the window's at changed, where it only said so when the pages moved.
+
+### Held to
+
+Nothing the parts say has changed, so the checks that hold them to the old Rust say what
+they said. What changed is the Rust between a part and the screen:
+
+- **Pictures before and after**, in the test machine (ARM under KVM, 1,024 by 768): 24 of
+  them. Settings: each of its eleven pages, a long page wheeled, the background chooser
+  opened and shut by Esc, the clock set to 24 hours. Files: the first sight, a folder
+  opened, the list wheeled. The PDF app: a page added, words typed, the signature's box.
+  Every pair the same to the pixel but for the clock's digits (and, in one, a notice
+  fading).
+- **The walks** of Settings, the PDF app and Files: as they should be.
+- **On the emulated PC** (built on the Pi 5, run on the Pi 4): Settings, Date & time, the
+  clock set to 24 hours by a press (`clock24: true` in the log), This PC.
+
 ## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
 
 With the hours left of the night's work, the walk through the apps (`tools/appwalk.sh`) was
