@@ -164,6 +164,15 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The windows into Bravo, a first piece: the dragging of Display's screens** (28
+  December, late). The drag written in Rust that afternoon is the Settings part's now: a
+  record of what's held, and functions that take it and give back the next one (where the
+  screens are drawn, the side and lining-up one is left on, where it would rest). The Rust
+  that was taken out is the check's reference: 60,000 made-up pictures, 598,576 answers the
+  same; five planted mistakes caught, one of them only after the check was given the case
+  it lacked. The window's Rust is 48 lines shorter. Seen in the two-screen test machine as
+  that afternoon.
+
 - **Secure Boot approved once for each PC** (28 December, night). The blue box came back on
   the laptop that morning because what a PC accepted was each boot loader's own
   fingerprint. Now the loader is signed with a key of Theos's own and the PC accepts that
@@ -1268,7 +1277,10 @@ Newest first; each has its account, with figures, in
   start, on trial, with a way back), not with the loader, which would have none.
 - **The windows into Bravo**, a push at each step: **(1)** what a window needs given to a
   part in Bravo (presses, drags, letting go, keys, and drawing by its own strokes, as the
-  Files window already draws); **(2)** Settings whole, so that the drag of Display's screens
+  Files window already draws). *Begun: the dragging of Display's screens is the part's
+  (28 December, late), in the shape the rest will take: what the window remembers is a
+  record of the part's, and each move is a function that's given it and gives back the
+  next. Next: presses, keys and the wheel the same way, and the page's own strokes*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
