@@ -181,6 +181,17 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A walk through the apps** (29 December, small hours; stage 4). `tools/appwalk.sh` does one
+  thing in each of fifteen apps on a library with something in every folder, and looks for
+  what it left: in the log, in the library's image (the saved file read out of it), and for
+  some at a second start (Photos' small pictures remembered, a setting kept, the Calculator
+  as it was). A photo opened, a film and a song played, a book opened, a page, a sheet, a
+  picture and a PDF each saved under a name, a folder made, an event and a note added, a
+  setting changed, the Terminal's tests; and on the emulated PC the log saved to a stick
+  that already holds one. All fifteen went as they should; with the save broken again the
+  way it was before the 28th, the stick's walk fails with the laptop's own words. It found
+  nothing wrong in Theos.
+
 - **The Settings window drawn by its part, and one piece of Rust that draws for every such
   window** (29 December, small hours). **Stages 2 and 3 of the windows' move.** Every stroke
   of the Settings window is `drawn` in its part now (cards, buttons, switches, sliders, the
@@ -1328,8 +1339,8 @@ Newest first; each has its account, with figures, in
   from lists and the wheel (28 December); the page, the lists and the background chooser
   drawn from the part's strokes, keys, and the one piece of Rust that draws for every such
   window (29 December). Not done of "one shared piece": a window's memory kept and its
-  presses passed on by code that isn't the window's own. Next: the walk through every app,
-  and a start on the PDF app's window*; **(2)** Settings whole, so that the drag of Display's screens
+  presses passed on by code that isn't the window's own. The walk through the apps is
+  written (`tools/appwalk.sh`, fifteen walks). Next: a start on the PDF app's window*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
