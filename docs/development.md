@@ -171,6 +171,7 @@ may point the other way now.)
 - [A walk through the apps: one thing done in each, and come back for (2026-12-29, small hours)](#a-walk-through-the-apps-one-thing-done-in-each-and-come-back-for-2026-12-29-small-hours)
 - [A blank page of its own kind in the PDF app (2026-12-29, small hours)](#a-blank-page-of-its-own-kind-in-the-pdf-app-2026-12-29-small-hours)
 - [The PDF window's frame drawn and pressed by a part the docs program carries, its buttons on as many lines as they need (2026-12-29, early morning)](#the-pdf-windows-frame-drawn-and-pressed-by-a-part-the-docs-program-carries-its-buttons-on-as-many-lines-as-they-need-2026-12-29-early-morning)
+- [What each press in the PDF window comes to, said by its part (2026-12-29, morning)](#what-each-press-in-the-pdf-window-comes-to-said-by-its-part-2026-12-29-morning)
 
 **Games and 3D**
 
@@ -11642,6 +11643,88 @@ Where both rows fit, nothing is anywhere else than it was.
 - The walk's PDF failed the first time I ran it here ("doesn't hold /Count 2"): I'd told
   it not to build, and it ran the kernel built before this piece, where "Add page" is
   elsewhere. Nothing wrong in Theos; run as it's meant to be, it passed.
+
+## What each press in the PDF window comes to, said by its part (2026-12-29, morning)
+
+The step after the frame: the part that says where a press *landed* now also says what it
+*comes to*. With it the window's Rust loses its own names for the 26 buttons and the
+reasoning about them.
+
+### What moved
+
+`press` in `pdfui.bravo` answers a press with an `Outcome`:
+
+- **What the window says of itself afterwards**: the tool in hand, the ink, whether the
+  pages are fitted to the width, whether the signature's box is open, whether there's a
+  signature. Sign opens the box if there's no signature yet, or if it's pressed again for a
+  new one; Cancel shuts it, and goes back to Select if there's still nothing to sign with;
+  Use this shuts it and takes Sign, if anything's written.
+- **Which button it was**, and **what's left for the window to do**, one of 23 things, with
+  a number and words where they go with it: back to the list, save, save under a name,
+  print, undo, the pages smaller or bigger, held to the width, the ink given to what's
+  chosen, the page turned (by 270 or 90), moved (up or down), deleted, a blank one put in
+  (and where), pages added from a PDF or from photos, a message, a notice, and of a
+  signature a line begun, the box cleared, what's written taken.
+- **Whether there's anything to do at all**: nothing to save with no pages ("Add some
+  pages first."), no page to turn with none, the first page not moved up nor the last
+  down, the only page not deleted ("A PDF needs at least one page"); and the notices'
+  words ("Page 3 deleted (Undo brings it back)", "A blank page added, as page 2").
+
+The window's Rust carries that out (`carry_out`, `asked`): it changes the pages, the file,
+the signature; it works out how big "bigger" is; it doesn't decide. Ctrl+Z, Ctrl+= and
+Ctrl+- ask the part what pressing Undo, "+" and "-" comes to (`comes_to`), where they
+called the buttons' Rust.
+
+Gone from the Rust: its names for the buttons (`Btn`), their order, `press_button`, and the
+signature's box's own presses. `pdfui.rs` is 1,140 lines, where it was 1,150 after the
+frame and 1,157 before it.
+
+### Held to
+
+- **`bravotest pdfui`** asks, for each of its 40 presses in every made-up window, what the
+  press comes to, of the part and of the Rust that decided it before, kept as the
+  reference (`press` and `press_button` in `reference/pdfui.rs`: what the window says of
+  itself is changed there as the window's Rust changed it, and what it did to the pages
+  and the file is told and not done). The made-up windows now also have a signature or
+  none, and something written in the signature's box or nothing. 60,000 windows: what
+  2,400,000 presses come to is the same (and the places of 1,560,000 buttons and
+  5,935,442 strokes, held as they were). The suite runs 20,000.
+- **That it can fail**: 14 more mistakes planted, in what a press comes to (Cancel going
+  back to Select when there is a signature, Use this taking an empty box, Sign pressed
+  again opening no box, the first page moved up, the only page deleted, a notice naming
+  the page before, Add photos doing nothing, ...), 36 with the frame's. All 14 were found
+  within 3,000 windows, and all 36 with 60,000.
+- **In the test machine** (ARM under KVM, 1,600 by 900): the frame's walk of six pictures
+  again, each the same as before the frame moved but for the clock. And a second walk, for
+  what the buttons come to: a page added, a signature written, used and put on the page,
+  undone with Ctrl+Z, the pages made smaller and bigger with Ctrl+- and Ctrl+=, the page
+  turned, moved up, deleted, the deleting of the last page refused with its notice, Sign
+  pressed again and its box cancelled, Fit width. Ten pictures of the whole screen with
+  the Theos of before this step and with this one: each pair the same but for one digit of
+  the clock (108 to 116 dots). (The earlier Theos was the test machine's other kernel,
+  built the quicker way an hour before; the docs program inside it is built the same
+  either way.)
+- **On the emulated PC**, with the kernel as it's shipped: the part is read back (78,671
+  bytes of the PC's machine code); a page added from the third line of buttons, a highlight
+  dragged out, the page deleted and the deleting of the last one refused, the pages made
+  smaller with Ctrl+-: as they should be. And the part's PC machine code through the
+  check, by an emulator of the PC's processor: 1,500 windows, what 60,000 presses come to,
+  the same.
+- **Everything else**: the whole of `bravotest`, 1,473 checks, none failed. The apps
+  check, 17 of 17. The walk through the apps, 15 of 15, of which the stick's step counts
+  only from its second run (below).
+
+### What went wrong on the way
+
+- **The stick's step was tried on an old kernel once more, by another road.** An hour
+  after the walk was mended to build the PC's kernel for that step, the build was stopped
+  for want of memory: the whole of `bravotest` was running beside it, which I had taken for
+  safe once its own build was over (it had been, earlier that morning). The walk didn't
+  look at how the build ended, went on, tried the stick with the kernel of the push
+  before, and said ok. Seen by the kernel's date again. The step now stops and says the
+  PC's kernel couldn't be built; and it was run again by itself, with nothing beside it,
+  on this step's kernel: passed. From here on nothing that builds a kernel is set going
+  while the whole of `bravotest` runs.
 
 # Games and 3D
 
