@@ -165,6 +165,7 @@ may point the other way now.)
 - [The save to the stick that couldn't, the screens dragged into place, the recommended resolution, and the monitor's picture looked at from inside (2026-12-28, later afternoon)](#the-save-to-the-stick-that-couldnt-the-screens-dragged-into-place-the-recommended-resolution-and-the-monitors-picture-looked-at-from-inside-2026-12-28-later-afternoon)
 - [The second screen's five copies and the chip's two orders of memory; the Terminal's tests listed and found (2026-12-28, evening)](#the-second-screens-five-copies-and-the-chips-two-orders-of-memory-the-terminals-tests-listed-and-found-2026-12-28-evening)
 - [Secure Boot approved once for each PC: the boot loader signed with Theos's key (2026-12-28, night)](#secure-boot-approved-once-for-each-pc-the-boot-loader-signed-with-theoss-key-2026-12-28-night)
+- [The windows into Bravo, a first piece: the dragging of Display's screens (2026-12-28, late)](#the-windows-into-bravo-a-first-piece-the-dragging-of-displays-screens-2026-12-28-late)
 
 **Games and 3D**
 
@@ -11088,6 +11089,65 @@ All in the test machine, with Secure Boot on and Microsoft's keys except where s
 - The test first failed for a reason of its own worth knowing: the test machine keeps the
   firmware's settings in the `--out` folder, so a second start under another folder's name
   met a PC with no key enrolled.
+
+## The windows into Bravo, a first piece: the dragging of Display's screens (2026-12-28, late)
+
+The work taken up that evening is to move the windows themselves into Bravo: what a press,
+a drag and a key do, and what's drawn. This is its first piece, and the smallest that could
+be whole: the dragging of the two screens in Settings > Display, written in Rust that same
+afternoon because the Settings part could lay a page out and nothing more.
+
+What moved into the part (`src/parts/settingsui.bravo`, 160 lines):
+
+- `Held`, a record: the screen that's held, where it was pressed, where the pointer is,
+  whether it has moved further than a click's wobble, and where the two screens were;
+- `held_moved`, the pointer moved; `held_now`, where the two screens are drawn;
+  `held_stands`, the side the second is left on and the nearest of the three ways of lining
+  up; `held_rest`, where the held one would come to rest;
+- `stood`, two screens put next to each other (what `Settings::arrange` does in Rust, which
+  still arranges the desktop itself).
+
+The window's Rust keeps the record between the pointer's moves and hands it back to the
+part each time: it's 48 lines shorter (70 out, 22 in). That is the shape the rest will
+take: what a window remembers is a record of the part's, and each press, move and letting
+go is a function of the part that's given the record and gives back the next one, with
+what it asks Theos to do.
+
+One thing differed between the languages and was met before it could bite: halving a
+negative number. Rust's goes towards nought (-7 gives -3), Bravo's `div` goes down (-4),
+and a second screen taller than the first lines up in the middle by half a negative number.
+The part has `half_in` for it.
+
+### Held to
+
+- **`tools/bravotest ... bravotest settings`**: the Rust that was taken out is the
+  reference now (`reference/settingsui.rs`, `held`). 60,000 made-up pictures of two screens
+  (of any sizes, now and then of none; the second anywhere, or where one of the twelve
+  arrangements has it, or a dot or two off that; or right over the first), each moved one
+  to four times: 598,576 answers, every one the Rust's. The pages' own check as before:
+  33,000 windows, 2,285,988 things.
+- **That the check can fail**: six mistakes put into the part one at a time (the halving,
+  the wobble's five dots, the lining-up in use not preferred, a screen above put a dot off,
+  a tie between beside and above, and one more). Four were caught at once; the tie wasn't,
+  because no made-up picture had one, so pictures with the second screen right over the
+  first were added, and then it was. The sixth changes nothing that's ever asked (where the
+  whole arrangement's corner is: only the difference between the two screens is used), so
+  nothing could catch it.
+- **In the test machine**, the emulated PC with a second screen, as that afternoon: the
+  second screen dragged to the left of the first (`first Some((1280, 32, 1024, 768)),
+  second Some((0, 0, 1280, 800))`: let go four dots higher than it was taken, so their
+  lower edges line up), pressed without moving (`main screen 2`), dragged to above
+  (`desktop 1280x1568 ... first Some((128, 800, 1024, 768))`, as in the afternoon); the held
+  screen drawn at the pointer over its pale resting place.
+- **The whole of `tools/bravotest`** with this in it: 1,470 checks, none failed (1,469
+  before, and the held screen's one). **`tools/appcheck.sh`** on the ARM build: 17 of 17
+  apps as they should be.
+- Not tried on the laptop.
+
+### What's next in this work
+
+Presses, keys and the wheel given to a part the same way; a part's own strokes drawn for
+Settings as the Files window's are; then the Settings window whole.
 
 # Games and 3D
 
