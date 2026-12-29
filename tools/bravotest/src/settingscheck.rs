@@ -368,6 +368,7 @@ fn facts(d: &mut Dice, s: &rs::Settings, towns: Vec<sf::Town>, layouts: Vec<Stri
         has_lid: b(d),
     };
     let people: Vec<sf::Person> = (0..d.below(6)).map(|k| sf::Person { id: 1 + k as i64, name: name(d), pin: b(d) }).collect();
+    let (battery, colours) = (computer.has_battery, d.below(7));
     sf::Facts {
         labels,
         screen_wide: *d.pick(&[1024i64, 1920, 3840]),
@@ -397,6 +398,15 @@ fn facts(d: &mut Dice, s: &rs::Settings, towns: Vec<sf::Town>, layouts: Vec<Stri
         words: (0..d.below(9)).map(|_| name(d)).collect(),
         towns,
         layouts,
+        // What the drawing goes by: the highlight colour, a battery (as This PC's facts say),
+        // the backgrounds' names and inks, and whether there's a picture of one's own.
+        accent: d.below(1 << 24) as i64,
+        battery,
+        photos: (0..d.below(7)).map(|_| name(d)).collect(),
+        inks: (0..colours).map(|_| d.below(1 << 24) as i64).collect(),
+        colours: (0..colours).map(|_| name(d)).collect(),
+        first_photo: colours as i64,
+        own_picture: d.below(2) == 0,
     }
 }
 
@@ -537,6 +547,7 @@ fn shown_of(app: &old::SettingsApp) -> sf::Shown {
         scrolled: app.scroll as i64,
         all_outputs: app.all_outputs,
         remove_asked: app.remove_ask.map_or(-1, |id| id as i64),
+        choosing: app.bg_picker,
     }
 }
 
@@ -586,7 +597,6 @@ fn press_same(app: &old::SettingsApp, f: &sf::Facts, s: &rs::Settings, r: kernel
         old::Did::BtPair(address) => (Asked::BtPair(*address), *s),
         old::Did::BtForget(address) => (Asked::BtForget(*address), *s),
         old::Did::ResetClock => (Asked::ResetClock, *s),
-        old::Did::Background => (Asked::Background, *s),
         old::Did::Held { .. } => unreachable!(),
     };
     if crate::settingsacts::asked(&out) != asked {
@@ -607,9 +617,9 @@ fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
 
 /// Everything in rounds of made-up windows: how many things, lists and places were the same,
 /// and the first that weren't.
-fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
+fn same(rounds: usize) -> Result<(usize, usize, usize, usize, usize), String> {
     let mut d = Dice(0x5e77_1a65);
-    let (mut things, mut lists, mut places, mut presses) = (0, 0, 0, 0);
+    let (mut things, mut lists, mut places, mut presses, mut strokes) = (0, 0, 0, 0, 0);
     for round in 0..rounds {
         WIDER.with(|w| w.set(*d.pick(&[1, 1, 2, 3])));
         let many = if d.below(4) == 0 { 60 } else { 14 };
@@ -627,7 +637,7 @@ fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
             // (Narrow enough that a row's buttons come up against its words.)
             1 => 560 + d.below(240) as i32,
             _ => *d.pick(&[400i32, 760, 1000, 1280, 1900]) + d.below(50) as i32,
-        }, *d.pick(&[60i32, 300, 620, 900, 1400]) + d.below(50) as i32);
+        }, *d.pick(&[60i32, 300, 420, 620, 680, 900, 1400]) + d.below(50) as i32);
         for page in 0..11usize {
             let open = (d.below(3) == 0).then(|| (d.below(11) as usize, kernel::gfx::Rect::new(r.x + d.below(900) as i32, r.y + d.below(900) as i32, 92 + d.below(200) as i32, 38)));
             let app = old::SettingsApp {
@@ -637,7 +647,8 @@ fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
                 // (February often, and in years that end a century, where its length is told by more.)
                 month: (*d.pick(&[1900u16, 2000, 2024, 2026, 2027, 2100, 2400]) + if d.below(2) == 0 { 0 } else { d.below(4) as u16 }, if d.below(3) == 0 { 2 } else { 1 + d.below(12) as u8 }),
                 open: open.map(|(k, b)| (DROPS[k], b)),
-                bg_picker: false,
+                // (Now and then the background chooser is open over the page.)
+                bg_picker: d.below(8) == 0,
                 region: (d.below(3) == 0).then(|| d.below(5) as usize),
                 pick_layout: [None, Some(false), Some(true)][d.below(3) as usize],
                 scroll: if d.below(2) == 0 { 0 } else { d.below(1500) as i32 },
@@ -654,19 +665,6 @@ fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
             if was != is {
                 let k = was.iter().zip(&is).position(|(a, b)| a != b).unwrap_or(was.len().min(is.len()));
                 return Err(format!("thing {} of {} (the part has {}): {:?} by the Rust, {:?} by Bravo\n        {}", k + 1, was.len(), is.len(), was.get(k), is.get(k), said()));
-            }
-            // And what the kernel's Rust makes of the part's things is what the old layout made
-            // (a face aside: the old one held the person, the new one says who).
-            for ((b, it), i) in app.items(r, &s, (f.screen_wide as usize, f.screen_tall as usize), f.saved).iter().zip(&is) {
-                let (place, made) = crate::settingsacts::thing(i);
-                let (old_said, new_said) = (format!("{:?} {:?}", b, it), format!("{:?} {:?}", place, made));
-                let same = match (it, &made) {
-                    (old::It::Face { person }, crate::settingsacts::It::Face { id }) => person.id == *id && format!("{:?}", b) == format!("{:?}", place),
-                    _ => old_said == new_said,
-                };
-                if !same {
-                    return Err(format!("a thing as the window keeps it: {} by the old Rust, {} from the part's\n        {}", old_said, new_said, said()));
-                }
             }
             things += was.len();
             // Every list that drops down.
@@ -705,6 +703,14 @@ fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
                 let b = d.pick(&choices);
                 points.push((b.x + d.below(b.w.max(1) as u64) as i32, b.y + d.below(b.h.max(1) as u64) as i32));
             }
+            if app.bg_picker {
+                // (The chooser's small pictures and its "Done".)
+                let inside = old::SettingsApp::content(r);
+                let tiles = [old::SettingsApp::photo_tile(inside, d.below(6) as usize), old::SettingsApp::colour_tile(inside, d.below(6) as usize), old::SettingsApp::custom_tile(inside), old::SettingsApp::bg_done(inside)];
+                for b in [*d.pick(&tiles), *d.pick(&tiles)] {
+                    points.push((b.x + d.below(b.w.max(1) as u64) as i32, b.y + d.below(b.h.max(1) as u64) as i32));
+                }
+            }
             for (x, y) in points {
                 press_same(&app, &f, &s, r, x, y).map_err(|why| format!("a press at ({}, {}): {}\n        {}", x, y, why, said()))?;
                 presses += 1;
@@ -722,9 +728,44 @@ fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
                 return Err(format!("how far the page goes: {} by the Rust, {:?} by Bravo\n        {}", app.max_scroll(r, &s, screen), far, said()));
             }
             presses += 2;
+            // Esc, and a key that does nothing.
+            for key in [1u8, 0x1c] {
+                let mut keyed = old::SettingsApp { ..app };
+                keyed.on_key(key);
+                let is = ask("keyed", vec![shown.val(), Val::Whole(key as i64)]).map(|v| sf::Shown::of(&v));
+                if is != Some(shown_of(&keyed)) {
+                    return Err(format!("the key {:#x}: {:?} by the Rust, {:?} by Bravo\n        {}", key, shown_of(&keyed), is, said()));
+                }
+                presses += 1;
+            }
+            // The window drawn: every stroke, in order. With one of the two screens of
+            // Display's picture held, half the time there are two.
+            let screens: Vec<kernel::gfx::Rect> = (0..2).filter_map(|k| laid.iter().find(|(_, it)| matches!(it, old::It::Monitor { .. }) && it.act() == old::Act::MainScreen(k)).map(|(b, _)| *b)).collect();
+            let held = (screens.len() == 2 && d.below(2) == 0).then(|| {
+                let which = d.below(2) as usize;
+                let from = (screens[which].x + d.below(screens[which].w.max(1) as u64) as i32, screens[which].y + d.below(screens[which].h.max(1) as u64) as i32);
+                let mut held = old::held::ScreenDrag { which, from, to: from, moved: false, at: [screens[0], screens[1]] };
+                // (Not moved, a wobble, or somewhere else.)
+                match d.below(4) {
+                    0 => {}
+                    1 => { held.drag(from.0 + d.below(9) as i32 - 4, from.1 + d.below(9) as i32 - 4); }
+                    _ => { held.drag(from.0 + d.below(601) as i32 - 300, from.1 + d.below(401) as i32 - 200); }
+                }
+                held
+            });
+            let mut canvas = old::Rec::default();
+            app.draw(&mut canvas, r, &s, screen, f.saved, held.as_ref());
+            let rect_of = |b: &kernel::gfx::Rect| sf::Rect { x: b.x as i64, y: b.y as i64, wide: b.w as i64, tall: b.h as i64 };
+            let told = held.as_ref().map_or(sf::Held::default(), |h| sf::Held { which: h.which as i64, from_x: h.from.0 as i64, from_y: h.from.1 as i64, to_x: h.to.0 as i64, to_y: h.to.1 as i64, moved: h.moved, first: rect_of(&h.at[0]), second: rect_of(&h.at[1]) });
+            let Some(is) = ask("drawn", vec![f.val(), shown.val(), settings_val(&s), window.val(), Val::Truth(held.is_some()), told.val()]).map(|v| v.items().iter().map(sf::Stroke::of).collect::<Vec<_>>()) else { return Err(format!("the part drew nothing\n        {}", said())) };
+            if is != canvas.strokes {
+                let k = canvas.strokes.iter().zip(&is).position(|(a, b)| a != b).unwrap_or(canvas.strokes.len().min(is.len()));
+                return Err(format!("stroke {} of {} (the part has {}): {:?} by the Rust, {:?} by Bravo; held {:?}\n        {}", k + 1, canvas.strokes.len(), is.len(), canvas.strokes.get(k), is.get(k), told, said()));
+            }
+            strokes += is.len();
         }
     }
-    Ok((things, lists, places, presses))
+    Ok((things, lists, places, presses, strokes))
 }
 
 /// How long a page takes to lay out, the Rust's way and the part's (with what the kernel's
@@ -757,7 +798,7 @@ pub fn speed() {
     };
     for page in 0..11usize {
         let app = old::SettingsApp { page: old::Page::ALL[page], t: (2026, 12, 25, 10, 0), edited: false, month: (2026, 12), open: None, bg_picker: false, region: None, pick_layout: None, scroll: 0, all_outputs: false, remove_ask: None };
-        let shown = sf::Shown { page: page as i64, year: 2026, month: 12, day: 25, hour: 10, minute: 0, edited: false, calendar_year: 2026, calendar_month: 12, open: -1, from: sf::Rect::default(), region: -1, layouts: -1, scrolled: 0, all_outputs: false, remove_asked: -1 };
+        let shown = sf::Shown { page: page as i64, year: 2026, month: 12, day: 25, hour: 10, minute: 0, edited: false, calendar_year: 2026, calendar_month: 12, open: -1, from: sf::Rect::default(), region: -1, layouts: -1, scrolled: 0, all_outputs: false, remove_asked: -1, choosing: false };
         let (was, things) = timed(&mut || app.items(r, &s, (1920, 1080), true).len());
         let (told, _) = timed(&mut || {
             let v = vec![f.val(), shown.val(), settings_val(&s), window.val()];
@@ -765,7 +806,7 @@ pub fn speed() {
             v.len()
         });
         let (asked, _) = timed(&mut || ask("items", vec![f.val(), shown.val(), settings_val(&s), window.val()]).map_or(0, |v| v.items().len()));
-        let (all, _) = timed(&mut || ask("items", vec![f.val(), shown.val(), settings_val(&s), window.val()]).map_or(0, |v| v.items().iter().map(|i| crate::settingsacts::thing(&sf::Item::of(i))).count()));
+        let (all, _) = timed(&mut || ask("items", vec![f.val(), shown.val(), settings_val(&s), window.val()]).map_or(0, |v| v.items().iter().map(|i| sf::Item::of(i)).count()));
         println!("      {:?}: {} things; the Rust {:.0} millionths of a second; with the part {:.0} ({:.0} of them the facts made what it takes, {:.0} its things made the window's)", old::Page::ALL[page], things, was, all, told, all - asked);
     }
 }
@@ -858,9 +899,9 @@ pub fn exact(score: &mut Score) {
     }
     let done = std::panic::catch_unwind(|| same(rounds)).unwrap_or_else(|e| Err(format!("something stopped the program: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())));
     std::panic::set_hook(quiet);
-    let (things, lists, places, presses) = *done.as_ref().unwrap_or(&(0, 0, 0, 0));
+    let (things, lists, places, presses, strokes) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
     score.check(
-        &format!("settings window: {} windows of every page, {} things on them, {} lists that drop down and {} places of their choices are the Rust's; {} presses and turns of the wheel leave what the Rust's left", rounds * 11, things, lists, places, presses),
+        &format!("settings window: {} windows of every page, {} things on them, {} lists that drop down and {} places of their choices are the Rust's; {} presses, keys and turns of the wheel leave what the Rust's left; {} strokes drawn are the Rust's, each in its turn", rounds * 11, things, lists, places, presses, strokes),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),
     );

@@ -3194,10 +3194,6 @@ mod settingscheck;
 #[path = "../../../src/settingsacts.rs"]
 #[allow(dead_code)]
 mod settingsacts;
-/// (What `settingsacts.rs` takes from the kernel's drawing.)
-mod gfx {
-    pub use crate::reference::settingsui::kernel::gfx::{rgb, Rect, Size};
-}
 /// (The records of the Settings window's part, as the kernel hands them over.)
 #[path = "../../../src/settingsfacts.rs"]
 mod settingsfacts;

@@ -85,6 +85,10 @@ pub mod kernel {
         pub const fn rgb(r: u8, g: u8, b: u8) -> u32 {
             (r as u32) << 16 | (g as u32) << 8 | b as u32
         }
+        /// The highlight colour, as the facts have it.
+        pub fn accent() -> u32 {
+            super::fact(|f| f.accent as u32)
+        }
         /// How wide words are: made up, the same for the part (`crate::settingscheck`).
         pub fn text_width(s: &str, _size: Size, bold: bool) -> i32 {
             crate::settingscheck::wide(s, bold)
@@ -2384,7 +2388,6 @@ pub enum Did {
     BtPair([u8; 6]),
     BtForget([u8; 6]),
     ResetClock,
-    Background,
     Held { which: usize, at: (i32, i32), first: Rect, second: Rect },
 }
 
@@ -2447,6 +2450,15 @@ impl SettingsApp {
 
     pub fn on_press(&mut self, x: i32, y: i32, r: Rect, s: &Settings, screen: (usize, usize)) -> Did {
         let cr = Self::content(r);
+        if self.bg_picker {
+            for (k, p) in Page::ALL.iter().enumerate() {
+                if Self::side_item(r, k).contains(x, y) {
+                    self.show(*p, false);
+                    return Did::Redraw;
+                }
+            }
+            return self.bg_picker_press(x, y, cr, s);
+        }
         if let Some((d, _)) = self.open {
             let picked = self.option_rects(cr, s).iter().position(|b| b.contains(x, y));
             self.open = None;
@@ -2476,7 +2488,10 @@ impl SettingsApp {
                 }
                 return Did::Redraw;
             }
-            Act::BgPicker => return Did::Background,
+            Act::BgPicker => {
+                self.bg_picker = true;
+                return Did::Redraw;
+            }
             Act::Size(i) => n.size = i,
             Act::Clock24(v) => n.clock24 = v,
             Act::ShowDate => n.show_date = !n.show_date,
@@ -2617,6 +2632,366 @@ impl SettingsApp {
         let old = self.scroll;
         self.scroll = (old + delta as i32 * 60).clamp(0, self.max_scroll(r, s, screen));
         self.scroll != old
+    }
+}
+
+/// A canvas that only notes what's drawn on it, as the part's strokes (`settingsfacts::Stroke`):
+/// what the window's own Rust drew until 29 December 2026, to hold the part's `drawn` to.
+#[derive(Default)]
+pub struct Rec {
+    pub strokes: Vec<crate::settingsfacts::Stroke>,
+}
+
+impl Rec {
+    #[allow(clippy::too_many_arguments)]
+    fn note(&mut self, kind: i64, n: [i32; 6], shade: u32, words: &str, big: bool, strong: bool) {
+        self.strokes.push(crate::settingsfacts::Stroke { kind, a: n[0] as i64, b: n[1] as i64, c: n[2] as i64, d: n[3] as i64, e: n[4] as i64, f: n[5] as i64, shade: shade as i64, words: String::from(words), big, strong });
+    }
+    pub fn fill_rect(&mut self, x: i32, y: i32, w: i32, h: i32, col: u32) {
+        self.note(0, [x, y, w, h, 0, 0], col, "", false, false);
+    }
+    pub fn round_rect(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, col: u32) {
+        self.note(1, [x, y, w, h, r, 0], col, "", false, false);
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn round_rect_alpha(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, col: u32, alpha: u32) {
+        self.note(2, [x, y, w, h, r, alpha as i32], col, "", false, false);
+    }
+    pub fn circle(&mut self, x: i32, y: i32, r: i32, col: u32) {
+        self.note(4, [x, y, r, 0, 0, 0], col, "", false, false);
+    }
+    pub fn triangle(&mut self, p: [(i32, i32); 3], col: u32) {
+        self.note(6, [p[0].0, p[0].1, p[1].0, p[1].1, p[2].0, p[2].1], col, "", false, false);
+    }
+    pub fn text(&mut self, x: i32, y: i32, s: &str, size: Size, bold: bool, col: u32) {
+        self.note(7, [x, y, 0, 0, 0, 0], col, s, size == Size::Medium, bold);
+    }
+    pub fn text_centered(&mut self, x: i32, y: i32, s: &str, size: Size, bold: bool, col: u32) {
+        self.note(8, [x, y, 0, 0, 0, 0], col, s, size == Size::Medium, bold);
+    }
+    pub fn set_clip(&mut self, r: Rect) {
+        self.note(9, [r.x, r.y, r.w, r.h, 0, 0], 0, "", false, false);
+    }
+    pub fn outline_rect(&mut self, x: i32, y: i32, w: i32, h: i32, col: u32) {
+        self.note(12, [x, y, w, h, 0, 0], col, "", false, false);
+    }
+    #[allow(clippy::too_many_arguments)]
+    pub fn shadow(&mut self, x: i32, y: i32, w: i32, h: i32, r: i32, blur: i32, alpha: u32) {
+        self.note(13, [x, y, w, h, r, blur], alpha, "", false, false);
+    }
+    pub fn reset_clip(&mut self) {
+        self.note(14, [0; 6], 0, "", false, false);
+    }
+    /// A small picture of a background, and a person's face: the kernel's own to draw.
+    pub fn background(&mut self, b: Rect, bg: usize, selected: bool) {
+        self.note(20, [b.x, b.y, b.w, b.h, bg as i32, selected as i32], 0, "", false, false);
+    }
+    pub fn face(&mut self, x: i32, y: i32, r: i32, id: u32) {
+        self.note(21, [x, y, r, 0, id as i32, 0], 0, "", false, false);
+    }
+}
+
+impl SettingsApp {
+    /// The window drawn, as the Settings window's own Rust drew it until 29 December 2026 (the
+    /// part's `drawn` took its place), onto a canvas that only notes what's drawn.
+    pub fn draw(&self, c: &mut Rec, r: Rect, s: &Settings, screen: (usize, usize), saved: bool, held: Option<&held::ScreenDrag>) {
+        c.fill_rect(r.x, r.y, r.w, r.h, PAGE_BG);
+        c.fill_rect(r.x, r.y, SIDEBAR, r.h, SIDE_BG);
+        c.fill_rect(r.x + SIDEBAR - 1, r.y, 1, r.h, LINE);
+        c.text(r.x + 24, r.y + 20, "Settings", Size::Medium, true, INK);
+        let cr = Self::content(r);
+        if self.bg_picker {
+            self.draw_sidebar_only(c, r, s);
+            self.draw_bg_picker(c, cr, s);
+            return;
+        }
+        let items = self.items(r, s, screen, saved);
+        // Sidebar items aren't scrolled; the page is, under its title.
+        for (b, it) in items.iter().filter(|(_, it)| matches!(it, It::Side { .. })) {
+            Self::draw_item(self, c, *b, it, s);
+        }
+        // (Where there's room under the sidebar.)
+        let last = Self::side_item(r, Page::ALL.len() - 1);
+        if r.y + r.h - 34 > last.y + last.h + 8 {
+            c.text(r.x + 24, r.y + r.h - 34, if saved { "Changes are saved" } else { "Changes last until turned off" }, Size::Small, false, DIM);
+        }
+        let body = Rect::new(cr.x, cr.y + 64, cr.w, cr.h - 64);
+        c.set_clip(body);
+        // (A screen of Display's picture that's held and has moved is drawn last, where the
+        // pointer has it, over a pale mark of where it would come to rest.)
+        let held = held.filter(|d| d.moved);
+        let is_held = |it: &It| held.is_some_and(|d| matches!(it, It::Monitor { .. }) && it.act() == Act::MainScreen(d.which));
+        for (b, it) in items.iter().filter(|(_, it)| !matches!(it, It::Side { .. }) && !is_held(it)) {
+            Self::draw_item(self, c, *b, it, s);
+        }
+        if let (Some(d), Some((_, it))) = (held, items.iter().find(|(_, it)| is_held(it))) {
+            let rest = d.rest(s.align);
+            c.round_rect_alpha(rest.x, rest.y, rest.w, rest.h, 8, kernel::gfx::accent(), 70);
+            Self::draw_item(self, c, d.now()[d.which], it, s);
+        }
+        c.reset_clip();
+        c.set_clip(r);
+        c.fill_rect(cr.x, cr.y, cr.w, 64, PAGE_BG);
+        c.text(cr.x + 32, cr.y + 22, self.page.name(), Size::Medium, true, INK);
+        // An open list goes over everything.
+        if let Some((d, _)) = self.open {
+            let rects = self.option_rects(cr, s);
+            let (opts, _, sel) = self.options(d, s);
+            if let (Some(f), Some(l)) = (rects.first(), rects.last()) {
+                let (x0, y0) = (rects.iter().map(|b| b.x).min().unwrap_or(f.x) - 6, f.y - 6);
+                let (x1, y1) = (rects.iter().map(|b| b.x + b.w).max().unwrap_or(l.x + l.w) + 6, l.y + l.h + 6);
+                c.shadow(x0, y0, x1 - x0, y1 - y0, 10, 14, 70);
+                c.round_rect(x0, y0, x1 - x0, y1 - y0, 10, rgb(255, 255, 255));
+                c.outline_rect(x0, y0, x1 - x0, y1 - y0, LINE);
+            }
+            for (i, b) in rects.iter().enumerate() {
+                let on = sel == Some(i);
+                if on {
+                    c.round_rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4, 6, kernel::gfx::accent());
+                }
+                let col = if on { rgb(255, 255, 255) } else { INK };
+                if b.w <= 60 {
+                    c.text_centered(b.x + b.w / 2, b.y + 8, &opts[i], Size::Small, on, col);
+                } else {
+                    c.text(b.x + 14, b.y + 8, &opts[i], Size::Small, on, col);
+                }
+            }
+        }
+    }
+
+    fn draw_sidebar_only(&self, c: &mut Rec, r: Rect, s: &Settings) {
+        for (k, p) in Page::ALL.iter().enumerate() {
+            let b = Self::side_item(r, k);
+            self.draw_item(c, b, &It::Side { page: *p, on: *p == self.page }, s);
+        }
+    }
+
+    fn draw_item(&self, c: &mut Rec, b: Rect, it: &It, s: &Settings) {
+        match it {
+            It::Card => {
+                c.round_rect(b.x, b.y, b.w, b.h, 12, rgb(255, 255, 255));
+                c.outline_rect(b.x + 6, b.y, b.w - 12, 1, LINE);
+                c.outline_rect(b.x + 6, b.y + b.h - 1, b.w - 12, 1, LINE);
+            }
+            It::Text { s: t, size, bold, col } => {
+                if t.is_empty() {
+                    c.fill_rect(b.x, b.y, b.w, b.h, *col);
+                } else {
+                    c.text(b.x, b.y, t, *size, *bold, *col);
+                }
+            }
+            It::Button { label, primary, act } => {
+                let enabled = *act != Act::None;
+                let (bg, fg) = match (primary, enabled) {
+                    (true, true) => (kernel::gfx::accent(), rgb(255, 255, 255)),
+                    (_, false) => (rgb(240, 242, 245), rgb(176, 182, 190)),
+                    _ => (OFF, INK),
+                };
+                c.round_rect(b.x, b.y, b.w, b.h, 8, bg);
+                c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
+            }
+            It::Seg { label, on, ok, ends, .. } => {
+                let bg = if *on { kernel::gfx::accent() } else { OFF };
+                let fg = if *on { rgb(255, 255, 255) } else if *ok { INK } else { rgb(180, 186, 194) };
+                // Rounded only at the outer ends.
+                c.round_rect(b.x, b.y, b.w, b.h, 8, bg);
+                if !ends.0 {
+                    c.fill_rect(b.x, b.y, 10, b.h, bg);
+                }
+                if !ends.1 {
+                    c.fill_rect(b.x + b.w - 10, b.y, 10, b.h, bg);
+                    c.fill_rect(b.x + b.w - 1, b.y + 8, 1, b.h - 16, if *on { bg } else { rgb(210, 214, 220) });
+                }
+                c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, true, fg);
+            }
+            It::Face { person } => c.face(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, person.id),
+            It::Slider { value, max, .. } => {
+                // The track with a mark at each step (a bigger one at normal), filled up to
+                // the knob.
+                let (max, v) = (*max as i32, *value as i32);
+                let cy = b.y + b.h / 2;
+                let x_of = |k: i32| b.x + 8 + (b.w - 16) * (k - 1) / (max - 1).max(1);
+                c.round_rect(b.x, cy - 3, b.w, 6, 3, rgb(214, 218, 224));
+                c.round_rect(b.x, cy - 3, x_of(v) - b.x, 6, 3, kernel::gfx::accent());
+                for k in 1..=max {
+                    let h = if k == 10 { 7 } else { 3 };
+                    c.fill_rect(x_of(k), cy + 6, 1, h, if k == 10 { INK } else { DIM });
+                }
+                c.circle(x_of(v), cy, 10, kernel::gfx::accent());
+                c.circle(x_of(v), cy, 7, rgb(255, 255, 255));
+            }
+            It::Toggle { on, .. } => {
+                c.round_rect(b.x, b.y, b.w, b.h, b.h / 2, if *on { kernel::gfx::accent() } else { rgb(204, 208, 214) });
+                let k = b.h - 6;
+                let kx = if *on { b.x + b.w - 3 - k } else { b.x + 3 };
+                c.circle(kx + k / 2, b.y + b.h / 2, k / 2, rgb(255, 255, 255));
+            }
+            It::Drop { label, act } => {
+                let enabled = *act != Act::None;
+                let open = matches!((self.open, act), (Some((d, _)), Act::Open(e)) if d == *e);
+                c.round_rect(b.x, b.y, b.w, b.h, 8, if open { kernel::gfx::accent() } else { rgb(214, 218, 224) });
+                c.round_rect(b.x + 1, b.y + 1, b.w - 2, b.h - 2, 7, rgb(255, 255, 255));
+                c.text(b.x + 14, b.y + b.h / 2 - 9, label, Size::Small, false, if enabled { INK } else { DIM });
+                if enabled {
+                    let (ax, ay) = (b.x + b.w - 22, b.y + b.h / 2 - 2);
+                    c.triangle([(ax - 5, ay - 2), (ax + 5, ay - 2), (ax, ay + 4)], DIM);
+                }
+            }
+            It::Day { label, sel, today, .. } => {
+                if *sel {
+                    c.round_rect(b.x, b.y, b.w, b.h, 8, kernel::gfx::accent());
+                } else if *today {
+                    c.round_rect(b.x, b.y, b.w, b.h, 8, rgb(222, 234, 252));
+                }
+                c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, label, Size::Small, *sel || *today, if *sel { rgb(255, 255, 255) } else { INK });
+            }
+            It::BgPreview => self.draw_bg_tile(c, b, s.background, false),
+            It::Radio { on, .. } => {
+                let (cx, cy, r) = (b.x + b.w / 2, b.y + b.h / 2, b.w / 2);
+                c.circle(cx, cy, r, if *on { kernel::gfx::accent() } else { rgb(190, 196, 204) });
+                c.circle(cx, cy, r - 2, rgb(255, 255, 255));
+                if *on {
+                    c.circle(cx, cy, r - 6, kernel::gfx::accent());
+                }
+            }
+            It::Hit { .. } => {}
+            It::Monitor { name, res, main, shows, .. } => {
+                c.round_rect(b.x, b.y, b.w, b.h, 8, if *main { kernel::gfx::accent() } else { rgb(70, 76, 88) });
+                let glass = match (shows, main) {
+                    (2, _) => rgb(28, 30, 36),
+                    (_, true) => rgb(92, 158, 230),
+                    _ => rgb(126, 176, 228),
+                };
+                let inner = Rect::new(b.x + 4, b.y + 4, b.w - 8, b.h - 8);
+                c.round_rect(inner.x, inner.y, inner.w, inner.h, 5, glass);
+                if *main {
+                    // The dock.
+                    let dw = (inner.w / 3).max(12);
+                    c.round_rect(inner.x + (inner.w - dw) / 2, inner.y + inner.h - 9, dw, 5, 2, rgb(240, 244, 250));
+                }
+                let white = rgb(255, 255, 255);
+                let line2 = match shows {
+                    1 => String::from("Same picture"),
+                    2 => String::from("Not used"),
+                    _ => res.clone(),
+                };
+                let n = kernel::photos::ellipsize(name, inner.w - 8, Size::Small, true);
+                let l2 = kernel::photos::ellipsize(&line2, inner.w - 8, Size::Small, false);
+                let cy = inner.y + inner.h / 2;
+                let col = if *shows == 2 { rgb(150, 156, 166) } else { white };
+                if inner.h >= 52 {
+                    c.text_centered(inner.x + inner.w / 2, cy - 21, &n, Size::Small, true, col);
+                    c.text_centered(inner.x + inner.w / 2, cy + 1, &l2, Size::Small, false, col);
+                } else {
+                    c.text_centered(inner.x + inner.w / 2, cy - 10, &n, Size::Small, true, col);
+                }
+            }
+            It::Side { page, on } => {
+                if *on {
+                    c.round_rect(b.x, b.y, b.w, b.h, 10, rgb(255, 255, 255));
+                    c.round_rect(b.x + 4, b.y + b.h / 4, 4, b.h / 2, 2, kernel::gfx::accent());
+                }
+                if b.h >= 46 {
+                    c.text(b.x + 18, b.y + 6, page.name(), Size::Small, true, if *on { kernel::gfx::accent() } else { INK });
+                    c.text(b.x + 18, b.y + 27, page.blurb(), Size::Small, false, DIM);
+                } else {
+                    // A short window: the names only.
+                    c.text(b.x + 18, b.y + (b.h - 18) / 2, page.name(), Size::Small, true, if *on { kernel::gfx::accent() } else { INK });
+                }
+            }
+        }
+    }
+
+    pub fn tile_w(r: Rect) -> i32 {
+        ((r.w - 64 - 4 * 16) / 5).min(170)
+    }
+    pub fn photo_tile(r: Rect, i: usize) -> Rect {
+        let tw = Self::tile_w(r);
+        Rect::new(r.x + 32 + i as i32 * (tw + 16), r.y + 112, tw, tw * 5 / 8)
+    }
+    pub fn colour_tile(r: Rect, i: usize) -> Rect {
+        let tw = Self::tile_w(r);
+        Rect::new(r.x + 32 + i as i32 * (tw + 16), Self::photo_tile(r, 0).y + tw * 5 / 8 + 72, tw, 56)
+    }
+    pub fn custom_tile(r: Rect) -> Rect {
+        let tw = Self::tile_w(r);
+        Rect::new(r.x + 32, Self::colour_tile(r, 0).y + 56 + 50, tw, tw * 5 / 8)
+    }
+    pub fn bg_done(r: Rect) -> Rect {
+        Rect::new(r.x + r.w - 148, r.y + 16, 116, 38)
+    }
+
+    /// A small picture of background `bg` in `b`: the kernel's own to draw (noted).
+    fn draw_bg_tile(&self, c: &mut Rec, b: Rect, bg: usize, selected: bool) {
+        c.background(b, bg, selected);
+    }
+
+    fn draw_bg_picker(&self, c: &mut Rec, r: Rect, s: &Settings) {
+        c.text(r.x + 32, r.y + 22, "Choose a background", Size::Medium, true, INK);
+        let b = Self::bg_done(r);
+        c.round_rect(b.x, b.y, b.w, b.h, 8, kernel::gfx::accent());
+        c.text_centered(b.x + b.w / 2, b.y + b.h / 2 - 9, "Done", Size::Small, true, rgb(255, 255, 255));
+        c.text(r.x + 32, Self::photo_tile(r, 0).y - 32, "Nature photos", Size::Small, true, DIM);
+        let (photos, colours, first_photo, own_picture) = fact(|f| (f.photos.clone(), f.colours.clone(), f.first_photo as usize, f.own_picture));
+        let custom = first_photo + photos.len();
+        for (i, p) in photos.iter().enumerate() {
+            let b = Self::photo_tile(r, i);
+            self.draw_bg_tile(c, b, first_photo + i, s.background == first_photo + i);
+            c.text_centered(b.x + b.w / 2, b.y + b.h + 8, p, Size::Small, false, INK);
+        }
+        c.text(r.x + 32, Self::colour_tile(r, 0).y - 32, "Colours", Size::Small, true, DIM);
+        for (i, name) in colours.iter().enumerate() {
+            let b = Self::colour_tile(r, i);
+            self.draw_bg_tile(c, b, i, s.background == i);
+            c.text_centered(b.x + b.w / 2, b.y + 17, name, Size::Small, true, fact(|f| f.inks.get(i).copied().unwrap_or(0) as u32));
+        }
+        let b = Self::custom_tile(r);
+        c.text(r.x + 32, b.y - 32, "Your photo", Size::Small, true, DIM);
+        self.draw_bg_tile(c, b, custom, s.background == custom && own_picture);
+        let x = b.x + b.w + 24;
+        c.text(x, b.y + 10, "To use one of your own photos, open it in Photos", Size::Small, false, INK);
+        c.text(x, b.y + 34, "and press \"Desktop picture\" at the top.", Size::Small, false, INK);
+        if own_picture && s.background != custom {
+            c.text(x, b.y + 66, "Or click the picture on the left to use it again.", Size::Small, false, DIM);
+        }
+    }
+
+
+    fn bg_picker_press(&mut self, x: i32, y: i32, r: Rect, s: &Settings) -> Did {
+        if Self::bg_done(r).contains(x, y) {
+            self.bg_picker = false;
+            return Did::Redraw;
+        }
+        let (photos, colours, first_photo, own_picture) = fact(|f| (f.photos.len(), f.colours.len(), f.first_photo as usize, f.own_picture));
+        let mut n = *s;
+        for i in 0..photos {
+            if Self::photo_tile(r, i).contains(x, y) {
+                n.background = first_photo + i;
+            }
+        }
+        for i in 0..colours {
+            if Self::colour_tile(r, i).contains(x, y) {
+                n.background = i;
+            }
+        }
+        if own_picture && Self::custom_tile(r).contains(x, y) {
+            n.background = first_photo + photos;
+        }
+        if n != *s {
+            Did::Change(n)
+        } else {
+            Did::None
+        }
+    }
+
+    /// Esc closes an open list or the background chooser.
+    pub fn on_key(&mut self, sc: u8) -> bool {
+        if sc == 0x01 && (self.open.is_some() || self.bg_picker) {
+            self.open = None;
+            self.bg_picker = false;
+            return true;
+        }
+        false
     }
 }
 
