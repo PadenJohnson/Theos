@@ -1025,6 +1025,25 @@ fn saving(files: &[(String, u32, Vec<u8>)]) -> Result<(usize, usize), String> {
         if new::PdfFile::open(is).map(|f| f.pages.len()) != Ok(sheets.len()) {
             return Err(format!("saving {}: what was saved doesn't open with its {} pages", round, sheets.len()));
         }
+        // With a blank sheet put among them (a page of its own kind since 29 December 2026:
+        // the Rust never wrote one, so there's nothing to hold it to but what it must be): it
+        // opens again with one page more, that page a Letter sheet lying as it was asked to,
+        // with no picture on it, turned as asked.
+        let at = d.below(sheets.len() as u64 + 1) as usize;
+        let (on_its_side, turned) = (d.below(2) == 0, [0, 90, 180, 270][d.below(4) as usize]);
+        let (_, over) = added(&mut d);
+        let mut with: Vec<ne::OutPage> = sheets.iter().map(|s| ne::OutPage { src: if s.0 < opened.len() { ne::PageSrc::Pdf { file: &opened[s.0].1, index: s.1 } } else { ne::PageSrc::Photo(&photos[s.0 - opened.len()].1) }, rotate: s.2, overlays: &s.4 }).collect();
+        with.insert(at, ne::OutPage { src: ne::PageSrc::Blank { on_its_side }, rotate: turned, overlays: &over });
+        let is = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| ne::save(&with, title))).map_err(|_| format!("saving {} with a blank sheet: it panicked", round))?;
+        if let Some(why) = crate::host_parts::stops_taken().first() {
+            return Err(format!("saving {} with a blank sheet: the program in Bravo stopped: {}", round, why));
+        }
+        let again = new::PdfFile::open(is).map_err(|e| format!("saving {} with a blank sheet: what was saved doesn't open: {}", round, e))?;
+        let wanted = if on_its_side { [0.0, 0.0, 792.0, 612.0] } else { [0.0, 0.0, 612.0, 792.0] };
+        match again.pages.get(at) {
+            Some(p) if again.pages.len() == sheets.len() + 1 && p.media == wanted && p.rotate == turned && p.resources.get("XObject").is_none() => {}
+            p => return Err(format!("saving {} with a blank sheet as page {} of {}: it came back as {} pages, that one {:?}", round, at + 1, sheets.len() + 1, again.pages.len(), p.map(|p| (p.media, p.rotate, p.resources.get("XObject").is_some())))),
+        }
         saved += 1;
         bytes += was.len();
     }
@@ -1151,7 +1170,7 @@ pub fn exact(score: &mut Score, rounds: usize) {
         || format!("{} otherwise\n{}", wrong.len(), wrong.iter().take(6).cloned().collect::<Vec<_>>().join("\n")),
     );
     let (n, b) = kept.clone().unwrap_or((0, 0));
-    score.check(&format!("pdf: files saved from pages of others, photos and what's added on top are the Rust's to the byte ({} of them, {} KB), and open again", n, b / 1024), kept.is_ok(), || kept.clone().err().unwrap_or_default());
+    score.check(&format!("pdf: files saved from pages of others, photos and what's added on top are the Rust's to the byte ({} of them, {} KB), and open again; each saved once more with a blank sheet among its pages opens with that sheet as it was asked for", n, b / 1024), kept.is_ok(), || kept.clone().err().unwrap_or_default());
     // (Colour functions, made up and in the files here: `func.bravo`.)
     functions_checked(score, rounds.min(200), &files);
     if !stops.is_empty() {

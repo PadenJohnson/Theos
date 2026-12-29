@@ -84,10 +84,10 @@ plan() {
       said_first=("Paint: saved new \"Walk\.png\"")
       made=("Walk.png") ;;
     PDF)
-      what="a new PDF with a blank page saved; the file in the library afterwards"
-      first=("point:923,72$P" click wait:5000 key:ctrl+s wait:3000 "type:Walk" key:ret wait:6000)
+      what="a new PDF, a blank page added to its first, saved; the file in the library afterwards, two Letter pages"
+      first=("point:923,72$P" click wait:5000 "point:1003,107$P" click wait:3000 key:ctrl+s wait:3000 "type:Walk" key:ret wait:6000)
       said_first=("PDF: saved new \"Walk\.pdf\"")
-      made=("Walk.pdf") ;;
+      made=("Walk.pdf:/Count 2" "Walk.pdf:/MediaBox [0 0 612 792]") ;;
     Calculator)
       what="a sum worked out; what it showed read again at the next start"
       first=("type:2+3" key:ret wait:3000)
