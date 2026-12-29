@@ -14,6 +14,11 @@
 -- far down them the window is after the wheel, a key, a page gone to or the pages made
 -- bigger (`wheeled`, `keyed`, `brought_to`, `resized`, `held`), and which page a press is
 -- on. The sums are the Rust's own, in numbers of 32 bits as it worked them out.
+--
+-- One thing here the Rust never did: the strip of small pages moves. It stood still, and
+-- in a PDF of more pages than the strip has room for, the rest couldn't be reached. It
+-- moves with the wheel while the pointer's over it (`wheeled_at`), and it follows the page
+-- the window's at.
 
 use graphics
 use machine
@@ -908,16 +913,44 @@ function small_in(window: Rect, area: Rect, view: View, pages: whole) returns li
     return out
 end
 
--- The view no further down than the pages go, and no further up than their beginning.
+-- The strip no further down than the small pages go, and no further up than the first.
+function strip_held(area: Rect, view: View, pages: whole) returns View
+    var now = view
+    let furthest = max(10 + pages * small_apart - area.tall, 0)
+    now.strip_down = min(max(view.strip_down, 0), furthest)
+    return now
+end
+
+-- The strip where the small page of the page the window's at shows whole, with a little
+-- room above and below it: moved no further than that takes (its top before its bottom,
+-- where the strip is too short for both).
+function strip_following(area: Rect, view: View, pages: whole) returns View
+    var now = view
+    if view.page >= 1 and view.page <= pages then
+        let top = (view.page - 1) * small_apart
+        let bottom = top + 156
+        if now.strip_down + area.tall < bottom then
+            now.strip_down = bottom - area.tall
+        end
+        if now.strip_down > top then
+            now.strip_down = top
+        end
+    end
+    return strip_held(area, now, pages)
+end
+
+-- The view no further down than the pages go, and no further up than their beginning;
+-- and the strip likewise.
 function held_in(area: Rect, sheets: list of Sheet, view: View) returns View
     var now = view
     let furthest = max(tall_in(sheets, size_in(area, sheets, view)) - area.tall, 0)
     now.down = min(max(view.down, 0), furthest)
-    return now
+    return strip_held(area, now, count(sheets))
 end
 
 -- The view at a page (from 1), that page at the top of the pages' part of the window if
--- the pages go on far enough below it. A page there isn't: only held.
+-- the pages go on far enough below it, and its small page in sight. A page there isn't:
+-- only held.
 function brought_in(area: Rect, sheets: list of Sheet, view: View, page: whole) returns View
     var now = view
     if page >= 1 and page <= count(sheets) then
@@ -929,7 +962,7 @@ function brought_in(area: Rect, sheets: list of Sheet, view: View, page: whole) 
         now.down = down
         now.page = page
     end
-    return held_in(area, sheets, now)
+    return strip_following(area, held_in(area, sheets, now), count(sheets))
 end
 
 -- Everything's place for a view (`Laid`).
@@ -978,9 +1011,9 @@ function resized(window: Rect, sheets: list of Sheet, view: View, bigger: truth)
 end
 
 -- The wheel turned `steps` notches (down is more): the view moves, and the page it's at
--- is the first that reaches below the top third of the pages' part of the window.
-function wheeled(window: Rect, sheets: list of Sheet, view: View, steps: whole) returns View
-    let area = pages_area(window)
+-- is the first that reaches below the top third of the pages' part of the window. The
+-- strip goes with it when that's another page.
+function wheeled_in(area: Rect, sheets: list of Sheet, view: View, steps: whole) returns View
     var now = view
     now.down = view.down + steps * notch
     now = held_in(area, sheets, now)
@@ -991,7 +1024,26 @@ function wheeled(window: Rect, sheets: list of Sheet, view: View, steps: whole) 
             leave
         end
     end
+    if now.page is not view.page then
+        return strip_following(area, now, count(sheets))
+    end
     return now
+end
+
+function wheeled(window: Rect, sheets: list of Sheet, view: View, steps: whole) returns View
+    return wheeled_in(pages_area(window), sheets, view, steps)
+end
+
+-- The wheel turned with the pointer at a place in the window: over the strip of small
+-- pages it's the strip that moves, as far a notch; anywhere else, the pages.
+function wheeled_at(window: Rect, sheets: list of Sheet, view: View, steps: whole, x: whole, y: whole) returns View
+    let area = pages_area(window)
+    if x < window.x + strip_wide and y > area.y then
+        var now = view
+        now.strip_down = view.strip_down + steps * notch
+        return strip_held(area, now, count(sheets))
+    end
+    return wheeled_in(area, sheets, view, steps)
 end
 
 -- Which page a place in the window is on (0: none), and which small page.
@@ -1062,6 +1114,7 @@ function keyed(window: Rect, sheets: list of Sheet, view: View, shown: Shown, ch
         var now = view
         now.page = 1
         now.down = 0
+        now = strip_following(pages_area(window), now, pages)
         return step(true, now, outcome(shown, 0, ask_nothing))
     end
     if key is "ctrl+s" then

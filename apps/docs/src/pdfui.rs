@@ -328,7 +328,8 @@ impl PdfEd {
     }
 
     /// The view after one of the part's moves of it (`held`: no further down than the pages
-    /// go; `brought_to` a page; `fitted`; `resized`; `wheeled`), with what the move takes.
+    /// go; `brought_to` a page; `fitted`; `resized`; `wheeled`, `wheeled_at`), with what the
+    /// move takes.
     /// (If the part can't say, the view stays.)
     fn moved(&mut self, r: Rect, how: &str, more: &[Val]) {
         let mut args = Vec::from([rect(r).val(), Val::List(self.sheets().iter().map(told::Sheet::val).collect()), self.view().val()]);
@@ -970,6 +971,13 @@ impl DocEditor for PdfEd {
         let old = self.scroll;
         self.moved(r, "wheeled", &[Val::Whole(delta as i64)]);
         old != self.scroll
+    }
+
+    fn on_wheel_at(&mut self, delta: i8, x: i32, y: i32, r: Rect) -> bool {
+        // (Over the strip of small pages it's the strip that moves.)
+        let old = (self.scroll, self.side_scroll);
+        self.moved(r, "wheeled_at", &[Val::Whole(delta as i64), Val::Whole(x as i64), Val::Whole(y as i64)]);
+        old != (self.scroll, self.side_scroll)
     }
 
     fn on_key(&mut self, sc: u8, r: Rect) -> EdAction {

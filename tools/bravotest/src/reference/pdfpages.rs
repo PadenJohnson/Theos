@@ -7,7 +7,11 @@
 //! its sheet's size; the pages' part of the window is handed over (the frame's check finds
 //! it).
 //!
-//! One thing here was never the window's: with no pages at all, Page Up and the arrows up
+//! Two things here were never the window's. The strip of small pages stood still (in a PDF
+//! of more pages than it has room for, the rest couldn't be reached); the part moves it, and
+//! the rule is stated here for the part to be held to (`strip_hold`, `strip_follow`,
+//! `strip_wheel`: none of them called by the window's own functions below, which are as they
+//! were). And with no pages at all, Page Up and the arrows up
 //! and left stopped the program (they looked for the first page's place). Here, and in the
 //! part, they do nothing then.
 
@@ -117,6 +121,27 @@ impl Pages {
 
     pub fn hit_thumb(&self, r: Rect, a: Rect, x: i32, y: i32) -> Option<usize> {
         (0..self.sheets.len()).find(|&i| self.thumb_rect(r, a, i).contains(x, y))
+    }
+
+    /// (The part's rule.) The strip no further down than the small pages go.
+    pub fn strip_hold(&mut self, a: Rect) {
+        self.side_scroll = self.side_scroll.clamp(0, (10 + self.sheets.len() as i32 * 150 - a.h).max(0));
+    }
+
+    /// (The part's rule.) The strip where the small page of the page the window's at shows
+    /// whole, with ten dots above and below: its top before its bottom.
+    pub fn strip_follow(&mut self, a: Rect) {
+        if self.current < self.sheets.len() {
+            let top = self.current as i32 * 150;
+            self.side_scroll = self.side_scroll.max(top + 156 - a.h).min(top);
+        }
+        self.strip_hold(a);
+    }
+
+    /// (The part's rule.) The wheel over the strip.
+    pub fn strip_wheel(&mut self, delta: i8, a: Rect) {
+        self.side_scroll += delta as i32 * 80;
+        self.strip_hold(a);
     }
 
     /// The pages bigger or smaller (`asked`, 8 and 9).

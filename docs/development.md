@@ -11795,18 +11795,63 @@ reference says so of itself.
   at, which the window is never at.
 - **In the test machine** (ARM under KVM on the Pi 5, 1,024 by 768): the PDF's walk
   (`tools/appwalk.sh PDF`: a new PDF, a page added, saved, two Letter pages in the file).
-  And nine pictures: three pages added; the wheel three notches; Home; Page Down twice;
-  End; Ctrl+- twice (136% to 87%, Fit width let go); the arrow up; a press on the second
+  And nine pictures: three pages added; Home; Page Down twice; End; Ctrl+- twice (136% to 87%, Fit width let go); the arrow up; a press on the second
   small page (the line of words: "Page 2 of 4", that page at the top); Ctrl+=. Each as it
-  should be. The part is read back in 893 millionths of a second, 96,544 bytes of ARM
+  should be. (The wheel was among the things sent, and wasn't tried: the test machine had
+  a tablet for a pointer and no mouse, and QEMU gives a wheel's notches to a mouse. Tried
+  with the strip, below.) The part is read back in 893 millionths of a second, 96,544 bytes of ARM
   machine code.
 - **On the emulated PC** (built on the Pi 5, run on the Pi 4): the part is read back
-  (134,036 bytes of the PC's machine code); a page added, the wheel a notch, Page Up
+  (134,036 bytes of the PC's machine code); a page added, Page Up
   ("Page 1 of 2", the first page at the top), Ctrl+- (136% to 109%): as they should be.
 - **Everything else**: the whole of `bravotest` on the Pi 5, 1,381 checks. Six failed
   there, none of them this piece's: the checks of NTFS's reading and of ext's reading and
   writing that need the made-up volumes in `~/.cache/theos-test`, which that computer
   didn't have yet (the suite counts 1,473 where they are).
+
+## The PDF window's strip of small pages moves (2026-12-29, night)
+
+Seen while the pages' places moved into the part, and mended there: the strip of small
+pages down the window's left stood still. In a PDF of more pages than the strip has room
+for (four, in a window 768 dots tall), the rest couldn't be seen or pressed. The window's
+Rust had a number for how far down the strip was and never changed it.
+
+### The rule, which is the part's own
+
+- **It follows the page the window's at.** After a page is gone to (a small page pressed,
+  a key, a page added or moved, the wheel bringing another page up), the strip moves no
+  further than it takes for that page's small picture to show whole with ten dots above
+  and below; its top before its bottom, where the strip is shorter than that.
+- **The wheel moves it while the pointer's over it** (`wheeled_at`), eighty dots a notch
+  as the pages; anywhere else the wheel moves the pages, as before.
+- **Never past its ends** (`strip_held`), whatever else moves.
+
+The window's Rust gained eight lines: it hands the pointer's place over with the wheel.
+
+### Held to
+
+- **`bravotest pdfui`**: the Rust that was never did this, so the rule is stated in the
+  reference (`strip_hold`, `strip_follow`, `strip_wheel` in `reference/pdfpages.rs`, as
+  `wrapped` states the buttons' lines) and the part held to it; and the part's answers are
+  looked at by themselves: the strip never past its ends, the small page of a page gone to
+  in sight wherever the strip is 156 dots tall or more. 5,000 windows: 40,097 pages,
+  120,000 places, 53,328 moves (the wheel now also with the pointer somewhere, half the
+  time on the strip's own edges), 100,000 keys.
+- **That it can fail**: five mistakes planted (ten dots less room under the small page;
+  the strip's top edge taken for the strip; Home not followed; the strip's end ten dots
+  short; the wheel's new page not followed). Four were found within 1,500 windows. The
+  edge wasn't, until the check put the pointer on the strip's edges; then it was.
+- **In the test machine** (ARM under KVM, 1,024 by 768, a mouse beside the tablet): a new
+  PDF of eight pages: the strip has gone down with the pages added, the eighth small page
+  marked at its bottom. The wheel up three notches over the strip: small pages 4 to 7.
+  Up twelve notches over the pages: "Page 7 of 8", its small page marked, the strip
+  following. Down over the strip and a press on the seventh small page: as it should be.
+- **On the emulated PC** (built on the Pi 5, run on the Pi 4, a mouse beside the tablet):
+  six pages; the wheel up three notches over the strip (small pages 2 to 4 where 4 to 6
+  were); up ten over the pages ("Page 5 of 6", its small page marked, the strip
+  following). 161,905 bytes of the PC's machine code.
+- **What was wrong with the try before**: the wheel hadn't been sent (above). With a
+  mouse plugged in, the pages' wheel was tried here too.
 
 ## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
 

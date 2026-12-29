@@ -14,7 +14,12 @@
 //! windows, the part and the Rust that did it before (`reference/pdfpages.rs`) say how big
 //! the pages are shown, where each is and each small one, which a place in the window is on,
 //! and where the window is among them after it's held to what there is, brought to a page,
-//! fitted, made bigger and smaller, the wheel turned, and each of the keys.
+//! fitted, made bigger and smaller, the wheel turned, and each of the keys. The strip of
+//! small pages stood still in the Rust; the part moves it (it follows the page the window's
+//! at, and the wheel moves it while the pointer's over it). There the part is held to the
+//! rule as the reference states it, and what it answers is looked at by itself too: the
+//! strip never past its ends, and the small page of the page gone to in sight wherever the
+//! strip has room for it.
 
 use crate::host_parts::{Val, Value};
 use crate::pdfuifacts as pf;
@@ -388,7 +393,11 @@ fn same_pages(rounds: usize) -> Result<PageCounts, String> {
                 1 => d.below(700) as i32,
                 _ => d.below(60_000) as i32,
             },
-            side_scroll: *d.pick(&[0i32, 0, 0, 75, 1000]),
+            side_scroll: match d.below(3) {
+                0 => 0,
+                1 => *d.pick(&[75i32, 150, 1000]),
+                _ => d.below(6200) as i32,
+            },
             current: d.below(n.max(1) as u64) as usize,
             pad: d.below(5) == 0,
             selected: d.below(3) == 0,
@@ -458,39 +467,80 @@ fn same_pages(rounds: usize) -> Result<PageCounts, String> {
             if is.as_ref() != Some(&was) {
                 return Err(format!("{}: the view is {:?} by the Rust, {:?} by Bravo\n        {}", what, was, is, said()));
             }
+            // The part's answer by itself: the strip never past its ends.
+            let v = is.unwrap_or_default();
+            if v.strip_down < 0 || v.strip_down > (10 + n as i64 * 150 - a.h as i64).max(0) {
+                return Err(format!("{}: the strip is {} down, past its ends\n        {}", what, v.strip_down, said()));
+            }
+            Ok(())
+        };
+        // (A page gone to: its small page in sight, where the strip has room for it.)
+        let in_sight = |what: &str, after: &Pages| -> Result<(), String> {
+            let (top, low) = (after.current as i32 * 150, after.current as i32 * 150 + 156);
+            if after.current < n && a.h >= 156 && (after.side_scroll > top || after.side_scroll + a.h < low) {
+                return Err(format!("{}: the small page of page {} isn't in sight, the strip {} down\n        {}", what, after.current + 1, after.side_scroll, said()));
+            }
             Ok(())
         };
         let mut after = pages.clone();
         after.clamp(a);
+        after.strip_hold(a);
         moved("held", "held", Vec::new(), &after)?;
         if n > 0 {
             let to = d.below(n as u64) as usize;
             let mut after = pages.clone();
             after.current = to;
             after.scroll_to(a, to);
+            after.strip_follow(a);
             moved(&format!("brought to page {}", to + 1), "brought_to", vec![Val::Whole(to as i64 + 1)], &after)?;
+            in_sight(&format!("brought to page {}", to + 1), &after)?;
             moves += 1;
         }
         let mut after = pages.clone();
         after.fit(a);
+        after.strip_hold(a);
         moved("fitted", "fitted", Vec::new(), &after)?;
         for bigger in [false, true] {
             let mut after = pages.clone();
             after.resize(a, bigger);
+            after.strip_hold(a);
             moved(if bigger { "bigger" } else { "smaller" }, "resized", vec![Val::Truth(bigger)], &after)?;
         }
         for _ in 0..3 {
             let steps = *d.pick(&[-120i8, -3, -1, -1, 1, 1, 2, 3, 127]);
             let mut after = pages.clone();
             after.on_wheel(steps, a);
+            if after.current != pages.current {
+                after.strip_follow(a);
+                in_sight(&format!("the wheel {} notches", steps), &after)?;
+            } else {
+                after.strip_hold(a);
+            }
             moved(&format!("the wheel {} notches", steps), "wheeled", vec![Val::Whole(steps as i64)], &after)?;
+            // The same with the pointer somewhere: over the strip, the strip moves.
+            // (Anywhere, and on the strip's own edges.)
+            let (x, y) = match d.below(2) {
+                0 => (r.x - 10 + d.below(r.w as u64 + 20) as i32, r.y - 10 + d.below(r.h as u64 + 20) as i32),
+                _ => (*d.pick(&[r.x, r.x + 75, r.x + 149, r.x + 150]), *d.pick(&[a.y - 1, a.y, a.y + 1, a.y + a.h / 2])),
+            };
+            let mut there = pages.clone();
+            if x < r.x + 150 && y > a.y {
+                there.strip_wheel(steps, a);
+            } else {
+                there = after.clone();
+            }
+            moved(&format!("the wheel {} notches at ({}, {})", steps, x, y), "wheeled_at", vec![Val::Whole(steps as i64), Val::Whole(x as i64), Val::Whole(y as i64)], &there)?;
         }
-        moves += 7;
+        moves += 10;
         // The keys.
         let shown = shown_of(&ed);
         for key in [Key::Esc, Key::Delete, Key::Backspace, Key::PageDown, Key::Down, Key::Right, Key::PageUp, Key::Up, Key::Left, Key::Home, Key::End, Key::Ctrl('s'), Key::Ctrl('p'), Key::Ctrl('z'), Key::Ctrl('='), Key::Ctrl('-'), Key::Ctrl('q'), Key::Char('a'), Key::Enter, Key::Tab] {
             let mut after = pages.clone();
             let did = after.on_key(key, a);
+            if did == Keyed::Redraw {
+                after.strip_follow(a);
+                in_sight(&format!("the key {:?}", key), &after)?;
+            }
             let mut ed_after = ed.clone();
             ed_after.pad = after.pad;
             let plain = |ask: i64, ed: &PdfEd| pf::Outcome { shown: shown_of(ed), button: 0, ask, value: 0, says: String::new() };
@@ -557,7 +607,7 @@ pub fn exact(score: &mut Score) {
     let (windows, laid, asked, moves, keys) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
     score.check(
         &format!(
-            "pdf window's pages: {} windows: how big the pages are shown and where {} pages and their small ones lie, which page {} places are on, the view after {} moves (held, brought to a page, fitted, bigger, smaller, the wheel) and what {} keys come to are the Rust's",
+            "pdf window's pages: {} windows: how big the pages are shown and where {} pages and their small ones lie, which page {} places are on, the view after {} moves (held, brought to a page, fitted, bigger, smaller, the wheel, the wheel over the strip) and what {} keys come to are the Rust's, with the strip of small pages moved by the part's own rule",
             windows, laid, asked, moves, keys
         ),
         done.is_ok(),

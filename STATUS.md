@@ -180,6 +180,14 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The PDF window's strip of small pages moves** (29 December, night). It stood still:
+  in a PDF of more pages than it has room for, the rest couldn't be seen or pressed. It
+  follows the page the window's at, and the wheel moves it while the pointer's over it.
+  The rule is the part's own (`pdfui.bravo`), stated in the check's reference and held to
+  it: 5,000 made-up windows, 53,328 moves; five planted mistakes found (one only after
+  the check learnt to try the strip's edges). In the test machine: eight pages, the strip
+  wheeled, followed, pressed.
+
 - **Where the PDF window's pages are, the wheel and the keys, said by its part** (29
   December, evening; the first piece written on the second Raspberry Pi). `pdfui.bravo`
   now says how big the pages are shown, where each lies and each small one, which page a
@@ -190,8 +198,7 @@ Newest first; each has its account, with figures, in
   Rust it replaced; seven planted mistakes found. One fault mended on the way: in a PDF
   with no pages, Page Up stopped the program. In the test machine: the PDF's walk, and
   nine pictures of the wheel, the keys and a small page pressed. Not moved yet: the drags
-  and what's typed onto a page. Seen and not changed: the strip of small pages never
-  moves, so past the window's bottom they can't be reached.
+  and what's typed onto a page.
 
 - **A current shim, and Secure Boot kept as simple as it can be** (29 December; asked after
   the laptop's try of build 1351). Decided: Secure Boot stays, for the one reason that a PC
@@ -1432,7 +1439,7 @@ Newest first; each has its account, with figures, in
   and the small pages' places, the wheel and the keys are the part's too (29 December,
   evening). Next: the drags (a line drawn, a highlight, something moved, the signature)
   and what's typed onto a page, so that the window's Rust is left only its pages to draw
-  and its file to change; and the strip of small pages, which can't be moved down yet*; **(2)** Settings whole, so that the drag of Display's screens
+  and its file to change; the strip of small pages moves (29 December, night)*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
