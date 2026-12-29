@@ -181,6 +181,16 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A blank page of its own kind in the PDF app** (29 December, small hours; stage 5). A
+  new PDF's blank page was a photo of one white dot, saved as that. It's a page of its own
+  now in the part that writes PDFs (`save.bravo`: a Letter sheet with no picture, only
+  what's added on top), in the thin Rust that hands the part its pages, and in the app.
+  The saving check saves each of its 795 made-up PDFs once more with a blank sheet among
+  the pages and opens it again; four planted mistakes caught. In the test machine: a new
+  PDF, a page added, words written, saved, read by another program (two Letter pages, the
+  first wholly white) and opened again by Theos at its next start. The rest of the PDF
+  app's window hasn't moved: the next piece.
+
 - **A walk through the apps** (29 December, small hours; stage 4). `tools/appwalk.sh` does one
   thing in each of fifteen apps on a library with something in every folder, and looks for
   what it left: in the log, in the library's image (the saved file read out of it), and for
@@ -1340,7 +1350,9 @@ Newest first; each has its account, with figures, in
   drawn from the part's strokes, keys, and the one piece of Rust that draws for every such
   window (29 December). Not done of "one shared piece": a window's memory kept and its
   presses passed on by code that isn't the window's own. The walk through the apps is
-  written (`tools/appwalk.sh`, fifteen walks). Next: a start on the PDF app's window*; **(2)** Settings whole, so that the drag of Display's screens
+  written (`tools/appwalk.sh`, fifteen walks), and a blank page is a page of its own kind in
+  the PDF app. Next: the PDF app's window itself (its rows of buttons, the pages down the
+  side, its presses), as the Settings window went*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
