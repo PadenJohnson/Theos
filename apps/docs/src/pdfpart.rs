@@ -1,5 +1,6 @@
 //! The PDF reader's program in Bravo (`src/pdf/pdf.bravo`), carried ready made in this program's
-//! own code, and how `src/pdf/file.rs` asks it.
+//! own code, and how `src/pdf/file.rs` asks it. And the PDF window's own (`pdfui.bravo`: the
+//! window's frame, and what a press lands on), asked by `pdfui.rs`.
 
 use alloc::vec::Vec;
 
@@ -9,6 +10,13 @@ pub use crate::bravo::share::Counted;
 use crate::partrun::{part, with};
 
 part!(PDF, "pdf", theos_part_pdf, theos_part_pdf_end);
+part!(PDFUI, "pdfui", theos_part_pdfui, theos_part_pdfui_end);
+
+/// One of the window's part's functions asked, with values as a kernel's part is handed
+/// them, and with someone answering what it asks itself (how wide words are).
+pub fn ask_window(function: &str, args: Vec<crate::parts::Val>, host: &mut dyn Host) -> Option<crate::parts::Val> {
+    crate::partrun::ask_hosted(&PDFUI, function, args, host)
+}
 
 /// (It shows nothing but what might go in the log.)
 struct Log;

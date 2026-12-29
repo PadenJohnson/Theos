@@ -1,0 +1,584 @@
+-- The PDF window's frame: the two rows of buttons along its top (on as many lines as the
+-- window's width needs), the line of words along its bottom, the strip the pages' small
+-- pictures go down, the box a signature is written in; and what a press lands on. What only
+-- the window itself can draw (the pages, their small pictures, a signature as it's written)
+-- is a stroke handed back to it.
+--
+-- A part the docs program carries, asked by `apps/docs/src/pdfui.rs`. Where both rows of
+-- buttons fit the window's width, stroke for stroke as that file's Rust drew the window until
+-- 29 December 2026 (`tools/bravotest` holds it to that). Where they don't, the Rust let the
+-- buttons run out of the window, where they couldn't be pressed; here they go on to another
+-- line, and the pages begin lower.
+
+use graphics
+
+-- Somewhere in the window.
+record Rect
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+end
+
+-- What the window says of itself, for a drawing or a press: the tool in hand (1 Select, 2
+-- Text, 3 Draw, 4 Highlight, 5 Sign), the ink (1 to 5), whether the pages are fitted to the
+-- window's width, whether anything's changed since it was saved, how big the pages are shown
+-- (in hundredths), the page it's at and how many there are, something to say at the bottom
+-- ("": nothing), and whether the box a signature is written in is open.
+record Shown
+    tool: whole
+    ink: whole
+    fitted: truth
+    changed: truth
+    percent: whole
+    page: whole
+    pages: whole
+    note: text
+    signing: truth
+end
+
+-- A button: which (numbered along the upper row from 1, then the lower from 9), where it
+-- is, and its words.
+record Button
+    which: whole
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+    label: text
+end
+
+-- One thing drawn: which kind, the numbers it takes (in the order the canvas takes them),
+-- its colour, and for words what they say, whether they're the bigger letters and whether
+-- thick. The same record, and the same numbers for the kinds, as the Settings and the Files
+-- windows' parts: one piece of Rust draws any of them (`src/strokes.rs`).
+record Stroke
+    kind: whole
+    a: whole
+    b: whole
+    c: whole
+    d: whole
+    e: whole
+    f: whole
+    shade: whole
+    words: text
+    big: truth
+    strong: truth
+end
+
+-- The kinds of stroke: a filled box (x, y, wide, tall); one with round corners (and the
+-- corners' size); a box seen through (and how solid, of 255); words (x, y); words centred on
+-- an x; from now on only inside a box; a shadow under a box (the corners' size, how far it
+-- spreads, and in the colour's place how dark, of 255); everywhere again. And the three the
+-- window draws from what it holds itself, each with the box it has for it: the pages, their
+-- small pictures down the side, and the signature being written.
+let as_box = 0
+let as_round = 1
+let as_faint = 3
+let as_words = 7
+let as_centred = 8
+let as_clip = 9
+let as_shadow = 13
+let as_unclip = 14
+let as_pages = 30
+let as_small_pages = 31
+let as_signature = 32
+
+-- The buttons with something of their own: Save (red while there's something to save), the
+-- two that make the pages smaller and bigger (how big is written between them), Fit width,
+-- the first of the five tools and of the five inks.
+let save_button = 2
+let smaller_button = 6
+let bigger_button = 7
+let fit_button = 8
+let first_tool = 9
+let first_ink = 14
+let buttons_in_all = 26
+
+-- What a press landed on that isn't a button: the strip of small pages; and with the
+-- signature's box open, nothing, the place to write, Clear, Cancel, Use this.
+let on_small_pages = 50
+let on_nothing_signing = 100
+let on_signature = 101
+let on_clear = 102
+let on_cancel = 103
+let on_use = 104
+
+-- How wide the strip of small pages is, how tall the line of words at the bottom, and how
+-- far apart the buttons' lines are.
+let strip_wide = 150
+let words_tall = 28
+let line_apart = 45
+
+function tint(much_red: whole, much_green: whole, much_blue: whole) returns whole
+    return much_red * 65536 + much_green * 256 + much_blue
+end
+
+let paper_white = 16777215
+let ink_words = 2106412
+let ink_quiet = 6975612
+let ink_red = 13117480
+
+-- A whole number divided by another, towards nought (-7 by 2 gives -3): how the drawing's
+-- sums have always halved widths, also where a width came out less than nothing.
+function shared(n: whole, by: whole) returns whole
+    if n < 0 then
+        return 0 - (0 - n) div by
+    end
+    return n div by
+end
+
+function stroke(kind: whole, a: whole, b: whole, c: whole, d: whole, e: whole, f: whole, shade: whole) returns Stroke
+    return Stroke(
+        kind: kind,
+        a: a,
+        b: b,
+        c: c,
+        d: d,
+        e: e,
+        f: f,
+        shade: shade,
+        words: "",
+        big: false,
+        strong: false,
+    )
+end
+
+function filled(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, shade: whole)
+    add(change strokes, stroke(as_box, x, y, wide, tall, 0, 0, shade))
+end
+
+function rounded(change strokes: list of Stroke, r: Rect, corner: whole, shade: whole)
+    add(change strokes, stroke(as_round, r.x, r.y, r.wide, r.tall, corner, 0, shade))
+end
+
+function said_at(change strokes: list of Stroke, x: whole, y: whole, words: text, large: truth, strong: truth, shade: whole)
+    var s = stroke(as_words, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.big = large
+    s.strong = strong
+    add(change strokes, s)
+end
+
+function centred(change strokes: list of Stroke, x: whole, y: whole, words: text, large: truth, strong: truth, shade: whole)
+    var s = stroke(as_centred, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.big = large
+    s.strong = strong
+    add(change strokes, s)
+end
+
+-- Something the window draws itself, in a box.
+function own(change strokes: list of Stroke, kind: whole, r: Rect)
+    add(change strokes, stroke(kind, r.x, r.y, r.wide, r.tall, 0, 0, 0))
+end
+
+function clipped(change strokes: list of Stroke, r: Rect)
+    add(change strokes, stroke(as_clip, r.x, r.y, r.wide, r.tall, 0, 0, 0))
+end
+
+function unclipped(change strokes: list of Stroke)
+    add(change strokes, stroke(as_unclip, 0, 0, 0, 0, 0, 0, 0))
+end
+
+function has_point(r: Rect, x: whole, y: whole) returns truth
+    return x >= r.x and y >= r.y and x < r.x + r.wide and y < r.y + r.tall
+end
+
+-- How wide some words are, in the window's letters.
+function wide_of(words: text, strong: truth) returns whole
+    bold(strong)
+    return round(written_wide(words))
+end
+
+-- Words cut short with "..." where they're wider than the room for them.
+function shortened(words: text, room: whole) returns text
+    if wide_of(words, false) <= room then
+        return words
+    end
+    let dots = wide_of("...", false)
+    var out = ""
+    for k from 1 to count(words)
+        let longer = part(words, 1, k)
+        if wide_of(longer, false) + dots > room then
+            leave
+        end
+        out = longer
+    end
+    return out & "..."
+end
+
+function upper_words() returns list of text
+    return ["< PDFs", "Save", "Save as", "Print", "Undo", "-", "+", "Fit width"]
+end
+
+function lower_words() returns list of text
+    return [
+        "Select",
+        "Text",
+        "Draw",
+        "Highlight",
+        "Sign",
+        "",
+        "",
+        "",
+        "",
+        "",
+        "Turn left",
+        "Turn right",
+        "Up",
+        "Down",
+        "Delete page",
+        "Add page",
+        "Add PDF",
+        "Add photos",
+    ]
+end
+
+-- The buttons, where each is. Each row goes along from the window's left; one that would
+-- pass the window's right edge begins another line (the gap that sets a group apart isn't
+-- kept at a line's beginning). The two that change how big the pages are stay on one line,
+-- with the size written between them, and so do the five inks.
+function buttons(window: Rect) returns list of Button
+    var out: list of Button = []
+    let left = window.x + 10
+    let edge = window.x + window.wide - 10
+    var x = left
+    var y = window.y + 7
+    let upper = upper_words()
+    for k from 1 to count(upper)
+        var wide = 34
+        if k is not smaller_button and k is not bigger_button then
+            wide = wide_of(upper[k], true) + 24
+        end
+        var gap = 0
+        if k is 5 or k is smaller_button then
+            gap = 14
+        end
+        if k is bigger_button then
+            gap = 62
+        end
+        var needs = wide
+        if k is smaller_button then
+            needs = 136
+        end
+        if k is not bigger_button and x > left and x + gap + needs > edge then
+            x = left
+            y = y + line_apart
+            gap = 0
+        end
+        x = x + gap
+        add(change out, Button(which: k, x: x, y: y, wide: wide, tall: 34, label: upper[k]))
+        x = x + wide + 6
+    end
+    x = left
+    y = y + line_apart
+    let lower = lower_words()
+    for k from 1 to count(lower)
+        let is_ink = k >= 6 and k <= 10
+        var wide = 28
+        if not is_ink then
+            wide = wide_of(lower[k], true) + 22
+        end
+        var gap = 0
+        if k is 6 or k is 11 or k is 17 then
+            gap = 12
+        end
+        var needs = wide
+        if k is 6 then
+            needs = 156
+        end
+        if (not is_ink or k is 6) and x > left and x + gap + needs > edge then
+            x = left
+            y = y + line_apart
+            gap = 0
+        end
+        x = x + gap
+        add(change out, Button(which: 8 + k, x: x, y: y, wide: wide, tall: 34, label: lower[k]))
+        if is_ink then
+            x = x + wide + 4
+        else
+            x = x + wide + 5
+        end
+    end
+    return out
+end
+
+-- How tall the buttons' part of the window is: 96 with a line for each row.
+function tall_of(all: list of Button, window: Rect) returns whole
+    return all[count(all)].y + 44 - window.y
+end
+
+function buttons_tall(window: Rect) returns whole
+    return tall_of(buttons(window), window)
+end
+
+-- Where the pages are shown: right of the strip, between the buttons and the line of words.
+function pages_place(window: Rect, top: whole) returns Rect
+    return Rect(
+        x: window.x + strip_wide,
+        y: window.y + top,
+        wide: window.wide - strip_wide,
+        tall: window.tall - top - words_tall,
+    )
+end
+
+function pages_area(window: Rect) returns Rect
+    return pages_place(window, buttons_tall(window))
+end
+
+-- The box a signature is written in, in the window's middle; the place in it to write; and
+-- its three buttons: Use this, Cancel, Clear.
+function signing_box(window: Rect) returns Rect
+    let wide = min(520, window.wide - 40)
+    return Rect(
+        x: window.x + shared(window.wide - wide, 2),
+        y: window.y + shared(window.tall - 300, 2),
+        wide: wide,
+        tall: 300,
+    )
+end
+
+function signing_place(window: Rect) returns Rect
+    let b = signing_box(window)
+    return Rect(x: b.x + 20, y: b.y + 54, wide: b.wide - 40, tall: 170)
+end
+
+function signing_button(window: Rect, which: whole) returns Rect
+    let b = signing_box(window)
+    if which is on_use then
+        return Rect(x: b.x + b.wide - 140, y: b.y + b.tall - 56, wide: 120, tall: 38)
+    end
+    if which is on_cancel then
+        return Rect(x: b.x + b.wide - 240, y: b.y + b.tall - 56, wide: 90, tall: 38)
+    end
+    return Rect(x: b.x + 20, y: b.y + b.tall - 56, wide: 90, tall: 38)
+end
+
+function hint_of(tool: whole) returns text
+    if tool is 2 then
+        return "Click on the page where the text should go, then type (Esc when done)"
+    end
+    if tool is 3 then
+        return "Hold the mouse button and draw"
+    end
+    if tool is 4 then
+        return "Drag over what you want to highlight"
+    end
+    if tool is 5 then
+        return "Click where your signature should go (press Sign again for a new one)"
+    end
+    return "Click something you added to choose it, drag to move it, Delete to remove it"
+end
+
+function ink_of(k: whole) returns whole
+    if k is 1 then
+        return tint(20, 20, 20)
+    end
+    if k is 2 then
+        return tint(30, 60, 170)
+    end
+    if k is 3 then
+        return tint(200, 30, 30)
+    end
+    if k is 4 then
+        return tint(20, 130, 60)
+    end
+    return tint(255, 220, 0)
+end
+
+-- One button drawn: a rim (blue, and thicker, round the tool and the ink in hand and round
+-- Fit width while the pages are fitted), white inside, and its words or its ink.
+function button_drawn(change strokes: list of Stroke, b: Button, shown: Shown)
+    let is_ink = b.which >= first_ink and b.which < first_ink + 5
+    let is_tool = b.which >= first_tool and b.which < first_tool + 5
+    let tool_held = is_tool and b.which - first_tool + 1 is shown.tool
+    let ink_held = is_ink and b.which - first_ink + 1 is shown.ink
+    let on = tool_held or ink_held or (b.which is fit_button and shown.fitted)
+    let wanted = b.which is save_button and shown.changed
+    var rim = tint(216, 220, 228)
+    var edge = 1
+    if on then
+        rim = tint(90, 140, 230)
+        edge = 2
+    end
+    rounded(change strokes, Rect(x: b.x, y: b.y, wide: b.wide, tall: b.tall), 7, rim)
+    var inside = paper_white
+    if wanted then
+        inside = ink_red
+    else if on and not is_ink then
+        inside = tint(214, 226, 248)
+    end
+    rounded(
+        change strokes,
+        Rect(x: b.x + edge, y: b.y + edge, wide: b.wide - 2 * edge, tall: b.tall - 2 * edge),
+        6,
+        inside,
+    )
+    if is_ink then
+        rounded(
+            change strokes,
+            Rect(x: b.x + 6, y: b.y + 7, wide: b.wide - 12, tall: b.tall - 14),
+            4,
+            ink_of(b.which - first_ink + 1),
+        )
+    else
+        var ink = ink_words
+        if wanted then
+            ink = paper_white
+        end
+        centred(change strokes, b.x + shared(b.wide, 2), b.y + 9, b.label, false, true, ink)
+    end
+    if b.which is smaller_button then
+        centred(
+            change strokes,
+            b.x + b.wide + 34,
+            b.y + 9,
+            "{shown.percent}%",
+            false,
+            true,
+            ink_words,
+        )
+    end
+end
+
+-- A button of the signature's box.
+function plain_button(change strokes: list of Stroke, r: Rect, label: text, wanted: truth)
+    var ground = tint(234, 237, 242)
+    var ink = ink_words
+    if wanted then
+        ground = ink_red
+        ink = paper_white
+    end
+    rounded(change strokes, r, 9, ground)
+    centred(
+        change strokes,
+        r.x + shared(r.wide, 2),
+        r.y + shared(r.tall, 2) - 9,
+        label,
+        false,
+        true,
+        ink,
+    )
+end
+
+-- The whole window, in the order it's drawn: the ground, the pages (the window's own), the
+-- strip with the small pages (its own), the buttons, the line of words, and over everything
+-- the signature's box while it's open.
+function drawn(window: Rect, shown: Shown) returns list of Stroke
+    var strokes: list of Stroke = []
+    let all = buttons(window)
+    let top = tall_of(all, window)
+    let area = pages_place(window, top)
+    filled(change strokes, window.x, window.y, window.wide, window.tall, tint(226, 228, 233))
+    clipped(change strokes, area)
+    own(change strokes, as_pages, area)
+    if shown.pages is 0 then
+        centred(
+            change strokes,
+            area.x + shared(area.wide, 2),
+            area.y + shared(area.tall, 2) - 20,
+            "This PDF has no pages yet.",
+            true,
+            true,
+            ink_words,
+        )
+        centred(
+            change strokes,
+            area.x + shared(area.wide, 2),
+            area.y + shared(area.tall, 2) + 12,
+            "Use Add photos or Add PDF (above) to put pages in.",
+            false,
+            false,
+            ink_quiet,
+        )
+    end
+    unclipped(change strokes)
+    clipped(change strokes, window)
+    let strip = Rect(x: window.x, y: area.y, wide: strip_wide, tall: area.tall)
+    filled(change strokes, strip.x, strip.y, strip.wide, strip.tall, tint(240, 241, 244))
+    filled(change strokes, strip.x + strip.wide - 1, strip.y, 1, strip.tall, tint(214, 218, 226))
+    clipped(change strokes, strip)
+    own(change strokes, as_small_pages, strip)
+    unclipped(change strokes)
+    clipped(change strokes, window)
+    filled(change strokes, window.x, window.y, window.wide, top, tint(244, 246, 250))
+    filled(change strokes, window.x, window.y + top - 1, window.wide, 1, tint(220, 224, 232))
+    for each b in all
+        button_drawn(change strokes, b, shown)
+    end
+    let low = window.y + window.tall - words_tall
+    filled(change strokes, window.x, low, window.wide, words_tall, tint(244, 246, 250))
+    filled(change strokes, window.x, low, window.wide, 1, tint(220, 224, 232))
+    var says = "Page {min(shown.page, max(shown.pages, 1))} of {shown.pages}     {hint_of(shown.tool)}"
+    if shown.note is not "" then
+        says = "{shown.note}     {says}"
+    end
+    said_at(
+        change strokes,
+        window.x + 14,
+        low + 6,
+        shortened(says, window.wide - 28),
+        false,
+        false,
+        ink_quiet,
+    )
+    if shown.signing then
+        var veil = stroke(as_faint, window.x, window.y, window.wide, window.tall, 110, 0, 0)
+        add(change strokes, veil)
+        let b = signing_box(window)
+        add(change strokes, stroke(as_shadow, b.x, b.y + 6, b.wide, b.tall, 14, 22, 100))
+        rounded(change strokes, b, 14, paper_white)
+        said_at(
+            change strokes,
+            b.x + 20,
+            b.y + 18,
+            "Sign with the mouse in the box",
+            true,
+            true,
+            ink_words,
+        )
+        let place = signing_place(window)
+        rounded(change strokes, place, 8, tint(248, 249, 252))
+        filled(
+            change strokes,
+            place.x + 20,
+            place.y + place.tall - 40,
+            place.wide - 40,
+            1,
+            tint(180, 186, 196),
+        )
+        own(change strokes, as_signature, place)
+        plain_button(change strokes, signing_button(window, on_use), "Use this", true)
+        plain_button(change strokes, signing_button(window, on_cancel), "Cancel", false)
+        plain_button(change strokes, signing_button(window, on_clear), "Clear", false)
+    end
+    return strokes
+end
+
+-- What a press landed on. With the signature's box open, only what's in it (the place to
+-- write before its buttons); otherwise a button, then the strip of small pages; 0 for a
+-- press on the pages or beside them, which the window looks into itself.
+function pressed(window: Rect, shown: Shown, x: whole, y: whole) returns whole
+    if shown.signing then
+        if has_point(signing_place(window), x, y) then
+            return on_signature
+        end
+        for which from on_clear to on_use
+            if has_point(signing_button(window, which), x, y) then
+                return which
+            end
+        end
+        return on_nothing_signing
+    end
+    let all = buttons(window)
+    for each b in all
+        if has_point(Rect(x: b.x, y: b.y, wide: b.wide, tall: b.tall), x, y) then
+            return b.which
+        end
+    end
+    if x < window.x + strip_wide and y > window.y + tall_of(all, window) then
+        return on_small_pages
+    end
+    return 0
+end

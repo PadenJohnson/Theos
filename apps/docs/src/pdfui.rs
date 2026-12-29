@@ -1,6 +1,12 @@
 //! The PDF app: view PDFs (page thumbnails, zoom, scrolling), add text, draw, highlight and
 //! sign, turn/move/delete pages, add pages from other PDFs or photos, save and print.
 //! "PDF from photos" starts a new PDF from pictures.
+//!
+//! The window's frame (its buttons, on as many lines as the window's width needs; the line of
+//! words at the bottom; the strip of small pages; the box a signature is written in) and what
+//! a press lands on are its part's in Bravo (`pdfui.bravo`, carried by this program:
+//! `pdfpart.rs`), since 29 December 2026. What's here draws the pages, their small pictures
+//! and a signature as it's written, where the part says they go, and does what a press asks.
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -9,21 +15,72 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::RefCell;
 
-use crate::docshell::{DocEditor, EdAction, Kind, DIM, INK};
+use crate::docshell::{DocEditor, EdAction, Kind, DIM};
 use crate::gfx::{rgb, text_width, Canvas, Rect, Size};
 use crate::keys::{Key, Keys};
+use crate::parts::Val;
 use crate::pdf::edit::{self, Overlay, PageSrc, Photo};
 use crate::pdf::file::PdfFile;
 use crate::pdf::render::{self, PdfDoc, M};
+use crate::pdfuifacts as told;
 use crate::print::Paper;
 
 const ACCENT: u32 = rgb(200, 40, 40);
-const TOOL_H: i32 = 96;
-const STATUS_H: i32 = 28;
 const SIDE_W: i32 = 150;
 const GAP: i32 = 20;
 const PICK_PDF: u8 = 1;
 const PICK_PHOTOS: u8 = 2;
+
+fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
+    crate::pdfpart::ask_window(function, args, &mut crate::strokes::Measures::of("pdf"))
+}
+
+crate::strokes::is_stroke!(told::Stroke);
+
+fn rect(r: Rect) -> told::Rect {
+    told::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
+}
+
+fn unrect(r: &told::Rect) -> Rect {
+    Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
+}
+
+/// How wide the window's letters are just now (they change with the settings' thicker
+/// letters): what the part laid out for one width isn't right for another.
+fn letters() -> i32 {
+    text_width("Delete page", Size::Small, true)
+}
+
+/// Where the pages are shown, as the window's part says (`pages_area`: under the buttons,
+/// which take as many lines as the window's width needs). Asked once for a window and its
+/// letters and remembered: every page's place is worked out from it. (If the part can't
+/// say: where they were while the buttons were always on two lines.)
+fn pages_area(r: Rect) -> Rect {
+    static LAST: crate::sync::Mutex<Option<(Rect, i32, Rect)>> = crate::sync::Mutex::new(None);
+    let wide = letters();
+    let mut last = LAST.lock();
+    if let Some((window, w, area)) = *last {
+        if window == r && w == wide {
+            return area;
+        }
+    }
+    let area = ask("pages_area", Vec::from([rect(r).val()])).map_or(Rect::new(r.x + SIDE_W, r.y + 96, r.w - SIDE_W, r.h - 124), |v| unrect(&told::Rect::of(&v)));
+    *last = Some((r, wide, area));
+    area
+}
+
+/// The buttons in the order the part numbers them: along the upper row from 1, then the
+/// lower from 9.
+const BUTTONS: [Btn; 26] = [
+    Btn::Back, Btn::Save, Btn::SaveAs, Btn::Print, Btn::Undo, Btn::ZoomOut, Btn::ZoomIn, Btn::Fit,
+    Btn::Tool(Tool::Select), Btn::Tool(Tool::Text), Btn::Tool(Tool::Draw), Btn::Tool(Tool::Highlight), Btn::Tool(Tool::Sign),
+    Btn::Color(0), Btn::Color(1), Btn::Color(2), Btn::Color(3), Btn::Color(4),
+    Btn::TurnLeft, Btn::TurnRight, Btn::MoveUp, Btn::MoveDown, Btn::Delete, Btn::AddPage, Btn::AddPdf, Btn::AddPhotos,
+];
+
+fn button_of(which: i64) -> Option<Btn> {
+    BUTTONS.get((which - 1) as usize).copied()
+}
 
 fn icon(c: &mut Canvas, x: i32, y: i32) {
     c.round_rect(x, y, 26, 28, 4, ACCENT);
@@ -113,6 +170,9 @@ pub struct PdfEd {
     bases: RefCell<BTreeMap<(Src, i32, i32), Rc<Canvas>>>,
     thumbs: RefCell<BTreeMap<(Src, i32), Rc<Canvas>>>,
     photo_imgs: RefCell<BTreeMap<usize, Rc<render::Img>>>,
+    /// The frame's strokes as the part last gave them, with what they were given for (the
+    /// window, what it says of itself, the letters' width): asked again when one differs.
+    frame: RefCell<Option<(Rect, told::Shown, i32, Rc<Vec<told::Stroke>>)>>,
     zoom: f32,
     fit: bool,
     scroll: i32,
@@ -154,6 +214,7 @@ fn empty() -> PdfEd {
         bases: RefCell::new(BTreeMap::new()),
         thumbs: RefCell::new(BTreeMap::new()),
         photo_imgs: RefCell::new(BTreeMap::new()),
+        frame: RefCell::new(None),
         zoom: 1.0,
         fit: true,
         scroll: 0,
@@ -253,7 +314,7 @@ impl PdfEd {
     }
 
     fn main_area(r: Rect) -> Rect {
-        Rect::new(r.x + SIDE_W, r.y + TOOL_H, r.w - SIDE_W, r.h - TOOL_H - STATUS_H)
+        pages_area(r)
     }
 
     fn zoom_now(&self, r: Rect) -> f32 {
@@ -412,70 +473,139 @@ impl PdfEd {
 
     // ---- toolbar -------------------------------------------------------------------------
 
-    fn buttons(&self, r: Rect) -> Vec<(Btn, Rect, &'static str)> {
-        let row1: [(Btn, &str); 8] = [(Btn::Back, "< PDFs"), (Btn::Save, "Save"), (Btn::SaveAs, "Save as"), (Btn::Print, "Print"), (Btn::Undo, "Undo"), (Btn::ZoomOut, "-"), (Btn::ZoomIn, "+"), (Btn::Fit, "Fit width")];
-        let row2: [(Btn, &str); 18] = [
-            (Btn::Tool(Tool::Select), "Select"),
-            (Btn::Tool(Tool::Text), "Text"),
-            (Btn::Tool(Tool::Draw), "Draw"),
-            (Btn::Tool(Tool::Highlight), "Highlight"),
-            (Btn::Tool(Tool::Sign), "Sign"),
-            (Btn::Color(0), ""),
-            (Btn::Color(1), ""),
-            (Btn::Color(2), ""),
-            (Btn::Color(3), ""),
-            (Btn::Color(4), ""),
-            (Btn::TurnLeft, "Turn left"),
-            (Btn::TurnRight, "Turn right"),
-            (Btn::MoveUp, "Up"),
-            (Btn::MoveDown, "Down"),
-            (Btn::Delete, "Delete page"),
-            (Btn::AddPage, "Add page"),
-            (Btn::AddPdf, "Add PDF"),
-            (Btn::AddPhotos, "Add photos"),
-        ];
-        let mut v = Vec::new();
-        let mut x = r.x + 10;
-        for (b, l) in row1 {
-            let w = match b {
-                Btn::ZoomOut | Btn::ZoomIn => 34,
-                _ => text_width(l, Size::Small, true) + 24,
-            };
-            if matches!(b, Btn::Undo | Btn::ZoomOut) {
-                x += 14;
-            }
-            if b == Btn::ZoomIn {
-                x += 62;
-            }
-            v.push((b, Rect::new(x, r.y + 7, w, 34), l));
-            x += w + 6;
+    /// What the window says of itself to its part.
+    fn shown(&self, r: Rect) -> told::Shown {
+        told::Shown {
+            tool: match self.tool {
+                Tool::Select => 1,
+                Tool::Text => 2,
+                Tool::Draw => 3,
+                Tool::Highlight => 4,
+                Tool::Sign => 5,
+            },
+            ink: self.color as i64 + 1,
+            fitted: self.fit,
+            changed: self.dirty,
+            percent: (self.zoom_now(r) * 100.0 + 0.5) as i32 as i64,
+            page: self.current as i64 + 1,
+            pages: self.pages.len() as i64,
+            note: self.note.clone().unwrap_or_default(),
+            signing: self.pad.is_some(),
         }
-        let mut x = r.x + 10;
-        for (b, l) in row2 {
-            let w = match b {
-                Btn::Color(_) => 28,
-                _ => text_width(l, Size::Small, true) + 22,
-            };
-            if matches!(b, Btn::Color(0) | Btn::TurnLeft | Btn::AddPdf) {
-                x += 12;
-            }
-            v.push((b, Rect::new(x, r.y + 52, w, 34), l));
-            x += w + if matches!(b, Btn::Color(_)) { 4 } else { 5 };
-        }
-        v
     }
 
-    fn sig_box(r: Rect) -> Rect {
-        let w = 520.min(r.w - 40);
-        Rect::new(r.x + (r.w - w) / 2, r.y + (r.h - 300) / 2, w, 300)
-    }
+    /// The place a signature is written in, in its box.
     fn sig_area(r: Rect) -> Rect {
-        let b = Self::sig_box(r);
-        Rect::new(b.x + 20, b.y + 54, b.w - 40, 170)
+        ask("signing_place", Vec::from([rect(r).val()])).map_or(Rect::new(r.x, r.y, 0, 0), |v| unrect(&told::Rect::of(&v)))
     }
-    fn sig_buttons(r: Rect) -> [Rect; 3] {
-        let b = Self::sig_box(r);
-        [Rect::new(b.x + b.w - 20 - 120, b.y + b.h - 56, 120, 38), Rect::new(b.x + b.w - 20 - 120 - 10 - 90, b.y + b.h - 56, 90, 38), Rect::new(b.x + 20, b.y + b.h - 56, 90, 38)]
+
+    /// The pages that show in their part of the window, with what's been added to them, the
+    /// one chosen marked, and what's being drawn or dragged out just now.
+    fn draw_pages(&self, c: &mut Canvas, r: Rect, a: Rect) {
+        let z = self.zoom_now(r);
+        let zk = (z * 1000.0) as i32;
+        let mut cache = self.cache.borrow_mut();
+        for i in 0..self.pages.len() {
+            let pr = self.page_rect(r, i);
+            if pr.y > a.y + a.h || pr.y + pr.h < a.y {
+                continue;
+            }
+            let it = &self.pages[i];
+            let key = (it.src, it.rotate, zk, it.ver);
+            let img = match cache.get(&key) {
+                Some(im) => im.clone(),
+                None => {
+                    if cache.len() > 10 {
+                        cache.clear();
+                    }
+                    let base = (*self.base_cached(i, z)).clone();
+                    let im = Rc::new(self.with_overlays(i, z, base));
+                    cache.insert(key, im.clone());
+                    im
+                }
+            };
+            c.shadow(pr.x, pr.y + 2, pr.w, pr.h, 2, 10, 60);
+            let im = crate::image::Image { w: img.w, h: img.h, px: Vec::new(), opaque: true };
+            let _ = im;
+            blit(c, &img, pr.x, pr.y);
+            if i == self.current && self.pages.len() > 1 {
+                c.outline_rect(pr.x - 3, pr.y - 3, pr.w + 6, pr.h + 6, rgb(90, 140, 230));
+            }
+            // Selection / editing outline.
+            if let Some((p, k)) = self.selected.or(self.editing) {
+                if p == i {
+                    if let Some(o) = it.overlays.get(k) {
+                        let m = self.matrix(r, i);
+                        let (x0, y0, x1, y1) = overlay_box(o);
+                        let pts = [render::apply(&m, x0, y0), render::apply(&m, x1, y1)];
+                        let (sx0, sy0) = (pts[0].0.min(pts[1].0) as i32, pts[0].1.min(pts[1].1) as i32);
+                        let (sx1, sy1) = (pts[0].0.max(pts[1].0) as i32, pts[0].1.max(pts[1].1) as i32);
+                        c.outline_rect(sx0 - 3, sy0 - 3, sx1 - sx0 + 6, sy1 - sy0 + 6, rgb(40, 110, 230));
+                    }
+                }
+            }
+        }
+        // Drag previews.
+        match &self.drag {
+            Some(Drag::Ink { page, pts }) => {
+                let m = self.matrix(r, *page);
+                for w in pts.windows(2) {
+                    let (a0, b0) = (render::apply(&m, w[0].0, w[0].1), render::apply(&m, w[1].0, w[1].1));
+                    line(c, a0, b0, COLORS[self.color]);
+                }
+            }
+            Some(Drag::Box { page, a: p0, b: p1 }) => {
+                let m = self.matrix(r, *page);
+                let (q0, q1) = (render::apply(&m, p0.0, p0.1), render::apply(&m, p1.0, p1.1));
+                let (x0, y0) = (q0.0.min(q1.0) as i32, q0.1.min(q1.1) as i32);
+                c.fill_rect_alpha(x0, y0, (q1.0 - q0.0).abs() as i32, (q1.1 - q0.1).abs() as i32, COLORS[4], 110);
+            }
+            _ => {}
+        }
+    }
+
+    /// The pages' small pictures down the strip, each with its number.
+    fn draw_small_pages(&self, c: &mut Canvas, r: Rect, side: Rect) {
+        let mut thumbs = self.thumbs.borrow_mut();
+        for i in 0..self.pages.len() {
+            let tr = self.thumb_rect(r, i);
+            if tr.y > side.y + side.h || tr.y + tr.h < side.y {
+                continue;
+            }
+            if i == self.current {
+                c.round_rect(tr.x - 6, tr.y - 4, tr.w + 12, tr.h + 8, 8, rgb(208, 222, 248));
+            }
+            let (pw, ph) = self.page_pt(i);
+            let s = ((tr.w - 10) as f32 / pw).min((tr.h - 24) as f32 / ph);
+            let it = &self.pages[i];
+            let key = (it.src, it.rotate);
+            let t = match thumbs.get(&key) {
+                Some(t) => t.clone(),
+                None => {
+                    let t = Rc::new(match it.src {
+                        Src::Pdf(d, p) => self.docs[d].render(p, s, it.rotate),
+                        Src::Photo(_) | Src::Blank(_) => self.render_page(i, s),
+                    });
+                    thumbs.insert(key, t.clone());
+                    t
+                }
+            };
+            let tx = tr.x + (tr.w - t.w as i32) / 2;
+            blit(c, &t, tx, tr.y);
+            c.outline_rect(tx - 1, tr.y - 1, t.w as i32 + 2, t.h as i32 + 2, rgb(200, 204, 212));
+            c.text_centered(tr.x + tr.w / 2, tr.y + t.h as i32 + 4, &format!("{}", i + 1), Size::Small, false, DIM);
+        }
+    }
+
+    /// The signature being written in its box.
+    fn draw_signature(&self, c: &mut Canvas) {
+        let Some(pad) = &self.pad else { return };
+        for s in &pad.strokes {
+            for w in s.windows(2) {
+                line(c, (w[0].0 as f32, w[0].1 as f32), (w[1].0 as f32, w[1].1 as f32), rgb(20, 40, 120));
+                line(c, (w[0].0 as f32 + 0.6, w[0].1 as f32), (w[1].0 as f32 + 0.6, w[1].1 as f32), rgb(20, 40, 120));
+            }
+        }
     }
 
     fn press_button(&mut self, b: Btn, r: Rect) -> EdAction {
@@ -639,185 +769,48 @@ fn move_overlay(o: &mut Overlay, dx: f32, dy: f32) {
 
 impl DocEditor for PdfEd {
     fn draw(&self, c: &mut Canvas, r: Rect) {
-        let a = Self::main_area(r);
-        self.view_w.set(a.w);
-        c.fill_rect(r.x, r.y, r.w, r.h, rgb(226, 228, 233));
-        // Pages.
-        c.set_clip(a);
-        let z = self.zoom_now(r);
-        let zk = (z * 1000.0) as i32;
-        let mut cache = self.cache.borrow_mut();
-        for i in 0..self.pages.len() {
-            let pr = self.page_rect(r, i);
-            if pr.y > a.y + a.h || pr.y + pr.h < a.y {
-                continue;
-            }
-            let it = &self.pages[i];
-            let key = (it.src, it.rotate, zk, it.ver);
-            let img = match cache.get(&key) {
-                Some(im) => im.clone(),
-                None => {
-                    if cache.len() > 10 {
-                        cache.clear();
-                    }
-                    let base = (*self.base_cached(i, z)).clone();
-                    let im = Rc::new(self.with_overlays(i, z, base));
-                    cache.insert(key, im.clone());
-                    im
-                }
-            };
-            c.shadow(pr.x, pr.y + 2, pr.w, pr.h, 2, 10, 60);
-            let im = crate::image::Image { w: img.w, h: img.h, px: Vec::new(), opaque: true };
-            let _ = im;
-            blit(c, &img, pr.x, pr.y);
-            if i == self.current && self.pages.len() > 1 {
-                c.outline_rect(pr.x - 3, pr.y - 3, pr.w + 6, pr.h + 6, rgb(90, 140, 230));
-            }
-            // Selection / editing outline.
-            if let Some((p, k)) = self.selected.or(self.editing) {
-                if p == i {
-                    if let Some(o) = it.overlays.get(k) {
-                        let m = self.matrix(r, i);
-                        let (x0, y0, x1, y1) = overlay_box(o);
-                        let pts = [render::apply(&m, x0, y0), render::apply(&m, x1, y1)];
-                        let (sx0, sy0) = (pts[0].0.min(pts[1].0) as i32, pts[0].1.min(pts[1].1) as i32);
-                        let (sx1, sy1) = (pts[0].0.max(pts[1].0) as i32, pts[0].1.max(pts[1].1) as i32);
-                        c.outline_rect(sx0 - 3, sy0 - 3, sx1 - sx0 + 6, sy1 - sy0 + 6, rgb(40, 110, 230));
-                    }
-                }
-            }
-        }
-        // Drag previews.
-        match &self.drag {
-            Some(Drag::Ink { page, pts }) => {
-                let m = self.matrix(r, *page);
-                for w in pts.windows(2) {
-                    let (a0, b0) = (render::apply(&m, w[0].0, w[0].1), render::apply(&m, w[1].0, w[1].1));
-                    line(c, a0, b0, COLORS[self.color]);
-                }
-            }
-            Some(Drag::Box { page, a: p0, b: p1 }) => {
-                let m = self.matrix(r, *page);
-                let (q0, q1) = (render::apply(&m, p0.0, p0.1), render::apply(&m, p1.0, p1.1));
-                let (x0, y0) = (q0.0.min(q1.0) as i32, q0.1.min(q1.1) as i32);
-                c.fill_rect_alpha(x0, y0, (q1.0 - q0.0).abs() as i32, (q1.1 - q0.1).abs() as i32, COLORS[4], 110);
-            }
-            _ => {}
-        }
-        if self.pages.is_empty() {
-            c.text_centered(a.x + a.w / 2, a.y + a.h / 2 - 20, "This PDF has no pages yet.", Size::Medium, true, INK);
-            c.text_centered(a.x + a.w / 2, a.y + a.h / 2 + 12, "Use Add photos or Add PDF (above) to put pages in.", Size::Small, false, DIM);
-        }
-        c.reset_clip();
-        c.set_clip(r);
-        // Thumbnails.
-        let side = Rect::new(r.x, a.y, SIDE_W, a.h);
-        c.fill_rect(side.x, side.y, side.w, side.h, rgb(240, 241, 244));
-        c.fill_rect(side.x + side.w - 1, side.y, 1, side.h, rgb(214, 218, 226));
-        c.set_clip(side);
-        let mut thumbs = self.thumbs.borrow_mut();
-        for i in 0..self.pages.len() {
-            let tr = self.thumb_rect(r, i);
-            if tr.y > side.y + side.h || tr.y + tr.h < side.y {
-                continue;
-            }
-            if i == self.current {
-                c.round_rect(tr.x - 6, tr.y - 4, tr.w + 12, tr.h + 8, 8, rgb(208, 222, 248));
-            }
-            let (pw, ph) = self.page_pt(i);
-            let s = ((tr.w - 10) as f32 / pw).min((tr.h - 24) as f32 / ph);
-            let it = &self.pages[i];
-            let key = (it.src, it.rotate);
-            let t = match thumbs.get(&key) {
-                Some(t) => t.clone(),
-                None => {
-                    let t = Rc::new(match it.src {
-                        Src::Pdf(d, p) => self.docs[d].render(p, s, it.rotate),
-                        Src::Photo(_) | Src::Blank(_) => self.render_page(i, s),
-                    });
-                    thumbs.insert(key, t.clone());
-                    t
-                }
-            };
-            let tx = tr.x + (tr.w - t.w as i32) / 2;
-            blit(c, &t, tx, tr.y);
-            c.outline_rect(tx - 1, tr.y - 1, t.w as i32 + 2, t.h as i32 + 2, rgb(200, 204, 212));
-            c.text_centered(tr.x + tr.w / 2, tr.y + t.h as i32 + 4, &format!("{}", i + 1), Size::Small, false, DIM);
-        }
-        drop(thumbs);
-        c.reset_clip();
-        c.set_clip(r);
-        // Toolbar.
-        c.fill_rect(r.x, r.y, r.w, TOOL_H, rgb(244, 246, 250));
-        c.fill_rect(r.x, r.y + TOOL_H - 1, r.w, 1, rgb(220, 224, 232));
-        for (b, br, label) in self.buttons(r) {
-            let on = matches!(b, Btn::Tool(t) if t == self.tool) || matches!(b, Btn::Color(k) if k == self.color) || (b == Btn::Fit && self.fit);
-            let primary = b == Btn::Save && self.dirty;
-            c.round_rect(br.x, br.y, br.w, br.h, 7, if on { rgb(90, 140, 230) } else { rgb(216, 220, 228) });
-            let bg = if primary { ACCENT } else if on && !matches!(b, Btn::Color(_)) { rgb(214, 226, 248) } else { rgb(255, 255, 255) };
-            c.round_rect(br.x + if on { 2 } else { 1 }, br.y + if on { 2 } else { 1 }, br.w - if on { 4 } else { 2 }, br.h - if on { 4 } else { 2 }, 6, bg);
-            match b {
-                Btn::Color(k) => c.round_rect(br.x + 6, br.y + 7, br.w - 12, br.h - 14, 4, COLORS[k]),
-                _ => c.text_centered(br.x + br.w / 2, br.y + 9, label, Size::Small, true, if primary { rgb(255, 255, 255) } else { INK }),
-            }
-            if b == Btn::ZoomOut {
-                c.text_centered(br.x + br.w + 34, br.y + 9, &format!("{}%", (z * 100.0 + 0.5) as i32), Size::Small, true, INK);
-            }
-        }
-        // Status bar.
-        let sy = r.y + r.h - STATUS_H;
-        c.fill_rect(r.x, sy, r.w, STATUS_H, rgb(244, 246, 250));
-        c.fill_rect(r.x, sy, r.w, 1, rgb(220, 224, 232));
-        let hint = match self.tool {
-            Tool::Select => "Click something you added to choose it, drag to move it, Delete to remove it",
-            Tool::Text => "Click on the page where the text should go, then type (Esc when done)",
-            Tool::Draw => "Hold the mouse button and draw",
-            Tool::Highlight => "Drag over what you want to highlight",
-            Tool::Sign => "Click where your signature should go (press Sign again for a new one)",
+        self.view_w.set(Self::main_area(r).w);
+        // The frame is the part's, remembered while nothing it's drawn from changes. The
+        // pages, their small pictures and a signature being written are drawn here, each
+        // where one of the part's strokes says it goes.
+        let (shown, wide) = (self.shown(r), letters());
+        let kept = match &*self.frame.borrow() {
+            Some((window, was, w, strokes)) if *window == r && *was == shown && *w == wide => Some(strokes.clone()),
+            _ => None,
         };
-        let mut s = format!("Page {} of {}     {}", (self.current + 1).min(self.pages.len().max(1)), self.pages.len(), hint);
-        if let Some(n) = &self.note {
-            s = format!("{}     {}", n, s);
-        }
-        c.text(r.x + 14, sy + 6, &crate::photos::ellipsize(&s, r.w - 28, Size::Small, false), Size::Small, false, DIM);
-        // Signature pad.
-        if let Some(pad) = &self.pad {
-            c.fill_rect_alpha(r.x, r.y, r.w, r.h, 0, 110);
-            let b = Self::sig_box(r);
-            c.shadow(b.x, b.y + 6, b.w, b.h, 14, 22, 100);
-            c.round_rect(b.x, b.y, b.w, b.h, 14, rgb(255, 255, 255));
-            c.text(b.x + 20, b.y + 18, "Sign with the mouse in the box", Size::Medium, true, INK);
-            let ar = Self::sig_area(r);
-            c.round_rect(ar.x, ar.y, ar.w, ar.h, 8, rgb(248, 249, 252));
-            c.fill_rect(ar.x + 20, ar.y + ar.h - 40, ar.w - 40, 1, rgb(180, 186, 196));
-            for s in &pad.strokes {
-                for w in s.windows(2) {
-                    line(c, (w[0].0 as f32, w[0].1 as f32), (w[1].0 as f32, w[1].1 as f32), rgb(20, 40, 120));
-                    line(c, (w[0].0 as f32 + 0.6, w[0].1 as f32), (w[1].0 as f32 + 0.6, w[1].1 as f32), rgb(20, 40, 120));
-                }
+        let strokes = kept.unwrap_or_else(|| {
+            let made: Rc<Vec<told::Stroke>> = Rc::new(ask("drawn", Vec::from([rect(r).val(), shown.val()])).map_or(Vec::new(), |v| v.items().iter().map(told::Stroke::of).collect()));
+            *self.frame.borrow_mut() = Some((r, shown, wide, made.clone()));
+            made
+        });
+        crate::strokes::play(c, &strokes, &mut |c, s| {
+            let place = Rect::new(s.a as i32, s.b as i32, s.c as i32, s.d as i32);
+            match s.kind {
+                30 => self.draw_pages(c, r, place),
+                31 => self.draw_small_pages(c, r, place),
+                32 => self.draw_signature(c),
+                _ => {}
             }
-            let [use_b, cancel_b, clear_b] = Self::sig_buttons(r);
-            crate::docshell::button(c, use_b, "Use this", true, ACCENT);
-            crate::docshell::button(c, cancel_b, "Cancel", false, ACCENT);
-            crate::docshell::button(c, clear_b, "Clear", false, ACCENT);
-        }
+        });
     }
 
     fn on_press(&mut self, x: i32, y: i32, r: Rect, _now: u64) -> EdAction {
+        // What the press landed on, by the window's part: with the signature's box open the
+        // place to write (101), Clear, Cancel, Use this; otherwise a button (1 to 26) or the
+        // strip of small pages (50); 0 for the pages, looked into below.
+        let landed = ask("pressed", Vec::from([rect(r).val(), self.shown(r).val(), Val::Whole(x as i64), Val::Whole(y as i64)])).map_or(0, |v| v.whole());
         if let Some(pad) = &mut self.pad {
-            let ar = Self::sig_area(r);
-            let [use_b, cancel_b, clear_b] = Self::sig_buttons(r);
-            if ar.contains(x, y) {
+            if landed == 101 {
                 pad.strokes.push(Vec::from([(x, y)]));
                 pad.drawing = true;
-            } else if clear_b.contains(x, y) {
+            } else if landed == 102 {
                 pad.strokes.clear();
-            } else if cancel_b.contains(x, y) {
+            } else if landed == 103 {
                 self.pad = None;
                 if self.signature.is_none() {
                     self.tool = Tool::Select;
                 }
-            } else if use_b.contains(x, y) && pad.strokes.iter().any(|s| s.len() > 1) {
+            } else if landed == 104 && pad.strokes.iter().any(|s| s.len() > 1) {
                 // Normalise to a box 1.0 wide (y up), left/top at 0.
                 let pts: Vec<(i32, i32)> = pad.strokes.iter().flatten().copied().collect();
                 let (x0, x1) = (pts.iter().map(|p| p.0).min().unwrap(), pts.iter().map(|p| p.0).max().unwrap());
@@ -830,10 +823,10 @@ impl DocEditor for PdfEd {
             }
             return EdAction::Redraw;
         }
-        if let Some((b, _, _)) = self.buttons(r).into_iter().find(|(_, br, _)| br.contains(x, y)) {
+        if let Some(b) = button_of(landed) {
             return self.press_button(b, r);
         }
-        if x < r.x + SIDE_W && y > r.y + TOOL_H {
+        if landed == 50 {
             if let Some(i) = (0..self.pages.len()).find(|&i| self.thumb_rect(r, i).contains(x, y)) {
                 self.finish_text();
                 self.current = i;

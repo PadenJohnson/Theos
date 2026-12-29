@@ -75,11 +75,17 @@ mod partrun;
 #[path = "../../../src/pdf/mod.rs"]
 pub mod pdf;
 mod pdfpart;
+/// (The records of the PDF window's part, made by `tools/partrecords.py`.)
+mod pdfuifacts;
 #[allow(dead_code)]
 mod pdfui;
 #[allow(dead_code)]
 #[path = "../../../src/print.rs"]
 mod print;
+
+/// (What a window's part says is to be drawn, made on the canvas: the kernel's own file.)
+#[path = "../../../src/strokes.rs"]
+mod strokes;
 #[allow(dead_code)]
 mod reader;
 #[allow(dead_code, unused_imports)]
