@@ -1,8 +1,18 @@
 ﻿# Secure Boot
 
 What Theos needs to start on PCs with Secure Boot on: Microsoft-signed shim and its key
-manager (from Ubuntu), the SBAT data Theos's boot loader carries, and a signature on every
-kernel. Theos starts like this:
+manager (from Debian), the SBAT data Theos's boot loader carries, and a signature on every
+kernel.
+
+**Kept as simple as it can be** (decided 29 December 2026). Theos is a free system for
+homes, and Secure Boot protects nothing there that it needs. It's kept for one reason: a PC
+that has it on, as nearly every PC sold with Windows since 2012 has, starts nothing unsigned,
+and turning it off is the one step in trying Theos that can cost somebody their Windows (a
+drive locked with BitLocker asks for its recovery key afterwards). So: the three ways in
+stay (the BIOS, UEFI, UEFI with Secure Boot on), shim is kept current, and nothing more is
+built on Secure Boot than what's below.
+
+Theos starts like this:
 
 1. The PC's firmware starts **shim** (`EFI/BOOT/BOOTX64.EFI`). Shim is signed by Microsoft,
    so every PC that trusts Microsoft's third-party UEFI key starts it.
@@ -112,32 +122,64 @@ refused ("Verification failed"); the fingerprint way still works for the signed 
 the loader starts as before with Secure Boot off, on the ARM machine, and under
 `tools/oldfirmware` with every fault. Not tried on a real PC.
 
+**A current shim, 29 December 2026** (Debian's 16.1 in place of Ubuntu's 15.8), in the test
+machine with Secure Boot on and Microsoft's keys: the blue screen and "Enroll key from
+disk" as before, with the same keys pressed, then `theos: started by UEFI with Secure Boot
+on (the kernel's signature checked)`; started again on the same firmware settings, no
+question; with Secure Boot off, straight to Theos. Started from the firmware's shell with
+stray words after its name: the notice below for two seconds, then Theos.
+
 ## Files
 
 | File | What it is |
 |---|---|
-| `shimx64.efi` | shim 15.8, signed by Microsoft (UEFI CA 2011), from Ubuntu's `shim-signed_1.59+15.8-0ubuntu2_amd64.deb` (`/usr/lib/shim/shimx64.efi.signed.latest`) |
-| `mmx64.efi` | MokManager from the same package (signed by Canonical, which that shim trusts) |
+| `shimx64.efi` | shim 16.1, signed by Microsoft twice (UEFI CA 2011 and UEFI CA 2023), from Debian's `shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb` (`/usr/lib/shim/shimx64.efi.signed`) |
+| `mmx64.efi` | MokManager for it, signed by Debian (which that shim trusts), from `shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb` (`/usr/lib/shim/mmx64.efi.signed`) |
 | `sbat.csv` | The SBAT data added to Theos's boot loader |
 
-Downloaded 2026-12-12 from https://mirror.math.princeton.edu/pub/ubuntu/pool/main/s/shim-signed/shim-signed_1.59+15.8-0ubuntu2_amd64.deb
-(deb SHA-256 `f8ed71ce2d91a304b6d5eb84997f846f331b554578bc02dbfe78e13ad8ac81a9`).
+Downloaded 2026-12-29 from https://deb.debian.org/debian/pool/main/s/shim-signed/ and
+.../shim-helpers-amd64-signed/ (Debian 13), and held to Debian's own signed list of
+packages (`dists/trixie/InRelease`, good signatures by Debian's archive keys; its
+`Packages` names both files with these sums). SHA-256 of the packages:
 
-SHA-256 of the files here:
+    3c802fa303c0e6bf126adee74028d1042e3120360d159c2c05181dc9b2f61005  shim-signed_1.51~1+deb13u1+16.1-2~deb13u1_amd64.deb
+    7e950d75d5a40ecc0a99f727452ce35780b47a04d9a2cc3b1ff7c2bb316c033e  shim-helpers-amd64-signed_1+16.1+2~deb13u1_amd64.deb
 
-    4c89145e958cf592a6f16552eadf112ef2c1c525e2435c2761e6a99fa88188b3  shimx64.efi
-    5f9fc41db3dfe3b581fc20cae696af82c5ca21e96071ec9c4c28ee4a15f989d8  mmx64.efi
+and of the files here:
 
-**Why Ubuntu's and not Fedora's** (used until 2026-12-12): some firmware (a Dell Latitude
-E6530's, started from its F12 menu) hands the program it starts "load options" that aren't a
-file name. Fedora's shim took them for the name of the next program, didn't find it, and
-showed "Failed to open \EFI\BOOT\... Not Found ... start_image() returned Not Found, falling
-back to default loader" for two seconds before starting Theos's loader anyway. Ubuntu builds
-shim with `DISABLE_REMOVABLE_LOAD_OPTIONS`: started as `EFI/BOOT/BOOTX64.EFI` from a stick, it
-ignores load options and goes straight to the loader. (Tried in QEMU from the UEFI shell,
-`\EFI\BOOT\BOOTX64.EFI junk`: Fedora's printed those lines, Ubuntu's didn't.) Approvals
-already made stay: the fingerprint shim keeps for Theos's loader is in the PC's own settings
-(MokList), which either shim reads.
+    e103c5d02657879f141b086ed703584d28bb9e2721b423333be085ee1b4d397b  shimx64.efi
+    30ea13138310f0819c1d875fcf3a6cdce8a1607cfd7578053a2df894a41630ae  mmx64.efi
+
+**Which shim, and why.** Fedora's until 12 December 2026, Ubuntu's 15.8 until the 29th,
+Debian's 16.1 since. Two things made the 15.8 one too old to keep:
+
+- **It stopped an ASUS Q524U before Theos's loader was reached** ("Something has gone
+  seriously wrong: import_mok_state() failed: Volume Full", 28 December), with Secure Boot
+  off too. The PC's record of its own start, kept for its security chip, was full, and that
+  shim took it for fatal. Shim 16.0 says so and goes on
+  (https://github.com/rhboot/shim/issues/654, mended by its pull request 657). Not tried on
+  that laptop yet.
+- **It carried only Microsoft's older signature.** The certificate behind it (UEFI CA 2011)
+  ran out in June 2026: PCs that have it go on accepting what it signed, but new PCs may be
+  made with only the 2023 one, and would refuse that shim. This one carries both, so it
+  starts on either.
+
+Ubuntu publishes no shim newer than 15.8 (looked for on the 29th), and Debian's is what
+this project is built on. **What it costs**: some firmware (a Dell Latitude E6530's, started
+from its F12 menu) hands the program it starts "load options" that aren't a file name.
+Ubuntu builds shim to ignore them when it's started from a stick; Debian and Fedora don't,
+so their shim takes them for the name of the next program, doesn't find it, and shows
+"Failed to open \EFI\BOOT\... Not Found ... start_image() returned Not Found, falling
+back to default loader" for two seconds before starting Theos's loader anyway. (Tried in
+QEMU from the UEFI shell, `\EFI\BOOT\BOOTX64.EFI junk words`: those lines, then Theos.)
+Harmless, and seen only where the firmware does that. Approvals already made stay: the
+key a PC accepted for Theos's loader is in the PC's own settings (MokList), which any shim
+reads.
+
+`tools/make-usb.sh --kernels` puts both beside the loader in `dist/theos-usb/EFI/BOOT`, and
+`tools/update-stick.sh` replaces a stick's with them when it's told to replace the loader
+(`THEOS_STICK_LOADER=1`, asked of the stick's owner first), keeping the old ones beside
+them as `BOOTX64.old` and `mmx64.old`.
 
 shim is open source under a BSD-style licence: https://github.com/rhboot/shim
 (source: Ubuntu's `shim` package, https://launchpad.net/ubuntu/+source/shim).
