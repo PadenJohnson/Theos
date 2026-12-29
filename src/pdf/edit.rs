@@ -56,6 +56,8 @@ impl Photo {
 pub enum PageSrc<'a> {
     Pdf { file: &'a PdfFile, index: usize },
     Photo(&'a Photo),
+    /// A blank sheet of Letter paper, upright or on its side.
+    Blank { on_its_side: bool },
 }
 
 pub struct OutPage<'a> {
@@ -109,8 +111,10 @@ pub fn save(pages: &[OutPage], title: Option<&str>) -> Vec<u8> {
                     files.push(file);
                     files.len() - 1
                 });
-                (k + 1, index + 1)
+                (k as i64 + 1, index as i64 + 1)
             }
+            // (A blank sheet: no file and no photo, only which way it lies.)
+            PageSrc::Blank { on_its_side } => (-1, on_its_side as i64),
             PageSrc::Photo(ph) => {
                 let (pw, phh) = ph.page_size();
                 let (x, y, w, h) = ph.placement();
@@ -120,10 +124,10 @@ pub fn save(pages: &[OutPage], title: Option<&str>) -> Vec<u8> {
                 };
                 let (wide, tall) = ph.size();
                 photos.push(record("Photo", vec![Value::Truth(jpeg), Value::of_bytes(bytes), Value::Whole(wide as i64), Value::Whole(tall as i64), Value::Truth(gray), numbers([pw, phh, x, y, w, h])]));
-                (0, photos.len())
+                (0, photos.len() as i64)
             }
         };
-        sheets.push(added(p.overlays).and_then(|a| record("Sheet", vec![Value::Whole(file as i64), Value::Whole(which as i64), Value::Whole(p.rotate as i64), a])));
+        sheets.push(added(p.overlays).and_then(|a| record("Sheet", vec![Value::Whole(file), Value::Whole(which), Value::Whole(p.rotate as i64), a])));
     }
     let all = |l: Vec<Option<Value>>| l.into_iter().collect::<Option<Vec<_>>>().map_or(Value::Nothing, Value::of_items);
     let held: Vec<Value> = files.iter().map(|f| f.held()).collect();

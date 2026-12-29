@@ -7,8 +7,9 @@ use machine
 use "things"
 use "document"
 
--- A page to be written: from which of the files (from 1; 0: a photo), and as which of its pages,
--- or which of the photos; by how much it's turned further; and what was added on top.
+-- A page to be written: from which of the files (from 1; 0: a photo; -1: a blank sheet), and as
+-- which of its pages, or which of the photos, or for a blank sheet 1 if it lies on its side; by
+-- how much it's turned further; and what was added on top.
 record Sheet
     file: whole
     which: whole
@@ -120,6 +121,8 @@ function saved(files: list of File, sheets: list of Sheet, photos: list of Photo
             )
             copy_waiting(change w, change fs[s.file], change c)
             copies[s.file] = c
+        else if s.file < 0 then
+            w.things[mine[k]] = blank_page(change w, s.which is 1, s.turned, over)
         else
             w.things[mine[k]] = photo_page(change w, photos[s.which], s.turned, over)
         end
@@ -665,6 +668,22 @@ function photo_page(change w: Writing, p: Photo, turned: whole, over: text) retu
     return [
         plain(
             "<< /Type /Page /Parent {w.pages_at} 0 R /MediaBox [0 0 {figures(l[1])} {figures(l[2])}] /Rotate {turned mod 360} /Resources << /XObject << /Im0 {picture} 0 R >> /Font << /TheosF {w.font_at} 0 R >> /ExtGState << /TheosHL {w.light_at} 0 R >> >> /Contents {drawn} 0 R >>",
+        ),
+    ]
+end
+
+-- ---- a blank sheet as a page -------------------------------------------------------------------------------
+
+-- A sheet of Letter paper with nothing on it but what was added: upright, or on its side.
+function blank_page(change w: Writing, on_its_side: truth, turned: whole, over: text) returns list of Piece
+    var paper = "612 792"
+    if on_its_side then
+        paper = "792 612"
+    end
+    let drawn = put_stream(change w, over)
+    return [
+        plain(
+            "<< /Type /Page /Parent {w.pages_at} 0 R /MediaBox [0 0 {paper}] /Rotate {turned mod 360} /Resources << /Font << /TheosF {w.font_at} 0 R >> /ExtGState << /TheosHL {w.light_at} 0 R >> >> /Contents {drawn} 0 R >>",
         ),
     ]
 end
