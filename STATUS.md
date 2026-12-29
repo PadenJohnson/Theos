@@ -181,6 +181,12 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Four more walks** (29 December, morning): Mail (a message brought on a stick made for
+  the walk, found and opened), Discover (an article read; in the file of articles read
+  afterwards), Pinch (a recipe written and saved; in the cook book's file) and Show me how
+  (a guide opened). Nineteen walks in `tools/appwalk.sh`. Still without one: the games,
+  the two studios, the Voice Recorder, the Camera, Backup, Printers.
+
 - **What each press in the PDF window comes to, said by its part** (29 December,
   morning). The part that says where a press landed now says what it comes to: what the
   window says of itself afterwards (the tool, the ink, fitted or not, the signature's box
