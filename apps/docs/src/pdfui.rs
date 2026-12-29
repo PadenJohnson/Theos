@@ -7,9 +7,12 @@
 //! a press lands on are its part's in Bravo (`pdfui.bravo`, carried by this program:
 //! `pdfpart.rs`), since 29 December 2026; and since that evening where the pages and their small
 //! pictures are, how far down them the window is after the wheel, a key or a page gone to,
-//! and what each key comes to. What's here draws the pages, their small pictures and a
-//! signature as it's written, where the part says they go, does to the file what a press or
-//! a key asks, and takes what's typed onto a page.
+//! and what each key comes to; and, later that night, what a press on a page begins, which
+//! of the things added to a page a place is on and the box round one, what a key types into
+//! words, a highlight's colour, and a signature taken from its box and put on a page. What's
+//! here draws the pages, their small pictures and a signature as it's written, where the
+//! part says they go, and does to the file what the part says a press, a drag or a key
+//! comes to.
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -58,6 +61,21 @@ struct Laid {
     zoom: f32,
     pages: Vec<Rect>,
     small: Vec<Rect>,
+}
+
+/// Something added to a page, as the part takes it: its kind (1 words, 2 a line drawn, 3 a
+/// highlight) and what that kind has.
+fn added_of(o: &Overlay) -> told::Added {
+    match o {
+        Overlay::Text { x, y, size, text, .. } => told::Added { kind: 1, a: *x as f64, b: *y as f64, size: *size as f64, words: text.clone(), ..Default::default() },
+        Overlay::Ink { strokes, width, .. } => told::Added { kind: 2, size: *width as f64, points: strokes.iter().flatten().flat_map(|&(x, y)| [x as f64, y as f64]).collect(), ..Default::default() },
+        Overlay::Highlight { x0, y0, x1, y1, .. } => told::Added { kind: 3, a: *x0 as f64, b: *y0 as f64, c: *x1 as f64, d: *y1 as f64, ..Default::default() },
+    }
+}
+
+/// Lines of points as the part gave them (each x, y, x, y...).
+fn lines_of(v: &Val) -> Vec<Vec<(f32, f32)>> {
+    v.items().iter().map(|l| l.items().chunks_exact(2).map(|p| (p[0].number() as f32, p[1].number() as f32)).collect()).collect()
 }
 
 /// A key's name, as the part hears of it (as an app in Bravo does; None: one it has no
@@ -118,6 +136,7 @@ struct PageItem {
     ver: u32,
 }
 
+/// (In the part's order: its number for a tool is one more.)
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Tool {
     Select,
@@ -480,7 +499,8 @@ impl PdfEd {
     fn finish_text(&mut self) {
         if let Some((p, k)) = self.editing.take() {
             if let Some(Overlay::Text { text, .. }) = self.pages.get(p).and_then(|pg| pg.overlays.get(k)) {
-                if text.trim().is_empty() {
+                // (Words with nothing in them aren't kept: the part's to say.)
+                if !ask("worth_keeping", Vec::from([Val::Text(text.clone())])).is_none_or(|v| v.truth()) {
                     self.pages[p].overlays.remove(k);
                     self.touch(p);
                 }
@@ -493,13 +513,7 @@ impl PdfEd {
     /// What the window says of itself to its part.
     fn shown(&self, r: Rect) -> told::Shown {
         told::Shown {
-            tool: match self.tool {
-                Tool::Select => 1,
-                Tool::Text => 2,
-                Tool::Draw => 3,
-                Tool::Highlight => 4,
-                Tool::Sign => 5,
-            },
+            tool: self.tool as i64 + 1,
             ink: self.color as i64 + 1,
             fitted: self.fit,
             changed: self.dirty,
@@ -555,12 +569,14 @@ impl PdfEd {
             if let Some((p, k)) = self.selected.or(self.editing) {
                 if p == i {
                     if let Some(o) = it.overlays.get(k) {
-                        let m = self.matrix(r, i);
-                        let (x0, y0, x1, y1) = overlay_box(o);
-                        let pts = [render::apply(&m, x0, y0), render::apply(&m, x1, y1)];
-                        let (sx0, sy0) = (pts[0].0.min(pts[1].0) as i32, pts[0].1.min(pts[1].1) as i32);
-                        let (sx1, sy1) = (pts[0].0.max(pts[1].0) as i32, pts[0].1.max(pts[1].1) as i32);
-                        c.outline_rect(sx0 - 3, sy0 - 3, sx1 - sx0 + 6, sy1 - sy0 + 6, rgb(40, 110, 230));
+                        // (The box round it, in the page's points, is the part's to say.)
+                        if let Some(b) = ask("box_of", Vec::from([added_of(o).val()])).map(|v| told::Corners::of(&v)) {
+                            let m = self.matrix(r, i);
+                            let pts = [render::apply(&m, b.a as f32, b.b as f32), render::apply(&m, b.c as f32, b.d as f32)];
+                            let (sx0, sy0) = (pts[0].0.min(pts[1].0) as i32, pts[0].1.min(pts[1].1) as i32);
+                            let (sx1, sy1) = (pts[0].0.max(pts[1].0) as i32, pts[0].1.max(pts[1].1) as i32);
+                            c.outline_rect(sx0 - 3, sy0 - 3, sx1 - sx0 + 6, sy1 - sy0 + 6, rgb(40, 110, 230));
+                        }
                     }
                 }
             }
@@ -670,50 +686,44 @@ impl PdfEd {
             return EdAction::Redraw;
         };
         self.current = p;
-        let col = COLORS[self.color];
-        match self.tool {
-            Tool::Select => {
-                self.finish_text();
-                self.selected = self.overlay_hit(p, pt).map(|k| (p, k));
-                if let Some((_, k)) = self.selected {
-                    self.snapshot();
-                    self.drag = Some(Drag::Move { page: p, idx: k, last: pt });
-                }
+        // (Words being typed are done with first: if there was nothing in them they go, and
+        // what the part is told is on the page is what's there then.)
+        self.finish_text();
+        let on_page = Val::List(self.pages[p].overlays.iter().map(|o| added_of(o).val()).collect());
+        let args = Vec::from([Val::Whole(self.tool as i64 + 1), Val::Whole(self.color as i64 + 1), Val::Truth(self.signature.is_some()), on_page, Val::Number(pt.0 as f64), Val::Number(pt.1 as f64)]);
+        let Some(b) = ask("page_press", args).map(|v| told::Begun::of(&v)) else { return EdAction::Redraw };
+        let which = (b.which.max(1) - 1) as usize;
+        // What the press begins (numbered in `pdfui.bravo`).
+        match b.does {
+            // Something chosen, and its moving begun; nothing chosen.
+            1 if which < self.pages[p].overlays.len() => {
+                self.selected = Some((p, which));
+                self.snapshot();
+                self.drag = Some(Drag::Move { page: p, idx: which, last: pt });
             }
-            Tool::Text => {
-                if let Some(k) = self.overlay_hit(p, pt).filter(|&k| matches!(self.pages[p].overlays[k], Overlay::Text { .. })) {
-                    self.finish_text();
-                    self.editing = Some((p, k));
-                } else {
-                    self.finish_text();
+            2 => self.selected = None,
+            // Words there already to type into; new words.
+            3 if which < self.pages[p].overlays.len() => self.editing = Some((p, which)),
+            4 => {
+                self.snapshot();
+                self.pages[p].overlays.push(Overlay::Text { x: b.x as f32, y: b.y as f32, size: b.size as f32, color: b.colour as u32, text: String::new() });
+                self.editing = Some((p, self.pages[p].overlays.len() - 1));
+                self.touch(p);
+            }
+            // A line begun; a highlight's box.
+            5 => self.drag = Some(Drag::Ink { page: p, pts: Vec::from([pt]) }),
+            6 => self.drag = Some(Drag::Box { page: p, a: pt, b: pt }),
+            // The signature put there (where its lines go is the part's to say); its box opened.
+            7 => {
+                let lines = self.signature.as_ref().map(|sig| Val::List(sig.iter().map(|l| Val::List(l.iter().flat_map(|&(u, v)| [Val::Number(u as f64), Val::Number(v as f64)]).collect())).collect()));
+                if let Some(put) = lines.and_then(|l| ask("signature_at", Vec::from([l, Val::Number(b.x), Val::Number(b.y)]))) {
                     self.snapshot();
-                    let col = if self.color == 4 { COLORS[0] } else { col };
-                    self.pages[p].overlays.push(Overlay::Text { x: pt.0, y: pt.1 - 10.0, size: 14.0, color: col, text: String::new() });
-                    self.editing = Some((p, self.pages[p].overlays.len() - 1));
+                    self.pages[p].overlays.push(Overlay::Ink { strokes: lines_of(&put), width: b.size as f32, color: b.colour as u32 });
                     self.touch(p);
                 }
             }
-            Tool::Draw => {
-                self.finish_text();
-                self.drag = Some(Drag::Ink { page: p, pts: Vec::from([pt]) });
-            }
-            Tool::Highlight => {
-                self.finish_text();
-                self.drag = Some(Drag::Box { page: p, a: pt, b: pt });
-            }
-            Tool::Sign => {
-                self.finish_text();
-                if let Some(sig) = self.signature.clone() {
-                    self.snapshot();
-                    let w = 150.0;
-                    let strokes: Vec<Vec<(f32, f32)>> = sig.iter().map(|s| s.iter().map(|&(u, v)| (pt.0 - w / 2.0 + u * w, pt.1 + 20.0 + v * w)).collect()).collect();
-                    let c = if self.color == 4 { COLORS[1] } else { col };
-                    self.pages[p].overlays.push(Overlay::Ink { strokes, width: 1.6, color: c });
-                    self.touch(p);
-                } else {
-                    self.pad = Some(SigPad { strokes: Vec::new(), drawing: false });
-                }
-            }
+            8 => self.pad = Some(SigPad { strokes: Vec::new(), drawing: false }),
+            _ => {}
         }
         EdAction::Redraw
     }
@@ -806,12 +816,10 @@ impl PdfEd {
             }
             23 => {
                 if let Some(pad) = &self.pad {
-                    let pts: Vec<(i32, i32)> = pad.strokes.iter().flatten().copied().collect();
-                    let x0 = pts.iter().map(|p| p.0).min().unwrap_or(0);
-                    let x1 = pts.iter().map(|p| p.0).max().unwrap_or(0);
-                    let y0 = pts.iter().map(|p| p.1).min().unwrap_or(0);
-                    let w = (x1 - x0).max(1) as f32;
-                    self.signature = Some(pad.strokes.iter().map(|s| s.iter().map(|&(px, py)| ((px - x0) as f32 / w, -((py - y0) as f32) / w)).collect()).collect());
+                    let written = Val::List(pad.strokes.iter().map(|l| Val::List(l.iter().flat_map(|&(px, py)| [Val::Whole(px as i64), Val::Whole(py as i64)]).collect())).collect());
+                    if let Some(sig) = ask("signature_of", Vec::from([written])) {
+                        self.signature = Some(lines_of(&sig));
+                    }
                 }
             }
             // A key's: what's chosen on a page removed; let go of.
@@ -828,25 +836,6 @@ impl PdfEd {
             _ => {}
         }
         EdAction::Redraw
-    }
-
-    fn overlay_hit(&self, p: usize, pt: (f32, f32)) -> Option<usize> {
-        let it = &self.pages[p];
-        for (k, o) in it.overlays.iter().enumerate().rev() {
-            let hit = match o {
-                Overlay::Text { x, y, size, text, .. } => {
-                    let lines = text.split('\n').count() as f32;
-                    let w = text.split('\n').map(|l| l.chars().count()).max().unwrap_or(1) as f32 * size * 0.55;
-                    pt.0 >= *x - 4.0 && pt.0 <= x + w.max(20.0) + 4.0 && pt.1 <= y + size && pt.1 >= y - size * 1.2 * (lines - 1.0) - size * 0.3
-                }
-                Overlay::Highlight { x0, y0, x1, y1, .. } => pt.0 >= x0.min(*x1) && pt.0 <= x0.max(*x1) && pt.1 >= y0.min(*y1) && pt.1 <= y0.max(*y1),
-                Overlay::Ink { strokes, width, .. } => strokes.iter().flatten().any(|&(x, y)| (x - pt.0).abs() < width + 6.0 && (y - pt.1).abs() < width + 6.0),
-            };
-            if hit {
-                return Some(k);
-            }
-        }
-        None
     }
 }
 
@@ -954,10 +943,11 @@ impl DocEditor for PdfEd {
                 true
             }
             Some(Drag::Box { page, a, b }) => {
-                if (a.0 - b.0).abs() > 2.0 && (a.1 - b.1).abs() > 2.0 {
+                // (Its colour, or that the box is too small to be one: the part's to say.)
+                let colour = ask("highlight_colour", Vec::from([Val::Whole(self.color as i64 + 1), Val::Number(a.0 as f64), Val::Number(a.1 as f64), Val::Number(b.0 as f64), Val::Number(b.1 as f64)])).map_or(-1, |v| v.whole());
+                if colour >= 0 {
                     self.snapshot();
-                    let c = if self.color == 0 { COLORS[4] } else { COLORS[self.color] };
-                    self.pages[page].overlays.push(Overlay::Highlight { x0: a.0, y0: a.1, x1: b.0, y1: b.1, color: c });
+                    self.pages[page].overlays.push(Overlay::Highlight { x0: a.0, y0: a.1, x1: b.0, y1: b.1, color: colour as u32 });
                     self.touch(page);
                 }
                 true
@@ -985,19 +975,18 @@ impl DocEditor for PdfEd {
         // Words being typed onto a page take the keys (not while the signature's box is open).
         if let (None, Some((p, k))) = (&self.pad, self.editing) {
             if let Some(Overlay::Text { text, .. }) = self.pages.get_mut(p).and_then(|pg| pg.overlays.get_mut(k)) {
-                match key {
-                    Key::Char(ch) => text.push(ch),
-                    Key::Enter => text.push('\n'),
-                    Key::Backspace => {
-                        text.pop();
-                    }
-                    Key::Esc => {
-                        self.finish_text();
-                        return EdAction::Redraw;
-                    }
-                    Key::Ctrl('v') => text.push_str(&crate::keys::paste()),
-                    _ => return EdAction::None,
+                // (What the key types is the part's to say: `typed`.)
+                let Some(name) = key_name(key) else { return EdAction::None };
+                let pasted = if key == Key::Ctrl('v') { crate::keys::paste() } else { String::new() };
+                let Some(t) = ask("typed", Vec::from([Val::Text(text.clone()), Val::Text(name), Val::Text(pasted)])).map(|v| told::Typed::of(&v)) else { return EdAction::None };
+                if !t.heard {
+                    return EdAction::None;
                 }
+                if t.done {
+                    self.finish_text();
+                    return EdAction::Redraw;
+                }
+                *text = t.words;
                 self.touch(p);
                 return EdAction::Redraw;
             }
@@ -1088,25 +1077,6 @@ impl DocEditor for PdfEd {
                 None => EdAction::Message(format!("\"{}\" isn't a photo Theos can read.", name)),
             },
             _ => EdAction::None,
-        }
-    }
-}
-
-fn overlay_box(o: &Overlay) -> (f32, f32, f32, f32) {
-    match o {
-        Overlay::Text { x, y, size, text, .. } => {
-            let lines = text.split('\n').count().max(1) as f32;
-            let w = text.split('\n').map(|l| l.chars().count()).max().unwrap_or(1).max(1) as f32 * size * 0.55;
-            (*x, y + size, x + w, y - size * 1.2 * (lines - 1.0) - size * 0.3)
-        }
-        Overlay::Highlight { x0, y0, x1, y1, .. } => (*x0, *y0, *x1, *y1),
-        Overlay::Ink { strokes, .. } => {
-            let pts: Vec<&(f32, f32)> = strokes.iter().flatten().collect();
-            let x0 = pts.iter().map(|p| p.0).fold(f32::MAX, f32::min);
-            let x1 = pts.iter().map(|p| p.0).fold(f32::MIN, f32::max);
-            let y0 = pts.iter().map(|p| p.1).fold(f32::MAX, f32::min);
-            let y1 = pts.iter().map(|p| p.1).fold(f32::MIN, f32::max);
-            (x0, y0, x1, y1)
         }
     }
 }

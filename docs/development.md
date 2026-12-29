@@ -11853,6 +11853,83 @@ The window's Rust gained eight lines: it hands the pointer's place over with the
 - **What was wrong with the try before**: the wheel hadn't been sent (above). With a
   mouse plugged in, the pages' wheel was tried here too.
 
+## What's added to a PDF's page, said by the window's part (2026-12-29, late)
+
+The last of the PDF window's reasoning to move: what a press on a page begins, and what
+becomes of what's typed, dragged out and signed.
+
+### What moved
+
+Seven more things `pdfui.bravo` answers. What's on a page is handed to it as `Added`
+(words: where, how big, what they say; a line drawn: how thick, its points; a highlight:
+two corners), in the page's points:
+
+- **`added_at`**: which of them a place on the page is on, the last added first. Words
+  are taken to be as wide as their longest line's letters at 0.55 of their size each, no
+  narrower than twenty points, with four points' room left and right; a line is found
+  near any of its points.
+- **`box_of`**: the box round one, for the mark that it's chosen.
+- **`page_press`**: what a press begins, by the tool in hand: Select chooses what's there
+  and begins moving it, or lets go; Text goes into words that are there, or begins new
+  ones ten points under the pointer, 14 points big, in the ink (black for the yellow);
+  Draw and Highlight begin a line and a box; Sign puts the signature there (blue for the
+  yellow, 1.6 thick), or opens its box if there's none.
+- **`highlight_colour`**: the colour of a highlight let go of (yellow for the black), or
+  that the box is no more than two points wide or tall and is none.
+- **`typed`**: what a key types into words (a letter, Enter, Backspace, Ctrl+V, Esc), and
+  **`worth_keeping`**: that words with nothing in them aren't kept.
+- **`signature_of`**, **`signature_at`**: what's written in the signature's box as a
+  signature one wide, and that put on a page 150 points wide under a place.
+
+In numbers of 32 bits again, each sum rounded as the Rust rounded it.
+
+What's left in the window's Rust (`pdfui.rs`, 1,095 lines; the part 1,441): the pages'
+pictures and their keeping, the strokes only it can draw (the pages, the small pages, the
+signature as it's written), a drag's points as they come, undo, the file read and written,
+and the carrying out of what the part says. It makes no decision about the window any more.
+
+### One fault found, and mended
+
+With the Text tool, a press on other words while empty words were still being typed went
+wrong: the Rust found what the press was on, *then* threw the empty words away, and went
+on to type into whatever now stood at that place in the list: the next thing added, or
+nothing. Words being typed are now done with first, and the part is told what's on the
+page after that.
+
+### Held to
+
+- **`bravotest pdfui`**, a third check. The Rust that did it before is kept
+  (`reference/pdfadded.rs`). For made-up pages with none to six things added (words of
+  any size from one line to seven, with letters of other alphabets; lines of up to three
+  strokes; highlights): the box round each; ten places each (anywhere, and at and beside
+  every thing's corners and points) asked what they're on; a press at each with each of
+  the five tools, any ink, a signature or none, and the signature's lines where one is
+  put; a highlight let go of far away and about two points off; eight keys typed into
+  words; ten kinds of empty and not empty words; a signature taken from its box. 5,000
+  pages: 14,976 things, 50,000 places, 250,000 presses, 40,000 keys, the same.
+- **That it can fail**: twelve mistakes planted. Nine were found at once. Two more once
+  the check had letters of any size, words of seven lines and the keys with two-letter
+  names ("up" typed as a letter was one of them). One wasn't: a line's reach worked out
+  without rounding to 32 bits differs for a pointer within a ten-millionth of a point of
+  the reach's end, which none of the places was.
+- **In the test machine** (ARM under KVM, 1,024 by 768): the PDF's walk. And ten
+  pictures: two lines typed with a letter taken back; a line drawn; a highlight dragged
+  over the words (yellow, in the black ink); a signature written in its box, used, and
+  put on the page; the highlight chosen with Select (its box round it), deleted, brought
+  back with Ctrl+Z; with Text, a press, and another elsewhere without typing (the empty
+  words gone), then words typed there. Each as it should be.
+- **On the emulated PC** (built on the Pi 5, run on the Pi 4): "Hello" typed, a highlight
+  dragged over it, chosen with Select, its box round it. 198,425 bytes of the PC's
+  machine code.
+- **Everything else**: the whole of `bravotest` on the Pi 5, 1,475 checks, none failed
+  (two more: this piece's and the pages'). The Pi 5 has the first Pi's made-up volumes,
+  libraries and recordings now (`~/.cache/theos-*`, kept on its array), so the six checks
+  it couldn't make that afternoon are made there too.
+- **A try that showed nothing, and why**: the first time, nothing dragged. The test
+  machine had a mouse beside its tablet (for the wheel, above): the button went to the
+  mouse and the movement to the tablet. With the tablet alone, as the walks have it,
+  everything dragged.
+
 ## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
 
 With the hours left of the night's work, the walk through the apps (`tools/appwalk.sh`) was

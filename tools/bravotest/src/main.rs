@@ -3343,6 +3343,8 @@ mod reference {
     #[allow(dead_code)]
     pub mod pdfpages;
     #[allow(dead_code)]
+    pub mod pdfadded;
+    #[allow(dead_code)]
     pub mod holidays;
     #[allow(dead_code)]
     pub mod tags;

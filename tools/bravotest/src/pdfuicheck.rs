@@ -20,9 +20,16 @@
 //! rule as the reference states it, and what it answers is looked at by itself too: the
 //! strip never past its ends, and the small page of the page gone to in sight wherever the
 //! strip has room for it.
+//!
+//! And what's added to a page (29 December 2026, late): for made-up words, lines and
+//! highlights on a page, the part and the Rust that did it before (`reference/pdfadded.rs`)
+//! say which of them a place is on, the box round each, what a press begins with each tool,
+//! what letting go of a highlight's box makes, what each key types, whether words are kept,
+//! and a signature taken from its box and put on a page.
 
 use crate::host_parts::{Val, Value};
 use crate::pdfuifacts as pf;
+use crate::reference::pdfadded::{self as added, Began, Overlay};
 use crate::reference::pdfpages::{Key, Keyed, Pages};
 use crate::reference::pdfui::{self as old, Btn, Did, Landed, PdfEd, Rec, Rect, Tool};
 use crate::six::Dice;
@@ -572,6 +579,189 @@ fn same_pages(rounds: usize) -> Result<PageCounts, String> {
     Ok((rounds, laid, asked, moves, keys))
 }
 
+/// Something added to a page, as the part takes it.
+fn added_of(o: &Overlay) -> pf::Added {
+    match o {
+        Overlay::Text { x, y, size, text, .. } => pf::Added { kind: 1, a: *x as f64, b: *y as f64, size: *size as f64, words: text.clone(), ..Default::default() },
+        Overlay::Ink { strokes, width, .. } => pf::Added { kind: 2, size: *width as f64, points: strokes.iter().flatten().flat_map(|&(x, y)| [x as f64, y as f64]).collect(), ..Default::default() },
+        Overlay::Highlight { x0, y0, x1, y1, .. } => pf::Added { kind: 3, a: *x0 as f64, b: *y0 as f64, c: *x1 as f64, d: *y1 as f64, ..Default::default() },
+    }
+}
+
+/// Lines of points as the part takes and gives them: each x, y, x, y...
+fn lines_val(lines: &[Vec<(f32, f32)>]) -> Val {
+    Val::List(lines.iter().map(|l| Val::List(l.iter().flat_map(|&(x, y)| [Val::Number(x as f64), Val::Number(y as f64)]).collect())).collect())
+}
+
+fn lines_of(v: &Val) -> Vec<Vec<f64>> {
+    v.items().iter().map(|l| l.items().iter().map(Val::number).collect()).collect()
+}
+
+fn flat(lines: &[Vec<(f32, f32)>]) -> Vec<Vec<f64>> {
+    lines.iter().map(|l| l.iter().flat_map(|&(x, y)| [x as f64, y as f64]).collect()).collect()
+}
+
+/// How many pages, things added, places asked about, presses, and keys typed.
+type AddedCounts = (usize, usize, usize, usize, usize);
+
+fn same_added(rounds: usize) -> Result<AddedCounts, String> {
+    let mut d = Dice(0x0add_ed29);
+    let (mut things, mut places, mut presses, mut keys) = (0, 0, 0, 0);
+    let words = ["", "Hello", "two\nlines", "a\n\nbb\n", "one\ntwo\nthree\nfour\nfive\nsix\nseven", "\u{e9}t\u{e9} \u{65e5}\u{672c}", "Signed by me, on the day it was signed, at home", " ", "x", "\n"];
+    for round in 0..rounds {
+        // A place on the page, in points: anywhere, to a thousandth.
+        let point = |d: &mut Dice| (d.below(700_000) as f32 / 1000.0, d.below(900_000) as f32 / 1000.0);
+        let overlays: Vec<Overlay> = (0..d.below(7))
+            .map(|_| match d.below(3) {
+                0 => {
+                    let (x, y) = point(&mut d);
+                    let size = match d.below(2) {
+                        0 => *d.pick(&[8.0f32, 10.0, 12.0, 14.0, 18.0, 24.5, 0.7]),
+                        _ => 1.0 + d.below(40_000) as f32 / 1000.0,
+                    };
+                    Overlay::Text { x, y, size, color: 0, text: String::from(*d.pick(&words)) }
+                }
+                1 => {
+                    let strokes = (0..d.below(4))
+                        .map(|_| {
+                            let (mut x, mut y) = point(&mut d);
+                            (0..d.below(30))
+                                .map(|_| {
+                                    x += d.below(9000) as f32 / 1000.0 - 4.5;
+                                    y += d.below(9000) as f32 / 1000.0 - 4.5;
+                                    (x, y)
+                                })
+                                .collect()
+                        })
+                        .collect();
+                    Overlay::Ink { strokes, width: *d.pick(&[1.6f32, 2.0]), color: 0 }
+                }
+                _ => {
+                    let ((x0, y0), (x1, y1)) = (point(&mut d), point(&mut d));
+                    Overlay::Highlight { x0, y0, x1, y1, color: 0 }
+                }
+            })
+            .collect();
+        let as_added: Vec<pf::Added> = overlays.iter().map(added_of).collect();
+        let added_val = || Val::List(as_added.iter().map(pf::Added::val).collect());
+        let said = || format!("round {}\n        {:?}", round, overlays);
+        things += overlays.len();
+        // The box round each.
+        for (k, o) in overlays.iter().enumerate() {
+            let b = added::overlay_box(o);
+            let was = pf::Corners { a: b.0 as f64, b: b.1 as f64, c: b.2 as f64, d: b.3 as f64 };
+            let is = ask("box_of", vec![as_added[k].val()]).map(|v| pf::Corners::of(&v));
+            if is.as_ref() != Some(&was) {
+                return Err(format!("the box round thing {} is {:?} by the Rust, {:?} by Bravo\n        {}", k + 1, was, is, said()));
+            }
+        }
+        // Places: anywhere, and at and beside each thing's corners and points.
+        let mut near: Vec<(f32, f32)> = Vec::new();
+        for o in &overlays {
+            let b = added::overlay_box(o);
+            near.extend([(b.0, b.1), (b.2, b.3), (b.0, b.3), ((b.0 + b.2) / 2.0, (b.1 + b.3) / 2.0)]);
+            if let Overlay::Text { x, y, size, .. } = o {
+                near.extend([(*x - 4.0, *y), (*x + 24.0, *y + size), (*x + 20.0, *y)]);
+            }
+            if let Overlay::Ink { strokes, width, .. } = o {
+                near.extend(strokes.iter().flatten().take(3).map(|&(x, y)| (x + width + 6.0, y)));
+            }
+        }
+        let signature: Vec<Vec<(f32, f32)>> = (0..d.below(4)).map(|_| (0..d.below(12)).map(|_| (d.below(1000) as f32 / 1000.0, -(d.below(600) as f32) / 1000.0)).collect()).collect();
+        for _ in 0..10 {
+            let pt = match (d.below(3), near.is_empty()) {
+                (0, _) | (_, true) => point(&mut d),
+                _ => {
+                    let p = *d.pick(&near);
+                    (p.0 + *d.pick(&[0.0f32, 0.0, -0.001, 0.001, 0.5, -3.0]), p.1 + *d.pick(&[0.0f32, 0.0, -0.001, 0.001, 0.5, -3.0]))
+                }
+            };
+            let was = added::overlay_hit(&overlays, pt).map_or(0, |k| k as i64 + 1);
+            let is = ask("added_at", vec![added_val(), Val::Number(pt.0 as f64), Val::Number(pt.1 as f64)]).map(|v| v.whole());
+            if is != Some(was) {
+                return Err(format!("{:?} is on thing {} by the Rust, {:?} by Bravo\n        {}", pt, was, is, said()));
+            }
+            places += 1;
+            // A press there, with each tool.
+            let (ink, signed) = (d.below(5) as usize, d.below(2) == 0);
+            for (t, tool) in [added::Tool::Select, added::Tool::Text, added::Tool::Draw, added::Tool::Highlight, added::Tool::Sign].into_iter().enumerate() {
+                let began = added::press_pages(&overlays, tool, ink, signed.then_some(&signature), pt);
+                let plain = |does: i64, which: usize| pf::Begun { does, which: which as i64, ..Default::default() };
+                let was = match &began {
+                    Began::Move(k) => plain(1, k + 1),
+                    Began::Nothing => plain(2, 0),
+                    Began::Edit(k) => plain(3, k + 1),
+                    Began::Words(x, y, size, colour) => pf::Begun { does: 4, which: 0, x: *x as f64, y: *y as f64, size: *size as f64, colour: *colour as i64 },
+                    Began::Ink => plain(5, 0),
+                    Began::Box => plain(6, 0),
+                    Began::Signed(_, wide, colour) => pf::Begun { does: 7, which: 0, x: pt.0 as f64, y: pt.1 as f64, size: *wide as f64, colour: *colour as i64 },
+                    Began::Pad => plain(8, 0),
+                };
+                let is = ask("page_press", vec![Val::Whole(t as i64 + 1), Val::Whole(ink as i64 + 1), Val::Truth(signed), added_val(), Val::Number(pt.0 as f64), Val::Number(pt.1 as f64)]).map(|v| pf::Begun::of(&v));
+                if is.as_ref() != Some(&was) {
+                    return Err(format!("a press at {:?} with {:?}, ink {}, a signature {}: begins {:?} by the Rust ({:?}), {:?} by Bravo\n        {}", pt, tool, ink + 1, signed, was, began, is, said()));
+                }
+                if let Began::Signed(lines, _, _) = &began {
+                    let is = ask("signature_at", vec![lines_val(&signature), Val::Number(pt.0 as f64), Val::Number(pt.1 as f64)]).map(|v| lines_of(&v));
+                    if is.as_ref() != Some(&flat(lines)) {
+                        return Err(format!("the signature {:?} put at {:?} is {:?} by the Rust, {:?} by Bravo", signature, pt, lines, is));
+                    }
+                }
+                presses += 1;
+            }
+            // A highlight's box let go of, from there to somewhere: far, and about two points off.
+            let to = match d.below(2) {
+                0 => point(&mut d),
+                _ => (pt.0 + *d.pick(&[2.0f32, 2.001, 1.999, -2.0, -2.001, 30.0]), pt.1 + *d.pick(&[2.0f32, 2.001, 1.999, -2.0, -2.001, 30.0])),
+            };
+            let was = added::release_box(ink, pt, to).map_or(-1, |c| c as i64);
+            let is = ask("highlight_colour", vec![Val::Whole(ink as i64 + 1), Val::Number(pt.0 as f64), Val::Number(pt.1 as f64), Val::Number(to.0 as f64), Val::Number(to.1 as f64)]).map(|v| v.whole());
+            if is != Some(was) {
+                return Err(format!("a highlight from {:?} to {:?} in ink {} is coloured {} by the Rust, {:?} by Bravo", pt, to, ink + 1, was, is));
+            }
+        }
+        // Keys typed into words, and whether words are kept.
+        for _ in 0..8 {
+            let before = String::from(*d.pick(&words));
+            let (key, name) = match d.below(8) {
+                0 => (added::Key::Enter, String::from("enter")),
+                1 => (added::Key::Backspace, String::from("backspace")),
+                2 => (added::Key::Esc, String::from("esc")),
+                3 => (added::Key::Paste, String::from("ctrl+v")),
+                4 => (added::Key::Other, String::from(*d.pick(&["delete", "tab", "left", "up", "down", "end", "home", "pageup", "ctrl+s", "ctrl+z"]))),
+                _ => {
+                    let c = *d.pick(&['a', 'Z', '7', ' ', '+', '\u{e9}', '\u{df}', '\u{65e5}', '{', '"', '\\']);
+                    (added::Key::Char(c), String::from(c))
+                }
+            };
+            let pasted = *d.pick(&["", "pasted words", "two\nlines"]);
+            let mut after = before.clone();
+            let (heard, done) = added::type_key(&mut after, key, pasted);
+            let was = pf::Typed { heard, done, words: after };
+            let is = ask("typed", vec![Val::Text(before.clone()), Val::Text(name.clone()), Val::Text(String::from(pasted))]).map(|v| pf::Typed::of(&v));
+            if is.as_ref() != Some(&was) {
+                return Err(format!("the key {:?} typed into {:?} comes to {:?} by the Rust, {:?} by Bravo", name, before, was, is));
+            }
+            keys += 1;
+        }
+        for w in ["", " ", "  \n ", "a", " a ", "\n", "\t", "\u{a0}", "\u{3000}", "\u{e9}"] {
+            let is = ask("worth_keeping", vec![Val::Text(String::from(w))]).map(|v| v.truth());
+            if is != Some(added::kept(w)) {
+                return Err(format!("the words {:?} are kept: {} by the Rust, {:?} by Bravo", w, added::kept(w), is));
+            }
+        }
+        // A signature taken from its box.
+        let written: Vec<Vec<(i32, i32)>> = (0..d.below(4)).map(|_| (0..d.below(15)).map(|_| (300 + d.below(480) as i32, 200 + d.below(170) as i32)).collect()).collect();
+        let was: Vec<Vec<f64>> = flat(&added::signature_of(&written));
+        let handed = Val::List(written.iter().map(|l| Val::List(l.iter().flat_map(|&(x, y)| [Val::Whole(x as i64), Val::Whole(y as i64)]).collect())).collect());
+        let is = ask("signature_of", vec![handed]).map(|v| lines_of(&v));
+        if is.as_ref() != Some(&was) {
+            return Err(format!("what's written, {:?}, is the signature {:?} by the Rust, {:?} by Bravo", written, was, is));
+        }
+    }
+    Ok((rounds, things, places, presses, keys))
+}
+
 pub fn exact(score: &mut Score) {
     // (As the docs program runs it: with machine code. `PDFUI_PLAIN=1`: as instructions.)
     if std::env::var_os("PDFUI_PLAIN").is_none() {
@@ -609,6 +799,23 @@ pub fn exact(score: &mut Score) {
         &format!(
             "pdf window's pages: {} windows: how big the pages are shown and where {} pages and their small ones lie, which page {} places are on, the view after {} moves (held, brought to a page, fitted, bigger, smaller, the wheel, the wheel over the strip) and what {} keys come to are the Rust's, with the strip of small pages moved by the part's own rule",
             windows, laid, asked, moves, keys
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+    // What's added to a page (`PDFUI_ROUNDS` as above).
+    let rounds = std::env::var("PDFUI_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
+    let quiet = std::panic::take_hook();
+    if std::env::var("PDFUI_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(|| same_added(rounds)).unwrap_or_else(|e| Err(format!("something stopped the program: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (pages, things, places, presses, keys) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "pdf window's pages' additions: {} pages with {} things added (words, lines, highlights): the box round each, which of them {} places are on, what {} presses begin (each tool; a signature put there), a highlight let go of at each, what {} keys type, which words are kept and a signature taken from its box are the Rust's",
+            pages, things, places, presses, keys
         ),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),

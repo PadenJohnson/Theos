@@ -3,7 +3,8 @@
 //! of itself (gathered by `pdfui.rs`), `Button` where one of its buttons is, `Stroke` one
 //! thing drawn, `Outcome` what a press comes to; `Sheet` a page's size, `View` where the
 //! window is among its pages, `Laid` where everything lies for a view, `Step` what a key
-//! comes to.
+//! comes to; `Added` something added to a page, `Corners` the box round it, `Begun` what a
+//! press on a page begins, `Typed` what a key types.
 //!
 //! Made by `tools/partrecords.py` from the part's own records: change them there, and make
 //! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
@@ -234,5 +235,100 @@ impl Step {
     /// One the part gave back.
     pub fn of(v: &Val) -> Step {
         Step { heard: v.field(0).truth(), view: View::of(v.field(1)), outcome: Outcome::of(v.field(2)) }
+    }
+}
+
+/// Something added to a page, in the page's points: its kind, and what that kind has.
+/// Words: where they begin (`a`, `b`), their letters' size, what they say. A line drawn:
+/// how thick (`size`), and its points, each x then y. A highlight: two corners (`a`, `b`
+/// and `c`, `d`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Added {
+    pub kind: i64,
+    pub a: f64,
+    pub b: f64,
+    pub c: f64,
+    pub d: f64,
+    pub size: f64,
+    pub words: String,
+    pub points: Vec<f64>,
+}
+
+impl Added {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Added"), vec![Val::Whole(self.kind), Val::Number(self.a), Val::Number(self.b), Val::Number(self.c), Val::Number(self.d), Val::Number(self.size), Val::Text(self.words.clone()), Val::List(self.points.iter().map(|n| Val::Number(*n)).collect())])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Added {
+        Added { kind: v.field(0).whole(), a: v.field(1).number(), b: v.field(2).number(), c: v.field(3).number(), d: v.field(4).number(), size: v.field(5).number(), words: v.field(6).text(), points: v.field(7).items().iter().map(Val::number).collect() }
+    }
+}
+
+/// Two corners of a box on a page, in the page's points.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Corners {
+    pub a: f64,
+    pub b: f64,
+    pub c: f64,
+    pub d: f64,
+}
+
+impl Corners {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Corners"), vec![Val::Number(self.a), Val::Number(self.b), Val::Number(self.c), Val::Number(self.d)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Corners {
+        Corners { a: v.field(0).number(), b: v.field(1).number(), c: v.field(2).number(), d: v.field(3).number() }
+    }
+}
+
+/// What a press on a page begins: which of the things below, the thing it's about (among
+/// those added to the page, from 1), and for new words and a signature where they go, how
+/// big the letters are or how thick the line, and their colour.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Begun {
+    pub does: i64,
+    pub which: i64,
+    pub x: f64,
+    pub y: f64,
+    pub size: f64,
+    pub colour: i64,
+}
+
+impl Begun {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Begun"), vec![Val::Whole(self.does), Val::Whole(self.which), Val::Number(self.x), Val::Number(self.y), Val::Number(self.size), Val::Whole(self.colour)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Begun {
+        Begun { does: v.field(0).whole(), which: v.field(1).whole(), x: v.field(2).number(), y: v.field(3).number(), size: v.field(4).number(), colour: v.field(5).whole() }
+    }
+}
+
+/// What a key typed into words comes to: whether the words take it, whether the typing's
+/// over, and the words afterwards.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Typed {
+    pub heard: bool,
+    pub done: bool,
+    pub words: String,
+}
+
+impl Typed {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Typed"), vec![Val::Truth(self.heard), Val::Truth(self.done), Val::Text(self.words.clone())])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Typed {
+        Typed { heard: v.field(0).truth(), done: v.field(1).truth(), words: v.field(2).text() }
     }
 }

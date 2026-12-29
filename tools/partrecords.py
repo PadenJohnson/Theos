@@ -22,7 +22,8 @@ HEADS = {
 //! of itself (gathered by `pdfui.rs`), `Button` where one of its buttons is, `Stroke` one
 //! thing drawn, `Outcome` what a press comes to; `Sheet` a page's size, `View` where the
 //! window is among its pages, `Laid` where everything lies for a view, `Step` what a key
-//! comes to.
+//! comes to; `Added` something added to a page, `Corners` the box round it, `Begun` what a
+//! press on a page begins, `Typed` what a key types.
 //!
 //! Made by `tools/partrecords.py` from the part's own records: change them there, and make
 //! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
@@ -46,6 +47,7 @@ def kind(t):
     if t == "maybe text": return ("Option<String>", "{0}.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone()))", "match {0} {{ Val::Nothing => None, t => Some(t.text()) }}")
     if t == "list of byte": return ("Vec<u8>", "Val::Bytes({0}.clone())", "{0}.byte_list()")
     if t == "list of whole": return ("Vec<i64>", "Val::List({0}.iter().map(|n| Val::Whole(*n)).collect())", "{0}.wholes()")
+    if t == "list of number": return ("Vec<f64>", "Val::List({0}.iter().map(|n| Val::Number(*n)).collect())", "{0}.items().iter().map(Val::number).collect()")
     if t == "list of truth": return ("Vec<bool>", "Val::List({0}.iter().map(|n| Val::Truth(*n)).collect())", "{0}.items().iter().map(Val::truth).collect()")
     if t == "list of text": return ("Vec<String>", "Val::List({0}.iter().map(|n| Val::Text(n.clone())).collect())", "{0}.texts()")
     m = re.fullmatch(r"list of ([A-Z]\w*)", t)

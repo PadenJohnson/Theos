@@ -180,6 +180,16 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **What's added to a PDF's page, said by the window's part** (29 December, late): which
+  of the words, lines and highlights on a page a press is on, what the press begins with
+  each tool, a highlight's colour, what a key types into words, a signature taken from
+  its box and put on a page. With it the window's Rust makes no decision about the window
+  any more: it draws the pages, keeps the file, and carries out what `pdfui.bravo` says.
+  `bravotest pdfui`: 5,000 made-up pages, 250,000 presses, 40,000 keys the same as the
+  Rust; eleven of twelve planted mistakes found. One fault mended: a press on other words
+  while empty ones were being typed could go into the wrong thing. In the test machine:
+  typed, drawn, highlighted, signed, chosen, deleted, undone.
+
 - **The PDF window's strip of small pages moves** (29 December, night). It stood still:
   in a PDF of more pages than it has room for, the rest couldn't be seen or pressed. It
   follows the page the window's at, and the wheel moves it while the pointer's over it.
@@ -197,8 +207,8 @@ Newest first; each has its account, with figures, in
   windows, 38,958 pages, 120,000 places, 38,299 moves and 100,000 keys the same as the
   Rust it replaced; seven planted mistakes found. One fault mended on the way: in a PDF
   with no pages, Page Up stopped the program. In the test machine: the PDF's walk, and
-  nine pictures of the wheel, the keys and a small page pressed. Not moved yet: the drags
-  and what's typed onto a page.
+  nine pictures of the keys and a small page pressed (the wheel wasn't sent in that try;
+  it was tried with the strip, above). The drags and what's typed moved later that night.
 
 - **A current shim, and Secure Boot kept as simple as it can be** (29 December; asked after
   the laptop's try of build 1351). Decided: Secure Boot stays, for the one reason that a PC
@@ -1437,9 +1447,10 @@ Newest first; each has its account, with figures, in
   as the window needs, the line of words, the signature's box) and what a press lands on
   are a part the docs program carries, and so is what each press comes to. The pages'
   and the small pages' places, the wheel and the keys are the part's too (29 December,
-  evening). Next: the drags (a line drawn, a highlight, something moved, the signature)
-  and what's typed onto a page, so that the window's Rust is left only its pages to draw
-  and its file to change; the strip of small pages moves (29 December, night)*; **(2)** Settings whole, so that the drag of Display's screens
+  evening), the strip of small pages moves (that night), and what a press on a page
+  begins, what's typed, highlighted and signed are the part's (late that night): the
+  window's Rust is left its pages to draw and its file to change. The PDF window is
+  done*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,

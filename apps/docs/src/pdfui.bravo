@@ -19,6 +19,12 @@
 -- in a PDF of more pages than the strip has room for, the rest couldn't be reached. It
 -- moves with the wheel while the pointer's over it (`wheeled_at`), and it follows the page
 -- the window's at.
+--
+-- And, since later that night, what's added to a page (words, a line drawn, a highlight, a
+-- signature): which of them a place on the page is on (`added_at`) and the box round one
+-- (`box_of`), what a press on a page begins by the tool in hand (`page_press`), a
+-- highlight's colour when its box is let go of, what a key types into words (`typed`), and
+-- a signature taken from its box and put on a page. In numbers of 32 bits again.
 
 use graphics
 use machine
@@ -95,6 +101,49 @@ record Step
     heard: truth
     view: View
     outcome: Outcome
+end
+
+-- Something added to a page, in the page's points: its kind, and what that kind has.
+-- Words: where they begin (`a`, `b`), their letters' size, what they say. A line drawn:
+-- how thick (`size`), and its points, each x then y. A highlight: two corners (`a`, `b`
+-- and `c`, `d`).
+record Added
+    kind: whole
+    a: number
+    b: number
+    c: number
+    d: number
+    size: number
+    words: text
+    points: list of number
+end
+
+-- Two corners of a box on a page, in the page's points.
+record Corners
+    a: number
+    b: number
+    c: number
+    d: number
+end
+
+-- What a press on a page begins: which of the things below, the thing it's about (among
+-- those added to the page, from 1), and for new words and a signature where they go, how
+-- big the letters are or how thick the line, and their colour.
+record Begun
+    does: whole
+    which: whole
+    x: number
+    y: number
+    size: number
+    colour: whole
+end
+
+-- What a key typed into words comes to: whether the words take it, whether the typing's
+-- over, and the words afterwards.
+record Typed
+    heard: truth
+    done: truth
+    words: text
 end
 
 -- A button: which (numbered along the upper row from 1, then the lower from 9), where it
@@ -199,6 +248,26 @@ let ask_clear = 22
 let ask_use = 23
 let ask_remove_chosen = 24
 let ask_drop_chosen = 25
+
+-- The kinds of thing added to a page.
+let is_words = 1
+let is_line = 2
+let is_highlight = 3
+
+-- What a press on a page begins: something chosen and its moving; nothing chosen any
+-- more; typing into words that are there; new words; a line; a highlight's box; the
+-- signature put there; the signature's box opened.
+let begins_move = 1
+let begins_nothing = 2
+let begins_typing = 3
+let begins_words = 4
+let begins_line = 5
+let begins_box = 6
+let begins_signature = 7
+let begins_signing = 8
+
+-- The biggest number 32 bits hold.
+let most_of_all = 3.4028234663852886e38
 
 -- How wide the strip of small pages is, how tall the line of words at the bottom, and how
 -- far apart the buttons' lines are.
@@ -1139,4 +1208,234 @@ function keyed(window: Rect, sheets: list of Sheet, view: View, shown: Shown, ch
         return step(true, view, outcome(shown, 0, ask_close))
     end
     return step(false, view, outcome(shown, 0, ask_nothing))
+end
+
+-- How wide words are taken to be on a page, for finding them under the pointer and for the
+-- box round them: their longest line's letters, each a little over half the letters' size.
+function words_wide(letters: whole, size: number) returns number
+    return single(single(number(letters) * size) * single(0.55))
+end
+
+function lines_of(words: text) returns whole
+    return count(split(words, "\n"))
+end
+
+function longest_line(words: text) returns whole
+    var most = 0
+    for each l in split(words, "\n")
+        most = max(most, count(l))
+    end
+    return most
+end
+
+-- How far down the page words go: their first line's foot, less a line and a fifth for
+-- each line after it, less a little for the letters' tails. (A page's points count upwards.)
+function words_low(a: Added, lines: whole) returns number
+    let under = single(single(a.size * single(1.2)) * number(lines - 1))
+    return single(single(a.b - under) - single(a.size * single(0.3)))
+end
+
+-- Whether a place on the page is on something added to it: words (with a little room
+-- left and right, and no narrower than twenty points); a highlight; a line drawn, near
+-- any of its points.
+function on_it(a: Added, x: number, y: number) returns truth
+    if a.kind is is_words then
+        let wide = max(words_wide(longest_line(a.words), a.size), 20.0)
+        if x < single(a.a - 4.0) or x > single(single(a.a + wide) + 4.0) then
+            return false
+        end
+        return y <= single(a.b + a.size) and y >= words_low(a, lines_of(a.words))
+    end
+    if a.kind is is_highlight then
+        return x >= min(a.a, a.c) and x <= max(a.a, a.c) and y >= min(a.b, a.d) and y <= max(a.b, a.d)
+    end
+    let reach = single(a.size + 6.0)
+    for k from 1 to count(a.points) div 2
+        let near_x = abs(single(a.points[2 * k - 1] - x)) < reach
+        if near_x and abs(single(a.points[2 * k] - y)) < reach then
+            return true
+        end
+    end
+    return false
+end
+
+-- Which of the things added to a page a place is on: the last added first (0: none).
+function added_at(added: list of Added, x: number, y: number) returns whole
+    var k = count(added)
+    while k >= 1
+        if on_it(added[k], x, y) then
+            return k
+        end
+        k = k - 1
+    end
+    return 0
+end
+
+-- The box round something added, for the mark that it's chosen: two of its corners.
+function box_of(a: Added) returns Corners
+    if a.kind is is_words then
+        let wide = words_wide(max(longest_line(a.words), 1), a.size)
+        return Corners(
+            a: a.a,
+            b: single(a.b + a.size),
+            c: single(a.a + wide),
+            d: words_low(a, max(lines_of(a.words), 1)),
+        )
+    end
+    if a.kind is is_highlight then
+        return Corners(a: a.a, b: a.b, c: a.c, d: a.d)
+    end
+    var box = Corners(a: most_of_all, b: most_of_all, c: 0.0 - most_of_all, d: 0.0 - most_of_all)
+    for k from 1 to count(a.points) div 2
+        box.a = min(box.a, a.points[2 * k - 1])
+        box.c = max(box.c, a.points[2 * k - 1])
+        box.b = min(box.b, a.points[2 * k])
+        box.d = max(box.d, a.points[2 * k])
+    end
+    return box
+end
+
+function begun(does: whole, which: whole) returns Begun
+    return Begun(does: does, which: which, x: 0.0, y: 0.0, size: 0.0, colour: 0)
+end
+
+-- What a press on a page begins, by the tool in hand (1 Select to 5 Sign), the ink, and
+-- whether there's a signature: `added` is what's on that page already, (x, y) the place
+-- pressed, in the page's points. Select chooses what's there and begins to move it, or
+-- lets go of what was chosen. Text goes into words that are there (if they're what's on
+-- top), or begins new ones, a little under the pointer, in the ink (the yellow is for
+-- highlights: black then). Draw and Highlight begin a line and a box. Sign puts the
+-- signature there (blue for the yellow), or opens its box if there's none yet.
+function page_press(tool: whole, ink: whole, signed: truth, added: list of Added, x: number, y: number) returns Begun
+    let on = added_at(added, x, y)
+    if tool is 1 then
+        if on > 0 then
+            return begun(begins_move, on)
+        end
+        return begun(begins_nothing, 0)
+    end
+    if tool is 2 then
+        if on > 0 and added[on].kind is is_words then
+            return begun(begins_typing, on)
+        end
+        var b = begun(begins_words, 0)
+        b.x = x
+        b.y = single(y - 10.0)
+        b.size = 14.0
+        b.colour = ink_of(ink)
+        if ink is 5 then
+            b.colour = ink_of(1)
+        end
+        return b
+    end
+    if tool is 3 then
+        return begun(begins_line, 0)
+    end
+    if tool is 4 then
+        return begun(begins_box, 0)
+    end
+    if not signed then
+        return begun(begins_signing, 0)
+    end
+    var b = begun(begins_signature, 0)
+    b.x = x
+    b.y = y
+    b.size = single(1.6)
+    b.colour = ink_of(ink)
+    if ink is 5 then
+        b.colour = ink_of(2)
+    end
+    return b
+end
+
+-- A highlight's colour when its box is let go of, from one corner to the other (in the
+-- page's points): the ink (yellow for the black), or -1 where the box is no more than
+-- two points wide or tall, which is no highlight.
+function highlight_colour(ink: whole, ax: number, ay: number, bx: number, by: number) returns whole
+    if abs(single(ax - bx)) > 2.0 and abs(single(ay - by)) > 2.0 then
+        if ink is 1 then
+            return ink_of(5)
+        end
+        return ink_of(ink)
+    end
+    return -1
+end
+
+-- A key while words are typed onto a page: a letter goes on their end, Enter begins a
+-- line, Backspace takes the last letter off, Ctrl+V puts what's copied there (`pasted`),
+-- Esc ends the typing; any other key isn't the words'.
+function typed(words: text, key: text, pasted: text) returns Typed
+    if key is "esc" then
+        return Typed(heard: true, done: true, words: words)
+    end
+    if key is "enter" then
+        return Typed(heard: true, done: false, words: words & "\n")
+    end
+    if key is "backspace" then
+        if count(words) is 0 then
+            return Typed(heard: true, done: false, words: words)
+        end
+        return Typed(heard: true, done: false, words: part(words, 1, count(words) - 1))
+    end
+    if key is "ctrl+v" then
+        return Typed(heard: true, done: false, words: words & pasted)
+    end
+    if count(key) is 1 then
+        return Typed(heard: true, done: false, words: words & key)
+    end
+    return Typed(heard: false, done: false, words: words)
+end
+
+-- Whether words typed are kept when the typing's over: not if there's nothing in them.
+function worth_keeping(words: text) returns truth
+    return trim(words) is not ""
+end
+
+-- What's written in the signature's box (its lines, each x, y, x, y... in the window's
+-- dots) as a signature: in a box 1 wide, its left and top at nought, upwards counted
+-- down from there.
+function signature_of(lines: list of list of whole) returns list of list of number
+    var left = 0
+    var right = 0
+    var top = 0
+    var any = false
+    for each l in lines
+        for k from 1 to count(l) div 2
+            if not any then
+                left = l[2 * k - 1]
+                right = left
+                top = l[2 * k]
+                any = true
+            end
+            left = min(left, l[2 * k - 1])
+            right = max(right, l[2 * k - 1])
+            top = min(top, l[2 * k])
+        end
+    end
+    let wide = narrow(max(right - left, 1))
+    var out: list of list of number = []
+    for each l in lines
+        var line: list of number = []
+        for k from 1 to count(l) div 2
+            add(change line, single(narrow(l[2 * k - 1] - left) / wide))
+            add(change line, 0.0 - single(narrow(l[2 * k] - top) / wide))
+        end
+        add(change out, line)
+    end
+    return out
+end
+
+-- A signature put on a page at a place (in the page's points): 150 points wide, its
+-- middle at the place, a little under it.
+function signature_at(signature: list of list of number, x: number, y: number) returns list of list of number
+    var out: list of list of number = []
+    for each l in signature
+        var line: list of number = []
+        for k from 1 to count(l) div 2
+            add(change line, single(single(x - 75.0) + single(l[2 * k - 1] * 150.0)))
+            add(change line, single(single(y + 20.0) + single(l[2 * k] * 150.0)))
+        end
+        add(change out, line)
+    end
+    return out
 end
