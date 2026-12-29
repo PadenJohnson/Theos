@@ -859,3 +859,26 @@ impl Stroke {
         Stroke { kind: v.field(0).whole(), a: v.field(1).whole(), b: v.field(2).whole(), c: v.field(3).whole(), d: v.field(4).whole(), e: v.field(5).whole(), f: v.field(6).whole(), shade: v.field(7).whole(), words: v.field(8).text(), big: v.field(9).truth(), strong: v.field(10).truth() }
     }
 }
+
+/// The bar a long page is moved by: whether there is one (not while the background chooser
+/// is open, nor where the page fits), where it goes (down the page's side of the window,
+/// under its heading), how far the page can go and where it is.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bar {
+    pub shows: bool,
+    pub place: Rect,
+    pub furthest: i64,
+    pub at: i64,
+}
+
+impl Bar {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Bar"), vec![Val::Truth(self.shows), self.place.val(), Val::Whole(self.furthest), Val::Whole(self.at)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Bar {
+        Bar { shows: v.field(0).truth(), place: Rect::of(v.field(1)), furthest: v.field(2).whole(), at: v.field(3).whole() }
+    }
+}

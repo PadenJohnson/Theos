@@ -11930,6 +11930,45 @@ page after that.
   mouse and the movement to the tablet. With the tablet alone, as the walks have it,
   everything dragged.
 
+## Settings whole: the last of its window's reasoning in its part (2026-12-29, last)
+
+Stage 2 of the windows' move. Nearly all of it had gone already (the pages, the presses,
+the drawing, the dragging of Display's screens). Three things were still decided in the
+window's Rust, and are `settingsui.bravo`'s now:
+
+- **`held_let_go`**: a held screen let go of. One that was moved stands on the side of the
+  other it was left on, lined up the nearest of the three ways; one that wasn't is made the
+  main screen. It's handed the settings and gives them back as they are afterwards. (The
+  Rust asked the part for the side and the lining-up, and decided between the two itself.)
+- **`scroll_bar`**: the bar a long page is moved by: whether there is one (not while the
+  background chooser is open, nor where the page fits), where it goes, how far the page
+  goes.
+- **`is_live`**: whether the page shows what changes by itself and is drawn again now and
+  then (This PC, Sound).
+
+`settingsui.rs` is 756 lines, where it was 770: what's left is the gathering of what the
+computer knows (`facts`), the two things only it can draw (a background's small picture,
+a person's face), and the carrying out of what only Theos can do.
+
+### Held to
+
+- **`bravotest settings`**: letting go is tried after every move of a held screen in the
+  60,000 made-up pictures (the Rust's `on_release` is the reference, on settings of every
+  kind): 749,640 answers the same, where there were 598,576. The bar and "live" are asked
+  for every one of the 33,000 made-up windows: 315,869 presses, keys, turns of the wheel
+  and askings, where there were 175,531.
+- **That it can fail**: six mistakes planted (a move forgotten at the letting go; the side
+  worked out from where the screen was; the other screen made the main one; the bar four
+  dots high; a bar where the page fits; a page live under the background chooser). All six
+  found within 300 rounds.
+- **In the test machine** (ARM under KVM): the Settings walk (the clock set to 24 hours,
+  kept at the next start). Appearance, a long page: its bar down the side, and the wheel
+  four notches moving both. About, a short page: no bar. A second screen can't be had in
+  the test machine, so letting go of one rests on the check.
+- **On the emulated PC** (built on the Pi 5, run on the Pi 4): This PC, a long page that
+  changes by itself, with its bar; Display. The part is 1,166,163 bytes of the PC's
+  machine code.
+
 ## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
 
 With the hours left of the night's work, the walk through the apps (`tools/appwalk.sh`) was

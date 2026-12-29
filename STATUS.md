@@ -180,6 +180,13 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Settings whole** (29 December, last; stage 2 of the windows' move). The three things
+  its window's Rust still decided are its part's: a held screen let go of
+  (`held_let_go`), the bar a long page is moved by (`scroll_bar`), and whether the page is
+  drawn again by itself (`is_live`). `bravotest settings`: 749,640 answers on 60,000
+  made-up pictures and 315,869 on 33,000 windows the same as the Rust; six planted
+  mistakes found. In the test machine: the Settings walk, a long page's bar and wheel.
+
 - **What's added to a PDF's page, said by the window's part** (29 December, late): which
   of the words, lines and highlights on a page a press is on, what the press begins with
   each tool, a highlight's colour, what a key types into words, a signature taken from
@@ -1451,7 +1458,7 @@ Newest first; each has its account, with figures, in
   begins, what's typed, highlighted and signed are the part's (late that night): the
   window's Rust is left its pages to draw and its file to change. The PDF window is
   done*; **(2)** Settings whole, so that the drag of Display's screens
-  is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
+  is Bravo (*done, 29 December, last: "Done lately"*); **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
   opened again), which would have caught Photos and the save to the stick before the laptop

@@ -3172,6 +3172,22 @@ function held_stands(h: Held, align: whole) returns Stands
     return Stands(side: side, align: nearest_line(b.x - a.x, a.wide, b.wide, align))
 end
 
+-- A held screen let go of at a place: the settings afterwards. One that was moved stands
+-- on the side of the other it was left on, lined up the nearest of the three ways; one
+-- that wasn't is made the main screen.
+function held_let_go(h: Held, x: whole, y: whole, s: Settings) returns Settings
+    let now = held_moved(h, x, y)
+    var after = s
+    if now.moved then
+        let stands = held_stands(now, s.align)
+        after.side = stands.side
+        after.align = stands.align
+    else
+        after.main_screen = now.which
+    end
+    return after
+end
+
 -- Two screens on the desk: the place of each (the first, then the second), the second
 -- next to the first as `side` and `align` say, the whole's top left corner at nought.
 function stood(side: whole, align: whole, first_wide: whole, first_tall: whole, second_wide: whole, second_tall: whole) returns list of Rect
@@ -3803,6 +3819,42 @@ function furthest(f: Facts, shown: Shown, s: Settings, window: Rect) returns who
         end
     end
     return max(bottom + 20 - (window.y + window.tall), 0)
+end
+
+-- The bar a long page is moved by: whether there is one (not while the background chooser
+-- is open, nor where the page fits), where it goes (down the page's side of the window,
+-- under its heading), how far the page can go and where it is.
+record Bar
+    shows: truth
+    place: Rect
+    furthest: whole
+    at: whole
+end
+
+function scroll_bar(f: Facts, shown: Shown, s: Settings, window: Rect) returns Bar
+    var bar = Bar(
+        shows: false,
+        place: Rect(
+            x: window.x + sidebar,
+            y: window.y + 64,
+            wide: window.wide - sidebar,
+            tall: window.tall - 64,
+        ),
+        furthest: 0,
+        at: shown.scrolled,
+    )
+    if shown.choosing then
+        return bar
+    end
+    bar.furthest = furthest(f, shown, s, window)
+    bar.shows = bar.furthest > 0
+    return bar
+end
+
+-- Whether the page shows what changes by itself (This PC's figures, Sound's levels), and
+-- so is drawn again now and then.
+function is_live(shown: Shown) returns truth
+    return (shown.page is page_this_pc or shown.page is page_sound) and not shown.choosing
 end
 
 -- The wheel turned `steps` notches over the window (down is more): a long page moves,

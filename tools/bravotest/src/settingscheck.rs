@@ -727,7 +727,20 @@ fn same(rounds: usize) -> Result<(usize, usize, usize, usize, usize), String> {
             if far != Some(app.max_scroll(r, &s, screen) as i64) {
                 return Err(format!("how far the page goes: {} by the Rust, {:?} by Bravo\n        {}", app.max_scroll(r, &s, screen), far, said()));
             }
-            presses += 2;
+            // The bar a long page is moved by (the Rust's `scroll_info`: none while the
+            // background chooser is open or where the page fits; down the page's side of
+            // the window, under its heading), and whether the page is drawn again by itself.
+            let far = app.max_scroll(r, &s, screen) as i64;
+            let was = sf::Bar { shows: !app.bg_picker && far > 0, place: sf::Rect { x: window.x + 220, y: window.y + 64, wide: window.wide - 220, tall: window.tall - 64 }, furthest: if app.bg_picker { 0 } else { far }, at: shown.scrolled };
+            let is = ask("scroll_bar", vec![f.val(), shown.val(), settings_val(&s), window.val()]).map(|v| sf::Bar::of(&v));
+            if is.as_ref() != Some(&was) {
+                return Err(format!("the page's bar: {:?} by the Rust, {:?} by Bravo\n        {}", was, is, said()));
+            }
+            let is = ask("is_live", vec![shown.val()]).map(|v| v.truth());
+            if is != Some(app.live()) {
+                return Err(format!("drawn again by itself: {} by the Rust, {:?} by Bravo\n        {}", app.live(), is, said()));
+            }
+            presses += 4;
             // Esc, and a key that does nothing.
             for key in [1u8, 0x1c] {
                 let mut keyed = old::SettingsApp { ..app };
@@ -859,6 +872,25 @@ fn held_same(rounds: usize) -> Result<usize, String> {
                 2 => (from.0 + d.below(81) as i32 - 40, from.1 + d.below(81) as i32 - 40),
                 _ => (d.below(2400) as i32 - 200, d.below(1500) as i32 - 150),
             };
+            // Let go of there (the Rust's `on_release`): one that's moved stands on the side
+            // it was left on, lined up the nearest way; one that isn't is the main screen.
+            {
+                let mut gone = was;
+                gone.drag(to.0, to.1);
+                let mut before = settings(&mut d, 3, 3);
+                before.align = align;
+                let mut after = before;
+                if gone.moved {
+                    (after.side, after.align) = gone.placed(before.align);
+                } else {
+                    after.main_screen = which;
+                }
+                let is = ask("held_let_go", vec![held.val(), Val::Whole(to.0 as i64), Val::Whole(to.1 as i64), settings_val(&before)]);
+                if is != Some(settings_val(&after)) {
+                    return Err(format!("round {}, move {}: let go of at {:?}, the settings are {:?} by the Rust, {:?} by Bravo; held {:?}", round, step, to, settings_val(&after), is, held));
+                }
+                answers += 1;
+            }
             let wrong = |what: &str, wanted: String, got: String| format!("round {}, move {}: {} (the Rust: {}; the part: {}); first {:?}, second {:?}, which {}, from {:?}, to {:?}, lining-up {}", round, step, what, wanted, got, first, second, which, from, to, align);
             was.drag(to.0, to.1);
             let moved = ask("held_moved", vec![held.val(), Val::Whole(to.0 as i64), Val::Whole(to.1 as i64)]).ok_or_else(|| wrong("`held_moved` gave nothing", String::new(), String::new()))?;

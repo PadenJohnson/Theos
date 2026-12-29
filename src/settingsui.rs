@@ -28,7 +28,6 @@ use crate::settingsfacts as told;
 
 
 const DIM: u32 = rgb(108, 114, 126);
-const SIDEBAR: i32 = 220;
 
 pub enum SettingsAction {
     None,
@@ -125,10 +124,6 @@ impl SettingsApp {
         self.custom_thumb = img;
     }
 
-    fn content(r: Rect) -> Rect {
-        Rect::new(r.x + SIDEBAR, r.y, r.w - SIDEBAR, r.h)
-    }
-
 
     // ---- layout: by the kernel's part `parts/settingsui.bravo` --------------------------
 
@@ -158,7 +153,8 @@ impl SettingsApp {
 
     /// The page shows readings that change (the desktop redraws it every second).
     pub fn live(&self) -> bool {
-        matches!(self.page, Page::ThisPc | Page::Sound) && !self.bg_picker
+        // (The part's to say: `is_live`.)
+        ask("is_live", vec![self.shown().val()]).is_some_and(|v| v.truth())
     }
 
 
@@ -296,16 +292,9 @@ impl SettingsApp {
     /// The button came up: a screen that was moved is put on the side of the other it was
     /// left on, lined up the nearest of the three ways; one that wasn't is made the main one.
     pub fn on_release(&mut self, x: i32, y: i32, s: &Settings) -> SettingsAction {
-        self.on_drag(x, y);
         let Some(d) = self.screen_drag.take() else { return SettingsAction::None };
-        let mut n = *s;
-        if d.moved {
-            if let Some(stands) = ask("held_stands", vec![d.val(), Val::Whole(s.align as i64)]).map(|v| told::Stands::of(&v)) {
-                (n.side, n.align) = (stands.side as usize, stands.align as usize);
-            }
-        } else {
-            n.main_screen = d.which as usize;
-        }
+        // (What the settings are afterwards is the part's to say: `held_let_go`.)
+        let n = ask("held_let_go", vec![d.val(), Val::Whole(x as i64), Val::Whole(y as i64), s.to_val()]).map_or(*s, |v| Settings::of_val(&v));
         if n != *s {
             SettingsAction::Change(n)
         } else {
@@ -313,17 +302,18 @@ impl SettingsApp {
         }
     }
 
-    /// How far the page can scroll (0 when it fits): the part's to say.
-    fn max_scroll(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> i32 {
+    /// The bar a long page is moved by, as the part says (`scroll_bar`: whether there's
+    /// one, where, how far the page goes).
+    fn bar(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> told::Bar {
         let (f, shown) = (self.facts(s, screen, true), self.shown());
-        // (Asked for with every picture, for the scroll bar: the part is asked once.)
+        // (Asked for with every picture: the part is asked once.)
         let mut far = FAR.lock();
-        if let Some((_, _, _, _, v)) = far.as_ref().filter(|k| k.3 == r && k.1 == shown && k.2 == *s && k.0 == f) {
-            return *v;
+        if let Some((_, _, _, _, bar)) = far.as_ref().filter(|k| k.3 == r && k.1 == shown && k.2 == *s && k.0 == f) {
+            return bar.clone();
         }
-        let v = ask("furthest", vec![f.val(), shown.val(), s.to_val(), rect(r).val()]).map_or(0, |v| v.whole() as i32);
-        *far = Some((f, shown, *s, r, v));
-        v
+        let bar = ask("scroll_bar", vec![f.val(), shown.val(), s.to_val(), rect(r).val()]).map_or(told::Bar::default(), |v| told::Bar::of(&v));
+        *far = Some((f, shown, *s, r, bar.clone()));
+        bar
     }
 
     /// Scroll a long page (the part's `wheeled`).
@@ -337,12 +327,8 @@ impl SettingsApp {
 
     /// For the desktop's scroll bar: (area, how far, where), when the page doesn't fit.
     pub fn scroll_info(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> Option<(Rect, i32, i32)> {
-        if self.bg_picker {
-            return None;
-        }
-        let max = self.max_scroll(r, s, screen);
-        let cr = Self::content(r);
-        (max > 0).then_some((Rect::new(cr.x, cr.y + 64, cr.w, cr.h - 64), max, self.scroll))
+        let bar = self.bar(r, s, screen);
+        bar.shows.then(|| (unrect(&bar.place), bar.furthest as i32, bar.at as i32))
     }
 
     pub fn set_scroll(&mut self, v: i32) {
@@ -410,7 +396,7 @@ struct Drawn {
 static DRAWN: crate::sync::Mutex<Option<Drawn>> = crate::sync::Mutex::new(None);
 /// How far the page scrolls, as last asked, with what it was asked for.
 #[allow(clippy::type_complexity)]
-static FAR: crate::sync::Mutex<Option<(told::Facts, told::Shown, Settings, Rect, i32)>> = crate::sync::Mutex::new(None);
+static FAR: crate::sync::Mutex<Option<(told::Facts, told::Shown, Settings, Rect, told::Bar)>> = crate::sync::Mutex::new(None);
 
 crate::strokes::is_stroke!(told::Stroke);
 
