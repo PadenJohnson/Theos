@@ -743,3 +743,51 @@ impl Dropped {
         Dropped { words: v.field(0).texts(), across: v.field(1).whole(), chosen: v.field(2).whole() }
     }
 }
+
+/// A screen of Display's picture held by the pointer, to be put where it stands on the desk:
+/// which of the two it is (0: the one the PC started on), where it was pressed and where the
+/// pointer is now, whether it has moved further than a click's wobble, and where the two
+/// screens were in the picture when it was taken hold of.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Held {
+    pub which: i64,
+    pub from_x: i64,
+    pub from_y: i64,
+    pub to_x: i64,
+    pub to_y: i64,
+    pub moved: bool,
+    pub first: Rect,
+    pub second: Rect,
+}
+
+impl Held {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Held"), vec![Val::Whole(self.which), Val::Whole(self.from_x), Val::Whole(self.from_y), Val::Whole(self.to_x), Val::Whole(self.to_y), Val::Truth(self.moved), self.first.val(), self.second.val()])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Held {
+        Held { which: v.field(0).whole(), from_x: v.field(1).whole(), from_y: v.field(2).whole(), to_x: v.field(3).whole(), to_y: v.field(4).whole(), moved: v.field(5).truth(), first: Rect::of(v.field(6)), second: Rect::of(v.field(7)) }
+    }
+}
+
+/// Where the second screen stands next to the first (0: on its left, 1: on its right, 2:
+/// above it, 3: below it) and how the two line up (0, 1 or 2), as the settings keep them.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Stands {
+    pub side: i64,
+    pub align: i64,
+}
+
+impl Stands {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Stands"), vec![Val::Whole(self.side), Val::Whole(self.align)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Stands {
+        Stands { side: v.field(0).whole(), align: v.field(1).whole() }
+    }
+}

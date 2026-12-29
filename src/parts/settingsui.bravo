@@ -3062,3 +3062,163 @@ function dropped_places(f: Facts, shown: Shown, s: Settings, inside: Rect) retur
     end
     return places
 end
+
+-- A screen of Display's picture held by the pointer, to be put where it stands on the desk:
+-- which of the two it is (0: the one the PC started on), where it was pressed and where the
+-- pointer is now, whether it has moved further than a click's wobble, and where the two
+-- screens were in the picture when it was taken hold of.
+record Held
+    which: whole
+    from_x: whole
+    from_y: whole
+    to_x: whole
+    to_y: whole
+    moved: truth
+    first: Rect
+    second: Rect
+end
+
+-- Where the second screen stands next to the first (0: on its left, 1: on its right, 2:
+-- above it, 3: below it) and how the two line up (0, 1 or 2), as the settings keep them.
+record Stands
+    side: whole
+    align: whole
+end
+
+-- Half of a whole number, towards nought: -7 gives -3, where `div` gives -4. (How the
+-- screens' lining-up in the middle has always been worked out.)
+function half_in(n: whole) returns whole
+    if n < 0 then
+        return 0 - (0 - n) div 2
+    end
+    return n div 2
+end
+
+-- The pointer moved with a screen held: the screen follows, and counts as moved once it's
+-- more than five dots from where it was pressed, either way.
+function held_moved(h: Held, x: whole, y: whole) returns Held
+    var now = h
+    now.to_x = x
+    now.to_y = y
+    if abs(x - h.from_x) > 5 or abs(y - h.from_y) > 5 then
+        now.moved = true
+    end
+    return now
+end
+
+-- The two screens' places in the picture, the held one where the pointer has it.
+function held_now(h: Held) returns list of Rect
+    var first = h.first
+    var second = h.second
+    if h.which is 0 then
+        first.x = first.x + h.to_x - h.from_x
+        first.y = first.y + h.to_y - h.from_y
+    else
+        second.x = second.x + h.to_x - h.from_x
+        second.y = second.y + h.to_y - h.from_y
+    end
+    return [first, second]
+end
+
+-- Of the three ways two screens line up (their near edges level, their middles, their far
+-- edges), the one nearest to where the second lies `off` dots along from the first: the
+-- one in use, where it's as near as any.
+function nearest_line(off: whole, first_long: whole, second_long: whole, in_use: whole) returns whole
+    let ways = [0, half_in(first_long - second_long), first_long - second_long]
+    let used = max(min(in_use, 2), 0)
+    var best = abs(off - ways[1])
+    for k from 2 to 3
+        best = min(best, abs(off - ways[k]))
+    end
+    if abs(off - ways[used + 1]) is best then
+        return used
+    end
+    for k from 1 to 3
+        if abs(off - ways[k]) is best then
+            return k - 1
+        end
+    end
+    return 1
+end
+
+-- Where the second screen stands next to the first, as the picture has them now: on the
+-- side it's furthest out on (for the screens' sizes), lined up the nearest of the three
+-- ways. `align`: the lining-up in use.
+function held_stands(h: Held, align: whole) returns Stands
+    let now = held_now(h)
+    let a = now[1]
+    let b = now[2]
+    let along = b.x * 2 + b.wide - (a.x * 2 + a.wide)
+    let down = b.y * 2 + b.tall - (a.y * 2 + a.tall)
+    if abs(along) * max(a.tall + b.tall, 1) >= abs(down) * max(a.wide + b.wide, 1) then
+        var side = 1
+        if along < 0 then
+            side = 0
+        end
+        return Stands(side: side, align: nearest_line(b.y - a.y, a.tall, b.tall, align))
+    end
+    var side = 3
+    if down < 0 then
+        side = 2
+    end
+    return Stands(side: side, align: nearest_line(b.x - a.x, a.wide, b.wide, align))
+end
+
+-- Two screens on the desk: the place of each (the first, then the second), the second
+-- next to the first as `side` and `align` say, the whole's top left corner at nought.
+function stood(side: whole, align: whole, first_wide: whole, first_tall: whole, second_wide: whole, second_tall: whole) returns list of Rect
+    var across = half_in(first_wide - second_wide)
+    var along = half_in(first_tall - second_tall)
+    if align is 0 then
+        across = 0
+        along = 0
+    else if align is 2 then
+        across = first_wide - second_wide
+        along = first_tall - second_tall
+    end
+    var x = first_wide
+    var y = along
+    if side is 0 then
+        x = 0 - second_wide
+    else if side is 2 then
+        x = across
+        y = 0 - second_tall
+    else if side is 3 then
+        x = across
+        y = first_tall
+    end
+    let left = min(x, 0)
+    let top = min(y, 0)
+    return [
+        Rect(x: 0 - left, y: 0 - top, wide: first_wide, tall: first_tall),
+        Rect(x: x - left, y: y - top, wide: second_wide, tall: second_tall),
+    ]
+end
+
+-- Where the held screen would come to rest if it were let go now: next to the other one,
+-- which stays where the picture has it.
+function held_rest(h: Held, align: whole) returns Rect
+    let stands = held_stands(h, align)
+    let places = stood(
+        stands.side,
+        stands.align,
+        max(h.first.wide, 1),
+        max(h.first.tall, 1),
+        max(h.second.wide, 1),
+        max(h.second.tall, 1),
+    )
+    var other = h.second
+    var there = places[2]
+    var mine = places[1]
+    if h.which is not 0 then
+        other = h.first
+        there = places[1]
+        mine = places[2]
+    end
+    return Rect(
+        x: other.x + mine.x - there.x,
+        y: other.y + mine.y - there.y,
+        wide: mine.wide,
+        tall: mine.tall,
+    )
+end
