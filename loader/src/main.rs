@@ -180,6 +180,52 @@ fn fail_secure(why: &str) -> ! {
     ))
 }
 
+/// The file this loader was started from, as the firmware (or shim) named it: the file
+/// names in its device path, put together. Empty if it names none.
+fn own_path(li: *mut LoadedImage) -> String {
+    let mut out = String::new();
+    let mut p = unsafe { (*li).file_path } as *const u8;
+    while !p.is_null() {
+        // (A node: its type, its kind, its length; 0x7f ends the path. Type 4, kind 4: a
+        // file's name, in UTF-16.)
+        let (ty, kind, len) = unsafe { (*p, *p.add(1), u16::from_le_bytes([*p.add(2), *p.add(3)]) as usize) };
+        if ty == 0x7f || len < 4 {
+            break;
+        }
+        if ty == 4 && kind == 4 {
+            let name: String = (0..(len - 4) / 2).map(|i| unsafe { u16::from_le_bytes([*p.add(4 + 2 * i), *p.add(5 + 2 * i)]) }).take_while(|&c| c != 0).map(|c| char::from_u32(c as u32).unwrap_or('?')).map(|c| if c == '\\' { '/' } else { c }).collect();
+            if !out.ends_with('/') && !name.starts_with('/') {
+                out.push('/');
+            }
+            out.push_str(&name);
+        }
+        p = unsafe { p.add(len) };
+    }
+    out
+}
+
+/// With Secure Boot on and shim before this loader: shim is shown this loader's own file,
+/// which it checks as it checked it to start it. That is all shim asks of a loader it
+/// approved by a key (Theos's own, enrolled once on a PC, whatever loader of Theos's comes
+/// after): that it takes part in the checking; a loader that doesn't is stopped as it takes
+/// the computer. The kernel is checked by this loader itself (`signature_fault`), since shim
+/// can only check Windows-style programs. A loader approved by its fingerprint needn't ask,
+/// and loses nothing by it.
+fn tell_shim(root: *mut uefi::File, li: *mut LoadedImage) {
+    let Some(shim) = efi().locate::<uefi::ShimLock>(&uefi::SHIM_LOCK) else {
+        trail::note("no shim before this boot loader");
+        return;
+    };
+    let named = own_path(li);
+    let Some((at, len)) = [named.as_str(), "/EFI/BOOT/grubx64.efi"].iter().filter(|p| !p.is_empty()).find_map(|p| read_file(root, p)) else {
+        trail::note("shim: this boot loader's own file couldn't be read to show it");
+        return;
+    };
+    let status = unsafe { ((*shim).verify)(at as *const c_void, len as u32) };
+    (efi().bs().free_pages)(at, ((len + 4095) / 4096).max(1) as usize);
+    trail::note(&format!("shim was shown this boot loader's own file ({}, {} bytes): {}", if named.is_empty() { "EFI/BOOT/grubx64.efi" } else { named.as_str() }, len, if status == SUCCESS { String::from("accepted") } else { format!("not accepted ({:#x})", status) }));
+}
+
 // ---- files ------------------------------------------------------------------------------
 
 fn utf16(path: &str) -> Vec<u16> {
@@ -593,6 +639,9 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     }
     // With Secure Boot on, only a kernel signed with the key this loader carries.
     let secure = e.secure_boot();
+    if secure {
+        tell_shim(root, li);
+    }
     // A kernel's file read and looked over (kept: the kernel is told where it is).
     let look = |path: &str, new: bool| -> Result<(u64, u64, elf::Elf), String> {
         trail::step(if path.ends_with("lastgood") { "reading the version before" } else { "reading it" });
