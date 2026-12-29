@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The apps a person opens first, each opened once in the test machine on a fresh copy of a
-# library with photos, songs, films and books in it (so nothing is remembered from a run
-# before: Photos makes every thumbnail anew, on every core), and Theos's log read for an app
-# that stopped, a fault, or a line that should be there and isn't.
+# library (so nothing is remembered from a run before: Photos makes every thumbnail anew, on
+# every core), and Theos's log read for an app that stopped, a fault, or a line that should
+# be there and isn't. (tools/appwalk.sh goes on from here: it does one thing in each app.)
 #
 # Why: Photos was stopped for a week in December 2026, on any library whose thumbnails
 # weren't remembered (a photo decoded on another core asked one of Theos's parts in Bravo,
@@ -15,7 +15,8 @@
 #   emulated: several minutes an app on a Pi. The first app's run builds Theos (the release
 #   build, as on a stick) unless --no-build.
 #   The library: an exFAT image (default ~/.cache/theos-test/famlib.img, the Family Pack:
-#   tools/make-family-pack.py). A copy is used, in memory (/dev/shm) where there is one.
+#   tools/make-family-pack.py; its photos and films, so Music and Books open on nothing).
+#   A copy is used, in memory (/dev/shm) where there is one.
 #   Apps: as the menu names them, spaces as underscores (default: the list below).
 # It ends with how many were as they should be, and with a failure if any wasn't. Each
 # app's log and picture are in test-out/appcheck-<App>/.
