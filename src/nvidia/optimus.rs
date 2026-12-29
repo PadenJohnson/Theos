@@ -237,13 +237,27 @@ enum Watch {
     Unsettled,
     /// By the chip's own hot-plug interrupt: the interrupt's line, the chip on the PCI bus,
     /// the pins listened to (a bit a line), and what the registers written for it held
-    /// before (0x140, 0x640, 0xe050, 0xe070). Nothing is looked at while it's quiet.
+    /// before (0x140, 0x640, 0xe050, 0xe070). (For now the pins are read every five seconds as
+    /// well: see `plugged_in`.)
     Heard(crate::irq::Line, crate::pci::Device, u32, [u32; 4]),
-    /// By looking at the pins every two seconds: the interrupt couldn't be had or proven.
+    /// By reading the pins every two seconds: the interrupt couldn't be had or proven.
     Asked,
 }
 
 static WATCH: Mutex<Watch> = Mutex::new(Watch::Unsettled);
+/// The chip's start has been begun (once only: `start`).
+static TRIED: AtomicBool = AtomicBool::new(false);
+/// The pins the VBIOS gives the sockets (a bit a line), and what they last read.
+static PINS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+static LEVELS: core::sync::atomic::AtomicU32 = core::sync::atomic::AtomicU32::new(0);
+
+/// Whether the sockets' pins read otherwise than when they were last read. Quiet: four
+/// registers read at most, and nothing said in the log (`sockets_now` says a page each time).
+fn changed(r: &Bar0) -> bool {
+    let pins = PINS.load(SeqCst);
+    let now = (0..32u8).filter(|l| pins >> l & 1 != 0 && pin(Some(r), Some(false), *l) == Some(true)).fold(0u32, |m, l| m | 1 << l);
+    LEVELS.swap(now, SeqCst) != now
+}
 
 /// The sockets' hot-plug pins as they are now: whether one says a monitor is there (the
 /// laptop's own panel aside), and which pins the VBIOS gives its sockets (a bit a line).
@@ -276,11 +290,11 @@ fn sockets_now(r: &Bar0) -> Option<(bool, u32)> {
 fn listen(r: &Bar0, pins: u32) -> Watch {
     let Some(dev) = crate::pci::scan().into_iter().find(|d| d.vendor == 0x10de && d.class == 0x03) else { return Watch::Asked };
     if pins == 0 {
-        kprintln!("nvidia: its VBIOS gives its sockets no hot-plug pins: they're looked at every two seconds");
+        kprintln!("nvidia: its VBIOS gives its sockets no hot-plug pins: a monitor plugged in later can't be noticed");
         return Watch::Asked;
     }
     let Some(line) = crate::irq::attach_msi(&dev, "NVIDIA hot-plug") else {
-        kprintln!("nvidia: no interrupt of its own to be had for the chip: its sockets are looked at every two seconds");
+        kprintln!("nvidia: no interrupt of its own to be had for the chip: its sockets' pins are read every two seconds");
         return Watch::Asked;
     };
     let was = [r.rd(0x000140), r.rd(0x000640), r.rd(0x00e050), r.rd(0x00e070)];
@@ -301,13 +315,13 @@ fn listen(r: &Bar0, pins: u32) -> Watch {
         for (reg, v) in [0x000140u32, 0x000640, 0x00e050, 0x00e070].into_iter().zip(was) {
             r.wr(reg, v);
         }
-        kprintln!("nvidia: the chip's interrupt couldn't be proven: its sockets are looked at every two seconds");
+        kprintln!("nvidia: the chip's interrupt couldn't be proven: its sockets' pins are read every two seconds");
         return Watch::Asked;
     }
     r.wr(0x000640, 0x0020_0000);
     r.wr(0x000140, 1);
     rearm();
-    kprintln!("nvidia: a monitor plugged in later is told by the chip's hot-plug interrupt (pins {:#x}): nothing is looked at meanwhile", pins);
+    kprintln!("nvidia: a monitor plugged in later is told by the chip's hot-plug interrupt (pins {:#x})", pins);
     Watch::Heard(line, dev, pins, was)
 }
 
@@ -340,14 +354,27 @@ pub fn plugged_in(now_us: u64) {
     if seen == 0 {
         match &*watch {
             Watch::Unsettled => {
-                // (The chips `start` starts, not yet started; any other is never asked again.)
-                if !(0xc0..=0xcf).contains(&chipset) || r.rd(0x02240c) & 2 != 0 || r.rd(0x022500) & 1 != 0 {
+                // (The chips `start` starts, not started and not being started just now, as
+                // Theos starts one on another core when a monitor was there from the
+                // beginning; any other is never asked again. On a Latitude E6530 on 29
+                // December 2026 this began listening while the chip was being started: the
+                // interrupt that then came was the start's own doing.)
+                if TRIED.load(SeqCst) || !(0xc0..=0xcf).contains(&chipset) || r.rd(0x02240c) & 2 != 0 || r.rd(0x022500) & 1 != 0 {
                     DONE.store(true, SeqCst);
                     return;
                 }
                 // (Until the VBIOS has been read there's nothing to go by.)
-                if let Some((_, pins)) = sockets_now(&r) {
-                    *watch = listen(&r, pins);
+                if let Some((there, pins)) = sockets_now(&r) {
+                    PINS.store(pins, SeqCst);
+                    changed(&r);
+                    if there {
+                        // (A monitor is there already and the chip not begun on: a second
+                        // from now it's started for it, if nothing else has by then.)
+                        *watch = Watch::Asked;
+                        SEEN_AT.store(now_us.max(1), SeqCst);
+                    } else {
+                        *watch = listen(&r, pins);
+                    }
                 }
             }
             Watch::Heard(line, dev, _, _) => {
@@ -357,16 +384,26 @@ pub fn plugged_in(now_us: u64) {
                     r.wr(0x00e074, high);
                     crate::pci::write8(dev.bus, dev.dev, dev.func, 0x68, 0xff);
                     kprintln!("nvidia: the chip's hot-plug interrupt came (pins changed: {:#x}, {:#x})", low, high);
+                    changed(&r);
                     SEEN_AT.store(now_us.max(1), SeqCst);
                 } else if !crate::irq::heard(Some(*line)) {
-                    kprintln!("nvidia: the chip's interrupt was switched off: its sockets are looked at every two seconds");
+                    kprintln!("nvidia: the chip's interrupt was switched off: its sockets' pins are read every two seconds");
                     *watch = Watch::Asked;
+                } else if now_us >= NEXT.load(SeqCst) {
+                    // (Until a laptop's log has shown the interrupt alone to be enough for a
+                    // monitor plugged in, which none has yet: the pins are read every five
+                    // seconds as well, and the log says so if that is what noticed.)
+                    NEXT.store(now_us + 5_000_000, SeqCst);
+                    if changed(&r) {
+                        kprintln!("nvidia: the sockets' pins changed and no hot-plug interrupt came: noticed by the reading every five seconds");
+                        SEEN_AT.store(now_us.max(1), SeqCst);
+                    }
                 }
             }
             Watch::Asked => {
                 if now_us >= NEXT.load(SeqCst) {
                     NEXT.store(now_us + 2_000_000, SeqCst);
-                    if sockets_now(&r).is_some_and(|s| s.0) {
+                    if changed(&r) {
                         SEEN_AT.store(now_us.max(1), SeqCst);
                     }
                 }
@@ -416,7 +453,6 @@ static NEW: AtomicBool = AtomicBool::new(false);
 /// followed to its end beforehand without running it, so an opcode Theos doesn't know stops
 /// it before anything is written. False if it wasn't started.
 pub fn start(why: &str) -> bool {
-    static TRIED: AtomicBool = AtomicBool::new(false);
     let (base, chipset) = match CHIP.lock().as_ref() {
         Some(Chip { bar0: Some(b), chipset }) => (*b, *chipset),
         _ => return false,
