@@ -11282,6 +11282,9 @@ Two things met on the way:
   Display's picture, through `pressed`, let go where it was (`main screen 2`); then held and
   dragged to the left of the other (`first Some((1280, 16, 1024, 768)), second Some((0, 0,
   1280, 800))`).
+- **The whole of `tools/bravotest`** with this in it: 1,470 checks, none failed (the
+  presses are counted in the Settings window's one line). **`tools/appcheck.sh`** on the ARM
+  build: 17 of 17 apps as they should be.
 
 # Games and 3D
 
