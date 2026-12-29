@@ -167,6 +167,7 @@ may point the other way now.)
 - [Secure Boot approved once for each PC: the boot loader signed with Theos's key (2026-12-28, night)](#secure-boot-approved-once-for-each-pc-the-boot-loader-signed-with-theoss-key-2026-12-28-night)
 - [The windows into Bravo, a first piece: the dragging of Display's screens (2026-12-28, late)](#the-windows-into-bravo-a-first-piece-the-dragging-of-displays-screens-2026-12-28-late)
 - [A press in Settings is the part's; a monitor plugged in later told by the chip's interrupt (2026-12-28, last thing)](#a-press-in-settings-is-the-parts-a-monitor-plugged-in-later-told-by-the-chips-interrupt-2026-12-28-last-thing)
+- [The Settings window drawn by its part, and one piece of Rust that draws for every such window (2026-12-29, small hours)](#the-settings-window-drawn-by-its-part-and-one-piece-of-rust-that-draws-for-every-such-window-2026-12-29-small-hours)
 
 **Games and 3D**
 
@@ -11285,6 +11286,101 @@ Two things met on the way:
 - **The whole of `tools/bravotest`** with this in it: 1,470 checks, none failed (the
   presses are counted in the Settings window's one line). **`tools/appcheck.sh`** on the ARM
   build: 17 of 17 apps as they should be.
+
+## The Settings window drawn by its part, and one piece of Rust that draws for every such window (2026-12-29, small hours)
+
+Stages 2 and 3 of the windows' move into Bravo. After them the Settings window's Rust does
+three things: gathers what the kernel knows, remembers what the part gave it between
+whiles, and carries out what only Theos can do. The rest is the part's.
+
+### Stage 2: every stroke is the part's
+
+The window was drawn by 330 lines of Rust: a `match` of fourteen kinds of thing on a page
+(a card, a button, a switch, a slider, a screen of Display's picture...), the sidebar, the
+page's name, an open list over everything, and the background chooser with its small
+pictures. All of it is `drawn` in the part now (`settingsui.bravo`, 724 lines more), which
+gives a list of strokes in the order they're made, as the Files window's part has done
+since 25 December: a filled box, a rounded one, a disc, a triangle, words, a clip. Three
+kinds are new to both (a box's outline, a shadow, the clip taken off), and two are the
+Settings window's own, drawn by the kernel from what only it holds: **a background's small
+picture** (a photo made small, or a colour's shading) and **a person's face**.
+
+With the drawing went the rest of what the window did for itself:
+
+- **The background chooser** is the part's: that it's open is one more thing the window
+  remembers (`choosing`), a press on a small picture, on "Done" or on a page's name is
+  `chooser_pressed`, and it's no longer something asked of Theos.
+- **A key** is `keyed` (Esc puts an open list or the chooser away).
+- The part is told six more things for it: the highlight colour, whether there's a
+  battery (the line under "This PC"), the photos' and the colours' names with each
+  colour's ink, and whether there's a desktop picture of one's own.
+
+The kernel's Rust lost its own idea of what's on a page altogether: `It` and `Act` (the
+things and what a press on each asks, as Rust kept them), `thing` and `act_of` that made
+them from the part's records, the remembered layouts, and the drawing. **The Settings
+window's Rust was 1,636 lines that afternoon (`settingsui.rs` and `settingsacts.rs`); it's
+951**, of which some 340 are the gathering of what the computer knows.
+
+A division was the thing to watch again: Rust's goes towards nought and Bravo's `div` goes
+down, and the drawing halves and shares out widths that are less than nothing in a window
+too narrow for them (a background's small picture is a fifth of what's left of the page).
+The part's `shared` divides as the Rust did.
+
+### Stage 3: one piece that draws for every window
+
+`src/strokes.rs` (50 lines): `play` makes a list of strokes on the canvas, whatever part
+they came from, and hands back to the window the kinds that are its own. The Settings
+window and the Files window both draw through it now (the Files window had the same
+`match` of its own). The next window to move brings a part and nothing for drawing.
+
+The other half of what was meant by "one shared piece", a window's memory kept and its
+presses passed on by code that isn't the window's own, is not done: each window still
+hands its own records over. What the two windows now share is the drawing.
+
+### Held to
+
+- **`bravotest settings`**: the Rust that drew the window is the reference
+  (`reference/settingsui.rs`: `draw`, `draw_item`, the chooser, word for word), on a canvas
+  that only notes what's drawn. In each of 33,000 made-up windows the part's strokes are
+  held to it, each in its turn: its kind, its six numbers, its colour, its words. With the
+  background chooser open in one window in eight, and with one of Display's two screens
+  held (not moved, wobbled, or dragged) in half of those that have two. **3,986,746 strokes,
+  all the same.** Presses, keys and the wheel with it: 249,869, with the chooser's.
+- **That it can fail**: eleven mistakes put into the drawing, the chooser and the key, one
+  at a time. Five were caught in 660 windows. Of the six that weren't, two fell at window
+  heights the check had never tried (where the sidebar's names lose their second lines,
+  and where the words under the sidebar stop fitting): given those heights, it caught one
+  of them at once and the other at the full size. Two more wanted only more windows (a
+  background's small picture in a window too narrow for it, 6,600; a screen's second line
+  of words, 33,000), and one was caught as soon as it was typed rightly. One is caught at
+  no size: a list's choice exactly 61 dots wide, which no made-up window has.
+- **In the test machine, against pictures of the Rust's drawing** (ARM under KVM; the same
+  presses made before stage 2 and after it, and the pictures held pixel against pixel):
+  Appearance, Date & time, Mouse & keyboard, Sound and Display; a list open over the page,
+  the towns' list in three columns, a list put away with Esc, a page scrolled. In each of
+  the nine the only pixels that differ are the clock's digits in the taskbar (272 to 287
+  of them, in rows 716 to 730).
+- **The background chooser**, there: opened from Appearance; "Green" pressed (`settings:
+  background 1`, the desktop green behind, the ring round Green); "Sunset" pressed
+  (`background 6`, `theos: wallpaper Sunset`); "Done"; Esc puts it away too. The People and
+  This PC pages after it.
+- **On the emulated PC with two screens** (the PC's release kernel): a screen of Display's
+  picture pressed, held and dragged to the left of the other, as before; the picture taken
+  with the screen held (drawn at the pointer over its pale resting place) and the one after
+  differ from the evening's, drawn by the Rust, in 211 pixels each: the clock's.
+- **The whole of `tools/bravotest`** with it: 1,470 checks, none failed (the strokes are
+  counted in the Settings window's one line). **`tools/appcheck.sh`** on the ARM build: 17
+  of 17 apps as they should be.
+- Not tried on the laptop.
+
+### Noticed, not changed
+
+- On the People page, in a window 840 dots wide, two of the longer lines run to the card's
+  edge and past it. The part lays them where the Rust did (the check holds it to that), so
+  it's as it was; a line of words stops short only where a button stands in its way.
+- `tools/appcheck.sh` opens its apps on the Family Pack's library, which has photos and
+  films and nothing else: Music, Books, Mail and Writer open on "nothing yet". The walk
+  through the apps (stage 4) uses a library with something in every folder.
 
 # Games and 3D
 
