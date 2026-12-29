@@ -1,6 +1,7 @@
 //! The PDF window's frame as the docs program's own Rust drew it and found presses on it until
 //! 29 December 2026 (`apps/docs/src/pdfui.rs`: `buttons`, the frame's part of `draw`, the
-//! signature's box, the first part of `on_press`), kept to hold the part that does it now
+//! signature's box, the first part of `on_press`, and of `press_button` what the window then
+//! says of itself and what it goes on to do), kept to hold the part that does it now
 //! (`apps/docs/src/pdfui.bravo`) to. The canvas only notes what's drawn on it, as the part's
 //! strokes; where the window drew its pages, their small pictures and a signature being
 //! written, the canvas notes that they go there.
@@ -141,7 +142,8 @@ pub enum Btn {
     AddPhotos,
 }
 
-/// What of the window the frame shows.
+/// What of the window the frame shows, and what its buttons go by.
+#[derive(Clone)]
 pub struct PdfEd {
     pub zoom: f32,
     pub fit: bool,
@@ -152,6 +154,48 @@ pub struct PdfEd {
     pub dirty: bool,
     pub pad: bool,
     pub note: Option<String>,
+    /// A signature is kept; there's a line written in the signature's box.
+    pub signature: bool,
+    pub written: bool,
+}
+
+/// What the window went on to do about a press, beyond what it says of itself afterwards
+/// (which `press` changes here as the window's Rust changed it): what was done to the
+/// pages, the file, the signature being written, told and not done.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub enum Did {
+    /// Drawn again, and nothing more.
+    Redraw,
+    /// The press was looked into as one on the pages; as one on the strip of small pages.
+    Pages,
+    Side,
+    Close,
+    Save,
+    SaveAs,
+    Print,
+    Undo,
+    /// The pages bigger (true) or smaller, about where they're looked at.
+    Zoom(bool),
+    /// The pages' place held to what there is, now that they're fitted.
+    Fit,
+    /// A tool taken: nothing stays chosen.
+    Tool,
+    /// The ink given to what's chosen, too.
+    Ink(usize),
+    Turn(i32),
+    Move(i32),
+    Delete(String),
+    /// A blank page put in at this place (from 0).
+    AddPage(usize, String),
+    AddPdf,
+    AddPhotos,
+    Message(String),
+    Toast(String),
+    /// Of a signature: a line begun at the press, what's written cleared, what's written
+    /// taken as the signature.
+    Write,
+    Clear,
+    Use,
 }
 
 /// What a press landed on, as far as the frame goes.
@@ -395,5 +439,84 @@ impl PdfEd {
             return Landed::Side;
         }
         Landed::Pages
+    }
+
+    /// A press, as far as the frame and the buttons go: `on_press` down to where it looked
+    /// into the pages, with `press_button`. What the window says of itself afterwards (the
+    /// tool, the ink, fitted or not, the signature's box, whether there's a signature) is
+    /// changed here as it was there; what it did to the pages and the file is told.
+    pub fn press(&mut self, x: i32, y: i32, r: Rect, buttons: &[(Btn, Rect, &'static str)]) -> (Option<Btn>, Did) {
+        if self.pad {
+            let ar = Self::sig_area(r);
+            let [use_b, cancel_b, clear_b] = Self::sig_buttons(r);
+            if ar.contains(x, y) {
+                return (None, Did::Write);
+            } else if clear_b.contains(x, y) {
+                return (None, Did::Clear);
+            } else if cancel_b.contains(x, y) {
+                self.pad = false;
+                if !self.signature {
+                    self.tool = Tool::Select;
+                }
+            } else if use_b.contains(x, y) && self.written {
+                self.signature = true;
+                self.pad = false;
+                self.tool = Tool::Sign;
+                return (None, Did::Use);
+            }
+            return (None, Did::Redraw);
+        }
+        if let Some((b, _, _)) = buttons.iter().find(|(_, br, _)| br.contains(x, y)) {
+            return (Some(*b), self.press_button(*b));
+        }
+        if x < r.x + SIDE_W && y > r.y + Self::tool_h(buttons, r) {
+            return (None, Did::Side);
+        }
+        (None, Did::Pages)
+    }
+
+    fn press_button(&mut self, b: Btn) -> Did {
+        let n = self.pages;
+        let cur = self.current.min(n.saturating_sub(1));
+        match b {
+            Btn::Back => return Did::Close,
+            Btn::Save => return if n == 0 { Did::Message(String::from("Add some pages first.")) } else { Did::Save },
+            Btn::SaveAs => return if n == 0 { Did::Message(String::from("Add some pages first.")) } else { Did::SaveAs },
+            Btn::Print => return Did::Print,
+            Btn::Undo => return Did::Undo,
+            Btn::ZoomOut | Btn::ZoomIn => {
+                self.fit = false;
+                return Did::Zoom(b == Btn::ZoomIn);
+            }
+            Btn::Fit => {
+                self.fit = true;
+                return Did::Fit;
+            }
+            Btn::Tool(t) => {
+                if t == Tool::Sign && (!self.signature || self.tool == Tool::Sign) {
+                    self.pad = true;
+                }
+                self.tool = t;
+                return Did::Tool;
+            }
+            Btn::Color(k) => {
+                self.color = k;
+                return Did::Ink(k);
+            }
+            Btn::TurnLeft | Btn::TurnRight if n > 0 => return Did::Turn(if b == Btn::TurnLeft { 270 } else { 90 }),
+            Btn::MoveUp if cur > 0 => return Did::Move(-1),
+            Btn::MoveDown if cur + 1 < n => return Did::Move(1),
+            Btn::Delete if n > 1 => return Did::Delete(format!("Page {} deleted (Undo brings it back)", cur + 1)),
+            Btn::Delete => return Did::Toast(String::from("A PDF needs at least one page")),
+            Btn::AddPage => {
+                // A blank page after the one in view.
+                let pos = if n == 0 { 0 } else { cur + 1 };
+                return Did::AddPage(pos, format!("A blank page added, as page {}", pos + 1));
+            }
+            Btn::AddPdf => return Did::AddPdf,
+            Btn::AddPhotos => return Did::AddPhotos,
+            _ => {}
+        }
+        Did::Redraw
     }
 }

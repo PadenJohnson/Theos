@@ -177,7 +177,11 @@ save_to_a_stick() {
   # it's to be is as the walk was asked, whatever walks came before: they build the other
   # kernel, the test machine's, once, and until 29 December 2026 that once was taken for this
   # one's too, so a whole walk tried the stick with whatever PC kernel was last built.)
-  [ $build_pc = 0 ] || ./test.sh --release --seconds 1 --out "$out" --expect "theos: kernel entered" > "$out.build.out" 2>&1
+  if [ $build_pc = 1 ]; then
+    ./test.sh --release --seconds 1 --out "$out" --expect "theos: kernel entered" > "$out.build.out" 2>&1
+    # (A build that stopped leaves the kernel of before where it was: nothing to try the stick with.)
+    if grep -q "cargo build failed\|^error" "$out.build.out"; then echo "the PC's kernel couldn't be built (see the end of $out.build.out)"; rm -rf "$s"; return; fi
+  fi
   local kernel=target/x86_64-theos/release/theos
   [ -f "$kernel" ] || { echo "there's no PC kernel at $kernel (./test.sh --release builds it)"; rm -rf "$s"; return; }
   cp dist/theos-usb/EFI/BOOT/* "$s/disk/EFI/BOOT/" && cp "$kernel" "$s/disk/boot/kernel" && cp theos.conf "$s/disk/boot/theos.conf"

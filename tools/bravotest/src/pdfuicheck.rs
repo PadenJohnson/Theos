@@ -2,7 +2,8 @@
 //! program's part `apps/docs/src/pdfui.bravo` and by the Rust that did it before
 //! (`reference/pdfui.rs`), in the same made-up windows, and compared: where each button is,
 //! how tall the buttons' part of the window is and where the pages go, every stroke of the
-//! drawing, and what presses land on. The words' widths are made up, the same for both.
+//! drawing, what presses land on, and what each comes to (what the window says of itself
+//! afterwards, and what it goes on to do). The words' widths are made up, the same for both.
 //!
 //! Where a row of buttons is wider than the window the Rust let it run out; the part goes
 //! on to another line. There the part is held to the rule as the reference states it
@@ -11,7 +12,7 @@
 
 use crate::host_parts::{Val, Value};
 use crate::pdfuifacts as pf;
-use crate::reference::pdfui::{self as old, Btn, Landed, PdfEd, Rec, Rect, Tool};
+use crate::reference::pdfui::{self as old, Btn, Did, Landed, PdfEd, Rec, Rect, Tool};
 use crate::six::Dice;
 use crate::Score;
 
@@ -86,6 +87,55 @@ fn landed(l: Landed) -> i64 {
         Landed::Cancel => 103,
         Landed::Use => 104,
     }
+}
+
+/// What the window says of itself, as the part takes it.
+fn shown_of(ed: &PdfEd) -> pf::Shown {
+    pf::Shown {
+        tool: 1 + ed.tool as i64,
+        ink: 1 + ed.color as i64,
+        fitted: ed.fit,
+        changed: ed.dirty,
+        percent: (ed.zoom * 100.0 + 0.5) as i32 as i64,
+        page: ed.current as i64 + 1,
+        pages: ed.pages as i64,
+        note: ed.note.clone().unwrap_or_default(),
+        signing: ed.pad,
+        signed: ed.signature,
+        written: ed.written,
+    }
+}
+
+/// What a press came to by the Rust, as the part says it: the window afterwards, the
+/// button pressed, what's left to do, the number that goes with it, the words.
+fn outcome_of(after: &PdfEd, button: Option<Btn>, did: &Did) -> pf::Outcome {
+    let (ask, value, says) = match did {
+        Did::Redraw => (0, 0, String::new()),
+        Did::Pages => (1, 0, String::new()),
+        Did::Side => (2, 0, String::new()),
+        Did::Close => (3, 0, String::new()),
+        Did::Save => (4, 0, String::new()),
+        Did::SaveAs => (5, 0, String::new()),
+        Did::Print => (6, 0, String::new()),
+        Did::Undo => (7, 0, String::new()),
+        Did::Zoom(false) => (8, 0, String::new()),
+        Did::Zoom(true) => (9, 0, String::new()),
+        Did::Fit => (10, 0, String::new()),
+        Did::Tool => (11, 0, String::new()),
+        Did::Ink(k) => (12, *k as i64 + 1, String::new()),
+        Did::Turn(by) => (13, *by as i64, String::new()),
+        Did::Move(by) => (14, *by as i64, String::new()),
+        Did::Delete(s) => (15, 0, s.clone()),
+        Did::AddPage(at, s) => (16, *at as i64, s.clone()),
+        Did::AddPdf => (17, 0, String::new()),
+        Did::AddPhotos => (18, 0, String::new()),
+        Did::Message(s) => (19, 0, s.clone()),
+        Did::Toast(s) => (20, 0, s.clone()),
+        Did::Write => (21, 0, String::new()),
+        Did::Clear => (22, 0, String::new()),
+        Did::Use => (23, 0, String::new()),
+    };
+    pf::Outcome { shown: shown_of(after), button: button.map_or(0, number_of), ask, value, says }
 }
 
 fn as_button(b: &(Btn, Rect, &'static str)) -> pf::Button {
@@ -176,19 +226,11 @@ fn same(rounds: usize) -> Result<Counts, String> {
                 1 => Some(String::from("That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds")),
                 _ => None,
             },
+            signature: d.below(2) == 0,
+            written: d.below(2) == 0,
         };
         let window = pf::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 };
-        let shown = pf::Shown {
-            tool: 1 + ed.tool as i64,
-            ink: 1 + ed.color as i64,
-            fitted: ed.fit,
-            changed: ed.dirty,
-            percent: (ed.zoom * 100.0 + 0.5) as i32 as i64,
-            page: ed.current as i64 + 1,
-            pages: ed.pages as i64,
-            note: ed.note.clone().unwrap_or_default(),
-            signing: ed.pad,
-        };
+        let shown = shown_of(&ed);
         let said = || format!("round {}, a window {:?} with letters {} times as wide\n        shown {:?}", round, r, WIDER.with(|w| w.get()), shown);
         // The buttons: as the Rust had them where both rows fit, on more lines where not.
         let plain = ed.buttons(r);
@@ -254,6 +296,14 @@ fn same(rounds: usize) -> Result<Counts, String> {
             if is != Some(was) {
                 return Err(format!("a press at ({}, {}) lands on {} by the Rust, {:?} by Bravo\n        {}", x, y, was, is, said()));
             }
+            // And what it comes to.
+            let mut after = ed.clone();
+            let (button, did) = after.press(x, y, r, &lined);
+            let was = outcome_of(&after, button, &did);
+            let is = ask("press", vec![window.val(), shown.val(), Val::Whole(x as i64), Val::Whole(y as i64)]).map(|v| pf::Outcome::of(&v));
+            if is.as_ref() != Some(&was) {
+                return Err(format!("a press at ({}, {}) comes to {:?} by the Rust ({:?}), {:?} by Bravo\n        {}", x, y, was, did, is, said()));
+            }
             presses += 1;
         }
     }
@@ -277,7 +327,7 @@ pub fn exact(score: &mut Score) {
     let (windows, more, buttons, strokes, presses) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
     score.check(
         &format!(
-            "pdf window: {} windows, {} of them too narrow for the buttons' two rows (there on more lines, by the rule and sound by themselves): the places of {} buttons, {} strokes and what {} presses land on are the Rust's",
+            "pdf window: {} windows, {} of them too narrow for the buttons' two rows (there on more lines, by the rule and sound by themselves): the places of {} buttons, {} strokes, what {} presses land on and what each comes to are the Rust's",
             windows, more, buttons, strokes, presses
         ),
         done.is_ok(),
