@@ -518,15 +518,98 @@ fn as_item(r: &kernel::gfx::Rect, it: &old::It) -> sf::Item {
     i
 }
 
+/// What the window remembers, as the part takes it.
+fn shown_of(app: &old::SettingsApp) -> sf::Shown {
+    sf::Shown {
+        page: old::Page::ALL.iter().position(|p| *p == app.page).unwrap_or(0) as i64,
+        year: app.t.0 as i64,
+        month: app.t.1 as i64,
+        day: app.t.2 as i64,
+        hour: app.t.3 as i64,
+        minute: app.t.4 as i64,
+        edited: app.edited,
+        calendar_year: app.month.0 as i64,
+        calendar_month: app.month.1 as i64,
+        open: app.open.map_or(-1, |(d, _)| DROPS.iter().position(|x| *x == d).unwrap_or(0) as i64),
+        from: app.open.map_or(sf::Rect::default(), |(_, b)| sf::Rect { x: b.x as i64, y: b.y as i64, wide: b.w as i64, tall: b.h as i64 }),
+        region: app.region.map_or(-1, |k| k as i64),
+        layouts: app.pick_layout.map_or(-1, |second| second as i64),
+        scrolled: app.scroll as i64,
+        all_outputs: app.all_outputs,
+        remove_asked: app.remove_ask.map_or(-1, |id| id as i64),
+    }
+}
+
+/// A press at a point, by the Rust that took presses before and by the part's `pressed`:
+/// what the window remembers afterwards, the settings afterwards, and what's asked of Theos
+/// must be the same. Why not, if they aren't.
+#[allow(clippy::too_many_arguments)]
+fn press_same(app: &old::SettingsApp, f: &sf::Facts, s: &rs::Settings, r: kernel::gfx::Rect, x: i32, y: i32) -> Result<(), String> {
+    use crate::settingsacts::Asked;
+    let mut a = old::SettingsApp { ..*app };
+    let did = a.on_press(x, y, r, s, (f.screen_wide as usize, f.screen_tall as usize));
+    let window = sf::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 };
+    let out = ask("pressed", vec![f.val(), shown_of(app).val(), settings_val(s), window.val(), Val::Whole(x as i64), Val::Whole(y as i64)]).map(|v| sf::Outcome::of(&v)).ok_or("the part gave nothing for a press")?;
+    let wrong = |what: &str| Err(format!("{}: the Rust did {:?} and remembers {:?}; the part asks {:?} (value {}, again {}, holds {}) and remembers {:?}", what, did, shown_of(&a), crate::settingsacts::asked(&out), out.value, out.again, out.holds, out.shown));
+    if let old::Did::Held { which, at, first, second } = &did {
+        let rect_of = |b: &kernel::gfx::Rect| sf::Rect { x: b.x as i64, y: b.y as i64, wide: b.w as i64, tall: b.h as i64 };
+        let held = sf::Held { which: *which as i64, from_x: at.0 as i64, from_y: at.1 as i64, to_x: at.0 as i64, to_y: at.1 as i64, moved: false, first: rect_of(first), second: rect_of(second) };
+        return if out.holds && out.held == held && out.shown == shown_of(&a) && out.settings == Some(settings_val(s)) { Ok(()) } else { wrong("a screen taken hold of") };
+    }
+    if out.holds {
+        return wrong("the part took hold of a screen");
+    }
+    if out.shown != shown_of(&a) {
+        return wrong("what the window remembers");
+    }
+    let (asked, settings) = match &did {
+        old::Did::None | old::Did::Redraw => (Asked::Nothing, *s),
+        old::Did::Change(n) => (Asked::Nothing, *n),
+        old::Did::SetClock { .. } => (Asked::SetClock, *s),
+        old::Did::Resolution(m) => match crate::settingsacts::asked(&out) {
+            Asked::Resolution(i) if f.screens.modes.get(i).is_some_and(|mode| (mode.wide as u32, mode.tall as u32) == *m) => (Asked::Resolution(i), *s),
+            _ => return wrong("the resolution asked for"),
+        },
+        old::Did::Screensaver => (Asked::Frame, *s),
+        old::Did::Recorder => (Asked::Recorder, *s),
+        old::Did::TestSound(k) => (Asked::TestSound(*k), *s),
+        old::Did::Brightness(p) => (Asked::Brightness(*p), *s),
+        old::Did::TrySpeech => (Asked::TrySpeech, *s),
+        old::Did::KidsPin { then_on } => (Asked::KidsPin(*then_on), *s),
+        old::Did::People(who) => match crate::settingsacts::asked(&out) {
+            Asked::Person(p) if format!("{:?}", p) == format!("{:?}", who) => (Asked::Person(p), *s),
+            _ => return wrong("what People is asked"),
+        },
+        old::Did::CheckComputer => (Asked::Check, *s),
+        old::Did::RemoveWord(i) => (Asked::RemoveWord(*i), *s),
+        old::Did::BtSearch => (Asked::BtSearch, *s),
+        old::Did::BtPair(address) => (Asked::BtPair(*address), *s),
+        old::Did::BtForget(address) => (Asked::BtForget(*address), *s),
+        old::Did::ResetClock => (Asked::ResetClock, *s),
+        old::Did::Background => (Asked::Background, *s),
+        old::Did::Held { .. } => unreachable!(),
+    };
+    if crate::settingsacts::asked(&out) != asked {
+        return wrong("what's asked of Theos");
+    }
+    if out.settings != Some(settings_val(&settings)) {
+        return Err(format!("the settings after a press: the Rust did {:?}; the part's settings are {:?}", did, out.settings));
+    }
+    if out.again != (did != old::Did::None) {
+        return wrong("whether it's drawn again");
+    }
+    Ok(())
+}
+
 fn ask(function: &str, args: Vec<Val>) -> Option<Val> {
     crate::host_parts::ask_hosted("settingsui", function, args, &mut Measures { bold: false })
 }
 
 /// Everything in rounds of made-up windows: how many things, lists and places were the same,
 /// and the first that weren't.
-fn same(rounds: usize) -> Result<(usize, usize, usize), String> {
+fn same(rounds: usize) -> Result<(usize, usize, usize, usize), String> {
     let mut d = Dice(0x5e77_1a65);
-    let (mut things, mut lists, mut places) = (0, 0, 0);
+    let (mut things, mut lists, mut places, mut presses) = (0, 0, 0, 0);
     for round in 0..rounds {
         WIDER.with(|w| w.set(*d.pick(&[1, 1, 2, 3])));
         let many = if d.below(4) == 0 { 60 } else { 14 };
@@ -561,24 +644,7 @@ fn same(rounds: usize) -> Result<(usize, usize, usize), String> {
                 all_outputs: d.below(2) == 0,
                 remove_ask: (d.below(2) == 0).then(|| 1 + d.below(6) as u32),
             };
-            let shown = sf::Shown {
-                page: page as i64,
-                year: app.t.0 as i64,
-                month: app.t.1 as i64,
-                day: app.t.2 as i64,
-                hour: app.t.3 as i64,
-                minute: app.t.4 as i64,
-                edited: app.edited,
-                calendar_year: app.month.0 as i64,
-                calendar_month: app.month.1 as i64,
-                open: open.map_or(-1, |(k, _)| k as i64),
-                from: open.map_or(sf::Rect::default(), |(_, b)| sf::Rect { x: b.x as i64, y: b.y as i64, wide: b.w as i64, tall: b.h as i64 }),
-                region: app.region.map_or(-1, |k| k as i64),
-                layouts: app.pick_layout.map_or(-1, |second| second as i64),
-                scrolled: app.scroll as i64,
-                all_outputs: app.all_outputs,
-                remove_asked: app.remove_ask.map_or(-1, |id| id as i64),
-            };
+            let shown = shown_of(&app);
             let said = || format!("round {}, the page {:?} in a window {:?}\n        settings {:?}\n        shown {:?}\n        facts {:?}", round, old::Page::ALL[page], r, s, shown, f);
             let window = sf::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 };
             // What's on the page.
@@ -622,9 +688,43 @@ fn same(rounds: usize) -> Result<(usize, usize, usize), String> {
                 return Err(format!("where the open list's choices are: {:?} by the Rust, {:?} by Bravo\n        {}", was, is, said()));
             }
             places += was.len();
+            // Presses: on two of the things that ask for something, on one of the open
+            // list's choices, and somewhere in the window.
+            let screen = (f.screen_wide as usize, f.screen_tall as usize);
+            let laid = app.items(r, &s, screen, true);
+            let asking: Vec<&kernel::gfx::Rect> = laid.iter().filter(|(_, it)| it.act() != old::Act::None).map(|(b, _)| b).collect();
+            let choices = app.option_rects(old::SettingsApp::content(r), &s);
+            let mut points: Vec<(i32, i32)> = vec![(r.x + d.below(r.w.max(1) as u64) as i32, r.y + d.below(r.h.max(1) as u64) as i32)];
+            for _ in 0..2 {
+                if !asking.is_empty() {
+                    let b = *d.pick(&asking);
+                    points.push((b.x + d.below(b.w.max(1) as u64) as i32, b.y + d.below(b.h.max(1) as u64) as i32));
+                }
+            }
+            if !choices.is_empty() {
+                let b = d.pick(&choices);
+                points.push((b.x + d.below(b.w.max(1) as u64) as i32, b.y + d.below(b.h.max(1) as u64) as i32));
+            }
+            for (x, y) in points {
+                press_same(&app, &f, &s, r, x, y).map_err(|why| format!("a press at ({}, {}): {}\n        {}", x, y, why, said()))?;
+                presses += 1;
+            }
+            // The wheel, and how far the page goes.
+            let steps = d.below(7) as i8 - 3;
+            let mut turned = old::SettingsApp { ..app };
+            turned.on_wheel(steps, r, &s, screen);
+            let is = ask("wheeled", vec![f.val(), shown.val(), settings_val(&s), window.val(), Val::Whole(steps as i64)]).map(|v| sf::Shown::of(&v));
+            if is != Some(shown_of(&turned)) {
+                return Err(format!("the wheel turned {}: {:?} by the Rust, {:?} by Bravo\n        {}", steps, shown_of(&turned), is, said()));
+            }
+            let far = ask("furthest", vec![f.val(), shown.val(), settings_val(&s), window.val()]).map(|v| v.whole());
+            if far != Some(app.max_scroll(r, &s, screen) as i64) {
+                return Err(format!("how far the page goes: {} by the Rust, {:?} by Bravo\n        {}", app.max_scroll(r, &s, screen), far, said()));
+            }
+            presses += 2;
         }
     }
-    Ok((things, lists, places))
+    Ok((things, lists, places, presses))
 }
 
 /// How long a page takes to lay out, the Rust's way and the part's (with what the kernel's
@@ -758,9 +858,9 @@ pub fn exact(score: &mut Score) {
     }
     let done = std::panic::catch_unwind(|| same(rounds)).unwrap_or_else(|e| Err(format!("something stopped the program: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_default())));
     std::panic::set_hook(quiet);
-    let (things, lists, places) = *done.as_ref().unwrap_or(&(0, 0, 0));
+    let (things, lists, places, presses) = *done.as_ref().unwrap_or(&(0, 0, 0, 0));
     score.check(
-        &format!("settings window: {} windows of every page, {} things on them, {} lists that drop down and {} places of their choices are the Rust's", rounds * 11, things, lists, places),
+        &format!("settings window: {} windows of every page, {} things on them, {} lists that drop down and {} places of their choices are the Rust's; {} presses and turns of the wheel leave what the Rust's left", rounds * 11, things, lists, places, presses),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),
     );

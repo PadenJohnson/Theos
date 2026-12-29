@@ -39,8 +39,14 @@ def kind(t):
     if t == "list of text": return ("Vec<String>", "Val::List({0}.iter().map(|n| Val::Text(n.clone())).collect())", "{0}.texts()")
     m = re.fullmatch(r"list of ([A-Z]\w*)", t)
     if m: return (f"Vec<{m.group(1)}>", "Val::List({0}.iter().map(" + m.group(1) + "::val).collect())", "{0}.items().iter().map(" + m.group(1) + "::of).collect()")
-    if re.fullmatch(r"[A-Z]\w*", t): return (t, "{0}.val()", t + "::of({0})")
+    if re.fullmatch(r"[A-Z]\w*", t):
+        # (A record of another file's, such as the settings' own in the Settings window's
+        # part: kept as the part gave it, for whoever knows that record to read.)
+        if t not in RECORDS: return ("Option<Val>", "{0}.clone().unwrap_or(Val::Nothing)", "Some({0}.clone())")
+        return (t, "{0}.val()", t + "::of({0})")
     raise SystemExit(f"a field of a kind this doesn't know: {t}")
+
+RECORDS = {}
 
 def main():
     path, wanted = sys.argv[1], sys.argv[2:]
@@ -58,6 +64,7 @@ def main():
             continue
         m = re.match(r"    (\w+): (.+)", line)
         if m: records[name]["fields"].append((m.group(1), m.group(2)))
+    RECORDS.update(records)
     part = path.split("/")[-1].split(".")[0]
     out = [HEADS.get(part, f"//! The records of the kernel's part `parts/{part}.bravo`, as Rust (made by `tools/partrecords.py`).\n")]
     out.append("// (Both ways are made for every record; a tool or the kernel uses the ones it needs.)\n#![allow(dead_code)]\n")

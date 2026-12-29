@@ -72,6 +72,9 @@ pub mod kernel {
             pub const fn new(x: i32, y: i32, w: i32, h: i32) -> Self {
                 Self { x, y, w, h }
             }
+            pub fn contains(&self, px: i32, py: i32) -> bool {
+                px >= self.x && py >= self.y && px < self.x + self.w && py < self.y + self.h
+            }
         }
         #[derive(Clone, Copy, PartialEq, Eq, Debug)]
         pub enum Size {
@@ -2356,6 +2359,266 @@ impl SettingsApp {
 
 }
 
+
+/// What a press came to, as the Settings window's own Rust had it until 28 December 2026
+/// (the part's `pressed` took its place): what it handed the desktop, with the things it did
+/// to the kernel itself on the way named too (a spelling word taken out, Bluetooth asked,
+/// the clock read again, the background chooser opened, a screen taken hold of).
+#[derive(Clone, PartialEq, Debug)]
+pub enum Did {
+    None,
+    Redraw,
+    Change(Settings),
+    SetClock { y: u16, mo: u8, d: u8, h: u8, mi: u8 },
+    Resolution((u32, u32)),
+    Screensaver,
+    Recorder,
+    TestSound(u32),
+    Brightness(u8),
+    TrySpeech,
+    KidsPin { then_on: bool },
+    People(PersonAct),
+    CheckComputer,
+    RemoveWord(usize),
+    BtSearch,
+    BtPair([u8; 6]),
+    BtForget([u8; 6]),
+    ResetClock,
+    Background,
+    Held { which: usize, at: (i32, i32), first: Rect, second: Rect },
+}
+
+impl SettingsApp {
+    fn step_month(&mut self, delta: i32) {
+        let (y, m) = self.month;
+        let k = y as i32 * 12 + m as i32 - 1 + delta;
+        self.month = ((k / 12).clamp(2000, 2099) as u16, (k % 12 + 1) as u8);
+    }
+
+    fn show(&mut self, page: Page, bg_picker: bool) {
+        self.page = page;
+        self.scroll = 0;
+        self.open = None;
+        self.bg_picker = bg_picker;
+    }
+
+    fn choose(&mut self, d: Drop, i: usize, s: &Settings) -> Did {
+        let (y, mo, dd, h, mi) = self.t;
+        let mut n = *s;
+        match d {
+            Drop::Hour => {
+                let h = if s.clock24 { i as u8 } else { i as u8 + if h >= 12 { 12 } else { 0 } };
+                self.t = (y, mo, dd, h, mi);
+                self.edited = true;
+            }
+            Drop::Minute => {
+                self.t = (y, mo, dd, h, i as u8);
+                self.edited = true;
+            }
+            Drop::Resolution => {
+                let info = kernel::display::INFO.lock().clone().unwrap_or_default();
+                if let Some(&m) = res_modes().get(i) {
+                    if m != info.current {
+                        return Did::Resolution(m);
+                    }
+                }
+            }
+            Drop::Saver => n.saver = i,
+            Drop::SaverWait => n.saver_wait = i,
+            Drop::SleepWait => n.sleep_wait = i,
+            Drop::SlideTime => n.slide_time = i,
+            Drop::Bedtime => n.bedtime = i,
+            Drop::Refresh => n.refresh = if i == 0 { 0 } else { kernel::display::refresh_choices().get(i - 1).copied().unwrap_or(0) },
+            Drop::Region => self.region = Some(i),
+            Drop::Town => {
+                let region = self.region.or_else(|| kernel::places::chosen(s.place).map(|p| p.region as usize)).unwrap_or(0);
+                if let Some(p) = kernel::places::places().into_iter().filter(|p| p.region as usize == region).nth(i) {
+                    n.place = p.number;
+                }
+            }
+        }
+        n.mouse = if n.pointer_speed <= 7 { 0 } else if n.pointer_speed <= 11 { 1 } else { 2 };
+        if n != *s {
+            Did::Change(n)
+        } else {
+            Did::Redraw
+        }
+    }
+
+    pub fn on_press(&mut self, x: i32, y: i32, r: Rect, s: &Settings, screen: (usize, usize)) -> Did {
+        let cr = Self::content(r);
+        if let Some((d, _)) = self.open {
+            let picked = self.option_rects(cr, s).iter().position(|b| b.contains(x, y));
+            self.open = None;
+            return match picked {
+                Some(i) => self.choose(d, i, s),
+                None => Did::Redraw,
+            };
+        }
+        let items = self.items(r, s, screen, true);
+        let body = Rect::new(cr.x, cr.y + 64, cr.w, cr.h - 64);
+        let hit = items.iter().rev().find(|(b, it)| b.contains(x, y) && it.act() != Act::None && (matches!(it, It::Side { .. }) || body.contains(x, y)));
+        let Some((b, it)) = hit else { return Did::None };
+        let (b, act) = (*b, it.act());
+        if let (It::Monitor { .. }, Act::MainScreen(which), 0) = (it, act, s.screens) {
+            let place = |k: usize| items.iter().find(|(_, i)| matches!(i, It::Monitor { .. }) && i.act() == Act::MainScreen(k)).map(|(r, _)| *r);
+            if let (Some(first), Some(second), true) = (place(0), place(1), which < 2) {
+                return Did::Held { which, at: (x, y), first, second };
+            }
+        }
+        let (yy, mo, d, h, mi) = self.t;
+        let mut n = *s;
+        match act {
+            Act::None => return Did::None,
+            Act::Page(p) => {
+                if p != self.page {
+                    self.show(p, false);
+                }
+                return Did::Redraw;
+            }
+            Act::BgPicker => return Did::Background,
+            Act::Size(i) => n.size = i,
+            Act::Clock24(v) => n.clock24 = v,
+            Act::ShowDate => n.show_date = !n.show_date,
+            Act::Dst => {
+                n.dst_auto = !n.dst_auto;
+                n.dst_on = None;
+            }
+            Act::Month(k) => {
+                self.step_month(k);
+                return Did::Redraw;
+            }
+            Act::Day(day) => {
+                self.t = (self.month.0, self.month.1, day, h, mi);
+                self.edited = true;
+                return Did::Redraw;
+            }
+            Act::Open(dr) => {
+                self.open = Some((dr, b));
+                return Did::Redraw;
+            }
+            Act::Pm(pm) => {
+                let h = h % 12 + if pm { 12 } else { 0 };
+                self.t = (yy, mo, d, h, mi);
+                self.edited = true;
+                return Did::Redraw;
+            }
+            Act::SetClock => {
+                self.edited = false;
+                return Did::SetClock { y: yy, mo, d, h, mi };
+            }
+            Act::ResetClock => return Did::ResetClock,
+            Act::FrameApp => return Did::Screensaver,
+            Act::RecorderApp => return Did::Recorder,
+            Act::PointerSpeed(v) => n.pointer_speed = v.clamp(1, 20),
+            Act::PadSpeed(v) => n.pad_speed = v.clamp(1, 20),
+            Act::Slide(pad) => {
+                let v = (1 + (x - b.x).max(0) * 20 / b.w.max(1)).clamp(1, 20) as u8;
+                if pad {
+                    n.pad_speed = v;
+                } else {
+                    n.pointer_speed = v;
+                }
+            }
+            Act::PointerAccel => n.pointer_accel = !n.pointer_accel,
+            Act::LayoutList(second) => {
+                self.pick_layout = if self.pick_layout == Some(second) { None } else { Some(second) };
+                return Did::Redraw;
+            }
+            Act::LayoutPick(i) => match self.pick_layout.take() {
+                Some(true) => n.keyboard2 = i,
+                _ => n.keyboard = i,
+            },
+            Act::Scroll(i) => n.scroll = i,
+            Act::PointerSize(i) => n.pointer = i,
+            Act::PointerDark(v) => n.pointer_dark = v,
+            Act::ShakeFind => n.shake_find = !n.shake_find,
+            Act::DblSpeed(i) => n.dbl_speed = i,
+            Act::Kids if !n.kids && n.kids_pin == NO_PIN => return Did::KidsPin { then_on: true },
+            Act::Kids => n.kids = !n.kids,
+            Act::KidsApp(i) => n.kids_apps ^= 1 << i,
+            Act::KidsBreak(i) => n.kids_break = i,
+            Act::KidsPin => return Did::KidsPin { then_on: false },
+            Act::Person(a) => {
+                self.remove_ask = None;
+                return Did::People(a);
+            }
+            Act::AskRemove(id) => {
+                self.remove_ask = Some(id);
+                return Did::Redraw;
+            }
+            Act::Colours(i) => n.colours = i,
+            Act::BoldText => n.bold_text = !n.bold_text,
+            Act::Magnifier(i) => n.magnifier = i,
+            Act::Night(i) => n.night = i,
+            Act::Numbers(i) => n.numbers = i,
+            Act::Warmth(i) => n.warmth = i,
+            Act::Accent(i) => n.accent = i,
+            Act::Voice(i) => n.voice = i,
+            Act::SpeechSpeed(i) => n.speech_speed = i,
+            Act::ReadNotices => n.read_notices = !n.read_notices,
+            Act::NaturalVoice => n.natural_voice = !n.natural_voice,
+            Act::OwnBooks => n.own_cookbooks = !n.own_cookbooks,
+            Act::TrySpeech => return Did::TrySpeech,
+            Act::CheckComputer => return Did::CheckComputer,
+            Act::OneClick => n.one_click = !n.one_click,
+            Act::Steady => n.steady = !n.steady,
+            Act::Spell(i) => n.spelling = i,
+            Act::Remove(i) => return Did::RemoveWord(i),
+            Act::SoundOut(k) => n.sound_out = k,
+            Act::AllOutputs => {
+                self.all_outputs = !self.all_outputs;
+                return Did::Redraw;
+            }
+            Act::TestSound(k) => return Did::TestSound(k),
+            Act::Volume(v) => n.volume = v,
+            Act::Bass(i) => n.bass = i,
+            Act::Treble(i) => n.treble = i,
+            Act::Voices => n.voices = !n.voices,
+            Act::Even => n.even = !n.even,
+            Act::LidSleep(v) => n.lid_sleep = v,
+            Act::Shuffle(v) => n.shuffle = v,
+            Act::SlideClock(v) => n.slide_clock = v,
+            Act::SlideAlbum(v) => n.slide_album = v,
+            Act::SlideFill(v) => n.slide_fill = v,
+            Act::DeepSleep(v) => {
+                n.deep_sleep = v;
+                n.deep_chosen = v;
+            }
+            Act::BtSearch => return Did::BtSearch,
+            Act::BtPair(a) => return Did::BtPair(a),
+            Act::BtForget(a) => return Did::BtForget(a),
+            Act::Brightness(p) => return Did::Brightness(p),
+            Act::Screens(i) => n.screens = i,
+            Act::MainScreen(i) => n.main_screen = i,
+            Act::Where(i) => n.side = i,
+            Act::Align(i) => n.align = i,
+        }
+        n.mouse = if n.pointer_speed <= 7 { 0 } else if n.pointer_speed <= 11 { 1 } else { 2 };
+        if n != *s {
+            Did::Change(n)
+        } else {
+            Did::Redraw
+        }
+    }
+
+    /// How far the page can scroll (0 when it fits).
+    pub fn max_scroll(&self, r: Rect, s: &Settings, screen: (usize, usize)) -> i32 {
+        let unscrolled = SettingsApp { scroll: 0, ..*self };
+        let bottom = unscrolled.items(r, s, screen, true).iter().filter(|(_, it)| !matches!(it, It::Side { .. })).map(|(b, _)| b.y + b.h).max().unwrap_or(0);
+        (bottom + 20 - (r.y + r.h)).max(0)
+    }
+
+    /// Scroll a long page.
+    pub fn on_wheel(&mut self, delta: i8, r: Rect, s: &Settings, screen: (usize, usize)) -> bool {
+        if self.bg_picker || self.open.is_some() {
+            return false;
+        }
+        let old = self.scroll;
+        self.scroll = (old + delta as i32 * 60).clamp(0, self.max_scroll(r, s, screen));
+        self.scroll != old
+    }
+}
 
 /// A screen of the Display page's picture held by the pointer, as the Settings window's own
 /// Rust had it until 28 December 2026, when the part's `held_moved`, `held_now`,
