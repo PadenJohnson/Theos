@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 27 December 2026.*
+*Kept up to date with the code. Last brought up to date: 29 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -179,6 +179,19 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **Where the PDF window's pages are, the wheel and the keys, said by its part** (29
+  December, evening; the first piece written on the second Raspberry Pi). `pdfui.bravo`
+  now says how big the pages are shown, where each lies and each small one, which page a
+  press is on, where the window is among them after the wheel, a page gone to, Fit width,
+  "+" and "-", and what each key comes to. The sums are the Rust's own to the bit (it
+  worked in 32-bit numbers; the part rounds to them). `bravotest pdfui`: 5,000 made-up
+  windows, 38,958 pages, 120,000 places, 38,299 moves and 100,000 keys the same as the
+  Rust it replaced; seven planted mistakes found. One fault mended on the way: in a PDF
+  with no pages, Page Up stopped the program. In the test machine: the PDF's walk, and
+  nine pictures of the wheel, the keys and a small page pressed. Not moved yet: the drags
+  and what's typed onto a page. Seen and not changed: the strip of small pages never
+  moves, so past the window's bottom they can't be reached.
 
 - **A current shim, and Secure Boot kept as simple as it can be** (29 December; asked after
   the laptop's try of build 1351). Decided: Secure Boot stays, for the one reason that a PC
@@ -1415,9 +1428,11 @@ Newest first; each has its account, with figures, in
   written (`tools/appwalk.sh`, fifteen walks), and a blank page is a page of its own kind in
   the PDF app. The PDF app's window has begun: its frame (the buttons, on as many lines
   as the window needs, the line of words, the signature's box) and what a press lands on
-  are a part the docs program carries, and so is what each press comes to. Next: the
-  pages' and the small pages' places, the wheel and the keys, so that the window's Rust
-  is left only its pages to draw and its file to change*; **(2)** Settings whole, so that the drag of Display's screens
+  are a part the docs program carries, and so is what each press comes to. The pages'
+  and the small pages' places, the wheel and the keys are the part's too (29 December,
+  evening). Next: the drags (a line drawn, a highlight, something moved, the signature)
+  and what's typed onto a page, so that the window's Rust is left only its pages to draw
+  and its file to change; and the strip of small pages, which can't be moved down yet*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo; **(3)** the PDF app's window, where a blank page becomes a page of its own kind
   and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
   them, a walk through every app in the test machine (opened, its main thing done, saved,

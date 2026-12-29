@@ -475,7 +475,7 @@ impl PdfEd {
         (None, Did::Pages)
     }
 
-    fn press_button(&mut self, b: Btn) -> Did {
+    pub fn press_button(&mut self, b: Btn) -> Did {
         let n = self.pages;
         let cur = self.current.min(n.saturating_sub(1));
         match b {

@@ -9,9 +9,16 @@
 //! on to another line. There the part is held to the rule as the reference states it
 //! (`wrapped`), and what it answers is looked at by itself too: every button inside the
 //! window where there's room for the widest, none over another, in their order.
+//!
+//! And where the pages are (29 December 2026, evening): for made-up pages in the same kind of
+//! windows, the part and the Rust that did it before (`reference/pdfpages.rs`) say how big
+//! the pages are shown, where each is and each small one, which a place in the window is on,
+//! and where the window is among them after it's held to what there is, brought to a page,
+//! fitted, made bigger and smaller, the wheel turned, and each of the keys.
 
 use crate::host_parts::{Val, Value};
 use crate::pdfuifacts as pf;
+use crate::reference::pdfpages::{Key, Keyed, Pages};
 use crate::reference::pdfui::{self as old, Btn, Did, Landed, PdfEd, Rec, Rect, Tool};
 use crate::six::Dice;
 use crate::Score;
@@ -310,6 +317,211 @@ fn same(rounds: usize) -> Result<Counts, String> {
     Ok((rounds, more, buttons, strokes, presses))
 }
 
+fn view_of(p: &Pages) -> pf::View {
+    pf::View { fitted: p.fit, size: p.zoom as f64, down: p.scroll as i64, strip_down: p.side_scroll as i64, page: p.current as i64 + 1 }
+}
+
+fn as_rect(r: Rect) -> pf::Rect {
+    pf::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
+}
+
+/// A key's name, as the part hears of it (None: one the window's Rust never names).
+fn name_of(key: Key) -> String {
+    match key {
+        Key::Char(c) => String::from(c),
+        Key::Ctrl(c) => format!("ctrl+{}", c),
+        Key::Enter => String::from("enter"),
+        Key::Backspace => String::from("backspace"),
+        Key::Delete => String::from("delete"),
+        Key::Tab => String::from("tab"),
+        Key::Esc => String::from("esc"),
+        Key::Left => String::from("left"),
+        Key::Right => String::from("right"),
+        Key::Up => String::from("up"),
+        Key::Down => String::from("down"),
+        Key::Home => String::from("home"),
+        Key::End => String::from("end"),
+        Key::PageUp => String::from("pageup"),
+        Key::PageDown => String::from("pagedown"),
+    }
+}
+
+/// How many windows, pages laid, places asked about, moves of the view, and keys.
+type PageCounts = (usize, usize, usize, usize, usize);
+
+fn same_pages(rounds: usize) -> Result<PageCounts, String> {
+    let mut d = Dice(0x51a7_e0c3);
+    let (mut laid, mut asked, mut moves, mut keys) = (0, 0, 0, 0);
+    for round in 0..rounds {
+        WIDER.with(|w| w.set(*d.pick(&[1, 1, 2, 3])));
+        let r = Rect::new(
+            d.below(300) as i32,
+            d.below(200) as i32,
+            match d.below(4) {
+                0 => 100 + d.below(2600) as i32,
+                1 => *d.pick(&[150i32, 180, 200, 300, 420]) + d.below(60) as i32,
+                _ => *d.pick(&[640i32, 800, 1024, 1280, 1366, 1600, 1920, 2560]) + d.below(50) as i32,
+            },
+            *d.pick(&[60i32, 200, 330, 420, 600, 768, 1080]) + d.below(50) as i32,
+        );
+        let n = *d.pick(&[0usize, 0, 1, 2, 5, 40]);
+        // Sheets: Letter and A4, upright and on their sides, and any size at all.
+        let sheets: Vec<(f32, f32)> = (0..n)
+            .map(|_| match d.below(6) {
+                0 => (612.0, 792.0),
+                1 => (792.0, 612.0),
+                2 => (595.276, 841.89),
+                3 => (841.89, 595.276),
+                4 => (d.below(3000) as f32, d.below(3000) as f32),
+                _ => (20.0 + d.below(300_000) as f32 / 97.0, 20.0 + d.below(300_000) as f32 / 89.0),
+            })
+            .collect();
+        let pages = Pages {
+            sheets,
+            zoom: match d.below(3) {
+                0 => *d.pick(&[0.2f32, 0.5, 0.755, 1.0, 1.25, 2.5, 4.0]),
+                _ => 0.2 + d.below(3800) as f32 / 1000.0,
+            },
+            fit: d.below(2) == 0,
+            scroll: match d.below(4) {
+                0 => 0,
+                1 => d.below(700) as i32,
+                _ => d.below(60_000) as i32,
+            },
+            side_scroll: *d.pick(&[0i32, 0, 0, 75, 1000]),
+            current: d.below(n.max(1) as u64) as usize,
+            pad: d.below(5) == 0,
+            selected: d.below(3) == 0,
+        };
+        // The frame the window has round them, for where the pages' part of it is and for
+        // what the keys that are buttons come to.
+        let ed = PdfEd {
+            zoom: pages.zoom,
+            fit: pages.fit,
+            current: pages.current,
+            pages: n,
+            tool: [Tool::Select, Tool::Text, Tool::Draw, Tool::Highlight, Tool::Sign][d.below(5) as usize],
+            color: d.below(5) as usize,
+            dirty: d.below(2) == 0,
+            pad: pages.pad,
+            note: None,
+            signature: d.below(2) == 0,
+            written: d.below(2) == 0,
+        };
+        let lined = old::wrapped(ed.buttons(r), r);
+        let a = PdfEd::main_area(r, PdfEd::tool_h(&lined, r));
+        let window = as_rect(r);
+        let sheets_val = || Val::List(pages.sheets.iter().map(|&(w, h)| pf::Sheet { wide: w as f64, tall: h as f64 }.val()).collect());
+        let view = view_of(&pages);
+        let said = || format!("round {}, a window {:?} (the pages in {:?}) with letters {} times as wide\n        {:?}", round, r, a, WIDER.with(|w| w.get()), pages);
+        // Where everything lies.
+        let was = pf::Laid {
+            size: pages.zoom_now(a) as f64,
+            tall: pages.total_h(a) as i64,
+            pages: (0..n).map(|i| as_rect(pages.page_rect(a, i))).collect(),
+            small: (0..n).map(|i| as_rect(pages.thumb_rect(r, a, i))).collect(),
+        };
+        let is = ask("laid", vec![window.val(), sheets_val(), view.val()]).map(|v| pf::Laid::of(&v));
+        if is.as_ref() != Some(&was) {
+            return Err(format!("everything lies {:?} by the Rust, {:?} by Bravo\n        {}", was, is, said()));
+        }
+        laid += n;
+        // Which page a place is on: anywhere, and on the pages' and the small pages' corners.
+        let mut boxes: Vec<Rect> = (0..n).map(|i| pages.page_rect(a, i)).collect();
+        boxes.extend((0..n).map(|i| pages.thumb_rect(r, a, i)));
+        for _ in 0..12 {
+            let (x, y) = match (d.below(3), boxes.is_empty()) {
+                (0, _) | (_, true) => (r.x - 20 + d.below(r.w as u64 + 40) as i32, r.y - 20 + d.below(r.h as u64 + 40) as i32),
+                _ => {
+                    let b = *d.pick(&boxes);
+                    (*d.pick(&[b.x - 1, b.x, b.x + b.w / 2, b.x + b.w - 1, b.x + b.w]), *d.pick(&[b.y - 1, b.y, b.y + b.h / 2, b.y + b.h - 1, b.y + b.h]))
+                }
+            };
+            let was = pages.hit_page(a, x, y).map_or(0, |i| i as i64 + 1);
+            let is = ask("page_at", vec![window.val(), sheets_val(), view.val(), Val::Whole(x as i64), Val::Whole(y as i64)]).map(|v| v.whole());
+            if is != Some(was) {
+                return Err(format!("({}, {}) is on page {} by the Rust, {:?} by Bravo\n        {}", x, y, was, is, said()));
+            }
+            let was = pages.hit_thumb(r, a, x, y).map_or(0, |i| i as i64 + 1);
+            let is = ask("small_page_at", vec![window.val(), view.val(), Val::Whole(n as i64), Val::Whole(x as i64), Val::Whole(y as i64)]).map(|v| v.whole());
+            if is != Some(was) {
+                return Err(format!("({}, {}) is on small page {} by the Rust, {:?} by Bravo\n        {}", x, y, was, is, said()));
+            }
+            asked += 2;
+        }
+        // The view moved: held, brought to a page, fitted, bigger, smaller, the wheel.
+        let moved = |what: &str, function: &str, more: Vec<Val>, after: &Pages| -> Result<(), String> {
+            let mut args = vec![window.val(), sheets_val(), view.val()];
+            args.extend(more);
+            let is = ask(function, args).map(|v| pf::View::of(&v));
+            let was = view_of(after);
+            if is.as_ref() != Some(&was) {
+                return Err(format!("{}: the view is {:?} by the Rust, {:?} by Bravo\n        {}", what, was, is, said()));
+            }
+            Ok(())
+        };
+        let mut after = pages.clone();
+        after.clamp(a);
+        moved("held", "held", Vec::new(), &after)?;
+        if n > 0 {
+            let to = d.below(n as u64) as usize;
+            let mut after = pages.clone();
+            after.current = to;
+            after.scroll_to(a, to);
+            moved(&format!("brought to page {}", to + 1), "brought_to", vec![Val::Whole(to as i64 + 1)], &after)?;
+            moves += 1;
+        }
+        let mut after = pages.clone();
+        after.fit(a);
+        moved("fitted", "fitted", Vec::new(), &after)?;
+        for bigger in [false, true] {
+            let mut after = pages.clone();
+            after.resize(a, bigger);
+            moved(if bigger { "bigger" } else { "smaller" }, "resized", vec![Val::Truth(bigger)], &after)?;
+        }
+        for _ in 0..3 {
+            let steps = *d.pick(&[-120i8, -3, -1, -1, 1, 1, 2, 3, 127]);
+            let mut after = pages.clone();
+            after.on_wheel(steps, a);
+            moved(&format!("the wheel {} notches", steps), "wheeled", vec![Val::Whole(steps as i64)], &after)?;
+        }
+        moves += 7;
+        // The keys.
+        let shown = shown_of(&ed);
+        for key in [Key::Esc, Key::Delete, Key::Backspace, Key::PageDown, Key::Down, Key::Right, Key::PageUp, Key::Up, Key::Left, Key::Home, Key::End, Key::Ctrl('s'), Key::Ctrl('p'), Key::Ctrl('z'), Key::Ctrl('='), Key::Ctrl('-'), Key::Ctrl('q'), Key::Char('a'), Key::Enter, Key::Tab] {
+            let mut after = pages.clone();
+            let did = after.on_key(key, a);
+            let mut ed_after = ed.clone();
+            ed_after.pad = after.pad;
+            let plain = |ask: i64, ed: &PdfEd| pf::Outcome { shown: shown_of(ed), button: 0, ask, value: 0, says: String::new() };
+            let outcome = match did {
+                Keyed::None | Keyed::Redraw | Keyed::Shut => plain(0, &ed_after),
+                Keyed::Removed => plain(24, &ed_after),
+                Keyed::Dropped => plain(25, &ed_after),
+                Keyed::Save => plain(4, &ed_after),
+                Keyed::Print => plain(6, &ed_after),
+                Keyed::Close => plain(3, &ed_after),
+                Keyed::Button(k) => {
+                    let b = match k {
+                        5 => Btn::Undo,
+                        6 => Btn::ZoomOut,
+                        _ => Btn::ZoomIn,
+                    };
+                    let did = ed_after.press_button(b);
+                    outcome_of(&ed_after, Some(b), &did)
+                }
+            };
+            let was = pf::Step { heard: did != Keyed::None, view: view_of(&after), outcome };
+            let is = ask("keyed", vec![window.val(), sheets_val(), view.val(), shown.val(), Val::Truth(pages.selected), Val::Text(name_of(key))]).map(|v| pf::Step::of(&v));
+            if is.as_ref() != Some(&was) {
+                return Err(format!("the key {:?} comes to {:?} by the Rust ({:?}), {:?} by Bravo\n        {}", key, was, did, is, said()));
+            }
+            keys += 1;
+        }
+    }
+    Ok((rounds, laid, asked, moves, keys))
+}
+
 pub fn exact(score: &mut Score) {
     // (As the docs program runs it: with machine code. `PDFUI_PLAIN=1`: as instructions.)
     if std::env::var_os("PDFUI_PLAIN").is_none() {
@@ -329,6 +541,24 @@ pub fn exact(score: &mut Score) {
         &format!(
             "pdf window: {} windows, {} of them too narrow for the buttons' two rows (there on more lines, by the rule and sound by themselves): the places of {} buttons, {} strokes, what {} presses land on and what each comes to are the Rust's",
             windows, more, buttons, strokes, presses
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+    // Where the pages are, the wheel and the keys (`PDFUI_ROUNDS` as above; a quarter as
+    // many windows by itself).
+    let rounds = std::env::var("PDFUI_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(5000);
+    let quiet = std::panic::take_hook();
+    if std::env::var("PDFUI_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(|| same_pages(rounds)).unwrap_or_else(|e| Err(format!("something stopped the program: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (windows, laid, asked, moves, keys) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "pdf window's pages: {} windows: how big the pages are shown and where {} pages and their small ones lie, which page {} places are on, the view after {} moves (held, brought to a page, fitted, bigger, smaller, the wheel) and what {} keys come to are the Rust's",
+            windows, laid, asked, moves, keys
         ),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),

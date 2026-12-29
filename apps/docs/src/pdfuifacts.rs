@@ -1,7 +1,9 @@
 //! What the PDF window's frame is drawn from, and what it's drawn with: the records of the
 //! docs program's part `apps/docs/src/pdfui.bravo`, as Rust. `Shown` is what the window says
 //! of itself (gathered by `pdfui.rs`), `Button` where one of its buttons is, `Stroke` one
-//! thing drawn, `Outcome` what a press comes to.
+//! thing drawn, `Outcome` what a press comes to; `Sheet` a page's size, `View` where the
+//! window is among its pages, `Laid` where everything lies for a view, `Step` what a key
+//! comes to.
 //!
 //! Made by `tools/partrecords.py` from the part's own records: change them there, and make
 //! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
@@ -11,6 +13,7 @@
 
 use alloc::string::String;
 use alloc::vec;
+use alloc::vec::Vec;
 
 use crate::parts::Val;
 
@@ -145,5 +148,91 @@ impl Outcome {
     /// One the part gave back.
     pub fn of(v: &Val) -> Outcome {
         Outcome { shown: Shown::of(v.field(0)), button: v.field(1).whole(), ask: v.field(2).whole(), value: v.field(3).whole(), says: v.field(4).text() }
+    }
+}
+
+/// A page's sheet as it's shown: how wide and how tall, in points, after any turning.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Sheet {
+    pub wide: f64,
+    pub tall: f64,
+}
+
+impl Sheet {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Sheet"), vec![Val::Number(self.wide), Val::Number(self.tall)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Sheet {
+        Sheet { wide: v.field(0).number(), tall: v.field(1).number() }
+    }
+}
+
+/// Where the window is among its pages: whether they're fitted to its width, how big they
+/// are when they aren't (dots to a point), how far down the pages it is and how far down
+/// the strip of small ones (in dots), and the page it's at (from 1).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct View {
+    pub fitted: bool,
+    pub size: f64,
+    pub down: i64,
+    pub strip_down: i64,
+    pub page: i64,
+}
+
+impl View {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("View"), vec![Val::Truth(self.fitted), Val::Number(self.size), Val::Whole(self.down), Val::Whole(self.strip_down), Val::Whole(self.page)])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> View {
+        View { fitted: v.field(0).truth(), size: v.field(1).number(), down: v.field(2).whole(), strip_down: v.field(3).whole(), page: v.field(4).whole() }
+    }
+}
+
+/// Where everything lies for a view: how big the pages are (dots to a point), how tall all
+/// of them are one under another, where each page is in the window, and each small page.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Laid {
+    pub size: f64,
+    pub tall: i64,
+    pub pages: Vec<Rect>,
+    pub small: Vec<Rect>,
+}
+
+impl Laid {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Laid"), vec![Val::Number(self.size), Val::Whole(self.tall), Val::List(self.pages.iter().map(Rect::val).collect()), Val::List(self.small.iter().map(Rect::val).collect())])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Laid {
+        Laid { size: v.field(0).number(), tall: v.field(1).whole(), pages: v.field(2).items().iter().map(Rect::of).collect(), small: v.field(3).items().iter().map(Rect::of).collect() }
+    }
+}
+
+/// What a key comes to: whether it's one the window takes, where the window is among its
+/// pages afterwards, and the rest as a press's.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Step {
+    pub heard: bool,
+    pub view: View,
+    pub outcome: Outcome,
+}
+
+impl Step {
+    /// As the part takes it.
+    pub fn val(&self) -> Val {
+        Val::Record(String::from("Step"), vec![Val::Truth(self.heard), self.view.val(), self.outcome.val()])
+    }
+
+    /// One the part gave back.
+    pub fn of(v: &Val) -> Step {
+        Step { heard: v.field(0).truth(), view: View::of(v.field(1)), outcome: Outcome::of(v.field(2)) }
     }
 }

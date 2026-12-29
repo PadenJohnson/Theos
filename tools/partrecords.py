@@ -20,7 +20,9 @@ HEADS = {
     "pdfui": '''//! What the PDF window's frame is drawn from, and what it's drawn with: the records of the
 //! docs program's part `apps/docs/src/pdfui.bravo`, as Rust. `Shown` is what the window says
 //! of itself (gathered by `pdfui.rs`), `Button` where one of its buttons is, `Stroke` one
-//! thing drawn, `Outcome` what a press comes to.
+//! thing drawn, `Outcome` what a press comes to; `Sheet` a page's size, `View` where the
+//! window is among its pages, `Laid` where everything lies for a view, `Step` what a key
+//! comes to.
 //!
 //! Made by `tools/partrecords.py` from the part's own records: change them there, and make
 //! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
@@ -38,6 +40,7 @@ HEADS = {
 def kind(t):
     t = t.strip()
     if t == "whole": return ("i64", "Val::Whole({0})", "{0}.whole()")
+    if t == "number": return ("f64", "Val::Number({0})", "{0}.number()")
     if t == "truth": return ("bool", "Val::Truth({0})", "{0}.truth()")
     if t == "text": return ("String", "Val::Text({0}.clone())", "{0}.text()")
     if t == "maybe text": return ("Option<String>", "{0}.as_ref().map_or(Val::Nothing, |t| Val::Text(t.clone()))", "match {0} {{ Val::Nothing => None, t => Some(t.text()) }}")

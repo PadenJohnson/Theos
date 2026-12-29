@@ -722,6 +722,10 @@ pub mod bravo_values {
         pub fn truth(&self) -> bool {
             matches!(self, Val::Truth(true))
         }
+        /// A number's value (0 for anything else).
+        pub fn number(&self) -> f64 {
+            if let Val::Number(n) = self { *n } else { 0.0 }
+        }
         /// A text's words ("" for anything else).
         pub fn text(&self) -> String {
             if let Val::Text(t) = self { t.clone() } else { String::new() }

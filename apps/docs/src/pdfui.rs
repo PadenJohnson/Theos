@@ -5,8 +5,11 @@
 //! The window's frame (its buttons, on as many lines as the window's width needs; the line of
 //! words at the bottom; the strip of small pages; the box a signature is written in) and what
 //! a press lands on are its part's in Bravo (`pdfui.bravo`, carried by this program:
-//! `pdfpart.rs`), since 29 December 2026. What's here draws the pages, their small pictures
-//! and a signature as it's written, where the part says they go, and does what a press asks.
+//! `pdfpart.rs`), since 29 December 2026; and since that evening where the pages and their small
+//! pictures are, how far down them the window is after the wheel, a key or a page gone to,
+//! and what each key comes to. What's here draws the pages, their small pictures and a
+//! signature as it's written, where the part says they go, does to the file what a press or
+//! a key asks, and takes what's typed onto a page.
 
 use alloc::collections::BTreeMap;
 use alloc::format;
@@ -26,8 +29,6 @@ use crate::pdfuifacts as told;
 use crate::print::Paper;
 
 const ACCENT: u32 = rgb(200, 40, 40);
-const SIDE_W: i32 = 150;
-const GAP: i32 = 20;
 const PICK_PDF: u8 = 1;
 const PICK_PHOTOS: u8 = 2;
 
@@ -51,22 +52,35 @@ fn letters() -> i32 {
     text_width("Delete page", Size::Small, true)
 }
 
-/// Where the pages are shown, as the window's part says (`pages_area`: under the buttons,
-/// which take as many lines as the window's width needs). Asked once for a window and its
-/// letters and remembered: every page's place is worked out from it. (If the part can't
-/// say: where they were while the buttons were always on two lines.)
-fn pages_area(r: Rect) -> Rect {
-    static LAST: crate::sync::Mutex<Option<(Rect, i32, Rect)>> = crate::sync::Mutex::new(None);
-    let wide = letters();
-    let mut last = LAST.lock();
-    if let Some((window, w, area)) = *last {
-        if window == r && w == wide {
-            return area;
-        }
-    }
-    let area = ask("pages_area", Vec::from([rect(r).val()])).map_or(Rect::new(r.x + SIDE_W, r.y + 96, r.w - SIDE_W, r.h - 124), |v| unrect(&told::Rect::of(&v)));
-    *last = Some((r, wide, area));
-    area
+/// Where everything lies for a view, as the window's part says (`laid`): how big the pages
+/// are shown (dots to a point), where each page is in the window, and each small page.
+struct Laid {
+    zoom: f32,
+    pages: Vec<Rect>,
+    small: Vec<Rect>,
+}
+
+/// A key's name, as the part hears of it (as an app in Bravo does; None: one it has no
+/// name for).
+fn key_name(key: Key) -> Option<String> {
+    Some(match key {
+        Key::Char(c) => String::from(c),
+        Key::Ctrl(c) => format!("ctrl+{}", c),
+        Key::Enter => String::from("enter"),
+        Key::Backspace => String::from("backspace"),
+        Key::Delete => String::from("delete"),
+        Key::Tab => String::from("tab"),
+        Key::Esc => String::from("esc"),
+        Key::Left => String::from("left"),
+        Key::Right => String::from("right"),
+        Key::Up => String::from("up"),
+        Key::Down => String::from("down"),
+        Key::Home => String::from("home"),
+        Key::End => String::from("end"),
+        Key::PageUp => String::from("pageup"),
+        Key::PageDown => String::from("pagedown"),
+        _ => return None,
+    })
 }
 
 fn icon(c: &mut Canvas, x: i32, y: i32) {
@@ -138,6 +152,9 @@ pub struct PdfEd {
     /// The frame's strokes as the part last gave them, with what they were given for (the
     /// window, what it says of itself, the letters' width): asked again when one differs.
     frame: RefCell<Option<(Rect, told::Shown, i32, Rc<Vec<told::Stroke>>)>>,
+    /// Where everything lies as the part last said, with what it said it for (the window,
+    /// the letters' width, the view, the pages' sheets): asked again when one differs.
+    lies: RefCell<Option<(Rect, i32, told::View, Vec<told::Sheet>, Rc<Laid>)>>,
     zoom: f32,
     fit: bool,
     scroll: i32,
@@ -153,8 +170,6 @@ pub struct PdfEd {
     signature: Option<Vec<Vec<(f32, f32)>>>,
     pad: Option<SigPad>,
     note: Option<String>,
-    /// Main area size last drawn (for fitting).
-    view_w: core::cell::Cell<i32>,
     /// The one blank page a new PDF starts with is still all there is, untouched: the first
     /// PDF or photos added take its place and don't come after it.
     starter: bool,
@@ -180,6 +195,7 @@ fn empty() -> PdfEd {
         thumbs: RefCell::new(BTreeMap::new()),
         photo_imgs: RefCell::new(BTreeMap::new()),
         frame: RefCell::new(None),
+        lies: RefCell::new(None),
         zoom: 1.0,
         fit: true,
         scroll: 0,
@@ -195,7 +211,6 @@ fn empty() -> PdfEd {
         signature: None,
         pad: None,
         note: None,
-        view_w: core::cell::Cell::new(900),
         starter: false,
     }
 }
@@ -269,44 +284,83 @@ impl PdfEd {
 
     /// Size on screen of page `i` in points (after turning).
     fn page_pt(&self, i: usize) -> (f32, f32) {
-        let p = self.page_obj(&self.pages[i]);
-        let (w, h) = ((p.crop[2] - p.crop[0]).abs(), (p.crop[3] - p.crop[1]).abs());
-        if (p.rotate + self.pages[i].rotate).rem_euclid(180) == 90 {
+        let it = &self.pages[i];
+        let (crop, turned) = match it.src {
+            Src::Pdf(d, k) => {
+                let p = &self.docs[d].file.pages[k];
+                (p.crop, p.rotate)
+            }
+            _ => {
+                let p = self.page_obj(it);
+                (p.crop, p.rotate)
+            }
+        };
+        let (w, h) = ((crop[2] - crop[0]).abs(), (crop[3] - crop[1]).abs());
+        if (turned + it.rotate).rem_euclid(180) == 90 {
             (h, w)
         } else {
             (w, h)
         }
     }
 
-    fn main_area(r: Rect) -> Rect {
-        pages_area(r)
+    /// The pages' sheets, as the part takes them.
+    fn sheets(&self) -> Vec<told::Sheet> {
+        (0..self.pages.len())
+            .map(|i| {
+                let (w, h) = self.page_pt(i);
+                told::Sheet { wide: w as f64, tall: h as f64 }
+            })
+            .collect()
+    }
+
+    /// Where the window is among its pages, as the part takes it.
+    fn view(&self) -> told::View {
+        told::View { fitted: self.fit, size: self.zoom as f64, down: self.scroll as i64, strip_down: self.side_scroll as i64, page: self.current as i64 + 1 }
+    }
+
+    /// The view as the part gave it back, taken.
+    fn take(&mut self, v: &told::View) {
+        self.fit = v.fitted;
+        self.zoom = v.size as f32;
+        self.scroll = v.down as i32;
+        self.side_scroll = v.strip_down as i32;
+        self.current = (v.page.max(1) - 1) as usize;
+    }
+
+    /// The view after one of the part's moves of it (`held`: no further down than the pages
+    /// go; `brought_to` a page; `fitted`; `resized`; `wheeled`), with what the move takes.
+    /// (If the part can't say, the view stays.)
+    fn moved(&mut self, r: Rect, how: &str, more: &[Val]) {
+        let mut args = Vec::from([rect(r).val(), Val::List(self.sheets().iter().map(told::Sheet::val).collect()), self.view().val()]);
+        args.extend_from_slice(more);
+        if let Some(v) = ask(how, args) {
+            self.take(&told::View::of(&v));
+        }
+    }
+
+    /// Where everything lies just now. Asked of the part once for a window, its letters, a
+    /// view and the pages' sheets, and remembered. (If the part can't say: nowhere.)
+    fn laid(&self, r: Rect) -> Rc<Laid> {
+        // (Which page the window's at changes nothing's place.)
+        let (wide, view, sheets) = (letters(), told::View { page: 1, ..self.view() }, self.sheets());
+        if let Some((window, w, v, s, laid)) = &*self.lies.borrow() {
+            if *window == r && *w == wide && *v == view && *s == sheets {
+                return laid.clone();
+            }
+        }
+        let said = ask("laid", Vec::from([rect(r).val(), Val::List(sheets.iter().map(told::Sheet::val).collect()), view.val()])).map(|v| told::Laid::of(&v));
+        let laid = Rc::new(said.map_or(Laid { zoom: self.zoom, pages: Vec::new(), small: Vec::new() }, |l| Laid { zoom: l.size as f32, pages: l.pages.iter().map(unrect).collect(), small: l.small.iter().map(unrect).collect() }));
+        *self.lies.borrow_mut() = Some((r, wide, view, sheets, laid.clone()));
+        laid
     }
 
     fn zoom_now(&self, r: Rect) -> f32 {
-        if !self.fit || self.pages.is_empty() {
-            return self.zoom;
-        }
-        let a = Self::main_area(r);
-        let maxw = (0..self.pages.len()).map(|i| self.page_pt(i).0).fold(1.0f32, f32::max);
-        ((a.w - 2 * GAP) as f32 / maxw).clamp(0.2, 2.5)
+        self.laid(r).zoom
     }
 
     /// Screen rectangle of page i.
     fn page_rect(&self, r: Rect, i: usize) -> Rect {
-        let a = Self::main_area(r);
-        let z = self.zoom_now(r);
-        let mut y = a.y + GAP - self.scroll;
-        for k in 0..i {
-            y += (self.page_pt(k).1 * z) as i32 + GAP;
-        }
-        let (w, h) = self.page_pt(i);
-        let (pw, ph) = ((w * z) as i32, (h * z) as i32);
-        Rect::new(a.x + ((a.w - pw) / 2).max(GAP), y, pw, ph)
-    }
-
-    fn total_h(&self, r: Rect) -> i32 {
-        let z = self.zoom_now(r);
-        (0..self.pages.len()).map(|k| (self.page_pt(k).1 * z) as i32 + GAP).sum::<i32>() + GAP
+        self.laid(r).pages.get(i).copied().unwrap_or(Rect::new(r.x, r.y, 0, 0))
     }
 
     /// User space -> screen matrix for page i.
@@ -319,14 +373,11 @@ impl PdfEd {
     }
 
     fn hit_page(&self, r: Rect, x: i32, y: i32) -> Option<(usize, (f32, f32))> {
-        for i in 0..self.pages.len() {
-            let pr = self.page_rect(r, i);
-            if pr.contains(x, y) {
-                let inv = render::invert(&self.matrix(r, i))?;
-                return Some((i, render::apply(&inv, x as f32 + 0.5, y as f32 + 0.5)));
-            }
-        }
-        None
+        // (Which page a place is on is the part's to say.)
+        let on = ask("page_at", Vec::from([rect(r).val(), Val::List(self.sheets().iter().map(told::Sheet::val).collect()), self.view().val(), Val::Whole(x as i64), Val::Whole(y as i64)]))?.whole();
+        let i = usize::try_from(on - 1).ok().filter(|&i| i < self.pages.len())?;
+        let inv = render::invert(&self.matrix(r, i))?;
+        Some((i, render::apply(&inv, x as f32 + 0.5, y as f32 + 0.5)))
     }
 
     /// Draw page `i` (with what's been added) at `z` pixels per point.
@@ -469,11 +520,12 @@ impl PdfEd {
     /// The pages that show in their part of the window, with what's been added to them, the
     /// one chosen marked, and what's being drawn or dragged out just now.
     fn draw_pages(&self, c: &mut Canvas, r: Rect, a: Rect) {
-        let z = self.zoom_now(r);
+        let laid = self.laid(r);
+        let z = laid.zoom;
         let zk = (z * 1000.0) as i32;
         let mut cache = self.cache.borrow_mut();
-        for i in 0..self.pages.len() {
-            let pr = self.page_rect(r, i);
+        for i in 0..self.pages.len().min(laid.pages.len()) {
+            let pr = laid.pages[i];
             if pr.y > a.y + a.h || pr.y + pr.h < a.y {
                 continue;
             }
@@ -533,9 +585,10 @@ impl PdfEd {
 
     /// The pages' small pictures down the strip, each with its number.
     fn draw_small_pages(&self, c: &mut Canvas, r: Rect, side: Rect) {
+        let laid = self.laid(r);
         let mut thumbs = self.thumbs.borrow_mut();
-        for i in 0..self.pages.len() {
-            let tr = self.thumb_rect(r, i);
+        for i in 0..self.pages.len().min(laid.small.len()) {
+            let tr = laid.small[i];
             if tr.y > side.y + side.h || tr.y + tr.h < side.y {
                 continue;
             }
@@ -581,10 +634,10 @@ impl PdfEd {
             // (On the pages or beside them, and on the strip of small pages: looked into here.)
             1 => return self.press_pages(x, y, r),
             2 => {
-                if let Some(i) = (0..self.pages.len()).find(|&i| self.thumb_rect(r, i).contains(x, y)) {
+                let on = ask("small_page_at", Vec::from([rect(r).val(), self.view().val(), Val::Whole(self.pages.len() as i64), Val::Whole(x as i64), Val::Whole(y as i64)])).map_or(0, |v| v.whole());
+                if on >= 1 && on <= self.pages.len() as i64 {
                     self.finish_text();
-                    self.current = i;
-                    self.scroll_to(r, i);
+                    self.moved(r, "brought_to", &[Val::Whole(on)]);
                     return EdAction::Redraw;
                 }
                 return EdAction::None;
@@ -606,13 +659,6 @@ impl PdfEd {
             self.pad = Some(SigPad { strokes: Vec::new(), drawing: false });
         }
         done
-    }
-
-    /// A button pressed from the keyboard (Ctrl+Z is Undo, Ctrl+= and Ctrl+- make the pages
-    /// bigger and smaller): what the part says pressing it comes to.
-    fn button(&mut self, which: i64, r: Rect) -> EdAction {
-        let said = ask("comes_to", Vec::from([self.shown(r).val(), Val::Whole(which)]));
-        said.map_or(EdAction::None, |v| self.carry_out(told::Outcome::of(&v), 0, 0, r))
     }
 
     /// A press on the pages or beside them: by the tool in hand.
@@ -693,18 +739,8 @@ impl PdfEd {
                     self.dirty = true;
                 }
             }
-            8 | 9 => {
-                let z = self.zoom_now(r);
-                let frac = self.scroll as f32 / self.total_h(r).max(1) as f32;
-                self.fit = false;
-                self.zoom = (if o.ask == 9 { z * 1.25 } else { z / 1.25 }).clamp(0.2, 4.0);
-                self.scroll = (frac * self.total_h(r) as f32) as i32;
-                self.clamp(r);
-            }
-            10 => {
-                self.fit = true;
-                self.clamp(r);
-            }
+            8 | 9 => self.moved(r, "resized", &[Val::Truth(o.ask == 9)]),
+            10 => self.moved(r, "fitted", &[]),
             11 => self.selected = None,
             12 => {
                 if let Some((p, i)) = self.selected.or(self.editing) {
@@ -720,21 +756,20 @@ impl PdfEd {
             13 if n > 0 => {
                 self.snapshot();
                 self.pages[cur].rotate = (self.pages[cur].rotate + o.value as i32).rem_euclid(360);
-                self.clamp(r);
+                self.moved(r, "held", &[]);
             }
             14 if (0..n as i64).contains(&(cur as i64 + o.value)) => {
                 self.snapshot();
                 let to = (cur as i64 + o.value) as usize;
                 self.pages.swap(cur, to);
-                self.current = to;
-                self.scroll_to(r, self.current);
+                self.moved(r, "brought_to", &[Val::Whole(to as i64 + 1)]);
             }
             15 if n > 1 => {
                 self.snapshot();
                 self.pages.remove(cur);
                 self.current = cur.min(self.pages.len() - 1);
                 self.selected = None;
-                self.clamp(r);
+                self.moved(r, "held", &[]);
                 return EdAction::Toast(o.says.clone());
             }
             16 => {
@@ -747,9 +782,8 @@ impl PdfEd {
                 };
                 let pos = (o.value.max(0) as usize).min(n);
                 self.pages.insert(pos, PageItem { src: Src::Blank(on_its_side), rotate: 0, overlays: Vec::new(), ver: 0 });
-                self.current = pos;
                 self.selected = None;
-                self.scroll_to(r, pos);
+                self.moved(r, "brought_to", &[Val::Whole(pos as i64 + 1)]);
                 return EdAction::Toast(o.says.clone());
             }
             17 => return EdAction::Pick { purpose: PICK_PDF, exts: &["pdf"], title: "Add the pages of which PDF?", many: false },
@@ -779,26 +813,20 @@ impl PdfEd {
                     self.signature = Some(pad.strokes.iter().map(|s| s.iter().map(|&(px, py)| ((px - x0) as f32 / w, -((py - y0) as f32) / w)).collect()).collect());
                 }
             }
+            // A key's: what's chosen on a page removed; let go of.
+            24 => {
+                if let Some((p, k)) = self.selected.take() {
+                    self.snapshot();
+                    if k < self.pages[p].overlays.len() {
+                        self.pages[p].overlays.remove(k);
+                    }
+                    self.touch(p);
+                }
+            }
+            25 => self.selected = None,
             _ => {}
         }
         EdAction::Redraw
-    }
-
-    fn clamp(&mut self, r: Rect) {
-        let a = Self::main_area(r);
-        self.scroll = self.scroll.clamp(0, (self.total_h(r) - a.h).max(0));
-    }
-
-    fn scroll_to(&mut self, r: Rect, i: usize) {
-        let pr = self.page_rect(r, i);
-        let a = Self::main_area(r);
-        self.scroll += pr.y - a.y - GAP;
-        self.clamp(r);
-    }
-
-    fn thumb_rect(&self, r: Rect, i: usize) -> Rect {
-        let a = Self::main_area(r);
-        Rect::new(r.x + 14, a.y + 10 + i as i32 * 150 - self.side_scroll, SIDE_W - 28, 136)
     }
 
     fn overlay_hit(&self, p: usize, pt: (f32, f32)) -> Option<usize> {
@@ -846,7 +874,6 @@ fn move_overlay(o: &mut Overlay, dx: f32, dy: f32) {
 
 impl DocEditor for PdfEd {
     fn draw(&self, c: &mut Canvas, r: Rect) {
-        self.view_w.set(Self::main_area(r).w);
         // The frame is the part's, remembered while nothing it's drawn from changes. The
         // pages, their small pictures and a signature being written are drawn here, each
         // where one of the part's strokes says it goes.
@@ -939,30 +966,16 @@ impl DocEditor for PdfEd {
     }
 
     fn on_wheel(&mut self, delta: i8, r: Rect) -> bool {
+        // (How far the view moves, and which page the window's then at: the part's.)
         let old = self.scroll;
-        self.scroll += delta as i32 * 80;
-        self.clamp(r);
-        // Keep the current page in step with what's on screen.
-        let a = Self::main_area(r);
-        if let Some(i) = (0..self.pages.len()).find(|&i| {
-            let pr = self.page_rect(r, i);
-            pr.y + pr.h > a.y + a.h / 3
-        }) {
-            self.current = i;
-        }
+        self.moved(r, "wheeled", &[Val::Whole(delta as i64)]);
         old != self.scroll
     }
 
     fn on_key(&mut self, sc: u8, r: Rect) -> EdAction {
         let Some(key) = self.keys.feed(sc) else { return EdAction::None };
-        if self.pad.is_some() {
-            if key == Key::Esc {
-                self.pad = None;
-                return EdAction::Redraw;
-            }
-            return EdAction::None;
-        }
-        if let Some((p, k)) = self.editing {
+        // Words being typed onto a page take the keys (not while the signature's box is open).
+        if let (None, Some((p, k))) = (&self.pad, self.editing) {
             if let Some(Overlay::Text { text, .. }) = self.pages.get_mut(p).and_then(|pg| pg.overlays.get_mut(k)) {
                 match key {
                     Key::Char(ch) => text.push(ch),
@@ -981,52 +994,16 @@ impl DocEditor for PdfEd {
                 return EdAction::Redraw;
             }
         }
-        let n = self.pages.len();
-        match key {
-            Key::Delete | Key::Backspace => {
-                if let Some((p, k)) = self.selected.take() {
-                    self.snapshot();
-                    if k < self.pages[p].overlays.len() {
-                        self.pages[p].overlays.remove(k);
-                    }
-                    self.touch(p);
-                    return EdAction::Redraw;
-                }
-                EdAction::None
-            }
-            Key::PageDown | Key::Down | Key::Right if n > 0 => {
-                self.current = (self.current + 1).min(n - 1);
-                self.scroll_to(r, self.current);
-                EdAction::Redraw
-            }
-            Key::PageUp | Key::Up | Key::Left => {
-                self.current = self.current.saturating_sub(1);
-                self.scroll_to(r, self.current);
-                EdAction::Redraw
-            }
-            Key::Home => {
-                self.current = 0;
-                self.scroll = 0;
-                EdAction::Redraw
-            }
-            Key::End if n > 0 => {
-                self.current = n - 1;
-                self.scroll_to(r, n - 1);
-                EdAction::Redraw
-            }
-            Key::Ctrl('s') => EdAction::Save,
-            Key::Ctrl('p') => EdAction::Print,
-            Key::Ctrl('z') => self.button(5, r),
-            Key::Ctrl('=') => self.button(7, r),
-            Key::Ctrl('-') => self.button(6, r),
-            Key::Esc => {
-                if self.selected.take().is_some() {
-                    return EdAction::Redraw;
-                }
-                EdAction::Close
-            }
-            _ => EdAction::None,
+        // Any other key: what it comes to is the part's to say (`keyed`): whether the window
+        // takes it, where the window then is among its pages, and the rest as a press's.
+        let Some(name) = key_name(key) else { return EdAction::None };
+        let args = Vec::from([rect(r).val(), Val::List(self.sheets().iter().map(told::Sheet::val).collect()), self.view().val(), self.shown(r).val(), Val::Truth(self.selected.is_some()), Val::Text(name)]);
+        let Some(step) = ask("keyed", args).map(|v| told::Step::of(&v)) else { return EdAction::None };
+        if !step.heard {
+            return EdAction::None;
         }
+        self.take(&step.view);
+        self.carry_out(step.outcome, 0, 0, r)
     }
 
     fn dirty(&self) -> bool {

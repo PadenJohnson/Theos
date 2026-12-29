@@ -11728,6 +11728,86 @@ frame and 1,157 before it.
   on this step's kernel: passed. From here on nothing that builds a kernel is set going
   while the whole of `bravotest` runs.
 
+## Where the PDF window's pages are, the wheel and the keys, said by its part (2026-12-29, evening)
+
+The step after the presses: the part now also says where the pages lie and where the window
+is among them. The first piece of Theos written on the second Raspberry Pi (a Pi 5), with
+the first one testing the PC's build.
+
+### What moved
+
+Seven more things `pdfui.bravo` answers, from the pages' sheets (each page's size in points
+after turning: `Sheet`) and the view (`View`: fitted or not, how big, how far down the pages
+and down the strip, the page the window's at):
+
+- **`laid`**: how big the pages are shown (fitted: the widest page as wide as the pages'
+  part of the window less its edges, between a fifth and two and a half dots to a point),
+  how tall they all are one under another, where each page is and where each small one.
+- **`page_at`, `small_page_at`**: which page a place in the window is on.
+- **`held`**: the view no further down than the pages go. **`brought_to`**: at a page.
+  **`fitted`**. **`resized`**: a quarter bigger or smaller (between a fifth and four
+  times), as far down the pages, of the whole, as it was.
+- **`wheeled`**: eighty dots a notch, and the page the window's at is the first that
+  reaches below the top third.
+- **`keyed`**: what a key comes to, while no words are being typed onto a page. The keys
+  are named as an app in Bravo hears of them ("esc", "delete", "left", "ctrl+s"; and
+  "pageup", "pagedown"). It answers a `Step`: whether the window takes the key, the view
+  afterwards, and the rest as a press's `Outcome` (two more things left to the window:
+  what's chosen removed, and let go of).
+
+The sums are the Rust's own, bit for bit: it worked in numbers of 32 bits, so every product
+and quotient in the part is rounded to one (`single`), and a number is cut to whole dots as
+Rust cuts one (`dots`).
+
+The window's Rust keeps what was typed onto a page, the pages' pictures, and the file. It
+asks `laid` once for a window, its letters, a view and the sheets, and remembers the answer;
+`moved` asks for the view after any of the moves and takes it. Gone from it: `zoom_now`'s,
+`page_rect`'s and `total_h`'s sums, `clamp`, `scroll_to`, `thumb_rect`, the wheel's and the
+keys' reasoning. `pdfui.rs` is 1,117 lines, where it was 1,140; the part 1,089, where it
+was 772. A page's size no longer copies the page's whole description each time it's asked
+(it was asked once for every page above, for every page drawn).
+
+`tools/partrecords.py` learnt a record's field that is a `number`, and `Val` has `number()`.
+
+### One fault found, and mended
+
+With a PDF of no pages (one can be opened), Page Up and the arrows up and left stopped the
+program: they looked for the first page's place. The part does nothing then, and the
+reference says so of itself.
+
+### Held to
+
+- **`bravotest pdfui`** has a second check. The Rust that did it before is kept as the
+  reference (`reference/pdfpages.rs`). For made-up windows (the same kinds as the frame's)
+  with none to forty pages (Letter and A4, upright and on their sides, and any size), any
+  size shown, any place down them: everything `laid` says; which page twelve places are
+  on, and which small page; the view after each move; and what each of twenty keys comes
+  to (the three that are buttons by the frame's reference). 5,000 windows: 38,958 pages
+  laid, 120,000 places, 38,299 moves, 100,000 keys, all the same. The frame's check
+  beside it, as it was: 20,000 windows the same.
+- **That it can fail**: ten mistakes planted in the part. Seven were found within 1,500
+  windows (a page's height not rounded to 32 bits; the fitted size not rounded; the small
+  pages not moved by the strip's place; the wheel's page chosen at the third's very dot;
+  the resize's fraction not rounded; the right arrow not heard; Ctrl+= taken for Ctrl+-).
+  Three weren't mistakes among what's asked: a third worked out downwards where the
+  window is less than nothing tall; times 0.8 for divided by 1.25, which differ in one
+  product in a hundred million; a page before the first of fewer pages than the window's
+  at, which the window is never at.
+- **In the test machine** (ARM under KVM on the Pi 5, 1,024 by 768): the PDF's walk
+  (`tools/appwalk.sh PDF`: a new PDF, a page added, saved, two Letter pages in the file).
+  And nine pictures: three pages added; the wheel three notches; Home; Page Down twice;
+  End; Ctrl+- twice (136% to 87%, Fit width let go); the arrow up; a press on the second
+  small page (the line of words: "Page 2 of 4", that page at the top); Ctrl+=. Each as it
+  should be. The part is read back in 893 millionths of a second, 96,544 bytes of ARM
+  machine code.
+- **On the emulated PC** (built on the Pi 5, run on the Pi 4): the part is read back
+  (134,036 bytes of the PC's machine code); a page added, the wheel a notch, Page Up
+  ("Page 1 of 2", the first page at the top), Ctrl+- (136% to 109%): as they should be.
+- **Everything else**: the whole of `bravotest` on the Pi 5, 1,381 checks. Six failed
+  there, none of them this piece's: the checks of NTFS's reading and of ext's reading and
+  writing that need the made-up volumes in `~/.cache/theos-test`, which that computer
+  didn't have yet (the suite counts 1,473 where they are).
+
 ## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
 
 With the hours left of the night's work, the walk through the apps (`tools/appwalk.sh`) was

@@ -9,8 +9,14 @@
 -- 29 December 2026 (`tools/bravotest` holds it to that). Where they don't, the Rust let the
 -- buttons run out of the window, where they couldn't be pressed; here they go on to another
 -- line, and the pages begin lower.
+--
+-- And, since the evening of 29 December 2026, where the pages and their small pictures are (`laid`), how
+-- far down them the window is after the wheel, a key, a page gone to or the pages made
+-- bigger (`wheeled`, `keyed`, `brought_to`, `resized`, `held`), and which page a press is
+-- on. The sums are the Rust's own, in numbers of 32 bits as it worked them out.
 
 use graphics
+use machine
 
 -- Somewhere in the window.
 record Rect
@@ -50,6 +56,40 @@ record Outcome
     ask: whole
     value: whole
     says: text
+end
+
+-- A page's sheet as it's shown: how wide and how tall, in points, after any turning.
+record Sheet
+    wide: number
+    tall: number
+end
+
+-- Where the window is among its pages: whether they're fitted to its width, how big they
+-- are when they aren't (dots to a point), how far down the pages it is and how far down
+-- the strip of small ones (in dots), and the page it's at (from 1).
+record View
+    fitted: truth
+    size: number
+    down: whole
+    strip_down: whole
+    page: whole
+end
+
+-- Where everything lies for a view: how big the pages are (dots to a point), how tall all
+-- of them are one under another, where each page is in the window, and each small page.
+record Laid
+    size: number
+    tall: whole
+    pages: list of Rect
+    small: list of Rect
+end
+
+-- What a key comes to: whether it's one the window takes, where the window is among its
+-- pages afterwards, and the rest as a press's.
+record Step
+    heard: truth
+    view: View
+    outcome: Outcome
 end
 
 -- A button: which (numbered along the upper row from 1, then the lower from 9), where it
@@ -126,7 +166,8 @@ let on_use = 104
 -- too; the page turned (by 270 or 90); moved (-1 up, 1 down); deleted, or a blank one put
 -- in (at this place, counted from 0), each with a notice; pages added from a PDF, from
 -- photos; a message to show; a notice; and of a signature: a line begun where the press
--- is, what's written cleared, what's written taken as the signature.
+-- is, what's written cleared, what's written taken as the signature. And of a key: what's
+-- chosen on a page removed; nothing chosen any more.
 let ask_nothing = 0
 let ask_pages = 1
 let ask_small_page = 2
@@ -151,12 +192,20 @@ let ask_notice = 20
 let ask_write = 21
 let ask_clear = 22
 let ask_use = 23
+let ask_remove_chosen = 24
+let ask_drop_chosen = 25
 
 -- How wide the strip of small pages is, how tall the line of words at the bottom, and how
 -- far apart the buttons' lines are.
 let strip_wide = 150
 let words_tall = 28
 let line_apart = 45
+
+-- How far apart the pages are (and from their part of the window's edges), how far a notch
+-- of the wheel goes, and how far apart the small pages are down the strip.
+let pages_apart = 20
+let notch = 80
+let small_apart = 150
 
 function tint(much_red: whole, much_green: whole, much_blue: whole) returns whole
     return much_red * 65536 + much_green * 256 + much_blue
@@ -769,4 +818,272 @@ end
 -- A press: where it landed, and what that comes to.
 function press(window: Rect, shown: Shown, x: whole, y: whole) returns Outcome
     return comes_to(shown, pressed(window, shown, x, y))
+end
+
+-- A number as so many whole dots, the way the window's sums have always cut one: what's
+-- past the point dropped, nothing below nought, and no more than 32 bits hold.
+function dots(n: number) returns whole
+    if not (n >= 1.0) then
+        return 0
+    end
+    if n >= 2147483647.0 then
+        return 2147483647
+    end
+    return floor(n)
+end
+
+-- A whole number as a number of 32 bits.
+function narrow(n: whole) returns number
+    return single(number(n))
+end
+
+-- How big the pages are shown, in dots to a point: as the view says, or fitted, the widest
+-- page as wide as the pages' part of the window less its edges (between a fifth and two
+-- and a half).
+function size_in(area: Rect, sheets: list of Sheet, view: View) returns number
+    if not view.fitted or count(sheets) is 0 then
+        return view.size
+    end
+    var widest = 1.0
+    for each s in sheets
+        widest = max(widest, s.wide)
+    end
+    return min(max(single(narrow(area.wide - 2 * pages_apart) / widest), single(0.2)), 2.5)
+end
+
+-- How tall a sheet is at a size, in dots; how wide.
+function dots_tall(s: Sheet, size: number) returns whole
+    return dots(single(s.tall * size))
+end
+
+function dots_wide(s: Sheet, size: number) returns whole
+    return dots(single(s.wide * size))
+end
+
+-- How tall all the pages are, one under another with the gaps between and at both ends.
+function tall_in(sheets: list of Sheet, size: number) returns whole
+    var tall = pages_apart
+    for each s in sheets
+        tall = tall + dots_tall(s, size) + pages_apart
+    end
+    return tall
+end
+
+-- Where each page is: one under another from the top of their part of the window, less
+-- how far down the view is; in the middle, or from the left edge's gap if it's too wide.
+function places_in(area: Rect, sheets: list of Sheet, view: View, size: number) returns list of Rect
+    var out: list of Rect = []
+    var y = area.y + pages_apart - view.down
+    for each s in sheets
+        let wide = dots_wide(s, size)
+        let tall = dots_tall(s, size)
+        add(
+            change out,
+            Rect(
+                x: area.x + max(shared(area.wide - wide, 2), pages_apart),
+                y: y,
+                wide: wide,
+                tall: tall,
+            ),
+        )
+        y = y + tall + pages_apart
+    end
+    return out
+end
+
+-- Where each small page's place is down the strip.
+function small_in(window: Rect, area: Rect, view: View, pages: whole) returns list of Rect
+    var out: list of Rect = []
+    for k from 1 to pages
+        add(
+            change out,
+            Rect(
+                x: window.x + 14,
+                y: area.y + 10 + (k - 1) * small_apart - view.strip_down,
+                wide: strip_wide - 28,
+                tall: 136,
+            ),
+        )
+    end
+    return out
+end
+
+-- The view no further down than the pages go, and no further up than their beginning.
+function held_in(area: Rect, sheets: list of Sheet, view: View) returns View
+    var now = view
+    let furthest = max(tall_in(sheets, size_in(area, sheets, view)) - area.tall, 0)
+    now.down = min(max(view.down, 0), furthest)
+    return now
+end
+
+-- The view at a page (from 1), that page at the top of the pages' part of the window if
+-- the pages go on far enough below it. A page there isn't: only held.
+function brought_in(area: Rect, sheets: list of Sheet, view: View, page: whole) returns View
+    var now = view
+    if page >= 1 and page <= count(sheets) then
+        let size = size_in(area, sheets, view)
+        var down = 0
+        for k from 1 to page - 1
+            down = down + dots_tall(sheets[k], size) + pages_apart
+        end
+        now.down = down
+        now.page = page
+    end
+    return held_in(area, sheets, now)
+end
+
+-- Everything's place for a view (`Laid`).
+function laid(window: Rect, sheets: list of Sheet, view: View) returns Laid
+    let area = pages_area(window)
+    let size = size_in(area, sheets, view)
+    return Laid(
+        size: size,
+        tall: tall_in(sheets, size),
+        pages: places_in(area, sheets, view, size),
+        small: small_in(window, area, view, count(sheets)),
+    )
+end
+
+function held(window: Rect, sheets: list of Sheet, view: View) returns View
+    return held_in(pages_area(window), sheets, view)
+end
+
+function brought_to(window: Rect, sheets: list of Sheet, view: View, page: whole) returns View
+    return brought_in(pages_area(window), sheets, view, page)
+end
+
+-- The pages fitted to the window's width.
+function fitted(window: Rect, sheets: list of Sheet, view: View) returns View
+    var now = view
+    now.fitted = true
+    return held(window, sheets, now)
+end
+
+-- The pages a quarter bigger, or smaller by as much (between a fifth and four times), the
+-- view as far down them, of the whole, as it was.
+function resized(window: Rect, sheets: list of Sheet, view: View, bigger: truth) returns View
+    let area = pages_area(window)
+    let size = size_in(area, sheets, view)
+    let along = single(narrow(view.down) / narrow(max(tall_in(sheets, size), 1)))
+    var now = view
+    now.fitted = false
+    if bigger then
+        now.size = single(size * 1.25)
+    else
+        now.size = single(size / 1.25)
+    end
+    now.size = min(max(now.size, single(0.2)), 4.0)
+    now.down = dots(single(along * narrow(tall_in(sheets, now.size))))
+    return held_in(area, sheets, now)
+end
+
+-- The wheel turned `steps` notches (down is more): the view moves, and the page it's at
+-- is the first that reaches below the top third of the pages' part of the window.
+function wheeled(window: Rect, sheets: list of Sheet, view: View, steps: whole) returns View
+    let area = pages_area(window)
+    var now = view
+    now.down = view.down + steps * notch
+    now = held_in(area, sheets, now)
+    let places = places_in(area, sheets, now, size_in(area, sheets, now))
+    for k from 1 to count(places)
+        if places[k].y + places[k].tall > area.y + shared(area.tall, 3) then
+            now.page = k
+            leave
+        end
+    end
+    return now
+end
+
+-- Which page a place in the window is on (0: none), and which small page.
+function page_at(window: Rect, sheets: list of Sheet, view: View, x: whole, y: whole) returns whole
+    let area = pages_area(window)
+    let places = places_in(area, sheets, view, size_in(area, sheets, view))
+    for k from 1 to count(places)
+        if has_point(places[k], x, y) then
+            return k
+        end
+    end
+    return 0
+end
+
+function small_page_at(window: Rect, view: View, pages: whole, x: whole, y: whole) returns whole
+    let places = small_in(window, pages_area(window), view, pages)
+    for k from 1 to count(places)
+        if has_point(places[k], x, y) then
+            return k
+        end
+    end
+    return 0
+end
+
+function step(heard: truth, view: View, o: Outcome) returns Step
+    return Step(heard: heard, view: view, outcome: o)
+end
+
+-- A key (named as an app in Bravo hears of it: "esc", "delete", "left", "ctrl+s"; and
+-- "pageup", "pagedown"), while no words are being typed onto a page: `chosen` says whether
+-- something added to a page is chosen. With the signature's box open only Esc, which shuts
+-- it. Otherwise: Delete or Backspace removes what's chosen; the arrows and Page Up and Down
+-- go a page on or back, Home and End to the first and the last; Ctrl+S saves, Ctrl+P
+-- prints, Ctrl+Z, Ctrl+= and Ctrl+- are the buttons Undo, + and -; Esc lets go of what's
+-- chosen, or goes back to the list.
+function keyed(window: Rect, sheets: list of Sheet, view: View, shown: Shown, chosen: truth, key: text) returns Step
+    let pages = count(sheets)
+    if shown.signing then
+        if key is "esc" then
+            var next = shown
+            next.signing = false
+            return step(true, view, outcome(next, 0, ask_nothing))
+        end
+        return step(false, view, outcome(shown, 0, ask_nothing))
+    end
+    if key is "delete" or key is "backspace" then
+        if chosen then
+            return step(true, view, outcome(shown, 0, ask_remove_chosen))
+        end
+        return step(false, view, outcome(shown, 0, ask_nothing))
+    end
+    if pages > 0 then
+        var to = 0
+        if key is "pagedown" or key is "down" or key is "right" then
+            to = min(view.page + 1, pages)
+        end
+        if key is "pageup" or key is "up" or key is "left" then
+            to = min(max(view.page - 1, 1), pages)
+        end
+        if key is "end" then
+            to = pages
+        end
+        if to > 0 then
+            return step(true, brought_to(window, sheets, view, to), outcome(shown, 0, ask_nothing))
+        end
+    end
+    if key is "home" then
+        var now = view
+        now.page = 1
+        now.down = 0
+        return step(true, now, outcome(shown, 0, ask_nothing))
+    end
+    if key is "ctrl+s" then
+        return step(true, view, outcome(shown, 0, ask_save))
+    end
+    if key is "ctrl+p" then
+        return step(true, view, outcome(shown, 0, ask_print))
+    end
+    if key is "ctrl+z" then
+        return step(true, view, comes_to(shown, 5))
+    end
+    if key is "ctrl+=" then
+        return step(true, view, comes_to(shown, bigger_button))
+    end
+    if key is "ctrl+-" then
+        return step(true, view, comes_to(shown, smaller_button))
+    end
+    if key is "esc" then
+        if chosen then
+            return step(true, view, outcome(shown, 0, ask_drop_chosen))
+        end
+        return step(true, view, outcome(shown, 0, ask_close))
+    end
+    return step(false, view, outcome(shown, 0, ask_nothing))
 end
