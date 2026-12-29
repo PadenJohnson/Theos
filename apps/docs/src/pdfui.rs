@@ -47,6 +47,8 @@ pub static KIND: Kind = Kind {
 enum Src {
     Pdf(usize, usize),
     Photo(usize),
+    /// A blank sheet of Letter paper, upright or (true) on its side.
+    Blank(bool),
 }
 
 #[derive(Clone)]
@@ -133,22 +135,11 @@ pub struct PdfEd {
     starter: bool,
 }
 
-/// A blank page: a sheet of Letter paper, upright or on its side, to write, draw and sign
-/// on. (Kept as a photo page whose photo is one white dot, or two side by side for a sheet
-/// on its side: the pages of photos are the only ones the editor makes itself, and the PDF
-/// saved holds that dot. The app's window is still Rust; when it moves to Bravo a blank page
-/// can be a page of its own kind.)
-fn blank(on_its_side: bool) -> Photo {
-    let w = if on_its_side { 2 } else { 1 };
-    Photo::Rgb { px: alloc::vec![255u8; 3 * w], w, h: 1 }
-}
-
 /// A new PDF: one blank page to begin on (it had none, and nothing could be done in it
 /// until a PDF or photos were added, until 28 December 2026).
 pub fn new_doc() -> PdfEd {
     let mut ed = empty();
-    ed.photos.push(blank(false));
-    ed.pages.push(PageItem { src: Src::Photo(0), rotate: 0, overlays: Vec::new(), ver: 0 });
+    ed.pages.push(PageItem { src: Src::Blank(false), rotate: 0, overlays: Vec::new(), ver: 0 });
     ed.starter = true;
     ed
 }
@@ -235,10 +226,18 @@ impl PdfEd {
         crate::pdf::file::Page { id: 0, dict: Default::default(), resources: Default::default(), media: [0.0, 0.0, w, h], crop: [0.0, 0.0, w, h], rotate: 0 }
     }
 
+    /// A blank sheet as a page (Letter paper: a page of its own kind since 29 December 2026;
+    /// until then it was a photo of one white dot).
+    fn blank_page(on_its_side: bool) -> crate::pdf::file::Page {
+        let (w, h) = if on_its_side { (792.0, 612.0) } else { (612.0, 792.0) };
+        crate::pdf::file::Page { id: 0, dict: Default::default(), resources: Default::default(), media: [0.0, 0.0, w, h], crop: [0.0, 0.0, w, h], rotate: 0 }
+    }
+
     fn page_obj(&self, it: &PageItem) -> crate::pdf::file::Page {
         match it.src {
             Src::Pdf(d, i) => self.docs[d].file.pages[i].clone(),
             Src::Photo(k) => Self::photo_page(&self.photos[k]),
+            Src::Blank(on_its_side) => Self::blank_page(on_its_side),
         }
     }
 
@@ -345,6 +344,12 @@ impl PdfEd {
         let it = &self.pages[i];
         match it.src {
             Src::Pdf(d, p) => self.docs[d].render(p, z, it.rotate),
+            Src::Blank(on_its_side) => {
+                let (w, h) = render::page_pixels(&Self::blank_page(on_its_side), z, it.rotate);
+                let mut c = Canvas::new(w, h);
+                c.px.fill(0xFF_FFFF);
+                c
+            }
             Src::Photo(k) => {
                 let ph = &self.photos[k];
                 let pg = Self::photo_page(ph);
@@ -558,9 +563,8 @@ impl PdfEd {
                     let (w, h) = self.page_pt(cur);
                     w > h
                 };
-                self.photos.push(blank(on_its_side));
                 let pos = if n == 0 { 0 } else { cur + 1 };
-                self.pages.insert(pos, PageItem { src: Src::Photo(self.photos.len() - 1), rotate: 0, overlays: Vec::new(), ver: 0 });
+                self.pages.insert(pos, PageItem { src: Src::Blank(on_its_side), rotate: 0, overlays: Vec::new(), ver: 0 });
                 self.current = pos;
                 self.selected = None;
                 self.scroll_to(r, pos);
@@ -729,7 +733,7 @@ impl DocEditor for PdfEd {
                 None => {
                     let t = Rc::new(match it.src {
                         Src::Pdf(d, p) => self.docs[d].render(p, s, it.rotate),
-                        Src::Photo(_) => self.render_page(i, s),
+                        Src::Photo(_) | Src::Blank(_) => self.render_page(i, s),
                     });
                     thumbs.insert(key, t.clone());
                     t
@@ -1062,6 +1066,7 @@ impl DocEditor for PdfEd {
                 src: match it.src {
                     Src::Pdf(d, i) => PageSrc::Pdf { file: &self.docs[d].file, index: i },
                     Src::Photo(k) => PageSrc::Photo(&self.photos[k]),
+                    Src::Blank(on_its_side) => PageSrc::Blank { on_its_side },
                 },
                 rotate: it.rotate,
                 overlays: &it.overlays,
