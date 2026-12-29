@@ -173,6 +173,7 @@ may point the other way now.)
 - [The PDF window's frame drawn and pressed by a part the docs program carries, its buttons on as many lines as they need (2026-12-29, early morning)](#the-pdf-windows-frame-drawn-and-pressed-by-a-part-the-docs-program-carries-its-buttons-on-as-many-lines-as-they-need-2026-12-29-early-morning)
 - [What each press in the PDF window comes to, said by its part (2026-12-29, morning)](#what-each-press-in-the-pdf-window-comes-to-said-by-its-part-2026-12-29-morning)
 - [Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)](#four-more-walks-mail-discover-pinch-show-me-how-2026-12-29-morning)
+- [The laptop's log of 29 December, the hot-plug watcher mended, a current shim, and Secure Boot kept as simple as it can be (2026-12-29, forenoon)](#the-laptops-log-of-29-december-the-hot-plug-watcher-mended-a-current-shim-and-secure-boot-kept-as-simple-as-it-can-be-2026-12-29-forenoon)
 
 **Games and 3D**
 
@@ -11754,6 +11755,129 @@ built in that same run (its date looked at, after the morning's two lessons).
 Still without a walk: the games, the Game Studio, the Recording Studio, the Voice Recorder
 and the Camera (the test machine has no camera, and its microphone hears nothing), Backup,
 Printers, and the windows that are a few lines each (the Clock, Contacts).
+
+## The laptop's log of 29 December, the hot-plug watcher mended, a current shim, and Secure Boot kept as simple as it can be (2026-12-29, forenoon)
+
+The stick came back from the Latitude E6530 with a log of build 1351 and a question:
+should Secure Boot be dropped from Theos altogether, a free system for homes having little
+to fear?
+
+### What the log says
+
+- **Started by UEFI**, Secure Boot off, with the key-signed loader put on the stick the
+  night before: `theos: started by UEFI, Secure Boot off`.
+- **The HDMI monitor**, plugged in from the start, was seen at the first look and lit once:
+  `nvidia: HDMI 1: lit, 1920x1080 at 60.00 Hz, and the desktop can draw to it through
+  BAR1`, the desktop spread over both (3,840 by 1,080).
+- **The chip's interrupt works on the chip**: `irq: NVIDIA hot-plug interrupts by MSI on
+  vector 0x92: proven`. That is the software-raised interrupt arriving. Whether a pin's
+  change raises one hasn't been seen: no monitor was plugged in after the start.
+- **The Settings and the Files windows' parts** were read back in 3,419 and 1,081
+  millionths of a second (1,155,427 and 242,096 bytes of the PC's machine code), and used:
+  the screen saver's settings were changed three times, Wi-Fi switched on and a network
+  joined. Photos (30 small pictures remembered), Writer, Music, Videos and Experiments were
+  opened. Nothing stopped. The PDF app wasn't opened.
+
+### A fault it shows: the watcher listened while the chip was being started
+
+The chip is started on another core once the desktop is ready, when a monitor was there
+from the beginning. The watcher for a monitor plugged in *later* looks once a second; its
+first look came while that start had begun and the chip's registers didn't yet say
+"started", so it took the chip for an unstarted one, wrote its own interrupt settings into
+it, and was promptly told `the chip's hot-plug interrupt came (pins changed: 0x2100200,
+0x0)`. Those are pins 4 and 9, which belong to no socket (the sockets' are 1, 15 and 19):
+the start's own scripts moving the chip's other pins, with the chip's interrupts as the
+scripts were leaving them. A second later the watcher would have written the interrupt
+registers back as it had found them, in the middle of somebody else's start. Nothing went
+wrong that time. It could have.
+
+Mended (`src/nvidia/optimus.rs`, Rust in a driver that will move with the other chips'):
+
+- The watcher does nothing once a start has been begun (the mark `start` sets is the
+  module's now, where it was `start`'s own).
+- If a monitor is there at its first look and no start has begun, it doesn't listen: a
+  second later the chip is started for that monitor, if nothing else has by then.
+- The pins are read quietly. Looking at the sockets the full way writes a page into the log
+  each time (the whole display table), which the every-two-seconds reading, used where the
+  interrupt can't be had, would have done thirty times a minute. Now it reads the pins'
+  levels (four registers at most) and looks the full way only when one has changed.
+- **A net under the interrupt, for now.** That a pin's change raises the interrupt on a
+  chip nobody has started is believed (from nouveau and envytools) and unseen. So while it
+  listens, Theos also reads the pins every five seconds, and the log says so if that, and
+  not the interrupt, is what noticed a monitor (`the sockets' pins changed and no hot-plug
+  interrupt came`). When a laptop's log shows the interrupt line for a real plug, the
+  reading goes. This is checking again, which was asked not to be; it's there so that the
+  next try lights the monitor either way and says which way it was.
+
+Not tried anywhere: nothing here has the chip. What the next log should show, started with
+the HDMI cable out and plugged in afterwards: `nvidia: a monitor plugged in later is told
+by the chip's hot-plug interrupt`, then at the plug `the chip's hot-plug interrupt came`
+(or the line above), `starting the chip (a monitor was plugged into one of its sockets)`,
+and the lighting.
+
+### Secure Boot: kept, and kept small
+
+The answer given, and taken: the threat is as small as it's thought to be, and that isn't
+what Secure Boot is kept for. A PC with it on starts nothing unsigned, and nearly every PC
+sold with Windows since 2012 has it on. Without it, a person would have to turn it off in
+the PC's own setup before Theos would start, and on a PC whose drive Windows locks
+(BitLocker, usual on Windows 11) Windows then asks for a 48-digit recovery key the next
+time it starts. So it stays, as the one reason warrants and no further: the BIOS, UEFI and
+UEFI with Secure Boot on all stay as ways in, shim is kept current, and nothing more is
+built on it. (The only way for nobody to have to do anything would be a shim of Theos's
+own that Microsoft signs: a yearly certificate and a review, for when Theos is public.)
+
+What had made it feel costly was mostly one old program of somebody else's:
+
+- **The shim on the stick (Ubuntu's 15.8) is what stopped the ASUS Q524U** the night
+  before ("import_mok_state() failed: Volume Full"). A known fault: after large security
+  updates the PC's record of its own start fills up, and that shim took it for fatal, with
+  Secure Boot off too. Shim 16.0 says so and goes on.
+- **It carried only Microsoft's older signature**, whose certificate ran out in June 2026.
+  PCs that have it still accept it; new ones may be made without it.
+
+**Debian's shim 16.1 is in its place** (`secureboot/`), signed by Microsoft with both
+certificates, with Debian's key manager. Fetched from Debian and held to Debian's own
+signed list of packages before it was trusted (the sums are in `secureboot/README.md`).
+Ubuntu, whose build was used until now, publishes nothing newer than 15.8.
+
+In the test machine, Secure Boot on with Microsoft's keys: the blue screen, "Enroll key
+from disk" with the same keys pressed as before, and `theos: started by UEFI with Secure
+Boot on (the kernel's signature checked)`; started again, no question; Secure Boot off,
+straight to Theos.
+
+**What the change costs.** Ubuntu builds shim to ignore the words some firmware hands a
+program it starts from a stick; Debian doesn't. Started from the firmware's shell with
+stray words after its name, the new shim looks for a program called that, doesn't find it,
+says "Failed to open ... falling back to default loader" for two seconds, and starts Theos.
+The E6530 does this from its F12 menu (it's why Ubuntu's was chosen on 12 December), so
+those two lines may show there. The guide says they mean nothing.
+
+`tools/update-stick.sh` replaces a stick's shim and key manager along with its loader, when
+told to (`THEOS_STICK_LOADER=1`, asked of the stick's owner each time), the old ones kept
+beside them and on this computer; tried on a folder standing for a stick (replaced with
+the yes, left alone without it, nothing done the second time).
+
+### Held to
+
+- **The mended kernel**: it builds for the PC and for ARM. The apps check, 17 of 17; the
+  walk through the apps, 19 of 19, its last step on the emulated PC started through the
+  new shim, with the PC's kernel built in that run. The whole of `bravotest` wasn't run
+  again: nothing it holds was touched (the last run, on the commit before, was 1,473
+  checks with none failed). The watcher itself runs only where the chip is.
+- **On the stick**: the Memorex stick's shim, key manager and loader were
+  replaced that forenoon (asked, and answered yes), and read back: each the same as the
+  project's, byte for byte, the loader's signature good by Theos's certificate, the kernel
+  left as it was. The ones it had are beside them (`BOOTX64.old`, `mmx64.old`,
+  `grubx64.old`) and on this computer. The loader is a new build of the same source, signed
+  with the same key: a PC that accepted the key doesn't ask again.
+
+### To try
+
+- **The E6530 with the HDMI cable out as it starts, plugged in once the desktop is up.**
+  The monitor should light within a couple of seconds; F12 then S either way.
+- **The E6530 from its F12 menu**: whether the two lines and two seconds show.
+- **The ASUS Q524U** again: the new shim should say its piece about a full log and go on.
 
 # Games and 3D
 

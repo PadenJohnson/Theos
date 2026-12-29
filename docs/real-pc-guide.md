@@ -325,6 +325,14 @@ one without "UEFI:", often under *Legacy*): most computers from before about 201
 Theos either way. Plugged back into the computer the stick is updated from, a stick being
 tried also gives up its own record of the start (`boot/loader.txt`).
 
+## If two lines about "Failed to open ... falling back to default loader" show for two seconds
+
+Nothing is wrong. They're *shim*'s (the Microsoft-signed starter every Theos stick begins
+with), on a PC whose own start-up hands it some words it doesn't need: it looks for a
+program of that name, doesn't find one, says so for two seconds, and starts Theos as it
+would have. It can show on a Dell Latitude E6530 started from its F12 menu, with sticks
+made from 29 December 2026 on.
+
 ## If it stops with "Something has gone seriously wrong: import_mok_state() failed: Volume Full"
 
 White words on a blue or black screen, with lines above them such as `Could not create
@@ -334,9 +342,13 @@ never reached. Seen on an ASUS Q524U laptop (28 December 2026), with Secure Boot
 far as its owner knows: shim stops there whichever way Secure Boot is set. People who have met the
 same words with Linux sticks report that it's the computer's record of its own start (kept
 for its security chip, the TPM) that's full, not its disk and not the stick, and that shim
-gives up when it can't add to it. Theos can't change shim, which is Microsoft's signature
-on somebody else's program. What has been reported to get past it, neither tried by Theos's
-maker:
+gives up when it can't add to it.
+
+**Sticks made from 29 December 2026 on carry a newer shim (16.1), which says the record is
+full and goes on.** If these words come from an older stick, make it again, or have its
+boot files replaced (`tools/update-stick.sh` with `THEOS_STICK_LOADER=1`). Not yet tried on
+the laptop it was seen on. With an older stick, what has been reported to get past it,
+neither tried by Theos's maker:
 
 - **Start the stick the older way.** In the computer's setup (F2 on an ASUS as it's switched
   on): Secure Boot off, then "Launch CSM" on; then in the boot menu (Esc on an ASUS) the
