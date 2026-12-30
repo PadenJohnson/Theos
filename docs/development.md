@@ -9562,7 +9562,8 @@ without taking it out first would bring it down: noted for the machine code's li
 On the ARM kernel in the test machine, Videos played six: an MPEG-2 program stream, a
 DVD's with AC-3 and one with plain sound, transport streams with H.264 and with MPEG-2
 pictures, and a Blu-ray's. On the emulated PC (four cores; built on the Pi 5, run on the
-Pi 4), a transport stream with H.264 and a DVD's program stream. The films' program is
+Pi 4), a transport stream with H.264, a DVD's program stream and a Blu-ray's. The films'
+program is
 803 KB of machine code on ARM with the streams in, 1,138 KB on a PC.
 
 ### What else was tried

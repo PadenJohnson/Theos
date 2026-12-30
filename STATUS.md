@@ -206,7 +206,7 @@ Newest first; each has its account, with figures, in
   by Rust any more. Held to the Rust on 829 streams (45 written by FFmpeg, 784 byte by
   byte): 823 the same, read for read; on six the Rust stopped. 200 mistakes planted, 168
   found at first; the ten that showed something to mend are found now. Six streams
-  played in Videos in the test machine as a Pi, two as a PC. What it costs is in the
+  played in Videos in the test machine as a Pi, three as a PC. What it costs is in the
   notes: a transport stream's picture is joined from pieces of 184 bytes at 2.8
   millionths of a second each, a thirteenth of a Pi 5's core for a Blu-ray's 40 megabits
   a second where the Rust took a thousandth; a word that joins part of one row onto
