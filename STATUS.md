@@ -199,6 +199,19 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The profiler and the counting build on the second Pi, and two things they found** (29
+  December, late night). `perf`, the emulator a PC's machine code is checked with off
+  Theos (`qemu-x86_64`) and Rust's PC target are set up on the Pi 5, in the home folder,
+  without the administrator's password. Under them: a word of `machine`'s asked of Rust
+  spent a quarter of its time on a row of eight places made for the one or two things it
+  was given; and the numbers read out of bytes with the count not written out, which the
+  PDF's colour functions and the input devices ask for most, took the bytes out into a row
+  of their own first. Neither does now: a word asked of Rust takes 78 thousand-millionths
+  of a second (107; 128 that morning), a colour function's value from a table of samples
+  2,790 (3,255), a five-finger touchpad report 9.1 millionths (9.85). What machine code
+  asks of Rust most, part by part, is in docs/development.md, with the order it says to
+  go on in.
+
 - **Bravo's machine code quicker: numbers with a sign read out of bytes, and `machine`'s
   words reached by their place** (29 December, night; step (a) of "The machine code Bravo
   writes, made quicker"). `signed` and `signed_big` of 1, 2 or 4 bytes written out are the
@@ -1982,7 +1995,14 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    **Done of it on 29 December**: `signed` and `signed_big` are sums too, and every
    `machine` word is reached by its place. Left: the other sub-languages' words by name;
    and what a word asked of Rust costs beyond its name (107 thousand-millionths of a second
-   on a Pi 5), which wants the profiler.
+   on a Pi 5), which wants the profiler. **Under the profiler, that night**: 78 now (a row
+   just as long as what the word is given). The other sub-languages' words are left as
+   they are: the counting build finds none of them among what the parts ask most. The
+   order from here is what it does find (docs/development.md, "the profiler and the
+   counting build"): a list set to `[]` in a place that holds nothing; the end of a
+   function whose `when` gives the answer; a number read out of bytes with the count not
+   written out, called straight; `contains` of whole numbers; small records and short
+   lists made.
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and

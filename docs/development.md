@@ -10393,6 +10393,93 @@ dictation's samples, films' and songs' tables); not all of them write the count 
   instructions as by the interpreter. (`bravotest` as a PC's program, by `qemu-x86_64`,
   which checked a PC's code off Theos in December, isn't set up on either Pi.)
 
+## Bravo's machine code made quicker: the profiler and the counting build on the second Pi, and what they say (2026-12-29, late night)
+
+The last step ended with "that's the next thing to look at under the profiler (which isn't
+on the Pi 5 yet)". It's there now, and so is what a PC's machine code is checked with.
+
+### The tools, set up without the administrator's password
+
+- **`perf`** (Debian's `linux-perf`, with the two libraries it wants): fetched with `apt
+  download`, unpacked with `dpkg-deb -x` into `~/.local/opt`, started by a small script in
+  `~/.local/bin`. A person's own programs can be profiled on the Pi 5 as it's set up.
+- **`qemu-x86_64`** (Debian's `qemu-user`), the same way; and Rust's
+  `x86_64-unknown-linux-musl` target (`rustup target add`). With them `bravotest` is built
+  as a PC's program and run here ("A PC's machine code goes through the same checks",
+  above, has the commands).
+- **The counting build** (`cargo build --features counted --target-dir target/counted`):
+  it was always in the repository; it says, as a timing ends, what machine code asked of
+  Rust most.
+
+### What they say
+
+**A word of `machine`'s asked of Rust** (four million of `div64`, under `perf`): a quarter
+of the time was in `Machine::kit` itself, a fifth in working out what the word is given
+(`eval`), a sixth in getting from machine code to Rust (`helped`), a tenth in letting
+values go, and under a tenth each in `kit_given` and in the word's own sum. `kit` made a
+row of eight places for what the word is given, filled one or two, handed all eight on by
+value and let all eight go.
+
+**What machine code asks of Rust most**, in four of the parts' own timings:
+
+| Timing | Askings | The most asked |
+|---|---|---|
+| A PDF's colour functions (300,000 values) | 2,167,338 | `unsigned_big` with the count not written out: 600,006. A list set to `[]` in a place that held nothing: 400,004. The jumps out of a `when`'s cases and the `return` they go to, walked by the interpreter: 600,068 |
+| Input devices' reports (15,000) | 446,477 | `contains` of a list of whole numbers: 87,735. Six lists set to `[]` at the top of every report: 89,861. `unsigned` with the count not written out: 44,538. A small record made: 29,621 |
+| A Type 1 font read, its letters' outlines | 229,056 | Things made (a record of two numbers, five times a word; a list of six numbers for a curve): 73,725. A list of bytes added to with no room: 33,199. A sum of whole numbers made a number: 12,476 |
+| A TrueType font cut down | 19,265 | `bytes_at`: 8,240. A four-letter name read as a number and compared: 4,370 |
+
+Only `machine`'s words are among them: no other sub-language's word is in a part's loop,
+so reaching those by their place too would gain nothing that could be measured.
+
+### Two things done about it, both in the Rust a word is asked through
+
+- **A word of `machine`'s given one to four things** is given a row just that long
+  (`Machine::kit`, `machine_given`), not a row of eight.
+- **`unsigned`, `unsigned_big`, `signed` and `signed_big` with the count not written out**
+  read where the bytes lie; they took the bytes out into a row of their own first.
+
+| (Raspberry Pi 5, each three times) | Before | After |
+|---|---|---|
+| A `machine` word asked of Rust (`div64`), each | 107 thousand-millionths of a second | 78 (128 that morning) |
+| A number read out of bytes, the count not written out, each | 210 | 131 |
+| A PDF colour function's value from a table of samples | 3,255 | 2,790 |
+| A touchpad's report, five fingers | 9.85 millionths of a second | 9.1 |
+| A gamepad's report | 5.75 | 5.65 |
+
+(An exponential and a calculated colour function, which read no bytes: as they were.)
+
+### Held to
+
+- **The whole of `bravotest`** on the Pi 5 with both: 1,482 checks, none failed.
+- **A PC's machine code, off Theos, for the first time on the Pis**: `bravotest` built as
+  a PC's program and run by `qemu-x86_64` on the Pi 5. The language's checks: 1,112, none
+  failed, in ten and a half minutes (the new program of numbers with a sign among them,
+  five ways). And four parts' checks: the input devices', the PDF window's (1,500 made-up
+  windows), the PDF colour functions' (400 rounds) and the Settings window's (300): all
+  as they should be, seven and a half minutes.
+- **In the test machine**: the Terminal's `selftest`, 48 checks, as a Pi (ARM under KVM)
+  and as a PC (built on the Pi 5, run on the Pi 4); the walks of the PDF app, Files and
+  Music.
+
+### What's next, by what the counting says
+
+In the order it weighs, each a piece of step (c) or of "the asking itself":
+
+1. **A list set to `[]` in a place that holds nothing** (the top of nearly every function
+   that gives a list back): Rust is asked to make it. Machine code empties a list where
+   it is already; making one needs memory, so either Rust's maker called straight (as
+   `maths`'s words are), or one empty list for everybody, held once more, until it's
+   added to.
+2. **The end of a function whose `when` gives the answer**: the jump out of each case and
+   the `return` are the interpreter's (why machine code has left by then isn't looked
+   into yet).
+3. **A number read out of bytes with the count not written out**: three things handed
+   over where an instruction has room for two. Called straight, it would be a tenth of
+   the 131.
+4. **`contains` of a list of whole numbers**: a loop machine code could make.
+5. **Small records and short lists of numbers made**: step (c) proper.
+
 ## Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)
 
 Two things the night's counting and profiles had pointed at, done once the texts were in;

@@ -3897,12 +3897,70 @@ impl<'a> Machine<'a> {
     /// then done.
     #[inline(never)]
     fn kit(&mut self, k: u16, f: u16, args: &[Expr], base: usize, line: u32) -> Res<Value> {
+        // One of `machine`'s words that are worked out here, given one to four things (all
+        // of them but a few): what it's given is worked out into a row just that long. (A
+        // row of eight places, most of them holding nothing, was made, handed on whole and
+        // let go of at every word: a quarter of such a word's time, by the profiler.)
+        if k as usize == super::kit::MACHINE_AT && super::kit::MACHINE_HERE.get(f as usize) == Some(&true) {
+            match args {
+                [a] => {
+                    let given = [self.eval(a, base)?];
+                    self.step(line)?;
+                    return self.machine_given(f, &given, line);
+                }
+                [a, b] => {
+                    let a = self.eval(a, base)?;
+                    let given = [a, self.eval(b, base)?];
+                    self.step(line)?;
+                    return self.machine_given(f, &given, line);
+                }
+                [a, b, c] => {
+                    let a = self.eval(a, base)?;
+                    let b = self.eval(b, base)?;
+                    let given = [a, b, self.eval(c, base)?];
+                    self.step(line)?;
+                    return self.machine_given(f, &given, line);
+                }
+                [a, b, c, d] => {
+                    let a = self.eval(a, base)?;
+                    let b = self.eval(b, base)?;
+                    let c = self.eval(c, base)?;
+                    let given = [a, b, c, self.eval(d, base)?];
+                    self.step(line)?;
+                    return self.machine_given(f, &given, line);
+                }
+                _ => {}
+            }
+        }
         let mut given: [Value; 8] = core::array::from_fn(|_| Value::Nothing);
         let n = args.len().min(given.len());
         for (slot, a) in given.iter_mut().zip(args) {
             *slot = self.eval(a, base)?;
         }
         Ok(self.kit_given(k, f, given, n, line, None)?.unwrap_or(Value::Nothing))
+    }
+
+    /// One of `machine`'s words that are worked out here, by its place among the
+    /// sub-language's words, given what it takes: what it's given is counted (what it makes
+    /// is about as big), and what it gives looked at, as `kit_given` does for any word.
+    fn machine_given(&mut self, f: u16, given: &[Value], line: u32) -> Res<Value> {
+        for v in given {
+            match v {
+                Value::List(items) => self.room.takes(items.len() * VALUE + HEAD)?,
+                Value::Bytes(b) => self.room.takes(b.len() + HEAD)?,
+                Value::Int16s(b) => self.room.takes(b.len() * 2 + HEAD)?,
+                Value::Int32s(b) => self.room.takes(b.len() * 4 + HEAD)?,
+                Value::Text(words) => self.room.takes(words.len() * VALUE + HEAD)?,
+                _ => {}
+            }
+        }
+        let word = &super::kit::MACHINE.functions[f as usize];
+        match super::kit::machine_at(f as usize, given) {
+            Some(Ok(v)) if !answers(word.gives, &v) => stop(line, format!("`{}` was answered with something that isn't what it gives (what's running this program went wrong)", word.name)),
+            Some(Ok(v)) => Ok(v),
+            Some(Err(why)) => stop(line, why),
+            None => stop(line, format!("Bravo itself went wrong here (`{}` isn't done here)", word.name)),
+        }
     }
 
     /// One of a sub-language's functions, given what it takes: done here if it's one
@@ -3914,26 +3972,9 @@ impl<'a> Machine<'a> {
         self.step(line)?;
         // One of `machine`'s words that are worked out here (all but the files' and what the
         // computer says of itself): reached by its place, with none of what the other
-        // sub-languages' words need looked into. What it's given is counted, and what it
-        // gives looked at, as below.
+        // sub-languages' words need looked into (`machine_given`).
         if k as usize == super::kit::MACHINE_AT && super::kit::MACHINE_HERE.get(f as usize) == Some(&true) {
-            for v in &given[..n] {
-                match v {
-                    Value::List(items) => self.room.takes(items.len() * VALUE + HEAD)?,
-                    Value::Bytes(b) => self.room.takes(b.len() + HEAD)?,
-                    Value::Int16s(b) => self.room.takes(b.len() * 2 + HEAD)?,
-                    Value::Int32s(b) => self.room.takes(b.len() * 4 + HEAD)?,
-                    Value::Text(words) => self.room.takes(words.len() * VALUE + HEAD)?,
-                    _ => {}
-                }
-            }
-            let word = &super::kit::MACHINE.functions[f as usize];
-            return match super::kit::machine_at(f as usize, &given[..n]) {
-                Some(Ok(v)) if !answers(word.gives, &v) => stop(line, format!("`{}` was answered with something that isn't what it gives (what's running this program went wrong)", word.name)),
-                Some(Ok(v)) => Ok(Some(v)),
-                Some(Err(why)) => stop(line, why),
-                None => stop(line, format!("Bravo itself went wrong here (`{}` isn't done here)", word.name)),
-            };
+            return self.machine_given(f, &given[..n], line).map(Some);
         }
         let the = super::kit::KITS[k as usize];
         let mut function = the.functions[f as usize].name;

@@ -1045,17 +1045,31 @@ pub fn machine_at(which: usize, args: &[Value]) -> Option<Result<Value, String>>
             count @ 0..=63 => Ok(Value::Whole((whole(0) as u64 & ((1u64 << count) - 1)) as i64)),
             count => Err(format!("a whole number has 64 bits, and its lowest {} were asked for", count)),
         },
-        word::UNSIGNED | word::UNSIGNED_BIG | word::SIGNED | word::SIGNED_BIG => part(whole(2), 8).map(|mut b| {
-            if function.ends_with("_big") {
-                b.reverse();
+        // (Read where the bytes lie: no row of their own for them between. What's said
+        // when they aren't there is what `part` says.)
+        word::UNSIGNED | word::UNSIGNED_BIG | word::SIGNED | word::SIGNED_BIG => (|| {
+            let bytes = bytes_seen(args.first())?;
+            let (place, count) = (whole(1), whole(2));
+            if !(1..=8).contains(&count) {
+                return Err(format!("`{}` takes from 1 to {} bytes at a time, and {} were asked for", function, 8, count));
             }
+            if place < 1 || place as u64 + count as u64 - 1 > bytes.len() as u64 {
+                return Err(format!("bytes {} to {} were asked for, but there are {}", place, place as i128 + count as i128 - 1, bytes.len()));
+            }
+            let b = &bytes[place as usize - 1..(place + count) as usize - 1];
             let mut all = [0u8; 8];
-            all[..b.len()].copy_from_slice(&b);
+            if which == word::UNSIGNED_BIG || which == word::SIGNED_BIG {
+                for (to, from) in all.iter_mut().zip(b.iter().rev()) {
+                    *to = *from;
+                }
+            } else {
+                all[..b.len()].copy_from_slice(b);
+            }
             let n = u64::from_le_bytes(all);
             let bits = b.len() as u32 * 8;
             // (With a sign: the top bit of what was read is the sign of the whole.)
-            Value::Whole(if function.starts_with("signed") && bits < 64 { ((n << (64 - bits)) as i64) >> (64 - bits) } else { n as i64 })
-        }),
+            Ok(Value::Whole(if (which == word::SIGNED || which == word::SIGNED_BIG) && bits < 64 { ((n << (64 - bits)) as i64) >> (64 - bits) } else { n as i64 }))
+        })(),
         word::FLOAT_AT => part(4, 4).map(|b| Value::Number(f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64)),
         word::DOUBLE_AT => part(8, 8).map(|b| {
             let mut all = [0u8; 8];
