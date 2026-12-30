@@ -887,7 +887,7 @@ fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) | Op::AbsN | Op::NegN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC => Kind::Truth,
@@ -1317,7 +1317,7 @@ fn compares(op: Op) -> bool {
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
 fn of_wholes(op: Op) -> bool {
-    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8)
+    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4)
 }
 
 /// A `machine` word that works bits out, as the operation it is; and, for a word of one
@@ -1360,27 +1360,35 @@ fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
     })
 }
 
-/// `machine`'s `unsigned` or `unsigned_big` of one of the function's own names, with how
-/// many bytes written out as 1, 2, 4 or 8: the operation that reads so many (`Op::read`).
-/// Anything else of those words is the word's own Rust's.
+/// `machine`'s `unsigned`, `unsigned_big`, `signed` or `signed_big` of one of the
+/// function's own names, with how many bytes written out as 1, 2, 4 or 8: the operation
+/// that reads so many (`Op::read`). Anything else of those words is the word's own Rust's.
 fn read_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
     let kit = kit::KITS.get(k as usize)?;
     if kit.name != "machine" || args.len() != 3 || !matches!(args[0], Expr::Local(_)) {
         return None;
     }
-    let big = match kit.functions.get(f as usize)?.name {
-        "unsigned" => false,
-        "unsigned_big" => true,
+    let (big, sign) = match kit.functions.get(f as usize)?.name {
+        "unsigned" => (false, false),
+        "unsigned_big" => (true, false),
+        "signed" => (false, true),
+        "signed_big" => (true, true),
         _ => return None,
     };
-    Some(match (&args[2], big) {
-        (Expr::Whole(1), _) => Op::Un1,
-        (Expr::Whole(2), false) => Op::Un2,
-        (Expr::Whole(4), false) => Op::Un4,
-        (Expr::Whole(8), false) => Op::Un8,
-        (Expr::Whole(2), true) => Op::Big2,
-        (Expr::Whole(4), true) => Op::Big4,
-        (Expr::Whole(8), true) => Op::Big8,
+    // (All eight bytes are the whole number, with a sign or without.)
+    Some(match (&args[2], big, sign) {
+        (Expr::Whole(1), _, false) => Op::Un1,
+        (Expr::Whole(2), false, false) => Op::Un2,
+        (Expr::Whole(4), false, false) => Op::Un4,
+        (Expr::Whole(8), false, _) => Op::Un8,
+        (Expr::Whole(2), true, false) => Op::Big2,
+        (Expr::Whole(4), true, false) => Op::Big4,
+        (Expr::Whole(8), true, _) => Op::Big8,
+        (Expr::Whole(1), _, true) => Op::Si1,
+        (Expr::Whole(2), false, true) => Op::Si2,
+        (Expr::Whole(4), false, true) => Op::Si4,
+        (Expr::Whole(2), true, true) => Op::SiBig2,
+        (Expr::Whole(4), true, true) => Op::SiBig4,
         _ => return None,
     })
 }

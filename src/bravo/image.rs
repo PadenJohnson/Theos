@@ -49,8 +49,9 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// left over of it, is its bits moved down, or its low bits; 15: a text written out is one
 /// of the program's constants, something compared with one is a sum of its own, and machine
 /// code asks Rust's comparison of two things straight, by an address the `Ctx` has; 16:
-/// `abs` of a number and a minus sign before one are sums).
-const FORMAT: u16 = 16;
+/// `abs` of a number and a minus sign before one are sums; 17: `signed` and `signed_big` of
+/// 1, 2 or 4 bytes written out are sums that machine code does, as `unsigned` is).
+const FORMAT: u16 = 17;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -385,6 +386,11 @@ choice!(Op {
     54 => GeC,
     55 => AbsN,
     56 => NegN,
+    57 => Si1,
+    58 => Si2,
+    59 => Si4,
+    60 => SiBig2,
+    61 => SiBig4,
 });
 
 choice!(Builtin {

@@ -199,6 +199,17 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Bravo's machine code quicker: numbers with a sign read out of bytes, and `machine`'s
+  words reached by their place** (29 December, night; step (a) of "The machine code Bravo
+  writes, made quicker"). `signed` and `signed_big` of 1, 2 or 4 bytes written out are the
+  compiler's own code, as `unsigned` has been: eight million read in 0.033 s where they
+  took 1.80 (4 thousand-millionths of a second each, from 220). A `machine` word that's
+  still asked of Rust is reached by its place among the words, worked out as Theos is
+  built, where it was found by its name every time: 107 thousand-millionths each, from
+  128. What's left of that isn't the name: it's leaving machine code and the values
+  handed over. The whole of `bravotest`, 1,482 checks; the Terminal's `selftest`, 48, as
+  a Pi and as a PC.
+
 - **One piece for what a window remembers and what its part was last asked** (29
   December, night; the other half of the windows' "one shared piece"). `strokes.rs` has
   `Asked` (a part asked again only when what it's asked for differs: five copies of that
@@ -1512,7 +1523,9 @@ Across everything below, in this order:
    0.8 to 1.35 times). So, in this order, each step timed on those three and on the table
    of every part against its Rust (docs/development.md, "Frames that cost what they use"):
    **(a)** a sub-language's word reached by its number, not found by its name every time
-   (half a millionth of a second a word today; Speed, 8); **(b)** a record's fields and a
+   (half a millionth of a second a word today; Speed, 8) (*done for `machine`'s words on
+   29 December, with `signed` made the compiler's own: "Done lately". The other
+   sub-languages' words are still found by name; none of them is in a part's hot loop*); **(b)** a record's fields and a
    list's numbers kept in registers round a loop, as a list of bytes has been since 26
    December; **(c)** records, texts and lists made by machine code where their parts are
    plain, not by a call to Rust; **(d)** the processor's wide registers, four and eight
@@ -1966,6 +1979,10 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    number (the evening): a calculated colour function is 12 times the Rust's now, not 30 to
    45. Left: `signed` and the other words of `machine` that read bytes with the count in a
    name, `finite`, and the words of the other sub-languages, which are still found by name.
+   **Done of it on 29 December**: `signed` and `signed_big` are sums too, and every
+   `machine` word is reached by its place. Left: the other sub-languages' words by name;
+   and what a word asked of Rust costs beyond its name (107 thousand-millionths of a second
+   on a Pi 5), which wants the profiler.
 
 Measured and left alone, as they'd gain too little to see: the rest of the ray-traced view's
 post-processing, the lamp's shadow map, and the desktop's glass (already 16-bit and

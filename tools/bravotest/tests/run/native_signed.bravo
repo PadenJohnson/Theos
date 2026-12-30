@@ -1,0 +1,88 @@
+-- Numbers with a sign read out of bytes in loops that are machine code (`signed`,
+-- `signed_big`, how many bytes written out): each is what the word's own Rust reads, which
+-- `slow` asks by handing the count over.
+
+use machine
+
+function slow(d: list of byte, place: whole, count: whole, big: truth) returns whole
+    if big then
+        return signed_big(d, place, count)
+    end
+    return signed(d, place, count)
+end
+
+function main()
+    let d: list of byte = [
+        0,
+        1,
+        127,
+        128,
+        129,
+        255,
+        254,
+        3,
+        200,
+        100,
+        0,
+        0,
+        128,
+        0,
+        0,
+        0,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        127,
+        16,
+    ]
+    var same = 0
+    var sum = 0
+    for p from 1 to count(d)
+        let a = signed(d, p, 1)
+        let b = signed_big(d, p, 1)
+        if a is slow(d, p, 1, false) and b is slow(d, p, 1, true) then
+            same = same + 1
+        end
+        sum = sum + a + b
+    end
+    show "one byte: {same} of {count(d)} the same, {sum} in all"
+    same = 0
+    for p from 1 to count(d) - 1
+        let a = signed(d, p, 2)
+        let b = signed_big(d, p, 2)
+        if a is slow(d, p, 2, false) and b is slow(d, p, 2, true) then
+            same = same + 1
+        end
+        show "{a} {b}"
+    end
+    show "two bytes: {same} of {count(d) - 1} the same"
+    same = 0
+    for p from 1 to count(d) - 3
+        let a = signed(d, p, 4)
+        let b = signed_big(d, p, 4)
+        if a is slow(d, p, 4, false) and b is slow(d, p, 4, true) then
+            same = same + 1
+        end
+        show "{a} {b}"
+    end
+    show "four bytes: {same} of {count(d) - 3} the same"
+    same = 0
+    for p from 1 to count(d) - 7
+        let a = signed(d, p, 8)
+        let b = signed_big(d, p, 8)
+        if a is slow(d, p, 8, false) and b is slow(d, p, 8, true) then
+            same = same + 1
+        end
+        show "{a} {b}"
+    end
+    show "eight bytes: {same} of {count(d) - 7} the same"
+    -- Bytes that aren't all there: the program stops as the word says.
+    for p from 22 to 26
+        show signed_big(d, p, 4)
+    end
+end

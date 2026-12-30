@@ -10325,6 +10325,74 @@ machine code; `abs`, a minus sign and rounding of numbers as sums the processor 
 `try` begun and ended without Rust. And, noted while reading the profile, a loop over a
 list of whole numbers as tight as a loop over bytes is.
 
+## Bravo's machine code made quicker, a further step: numbers with a sign read out of bytes, and `machine`'s words reached by their place (2026-12-29, night)
+
+Step (a) of the order in STATUS.md ("a sub-language's word reached by its number, not found
+by its name every time"), and the half of it that was left on 27 December: "`signed` and
+the other words of `machine` that read bytes".
+
+### `signed` and `signed_big`, the compiler's own
+
+`unsigned(bytes, place, 2)` has been one instruction of machine code since 26 December;
+`signed` of the same bytes left machine code, was found by its name, took the bytes out
+into a row of their own and read them there. Five more operations (`Si1`, `Si2`, `Si4`,
+`SiBig2`, `SiBig4`: of eight bytes a number with a sign is the same bits as one without)
+read a number with a sign where the bytes lie: the same load, then the number moved up to
+the top of the register and down again with the sign coming in (highest byte first: turned
+end for end and moved down the same way). Nothing new in either processor's instructions:
+both shifts were there for `shift_left` and `shift_right`. As with `unsigned`, it's only
+where the bytes are one of the function's own names and how many is written out as 1, 2,
+4 or 8; anything else, and bytes that aren't there, are the word's own Rust's, which says
+what it always said. Programs made ready before are made ready again (format 17).
+
+### `machine`'s words reached by their place
+
+A word of a sub-language that isn't the compiler's own code was found by its name, as
+text, every time: the sub-language's name compared with four, the word's with up to forty,
+and on the way there with a dozen more that only matter to other sub-languages (a file's
+name looked over for `store`, a note's for `sound`). `machine`'s words are the ones the
+parts are full of. They're reached by their place among the sub-language's words now
+(`kit::machine_at`): the places are worked out as Theos is built (`machine_word`: a word
+that isn't there stops the build), and where a program calls one, nothing is compared
+with anything (`kit_given` goes straight there). Whoever has only a name
+(`kit::machine`) finds the place first.
+
+### How fast (Raspberry Pi 5, each three times)
+
+| | Before | After |
+|---|---|---|
+| Eight million numbers with a sign read out of bytes (`signed` of two, `signed_big` of four, in a loop) | 1.80 s (220 thousand-millionths of a second each) | 0.033 s (4) |
+| Four million of a `machine` word that isn't the compiler's own (`div64`) | 0.538 s (128 each) | 0.454 s (107 each) |
+
+So a sixth off every `machine` word that's still asked of Rust, and what's left of such a
+word's time (107 of the 128) is not its name: it's leaving machine code, the values handed
+over and what's made of the answer. That's the next thing to look at under the profiler
+(which isn't on the Pi 5 yet), and it says the same as the 27th did: the words used most
+are worth making the compiler's own one at a time. By how often the parts use them, the
+next are `bytes_at` (176 places), `bytes_of` (181), `bytes_of_text` (120) and `text_at`
+(62), which make a row of bytes or a text: step (c).
+
+The parts read numbers with a sign in fourteen places (the input devices' reports, the
+dictation's samples, films' and songs' tables); not all of them write the count out.
+
+### Held to
+
+- **`tests/run/native_signed.bravo`**: every place of a made-up row of 26 bytes read as a
+  number with a sign of 1, 2, 4 and 8 bytes, lowest byte first and highest, each held
+  against the word's own Rust (asked by handing the count over, which machine code can't
+  see through), and the program stopped by bytes that aren't there. What it should show
+  was worked out apart, in Python, from the bytes. The suite runs it five ways (with
+  machine code and without, kept as bytes and read back, nothing left held, line by line).
+- **Everything else**: the whole of `bravotest` on the Pi 5 after each of the two changes,
+  1,482 checks, none failed (seven more than that morning: this test's).
+- **In the test machine** (ARM under KVM): the Terminal's `selftest`, 48 checks, the new
+  program among them ("74 lines, the same as the interpreter alone shows"); the walks of
+  the PDF app, Files, Photos and Music.
+- **A PC's machine code**: the same `selftest` on the emulated PC (built on the Pi 5, run
+  on the Pi 4), after each change: all 48, the new program's 74 lines the same by the PC's
+  instructions as by the interpreter. (`bravotest` as a PC's program, by `qemu-x86_64`,
+  which checked a PC's code off Theos in December, isn't set up on either Pi.)
+
 ## Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)
 
 Two things the night's counting and profiles had pointed at, done once the texts were in;

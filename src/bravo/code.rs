@@ -263,6 +263,13 @@ pub enum Op {
     Big2,
     Big4,
     Big8,
+    /// `signed` and `signed_big` likewise, of 1, 2 or 4 bytes: the top bit of what's read
+    /// is the sign of the whole. (Of 8 bytes they're `Un8` and `Big8`: every bit is read.)
+    Si1,
+    Si2,
+    Si4,
+    SiBig2,
+    SiBig4,
     /// `machine`'s `single`: a number as the nearest that four bytes can keep (the other
     /// side of the sum is written out as nought and means nothing). A processor rounds so
     /// in two instructions; sums that must come out the bits a 32-bit sum gives (a PDF's
@@ -353,8 +360,18 @@ impl Op {
             Op::Big2 => (2, true),
             Op::Big4 => (4, true),
             Op::Big8 => (8, true),
+            Op::Si1 => (1, false),
+            Op::Si2 => (2, false),
+            Op::Si4 => (4, false),
+            Op::SiBig2 => (2, true),
+            Op::SiBig4 => (4, true),
             _ => return None,
         })
+    }
+
+    /// Of those, the ones that read a number with a sign.
+    pub fn read_signed(self) -> bool {
+        matches!(self, Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4)
     }
 }
 

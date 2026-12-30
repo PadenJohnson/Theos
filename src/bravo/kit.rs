@@ -924,8 +924,13 @@ pub fn bytes_out(bytes: &[u8]) -> Value {
     Value::Bytes(Counted::new(super::run::Packed(bytes.to_vec())))
 }
 
-/// The `machine` sub-language's words that are worked out here (`None`: not one of them).
-pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> {
+/// The `machine` sub-language's words that are worked out here, each by its place among
+/// the sub-language's words (`None`: not one of them). By its place and not by its name:
+/// a name is found by comparing it with one word's after another's, every time the word is
+/// used; a place is gone to. (Since 29 December 2026; `machine` below is for whoever has
+/// only the name.)
+pub fn machine_at(which: usize, args: &[Value]) -> Option<Result<Value, String>> {
+    let function = MACHINE.functions.get(which)?.name;
     let whole = |k: usize| match args.get(k) {
         Some(Value::Whole(w)) => *w,
         _ => 0,
@@ -961,32 +966,32 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
         let p = whole(k);
         if (0..=63).contains(&p) { Ok(p as u32) } else { Err(format!("bits are moved from 0 to 63 places, and {} was asked for", p)) }
     };
-    Some(match function {
-        "bits_and" => Ok(Value::Whole(whole(0) & whole(1))),
-        "bits_or" => Ok(Value::Whole(whole(0) | whole(1))),
-        "bits_xor" => Ok(Value::Whole(whole(0) ^ whole(1))),
-        "bits_not" => Ok(Value::Whole(!whole(0))),
+    Some(match which {
+        word::BITS_AND => Ok(Value::Whole(whole(0) & whole(1))),
+        word::BITS_OR => Ok(Value::Whole(whole(0) | whole(1))),
+        word::BITS_XOR => Ok(Value::Whole(whole(0) ^ whole(1))),
+        word::BITS_NOT => Ok(Value::Whole(!whole(0))),
         // (Bits pushed off the top are gone; moving down keeps the sign, as halving does.)
-        "shift_left" => places(1).map(|p| Value::Whole(((whole(0) as u64) << p) as i64)),
-        "shift_right" => places(1).map(|p| Value::Whole(whole(0) >> p)),
-        "add64" => Ok(Value::Whole(whole(0).wrapping_add(whole(1)))),
-        "sub64" => Ok(Value::Whole(whole(0).wrapping_sub(whole(1)))),
-        "mul64" => Ok(Value::Whole(whole(0).wrapping_mul(whole(1)))),
-        "div64" | "mod64" => match whole(1) as u64 {
+        word::SHIFT_LEFT => places(1).map(|p| Value::Whole(((whole(0) as u64) << p) as i64)),
+        word::SHIFT_RIGHT => places(1).map(|p| Value::Whole(whole(0) >> p)),
+        word::ADD64 => Ok(Value::Whole(whole(0).wrapping_add(whole(1)))),
+        word::SUB64 => Ok(Value::Whole(whole(0).wrapping_sub(whole(1)))),
+        word::MUL64 => Ok(Value::Whole(whole(0).wrapping_mul(whole(1)))),
+        word::DIV64 | word::MOD64 => match whole(1) as u64 {
             0 => Err(String::from("dividing by nought")),
             b => {
                 let a = whole(0) as u64;
                 Ok(Value::Whole(if function == "div64" { a / b } else { a % b } as i64))
             }
         },
-        "below64" => Ok(Value::Truth((whole(0) as u64) < (whole(1) as u64))),
-        "count_ones" => Ok(Value::Whole(whole(0).count_ones() as i64)),
-        "first_one" => Ok(Value::Whole(whole(0).trailing_zeros() as i64)),
-        "last_one" => Ok(Value::Whole(63 - whole(0).leading_zeros() as i64)),
+        word::BELOW64 => Ok(Value::Truth((whole(0) as u64) < (whole(1) as u64))),
+        word::COUNT_ONES => Ok(Value::Whole(whole(0).count_ones() as i64)),
+        word::FIRST_ONE => Ok(Value::Whole(whole(0).trailing_zeros() as i64)),
+        word::LAST_ONE => Ok(Value::Whole(63 - whole(0).leading_zeros() as i64)),
         // (The running value in and out, nothing turned over: Linux's `crc32c()`, and the
         // same for the other two. The usual CRC-32 of some bytes is this from 4294967295,
         // with every bit of the answer turned over.)
-        "crc32c_over" | "crc32_over" | "crc16_over" => (|| {
+        word::CRC32C_OVER | word::CRC32_OVER | word::CRC16_OVER => (|| {
             let bytes = bytes_seen(args.first())?;
             let (place, count, sum) = (whole(1), whole(2), whole(3));
             if place < 1 || count < 0 || (place - 1) as u64 + count as u64 > bytes.len() as u64 {
@@ -1003,8 +1008,8 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
                 _ => crate::math::check::crc16(sum as u16, part) as i64,
             }))
         })(),
-        "sha256_of" => bytes_seen(args.first()).map(|b| bytes_out(&crate::math::check::sha256(&b))),
-        "aes_locked" | "aes_opened" => (|| {
+        word::SHA256_OF => bytes_seen(args.first()).map(|b| bytes_out(&crate::math::check::sha256(&b))),
+        word::AES_LOCKED | word::AES_OPENED => (|| {
             let key = bytes_seen(args.first())?;
             let mut bytes = bytes_seen(args.get(1))?.into_owned();
             if !matches!(key.len(), 16 | 24 | 32) {
@@ -1021,7 +1026,7 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             }
             Ok(Value::Bytes(Counted::new(super::run::Packed(bytes))))
         })(),
-        "bytes_xor" => (|| {
+        word::BYTES_XOR => (|| {
             let mut a = bytes_seen(args.first())?.into_owned();
             let b = bytes_seen(args.get(1))?;
             if a.len() != b.len() {
@@ -1032,15 +1037,15 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             }
             Ok(Value::Bytes(Counted::new(super::run::Packed(a))))
         })(),
-        "shift_down" => places(1).map(|p| Value::Whole(((whole(0) as u64) >> p) as i64)),
-        "unsigned_text" => Ok(Value::Text(Counted::new(format!("{}", whole(0) as u64)))),
-        "hex_text" => Ok(Value::Text(Counted::new(format!("{:0w$X}", whole(0) as u64, w = whole(1).clamp(1, 16) as usize)))),
-        "low_bits" => match whole(1) {
+        word::SHIFT_DOWN => places(1).map(|p| Value::Whole(((whole(0) as u64) >> p) as i64)),
+        word::UNSIGNED_TEXT => Ok(Value::Text(Counted::new(format!("{}", whole(0) as u64)))),
+        word::HEX_TEXT => Ok(Value::Text(Counted::new(format!("{:0w$X}", whole(0) as u64, w = whole(1).clamp(1, 16) as usize)))),
+        word::LOW_BITS => match whole(1) {
             64 => Ok(Value::Whole(whole(0))),
             count @ 0..=63 => Ok(Value::Whole((whole(0) as u64 & ((1u64 << count) - 1)) as i64)),
             count => Err(format!("a whole number has 64 bits, and its lowest {} were asked for", count)),
         },
-        "unsigned" | "unsigned_big" | "signed" | "signed_big" => part(whole(2), 8).map(|mut b| {
+        word::UNSIGNED | word::UNSIGNED_BIG | word::SIGNED | word::SIGNED_BIG => part(whole(2), 8).map(|mut b| {
             if function.ends_with("_big") {
                 b.reverse();
             }
@@ -1051,14 +1056,14 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             // (With a sign: the top bit of what was read is the sign of the whole.)
             Value::Whole(if function.starts_with("signed") && bits < 64 { ((n << (64 - bits)) as i64) >> (64 - bits) } else { n as i64 })
         }),
-        "float_at" => part(4, 4).map(|b| Value::Number(f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64)),
-        "double_at" => part(8, 8).map(|b| {
+        word::FLOAT_AT => part(4, 4).map(|b| Value::Number(f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64)),
+        word::DOUBLE_AT => part(8, 8).map(|b| {
             let mut all = [0u8; 8];
             all.copy_from_slice(&b);
             Value::Number(f64::from_le_bytes(all))
         }),
         // (Made straight from where the bytes lie: no row of its own for them between.)
-        "text_at" => (|| {
+        word::TEXT_AT => (|| {
             let bytes = bytes_seen(args.first())?;
             let (place, count) = (whole(1), whole(2));
             if !(1..=1 << 24).contains(&count) {
@@ -1070,7 +1075,7 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             Ok(Value::Text(Counted::new(String::from_utf8_lossy(&bytes[place as usize - 1..(place + count) as usize - 1]).into_owned())))
         })(),
         // (So many bytes from a place, none to all of them: a row of its own.)
-        "bytes_at" => (|| {
+        word::BYTES_AT => (|| {
             let bytes = bytes_seen(args.first())?;
             let (place, count) = (whole(1), whole(2));
             if place < 1 || count < 0 || (place - 1) as u64 + count as u64 > bytes.len() as u64 {
@@ -1078,29 +1083,119 @@ pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> 
             }
             Ok(bytes_out(&bytes[place as usize - 1..(place - 1 + count) as usize]))
         })(),
-        "bytes_of" => split(whole(1)).map(|b| bytes_out(&b)),
-        "bytes_of_big" => split(whole(1)).map(|mut b| {
+        word::BYTES_OF => split(whole(1)).map(|b| bytes_out(&b)),
+        word::BYTES_OF_BIG => split(whole(1)).map(|mut b| {
             b.reverse();
             bytes_out(&b)
         }),
-        "bytes_of_text" => match args.first() {
+        word::BYTES_OF_TEXT => match args.first() {
             Some(Value::Text(words)) => Ok(bytes_out(words.as_bytes())),
             _ => Err(String::from("Bravo itself went wrong here (a text was expected)")),
         },
-        "float_bytes" => match args.first() {
+        word::FLOAT_BYTES => match args.first() {
             Some(Value::Number(n)) => Ok(bytes_out(&(*n as f32).to_le_bytes())),
             _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
         },
-        "double_bytes" => match args.first() {
+        word::DOUBLE_BYTES => match args.first() {
             Some(Value::Number(n)) => Ok(bytes_out(&n.to_le_bytes())),
             _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
         },
-        "single" => match args.first() {
+        word::SINGLE => match args.first() {
             Some(Value::Number(n)) => Ok(Value::Number(*n as f32 as f64)),
             _ => Err(String::from("Bravo itself went wrong here (a number was expected)")),
         },
         _ => return None,
     })
+}
+
+/// Where a word is among `machine`'s words (worked out as Theos is built: a word that
+/// isn't there stops the build).
+const fn machine_word(name: &str) -> usize {
+    let (words, name) = (MACHINE.functions, name.as_bytes());
+    let mut k = 0;
+    while k < words.len() {
+        let word = words[k].name.as_bytes();
+        if word.len() == name.len() {
+            let mut i = 0;
+            while i < name.len() && word[i] == name[i] {
+                i += 1;
+            }
+            if i == name.len() {
+                return k;
+            }
+        }
+        k += 1;
+    }
+    panic!("`machine` has no such word")
+}
+
+/// The places of the words `machine_at` works out.
+mod word {
+    pub const BITS_AND: usize = super::machine_word("bits_and");
+    pub const BITS_OR: usize = super::machine_word("bits_or");
+    pub const BITS_XOR: usize = super::machine_word("bits_xor");
+    pub const BITS_NOT: usize = super::machine_word("bits_not");
+    pub const SHIFT_LEFT: usize = super::machine_word("shift_left");
+    pub const SHIFT_RIGHT: usize = super::machine_word("shift_right");
+    pub const ADD64: usize = super::machine_word("add64");
+    pub const SUB64: usize = super::machine_word("sub64");
+    pub const MUL64: usize = super::machine_word("mul64");
+    pub const DIV64: usize = super::machine_word("div64");
+    pub const MOD64: usize = super::machine_word("mod64");
+    pub const BELOW64: usize = super::machine_word("below64");
+    pub const COUNT_ONES: usize = super::machine_word("count_ones");
+    pub const FIRST_ONE: usize = super::machine_word("first_one");
+    pub const LAST_ONE: usize = super::machine_word("last_one");
+    pub const CRC32C_OVER: usize = super::machine_word("crc32c_over");
+    pub const CRC32_OVER: usize = super::machine_word("crc32_over");
+    pub const CRC16_OVER: usize = super::machine_word("crc16_over");
+    pub const SHA256_OF: usize = super::machine_word("sha256_of");
+    pub const AES_LOCKED: usize = super::machine_word("aes_locked");
+    pub const AES_OPENED: usize = super::machine_word("aes_opened");
+    pub const BYTES_XOR: usize = super::machine_word("bytes_xor");
+    pub const SHIFT_DOWN: usize = super::machine_word("shift_down");
+    pub const UNSIGNED_TEXT: usize = super::machine_word("unsigned_text");
+    pub const HEX_TEXT: usize = super::machine_word("hex_text");
+    pub const LOW_BITS: usize = super::machine_word("low_bits");
+    pub const UNSIGNED: usize = super::machine_word("unsigned");
+    pub const UNSIGNED_BIG: usize = super::machine_word("unsigned_big");
+    pub const SIGNED: usize = super::machine_word("signed");
+    pub const SIGNED_BIG: usize = super::machine_word("signed_big");
+    pub const FLOAT_AT: usize = super::machine_word("float_at");
+    pub const DOUBLE_AT: usize = super::machine_word("double_at");
+    pub const TEXT_AT: usize = super::machine_word("text_at");
+    pub const BYTES_AT: usize = super::machine_word("bytes_at");
+    pub const BYTES_OF: usize = super::machine_word("bytes_of");
+    pub const BYTES_OF_BIG: usize = super::machine_word("bytes_of_big");
+    pub const BYTES_OF_TEXT: usize = super::machine_word("bytes_of_text");
+    pub const FLOAT_BYTES: usize = super::machine_word("float_bytes");
+    pub const DOUBLE_BYTES: usize = super::machine_word("double_bytes");
+    pub const SINGLE: usize = super::machine_word("single");
+}
+
+/// `machine`'s place among the sub-languages, and which of its words are worked out here
+/// (`here`), by their places.
+pub const MACHINE_AT: usize = {
+    let mut k = 0;
+    while KITS[k].name.len() != 7 || KITS[k].name.as_bytes()[0] != b'm' || KITS[k].name.as_bytes()[2] != b'c' {
+        k += 1;
+    }
+    k
+};
+pub const MACHINE_HERE: [bool; MACHINE.functions.len()] = {
+    let mut here = [true; MACHINE.functions.len()];
+    let elsewhere = ["read_bytes", "write_bytes", "cores", "memory", "memory_free", "battery"];
+    let mut k = 0;
+    while k < elsewhere.len() {
+        here[machine_word(elsewhere[k])] = false;
+        k += 1;
+    }
+    here
+};
+
+/// One of `machine`'s words by its name (`None`: not one that's worked out here).
+pub fn machine(function: &str, args: &[Value]) -> Option<Result<Value, String>> {
+    machine_at(MACHINE.functions.iter().position(|w| w.name == function)?, args)
 }
 
 /// A list of numbers, whole or not, as numbers.

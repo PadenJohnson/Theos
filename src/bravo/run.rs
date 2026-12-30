@@ -3912,6 +3912,29 @@ impl<'a> Machine<'a> {
     #[inline(never)]
     fn kit_given(&mut self, k: u16, f: u16, mut given: [Value; 8], n: usize, line: u32, soon: Option<(u32, bool)>) -> Res<Option<Value>> {
         self.step(line)?;
+        // One of `machine`'s words that are worked out here (all but the files' and what the
+        // computer says of itself): reached by its place, with none of what the other
+        // sub-languages' words need looked into. What it's given is counted, and what it
+        // gives looked at, as below.
+        if k as usize == super::kit::MACHINE_AT && super::kit::MACHINE_HERE.get(f as usize) == Some(&true) {
+            for v in &given[..n] {
+                match v {
+                    Value::List(items) => self.room.takes(items.len() * VALUE + HEAD)?,
+                    Value::Bytes(b) => self.room.takes(b.len() + HEAD)?,
+                    Value::Int16s(b) => self.room.takes(b.len() * 2 + HEAD)?,
+                    Value::Int32s(b) => self.room.takes(b.len() * 4 + HEAD)?,
+                    Value::Text(words) => self.room.takes(words.len() * VALUE + HEAD)?,
+                    _ => {}
+                }
+            }
+            let word = &super::kit::MACHINE.functions[f as usize];
+            return match super::kit::machine_at(f as usize, &given[..n]) {
+                Some(Ok(v)) if !answers(word.gives, &v) => stop(line, format!("`{}` was answered with something that isn't what it gives (what's running this program went wrong)", word.name)),
+                Some(Ok(v)) => Ok(Some(v)),
+                Some(Err(why)) => stop(line, why),
+                None => stop(line, format!("Bravo itself went wrong here (`{}` isn't done here)", word.name)),
+            };
+        }
         let the = super::kit::KITS[k as usize];
         let mut function = the.functions[f as usize].name;
         // What's kept is files in the program's own folder, and whoever runs the program
@@ -4477,7 +4500,13 @@ fn entry(table: &Counted<Entries>, key: Value) -> Res<Value> {
 #[inline(never)]
 fn read_number(op: Op, list: Value, place: i64, line: u32) -> Res<Value> {
     let (size, big) = op.read().unwrap_or((1, false));
-    match super::kit::machine(if big { "unsigned_big" } else { "unsigned" }, &[list, Value::Whole(place), Value::Whole(size as i64)]) {
+    let word = match (op.read_signed(), big) {
+        (false, false) => "unsigned",
+        (false, true) => "unsigned_big",
+        (true, false) => "signed",
+        (true, true) => "signed_big",
+    };
+    match super::kit::machine(word, &[list, Value::Whole(place), Value::Whole(size as i64)]) {
         Some(Ok(v)) => Ok(v),
         Some(Err(e)) => stop(line, e),
         None => stop(line, "Bravo itself went wrong here (a number read out of bytes)"),
@@ -4511,7 +4540,7 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::LowW, Value::Whole(_), Value::Whole(c)) => return stop(line, format!("a whole number has 64 bits, and its lowest {} were asked for", c)),
         // (A number read out of a list's bytes: as the word's own Rust reads it, and says
         // when it can't.)
-        (Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8, list, Value::Whole(place)) => read_number(op, list, place, line)?,
+        (Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4, list, Value::Whole(place)) => read_number(op, list, place, line)?,
         // (The words a processor has an instruction for: of one whole number each.)
         (Op::OnesW, Value::Whole(x), _) => Value::Whole(x.count_ones() as i64),
         (Op::FirstW, Value::Whole(x), _) => Value::Whole(x.trailing_zeros() as i64),

@@ -3019,10 +3019,12 @@ impl<A: Asm> Maker<'_, A> {
                 self.ask_straight(what, op, x, y, whole, out);
                 self.put_truth(d, 0);
             }
-            // A number read out of a list of bytes (`unsigned`, `unsigned_big`): so many
-            // bytes at a place, which have to be there, in one instruction (two with the
-            // highest byte first: turned end for end, and moved down). Anything else (not
-            // a list of bytes after all, bytes that aren't there) is the interpreter's.
+            // A number read out of a list of bytes (`unsigned`, `unsigned_big`, `signed`,
+            // `signed_big`): so many bytes at a place, which have to be there, in one
+            // instruction (two with the highest byte first: turned end for end, and moved
+            // down; with a sign, moved up to the top and down again, the sign coming in).
+            // Anything else (not a list of bytes after all, bytes that aren't there) is the
+            // interpreter's.
             _ if op.read().is_some() && self.on_bytes(pc) == 1 && kd == Whole && x < self.chunk.locals && ky.is_none_or(|k| k == Whole) => {
                 let (size, big) = op.read().unwrap_or((1, false));
                 let out = self.out(pc);
@@ -3058,11 +3060,17 @@ impl<A: Asm> Maker<'_, A> {
                     8 => self.a.load_at(t, 0, 0),
                     _ => self.a.load_wide(t, 0, 0, size),
                 }
+                let (sign, up) = (op.read_signed(), 64 - 8 * size as u32);
                 if big {
                     self.a.reverse(t, t);
-                    if size < 8 {
-                        self.a.shift_k_u(t, t, 64 - 8 * size as u32);
+                    if size < 8 && sign {
+                        self.a.shift_k(false, t, t, up);
+                    } else if size < 8 {
+                        self.a.shift_k_u(t, t, up);
                     }
+                } else if sign {
+                    self.a.shift_k(true, t, t, up);
+                    self.a.shift_k(false, t, t, up);
                 }
                 if to.is_none() {
                     self.put_whole(d, 3);
