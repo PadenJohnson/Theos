@@ -7,21 +7,23 @@ Says, for each log: which Theos it was and on what, how long it ran, each app th
 (how long to its first picture, how it ended), what was pressed and where, every song and
 video that was played and how that went (how long to the first sound or picture, pauses and
 jumps, whether the sound ran dry or pictures came late), the songs and videos that couldn't
-be played, the marks the person testing made (F12, then M) with what led up to each, the
+be played, the marks the person testing made (F12, then M) with what led up to each and
+where the picture of the screen taken with it is (MARK01.PNG..., beside the log), the
 lines that say something went wrong, and the longest waits. A log from before lines had the
 time in front of them is read too; what needs the times is then left out.
 """
+import os
 import re
 import sys
 from collections import Counter
 
 STAMP = re.compile(r"^ {0,5}(\d+)\.(\d{3}) (.*)$")
 WRONG = re.compile(
-    r"KERNEL PANIC|stopped: |guard: .* stopped|didn't answer|RAN DRY|ran dry|NO PICTURE|can't |couldn't |Couldn't |"
+    r"KERNEL PANIC|stopped: |guard: .* stopped|didn't answer|RAN DRY|the sound ran dry|NO PICTURE|can't |couldn't |Couldn't |"
     r"\bfail|\bFAIL|\berror|Damaged|not ready in time [1-9]|no longer in the log"
 )
 # Said in every log, wrong or not.
-USUAL = re.compile(r"can't be read \(access denied\)|nvidia: |failover|error correction|errors? so far: 0")
+USUAL = re.compile(r"can't be read \(access denied\)|nvidia: |failover|error correction|errors? so far: 0|: 0 can't be played|not ready in time 0 times")
 
 
 def clock(seconds):
@@ -79,7 +81,7 @@ def digest(path):
         if looked:
             took = [int(re.search(r"looked into in (\d+) ms", t).group(1)) for t in looked]
             print("   %d videos looked into for their pictures: %d ms each on average, %d ms the slowest" % (len(looked), sum(took) // len(took), max(took)))
-        bad = [t for _, t in said if re.search(r"can't be (played|opened|shown)|NO PICTURE|can't (play|open)", t)]
+        bad = [t for _, t in said if re.search(r"can't be (played|opened|shown)|NO PICTURE|can't (play|open)", t) and " looked into (" not in t]
         for t in bad:
             print("   NOT PLAYABLE: " + t[:220])
         played = 0
@@ -98,8 +100,14 @@ def digest(path):
 
     marks = find(r"theos: MARK (\d+)")
     print("\n-- Marks made by the person testing (F12, then M): %s" % (len(marks) or "none"))
+    seen = set()
     for k, m in marks:
-        print("   %sMARK %s; before it:" % (at(k), m.group(1)))
+        # (A mark's second line says where its picture of the screen went.)
+        if m.group(1) in seen:
+            continue
+        seen.add(m.group(1))
+        picture = os.path.join(os.path.dirname(path) or ".", "MARK%02d.PNG" % int(m.group(1)))
+        print("   %sMARK %s%s; before it:" % (at(k), m.group(1), ", the screen as it was: " + picture if os.path.exists(picture) else " (no picture of the screen beside this log)"))
         for j in range(max(0, k - 12), k):
             print("        %s%s" % (at(j), texts[j][:170]))
 

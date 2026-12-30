@@ -190,9 +190,12 @@ first stick that has the `.cer` file is the last time it asks.
   closed; not while sound is playing), so a computer that's switched off by its button, or
   that hangs, still leaves a log.
 - **If something looks wrong, mark the moment**: F12, then M. A line goes into the log
-  (`MARK 1`, `MARK 2`, ...) with the time, and what happened just before it can be found
-  there afterwards. Nothing else needs writing down, though a word about what it was
-  helps.
+  (`MARK 1`, `MARK 2`, ...) with the time, and a picture of the screen as it was (without
+  the diagnostics over it) is saved beside the log as `MARK01.PNG`, `MARK02.PNG`, ... So
+  what happened just before, and what it looked like, can be found afterwards. Nothing
+  else needs writing down, though a word about what it was helps. (Print Screen still
+  saves a picture to Photos > Screenshots at any time; Alt with it, only the window in
+  front.)
 - **What the log holds**: each line has the time in front; a click is logged with what it
   landed on (which app's window and where in it, the taskbar, the menu); Music and Videos
   say what they found, what couldn't be played and why, and how each song and film went

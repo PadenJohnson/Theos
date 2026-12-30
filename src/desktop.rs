@@ -640,8 +640,10 @@ pub struct Desktop {
     capture: bool,
     /// F12 diagnostics overlay.
     show_log: bool,
-    /// Marks put in the log by the person at the keyboard (F12, then M).
+    /// Marks put in the log by the person at the keyboard (F12, then M), and the mark the
+    /// screenshot that's been asked for belongs to.
     marks: u32,
+    mark_shot: Option<u32>,
     /// The log is kept on the stick as Theos is used, without being asked: when it's next
     /// due, how much had been said when it was last saved, and whether the last try failed
     /// (no stick to save to: not tried again until a save that's asked for works).
@@ -945,6 +947,7 @@ impl Desktop {
             capture: false,
             show_log: false,
             marks: 0,
+            mark_shot: None,
             log_keep_at: 60 * HZ,
             log_kept: 0,
             log_keep_off: false,
@@ -3162,7 +3165,10 @@ impl Desktop {
         }
         crate::feel::doing("a screenshot");
         if let Some(img) = self.shot_img.take() {
-            self.save_screenshot(img);
+            match self.mark_shot.take() {
+                Some(n) => self.save_mark_picture(n, img),
+                None => self.save_screenshot(img),
+            }
             redraw = true;
         }
         crate::feel::doing("the desktop's small jobs");
@@ -3602,6 +3608,53 @@ impl Desktop {
         self.save_log_files("LASTLOG.TXT", true, true);
     }
 
+    /// Files to where the log is kept: the drive Theos started from, and when that's the
+    /// computer's own disk, a Theos stick or USB drive as well, to carry to another computer.
+    /// What to tell the person, and whether they were saved anywhere.
+    fn put_beside_log(&mut self, files: &[(&str, &[u8])]) -> (String, bool) {
+        let names: Vec<&str> = files.iter().map(|f| f.0).collect();
+        // USB sticks sometimes fail one transfer; a second try usually works.
+        let saved = crate::display::write_boot_files(&mut self.storage, &mut self.usb, files).or_else(|e| {
+            kprintln!("diagnostics: {} (trying again)", e);
+            crate::display::write_boot_files(&mut self.storage, &mut self.usb, files)
+        });
+        let internal = self.usb.boot_disk_id().is_some_and(|id| self.storage.boot_internal(id).is_some());
+        if internal {
+            let usb = self.usb.save_diagnostics(files).or_else(|e| {
+                kprintln!("diagnostics: to USB: {} (trying again)", e);
+                self.usb.save_diagnostics(files)
+            });
+            match (usb, saved) {
+                (Ok(label), _) => (format!("Saved {} on {} (and on this computer's disk)", names.join(", "), label), true),
+                (Err(e), Ok(())) => (format!("Saved {} on this computer's disk; not on a USB drive: {}", names.join(", "), e), true),
+                (Err(e), Err(e2)) => (format!("Couldn't save: {} ({})", e, e2), false),
+            }
+        } else {
+            match saved {
+                Ok(()) => (format!("Saved {} on the Theos stick", names.join(", ")), true),
+                Err(e) => (format!("Couldn't save to the Theos stick: {}", e), false),
+            }
+        }
+    }
+
+    /// A mark's picture of the screen (F12, then M), as it was under the diagnostics: a PNG
+    /// beside the log, `MARK01.PNG` for the first mark since Theos started. So what looked
+    /// wrong can be seen afterwards, and not only when it was. Where there's nowhere to keep
+    /// the log, it's a screenshot like any other, in Photos.
+    fn save_mark_picture(&mut self, n: u32, img: crate::image::Image) {
+        let t0 = Self::now();
+        let png = crate::image::encode_png(&img);
+        let name = format!("MARK{:02}.PNG", n);
+        let (msg, kept) = self.put_beside_log(&[(name.as_str(), png.as_slice())]);
+        if kept {
+            kprintln!("theos: MARK {}: the screen as it was, {}x{}, is {} beside the log ({} KB, {} ms): {}", n, img.w, img.h, name, png.len() / 1024, (Self::now() - t0) * 1000 / HZ, msg);
+            self.toast = Some((format!("Marked in the log, with a picture of the screen (mark {})", n), Self::now() + 4 * HZ));
+        } else {
+            kprintln!("theos: MARK {}: no picture beside the log ({}); kept as a screenshot if that can be", n, msg);
+            self.save_screenshot(img);
+        }
+    }
+
     /// The log (and the NVIDIA driver's findings) to the Theos stick, under `name`.
     pub fn save_log_as(&mut self, name: &'static str) {
         self.save_log_files(name, false, true);
@@ -3656,31 +3709,7 @@ impl Desktop {
         for (name, data) in &installed {
             files.push((name, data));
         }
-        let names: Vec<&str> = files.iter().map(|f| f.0).collect();
-        // USB sticks sometimes fail one transfer; a second try usually works.
-        let saved = crate::display::write_boot_files(&mut self.storage, &mut self.usb, &files).or_else(|e| {
-            kprintln!("diagnostics: {} (trying again)", e);
-            crate::display::write_boot_files(&mut self.storage, &mut self.usb, &files)
-        });
-        // Started from the computer's own disk (installed): to a Theos stick or USB drive as
-        // well, to carry to another computer.
-        let internal = self.usb.boot_disk_id().is_some_and(|id| self.storage.boot_internal(id).is_some());
-        let (msg, kept) = if internal {
-            let usb = self.usb.save_diagnostics(&files).or_else(|e| {
-                kprintln!("diagnostics: to USB: {} (trying again)", e);
-                self.usb.save_diagnostics(&files)
-            });
-            match (usb, saved) {
-                (Ok(label), _) => (format!("Saved {} on {} (and on this computer's disk)", names.join(", "), label), true),
-                (Err(e), Ok(())) => (format!("Saved {} on this computer's disk; not on a USB drive: {}", names.join(", "), e), true),
-                (Err(e), Err(e2)) => (format!("Couldn't save: {} ({})", e, e2), false),
-            }
-        } else {
-            match saved {
-                Ok(()) => (format!("Saved {} on the Theos stick", names.join(", ")), true),
-                Err(e) => (format!("Couldn't save to the Theos stick: {}", e), false),
-            }
-        };
+        let (msg, kept) = self.put_beside_log(&files);
         drop(report);
         if whole || !kept {
             kprintln!("diagnostics: {}", msg);
@@ -7775,9 +7804,18 @@ impl Desktop {
                     self.marks += 1;
                     let top = self.focused_app().map(|a| a.name()).unwrap_or("the desktop");
                     kprintln!("theos: MARK {}: the person at the keyboard marked this moment ({} in front)", self.marks, top);
-                    self.toast = Some((format!("Marked in the log (mark {})", self.marks), Self::now() + 4 * HZ));
                     self.show_log = false;
                     self.log_keep_at = Self::now() + 2 * HZ;
+                    // With a picture of the screen as it is under these diagnostics, taken
+                    // at the next drawing (the first 99 marks; the notice comes after it, so
+                    // it isn't in the picture).
+                    if self.marks <= 99 && !self.screen_off {
+                        self.mark_shot = Some(self.marks);
+                        self.shot_req = Some(Rect::new(0, 0, self.w, self.h));
+                        crate::intel::overlay_hold();
+                    } else {
+                        self.toast = Some((format!("Marked in the log (mark {})", self.marks), Self::now() + 4 * HZ));
+                    }
                 }
                 0x14 => {
                     // T: the NVIDIA driver's channel test (stage 3b).

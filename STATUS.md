@@ -199,8 +199,20 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
-- **A test's log that says how the test went** (30 December, evening; the laptop's next
-  try is the first with it). The laptop's log of build 1370 showed everything played
+- **A picture of the screen with each mark, and what the first full log showed** (30
+  December, later that evening). F12 then M now also keeps the screen as it was under the
+  diagnostics, as `MARK01.PNG`, `MARK02.PNG`, ... beside the log on the stick (tried in
+  the test machine as a Pi and, with a stick image, as a PC: the pictures read back are
+  right). The laptop's log of build 1371, the first with times and play-by-play, said in
+  three minutes: Music's four seconds to open are 1,341 folders of another drive walked
+  for songs (173 ms for the stick and Theos storage), Videos' three the same; **the sound
+  has gaps for the first twenty seconds after Music is opened**, while it looks into all
+  110 songs (26 times dry on the first four songs played, never after: the looking holds
+  up the topping-up; not mended yet); and Videos lists five TypeScript `.d.ts` files as
+  videos that can't be opened (not mended yet). Jumps were quick (sound again in 4 to 78
+  ms, a film's picture in 72 to 187), and every song could be played.
+- **A test's log that says how the test went** (30 December, evening; tried on the laptop
+  that evening: above). The laptop's log of build 1370 showed everything played
   without complaint, and couldn't say more: clicks were pairs of numbers, no line had a
   time, nothing said a pause, a jump, a gap in the sound or how long a picture took. Now:
   the time before every line; what each click landed on (the app and the place in it, a

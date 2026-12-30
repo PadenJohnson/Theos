@@ -9656,6 +9656,55 @@ front)`, a notice that says so, and the log saved two seconds on. For "something
 wrong just now": with the time before each line, the lines above the mark say what was
 going on.
 
+### A picture of the screen with each mark (later that evening)
+
+The laptop's owner asked whether a test takes pictures of the screen. It didn't: Print
+Screen has long saved one to Photos > Screenshots, but nobody trying Theos thinks to press
+it, and what the log can't say is what something looked like. So a mark takes one: F12,
+then M closes the diagnostics, the next drawing is kept (as Print Screen's is: the
+pointer isn't in it, a video on the overlay plane is drawn into it), made a PNG and saved
+beside the log as `MARK01.PNG`, `MARK02.PNG`, ... by the mark's number
+(`Desktop::save_mark_picture`; the first 99 marks since Theos started). The notice that
+says so comes after the picture is taken, so it isn't in it. Where there's nowhere to keep
+the log, the picture is a screenshot like any other, in Photos. The log's own saving of
+files to the stick, or to the disk and a stick, is one function for both now
+(`put_beside_log`). `tools/testlog.py` names the picture beside each mark.
+
+Tried: in the test machine as a Pi with Music open, the picture read back out of the
+library's image is Music's window and the taskbar as they were, 1024 by 768, 145 KB, 50
+ms, with neither the diagnostics nor the notice in it. On the emulated PC on
+the other Raspberry Pi, started from a disk image with a stick image plugged in:
+`MARK01.PNG` on the stick and on the disk, the stick's own notes still there, and the
+picture cut back out of the stick's image is the desktop as it was (1280 by 800, 1,314
+KB of a photograph; 4.4 seconds there, the test build on a processor emulated by a Pi 4:
+the laptop's time will be in its log).
+
+### What the first log with all this showed (build 1371 on the laptop, that evening)
+
+Three minutes on the Latitude E6530; read by `tools/testlog.py` in a second.
+
+- **Why Music takes four seconds to open there**: finding the songs took 4,016 ms, 173 of
+  it on the stick and in Theos storage (36 songs, 15 folders) and the rest walking 1,341
+  folders of another drive for 74 more (system sounds, by their names: 43 .wav and 28
+  .oga). Videos the same: 3,245 ms, 161 of it where its 27 films are. Not the reading of
+  the files, and not what moved into Bravo.
+- **Gaps in the sound for the first twenty seconds after Music is opened**: the first four
+  songs played ran dry 26 times in fourteen seconds; the nine after never did.
+  The gaps stop at the second the log says `110 songs looked into ... in 19290 ms of
+  work` (175 ms a song, the slowest 761): Music looks into every song when it opens, one
+  or more each time round, before it tops the sound up, and the output holds three tenths
+  of a second. A song played at once after opening is starved by the looking. Not mended
+  yet: the sound should be fed from where the looking can't hold it up.
+- **Videos takes TypeScript files for films**: five `.d.ts` files on that drive ("index.d.ts",
+  0 to 15 KB) are listed as videos that can't be opened (`.ts` is a transport stream's
+  ending too). Not mended yet.
+- What went well: jumps in songs gave sound again in 4 to 78 ms, in a film its picture in
+  72 to 187 ms; a film of 1,071 pictures had 6 not ready in time; all 110 songs can be
+  played, of seven kinds; the log saved itself half a minute in (438 ms).
+- The reader's own two mistakes, mended: it listed the line that says how many songs
+  can't be played among the songs that can't, and "never ran dry" among the lines that
+  say something went wrong.
+
 ### The tool that reads it
 
 `tools/testlog.py LOG...` gives the account of a test from its log: which Theos on which
