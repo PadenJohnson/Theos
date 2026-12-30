@@ -137,7 +137,7 @@ impl Told {
     fn open_given(function: &str, read: &mut Read, given: Vec<Value>) -> Result<Told, String> {
         let (said, _) = mediapart::run(function, given, &mut Reading(read));
         // (The kinds of file that can hold pictures; the rest are songs.)
-        let film = said.map_err(|stopped| why(stopped, matches!(function, "mp4_opened" | "mkv_opened" | "avi_opened")))?;
+        let film = said.map_err(|stopped| why(stopped, matches!(function, "mp4_opened" | "mkv_opened" | "avi_opened" | "ps_opened" | "ts_opened")))?;
         let nothing = Value::Nothing;
         let info = Info {
             duration_ms: whole(&film, 1) as u64,

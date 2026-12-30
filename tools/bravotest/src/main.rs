@@ -2619,7 +2619,7 @@ fn work(args: Vec<String>) -> i32 {
         Some("media") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
-            for name in ["film", "mp4", "mkv", "avi", "song", "flac", "caf", "ogg", "media"] {
+            for name in ["film", "mp4", "mkv", "avi", "song", "flac", "caf", "ogg", "mpeg", "media"] {
                 six::part(&mut score, &folder, name);
             }
             match args.get(1).map(|s| s.as_str()) {
@@ -4606,7 +4606,7 @@ fn parts_exact(score: &mut Score) {
     });
     seen::group(score, "media", |score| {
         let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
-        for name in ["film", "mp4", "mkv", "avi", "song", "flac", "caf", "ogg", "media"] {
+        for name in ["film", "mp4", "mkv", "avi", "song", "flac", "caf", "ogg", "mpeg", "media"] {
             six::part(score, &films, name);
         }
         mediacheck::exact(score);

@@ -22,3 +22,5 @@ pub mod songs;
 pub mod flacfile;
 #[path = "../reference/media/oggcaf.rs"]
 pub mod oggcaf;
+#[path = "../reference/media/streams.rs"]
+pub mod streams;

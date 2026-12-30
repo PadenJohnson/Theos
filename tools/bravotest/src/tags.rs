@@ -681,7 +681,7 @@ fn found(endings: &[&str], most: usize) -> Vec<std::path::PathBuf> {
             if p.is_dir() {
                 // (Not the files kept for the films' and songs' check, which are made to be
                 // wrong in every way and aren't anybody's library.)
-                if !matches!(p.file_name().and_then(|n| n.to_str()), Some("films" | "songs")) {
+                if !matches!(p.file_name().and_then(|n| n.to_str()), Some("films" | "songs" | "streams")) {
                     stack.push(p);
                 }
             } else if p.extension().and_then(|e| e.to_str()).is_some_and(|e| endings.contains(&e.to_ascii_lowercase().as_str())) && p.metadata().is_ok_and(|m| m.len() < 64 << 20) {

@@ -68,27 +68,50 @@ fn open(way: Way, read: &mut media::Read, size: u64) -> Result<Box<dyn Demux>, S
     if let Some(found) = sound(way, read, size, true) {
         return found;
     }
-    // Then the films, by theirs (below). Last, what doesn't begin as a film does may be
-    // frames of sound, each with its own header (MP3, AAC).
-    let film = head.len() >= 12 && (head[0..4] == [0x1A, 0x45, 0xDF, 0xA3] || &head[0..4] == b"RIFF" || [&b"ftyp"[..], b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot"].contains(&&head[4..8]));
-    if !film {
-        if let Some(found) = sound(way, read, size, false) {
-            return found;
-        }
-    }
-    let matroska = read(0, 4).is_some_and(|h| h == [0x1A, 0x45, 0xDF, 0xA3]);
-    if read(0, 12).is_some_and(|h| h.len() >= 12 && &h[0..4] == b"RIFF" && &h[8..12] == b"AVI ") {
+    // Then the films, by their first bytes: an AVI, an MP4 by its first box's name, an MKV.
+    if head.len() >= 12 && &head[0..4] == b"RIFF" && &head[8..12] == b"AVI " {
         return match way {
             Way::Old => media::avi::AviDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
             Way::New => media::told::Told::open("avi_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
         };
     }
-    match (way, matroska) {
-        (Way::Old, false) => media::mp4::Mp4Demux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
-        (Way::New, false) => media::told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
-        (Way::Old, true) => media::mkv::MkvDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
-        (Way::New, true) => media::told::Told::open("mkv_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+    let mp4 = |way: Way, read: &mut media::Read| match way {
+        Way::Old => media::mp4::Mp4Demux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        Way::New => media::told::Told::open("mp4_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+    };
+    if head.len() >= 8 && [&b"ftyp"[..], b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot"].contains(&&head[4..8]) {
+        return mp4(way, read);
     }
+    if head.len() >= 4 && head[0..4] == [0x1A, 0x45, 0xDF, 0xA3] {
+        return match way {
+            Way::Old => media::mkv::MkvDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+            Way::New => media::told::Told::open("mkv_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        };
+    }
+    // The MPEG streams: a transport stream by the first byte of three packets in a row (of
+    // 188 bytes, or 192 with four in front), a program stream by its first pack's code.
+    if let Some(more) = read(0, 600) {
+        let sync = |s: usize, step: usize| (0..3).all(|k| more.get(s + k * step) == Some(&0x47));
+        if sync(0, 188) || sync(4, 192) {
+            return match way {
+                Way::Old => media::streams::TsDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+                Way::New => media::told::Told::open("ts_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+            };
+        }
+    }
+    if head.len() >= 4 && head[0..4] == [0, 0, 1, 0xBA] {
+        return match way {
+            Way::Old => media::streams::PsDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+            Way::New => media::told::Told::open("ps_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>),
+        };
+    }
+    // Last, frames of sound, each with its own header (MP3, AAC).
+    if let Some(found) = sound(way, read, size, false) {
+        return found;
+    }
+    // (Theos says it can't read anything else. Here whatever is left is read as an MP4,
+    // which is how a damaged film's first bytes are tried on that reader.)
+    mp4(way, read)
 }
 
 /// Everything one way says of a file, as text. `deep`: every packet; else the first forty of
@@ -233,22 +256,23 @@ fn ready() {
     });
 }
 
-/// The folders of films and songs to try: the one `MEDIA_FILES` names, else the films and
-/// the songs kept for the checks (the songs: `makesongs.sh` and `craftsongs.py` make them,
-/// in `~/.cache/theos-test/tools` beside the films' own).
+/// The folders of films and songs to try: the one `MEDIA_FILES` names, else the films,
+/// the songs and the MPEG streams kept for the checks (the songs: `makesongs.sh` and
+/// `craftsongs.py` make them, in `~/.cache/theos-test/tools` beside the films' own; the
+/// streams: `makestreams.sh` and `craftstreams.py`).
 fn folders() -> Vec<PathBuf> {
     match std::env::var_os("MEDIA_FILES") {
         Some(named) => vec![PathBuf::from(named)],
         None => {
             let kept = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache/theos-test");
-            vec![kept.join("films"), kept.join("songs")]
+            vec![kept.join("films"), kept.join("songs"), kept.join("streams")]
         }
     }
 }
 
 /// Their files of the kinds read by the program so far, each folder's in order.
 fn files() -> Vec<PathBuf> {
-    const KINDS: [&str; 29] = ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka", "avi", "wav", "aif", "aiff", "aifc", "amr", "awb", "aac", "mp3", "mp2", "mp1", "mpa", "flac", "ogg", "oga", "opus", "ogv", "spx", "caf"];
+    const KINDS: [&str; 35] = ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka", "avi", "wav", "aif", "aiff", "aifc", "amr", "awb", "aac", "mp3", "mp2", "mp1", "mpa", "flac", "ogg", "oga", "opus", "ogv", "spx", "caf", "ts", "m2ts", "mts", "mpg", "mpeg", "vob"];
     let mut all = Vec::new();
     for folder in folders() {
         let mut found: Vec<PathBuf> = std::fs::read_dir(folder)

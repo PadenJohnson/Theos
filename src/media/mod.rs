@@ -1,5 +1,6 @@
 //! Playing videos from phones and computers. A container reader (MP4/MOV, AVI, MKV/WebM,
-//! MPEG program and transport streams) turns the file into packets of picture and sound;
+//! MPEG program and transport streams, the sound files: all the films' program in Bravo,
+//! `media.bravo`, asked through `told.rs`) turns the file into packets of picture and sound;
 //! decoders turn those into pictures and sound; `Engine` puts it together for the Videos app.
 
 // Some codec settings are only used by decoders still to come.
@@ -17,7 +18,6 @@ pub mod audiofile;
 pub mod dec;
 pub mod dts;
 pub mod engine;
-pub mod es;
 pub mod flac;
 pub mod mc;
 pub mod mpa;
@@ -38,8 +38,6 @@ pub mod vp8;
 pub mod vp8tab;
 pub mod vp9;
 pub mod vorbistab;
-pub mod mpegps;
-pub mod mpegts;
 pub mod tags;
 pub mod theora;
 pub mod told;
@@ -67,11 +65,11 @@ pub fn open_demux(read: &mut Read, size: u64) -> Result<Box<dyn Demux>, String> 
     if let Some(more) = read(0, 600) {
         let sync = |s: usize, step: usize| (0..3).all(|k| more.get(s + k * step) == Some(&0x47));
         if sync(0, 188) || sync(4, 192) {
-            return mpegts::TsDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>);
+            return told::Told::open("ts_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>);
         }
     }
     if head.len() >= 4 && head[0..4] == [0, 0, 1, 0xBA] {
-        return mpegps::PsDemux::open(read, size).map(|d| Box::new(d) as Box<dyn Demux>);
+        return told::Told::open("ps_opened", read, size).map(|d| Box::new(d) as Box<dyn Demux>);
     }
     // MP3 and AAC files without a tag: frame after frame from the start.
     if let Some(r) = audiofile::open(read, size, false) {

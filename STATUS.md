@@ -199,6 +199,20 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Films' files in Bravo: the MPEG streams, the last of them** (30 December; not tried
+  on a real computer). Program streams (.mpg, .vob from DVDs) and transport streams (.ts,
+  .m2ts) are read by the films' program (`mpeg.bravo`); `mpegps.rs`, `mpegts.rs` and
+  `es.rs`, 832 lines of Rust, are gone. Nothing inside a film's or a song's file is read
+  by Rust any more. Held to the Rust on 829 streams (45 written by FFmpeg, 784 byte by
+  byte): 823 the same, read for read; on six the Rust stopped. 200 mistakes planted, 168
+  found at first; the ten that showed something to mend are found now. Six streams
+  played in Videos in the test machine as a Pi, two as a PC. What it costs is in the
+  notes: a transport stream's picture is joined from pieces of 184 bytes at 2.8
+  millionths of a second each, a thirteenth of a Pi 5's core for a Blu-ray's 40 megabits
+  a second where the Rust took a thousandth; a word that joins part of one row onto
+  another would bring it down. Left of the films' files in Rust: telling a film's kind
+  by its first bytes (thirty lines), then the decoders.
+
 - **Bravo's machine code: a number read out of bytes with how many not written out,
   called straight** (30 December; not tried on a real computer). `unsigned`,
   `unsigned_big`, `signed` and `signed_big` with the count in a name or a sum (or 3, 5, 6
@@ -1904,9 +1918,10 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    films' and songs' files (about 3,700 lines): unpacking, not decoding. Begun 26
    December: the program, the one piece of Rust that asks it and the check, with MP4 and
    MOV (584 lines), then MKV and WebM that evening (595), then AVI on 27 December
-   (331), then the sound files on 30 December (Ogg and Ogg films, FLAC, MP3, AAC, WAV
-   and AIFF, CAF, AMR: 1,509); left: the MPEG streams (772); and a camera's unpacked
-   sound handed over a chunk at a time. After those (22 December: Rust replaced entirely, "Decided"):
+   (331), then on 30 December the sound files (Ogg and Ogg films, FLAC, MP3, AAC, WAV
+   and AIFF, CAF, AMR: 1,509) and the MPEG streams (832): all of it. Left: a camera's
+   unpacked sound handed over a chunk at a time, and a word that joins part of one row
+   onto another (a transport stream's pictures are put together 184 bytes at a time). After those (22 December: Rust replaced entirely, "Decided"):
    the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
    part, left: listing a folder takes 3.6 times the Rust's time (5 millionths of a
    second a name: a list of bytes, a text and a record made by Rust for each), a block of the index is copied once to have its

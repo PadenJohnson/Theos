@@ -7,7 +7,8 @@
 -- The kinds of file so far: MP4, MOV, M4V and 3GP (`mp4.bravo`); MKV and WebM (`mkv.bravo`);
 -- AVI (`avi.bravo`); and the files that are nothing but sound: AMR, AAC with a header on
 -- every frame, MP3 and MP2, WAV and AIFF (`song.bravo`), FLAC (`flac.bravo`), CAF
--- (`caf.bravo`), and Ogg, with Ogg films (`ogg.bravo`).
+-- (`caf.bravo`), and Ogg, with Ogg films (`ogg.bravo`); and MPEG streams, program and
+-- transport (`mpeg.bravo`).
 
 use machine
 use drive
@@ -19,10 +20,11 @@ use "song"
 use "flac"
 use "caf"
 use "ogg"
+use "mpeg"
 
 -- A film or a song open: which kind of file (1: MP4 and its like; 2: MKV and WebM; 3: AVI;
 -- 4: a file that's nothing but sound; 5: a FLAC file; 6: a CAF file of packets; 7: an Ogg
--- file of sound; 8: an Ogg film), how long it lasts in thousandths of a second, its
+-- file of sound; 8: an Ogg film; 9: an MPEG stream), how long it lasts in thousandths of a second, its
 -- pictures and its sound if it has them, and where each is being read (an MP4's two
 -- tracks, or the file of another kind as it's kept).
 record Film
@@ -41,6 +43,7 @@ record Film
     caf: Caf
     ogg: Ogg
     ogv: Ogv
+    mpeg: Mpeg
 end
 
 -- An MP4's index with every sample of its two tracks written out (`rows`), for the Video
@@ -76,6 +79,7 @@ function mp4_opened(size: whole) returns Film can fail
         caf: no_caf(),
         ogg: no_ogg(),
         ogv: no_ogv(),
+        mpeg: no_mpeg(),
     )
     if m.seen then
         f.picture = pictures(m.picture)
@@ -113,6 +117,7 @@ function mkv_opened(size: whole) returns Film can fail
         caf: no_caf(),
         ogg: no_ogg(),
         ogv: no_ogv(),
+        mpeg: no_mpeg(),
     )
 end
 
@@ -135,6 +140,7 @@ function avi_opened(size: whole) returns Film can fail
         caf: no_caf(),
         ogg: no_ogg(),
         ogv: no_ogv(),
+        mpeg: no_mpeg(),
     )
 end
 
@@ -156,6 +162,7 @@ function bare(kind: whole, lasts: whole) returns Film
         caf: no_caf(),
         ogg: no_ogg(),
         ogv: no_ogv(),
+        mpeg: no_mpeg(),
     )
 end
 
@@ -212,6 +219,25 @@ function ogg_film(size: whole) returns Film can fail
     f.sound = o.sound
     f.ogg = o.ogg
     return f
+end
+
+-- An MPEG stream opened: a program stream (.mpg, .vob), or a transport stream (.ts, .m2ts).
+function stream_film(o: MpegOpened) returns Film
+    var f = bare(9, o.lasts)
+    f.seen = o.seen
+    f.picture = o.picture
+    f.heard = o.heard
+    f.sound = o.sound
+    f.mpeg = o.mpeg
+    return f
+end
+
+function ps_opened(size: whole) returns Film can fail
+    return stream_film(try ps_begun(size))
+end
+
+function ts_opened(size: whole) returns Film can fail
+    return stream_film(try ts_begun(size))
 end
 
 -- An ID3 tag's whole length, as its first ten bytes say it (the tag, and its foot of ten
@@ -287,6 +313,9 @@ end
 
 -- The next packet of pictures, and of sound (nothing: there are no more).
 function next_video(change f: Film) returns maybe Packet
+    if f.kind is 9 then
+        return mpeg_next(change f.mpeg, true)
+    end
     if f.kind is 8 then
         return ogv_next(change f.ogv)
     end
@@ -303,6 +332,9 @@ function next_video(change f: Film) returns maybe Packet
 end
 
 function next_audio(change f: Film) returns maybe Packet
+    if f.kind is 9 then
+        return mpeg_next(change f.mpeg, false)
+    end
     if f.kind is 4 then
         return song_next(change f.song)
     end
@@ -333,6 +365,9 @@ end
 -- The pictures put at the key picture at a time (millionths of a second) or before it, as
 -- near as the file allows: when that one is shown.
 function seek_video(change f: Film, us: whole) returns whole
+    if f.kind is 9 then
+        return mpeg_sought_pictures(change f.mpeg, us)
+    end
     if f.kind is 8 then
         return ogv_sought(change f.ogv, us)
     end
@@ -350,7 +385,9 @@ end
 
 -- The sound put at a time.
 function seek_audio(change f: Film, us: whole)
-    if f.kind is 4 then
+    if f.kind is 9 then
+        mpeg_sought_sound(change f.mpeg, us)
+    else if f.kind is 4 then
         song_sought(change f.song, us)
     else if f.kind is 5 then
         flac_sought(change f.flac, us)

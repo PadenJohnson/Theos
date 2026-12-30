@@ -153,6 +153,7 @@ may point the other way now.)
 - [PDF colour functions in Bravo (2026-12-27, later)](#pdf-colour-functions-in-bravo-2026-12-27-later)
 - [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
 - [Songs' files in Bravo: every kind that's nothing but sound, and Ogg films (2026-12-30, morning)](#songs-files-in-bravo-every-kind-thats-nothing-but-sound-and-ogg-films-2026-12-30-morning)
+- [Films' files in Bravo: the MPEG streams, the last of them (2026-12-30, afternoon)](#films-files-in-bravo-the-mpeg-streams-the-last-of-them-2026-12-30-afternoon)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -9460,6 +9461,128 @@ only the Pi 5 had (links to the Ogg files alone, for the planting).
 
 The MPEG streams (`mpegps.rs` and `mpegts.rs`, 772 lines), and the thirty lines that tell
 a film's kind by its first bytes; then the decoders, which are another matter.
+
+## Films' files in Bravo: the MPEG streams, the last of them (2026-12-30, afternoon)
+
+The last kind of film file to move into the films' program: MPEG streams, the program
+streams of DVDs and camcorders (.mpg, .vob) and the transport streams of television and
+Blu-ray (.ts, .m2ts). `src/media/mpegps.rs`, `mpegts.rs` and `es.rs` were 832 lines of
+Rust; they're `mpeg.bravo` now (1,159 lines as the formatter writes them, a thing to a
+line), and gone from the kernel. Of what's inside a film's or a song's file, nothing is
+read by Rust any more: what's left there is the thirty lines that tell a film's kind by
+its first bytes, and the piece that asks the program.
+
+### What an MPEG stream is, and what's read of it
+
+Neither kind has an index. Pictures and sound lie mixed, in pieces, with a time on some
+of them (90,000 to the second, 33 bits, so it goes round after a day and two hours).
+
+- **A program stream** is packs and PES packets, each beginning 00 00 01 and a number
+  that says whose it is: pictures (E0 to EF), MPEG sound (C0 to DF), and "private stream
+  1", in which a DVD keeps AC-3, DTS and plain sound, each behind a number of its own and
+  a small head. A PES packet's head is one of two sorts (MPEG-2's says how long it is;
+  MPEG-1's is stuffing, a buffer's size, then the time). A picture runs over several PES
+  packets: a new one begins at each time. How the pictures are packed (MPEG-2, MPEG-4,
+  H.264) and how big they are is read from their first bytes. The file's first two
+  megabytes are gone through for the streams and the earliest time, its last two for the
+  last.
+- **A transport stream** is packets of 188 bytes (192 on a Blu-ray, four in front), each
+  with a number that says whose it is. Two tables say which numbers there are: the first
+  names the program's table, which names each stream and what it holds (sixteen kinds of
+  pictures and sound by their numbers; private data by its descriptors, or, where those
+  say nothing, by the first bytes of the data itself). A PES packet lies over as many
+  transport packets as it needs.
+- **Going to a time**, in both: the place is guessed from how far through the film the
+  time is, the first packet from there that will do is found (for pictures, a key one,
+  told by what follows its start codes), and by its time the guess is made again, eight
+  times at the most. The guess is a product past what 64 bits hold (a file's length times
+  a time); the program works it out a bit at a time (`share_of`), to the same byte.
+
+### Held to the Rust
+
+As before: the Rust kept word for word in the check's folder
+(`reference/media/streams.rs`), every file opened both ways, and everything each says of
+it written down and compared, with every read of the file.
+
+FFmpeg writes 45 streams every way it packs them (`makestreams.sh`, beside the songs'
+maker: MPEG-1 and 2, a Video CD's, a DVD's with AC-3, DTS and plain sound of 16 and 24
+bits, H.264 and MPEG-4 in a program stream; transport streams with MPEG-2, H.264, HEVC
+and MPEG-4 pictures and MP2, MP3, AAC, AC-3, E-AC-3, DTS and Opus sound, a Blu-ray's with
+its plain sound, one that begins a day in, long ones to go to a time in).
+`craftstreams.py` writes 784 more byte by byte around noise: 417 program streams (every
+stream's number, every sort of PES head, a DVD's sound said every way, lengths that lie,
+start codes astray, times that go backwards and round) and 367 transport streams (the
+two tables written every way and never, every kind a table can name, private data that
+says what it is and that doesn't, packets with things fitted in before the data and with
+no data, a first byte that isn't one, the file cut in the middle of a packet), each also
+cut short and with bytes changed. 115 MB.
+
+**805 of the first 811 came out the same on the first run, read for read**: 66,451 packets. On
+the other six the Rust stopped: three tables whose own length is less than the head they
+begin with, or that begin past their packet's end (a subtraction below nought, a read
+past the end), where the program says there are no pictures or sound in the stream; and
+three with bytes changed that the program reads.
+
+**Mistakes planted** (`plant.py`): 200 in `mpeg.bravo`, against the streams that aren't
+long ones, to keep each run short. 168 were found. Of the 32 missed, eighteen were no
+mistake. Ten showed nine things the files hadn't tried, and eighteen files were written
+for them: a PES packet that's a head of nine bytes and nothing more, carried in a
+transport stream; the pictures' first packet, and private data's, before the tables at
+the file's very start; a DVD's plain sound whose first packet is its own head and
+nothing more; H.264 key pictures with no settings before them, among pictures that
+begin with a note; the pictures' size in the last three bytes there are of them; the
+program's table in packets whose number has both bytes set; private stream 1's packets
+too short to have a head; packets that say a PES packet begins in them and begin with a
+byte that isn't 0; private data whose first two bytes are half of DTS's. All ten are
+found now. Three more are found by the long streams, which the planting had left out.
+And one can't be arranged by a file: a time gone to that is to the millionth of a second
+a key picture's.
+
+**823 of the 829 streams the same, read for read**, with those.
+
+### What it costs
+
+| (Raspberry Pi 5, from memory) | The Rust | The program |
+|---|---|---|
+| Opening a program stream | 0.9 thousandths of a second | 1.9 |
+| a transport stream | 1.5 to 2.0 | 2.0 to 2.6 |
+| A packet of a DVD's film | 22 millionths of a second | 62 |
+| of a transport stream, MPEG-2 at 1 megabit a second | 2.8 | 16 |
+| of one with pictures of 200,000 bytes each | 37 | 3,040 |
+
+The last line is the one to know. A transport stream's picture is put together from
+pieces of 184 bytes, and each piece is taken out of what was read and joined on: 2.8
+millionths of a second a piece. For a Blu-ray's 40 megabits a second that's 27,000 pieces
+a second, a thirteenth of a Pi 5's core, where the Rust took a thousandth. It plays (the
+pictures' decoding costs far more), and a word that joins a part of one row onto another
+without taking it out first would bring it down: noted for the machine code's list.
+
+### In Theos
+
+On the ARM kernel in the test machine, Videos played six: an MPEG-2 program stream, a
+DVD's with AC-3 and one with plain sound, transport streams with H.264 and with MPEG-2
+pictures, and a Blu-ray's. On the emulated PC (four cores; built on the Pi 5, run on the
+Pi 4), a transport stream with H.264 and a DVD's program stream. The films' program is
+803 KB of machine code on ARM with the streams in, 1,138 KB on a PC.
+
+### What else was tried
+
+- **Every file damaged once more by chance**, films, songs and streams together: 6,608
+  tried, 6,551 read the same both ways, and the Rust stopped on 57, of which the program
+  called 22 damaged and read on in 35.
+- **All of it again**, since the check opens a file as the kernel does and the order it
+  tries the kinds in has the streams in it now: 6,559 films, songs and streams, 9.9
+  million packets, the same.
+- **A PC's machine code**: every stream by `qemu-x86_64` on the Pi 5, the same.
+- **The walks**: Videos and Music, each with its film or song played, on the ARM kernel.
+- **Everything else**: the whole of `bravotest`, 1,512 checks, none failed, on the Pi 5
+  (29 minutes) and on the Pi 4.
+
+### What's left of the films' files in Rust
+
+Telling a film's kind by its first bytes (`media::open_demux`, thirty lines), which could
+be the program's too now that it reads every kind; then the decoders, which are another
+matter: 40,000 lines.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

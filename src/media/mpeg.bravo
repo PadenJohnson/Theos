@@ -1,0 +1,1159 @@
+-- MPEG streams: program streams (.mpg, .mpeg, .vob from DVDs, camcorders' .mod and .tod)
+-- and transport streams (.ts, .m2ts, .mts: television, camcorders, Blu-ray). Neither has an
+-- index: pictures and sound lie mixed, in pieces with a time on some of them, and a time is
+-- gone to by guessing the place and looking. A file of functions for `media.bravo`.
+--
+-- A program stream is packs and PES packets, each beginning 00 00 01 and a number that says
+-- whose it is; a DVD's AC-3, DTS and plain sound are in "private stream 1" with a number of
+-- their own. A picture runs over several PES packets: a new one begins at each time.
+--
+-- A transport stream is packets of 188 bytes (192 on a Blu-ray), each with a number that
+-- says whose it is; two tables say which numbers there are and what each holds.
+--
+-- Read for read as the Rust read them until 30 December 2026 (`src/media/mpegps.rs`,
+-- `mpegts.rs` and `es.rs`; `tools/bravotest media` holds this to them).
+
+use machine
+use drive
+use "film"
+
+-- One stream of a file being read: the pictures, or the sound. `id`: the PES packets'
+-- number (a program stream) or the packets' (a transport stream). `sub`: a DVD's number
+-- inside private stream 1 (-1: none). `at`: where in the file it's read next. `data`: the
+-- picture or packet being put together. `stamp`: its time (`stamped`: it has one).
+-- `marked`: its transport packet said a picture can be made from it alone. `started`: a
+-- first piece with a time has been seen. `waiting`: packets ready and not handed out yet.
+-- `done`: the file's end has been reached. `skip_before`: packets before this time are
+-- passed over (`skipping`: there is such a time).
+record Stream
+    there: truth
+    id: whole
+    sub: whole
+    at: whole
+    data: list of byte
+    stamped: truth
+    stamp: whole
+    marked: truth
+    started: truth
+    waiting: list of Packet
+    done: truth
+    skipping: truth
+    skip_before: whole
+end
+
+-- An MPEG stream open. `packets`: a transport stream (else a program stream). `last`: how
+-- long the file is. `zero`: the first time in it, which is the film's start. `coded`: how
+-- the pictures are packed (as `Picture` numbers it), for telling a key picture. `long` and
+-- `sync`: a transport packet's length and where its first byte lies in it. `first`: where
+-- the first packet with a time is. `lasts`: thousandths of a second.
+record Mpeg
+    packets: truth
+    last: whole
+    zero: whole
+    coded: whole
+    long: whole
+    sync: whole
+    first: whole
+    lasts: whole
+    v: Stream
+    a: Stream
+end
+
+record MpegOpened
+    lasts: whole
+    seen: truth
+    picture: Picture
+    heard: truth
+    sound: Sound
+    mpeg: Mpeg
+end
+
+function no_stream() returns Stream
+    return Stream(
+        there: false,
+        id: 0,
+        sub: -1,
+        at: 0,
+        data: [],
+        stamped: false,
+        stamp: 0,
+        marked: false,
+        started: false,
+        waiting: [],
+        done: false,
+        skipping: false,
+        skip_before: 0,
+    )
+end
+
+-- A stream to be read afresh from a place.
+function stream_at(id: whole, sub: whole, at: whole) returns Stream
+    var s = no_stream()
+    s.there = true
+    s.id = id
+    s.sub = sub
+    s.at = at
+    return s
+end
+
+function no_mpeg() returns Mpeg
+    return Mpeg(
+        packets: false,
+        last: 0,
+        zero: 0,
+        coded: 0,
+        long: 188,
+        sync: 0,
+        first: 0,
+        lasts: 0,
+        v: no_stream(),
+        a: no_stream(),
+    )
+end
+
+-- ---- What both kinds share ----------------------------------------------------------------------
+
+-- A PES packet's time: 33 bits in five bytes, at a place counted from 0.
+function pes_time(d: list of byte, p: whole) returns whole
+    return bits_and(shift_down(d[p + 1], 1), 7) * 1073741824 + d[p + 2] * 4194304 + shift_down(d[p + 3], 1) * 32768 + d[p + 4] * 128 + shift_down(d[p + 5], 1)
+end
+
+-- The head of the PES packet that is `n` bytes of a row from `from` (counted from 0): three
+-- numbers (1 if it has a time, the time, how long the head is), or an empty list where no
+-- PES packet begins there. MPEG-2's heads say how long they are; MPEG-1's are stuffing, a
+-- buffer's size, then the time.
+function pes_head(d: list of byte, from: whole, n: whole) returns list of whole
+    if n < 9 or d[from + 1] is not 0 or d[from + 2] is not 0 or d[from + 3] is not 1 then
+        return []
+    end
+    if bits_and(d[from + 7], 192) is 128 then
+        let long = min(9 + d[from + 9], n)
+        if bits_and(d[from + 8], 128) is not 0 and n >= 14 then
+            return [1, pes_time(d, from + 9), long]
+        end
+        return [0, 0, long]
+    end
+    var p = 6
+    while p < n and d[from + p + 1] is 255
+        p = p + 1
+    end
+    if p < n and bits_and(d[from + p + 1], 192) is 64 then
+        p = p + 2
+    end
+    if p < n then
+        let kind = shift_down(d[from + p + 1], 4)
+        if kind is 2 and n >= p + 5 then
+            return [1, pes_time(d, from + p), p + 5]
+        end
+        if kind is 3 and n >= p + 10 then
+            return [1, pes_time(d, from + p), p + 10]
+        end
+    end
+    return [0, 0, min(p + 1, n)]
+end
+
+-- Where the byte after the next start code (00 00 01) is in a row, looked for from a place
+-- (both counted from 0); -1: there's none.
+function code_after(d: list of byte, from: whole) returns whole
+    var i = from
+    let n = count(d)
+    while i + 3 <= n
+        if d[i + 3] is 1 and d[i + 2] is 0 and d[i + 1] is 0 then
+            return i + 3
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+-- Does a picture's data begin one that can be made from it alone? By what follows its
+-- start codes, for each way of packing (H.264 and HEVC with start codes, MPEG-2, MPEG-4);
+-- any other way, every picture is taken to.
+function key_picture(coded: whole, d: list of byte) returns truth
+    if coded is not 2 and coded is not 4 and coded is not 5 and coded is not 7 then
+        return true
+    end
+    let n = count(d)
+    var i = code_after(d, 0)
+    while i >= 0
+        if i < n then
+            let b = d[i + 1]
+            if coded is 2 then
+                let kind = bits_and(b, 31)
+                if kind is 5 or kind is 7 then
+                    return true
+                end
+            else if coded is 4 then
+                let kind = bits_and(shift_down(b, 1), 63)
+                if (kind >= 16 and kind <= 21) or (kind >= 32 and kind <= 34) then
+                    return true
+                end
+            else if coded is 7 then
+                if b is 179 or b is 184 then
+                    return true
+                end
+                -- (A picture's head: ten bits that count, then its kind, 1 for a key one.)
+                if b is 0 and i + 2 < n then
+                    if bits_and(shift_down(d[i + 3], 3), 7) is 1 then
+                        return true
+                    end
+                end
+            else
+                if b is 176 or b is 179 or (b >= 32 and b <= 47) then
+                    return true
+                end
+                if b is 182 and i + 1 < n then
+                    if shift_down(d[i + 2], 6) is 0 then
+                        return true
+                    end
+                end
+            end
+        end
+        i = code_after(d, i)
+    end
+    return false
+end
+
+-- How big the pictures are, from an MPEG-1 or 2 sequence's head if there's one: two
+-- numbers, or an empty list.
+function mpeg_size(d: list of byte) returns list of whole
+    let n = count(d)
+    var i = code_after(d, 0)
+    while i >= 0
+        if i < n then
+            if d[i + 1] is 179 then
+                if i + 4 > n then
+                    return []
+                end
+                return [
+                    d[i + 2] * 16 + shift_down(d[i + 3], 4),
+                    bits_and(d[i + 3], 15) * 256 + d[i + 4],
+                ]
+            end
+        end
+        i = code_after(d, i)
+    end
+    return []
+end
+
+-- How a program stream's pictures are packed, from their first bytes: MPEG-2 (7), MPEG-4
+-- (5) or H.264 with start codes (2); MPEG-2 where nothing says.
+function packing_of(d: list of byte) returns whole
+    let n = count(d)
+    var i = code_after(d, 0)
+    while i >= 0
+        if i < n then
+            let b = d[i + 1]
+            if b is 179 then
+                return 7
+            end
+            if b is 176 or b is 181 then
+                return 5
+            end
+            if bits_and(b, 31) is 7 and bits_and(b, 128) is 0 then
+                return 2
+            end
+        end
+        i = code_after(d, i)
+    end
+    return 7
+end
+
+-- A time in the file as millionths of a second from the film's start. Times count 90,000
+-- to the second.
+function stream_time(m: Mpeg, stamp: whole) returns whole
+    var d = stamp - m.zero
+    -- (A transport stream's times go round after 33 bits.)
+    if m.packets and d < -4294967296 then
+        d = d + 8589934592
+    end
+    return over_signed(d * 100, 9)
+end
+
+-- One whole number divided by another above nought, towards nought (as Rust divides).
+function over_signed(a: whole, b: whole) returns whole
+    if a < 0 then
+        return 0 - (0 - a) div b
+    end
+    return a div b
+end
+
+-- `a` times `b` over `c`, exactly, where the product may be past what 64 bits hold: for
+-- `b` from 0 to `c`, and `c` above 0 (so the answer is no more than `a`).
+function share_of(a: whole, b: whole, c: whole) returns whole
+    var q = 0
+    var r = 0
+    var bit = 62
+    while bit >= 0
+        q = q * 2
+        r = r * 2
+        if r >= c then
+            q = q + 1
+            r = r - c
+        end
+        if bits_and(shift_down(a, bit), 1) is 1 then
+            r = r + b
+            if r >= c then
+                q = q + 1
+                r = r - c
+            end
+        end
+        bit = bit - 1
+    end
+    return q
+end
+
+-- A stream's picture or packet being put together, made a packet that waits (nothing is
+-- made of none).
+function put_by(m: Mpeg, change s: Stream, video: truth)
+    if count(s.data) is 0 then
+        return
+    end
+    let data = s.data
+    s.data = []
+    var key = true
+    if video and not (m.packets and s.marked) then
+        key = key_picture(m.coded, data)
+    end
+    var packet = Packet(timed: false, at: 0, data: data, key: key)
+    if s.stamped then
+        packet.timed = true
+        packet.at = stream_time(m, s.stamp)
+    end
+    add(change s.waiting, packet)
+end
+
+-- The first packet that waits and isn't before the time a stream is passing up to, taken
+-- off (nothing: none waits).
+function waiting_one(change s: Stream) returns maybe Packet
+    while count(s.waiting) > 0
+        let p = s.waiting[1]
+        remove(change s.waiting, 1)
+        if not s.skipping or not p.timed or p.at >= s.skip_before then
+            s.skipping = false
+            return p
+        end
+    end
+    return nothing
+end
+
+-- ---- Program streams ----------------------------------------------------------------------------
+
+-- The next PES packet at or after a place in a row (counted from 0): its number, where it
+-- begins and how long it is, as three numbers. Packs' and systems' heads are passed over.
+-- An empty list: more of the file is needed.
+function next_unit(d: list of byte, from: whole) returns list of whole
+    let n = count(d)
+    var p = from
+    while p + 6 <= n
+        if d[p + 3] is not 1 or d[p + 2] is not 0 or d[p + 1] is not 0 then
+            p = p + 1
+        else
+            let id = d[p + 4]
+            if id is 186 then
+                -- (A pack's head: MPEG-2's is 14 bytes and stuffing, MPEG-1's 12.)
+                if p + 14 > n then
+                    return []
+                end
+                if bits_and(d[p + 5], 192) is 64 then
+                    p = p + 14 + bits_and(d[p + 14], 7)
+                else
+                    p = p + 12
+                end
+            else if id >= 187 then
+                return [id, p, 6 + d[p + 5] * 256 + d[p + 6]]
+            else
+                -- (The end's code, or a start code that strayed into the data.)
+                p = p + 4
+            end
+        end
+    end
+    return []
+end
+
+-- What a PES packet (`n` bytes of a row from `from`) holds for a stream: four numbers (1 if
+-- it has a time, the time, where its data begins and how long that is); an empty list
+-- where it isn't that stream's.
+function unit_data(d: list of byte, from: whole, n: whole, id: whole, sub: whole) returns list of whole
+    if n < 4 or d[from + 4] is not id then
+        return []
+    end
+    let head = pes_head(d, from, n)
+    if count(head) is 0 then
+        return []
+    end
+    var at = head[3]
+    if sub >= 0 then
+        -- (Private stream 1: the stream's own number, then a small head of its own.)
+        if at >= n or d[from + at + 1] is not sub then
+            return []
+        end
+        if sub >= 128 and sub <= 143 then
+            at = at + 4
+        else if sub >= 160 and sub <= 175 then
+            at = at + 7
+        else
+            at = at + 1
+        end
+        if at > n then
+            return []
+        end
+    end
+    return [head[1], head[2], from + at, n - at]
+end
+
+-- A program stream opened. Its first 2,097,152 bytes are gone through for the first stream
+-- of pictures and the first of sound, and the earliest time; how the pictures are packed
+-- and how big they are is read from their first bytes; how long it lasts, from the last
+-- time in the file's last 2,097,152 bytes.
+function ps_begun(size: whole) returns MpegOpened can fail
+    var head: list of byte = []
+    if have h = read_drive(0, min(2097152, size)) then
+        head = h
+    else
+        fail "Can't read the file"
+    end
+    let n = count(head)
+    var zero = 0
+    var timed = false
+    var p = 0
+    var pictures = -1
+    var sounds = -1
+    var sub = -1
+    var sound = sound_of(3, [], "")
+    var first: list of byte = []
+    while true
+        let unit = next_unit(head, p)
+        if count(unit) is 0 then
+            leave
+        end
+        let id = unit[1]
+        let at = unit[2]
+        let long = unit[3]
+        if at + long > n then
+            leave
+        end
+        let stamp = pes_head(head, at, long)
+        if count(stamp) is not 0 then
+            if stamp[1] is 1 and (not timed or stamp[2] < zero) then
+                zero = stamp[2]
+                timed = true
+            end
+        end
+        if id >= 224 and id <= 239 then
+            if pictures < 0 or (id is pictures and count(first) < 65536) then
+                pictures = id
+                let data = unit_data(head, at, long, id, -1)
+                if count(data) is not 0 then
+                    first = first & bytes_at(head, data[3] + 1, data[4])
+                end
+            end
+        else if id >= 192 and id <= 223 then
+            if sounds < 0 then
+                sounds = id
+                sound = sound_of(3, [], "")
+                sound.rate = 0
+                sound.channels = 2
+            end
+        else if id is 189 and sounds < 0 and count(stamp) is not 0 then
+            let from = stamp[3]
+            if from < long then
+                let s = head[at + from + 1]
+                if s >= 128 and s <= 135 then
+                    sounds = id
+                    sub = s
+                    sound = sound_of(4, [], "")
+                    sound.rate = 48000
+                    sound.channels = 2
+                else if s >= 136 and s <= 143 then
+                    sounds = id
+                    sub = s
+                    sound = sound_of(10, [], "")
+                    sound.rate = 48000
+                    sound.channels = 2
+                else if s >= 160 and s <= 167 and long - from > 6 then
+                    -- (A DVD's plain sound: a byte says how many bits, the rate and the channels.)
+                    let f = head[at + from + 6]
+                    sounds = id
+                    sub = s
+                    if shift_down(f, 6) is 0 then
+                        sound = pcm(16, true, false)
+                    else
+                        sound = sound_of(0, [], "DVD PCM (20/24-bit)")
+                    end
+                    sound.rate = 48000
+                    if bits_and(f, 48) is 16 then
+                        sound.rate = 96000
+                    end
+                    sound.channels = bits_and(f, 7) + 1
+                end
+            end
+        end
+        p = at + long
+    end
+    if pictures < 0 and sounds < 0 then
+        fail "No pictures or sound found in this file"
+    end
+    var m = no_mpeg()
+    m.last = size
+    var picture = picture_of(0, [], "")
+    if pictures >= 0 then
+        m.coded = packing_of(first)
+        picture = picture_of(m.coded, [], "")
+        let big = mpeg_size(first)
+        if count(big) is not 0 then
+            picture.wide = big[1]
+            picture.tall = big[2]
+        end
+        m.v = stream_at(pictures, -1, 0)
+    end
+    if sounds >= 0 then
+        m.a = stream_at(sounds, sub, 0)
+    end
+    m.zero = zero
+    -- (How long: the last time near the file's end.)
+    if have tail = read_drive(max(size - 2097152, 0), 2097152) then
+        let t = count(tail)
+        var last = 0
+        var found = false
+        p = 0
+        while true
+            let unit = next_unit(tail, p)
+            if count(unit) is 0 then
+                leave
+            end
+            if unit[2] + unit[3] > t then
+                leave
+            end
+            let stamp = pes_head(tail, unit[2], unit[3])
+            if count(stamp) is not 0 then
+                if stamp[1] is 1 then
+                    last = stamp[2]
+                    found = true
+                end
+            end
+            p = unit[2] + max(unit[3], 1)
+        end
+        if found then
+            m.lasts = max(last - zero, 0) div 90
+        end
+    end
+    return MpegOpened(
+        lasts: m.lasts,
+        seen: pictures >= 0,
+        picture: picture,
+        heard: sounds >= 0,
+        sound: sound,
+        mpeg: m,
+    )
+end
+
+-- A program stream's next packet of pictures or of sound: 262,144 bytes of the file at a
+-- time are gone through for the stream's PES packets. A picture is the PES packets from one
+-- with a time to the next with one; sound is handed on a PES packet at a time.
+function ps_next(m: Mpeg, change s: Stream, video: truth) returns maybe Packet
+    if not s.there then
+        return nothing
+    end
+    while true
+        if have p = waiting_one(change s) then
+            return p
+        end
+        if s.done then
+            return nothing
+        end
+        let chunk = read_drive(s.at, 262144) or else []
+        let n = count(chunk)
+        var p = 0
+        var progressed = false
+        while true
+            let unit = next_unit(chunk, p)
+            if count(unit) is 0 then
+                leave
+            end
+            let at = unit[2]
+            let long = unit[3]
+            if at + long > n then
+                leave
+            end
+            progressed = true
+            let data = unit_data(chunk, at, long, s.id, s.sub)
+            if count(data) is not 0 then
+                if video then
+                    if data[1] is 1 then
+                        if s.started then
+                            put_by(m, change s, true)
+                        end
+                        s.stamped = true
+                        s.stamp = data[2]
+                        s.started = true
+                    end
+                    if s.started then
+                        s.data = s.data & bytes_at(chunk, data[3] + 1, data[4])
+                    end
+                else if data[4] > 0 then
+                    var packet = Packet(
+                        timed: false,
+                        at: 0,
+                        data: bytes_at(chunk, data[3] + 1, data[4]),
+                        key: true,
+                    )
+                    if data[1] is 1 then
+                        packet.timed = true
+                        packet.at = stream_time(m, data[2])
+                    end
+                    add(change s.waiting, packet)
+                end
+            end
+            p = at + long
+        end
+        if not progressed or n < 64 then
+            s.done = true
+            if s.started then
+                put_by(m, change s, video)
+            end
+        else
+            s.at = s.at + p
+            if s.at >= m.last then
+                s.done = true
+                put_by(m, change s, video)
+            end
+        end
+    end
+    return nothing
+end
+
+-- ---- Transport streams ----------------------------------------------------------------------------
+
+-- Where a transport packet's data begins (after its head of four bytes and what may be
+-- fitted in before the data), for the packet at a place in a row (counted from 0); -1: it
+-- has none.
+function data_from(d: list of byte, p: whole, long: whole) returns whole
+    let fitted = bits_and(shift_down(d[p + 4], 4), 3)
+    if fitted is 1 then
+        return 4
+    end
+    if fitted is 3 then
+        let from = 5 + d[p + 5]
+        if from > long then
+            return -1
+        end
+        return from
+    end
+    return -1
+end
+
+-- The number a transport packet is of.
+function packet_of(d: list of byte, p: whole) returns whole
+    return bits_and(d[p + 2], 31) * 256 + d[p + 3]
+end
+
+-- Does a row of a stream's descriptors hold one of a kind?
+function has_kind(desc: list of byte, kind: whole) returns truth
+    var i = 0
+    while i + 2 <= count(desc)
+        if desc[i + 1] is kind then
+            return true
+        end
+        i = i + 2 + desc[i + 2]
+    end
+    return false
+end
+
+-- The four letters a stream is registered by, if its descriptors have them ("" if not).
+function registered(desc: list of byte) returns text
+    var i = 0
+    while i + 2 <= count(desc)
+        if desc[i + 1] is 5 and desc[i + 2] >= 4 and i + 6 <= count(desc) then
+            return text_at(desc, i + 3, 4)
+        end
+        i = i + 2 + desc[i + 2]
+    end
+    return ""
+end
+
+-- How a stream's pictures are packed, by the kind the table says it is (as `Picture`
+-- numbers it; -1: it isn't pictures; 0: VC-1, which Theos can't show).
+function pictures_kind(kind: whole, desc: list of byte) returns whole
+    if kind is 1 or kind is 2 then
+        return 7
+    end
+    if kind is 16 then
+        return 5
+    end
+    if kind is 27 then
+        return 2
+    end
+    if kind is 36 then
+        return 4
+    end
+    if kind is 234 then
+        return 0
+    end
+    if kind is 6 and registered(desc) is "HEVC" then
+        return 4
+    end
+    return -1
+end
+
+-- A stream's sound by the kind the table says it is, or by what its descriptors say; a
+-- sound of kind -1 where the table doesn't say.
+function sounds_kind(kind: whole, desc: list of byte) returns Sound
+    if kind is 3 or kind is 4 then
+        return sound_of(3, [], "")
+    end
+    if kind is 15 then
+        return sound_of(2, [], "")
+    end
+    if kind is 17 then
+        return sound_of(0, [], "AAC (LATM)")
+    end
+    if kind is 129 then
+        return sound_of(4, [], "")
+    end
+    if kind is 135 then
+        return sound_of(5, [], "")
+    end
+    if kind is 130 or kind is 133 or kind is 134 then
+        return sound_of(10, [], "")
+    end
+    if kind is 128 then
+        return sound_of(0, [], "Blu-ray PCM")
+    end
+    if kind is 6 then
+        let named = registered(desc)
+        if has_kind(desc, 106) or named is "AC-3" then
+            return sound_of(4, [], "")
+        end
+        if has_kind(desc, 122) or named is "EAC3" then
+            return sound_of(5, [], "")
+        end
+        if has_kind(desc, 123) then
+            return sound_of(10, [], "")
+        end
+        if count(named) >= 3 and part(named, 1, 3) is "DTS" then
+            return sound_of(10, [], "")
+        end
+    end
+    return sound_of(-1, [], "")
+end
+
+-- What sound a stream of private data holds, from the first bytes of its first PES packet
+-- in the file's first 4,194,304 bytes (a sound of kind -1: it can't be told).
+function sound_heard(m: Mpeg, id: whole) returns Sound
+    let none = sound_of(-1, [], "")
+    if have d = read_drive(0, 4194304) then
+        let packets = count(d) div m.long
+        for k from 0 to packets - 1
+            let p = k * m.long + m.sync
+            if d[p + 1] is 71 and bits_and(d[p + 2], 64) is not 0 and packet_of(d, p) is id then
+                let from = data_from(d, p, m.long - m.sync)
+                if from < 0 then
+                    return none
+                end
+                let n = m.long - m.sync - from
+                let head = pes_head(d, p + from, n)
+                if count(head) is 0 then
+                    return none
+                end
+                let at = head[3]
+                if at + 6 > n then
+                    return none
+                end
+                let b = p + from + at
+                if d[b + 1] is 127 and d[b + 2] is 254 then
+                    if d[b + 3] is 128 and d[b + 4] is 1 then
+                        return sound_of(10, [], "")
+                    end
+                    return none
+                end
+                if d[b + 1] is 11 and d[b + 2] is 119 then
+                    if shift_down(d[b + 6], 3) > 10 then
+                        return sound_of(5, [], "")
+                    end
+                    return sound_of(4, [], "")
+                end
+                if d[b + 1] is 255 and bits_and(d[b + 2], 246) is 240 then
+                    return sound_of(2, [], "")
+                end
+                if d[b + 1] is 255 and bits_and(d[b + 2], 224) is 224 and bits_and(d[b + 2], 6) is not 0 then
+                    return sound_of(3, [], "")
+                end
+                return none
+            end
+        end
+    end
+    return none
+end
+
+-- The first time of a stream (or, `first` false, the last) in so many bytes of the file
+-- from a place: the time and where its packet is, as two numbers; an empty list: none.
+function time_in(m: Mpeg, from: whole, long: whole, id: whole, first: truth) returns list of whole
+    let start = from div m.long * m.long
+    var found: list of whole = []
+    if have d = read_drive(start, long) then
+        let n = count(d)
+        -- (Where the packets begin: the file may be cut in the middle of one.)
+        var off = 0
+        while off + m.long * 3 <= n
+            if d[off + m.sync + 1] is 71 and d[off + m.sync + m.long + 1] is 71 and d[off + m.sync + m.long * 2 + 1] is 71 then
+                leave
+            end
+            off = off + 1
+        end
+        let packets = (n - off) div m.long
+        for k from 0 to packets - 1
+            let p = off + k * m.long + m.sync
+            if d[p + 1] is 71 and bits_and(d[p + 2], 64) is not 0 and packet_of(d, p) is id then
+                let at = data_from(d, p, m.long - m.sync)
+                if at >= 0 then
+                    let head = pes_head(d, p + at, m.long - m.sync - at)
+                    if count(head) is not 0 then
+                        if head[1] is 1 then
+                            found = [head[2], start + off + k * m.long]
+                            if first then
+                                leave
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return found
+end
+
+-- A transport stream opened: the packets' length found, the two tables read from the
+-- file's first 8,388,608 bytes (which program there is, then which streams it has and what
+-- each holds), the first stream of pictures and the first of sound taken, and the first
+-- and last times found, for where the film begins and how long it lasts.
+function ts_begun(size: whole) returns MpegOpened can fail
+    var head: list of byte = []
+    if have h = read_drive(0, 1536) then
+        head = h
+    else
+        fail "Can't read the file"
+    end
+    var m = no_mpeg()
+    m.packets = true
+    m.last = size
+    if count(head) > 376 and head[1] is 71 and head[189] is 71 and head[377] is 71 then
+        m.long = 188
+        m.sync = 0
+    else if count(head) > 388 and head[5] is 71 and head[197] is 71 and head[389] is 71 then
+        m.long = 192
+        m.sync = 4
+    else
+        fail "Not an MPEG transport stream"
+    end
+    let inside = m.long - m.sync
+    -- (Each stream the table names: what kind it says it is, its number, its descriptors.)
+    var kinds: list of whole = []
+    var ids: list of whole = []
+    var descs: list of list of byte = []
+    var table = -1
+    var pos = 0
+    while pos < min(size, 8388608) and count(kinds) is 0
+        var chunk: list of byte = []
+        if have c = read_drive(pos, m.long * 512) then
+            chunk = c
+        else
+            leave
+        end
+        if count(chunk) is 0 then
+            leave
+        end
+        for k from 0 to count(chunk) div m.long - 1
+            let p = k * m.long + m.sync
+            if chunk[p + 1] is 71 and bits_and(chunk[p + 2], 64) is not 0 then
+                let id = packet_of(chunk, p)
+                let from = data_from(chunk, p, inside)
+                if from >= 0 and from < inside then
+                    -- (A table's section begins after a byte that says how far on it is.)
+                    let s = p + from + 1 + chunk[p + from + 1]
+                    let n = p + inside - s
+                    if id is 0 and table < 0 and n >= 12 and chunk[s + 1] is 0 then
+                        -- (The first table: the first program that isn't number 0.)
+                        let long = min(bits_and(chunk[s + 2], 15) * 256 + chunk[s + 3], n - 3)
+                        var i = 8
+                        while i + 4 <= 3 + long - 4
+                            if chunk[s + i + 1] * 256 + chunk[s + i + 2] is not 0 then
+                                table = bits_and(chunk[s + i + 3], 31) * 256 + chunk[s + i + 4]
+                                leave
+                            end
+                            i = i + 4
+                        end
+                    else if id is table and n >= 12 and chunk[s + 1] is 2 then
+                        let long = min(bits_and(chunk[s + 2], 15) * 256 + chunk[s + 3], n - 3)
+                        var i = 12 + bits_and(chunk[s + 11], 15) * 256 + chunk[s + 12]
+                        while i + 5 <= 3 + long - 4
+                            let more = bits_and(chunk[s + i + 4], 15) * 256 + chunk[s + i + 5]
+                            add(change kinds, chunk[s + i + 1])
+                            add(change ids, bits_and(chunk[s + i + 2], 31) * 256 + chunk[s + i + 3])
+                            var desc: list of byte = []
+                            if i + 5 <= n then
+                                desc = bytes_at(chunk, s + i + 6, min(i + 5 + more, n) - (i + 5))
+                            end
+                            add(change descs, desc)
+                            i = i + 5 + more
+                        end
+                        leave
+                    end
+                end
+            end
+        end
+        pos = pos + count(chunk)
+    end
+    var picture = picture_of(0, [], "")
+    var sound = sound_of(0, [], "")
+    for k from 1 to count(kinds)
+        var taken = false
+        if not m.v.there then
+            let coded = pictures_kind(kinds[k], descs[k])
+            if coded >= 0 then
+                m.coded = coded
+                picture = picture_of(coded, [], "")
+                if coded is 0 then
+                    picture = picture_of(0, [], "VC-1")
+                end
+                m.v = stream_at(ids[k], -1, 0)
+                taken = true
+            end
+        end
+        if not taken and not m.a.there then
+            var heard = sounds_kind(kinds[k], descs[k])
+            -- (Private data that doesn't say what it is: the data itself is looked at.)
+            if heard.codec < 0 and kinds[k] is 6 then
+                heard = sound_heard(m, ids[k])
+            end
+            if heard.codec >= 0 then
+                sound = heard
+                sound.rate = 0
+                sound.channels = 2
+                m.a = stream_at(ids[k], -1, 0)
+            end
+        end
+    end
+    if not m.v.there and not m.a.there then
+        fail "No pictures or sound found in this stream"
+    end
+    -- (Where the film begins and how long it lasts: its first and last times.)
+    var id = m.a.id
+    if m.v.there then
+        id = m.v.id
+    end
+    let first = time_in(m, 0, 4194304, id, true)
+    let last = time_in(m, max(size - 4194304, 0), 4194304, id, false)
+    if count(first) is not 0 then
+        m.zero = first[1]
+        m.first = first[2]
+        if count(last) is not 0 then
+            var across = last[1] - first[1]
+            if across < 0 then
+                across = across + 8589934592
+            end
+            m.lasts = across div 90
+        end
+    end
+    m.v.at = m.first
+    m.a.at = m.first
+    return MpegOpened(
+        lasts: m.lasts,
+        seen: m.v.there,
+        picture: picture,
+        heard: m.a.there,
+        sound: sound,
+        mpeg: m,
+    )
+end
+
+-- A transport stream's next packet of pictures or of sound: 512 packets of the file at a
+-- time are gone through for the stream's own, whose data is put together from one packet
+-- that begins a PES packet to the next.
+function ts_next(m: Mpeg, change s: Stream, video: truth) returns maybe Packet
+    if not s.there then
+        return nothing
+    end
+    let inside = m.long - m.sync
+    while true
+        if have p = waiting_one(change s) then
+            return p
+        end
+        if s.done then
+            return nothing
+        end
+        let chunk = read_drive(s.at, m.long * 512) or else []
+        if count(chunk) < m.long or s.at >= m.last then
+            -- (The end: what's being put together is the last packet.)
+            s.done = true
+            if s.started then
+                put_by(m, change s, video)
+            end
+        else
+            for k from 0 to count(chunk) div m.long - 1
+                let p = k * m.long + m.sync
+                if chunk[p + 1] is 71 and packet_of(chunk, p) is s.id then
+                    let from = data_from(chunk, p, inside)
+                    if from >= 0 then
+                        var begun = false
+                        if bits_and(chunk[p + 2], 64) is not 0 then
+                            let head = pes_head(chunk, p + from, inside - from)
+                            if count(head) is not 0 then
+                                if s.started then
+                                    put_by(m, change s, video)
+                                end
+                                s.started = true
+                                s.stamped = head[1] is 1
+                                s.stamp = head[2]
+                                s.marked = bits_and(chunk[p + 4], 32) is not 0 and chunk[p + 5] > 0 and bits_and(chunk[p + 6], 64) is not 0
+                                s.data = s.data & bytes_at(chunk, p + from + head[3] + 1, inside - from - head[3])
+                                begun = true
+                            end
+                        end
+                        if not begun and s.started then
+                            s.data = s.data & bytes_at(chunk, p + from + 1, inside - from)
+                        end
+                    end
+                end
+            end
+            s.at = s.at + count(chunk) div m.long * m.long
+        end
+    end
+    return nothing
+end
+
+-- ---- Either kind ----------------------------------------------------------------------------------
+
+function mpeg_next(change m: Mpeg, video: truth) returns maybe Packet
+    if video then
+        var s = m.v
+        m.v = no_stream()
+        var found: maybe Packet = nothing
+        if m.packets then
+            found = ts_next(m, change s, true)
+        else
+            found = ps_next(m, change s, true)
+        end
+        m.v = s
+        return found
+    end
+    var s = m.a
+    m.a = no_stream()
+    var found: maybe Packet = nothing
+    if m.packets then
+        found = ts_next(m, change s, false)
+    else
+        found = ps_next(m, change s, false)
+    end
+    m.a = s
+    return found
+end
+
+-- Going to a time: the place is guessed from how far through the film the time is, the
+-- first packet from there that will do is found (for pictures, a key one), and by its time
+-- the guess is made again, eight times at the most. The time come to.
+function mpeg_sought(change m: Mpeg, us: whole, video: truth) returns whole
+    let whole_time = max(m.lasts, 1) * 1000
+    var from = 0
+    var most = 3000
+    if m.packets then
+        from = m.first
+        most = 2000
+    end
+    let span = max(m.last - from, 0)
+    var target = us
+    var come = 0
+    for attempt from 0 to 7
+        var pos = from + share_of(span, min(max(target, 0), whole_time), whole_time)
+        if m.packets then
+            pos = pos div m.long * m.long
+        end
+        if video then
+            if not m.v.there then
+                return 0
+            end
+            m.v = stream_at(m.v.id, m.v.sub, pos)
+        else
+            if not m.a.there then
+                return 0
+            end
+            m.a = stream_at(m.a.id, m.a.sub, pos)
+        end
+        -- (Packets from there until one that will do.)
+        var found = false
+        var good = Packet(timed: false, at: 0, data: [], key: false)
+        repeat most times
+            if have p = mpeg_next(change m, video) then
+                if p.key and (m.packets or p.timed) then
+                    good = p
+                    found = true
+                    leave
+                end
+            else
+                leave
+            end
+        end
+        if found then
+            var t = 0
+            if good.timed then
+                t = good.at
+            end
+            come = t
+            if video then
+                insert(change m.v.waiting, 1, good)
+            else
+                insert(change m.a.waiting, 1, good)
+            end
+            if (t <= us and us - t < 3000000) or target <= 0 then
+                leave
+            end
+            -- (Too late, or much too early: aimed again.)
+            if t > us then
+                target = target - (t - us + 1000000)
+            else
+                target = target + (us - t) div 2
+            end
+        else
+            -- (Nothing that will do after there, near the end: aimed earlier.)
+            if target <= 0 then
+                leave
+            end
+            target = target - 2000000 * (attempt + 1)
+        end
+    end
+    return come
+end
+
+-- The pictures put at a key picture near a time: when that one is shown.
+function mpeg_sought_pictures(change m: Mpeg, us: whole) returns whole
+    if us <= 0 then
+        if m.v.there then
+            var from = 0
+            if m.packets then
+                from = m.first
+            end
+            m.v = stream_at(m.v.id, m.v.sub, from)
+        end
+        return 0
+    end
+    return mpeg_sought(change m, us, true)
+end
+
+-- The sound put at a time (what's a tenth of a second or more before it is passed over).
+function mpeg_sought_sound(change m: Mpeg, us: whole)
+    if us <= 0 then
+        if m.a.there then
+            var from = 0
+            if m.packets then
+                from = m.first
+            end
+            m.a = stream_at(m.a.id, m.a.sub, from)
+        end
+        return
+    end
+    let come = mpeg_sought(change m, us, false)
+    if m.a.there then
+        m.a.skipping = true
+        m.a.skip_before = us - 100000
+    end
+end
