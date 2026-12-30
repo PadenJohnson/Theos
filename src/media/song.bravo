@@ -1,0 +1,766 @@
+-- Sound files that are nothing but sound: AMR (a phone's voice notes), AAC with a header on
+-- every frame, WAV and AIFF (plain samples, or samples as numbers with a point), and MP3
+-- (and MP2). What each one's sound is, how long it lasts, its packets one at a time, and
+-- going to a time. A file of functions for `media.bravo`.
+--
+-- Read for read as the Rust read them until 30 December 2026 (`src/media/audiofile.rs`;
+-- `tools/bravotest media` holds this to it).
+
+use machine
+use drive
+use "film"
+
+-- A sound file open: which kind (1: AMR; 2: AAC with a header on every frame; 3: plain
+-- samples; 4: MP3), and where it's being read. `first` and `last`: where its sound begins
+-- and where it ends. `at`: the next byte to read (for plain samples, counted from where they
+-- begin). `done`: how many frames or samples have gone by (an MP3's begins below nought,
+-- by `delay`: the samples at its start that are the packer's, not sound). `rate`: samples a
+-- second. `speed`: bytes a second, about, for going to a time (an MP3's: thousands of bits
+-- a second). `frame`: bytes to a sample of every channel. `from` and `long`: where plain
+-- samples begin and how many bytes of them. `table` and `bytes`: an MP3's hundred places,
+-- one for each hundredth of its time, each a 256th of `bytes` (no table: empty). `lasts`:
+-- how long an MP3 lasts, in thousandths of a second.
+record Song
+    form: whole
+    wide: truth
+    first: whole
+    last: whole
+    at: whole
+    done: whole
+    rate: whole
+    speed: whole
+    frame: whole
+    from: whole
+    long: whole
+    table: list of byte
+    bytes: whole
+    delay: whole
+    lasts: whole
+end
+
+-- A sound file as it's opened: how long it lasts (thousandths of a second), what its sound
+-- is, and the file open.
+record SongOpened
+    lasts: whole
+    sound: Sound
+    song: Song
+end
+
+function no_song() returns Song
+    return Song(
+        form: 0,
+        wide: false,
+        first: 0,
+        last: 0,
+        at: 0,
+        done: 0,
+        rate: 0,
+        speed: 0,
+        frame: 0,
+        from: 0,
+        long: 0,
+        table: [],
+        bytes: 0,
+        delay: 0,
+        lasts: 0,
+    )
+end
+
+-- So many samples at so many a second, as a time in millionths of a second.
+function micros(samples: whole, rate: whole) returns whole
+    return over(samples * 1000000, max(rate, 1))
+end
+
+-- A byte of a row, counted from 0.
+function at0(d: list of byte, k: whole) returns whole
+    return d[k + 1]
+end
+
+-- ---- AMR ----------------------------------------------------------------------------------
+
+-- How many bytes follow a frame's first byte, by the frame's kind (the four bits in the
+-- middle of that byte), for the narrow kind and the wide.
+function amr_follow(wide: truth, first_byte: whole) returns whole
+    let kind = bits_and(shift_down(first_byte, 3), 15)
+    if wide then
+        return [17, 23, 32, 36, 40, 46, 50, 58, 60, 5, 0, 0, 0, 0, 0, 0][kind + 1]
+    end
+    return [12, 13, 15, 17, 19, 20, 26, 31, 5, 0, 0, 0, 0, 0, 0, 0][kind + 1]
+end
+
+-- An AMR file opened. Its frames are a fiftieth of a second each and of several lengths:
+-- how long it lasts is reckoned from the first frames' average.
+function amr_begun(size: whole) returns SongOpened can fail
+    var h: list of byte = []
+    if have top = read_drive(0, 16) then
+        h = top
+    else
+        fail "Can't read the file"
+    end
+    var wide = false
+    var first = 0
+    if count(h) >= 9 and text_at(h, 1, 9) is "#!AMR-WB\n" then
+        wide = true
+        first = 9
+    else if count(h) >= 6 and text_at(h, 1, 6) is "#!AMR\n" then
+        first = 6
+    else
+        fail "This AMR file has more than one channel, which Theos can't play yet"
+    end
+    let d = read_drive(first, 4096) or else []
+    var p = 0
+    var n = 0
+    while p < count(d)
+        p = p + 1 + amr_follow(wide, at0(d, p))
+        n = n + 1
+    end
+    var frame_long = 32
+    if n > 0 then
+        frame_long = max(p div n, 1)
+    end
+    var rate = 8000
+    if wide then
+        rate = 16000
+    end
+    var sound = sound_of(9, [], "")
+    sound.big = wide
+    sound.rate = rate
+    sound.channels = 1
+    var s = no_song()
+    s.form = 1
+    s.wide = wide
+    s.first = first
+    s.last = size
+    s.at = first
+    return SongOpened(lasts: max(size - first, 0) div frame_long * 20, sound: sound, song: s)
+end
+
+-- Ten frames (a fifth of a second) as a packet.
+function amr_next(change s: Song) returns maybe Packet
+    let d = read_drive(s.at, 640) or else []
+    var p = 0
+    var n = 0
+    while n < 10 and p < count(d)
+        let long = 1 + amr_follow(s.wide, at0(d, p))
+        if p + long > count(d) then
+            leave
+        end
+        p = p + long
+        n = n + 1
+    end
+    if p is 0 or s.at >= s.last then
+        return nothing
+    end
+    let moment = s.done * 20000
+    s.at = s.at + p
+    s.done = s.done + n
+    return Packet(timed: true, at: moment, data: bytes_at(d, 1, p), key: true)
+end
+
+-- (The frames are walked from the start: they're small, and the files short.)
+function amr_sought(change s: Song, us: whole)
+    let want = max(us, 0) div 20000
+    s.at = s.first
+    s.done = 0
+    while s.done < want
+        let d = read_drive(s.at, 1) or else []
+        if count(d) is 0 then
+            leave
+        end
+        s.at = s.at + 1 + amr_follow(s.wide, d[1])
+        s.done = s.done + 1
+        if s.at >= s.last then
+            leave
+        end
+    end
+end
+
+-- ---- AAC with a header on every frame (ADTS) ------------------------------------------------
+
+-- How long the frame is whose header begins a row of bytes at a place (counted from 0);
+-- nothing where there's no header there.
+function adts_long(d: list of byte, p: whole) returns maybe whole
+    if count(d) - p < 7 then
+        return nothing
+    end
+    if at0(d, p) is not 255 or bits_and(at0(d, p + 1), 246) is not 240 or bits_and(shift_down(at0(d, p + 2), 2), 15) > 12 then
+        return nothing
+    end
+    let long = bits_and(at0(d, p + 3), 3) * 2048 + at0(d, p + 4) * 8 + shift_down(at0(d, p + 5), 5)
+    if long < 7 then
+        return nothing
+    end
+    return long
+end
+
+-- How long the frame is that begins a row of bytes at a place, of an AAC file or
+-- (`mpeg`) an MP3; 0 where no frame begins there.
+function frame_long(d: list of byte, p: whole, mpeg: truth) returns whole
+    if mpeg then
+        if have h = mpa_head(d, p) then
+            return h.long
+        end
+        return 0
+    end
+    if have l = adts_long(d, p) then
+        return l
+    end
+    return 0
+end
+
+-- Where in a row of bytes `runs` frames in a row begin, each where the last ends, looked
+-- for from the row's start (nothing: nowhere). A run that goes off the row's end after one
+-- whole frame is good enough.
+function frames_run(d: list of byte, runs: whole, mpeg: truth) returns maybe whole
+    for i from 0 to max(count(d) - 8, 0) - 1
+        if at0(d, i) is 255 then
+            var p = i
+            var good = true
+            for k from 0 to runs - 1
+                let long = frame_long(d, p, mpeg)
+                if long < 8 then
+                    good = false
+                    leave
+                end
+                p = p + long
+                if p + 8 > count(d) then
+                    good = k > 0
+                    leave
+                end
+            end
+            if good then
+                return i
+            end
+        end
+    end
+    return nothing
+end
+
+function aac_rate(k: whole) returns whole
+    return [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350][k + 1]
+end
+
+-- An AAC file opened, its first frame at `first`. How long it lasts is reckoned from the
+-- first frames' average length.
+function adts_begun(size: whole, first: whole) returns SongOpened can fail
+    if have d = read_drive(first, 65536) then
+        let rate = aac_rate(bits_and(shift_down(at0(d, 2), 2), 15))
+        let channels = bits_and(at0(d, 2), 1) * 4 + shift_down(at0(d, 3), 6)
+        var p = 0
+        var n = 0
+        while true
+            var long = 0
+            if have l = adts_long(d, p) then
+                long = l
+            end
+            if long is 0 or p + long > count(d) then
+                leave
+            end
+            p = p + long
+            n = n + 1
+        end
+        var frame_long = 400
+        if n > 0 then
+            frame_long = p div n
+        end
+        let frames = max(size - first, 0) div max(frame_long, 1)
+        var sound = sound_of(2, [], "")
+        sound.rate = rate
+        sound.channels = max(channels, 1)
+        var s = no_song()
+        s.form = 2
+        s.first = first
+        s.last = size
+        s.at = first
+        s.rate = rate
+        s.speed = frame_long * rate div 1024
+        return SongOpened(lasts: frames * 1024 * 1000 div rate, sound: sound, song: s)
+    end
+    fail "Can't read the file"
+end
+
+function adts_next(change s: Song) returns maybe Packet
+    repeat 4 times
+        let head = read_drive(s.at, 7) or else []
+        if have long = adts_long(head, 0) then
+            if s.at + long > s.last then
+                return nothing
+            end
+            let data = read_drive(s.at, long) or else []
+            let blocks = bits_and(at0(head, 6), 3) + 1
+            let moment = micros(s.done, s.rate)
+            s.at = s.at + long
+            s.done = s.done + 1024 * blocks
+            return Packet(timed: true, at: moment, data: data, key: true)
+        end
+        -- (No header where one should be: the next two frames in a row are looked for.)
+        let d = read_drive(s.at + 1, 16384) or else []
+        if have found = frames_run(d, 2, false) then
+            s.at = s.at + 1 + found
+        else
+            return nothing
+        end
+    end
+    return nothing
+end
+
+function adts_sought(change s: Song, us: whole)
+    let moment = max(us, 0)
+    let target = min(s.first + moment * s.speed div 1000000, s.last)
+    let d = read_drive(target, 16384) or else []
+    s.at = s.last
+    if moment is 0 then
+        s.at = s.first
+    else if have found = frames_run(d, 2, false) then
+        s.at = target + found
+    end
+    s.done = moment * s.rate div 1000000
+end
+
+-- ---- WAV and AIFF: plain samples -------------------------------------------------------------
+
+-- Plain samples open: so many a second, of so many channels and bits, `long` bytes of them
+-- from `from`.
+function pcm_begun(sound: Sound, rate: whole, channels: whole, bits: whole, from: whole, long: whole) returns SongOpened can fail
+    if rate is 0 or channels is 0 or bits is 0 then
+        fail "This sound file can't be read"
+    end
+    let frame = (bits + 7) div 8 * channels
+    var heard = sound
+    heard.rate = rate
+    heard.channels = channels
+    var s = no_song()
+    s.form = 3
+    s.rate = rate
+    s.frame = frame
+    s.from = from
+    s.long = long
+    return SongOpened(lasts: long div frame * 1000 div rate, sound: heard, song: s)
+end
+
+-- A WAV file opened: its chunks gone through for the one that says what the samples are
+-- (`fmt `) and the one that holds them (`data`).
+function wav_begun(size: whole) returns SongOpened can fail
+    var pos = 12
+    var format: list of byte = []
+    var told = false
+    while pos + 8 <= size
+        if have h = read_drive(pos, 8) then
+            let id = text_at(h, 1, 4)
+            var long = unsigned(h, 5, 4)
+            if id is "fmt " then
+                told = false
+                if have f = read_drive(pos + 8, min(long, 64)) then
+                    format = f
+                    told = true
+                end
+            else if id is "data" then
+                if not told or count(format) < 16 then
+                    fail "This sound file can't be read"
+                end
+                var tag = unsigned(format, 1, 2)
+                let channels = unsigned(format, 3, 2)
+                let rate = unsigned(format, 5, 4)
+                let bits = unsigned(format, 15, 2)
+                -- (An extensible header: the kind is the first part of the number after it.)
+                if tag is 65534 and count(format) >= 26 then
+                    tag = unsigned(format, 25, 2)
+                end
+                long = min(long, size - (pos + 8))
+                if tag is 1 and (bits is 8 or bits is 16 or bits is 24 or bits is 32) then
+                    return try pcm_begun(
+                        pcm(bits, false, false),
+                        rate,
+                        channels,
+                        bits,
+                        pos + 8,
+                        long,
+                    )
+                end
+                if tag is 3 and bits is 32 then
+                    return try pcm_begun(
+                        pcm(bits, false, true),
+                        rate,
+                        channels,
+                        bits,
+                        pos + 8,
+                        long,
+                    )
+                end
+                if tag is 85 then
+                    fail "This WAV file holds MP3 sound, which Theos can't play from a WAV file yet"
+                end
+                if tag is 2 or tag is 17 then
+                    fail "This WAV file is ADPCM, which Theos can't play yet"
+                end
+                fail "This WAV file's sound (format {tag}) can't be played yet"
+            end
+            pos = pos + 8 + long + long mod 2
+        else
+            fail "Can't read the file"
+        end
+    end
+    fail "This sound file has no sound in it"
+end
+
+-- An AIFF file opened (or an AIFF-C one, which says how its samples are kept): its chunks
+-- gone through for `COMM` and `SSND`. The rate is a number of eighty bits.
+function aiff_begun(size: whole) returns SongOpened can fail
+    let top = read_drive(0, 12) or else []
+    if count(top) < 12 then
+        fail "Can't read the file"
+    end
+    let compressed = text_at(top, 9, 4) is "AIFC"
+    var pos = 12
+    var common: list of byte = []
+    var told = false
+    while pos + 8 <= size
+        if have h = read_drive(pos, 8) then
+            let id = text_at(h, 1, 4)
+            let long = unsigned_big(h, 5, 4)
+            if id is "COMM" then
+                told = false
+                if have c = read_drive(pos + 8, min(long, 64)) then
+                    common = c
+                    told = true
+                end
+            else if id is "SSND" then
+                if not told or count(common) < 18 then
+                    fail "This sound file can't be read"
+                end
+                let channels = unsigned_big(common, 1, 2)
+                let bits = unsigned_big(common, 7, 2)
+                let power = bits_and(unsigned_big(common, 9, 2), 32767) - 16383
+                var rate = 0
+                if power >= 0 and power < 64 then
+                    rate = low_bits(shift_down(unsigned_big(common, 11, 8), 63 - power), 32)
+                end
+                var kind = "NONE"
+                if compressed and count(common) >= 22 then
+                    kind = text_at(common, 19, 4)
+                end
+                var sound = pcm(bits, true, false)
+                if kind is "sowt" then
+                    sound = pcm(bits, false, false)
+                else if kind is "fl32" or kind is "FL32" then
+                    sound = pcm(32, true, true)
+                else if kind is not "NONE" and kind is not "twos" then
+                    fail "This AIFF file's sound ({kind}) can't be played yet"
+                end
+                -- (Where the samples begin, after the chunk's first eight bytes. A file cut
+                -- short before that number's end has no sound.)
+                var off = 0
+                if have o = read_drive(pos + 8, 4) then
+                    if count(o) < 4 then
+                        fail "This sound file has no sound in it"
+                    end
+                    off = unsigned_big(o, 1, 4)
+                end
+                let start = pos + 16 + off
+                return try pcm_begun(
+                    sound,
+                    rate,
+                    channels,
+                    bits,
+                    start,
+                    min(max(long - (8 + off), 0), max(size - start, 0)),
+                )
+            end
+            pos = pos + 8 + long + long mod 2
+        else
+            fail "Can't read the file"
+        end
+    end
+    fail "This sound file has no sound in it"
+end
+
+-- About a tenth of a second of samples at a time, in whole frames.
+function pcm_next(change s: Song) returns maybe Packet
+    if s.at >= s.long then
+        return nothing
+    end
+    var n = min(max(s.rate div 10, 1) * s.frame, s.long - s.at)
+    n = n - n mod s.frame
+    if n is 0 then
+        return nothing
+    end
+    if have data = read_drive(s.from + s.at, n) then
+        let moment = micros(s.at div s.frame, s.rate)
+        s.at = s.at + n
+        return Packet(timed: true, at: moment, data: data, key: true)
+    end
+    return nothing
+end
+
+function pcm_sought(change s: Song, us: whole)
+    s.at = min(max(us, 0) * s.rate div 1000000 * s.frame, s.long)
+end
+
+-- ---- MP3 (and MP2): MPEG audio ----------------------------------------------------------------
+
+-- What a frame's four bytes of header say: how long the frame is, samples a second, how
+-- many samples the frame holds, thousands of bits a second, channels, and whether it's
+-- MPEG-1 (else MPEG-2 or 2.5, at half and a quarter of the rates).
+record MpaHead
+    long: whole
+    rate: whole
+    samples: whole
+    speed: whole
+    channels: whole
+    one: truth
+end
+
+-- The header that begins a row of bytes at a place (counted from 0); nothing where
+-- there's none.
+function mpa_head(d: list of byte, p: whole) returns maybe MpaHead
+    if count(d) - p < 4 then
+        return nothing
+    end
+    if at0(d, p) is not 255 or bits_and(at0(d, p + 1), 224) is not 224 then
+        return nothing
+    end
+    let version = bits_and(shift_down(at0(d, p + 1), 3), 3)
+    let layer = 4 - bits_and(shift_down(at0(d, p + 1), 1), 3)
+    let speed_at = shift_down(at0(d, p + 2), 4)
+    let rate_at = bits_and(shift_down(at0(d, p + 2), 2), 3)
+    if version is 1 or layer is 4 or speed_at is 0 or speed_at is 15 or rate_at is 3 then
+        return nothing
+    end
+    let one = version is 3
+    var speed = 0
+    if one and layer is 1 then
+        speed = [0, 32, 64, 96, 128, 160, 192, 224, 256, 288, 320, 352, 384, 416, 448][speed_at + 1]
+    else if one and layer is 2 then
+        speed = [0, 32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320, 384][speed_at + 1]
+    else if one then
+        speed = [0, 32, 40, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320][speed_at + 1]
+    else if layer is 1 then
+        speed = [0, 32, 48, 56, 64, 80, 96, 112, 128, 144, 160, 176, 192, 224, 256][speed_at + 1]
+    else
+        speed = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160][speed_at + 1]
+    end
+    var rate = [44100, 48000, 32000][rate_at + 1]
+    if version is 2 then
+        rate = rate div 2
+    else if version is 0 then
+        rate = rate div 4
+    end
+    let pad = bits_and(shift_down(at0(d, p + 2), 1), 1)
+    var long = 144 * speed * 1000 div rate + pad
+    var samples = 1152
+    if layer is 1 then
+        long = (12 * speed * 1000 div rate + pad) * 4
+        samples = 384
+    else if layer is 3 and not one then
+        long = 72 * speed * 1000 div rate + pad
+        samples = 576
+    end
+    var channels = 2
+    if shift_down(at0(d, p + 3), 6) is 3 then
+        channels = 1
+    end
+    return MpaHead(
+        long: long,
+        rate: rate,
+        samples: samples,
+        speed: speed,
+        channels: channels,
+        one: one,
+    )
+end
+
+-- An MP3 file opened, its first frame at `first`. Tags at the file's end (ID3's of 128
+-- bytes, APE's) aren't sound. A first frame that holds no sound but says how many frames
+-- there are (Xing's, or VBRI's) gives how long the file lasts, a table of a hundred places
+-- to go to a time by, and how many samples at the start are the packer's own; without one,
+-- how long it lasts is reckoned from the first frame's bits a second.
+function mpa_begun(size: whole, first: whole) returns SongOpened can fail
+    var d: list of byte = []
+    if have top = read_drive(first, 4096) then
+        d = top
+    else
+        fail "Can't read the file"
+    end
+    if have h = mpa_head(d, 0) then
+        var last = size
+        if have t = read_drive(max(size - 128, 0), 128) then
+            if count(t) >= 3 and text_at(t, 1, 3) is "TAG" then
+                last = max(last - 128, 0)
+            end
+        end
+        if have t = read_drive(max(last - 32, 0), 32) then
+            if count(t) >= 24 and text_at(t, 1, 8) is "APETAGEX" then
+                var head = 0
+                if bits_and(at0(t, 23), 128) is not 0 then
+                    head = 32
+                end
+                last = max(last - (le32(t, 12) + head), 0)
+            end
+        end
+        -- (Where the frame's own settings end, by its kind and channels.)
+        var side = 9
+        if h.one and h.channels is 2 then
+            side = 32
+        else if h.one or h.channels is 2 then
+            side = 17
+        end
+        var frames = 0
+        var table: list of byte = []
+        var bytes = 0
+        var start = first
+        var delay = 0
+        let x = 4 + side
+        if count(d) >= x + 160 and (text_at(d, x + 1, 4) is "Xing" or text_at(d, x + 1, 4) is "Info") then
+            let flags = unsigned_big(d, x + 5, 4)
+            var p = x + 8
+            if bits_and(flags, 1) is not 0 then
+                frames = unsigned_big(d, p + 1, 4)
+                p = p + 4
+            end
+            bytes = max(last - first, 0)
+            if bits_and(flags, 2) is not 0 then
+                bytes = unsigned_big(d, p + 1, 4)
+                p = p + 4
+            end
+            if bits_and(flags, 4) is not 0 then
+                table = bytes_at(d, p + 1, 100)
+                p = p + 100
+            end
+            if bits_and(flags, 8) is not 0 then
+                p = p + 4
+            end
+            -- (The packer's name, and after it how many samples it put in front.)
+            if p + 24 <= count(d) then
+                let maker = text_at(d, p + 1, 4)
+                if maker is "LAME" or maker is "Lavc" or maker is "Lavf" then
+                    delay = at0(d, p + 21) * 16 + shift_down(at0(d, p + 22), 4) + 529
+                end
+            end
+            start = first + h.long
+        else if count(d) >= 62 and text_at(d, 37, 4) is "VBRI" then
+            frames = unsigned_big(d, 51, 4)
+            start = first + h.long
+        end
+        var lasts = max(last - first, 0) * 8 div max(h.speed, 1)
+        if frames > 0 then
+            lasts = frames * h.samples * 1000 div h.rate
+        end
+        var sound = sound_of(3, [], "")
+        sound.rate = h.rate
+        sound.channels = h.channels
+        var s = no_song()
+        s.form = 4
+        s.first = start
+        s.last = last
+        s.at = start
+        s.done = 0 - delay
+        s.rate = h.rate
+        s.speed = h.speed
+        s.table = table
+        s.bytes = bytes
+        s.delay = delay
+        s.lasts = lasts
+        return SongOpened(lasts: lasts, sound: sound, song: s)
+    end
+    fail "This sound file can't be read"
+end
+
+-- A frame as a packet. Where no frame begins (damage, or a tag in the middle), the next
+-- two in a row are looked for, four times at the most.
+function mpa_next(change s: Song) returns maybe Packet
+    repeat 4 times
+        if s.at + 4 > s.last then
+            return nothing
+        end
+        if have top = read_drive(s.at, 4) then
+            if have h = mpa_head(top, 0) then
+                if s.at + h.long > s.last then
+                    return nothing
+                end
+                if have data = read_drive(s.at, h.long) then
+                    let moment = over(s.done * 1000000, max(s.rate, 1))
+                    s.at = s.at + h.long
+                    s.done = s.done + h.samples
+                    return Packet(timed: true, at: moment, data: data, key: true)
+                end
+                return nothing
+            end
+            if have d = read_drive(s.at + 1, 16384) then
+                if have found = frames_run(d, 2, true) then
+                    s.at = s.at + 1 + found
+                else
+                    return nothing
+                end
+            else
+                return nothing
+            end
+        else
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- Going to a time: by the table where there is one (between two of its places, as far as
+-- the time is between two hundredths), else by the bits a second; then the next two frames
+-- in a row from there.
+function mpa_sought(change s: Song, us: whole)
+    let moment = max(us, 0)
+    if moment is 0 then
+        s.at = s.first
+        s.done = 0 - s.delay
+        return
+    end
+    let span = max(s.last - s.first, 0)
+    var off = 0
+    if count(s.table) is 100 then
+        var part: number = moment * 100.0 / (max(s.lasts, 1) * 1000)
+        if part > 99.999 then
+            part = 99.999
+        end
+        let i = floor(part)
+        let a: number = at0(s.table, i)
+        var b: number = 256.0
+        if i < 99 then
+            b = at0(s.table, i + 1)
+        end
+        off = floor((a + (b - a) * (part - i)) / 256.0 * s.bytes)
+    else
+        off = moment * s.speed div 8000
+    end
+    let target = s.first + min(off, span)
+    s.at = s.last
+    if have d = read_drive(target, 16384) then
+        if have found = frames_run(d, 2, true) then
+            s.at = target + found
+        end
+    end
+    s.done = moment * s.rate div 1000000
+end
+
+-- ---- Whichever kind -----------------------------------------------------------------------
+
+function song_next(change s: Song) returns maybe Packet
+    if s.form is 1 then
+        return amr_next(change s)
+    end
+    if s.form is 2 then
+        return adts_next(change s)
+    end
+    if s.form is 4 then
+        return mpa_next(change s)
+    end
+    return pcm_next(change s)
+end
+
+function song_sought(change s: Song, us: whole)
+    if s.form is 1 then
+        amr_sought(change s, us)
+    else if s.form is 2 then
+        adts_sought(change s, us)
+    else if s.form is 4 then
+        mpa_sought(change s, us)
+    else
+        pcm_sought(change s, us)
+    end
+end

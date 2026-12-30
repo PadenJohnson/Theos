@@ -679,7 +679,11 @@ fn found(endings: &[&str], most: usize) -> Vec<std::path::PathBuf> {
                 return out;
             }
             if p.is_dir() {
-                stack.push(p);
+                // (Not the files kept for the films' and songs' check, which are made to be
+                // wrong in every way and aren't anybody's library.)
+                if !matches!(p.file_name().and_then(|n| n.to_str()), Some("films" | "songs")) {
+                    stack.push(p);
+                }
             } else if p.extension().and_then(|e| e.to_str()).is_some_and(|e| endings.contains(&e.to_ascii_lowercase().as_str())) && p.metadata().is_ok_and(|m| m.len() < 64 << 20) {
                 out.push(p);
             }
@@ -803,6 +807,11 @@ thread_local! {
 fn quiet_hook() -> Box<dyn Fn(&std::panic::PanicHookInfo<'_>) + Sync + Send> {
     Box::new(|info| {
         let at = info.location().map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column())).unwrap_or_default();
+        // (`TAGS_LOUD=1`: every stop said as it happens, for finding one that isn't the
+        // reference's and so ends the check.)
+        if std::env::var_os("TAGS_LOUD").is_some() {
+            eprintln!("stopped at {}: {}", at, info.payload().downcast_ref::<&str>().map(|s| s.to_string()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_default());
+        }
         WHERE.with(|w| *w.borrow_mut() = at);
     })
 }
@@ -911,7 +920,9 @@ pub fn exact(score: &mut Score, folder: &Path) {
                 })
                 .fold(f64::MAX, f64::min)
         };
-        let r = best(&mut || real_songs.iter().for_each(|(_, b)| drop(rt::read(&mut reader(b), b.len() as u64))));
+        // (A song the Rust stops on, a damaged one kept among the test files, is passed
+        // over: until 30 December 2026 one ended the whole check here, without a word.)
+        let r = best(&mut || real_songs.iter().for_each(|(_, b)| drop(std::panic::catch_unwind(|| rt::read(&mut reader(b), b.len() as u64)))));
         let g = best(&mut || real_songs.iter().for_each(|(_, b)| drop(drive(&code, &mut kept, "song_tags", "Reading", b.len() as u64, &mut reader(b)))));
         println!("      the test libraries' {} songs read: Rust {:.2} ms, Bravo {:.2} ms", real, r, g);
     }

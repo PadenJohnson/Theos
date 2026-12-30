@@ -1,0 +1,745 @@
+-- Ogg files: sound packed as Vorbis, Opus or FLAC, and films of Theora pictures with such
+-- sound (.ogv). An Ogg file is pages, each with a number that says which stream it's of, a
+-- place in time (its "granule") and pieces of packets; a packet can run on over pages. A
+-- file of functions for `media.bravo`.
+--
+-- Read for read as the Rust read them until 30 December 2026 (`src/media/audiofile.rs`;
+-- `tools/bravotest media` holds this to it).
+
+use machine
+use drive
+use "film"
+use "flac"
+
+-- One page: its flags (1: it begins in the middle of a packet; 2: it's a stream's first),
+-- its place in time (below nought: no packet ends on it), its stream's number, how long
+-- each piece of a packet is (a piece of fewer than 255 bytes ends its packet), the pieces
+-- one after another, and how long the whole page is.
+record Page
+    flags: whole
+    granule: whole
+    serial: whole
+    lacing: list of byte
+    data: list of byte
+    long: whole
+end
+
+-- An Ogg file's sound open. `serial`: its stream's number. `first` and `last`: where its
+-- pages of sound begin and where the file ends. `rate`: samples a second. `trim`: samples
+-- to take off the pages' places in time (Opus's). `at`: the next page to read. `waiting`:
+-- packets taken from a page and not handed out yet. `partial`: a packet being put together
+-- from pieces on more than one page. `granule`: the place in time the last page read ended
+-- at, which is the next packet's time.
+record Ogg
+    serial: whole
+    first: whole
+    last: whole
+    rate: whole
+    trim: whole
+    at: whole
+    waiting: list of Packet
+    partial: list of byte
+    granule: whole
+end
+
+-- An Ogg film's pictures open. `shift`, `from_one`: a page's place in time is the last key
+-- picture's number above `shift` bits and the pictures since it below (counted from 1 by
+-- newer packers). `over` and `under`: pictures a second, as one number over another.
+-- `frames`: which picture each of `waiting` is. `skip_before`: pictures before this one are
+-- passed over, up to a key picture (0: none are).
+record Ogv
+    serial: whole
+    first: whole
+    last: whole
+    at: whole
+    waiting: list of Packet
+    frames: list of whole
+    partial: list of byte
+    shift: whole
+    from_one: whole
+    over: whole
+    under: whole
+    skip_before: whole
+end
+
+-- An Ogg file as it's opened: how long it lasts (thousandths of a second), its pictures if
+-- it has them, its sound if it has it, and both open.
+record OggOpened
+    lasts: whole
+    seen: truth
+    picture: Picture
+    heard: truth
+    sound: Sound
+    ogg: Ogg
+    ogv: Ogv
+end
+
+function no_ogg() returns Ogg
+    return Ogg(
+        serial: 0,
+        first: 0,
+        last: 0,
+        rate: 0,
+        trim: 0,
+        at: 0,
+        waiting: [],
+        partial: [],
+        granule: 0,
+    )
+end
+
+function no_ogv() returns Ogv
+    return Ogv(
+        serial: 0,
+        first: 0,
+        last: 0,
+        at: 0,
+        waiting: [],
+        frames: [],
+        partial: [],
+        shift: 0,
+        from_one: 0,
+        over: 1,
+        under: 1,
+        skip_before: 0,
+    )
+end
+
+-- The page at a place; nothing where there isn't a whole one.
+function page_at(pos: whole) returns maybe Page
+    if have h = read_drive(pos, 27) then
+        if count(h) < 27 or unsigned(h, 1, 4) is not 1399285583 then
+            return nothing
+        end
+        let n = h[27]
+        if have lacing = read_drive(pos + 27, n) then
+            if count(lacing) < n then
+                return nothing
+            end
+            var body = 0
+            for each l in lacing
+                body = body + l
+            end
+            if have data = read_drive(pos + 27 + n, body) then
+                if count(data) < body then
+                    return nothing
+                end
+                return Page(
+                    flags: h[6],
+                    granule: signed(h, 7, 8),
+                    serial: unsigned(h, 15, 4),
+                    lacing: lacing,
+                    data: data,
+                    long: 27 + n + body,
+                )
+            end
+        end
+    end
+    return nothing
+end
+
+-- Where the next page begins at or after a place ("OggS"), read 65,536 bytes at a time.
+function page_from(pos: whole, size: whole) returns maybe whole
+    var p = pos
+    while p < size
+        if have d = read_drive(p, 65536) then
+            if count(d) < 4 then
+                return nothing
+            end
+            for i from 1 to count(d) - 3
+                if unsigned(d, i, 4) is 1399285583 then
+                    return p + i - 1
+                end
+            end
+            p = p + count(d) - 3
+        else
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- The packets that end on a page, in order, each whole (with what `partial` held of the
+-- first); what's left of a packet that runs on is kept in `partial`.
+function packets_of(pg: Page, change partial: list of byte) returns list of list of byte
+    var done: list of list of byte = []
+    let n = count(pg.lacing)
+    var off = 0
+    var k = 1
+    while k <= n
+        -- (Pieces up to a packet's end, or the page's, taken as one.)
+        var run = 0
+        var ended = false
+        while k <= n
+            let l = pg.lacing[k]
+            run = run + l
+            k = k + 1
+            if l < 255 then
+                ended = true
+                leave
+            end
+        end
+        let piece = bytes_at(pg.data, off + 1, run)
+        off = off + run
+        if ended then
+            if count(partial) is 0 then
+                add(change done, piece)
+            else
+                add(change done, partial & piece)
+                partial = []
+            end
+        else
+            partial = partial & piece
+        end
+    end
+    return done
+end
+
+-- Header packets one after another with their lengths in front, as Xiph laces them (and as
+-- an MKV file keeps them): how many less one, each length but the last's as bytes of 255
+-- and a remainder, then the packets. `sized`: how many of them have their lengths written.
+function xiph_laced(headers: list of list of byte, most: whole, sized: whole) returns list of byte
+    var out: list of byte = [sized]
+    for k from 1 to min(count(headers), sized)
+        var n = count(headers[k])
+        while n >= 255
+            add(change out, 255)
+            n = n - 255
+        end
+        add(change out, n)
+    end
+    for k from 1 to min(count(headers), most)
+        out = out & headers[k]
+    end
+    return out
+end
+
+-- ---- Sound ------------------------------------------------------------------------------------
+
+-- An Ogg file's sound opened: the first stream that's Vorbis, Opus or FLAC, its header
+-- packets read (three, two, or as many as FLAC's first says), and how long it lasts found
+-- from the last page's place in time.
+function ogg_begun(size: whole) returns OggOpened can fail
+    var pos = 0
+    var kind = 0
+    var serial = 0
+    var headers: list of list of byte = []
+    var partial: list of byte = []
+    var rate = 48000
+    var channels = 2
+    var trim = 0
+    repeat 200 times
+        if have pg = page_at(pos) then
+            pos = pos + pg.long
+            if kind is 0 and bits_and(pg.flags, 2) is not 0 then
+                let d = pg.data
+                if count(d) >= 7 and d[1] is 1 and text_at(d, 2, 6) is "vorbis" then
+                    kind = 1
+                else if count(d) >= 8 and text_at(d, 1, 8) is "OpusHead" then
+                    kind = 2
+                else if count(d) >= 5 and d[1] is 127 and text_at(d, 2, 4) is "FLAC" then
+                    kind = 3
+                end
+                if kind is not 0 then
+                    serial = pg.serial
+                end
+            end
+            if kind is not 0 and pg.serial is serial then
+                for each packet in packets_of(pg, change partial)
+                    add(change headers, packet)
+                end
+                var need = 3
+                if kind is 2 then
+                    need = 2
+                else if kind is 3 then
+                    -- (The first packet says how many header packets follow it.)
+                    need = 2
+                    if count(headers) > 0 then
+                        if count(headers[1]) >= 9 then
+                            need = 1 + unsigned_big(headers[1], 8, 2)
+                        end
+                    end
+                end
+                if count(headers) >= need then
+                    leave
+                end
+            end
+        else
+            leave
+        end
+    end
+    if kind is 0 then
+        fail "This Ogg file has no sound Theos can play"
+    end
+    if count(headers) is 0 then
+        fail "This Ogg file can't be read"
+    end
+    let h = headers[1]
+    var sound = sound_of(7, [], "")
+    if kind is 1 then
+        if count(h) >= 16 then
+            channels = h[12]
+            rate = unsigned(h, 13, 4)
+        end
+        sound = sound_of(7, xiph_laced(headers, 3, 2), "")
+    else if kind is 2 then
+        if count(h) >= 12 then
+            channels = h[10]
+            trim = unsigned(h, 11, 2)
+        end
+        rate = 48000
+        sound = sound_of(8, h, "")
+    else
+        -- (0x7F "FLAC", two bytes of version, how many headers, "fLaC", then the first
+        -- block: four bytes of head and thirty-four that say what the sound is.)
+        if count(h) < 51 then
+            fail "This Ogg FLAC file can't be read"
+        end
+        let told = bytes_at(h, 18, 34)
+        rate = shift_down(unsigned_big(told, 11, 3), 4)
+        channels = bits_and(shift_down(told[13], 1), 7) + 1
+        sound = sound_of(11, told, "")
+    end
+    -- How long: the place in time of the last page of the stream, looked for in the file's
+    -- last 65,536 bytes, and further back by 262,144 at a time where none is there.
+    var lasts = 0
+    var back = max(size - 65536, 0)
+    while true
+        var p = back
+        var last = 0
+        var found = false
+        while true
+            if have q = page_from(p, size) then
+                if have pg = page_at(q) then
+                    if pg.serial is serial and pg.granule > 0 then
+                        last = pg.granule
+                        found = true
+                    end
+                    p = q + pg.long
+                else
+                    p = q + 4
+                end
+            else
+                leave
+            end
+        end
+        if found then
+            lasts = max(last - trim, 0) * 1000 div max(rate, 1)
+            leave
+        end
+        if back is 0 then
+            leave
+        end
+        back = max(back - 262144, 0)
+    end
+    sound.rate = rate
+    sound.channels = max(channels, 1)
+    var o = no_ogg()
+    o.serial = serial
+    o.first = pos
+    o.last = size
+    o.rate = rate
+    o.trim = trim
+    o.at = pos
+    o.granule = 0
+    return OggOpened(
+        lasts: lasts,
+        seen: false,
+        picture: picture_of(0, [], ""),
+        heard: true,
+        sound: sound,
+        ogg: o,
+        ogv: no_ogv(),
+    )
+end
+
+-- The next page of a stream from a place (moved past it); nothing at the file's end, or
+-- where no page can be found.
+function stream_page(serial: whole, last: whole, change at: whole) returns maybe Page
+    while true
+        if at >= last then
+            return nothing
+        end
+        if have pg = page_at(at) then
+            at = at + pg.long
+            if pg.serial is serial then
+                return pg
+            end
+        else if have q = page_from(at + 1, last) then
+            at = q
+        else
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- The first page of a stream at or after a place that says a place in time: where it is,
+-- its place in time, and how long it is, as three numbers (an empty list: none within
+-- `tries` pages).
+function timed_page(serial: whole, last: whole, pos: whole, tries: whole) returns list of whole
+    var p = pos
+    repeat tries times
+        if have q = page_from(p, last) then
+            if have pg = page_at(q) then
+                if pg.serial is serial and pg.granule >= 0 then
+                    return [q, pg.granule, pg.long]
+                end
+                p = q + pg.long
+            else
+                p = q + 4
+            end
+        else
+            return []
+        end
+    end
+    return []
+end
+
+-- The next packet of sound. The first packet that ends on a page is timed where the page
+-- before ended; the rest of the page's aren't timed.
+function ogg_next(change o: Ogg) returns maybe Packet
+    while count(o.waiting) is 0
+        if have pg = stream_page(o.serial, o.last, change o.at) then
+            -- (Just after going to a time, a page may begin with the end of a packet
+            -- from the page before: it's handed on as if it were whole, as the Rust
+            -- handed it on, for the decoder to throw away.)
+            var first = true
+            for each data in packets_of(pg, change o.partial)
+                var packet = Packet(timed: false, at: 0, data: data, key: true)
+                if first then
+                    packet.timed = true
+                    packet.at = sample_time(max(o.granule - o.trim, 0), o.rate)
+                end
+                first = false
+                if count(data) > 0 then
+                    add(change o.waiting, packet)
+                end
+            end
+            if pg.granule >= 0 then
+                o.granule = pg.granule
+            end
+        else
+            return nothing
+        end
+    end
+    let next = o.waiting[1]
+    remove(change o.waiting, 1)
+    return next
+end
+
+-- Going to a time: the last page that ends before it is found by halving, and the sound
+-- goes on from the page after, whose first packet's time that page's end is.
+function ogg_sought(change o: Ogg, us: whole)
+    o.waiting = []
+    o.partial = []
+    let target = max(us, 0) * o.rate div 1000000 + o.trim
+    if us <= 0 then
+        o.at = o.first
+        o.granule = 0
+        return
+    end
+    var low = o.first
+    var high = o.last
+    repeat 40 times
+        if high <= low + 8192 then
+            leave
+        end
+        let middle = low + (high - low) div 2
+        let found = timed_page(o.serial, o.last, middle, 64)
+        if count(found) is 0 then
+            high = middle
+        else if found[2] < target then
+            low = found[1]
+        else
+            high = max(found[1], low + 1)
+        end
+    end
+    let found = timed_page(o.serial, o.last, low, 64)
+    if count(found) is not 0 then
+        if found[2] < target and found[1] > o.first then
+            var long = 0
+            if have pg = page_at(found[1]) then
+                long = pg.long
+            end
+            o.at = found[1] + long
+            o.granule = found[2]
+            return
+        end
+    end
+    o.at = o.first
+    o.granule = 0
+end
+
+-- ---- Pictures (Theora) ----------------------------------------------------------------------------
+
+-- An Ogg file with no sound that this reads.
+function silent() returns OggOpened
+    return OggOpened(
+        lasts: 0,
+        seen: false,
+        picture: picture_of(0, [], ""),
+        heard: false,
+        sound: sound_of(0, [], ""),
+        ogg: no_ogg(),
+        ogv: no_ogv(),
+    )
+end
+
+-- Whether an Ogg file holds Theora pictures: a stream among its first pages that begins
+-- with Theora's header.
+function ogg_is_film() returns truth
+    var pos = 0
+    repeat 16 times
+        if have pg = page_at(pos) then
+            if bits_and(pg.flags, 2) is 0 then
+                return false
+            end
+            let d = pg.data
+            if count(d) >= 7 and d[1] is 128 and text_at(d, 2, 6) is "theora" then
+                return true
+            end
+            pos = pos + pg.long
+        else
+            return false
+        end
+    end
+    return false
+end
+
+-- Which picture a page's place in time names.
+function frame_of(v: Ogv, g: whole) returns whole
+    return shift_right(g, v.shift) + bits_and(g, shift_left(1, v.shift) - 1) - v.from_one
+end
+
+-- When a picture is shown, in millionths of a second.
+function frame_time(v: Ogv, f: whole) returns whole
+    return max(f, 0) * 1000000 * v.under div v.over
+end
+
+-- The last page of the pictures whose last finished picture comes before picture `f`:
+-- where it is and its place in time, as two numbers (an empty list: there's none).
+function page_before(v: Ogv, f: whole) returns list of whole
+    var low = v.first
+    var high = v.last
+    repeat 40 times
+        if high <= low + 16384 then
+            leave
+        end
+        let middle = low + (high - low) div 2
+        let found = timed_page(v.serial, v.last, middle, 256)
+        if count(found) is 0 then
+            high = middle
+        else if frame_of(v, found[2]) < f then
+            low = found[1]
+        else
+            high = max(found[1], low + 1)
+        end
+    end
+    var best: list of whole = []
+    var p = low
+    while true
+        let found = timed_page(v.serial, v.last, p, 256)
+        if count(found) is 0 then
+            leave
+        end
+        if frame_of(v, found[2]) >= f then
+            leave
+        end
+        best = [found[1], found[2]]
+        p = found[1] + found[3]
+    end
+    return best
+end
+
+-- An Ogg film opened: Theora's three header packets, what the first says of the pictures
+-- (their size, how many a second, how a page's place in time is put together), the sound
+-- if there's any this reads, and how long it lasts (the longer of the two).
+function ogv_begun(size: whole) returns OggOpened can fail
+    var pos = 0
+    var serial = 0
+    var known = false
+    var headers: list of list of byte = []
+    var partial: list of byte = []
+    repeat 500 times
+        if have pg = page_at(pos) then
+            pos = pos + pg.long
+            let d = pg.data
+            if not known and bits_and(pg.flags, 2) is not 0 and count(d) >= 7 then
+                if d[1] is 128 and text_at(d, 2, 6) is "theora" then
+                    serial = pg.serial
+                    known = true
+                end
+            end
+            if known and pg.serial is serial then
+                for each packet in packets_of(pg, change partial)
+                    add(change headers, packet)
+                end
+                if count(headers) >= 3 then
+                    leave
+                end
+            end
+        else
+            leave
+        end
+    end
+    if not known or count(headers) < 3 then
+        fail "This video can't be read"
+    end
+    -- The first header: 0x80 "theora", three bytes of version, the coded picture's size in
+    -- blocks of sixteen dots, the picture's own size and where it lies in that, pictures a
+    -- second as one number over another, and, after eleven bytes not needed here, six bits
+    -- of quality, five of the shift and two that say how the colours are kept.
+    let h = headers[1]
+    if count(h) < 42 or h[1] is not 128 or text_at(h, 2, 6) is not "theora" then
+        fail "This video can't be read"
+    end
+    if h[8] is not 3 or h[9] is not 2 then
+        fail "This video can't be read"
+    end
+    let blocks_wide = unsigned_big(h, 11, 2)
+    let blocks_tall = unsigned_big(h, 13, 2)
+    let wide = unsigned_big(h, 15, 3)
+    let tall = unsigned_big(h, 18, 3)
+    let colours = bits_and(shift_down(h[42], 3), 3)
+    if blocks_wide is 0 or blocks_tall is 0 or blocks_wide > 1024 or blocks_tall > 1024 or wide + h[21] > blocks_wide * 16 or tall + h[22] > blocks_tall * 16 or colours is 1 or wide is 0 or tall is 0 then
+        fail "This video can't be read"
+    end
+    var v = no_ogv()
+    v.serial = serial
+    v.first = pos
+    v.last = size
+    v.at = pos
+    v.shift = bits_and(h[41], 3) * 8 + shift_down(h[42], 5)
+    if h[10] >= 1 then
+        v.from_one = 1
+    end
+    v.over = max(unsigned_big(h, 23, 4), 1)
+    v.under = max(unsigned_big(h, 27, 4), 1)
+    -- The sound, if it's a kind this reads.
+    var heard = false
+    var sound = sound_of(0, [], "")
+    var sound_lasts = 0
+    var o = no_ogg()
+    let a = try ogg_begun(size) else silent()
+    if a.heard then
+        heard = true
+        sound = a.sound
+        sound_lasts = a.lasts
+        o = a.ogg
+    end
+    -- How long: the picture the last page in the file's last 1,048,576 bytes names.
+    var last = 0
+    var found = false
+    var p = max(size - 1048576, 0)
+    while true
+        if have q = page_from(p, size) then
+            if have pg = page_at(q) then
+                if pg.serial is serial and pg.granule > 0 then
+                    last = pg.granule
+                    found = true
+                end
+                p = q + pg.long
+            else
+                p = q + 4
+            end
+        else
+            leave
+        end
+    end
+    var lasts = 0
+    if found then
+        lasts = max(frame_of(v, last) + 1, 0) * 1000 * v.under div v.over
+    end
+    var picture = picture_of(12, xiph_laced([headers[1], headers[2], headers[3]], 3, 2), "")
+    picture.wide = wide
+    picture.tall = tall
+    return OggOpened(
+        lasts: max(lasts, sound_lasts),
+        seen: true,
+        picture: picture,
+        heard: heard,
+        sound: sound,
+        ogg: o,
+        ogv: v,
+    )
+end
+
+-- The next packet of pictures. A page's place in time is its last finished picture's:
+-- the ones before it on the page are counted back from that.
+function ogv_next(change v: Ogv) returns maybe Packet
+    while true
+        while count(v.waiting) > 0
+            let packet = v.waiting[1]
+            let f = v.frames[1]
+            remove(change v.waiting, 1)
+            remove(change v.frames, 1)
+            -- (After going to a time: on from the key picture.)
+            var passed = false
+            if v.skip_before > 0 then
+                if f < v.skip_before or not packet.key then
+                    passed = true
+                else
+                    v.skip_before = 0
+                end
+            end
+            if not passed then
+                return packet
+            end
+        end
+        if have pg = stream_page(v.serial, v.last, change v.at) then
+            -- (Just after going to a time, the page may begin with the end of a packet
+            -- from the page before. It counts as a picture before the key picture, as
+            -- all on this page are, and is passed over with them.)
+            let done = packets_of(pg, change v.partial)
+            if pg.granule >= 0 then
+                let last = frame_of(v, pg.granule)
+                let n = count(done)
+                for i from 1 to n
+                    let data = done[i]
+                    var header = false
+                    var key = false
+                    if count(data) > 0 then
+                        header = bits_and(data[1], 128) is not 0
+                        key = bits_and(data[1], 64) is 0
+                    end
+                    if not header then
+                        let f = last - (n - i)
+                        add(
+                            change v.waiting,
+                            Packet(timed: true, at: frame_time(v, f), data: data, key: key),
+                        )
+                        add(change v.frames, f)
+                    end
+                end
+            end
+        else
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- The pictures put at the key picture at a time or before it: when that one is shown.
+-- Reading starts at the last page before the key picture's (its packets are passed over,
+-- but one that runs on into the next page is kept whole).
+function ogv_sought(change v: Ogv, us: whole) returns whole
+    v.waiting = []
+    v.frames = []
+    v.partial = []
+    let target = max(us, 0) * v.over div (v.under * 1000000)
+    var key = 0
+    let at_target = page_before(v, target + 1)
+    if count(at_target) is not 0 then
+        key = max(shift_right(at_target[2], v.shift) - v.from_one, 0)
+    end
+    v.at = v.first
+    if key > 0 then
+        let before_key = page_before(v, key)
+        if count(before_key) is not 0 then
+            v.at = before_key[1]
+        end
+    end
+    v.skip_before = key
+    return frame_time(v, key)
+end

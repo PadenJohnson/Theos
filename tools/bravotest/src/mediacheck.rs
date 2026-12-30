@@ -2,8 +2,9 @@
 //! (`src/media/media.bravo`, asked by `src/media/told.rs` and `src/video/mp4read.rs`), held to
 //! the Rust that read each kind of file until 26 December 2026 (`reference/media`).
 //!
-//! Every file of a folder (`MEDIA_FILES`, else `~/.cache/theos-test/films`: phones' and
-//! cameras' films, songs, and files made by FFmpeg in every way it can pack one) is opened
+//! Every file of a folder (`MEDIA_FILES`, else `~/.cache/theos-test/films` and `songs`
+//! beside it: phones' and cameras' films, songs, files made by FFmpeg in every way it can
+//! pack one, and sound files made byte by byte, `craftsongs.py`) is opened
 //! both ways, and everything each way says of it is written down as text: what its pictures
 //! and sound are, every packet of both (when, whether a key picture, its bytes), what going
 //! to a dozen times in it gives and the packets after, the same index for the Video Editor
@@ -48,9 +49,33 @@ pub enum Way {
     New,
 }
 
+/// A file that's nothing but sound opened one way, if it's one (`sure`: only by first bytes
+/// that can't be mistaken).
+fn sound(way: Way, read: &mut media::Read, size: u64, sure: bool) -> Option<Result<Box<dyn Demux>, String>> {
+    match way {
+        Way::Old => media::songs::open(read, size, sure),
+        Way::New => media::told::Told::open_sound(read, size, sure).map(|r| r.map(|d| Box::new(d) as Box<dyn Demux>)),
+    }
+}
+
 /// A file opened one way, by the kind its first bytes say it is (as `media::open_demux` tells
 /// them apart): Matroska's four, a RIFF that says it's an AVI, or else an MP4.
 fn open(way: Way, read: &mut media::Read, size: u64) -> Result<Box<dyn Demux>, String> {
+    // As `media::open_demux` goes about it. First, a file that's nothing but sound, by
+    // first bytes that can't be mistaken (Ogg, FLAC, WAV, AIFF, CAF, AMR, an ID3 tag): the
+    // Rust's own teller, and the program's.
+    let head = read(0, 64).ok_or_else(|| String::from("Can't read the file"))?;
+    if let Some(found) = sound(way, read, size, true) {
+        return found;
+    }
+    // Then the films, by theirs (below). Last, what doesn't begin as a film does may be
+    // frames of sound, each with its own header (MP3, AAC).
+    let film = head.len() >= 12 && (head[0..4] == [0x1A, 0x45, 0xDF, 0xA3] || &head[0..4] == b"RIFF" || [&b"ftyp"[..], b"moov", b"mdat", b"wide", b"free", b"skip", b"pnot"].contains(&&head[4..8]));
+    if !film {
+        if let Some(found) = sound(way, read, size, false) {
+            return found;
+        }
+    }
     let matroska = read(0, 4).is_some_and(|h| h == [0x1A, 0x45, 0xDF, 0xA3]);
     if read(0, 12).is_some_and(|h| h.len() >= 12 && &h[0..4] == b"RIFF" && &h[8..12] == b"AVI ") {
         return match way {
@@ -208,18 +233,31 @@ fn ready() {
     });
 }
 
-/// The folder of films and songs to try.
-fn folder() -> PathBuf {
-    std::env::var_os("MEDIA_FILES").map_or_else(|| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache/theos-test/films"), PathBuf::from)
+/// The folders of films and songs to try: the one `MEDIA_FILES` names, else the films and
+/// the songs kept for the checks (the songs: `makesongs.sh` and `craftsongs.py` make them,
+/// in `~/.cache/theos-test/tools` beside the films' own).
+fn folders() -> Vec<PathBuf> {
+    match std::env::var_os("MEDIA_FILES") {
+        Some(named) => vec![PathBuf::from(named)],
+        None => {
+            let kept = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache/theos-test");
+            vec![kept.join("films"), kept.join("songs")]
+        }
+    }
 }
 
-/// Its files of the kinds read by the program so far, in order.
+/// Their files of the kinds read by the program so far, each folder's in order.
 fn files() -> Vec<PathBuf> {
-    let mut found: Vec<PathBuf> = std::fs::read_dir(folder())
-        .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka", "avi"].contains(&x.to_ascii_lowercase().as_str()))).collect())
-        .unwrap_or_default();
-    found.sort();
-    found
+    const KINDS: [&str; 29] = ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka", "avi", "wav", "aif", "aiff", "aifc", "amr", "awb", "aac", "mp3", "mp2", "mp1", "mpa", "flac", "ogg", "oga", "opus", "ogv", "spx", "caf"];
+    let mut all = Vec::new();
+    for folder in folders() {
+        let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
+            .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| KINDS.contains(&x.to_ascii_lowercase().as_str()))).collect())
+            .unwrap_or_default();
+        found.sort();
+        all.extend(found);
+    }
+    all
 }
 
 /// One way's reading of a file, in a process of its own (`bravotest media-said old|new FILE`),
@@ -348,7 +386,7 @@ pub fn exact(score: &mut Score) {
     ready();
     let files = files();
     if files.is_empty() {
-        score.check(&format!("films' and songs' files: none to try in {}", folder().display()), true, String::new);
+        score.check(&format!("films' and songs' files: none to try in {}", folders().iter().map(|f| f.display().to_string()).collect::<Vec<_>>().join(" or ")), true, String::new);
         return;
     }
     let loud = std::env::var("MEDIA_LOUD").is_ok_and(|v| v == "1");

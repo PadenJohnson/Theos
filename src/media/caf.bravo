@@ -1,0 +1,262 @@
+-- CAF files (Apple's Core Audio Format): chunks, each four letters and a length of eight
+-- bytes. One says what the sound is (`desc`), one holds the decoder's settings (`kuki`), one
+-- the sound (`data`), and, where the packets aren't all one length, one a table of their
+-- lengths (`pakt`). Inside: Apple Lossless, AAC, MP3, or plain samples. A file of functions
+-- for `media.bravo`.
+--
+-- Read for read as the Rust read them until 30 December 2026 (`src/media/audiofile.rs`;
+-- `tools/bravotest media` holds this to it).
+
+use machine
+use drive
+use "film"
+use "mp4"
+use "song"
+
+-- A CAF file of packets open. `places`: where each packet is and how long, two numbers a
+-- packet; or, where they're all one length (`steady` bytes), none: there are `many` of them
+-- from `from`. `samples`: how many samples a packet holds. `rate`: samples a second.
+-- `next`: the packet to hand out next, counted from 0.
+record Caf
+    places: list of whole
+    steady: whole
+    many: whole
+    from: whole
+    samples: whole
+    rate: whole
+    next: whole
+end
+
+-- A CAF file as it's opened: how long it lasts (thousandths of a second), what its sound
+-- is, and the file open: as packets (`caf`), or, where it holds plain samples (`plain`), as
+-- a WAV or AIFF file's are read (`song`).
+record CafOpened
+    lasts: whole
+    sound: Sound
+    plain: truth
+    caf: Caf
+    song: Song
+end
+
+function no_caf() returns Caf
+    return Caf(places: [], steady: 0, many: 0, from: 0, samples: 0, rate: 0, next: 0)
+end
+
+-- A number of the packet table at a place in it (counted from 0, moved past it): seven
+-- bits a byte, the highest first, the top bit saying more follow, nine bytes at the most.
+-- Nothing: the table ends first, or nine bytes all say more follow.
+function table_number(t: list of byte, change p: whole) returns maybe whole
+    var v = 0
+    repeat 9 times
+        if p >= count(t) then
+            return nothing
+        end
+        let b = t[p + 1]
+        p = p + 1
+        v = bits_or(shift_left(v, 7), bits_and(b, 127))
+        if bits_and(b, 128) is 0 then
+            return v
+        end
+    end
+    return nothing
+end
+
+-- A number with a point, eight bytes with the highest first, as a whole number from 0 to
+-- 4,294,967,295: what's past either end held to it, and what isn't a number at all, 0.
+function rate_of(d: list of byte) returns whole
+    let n = double_at(bytes([d[8], d[7], d[6], d[5], d[4], d[3], d[2], d[1]]), 1)
+    if n >= 4294967295.0 then
+        return 4294967295
+    end
+    if n >= 1.0 then
+        return floor(n)
+    end
+    return 0
+end
+
+function caf_begun(size: whole) returns CafOpened can fail
+    var pos = 8
+    var told: list of byte = []
+    var cookie: list of byte = []
+    var table_at = -1
+    var table_long = 0
+    var sound_at = -1
+    var sound_long = 0
+    while pos + 12 <= size
+        var h: list of byte = []
+        if have head = read_drive(pos, 12) then
+            h = head
+        else
+            fail "This sound file can't be read"
+        end
+        if count(h) < 12 then
+            fail "This sound file can't be read"
+        end
+        -- (A length below nought: the chunk goes to the file's end.)
+        var long = signed_big(h, 5, 8)
+        if long < 0 then
+            long = size - pos - 12
+        else
+            long = min(long, size - pos - 12)
+        end
+        let id = text_at(h, 1, 4)
+        if id is "desc" then
+            told = read_drive(pos + 12, 32) or else []
+        else if id is "kuki" then
+            cookie = read_drive(pos + 12, min(long, 65536)) or else []
+        else if id is "pakt" then
+            table_at = pos + 12
+            table_long = long
+        else if id is "data" and long >= 4 then
+            sound_at = pos + 16
+            sound_long = long - 4
+        end
+        pos = pos + 12 + long
+    end
+    if count(told) < 32 then
+        fail "This sound file can't be read"
+    end
+    let rate = rate_of(told)
+    let id = text_at(told, 9, 4)
+    let flags = unsigned_big(told, 13, 4)
+    let steady = unsigned_big(told, 17, 4)
+    let samples_said = unsigned_big(told, 21, 4)
+    let channels = unsigned_big(told, 25, 4)
+    let bits = unsigned_big(told, 29, 4)
+    if sound_at < 0 then
+        fail "This sound file has no sound in it"
+    end
+    if rate is 0 or channels is 0 then
+        fail "This sound file can't be read"
+    end
+    if id is "lpcm" then
+        let kept = low_bits(bits, 16)
+        let o = try pcm_begun(
+            pcm(kept, bits_and(flags, 2) is 0, bits_and(flags, 1) is not 0),
+            rate,
+            low_bits(channels, 16),
+            kept,
+            sound_at,
+            sound_long,
+        )
+        return CafOpened(lasts: o.lasts, sound: o.sound, plain: true, caf: no_caf(), song: o.song)
+    end
+    var sound = sound_of(3, [], "")
+    if id is "alac" then
+        sound = sound_of(12, cookie, "")
+    else if id is "aac " then
+        -- (The settings are in an ES descriptor, as an MP4's are, less its first four bytes.)
+        var es: list of byte = [0, 0, 0, 0]
+        for each b in cookie
+            add(change es, b)
+        end
+        var known = false
+        if have e = described(es) then
+            if (e.kind is 64 or e.kind is 102 or e.kind is 103 or e.kind is 104) and count(e.settings) > 0 then
+                sound = sound_of(1, e.settings, "")
+                known = true
+            end
+        end
+        if not known then
+            fail "This AAC sound file's settings can't be read"
+        end
+    else if id is not ".mp3" then
+        fail "This CAF file's sound ({trim(id)}) can't be played yet"
+    end
+    -- The packets: all one length, or each as the table says.
+    var c = no_caf()
+    var said = 0
+    var packets = 0
+    if steady > 0 then
+        c.steady = steady
+        c.many = sound_long div steady
+        c.from = sound_at
+        packets = c.many
+    else
+        if table_at < 0 then
+            fail "This sound file can't be read"
+        end
+        var t: list of byte = []
+        if have table = read_drive(table_at, min(table_long, 67108864)) then
+            t = table
+        else
+            fail "This sound file can't be read"
+        end
+        if count(t) < 24 then
+            fail "This sound file can't be read"
+        end
+        let many = unsigned_big(t, 1, 8)
+        said = max(signed_big(t, 9, 8), 0)
+        var p = 24
+        var off = sound_at
+        var k = 0
+        while below64(k, many)
+            var long = 0
+            if have n = table_number(t, change p) then
+                long = n
+            else
+                leave
+            end
+            -- (Where a packet's samples aren't all as many, how many it holds comes next.)
+            if samples_said is 0 then
+                let passed = table_number(t, change p)
+            end
+            if off + long > sound_at + sound_long then
+                leave
+            end
+            add(change c.places, off)
+            add(change c.places, low_bits(long, 32))
+            off = off + long
+            k = k + 1
+        end
+        packets = count(c.places) div 2
+    end
+    c.samples = 1024
+    if samples_said > 0 then
+        c.samples = samples_said
+    end
+    if said is 0 then
+        said = packets * c.samples
+    end
+    c.rate = rate
+    sound.rate = rate
+    sound.channels = min(channels, 255)
+    return CafOpened(
+        lasts: said * 1000 div rate,
+        sound: sound,
+        plain: false,
+        caf: c,
+        song: no_song(),
+    )
+end
+
+-- How many packets there are.
+function caf_packets(c: Caf) returns whole
+    if c.steady > 0 then
+        return c.many
+    end
+    return count(c.places) div 2
+end
+
+function caf_next(change c: Caf) returns maybe Packet
+    if c.next >= caf_packets(c) then
+        return nothing
+    end
+    var at = c.from + c.next * c.steady
+    var long = c.steady
+    if c.steady is 0 then
+        at = c.places[c.next * 2 + 1]
+        long = c.places[c.next * 2 + 2]
+    end
+    if have data = read_drive(at, long) then
+        let moment = micros(c.next * c.samples, c.rate)
+        c.next = c.next + 1
+        return Packet(timed: true, at: moment, data: data, key: true)
+    end
+    return nothing
+end
+
+function caf_sought(change c: Caf, us: whole)
+    let sample = max(us, 0) * c.rate div 1000000
+    c.next = min(sample div c.samples, caf_packets(c))
+end

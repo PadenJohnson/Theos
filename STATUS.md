@@ -199,6 +199,22 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Songs' files in Bravo: every kind that's nothing but sound, and Ogg films** (30
+  December; not tried on a real computer). The 1,509 lines of Rust that read sound files
+  are 20: MP3 and MP2, AAC with a header on every frame, FLAC, Ogg (Vorbis, Opus or FLAC
+  inside; and Ogg films, Theora pictures with such sound), WAV, AIFF, CAF and AMR are read
+  by the films' program in Bravo (`song.bravo`, `flac.bravo`, `caf.bravo`, `ogg.bravo`:
+  2,205 lines), which tells them apart by their first bytes too. Held to the Rust on
+  3,809 files (255 written by FFmpeg, 3,554 byte by byte): 3,777 the same, read for read,
+  219,711 packets; on the other 32 the Rust stopped (sums past what 64 bits hold, a read
+  past the end) and the program reads the file or says what's wrong with it. 620
+  mistakes planted, 554 found at first; the ten that showed something to mend are
+  mended, one of them a hole in the check itself. A song the program stops on is called
+  a damaged sound file, where it was called a damaged video. Every kind played in Music,
+  and an Ogg film in Videos, in the test machine as a Pi and as a PC. A new tool,
+  `tools/bravotest/plant.py`, plants mistakes in any part's Bravo. Left of the films'
+  files in Rust: the MPEG streams (772 lines).
+
 - **The taskbar and the Applications menu, drawn by their parts** (30 December; stage 4
   of the windows' move, the last). `dockui.bravo` and `menuui.bravo` say where everything
   in them is and every stroke; the desktop draws only the icons, the battery, the speaker
@@ -1875,9 +1891,9 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    films' and songs' files (about 3,700 lines): unpacking, not decoding. Begun 26
    December: the program, the one piece of Rust that asks it and the check, with MP4 and
    MOV (584 lines), then MKV and WebM that evening (595), then AVI on 27 December
-   (331); left, each a file beside them: the sound files (Ogg, FLAC, MP3, AAC, WAV and
-   AIFF, CAF, AMR: 1,464), the MPEG streams (772); and a camera's unpacked sound handed
-   over a chunk at a time. After those (22 December: Rust replaced entirely, "Decided"):
+   (331), then the sound files on 30 December (Ogg and Ogg films, FLAC, MP3, AAC, WAV
+   and AIFF, CAF, AMR: 1,509); left: the MPEG streams (772); and a camera's unpacked
+   sound handed over a chunk at a time. After those (22 December: Rust replaced entirely, "Decided"):
    the decoders (40,000 lines), the 3D core, the desktop, memory and interrupts. The NTFS
    part, left: listing a folder takes 3.6 times the Rust's time (5 millionths of a
    second a name: a list of bytes, a text and a record made by Rust for each), a block of the index is copied once to have its

@@ -39,13 +39,13 @@ impl Host for Reading<'_, '_> {
 /// Why a file couldn't be opened, for whoever is told: what the program said as it failed,
 /// or, where it stopped at something that isn't where the file says it is, that the file is
 /// damaged (what it stopped at goes in the log).
-fn why(stopped: String) -> String {
+fn why(stopped: String, film: bool) -> String {
     match stopped.split_once(": ") {
         Some((_, said)) => match said.strip_prefix("the program failed: ") {
             Some(words) => String::from(words),
             None => {
                 kprintln!("media: {}", stopped);
-                String::from("Damaged video file")
+                String::from(if film { "Damaged video file" } else { "Damaged sound file" })
             }
         },
         None => stopped,
@@ -121,8 +121,23 @@ pub struct Told {
 impl Told {
     /// A file opened by one of the program's functions (one for each kind of file).
     pub fn open(function: &str, read: &mut Read, size: u64) -> Result<Told, String> {
-        let (said, _) = mediapart::run(function, vec![Value::Whole(size.min(i64::MAX as u64) as i64)], &mut Reading(read));
-        let film = said.map_err(why)?;
+        Told::open_given(function, read, vec![Value::Whole(size.min(i64::MAX as u64) as i64)])
+    }
+
+    /// A file that's sound and nothing else, if it's one (the program tells the kinds
+    /// apart: `sound_opened`). `sure`: only by first bytes that can't be mistaken. None:
+    /// it isn't one.
+    pub fn open_sound(read: &mut Read, size: u64, sure: bool) -> Option<Result<Told, String>> {
+        match Told::open_given("sound_opened", read, vec![Value::Whole(size.min(i64::MAX as u64) as i64), Value::Truth(sure)]) {
+            Err(why) if why == "not this" => None,
+            other => Some(other),
+        }
+    }
+
+    fn open_given(function: &str, read: &mut Read, given: Vec<Value>) -> Result<Told, String> {
+        let (said, _) = mediapart::run(function, given, &mut Reading(read));
+        // (The kinds of file that can hold pictures; the rest are songs.)
+        let film = said.map_err(|stopped| why(stopped, matches!(function, "mp4_opened" | "mkv_opened" | "avi_opened")))?;
         let nothing = Value::Nothing;
         let info = Info {
             duration_ms: whole(&film, 1) as u64,

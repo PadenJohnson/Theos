@@ -16,3 +16,9 @@ pub mod mp4;
 pub mod mkv;
 #[path = "../reference/media/avi.rs"]
 pub mod avi;
+#[path = "../reference/media/songs.rs"]
+pub mod songs;
+#[path = "../reference/media/flacfile.rs"]
+pub mod flacfile;
+#[path = "../reference/media/oggcaf.rs"]
+pub mod oggcaf;

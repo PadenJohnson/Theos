@@ -5,7 +5,9 @@
 -- file itself, by `drive`'s word, which whoever asks answers (`src/media/told.rs`).
 --
 -- The kinds of file so far: MP4, MOV, M4V and 3GP (`mp4.bravo`); MKV and WebM (`mkv.bravo`);
--- AVI (`avi.bravo`).
+-- AVI (`avi.bravo`); and the files that are nothing but sound: AMR, AAC with a header on
+-- every frame, MP3 and MP2, WAV and AIFF (`song.bravo`), FLAC (`flac.bravo`), CAF
+-- (`caf.bravo`), and Ogg, with Ogg films (`ogg.bravo`).
 
 use machine
 use drive
@@ -13,10 +15,16 @@ use "film"
 use "mp4"
 use "mkv"
 use "avi"
+use "song"
+use "flac"
+use "caf"
+use "ogg"
 
--- A film or a song open: which kind of file (1: MP4 and its like; 2: MKV and WebM; 3: AVI),
--- how long it lasts in thousandths of a second, its pictures and its sound if it has them,
--- and where each is being read (an MP4's two tracks, or an MKV or an AVI as it's kept).
+-- A film or a song open: which kind of file (1: MP4 and its like; 2: MKV and WebM; 3: AVI;
+-- 4: a file that's nothing but sound; 5: a FLAC file; 6: a CAF file of packets; 7: an Ogg
+-- file of sound; 8: an Ogg film), how long it lasts in thousandths of a second, its
+-- pictures and its sound if it has them, and where each is being read (an MP4's two
+-- tracks, or the file of another kind as it's kept).
 record Film
     kind: whole
     lasts: whole
@@ -28,6 +36,11 @@ record Film
     a: Cursor
     mkv: Mkv
     avi: Avi
+    song: Song
+    flac: Flac
+    caf: Caf
+    ogg: Ogg
+    ogv: Ogv
 end
 
 -- An MP4's index with every sample of its two tracks written out (`rows`), for the Video
@@ -58,6 +71,11 @@ function mp4_opened(size: whole) returns Film can fail
         a: no_cursor(),
         mkv: no_mkv(),
         avi: no_avi(),
+        song: no_song(),
+        flac: no_flac(),
+        caf: no_caf(),
+        ogg: no_ogg(),
+        ogv: no_ogv(),
     )
     if m.seen then
         f.picture = pictures(m.picture)
@@ -90,6 +108,11 @@ function mkv_opened(size: whole) returns Film can fail
         a: no_cursor(),
         mkv: o.film,
         avi: no_avi(),
+        song: no_song(),
+        flac: no_flac(),
+        caf: no_caf(),
+        ogg: no_ogg(),
+        ogv: no_ogv(),
     )
 end
 
@@ -107,11 +130,169 @@ function avi_opened(size: whole) returns Film can fail
         a: no_cursor(),
         mkv: no_mkv(),
         avi: o.film,
+        song: no_song(),
+        flac: no_flac(),
+        caf: no_caf(),
+        ogg: no_ogg(),
+        ogv: no_ogv(),
     )
+end
+
+-- A file with no pictures yet and no sound, of a kind.
+function bare(kind: whole, lasts: whole) returns Film
+    return Film(
+        kind: kind,
+        lasts: lasts,
+        seen: false,
+        picture: picture_of(0, [], ""),
+        heard: false,
+        sound: sound_of(0, [], ""),
+        v: no_cursor(),
+        a: no_cursor(),
+        mkv: no_mkv(),
+        avi: no_avi(),
+        song: no_song(),
+        flac: no_flac(),
+        caf: no_caf(),
+        ogg: no_ogg(),
+        ogv: no_ogv(),
+    )
+end
+
+-- A file that's nothing but sound, opened as its kind.
+function song_film(o: SongOpened) returns Film
+    var f = bare(4, o.lasts)
+    f.heard = true
+    f.sound = o.sound
+    f.song = o.song
+    return f
+end
+
+-- A FLAC file opened, its "fLaC" at `from` (0, or where a tag in front of it ends).
+function flac_film(size: whole, from: whole) returns Film can fail
+    let o = try flac_begun(size, from)
+    var f = bare(5, o.lasts)
+    f.heard = true
+    f.sound = o.sound
+    f.flac = o.flac
+    return f
+end
+
+-- A CAF file opened: packets, or plain samples read as a WAV file's are.
+function caf_film(size: whole) returns Film can fail
+    let o = try caf_begun(size)
+    var f = bare(6, o.lasts)
+    f.heard = true
+    f.sound = o.sound
+    if o.plain then
+        f.kind = 4
+        f.song = o.song
+    else
+        f.caf = o.caf
+    end
+    return f
+end
+
+-- An Ogg file opened: a film if it has Theora pictures, else sound.
+function ogg_film(size: whole) returns Film can fail
+    if ogg_is_film() then
+        let o = try ogv_begun(size)
+        var f = bare(8, o.lasts)
+        f.seen = true
+        f.picture = o.picture
+        f.heard = o.heard
+        f.sound = o.sound
+        f.ogg = o.ogg
+        f.ogv = o.ogv
+        return f
+    end
+    let o = try ogg_begun(size)
+    var f = bare(7, o.lasts)
+    f.heard = true
+    f.sound = o.sound
+    f.ogg = o.ogg
+    return f
+end
+
+-- An ID3 tag's whole length, as its first ten bytes say it (the tag, and its foot of ten
+-- bytes if it has one).
+function tag_long(h: list of byte) returns whole
+    var n = 0
+    for k from 7 to 10
+        n = n * 128 + bits_and(h[k], 127)
+    end
+    if bits_and(h[6], 16) is not 0 then
+        return 20 + n
+    end
+    return 10 + n
+end
+
+-- A file that's sound and nothing else (or an Ogg film), told by its first bytes and
+-- opened: Ogg, FLAC, WAV, AIFF, CAF, AMR, and what lies behind an ID3 tag. `sure`: only by
+-- first bytes that can't be mistaken (asked before the films' kinds are tried). Else also
+-- by its frames, each with its own header (AAC, then MP3 or MP2): three in a row, looked
+-- for in the first 16,384 bytes (asked last). Where it's none of these it fails with "not
+-- this", for the Rust that asks, which goes on to other kinds of file.
+function sound_opened(size: whole, sure: truth) returns Film can fail
+    var head: list of byte = []
+    if have h = read_drive(0, 64) then
+        head = h
+    else
+        fail "not this"
+    end
+    let n = count(head)
+    if n >= 4 and text_at(head, 1, 4) is "OggS" then
+        return try ogg_film(size)
+    end
+    if n >= 4 and text_at(head, 1, 4) is "fLaC" then
+        return try flac_film(size, 0)
+    end
+    if n >= 12 and text_at(head, 1, 4) is "RIFF" and text_at(head, 9, 4) is "WAVE" then
+        return song_film(try wav_begun(size))
+    end
+    if n >= 12 and text_at(head, 1, 4) is "FORM" and (text_at(head, 9, 4) is "AIFF" or text_at(head, 9, 4) is "AIFC") then
+        return song_film(try aiff_begun(size))
+    end
+    if n >= 8 and text_at(head, 1, 4) is "caff" then
+        return try caf_film(size)
+    end
+    if n >= 5 and text_at(head, 1, 5) is "#!AMR" then
+        return song_film(try amr_begun(size))
+    end
+    -- An ID3 tag in front: MP3, AAC or FLAC behind it.
+    var start = 0
+    if n >= 10 and text_at(head, 1, 3) is "ID3" then
+        start = tag_long(head)
+        if have h = read_drive(start, 8) then
+            if count(h) >= 4 and text_at(h, 1, 4) is "fLaC" then
+                return try flac_film(size, start)
+            end
+        end
+    else if sure then
+        fail "not this"
+    end
+    if have probe = read_drive(start, 16384) then
+        if have off = frames_run(probe, 3, false) then
+            return song_film(try adts_begun(size, start + off))
+        end
+        if have off = frames_run(probe, 3, true) then
+            return song_film(try mpa_begun(size, start + off))
+        end
+        if start > 0 then
+            fail "Theos can't read this kind of sound file yet"
+        end
+    end
+    fail "not this"
 end
 
 -- The next packet of pictures, and of sound (nothing: there are no more).
 function next_video(change f: Film) returns maybe Packet
+    if f.kind is 8 then
+        return ogv_next(change f.ogv)
+    end
+    if f.kind >= 4 then
+        return nothing
+    end
     if f.kind is 2 then
         return mkv_next(change f.mkv, true)
     end
@@ -122,6 +303,24 @@ function next_video(change f: Film) returns maybe Packet
 end
 
 function next_audio(change f: Film) returns maybe Packet
+    if f.kind is 4 then
+        return song_next(change f.song)
+    end
+    if f.kind is 5 then
+        return flac_next(change f.flac)
+    end
+    if f.kind is 6 then
+        return caf_next(change f.caf)
+    end
+    if f.kind is 7 then
+        return ogg_next(change f.ogg)
+    end
+    if f.kind is 8 then
+        if not f.heard then
+            return nothing
+        end
+        return ogg_next(change f.ogg)
+    end
     if f.kind is 2 then
         return mkv_next(change f.mkv, false)
     end
@@ -134,6 +333,12 @@ end
 -- The pictures put at the key picture at a time (millionths of a second) or before it, as
 -- near as the file allows: when that one is shown.
 function seek_video(change f: Film, us: whole) returns whole
+    if f.kind is 8 then
+        return ogv_sought(change f.ogv, us)
+    end
+    if f.kind >= 4 then
+        return us
+    end
     if f.kind is 2 then
         return mkv_sought(change f.mkv, us)
     end
@@ -145,7 +350,19 @@ end
 
 -- The sound put at a time.
 function seek_audio(change f: Film, us: whole)
-    if f.kind is 2 then
+    if f.kind is 4 then
+        song_sought(change f.song, us)
+    else if f.kind is 5 then
+        flac_sought(change f.flac, us)
+    else if f.kind is 6 then
+        caf_sought(change f.caf, us)
+    else if f.kind is 7 then
+        ogg_sought(change f.ogg, us)
+    else if f.kind is 8 then
+        if f.heard then
+            ogg_sought(change f.ogg, us)
+        end
+    else if f.kind is 2 then
         mkv_sought_sound(change f.mkv, us)
     else if f.kind is 3 then
         avi_sought_sound(change f.avi, us)
@@ -157,6 +374,9 @@ end
 -- When the key picture at a time or before it is shown, with nothing read (nothing: the
 -- file has no list of them).
 function key_before(f: Film, us: whole) returns maybe whole
+    if f.kind >= 4 then
+        return nothing
+    end
     if f.kind is 2 then
         return mkv_key_before(f.mkv, us)
     end

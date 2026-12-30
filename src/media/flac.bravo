@@ -1,0 +1,417 @@
+-- FLAC files: sound packed with nothing lost. What the file says of its sound, its frames
+-- one at a time as packets, and going to a time. A file of functions for `media.bravo`.
+--
+-- A FLAC file doesn't say how long its frames are: where one ends is found by looking for
+-- the next one's first bytes and checking the sum (a CRC-16) the frame ends with, so that
+-- the same bytes inside the sound can't be taken for a frame's start.
+--
+-- Read for read as the Rust read them until 30 December 2026 (`src/media/audiofile.rs`, with
+-- the frame's header and length out of `src/media/flac.rs`; `tools/bravotest media` holds
+-- this to them).
+
+use machine
+use drive
+use "film"
+
+-- A FLAC file open. `first` and `last`: where its frames begin and where the file ends.
+-- `at`: the next byte to read. `block`: samples to a frame, where every frame has as many.
+-- `least` and `most`: the shortest and the longest frame, in bytes (0: not said). `rate`:
+-- samples a second, for the frames that leave it to the file. `places`: the file's table of places to go to, two numbers each (a sample, and
+-- where its frame is, counted from the first frame). `sums`: the table the frames' sums
+-- are reckoned with.
+record Flac
+    first: whole
+    last: whole
+    at: whole
+    block: whole
+    least: whole
+    most: whole
+    rate: whole
+    places: list of whole
+    sums: list of whole
+end
+
+-- A FLAC file as it's opened: how long it lasts (thousandths of a second), what its sound
+-- is, and the file open.
+record FlacOpened
+    lasts: whole
+    sound: Sound
+    flac: Flac
+end
+
+-- What a frame's header says that's needed to find the frames and time them: samples a
+-- second, whether `number` counts samples (else frames), the number, and how long the
+-- header is.
+record FlacHead
+    rate: whole
+    counted: truth
+    number: whole
+    long: whole
+end
+
+function no_flac() returns Flac
+    return Flac(
+        first: 0,
+        last: 0,
+        at: 0,
+        block: 0,
+        least: 0,
+        most: 0,
+        rate: 0,
+        places: [],
+        sums: [],
+    )
+end
+
+-- A byte of a row, counted from 0.
+function byte0(d: list of byte, k: whole) returns whole
+    return d[k + 1]
+end
+
+-- The table for the frames' sums: CRC-16 with the polynomial 0x8005, the highest bit first.
+function sums_made() returns list of whole
+    var t: list of whole = []
+    for i from 0 to 255
+        var c = i * 256
+        repeat 8 times
+            if bits_and(c, 32768) is not 0 then
+                c = bits_xor(low_bits(c * 2, 16), 32773)
+            else
+                c = c * 2
+            end
+        end
+        add(change t, c)
+    end
+    return t
+end
+
+-- A sum carried on over `n` bytes of a row from a place (counted from 0).
+function sum_on(sums: list of whole, c: whole, d: list of byte, from: whole, n: whole) returns whole
+    var s = c
+    for k from from + 1 to from + n
+        s = bits_xor(low_bits(s * 256, 16), sums[bits_xor(shift_down(s, 8), d[k]) + 1])
+    end
+    return s
+end
+
+-- A header's own sum (a CRC-8, polynomial 7) over `n` bytes from a place.
+function head_sum(d: list of byte, from: whole, n: whole) returns whole
+    var c = 0
+    for k from from + 1 to from + n
+        c = bits_xor(c, d[k])
+        repeat 8 times
+            if bits_and(c, 128) is not 0 then
+                c = bits_xor(low_bits(c * 2, 8), 7)
+            else
+                c = c * 2
+            end
+        end
+    end
+    return c
+end
+
+-- The frame header that begins a row of bytes at a place (counted from 0), checked by its
+-- sum; nothing where there's none. `rate`: the file's, for a header that leaves it to
+-- the file. (A header that leaves the bits a sample to the file is taken as it is: a
+-- file can't say there are none.)
+function flac_head(d: list of byte, p: whole, rate: whole) returns maybe FlacHead
+    let n = count(d) - p
+    if n < 6 or byte0(d, p) is not 255 or bits_and(byte0(d, p + 1), 254) is not 248 then
+        return nothing
+    end
+    let counted = bits_and(byte0(d, p + 1), 1) is not 0
+    let block_code = shift_down(byte0(d, p + 2), 4)
+    let rate_code = bits_and(byte0(d, p + 2), 15)
+    let channels_code = shift_down(byte0(d, p + 3), 4)
+    let bits_code = bits_and(shift_down(byte0(d, p + 3), 1), 7)
+    if block_code is 0 or rate_code is 15 or channels_code > 10 or bits_code is 3 or bits_and(byte0(d, p + 3), 1) is not 0 then
+        return nothing
+    end
+    -- The number: written as UTF-8 writes a letter, in up to seven bytes. The first byte's
+    -- leading ones say how many bytes follow.
+    let top = byte0(d, p + 4)
+    var ones = 0
+    while ones < 8 and bits_and(top, shift_down(128, ones)) is not 0
+        ones = ones + 1
+    end
+    if ones is 1 or ones is 8 then
+        return nothing
+    end
+    var more = 0
+    var number = top
+    if ones > 0 then
+        more = ones - 1
+        number = bits_and(top, shift_down(127, more + 1))
+    end
+    var q = 5
+    repeat more times
+        if q >= n then
+            return nothing
+        end
+        let b = byte0(d, p + q)
+        if bits_and(b, 192) is not 128 then
+            return nothing
+        end
+        number = number * 64 + bits_and(b, 63)
+        q = q + 1
+    end
+    -- (How many samples the frame holds isn't needed; where it's written out, in a byte or
+    -- two after the number, the bytes are passed over.)
+    if block_code is 6 or block_code is 7 then
+        q = q + block_code - 5
+        if q - 1 >= n then
+            return nothing
+        end
+    end
+    var said = 0
+    if rate_code is 0 then
+        said = rate
+    else if rate_code <= 11 then
+        said = [88200, 176400, 192000, 8000, 16000, 22050, 24000, 32000, 44100, 48000, 96000][rate_code]
+    else if rate_code is 12 then
+        q = q + 1
+        if q - 1 >= n then
+            return nothing
+        end
+        said = byte0(d, p + q - 1) * 1000
+    else
+        q = q + 2
+        if q - 1 >= n then
+            return nothing
+        end
+        said = byte0(d, p + q - 2) * 256 + byte0(d, p + q - 1)
+        if rate_code is 14 then
+            said = said * 10
+        end
+    end
+    if q >= n then
+        return nothing
+    end
+    if head_sum(d, p, q) is not byte0(d, p + q) or said is 0 then
+        return nothing
+    end
+    return FlacHead(rate: said, counted: counted, number: number, long: q + 1)
+end
+
+-- Where the frame that begins a row of bytes at a place ends (how long it is), if the next
+-- frame's start is in the row: looked for from the shortest a frame can be, each place that
+-- looks like a start checked by the sum the frame before it ends with, and by its own
+-- header. `ends`: the row runs to the file's end, so the frame may end with it. Nothing:
+-- not found.
+function flac_long(f: Flac, d: list of byte, p: whole, ends: truth) returns maybe whole
+    if have h = flac_head(d, p, f.rate) then
+        let n = count(d) - p
+        var i = max(f.least, h.long + 2)
+        -- (The sum is carried on from one likely place to the next: `upto` bytes are in it.)
+        var sum = 0
+        var upto = 0
+        while i + 2 <= n
+            if byte0(d, p + i) is 255 and bits_and(byte0(d, p + i + 1), 254) is 248 then
+                sum = sum_on(f.sums, sum, d, p + upto, i - 2 - upto)
+                upto = i - 2
+                if sum is byte0(d, p + i - 2) * 256 + byte0(d, p + i - 1) then
+                    if have next = flac_head(d, p + i, f.rate) then
+                        return i
+                    end
+                end
+            end
+            i = i + 1
+        end
+        if ends and n >= h.long + 2 then
+            sum = sum_on(f.sums, sum, d, p + upto, n - 2 - upto)
+            if sum is byte0(d, p + n - 2) * 256 + byte0(d, p + n - 1) then
+                return n
+            end
+        end
+    end
+    return nothing
+end
+
+-- The number of a frame's first sample.
+function first_sample(f: Flac, h: FlacHead) returns whole
+    if h.counted then
+        return h.number
+    end
+    return mul64(h.number, max(f.block, 1))
+end
+
+-- So many samples at so many a second, as a time in millionths of a second (the sums go
+-- round past 64 bits, as the Rust's answer was cut to them).
+function sample_time(samples: whole, rate: whole) returns whole
+    let r = max(rate, 1)
+    return add64(mul64(div64(samples, r), 1000000), div64(mul64(mod64(samples, r), 1000000), r))
+end
+
+-- A FLAC file opened, its "fLaC" at `from` (0, or where a tag in front of it ends). The
+-- blocks before the frames are gone through for the one that says what the sound is and
+-- the table of places.
+function flac_begun(size: whole, from: whole) returns FlacOpened can fail
+    var pos = from + 4
+    var told: list of byte = []
+    var places: list of whole = []
+    while true
+        var h: list of byte = []
+        if have head = read_drive(pos, 4) then
+            h = head
+        else
+            fail "This FLAC file can't be read"
+        end
+        if count(h) < 4 then
+            fail "This FLAC file can't be read"
+        end
+        let last = bits_and(h[1], 128) is not 0
+        let kind = bits_and(h[1], 127)
+        let long = unsigned_big(h, 2, 3)
+        if kind is 0 then
+            if have d = read_drive(pos + 4, long) then
+                told = d
+            else
+                fail "This FLAC file can't be read"
+            end
+        else if kind is 3 then
+            if have d = read_drive(pos + 4, long) then
+                for k from 0 to count(d) div 18 - 1
+                    let sample = unsigned_big(d, k * 18 + 1, 8)
+                    if sample is not -1 then
+                        add(change places, sample)
+                        add(change places, unsigned_big(d, k * 18 + 9, 8))
+                    end
+                end
+            else
+                fail "This FLAC file can't be read"
+            end
+        end
+        pos = pos + 4 + long
+        if last or kind is 127 then
+            leave
+        end
+    end
+    if count(told) < 34 then
+        fail "This FLAC file can't be read"
+    end
+    -- What the first block says: the frames' sizes, then twenty bits of rate, three of
+    -- channels (less one), five of bits a sample (less one) and thirty-six of how many
+    -- samples there are.
+    let rate = shift_down(unsigned_big(told, 11, 3), 4)
+    let channels = bits_and(shift_down(told[13], 1), 7) + 1
+    let total = bits_and(told[14], 15) * 4294967296 + unsigned_big(told, 15, 4)
+    var lasts = 0
+    if total > 0 then
+        lasts = total * 1000 div max(rate, 1)
+    end
+    var sound = sound_of(11, told, "")
+    sound.rate = rate
+    sound.channels = channels
+    var f = no_flac()
+    f.first = pos
+    f.last = size
+    f.at = pos
+    f.block = unsigned_big(told, 3, 2)
+    f.least = unsigned_big(told, 5, 3)
+    f.most = unsigned_big(told, 8, 3)
+    f.rate = rate
+    f.places = places
+    f.sums = sums_made()
+    return FlacOpened(lasts: lasts, sound: sound, flac: f)
+end
+
+-- The first frame that begins at or after a place: where it is and its first sample, as
+-- two numbers; an empty list where none is found in the 65,536 bytes from there. (A frame
+-- is checked to its end by its sum when the next one is near.)
+function frame_from(f: Flac, pos: whole) returns list of whole
+    if have d = read_drive(pos, 65536) then
+        for i from 0 to max(count(d) - 16, 0) - 1
+            if byte0(d, i) is 255 and bits_and(byte0(d, i + 1), 254) is 248 then
+                if have h = flac_head(d, i, f.rate) then
+                    var good = count(d) - i < 32768
+                    if not good then
+                        if have long = flac_long(f, d, i, false) then
+                            good = true
+                        end
+                    end
+                    if good then
+                        return [add64(pos, i), first_sample(f, h)]
+                    end
+                end
+            end
+        end
+    end
+    return []
+end
+
+-- A frame as a packet. Where no frame begins (damaged sound), the next one is looked for.
+function flac_next(change f: Flac) returns maybe Packet
+    while true
+        -- (Places are 64 bits without a sign, as the Rust kept them: a table of places
+        -- that's rubbish can send the reading anywhere.)
+        if not below64(f.at, f.last) then
+            return nothing
+        end
+        let want = min(max(f.most, 16384), 1048576) * 2 + 64
+        if have d = read_drive(f.at, want) then
+            let ends = not below64(add64(f.at, count(d)), f.last)
+            if have h = flac_head(d, 0, f.rate) then
+                if have long = flac_long(f, d, 0, ends) then
+                    let moment = sample_time(first_sample(f, h), h.rate)
+                    f.at = add64(f.at, long)
+                    return Packet(timed: true, at: moment, data: bytes_at(d, 1, long), key: true)
+                end
+            end
+            let found = frame_from(f, add64(f.at, 1))
+            if count(found) is 0 then
+                return nothing
+            end
+            f.at = found[1]
+        else
+            return nothing
+        end
+    end
+    return nothing
+end
+
+-- Going to a time: between the two of the file's places on either side of it (the whole
+-- file, where it has none), the middle is tried again and again for a frame that begins at
+-- or before the time, until the two are near; then the first frame from there.
+function flac_sought(change f: Flac, us: whole)
+    let target = max(us, 0) * f.rate div 1000000
+    if target is 0 then
+        f.at = f.first
+        return
+    end
+    var low = f.first
+    var high = f.last
+    -- (The last of the places at or before the time, and the first after it.)
+    var k = count(f.places) div 2
+    while k >= 1
+        if not below64(target, f.places[k * 2 - 1]) then
+            low = add64(f.first, f.places[k * 2])
+            leave
+        end
+        k = k - 1
+    end
+    for j from 1 to count(f.places) div 2
+        if below64(target, f.places[j * 2 - 1]) then
+            high = add64(f.first, f.places[j * 2])
+            leave
+        end
+    end
+    repeat 24 times
+        if not below64(add64(low, 65536), high) then
+            leave
+        end
+        let middle = add64(low, div64(sub64(high, low), 2))
+        let found = frame_from(f, middle)
+        if count(found) is 0 then
+            high = middle
+        else if not below64(target, found[2]) then
+            low = found[1]
+        else
+            high = found[1]
+        end
+    end
+    let found = frame_from(f, low)
+    f.at = low
+    if count(found) is not 0 then
+        f.at = found[1]
+    end
+end

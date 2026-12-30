@@ -1,7 +1,8 @@
 //! FLAC (Free Lossless Audio Codec) decoding: frames of constant, verbatim, fixed-predictor
 //! and LPC subframes with Rice-coded residuals, the three stereo decorrelations, 4 to 32
 //! bits per sample, up to 8 channels (mixed down to stereo). Packets are whole frames (from
-//! .flac files, Ogg or Matroska); `frame_len` finds where a frame ends in a .flac file.
+//! .flac files, Ogg or Matroska). (Where a frame ends in a .flac file is found by the
+//! films' program in Bravo since 30 December 2026: `flac.bravo`.)
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -113,23 +114,6 @@ fn crc8(d: &[u8]) -> u8 {
     c
 }
 
-/// CRC-16 (polynomial 0x8005) of a frame, as in its footer.
-pub fn crc16(d: &[u8]) -> u16 {
-    static TABLE: crate::sync::Once<[u16; 256]> = crate::sync::Once::new();
-    let t = TABLE.call_once(|| {
-        let mut t = [0u16; 256];
-        for (i, e) in t.iter_mut().enumerate() {
-            let mut c = (i as u16) << 8;
-            for _ in 0..8 {
-                c = if c & 0x8000 != 0 { c << 1 ^ 0x8005 } else { c << 1 };
-            }
-            *e = c;
-        }
-        t
-    });
-    d.iter().fold(0u16, |c, &b| c << 8 ^ t[((c >> 8) as u8 ^ b) as usize])
-}
-
 /// A frame's header: block size, rate, channels and how they're stored, bits, and the
 /// first sample's number (or the frame's number, with fixed block sizes).
 #[derive(Clone, Copy)]
@@ -150,14 +134,6 @@ impl FrameHeader {
             self.assign + 1
         } else {
             2
-        }
-    }
-    /// The first sample's number, given the stream's fixed block size.
-    pub fn first_sample(&self, fixed_block: u32) -> u64 {
-        if self.variable {
-            self.number
-        } else {
-            self.number * fixed_block.max(1) as u64
         }
     }
 }
@@ -244,31 +220,6 @@ pub fn frame_header(d: &[u8], si: &StreamInfo) -> Option<FrameHeader> {
         return None;
     }
     Some(FrameHeader { block, rate, assign, bits, variable, number, len: p + 1 })
-}
-
-/// Where the frame starting at `d[0]` ends, if the next frame's start is in `d` (checked by
-/// the frame's CRC-16, so a sync pattern inside the audio data can't fool it). `at_end`: `d`
-/// runs to the end of the file, so the frame may end with it.
-pub fn frame_len(d: &[u8], si: &StreamInfo, at_end: bool) -> Option<usize> {
-    let h = frame_header(d, si)?;
-    let min = (si.min_frame as usize).max(h.len + 2);
-    let mut i = min;
-    while i + 2 <= d.len() {
-        if d[i] == 0xFF && d[i + 1] & 0xFE == 0xF8 {
-            let crc = u16::from_be_bytes([d[i - 2], d[i - 1]]);
-            if crc16(&d[..i - 2]) == crc && frame_header(&d[i..], si).is_some() {
-                return Some(i);
-            }
-        }
-        i += 1;
-    }
-    if at_end && d.len() >= h.len + 2 {
-        let n = d.len();
-        if crc16(&d[..n - 2]) == u16::from_be_bytes([d[n - 2], d[n - 1]]) {
-            return Some(n);
-        }
-    }
-    None
 }
 
 pub struct FlacDec {

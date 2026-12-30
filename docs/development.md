@@ -152,6 +152,7 @@ may point the other way now.)
 - [Dictation: a small network that listens, written in Bravo on the maths core's sums (2026-12-27)](#dictation-a-small-network-that-listens-written-in-bravo-on-the-maths-cores-sums-2026-12-27)
 - [PDF colour functions in Bravo (2026-12-27, later)](#pdf-colour-functions-in-bravo-2026-12-27-later)
 - [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
+- [Songs' files in Bravo: every kind that's nothing but sound, and Ogg films (2026-12-30, morning)](#songs-files-in-bravo-every-kind-thats-nothing-but-sound-and-ogg-films-2026-12-30-morning)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -159,6 +160,9 @@ may point the other way now.)
 - [Every part against its Rust again, and what machine code asks Rust for (2026-12-28)](#every-part-against-its-rust-again-and-what-machine-code-asks-rust-for-2026-12-28)
 - [What a PDF's fonts say, in Bravo, with letters with accents put right; and a font cut down for a new PDF (2026-12-28)](#what-a-pdfs-fonts-say-in-bravo-with-letters-with-accents-put-right-and-a-font-cut-down-for-a-new-pdf-2026-12-28)
 - [Texts in Bravo's machine code: written out, compared, emptied and joined without the interpreter (2026-12-28, towards morning)](#texts-in-bravos-machine-code-written-out-compared-emptied-and-joined-without-the-interpreter-2026-12-28-towards-morning)
+- [Bravo's machine code made quicker, a further step: numbers with a sign read out of bytes, and `machine`'s words reached by their place (2026-12-29, night)](#bravos-machine-code-made-quicker-a-further-step-numbers-with-a-sign-read-out-of-bytes-and-machines-words-reached-by-their-place-2026-12-29-night)
+- [Bravo's machine code made quicker: the profiler and the counting build on the second Pi, and what they say (2026-12-29, late night)](#bravos-machine-code-made-quicker-the-profiler-and-the-counting-build-on-the-second-pi-and-what-they-say-2026-12-29-late-night)
+- [Bravo's machine code made quicker: an empty list made by Rust's maker, called straight (2026-12-29, last)](#bravos-machine-code-made-quicker-an-empty-list-made-by-rusts-maker-called-straight-2026-12-29-last)
 - [Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)](#scanned-pages-at-the-old-speed-again-and-abs-and-a-minus-sign-as-sums-2026-12-28-morning)
 - [A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)](#a-try-on-the-laptop-started-by-uefi-photos-stopped-the-menus-box-to-type-in-and-what-the-second-screens-engine-drops-2026-12-28-midday)
 - [The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)](#the-second-screen-lit-on-the-laptop-with-rows-of-older-pictures-left-in-it-blank-pages-in-the-pdf-app-2026-12-28-afternoon)
@@ -172,6 +176,13 @@ may point the other way now.)
 - [A blank page of its own kind in the PDF app (2026-12-29, small hours)](#a-blank-page-of-its-own-kind-in-the-pdf-app-2026-12-29-small-hours)
 - [The PDF window's frame drawn and pressed by a part the docs program carries, its buttons on as many lines as they need (2026-12-29, early morning)](#the-pdf-windows-frame-drawn-and-pressed-by-a-part-the-docs-program-carries-its-buttons-on-as-many-lines-as-they-need-2026-12-29-early-morning)
 - [What each press in the PDF window comes to, said by its part (2026-12-29, morning)](#what-each-press-in-the-pdf-window-comes-to-said-by-its-part-2026-12-29-morning)
+- [Where the PDF window's pages are, the wheel and the keys, said by its part (2026-12-29, evening)](#where-the-pdf-windows-pages-are-the-wheel-and-the-keys-said-by-its-part-2026-12-29-evening)
+- [The PDF window's strip of small pages moves (2026-12-29, night)](#the-pdf-windows-strip-of-small-pages-moves-2026-12-29-night)
+- [What's added to a PDF's page, said by the window's part (2026-12-29, late)](#whats-added-to-a-pdfs-page-said-by-the-windows-part-2026-12-29-late)
+- [Settings whole: the last of its window's reasoning in its part (2026-12-29, last)](#settings-whole-the-last-of-its-windows-reasoning-in-its-part-2026-12-29-last)
+- [What a window remembers, and what its part was last asked: one piece for every window (2026-12-29, night)](#what-a-window-remembers-and-what-its-part-was-last-asked-one-piece-for-every-window-2026-12-29-night)
+- [Checks made again only for what changed, and the suite on the other Pi (2026-12-30)](#checks-made-again-only-for-what-changed-and-the-suite-on-the-other-pi-2026-12-30)
+- [The taskbar and the Applications menu, drawn by their parts (2026-12-30)](#the-taskbar-and-the-applications-menu-drawn-by-their-parts-2026-12-30)
 - [Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)](#four-more-walks-mail-discover-pinch-show-me-how-2026-12-29-morning)
 - [The laptop's log of 29 December, the hot-plug watcher mended, a current shim, and Secure Boot kept as simple as it can be (2026-12-29, forenoon)](#the-laptops-log-of-29-december-the-hot-plug-watcher-mended-a-current-shim-and-secure-boot-kept-as-simple-as-it-can-be-2026-12-29-forenoon)
 
@@ -9218,6 +9229,224 @@ all) get their pictures on the first page and open, on the ARM kernel; the films
 
 The sound files (Ogg, FLAC, MP3, AAC, WAV and AIFF, CAF, AMR: 1,464 lines) and the MPEG
 streams (772); then the decoders, which are another matter.
+
+## Songs' files in Bravo: every kind that's nothing but sound, and Ogg films (2026-12-30, morning)
+
+The fourth kind of file to move into the films' program (`src/media/media.bravo`), after
+MP4, MKV and AVI: the files that are sound and nothing else. `src/media/audiofile.rs` was
+1,509 lines of Rust that read MP3 and MP2, AAC with a header on every frame, FLAC, Ogg
+(Vorbis, Opus or FLAC inside; and Ogg films, Theora pictures with such sound), WAV, AIFF,
+CAF and AMR, and told them apart. It's 20 lines now, which ask the program. What it did is
+four files of Bravo beside the others: `song.bravo` (766 lines: AMR, AAC, WAV and AIFF,
+MP3), `flac.bravo` (417), `caf.bravo` (262) and `ogg.bravo` (760); and one function in
+`media.bravo`, `sound_opened`, which tells the kinds apart by their first bytes as the
+Rust's `open` did. 49 lines of the FLAC decoder went too (where a frame ends, and the sum
+that says so), which only the file reader used. Nothing of a sound file's reading is Rust
+any more but the decoders.
+
+### What each kind is, and what's read of it
+
+- **AMR** (a phone's voice notes): frames of a fiftieth of a second, whose first byte says
+  how many bytes follow. Ten frames make a packet; how long the file lasts is reckoned
+  from the first frames' average length; going to a time walks the frames from the start.
+- **AAC with a header on every frame**: seven bytes that say how long the frame is. There's
+  no name at the file's start, so the file is known by three frames in a row, each
+  beginning where the last ends, somewhere in its first 16,384 bytes (or behind an ID3
+  tag). Where a frame isn't where it should be, the next two in a row are looked for.
+- **WAV and AIFF**: chunks of four letters and a length; one says what the samples are and
+  one holds them. AIFF writes its rate as a number of eighty bits. A tenth of a second of
+  samples makes a packet.
+- **MP3, MP2 and layer 1**: four bytes of header, from which the frame's length is worked
+  out (three versions, three layers, fourteen speeds, three rates). A first frame that
+  holds no sound (Xing's, or VBRI's) says how many frames there are, gives a table of a
+  hundred places to go to a time by, and how many samples at the start are the packer's
+  own and not sound: so the first packet's time is a little below nought, and albums run
+  on without gaps. Tags at the file's end (ID3's of 128 bytes, APE's) aren't sound. Going
+  to a time by the table is a sum on numbers with a point, done in Bravo in the same
+  order as the Rust did it, and lands on the same byte.
+- **FLAC**: blocks before the sound (what it is; a table of places), then frames that
+  don't say how long they are. Where a frame ends is found by looking for the next one's
+  first bytes and checking them three ways: the sum the frame before ends with (a CRC-16
+  over the whole frame), the next header's own sum (a CRC-8), and what the header says.
+  The table the CRC-16 is reckoned with is made by the program as a file is opened, 256
+  numbers. Going to a time halves the way between two of the file's places until a frame
+  that begins before the time is near.
+- **CAF** (Apple's): chunks with lengths of eight bytes. One says what the sound is, with
+  its rate as a number with a point; one holds the decoder's settings; one the sound; and
+  one, where the packets aren't all one length, a table of their lengths, each a number of
+  seven bits a byte. Plain samples inside are read as a WAV file's are, by the same
+  functions. AAC's settings lie in a descriptor the MP4 reader already knew how to follow
+  (`described`): the CAF reader uses that.
+- **Ogg**: pages, each with its stream's number, a place in time and pieces of packets; a
+  packet can run on over pages, and several streams' pages lie mixed. The first packets
+  of a stream say what it is (Vorbis's three, Opus's two, FLAC's as many as its first
+  says). How long the file lasts is the last page's place in time, looked for at the
+  file's end and further back where it isn't there. Going to a time halves the file for
+  the last page that ends before it. **Ogg films**: the Theora stream's first header says
+  how big the pictures are, how many a second, and how a page's place in time is put
+  together (the last key picture's number above so many bits, the pictures since it
+  below); the pictures on a page are counted back from the page's last; going to a time
+  finds the key picture at or before it and starts a page earlier. The film's sound is
+  read by the same functions as an Ogg song's.
+
+### Told apart in Bravo too
+
+Until now the Rust looked at a file's first bytes and called the program's opener for
+that kind. For the sound files that's the program's own now: `sound_opened(size, sure)`
+reads the first 64 bytes and goes by them (Ogg, FLAC, WAV, AIFF, CAF, AMR, an ID3 tag with
+FLAC or frames behind it); with `sure` false it also looks for three frames of AAC, then
+of MP3, in a file that names nothing. Where it's none of these it fails with "not this",
+and the Rust, which asked before the films' kinds and asks again after them, goes on. The
+Rust's side is one function of eight lines (`Told::open_sound`).
+
+### Held to the Rust
+
+As with the films: the Rust that read these files until today is kept word for word in
+the check's own folder (`reference/media/songs.rs`, `flacfile.rs` and `oggcaf.rs`, 1,801
+lines, with what they leaned on out of the FLAC and Theora decoders), and `bravotest
+media` opens every file both ways and writes down everything each says of it: what the
+sound and pictures are, every packet's time and bytes, going to fifty times and what
+follows, and every read of the file, in order. The two texts have to be the same.
+
+The files (their makers are in `~/.cache/theos-test/tools`, beside the films'): FFmpeg
+writes 255 every way it packs these kinds (`makesongs.sh`: every
+rate and count of channels, plain samples of every width, MP3 at steady and changing
+speeds with and without its tags and first frame, FLAC with frames of every length, Ogg
+with pages short and long, Ogg films with each kind of sound and with none, CAF with
+Apple Lossless, MP3 and ten kinds of plain samples, and long ones of each to go to a time
+in). `craftsongs.py` writes 3,554 more byte by byte, since FFmpeg never writes a header
+that lies, a chunk out of order or a file cut short: 609 FLAC (frames of noise with the
+right sums: every way a header can be written, the frame's number in every length, tables
+of places right and wrong, sums that are wrong, a frame's first bytes hidden in the
+sound), 855 MP3, MP2 and layer 1 (all 378 headers there are; the first frame with and
+without each of its four things; tags at the end of every length), 450 CAF, 335 WAV, 303
+Ogg, 282 AIFF, 258 Ogg films, 251 AAC and 211 AMR. 147 MB in all.
+
+**3,777 files, 219,711 packets, the same, read for read**, in 26 seconds. Each kind came
+out the same on its first run but one: five of FLAC's 646, whose tables of places held
+numbers past what 64 bits with a sign hold. The Rust kept places without a sign; the
+program does now (`below64`, `add64`, `sub64`, `div64` for where it is in the file), and
+those five read the same.
+
+**Where the Rust stopped**, on 32 of them, the program reads the file or says what's wrong
+with it. Most are sums that went past what 32 or 64 bits hold, which Theos's Rust checks
+for and stops at: a rate of four thousand million in a WAV, an AIFF, an Ogg or a CAF file,
+or an Ogg film that says it shows four thousand million pictures a second (22 files), a
+last page whose place in time is beyond anything, a table that says it holds nine million
+million million samples (the program calls both damaged). Four are
+AIFF files cut off inside the eight bytes that say where the samples begin: the Rust
+read past the end of what it was given, and the program says "This sound file has no
+sound in it". One is a file of a few bytes that begins with the letters of the tag that
+belongs at an MP3's end, which sent the Rust's count of the sound below nought.
+
+**Two things said better.** A sound file the program stops on is called a "Damaged sound
+file" now (it was "Damaged video file", the films' word, for a song). And the check's way
+of opening a file is the kernel's own, step for step: sound by sure signs, then films,
+then sound by its frames.
+
+### Mistakes planted
+
+`tools/bravotest/plant.py` is new: it puts one small mistake into a copy of a part's text
+at a place picked by chance (a number one more, plus for minus, `<` for `<=`, `and` for
+`or`, a `not` left out, `min` for `max`...), runs the check on the copy (`BRAVO_PARTS`),
+and says each mistake the check didn't find. The films' and the windows' parts each had a
+script of their own for this, kept outside the tree; this one is in it, for any part
+(`--one OLD NEW` plants a mistake chosen by hand, for seeing that a new file catches what
+was missed), with a limit on each run's time and memory, since a mistake
+in a loop can make it run for ever and fill the memory (one did, to 1.3 GB on this Pi of
+2 GB, before the limit was there), and it won't start if the check fails as things are.
+
+The sound files' four parts, each against its own kind's files:
+
+- **`song.bravo`**, twice. A hundred when it held AMR, AAC, WAV and AIFF: 90 found. Of
+  the ten missed, eight were no mistake (two ways of saying the same), and two showed
+  what the files hadn't tried: an AIFF whose sound is shorter than its own first eight
+  bytes, with samples a byte each; and exactly two good AAC frames between two stretches
+  of rubbish. Then 160 with MP3 in: 139 found. Of the 21 missed, sixteen were no mistake,
+  four were files nobody had made (an AIFF rate past 32 bits whose low 32 are an everyday
+  rate; samples said to begin past the file's end; an AAC frame that's a header and
+  nothing more; the name of VBRI's first frame lying in the second of two small frames,
+  in a file of exactly 62 bytes), and the fifth was a hole in the check itself: it asked
+  the Rust whether a file was frames of AAC or MP3 and then opened it both ways, so a
+  mistake in how the program finds frames could never show. Each way is asked for itself
+  now. All seven are caught. (Of all the mistakes planted in the four parts, 620, the
+  check found 554 at first; of the 66 it missed, 10 showed something to mend, in the
+  files or the check, and 56 change nothing that can be seen.)
+- **`flac.bravo`**: a hundred, 93 found, the seven missed no mistake. A first planting
+  before that, stopped part way, had shown two things the header's reading worked out that
+  nothing used (how many samples a frame holds, and its bits a sample: a frame's place and
+  time need neither): forty lines, taken out.
+- **`caf.bravo`**: a hundred, 91 found. None of the nine missed is a mistake where the
+  Rust can be held to: one swaps two bytes of the rate that only count in rates of
+  hundreds of millions, where the Rust's own sums stop.
+- **`ogg.bravo`**: 160, 141 found. Of the 19 missed, ten were no mistake; three showed
+  what the files hadn't tried (a header packet of exactly 255 bytes, whose length is
+  written as a byte of 255 and a nought; a second stream of pictures in a film; a last
+  page whose place in time is 1), twelve files were written for them, and all three are
+  caught; and six were in two things that could never do anything (below).
+
+What the planting found in the Bravo itself: a name in the frames' finder that did
+nothing (`early`), taken out; the two unused values in FLAC's header; and in the Ogg
+reader two things carried over from the Rust that can never do anything there, taken out:
+a note of whether the last page read had a place in time (it always has: the reader starts
+at nought), and the dropping of a packet's end on the first page read after going to a
+time in a film (the end counts as a picture before the key picture, and is passed over
+with the rest of that page either way).
+
+**One thing found in the Rust's way and left as it was**, since the program is held to
+it: going to a time in an Ogg song starts reading at the page after the one found, and
+if that page begins with the end of a packet from the page before, the end is handed on
+as if it were a whole packet (the Rust meant to drop it, by a test that could never be
+true). A decoder throws it away; it's noted for when the decoders move.
+
+### In Theos
+
+On the ARM kernel in the test machine, the Music app played, one after another, WAV, AIFF,
+AMR, AAC, five MP3s (with a tag in front, without, with one at the end, at a changing
+speed, in a CAF file), MP2, six FLACs (24 bits, six channels, frames of a thousand
+samples, a title), Vorbis, Opus and FLAC in Ogg, Apple Lossless and plain samples in CAF;
+and Videos played an Ogg film to its end, its first picture on the front page. The films'
+program is 688 KB of machine code there with all of it in (it was 426 KB with AVI).
+
+**On the emulated PC** (built on the Pi 5, run on the Pi 4): Music played twelve in a row
+(WAV, AIFF, AMR, AAC, MP3, MP2, FLAC, Vorbis, Opus and FLAC in Ogg, Apple Lossless and
+plain samples in CAF) and Videos the Ogg film, on a PC's machine code: the program is 981
+KB of it there.
+
+### What else was tried
+
+- **Every file damaged once more by chance**, films and songs together: 5,779 tried,
+  5,729 read the same both ways, and the Rust stopped on 50, of which the program called
+  17 damaged and read on in 33.
+- **The films again**, since the Rust's teller of kinds is the program's now for sound:
+  films and songs together, 5,736 files, 9.8 million packets, the same.
+- **A PC's machine code**: every song by `qemu-x86_64` on the Pi 5, the same.
+- **The walks**: Music and Videos, each with its song or film played, on the ARM kernel.
+- **Everything else**: the whole of `bravotest`, 1,503 checks, none failed, on the Pi 5
+  (27 minutes: the media check is seven of them now) and on the Pi 4 (about an hour, while
+  the Pi 5 planted mistakes and built kernels; and its media check again on the last
+  state of things).
+
+### A check that ended without a word
+
+The whole suite, run on the Pi 5 with the new files in place, stopped after the songs'
+tags part's first two checks with nothing said and a status of 101. The tags check takes
+200 real songs from the test libraries by walking the folders of test data, and times how
+long each way takes to read them; the walk had come to a new folder of sound files, which
+are made to be wrong, and the Rust that read tags until that part moved stops on
+some of them (a number past the end of an Ogg comment: 236 times among the damaged songs
+the check makes itself, where it's caught and counted). The timing wasn't guarded, and the
+check keeps the Rust's stops quiet so as to count them, so the stop took the whole tool
+with it. Mended three ways: the timing passes over a song the Rust stops on; the walk
+leaves out the folders kept for the films' and songs' check (it reads people's libraries
+again: 3,716 songs with tags among what it reads, as before); and `TAGS_LOUD=1` says each
+stop as it happens. The Pi 4 hadn't shown it: what set it off was a helper folder that
+only the Pi 5 had (links to the Ogg files alone, for the planting).
+
+### What's left of the films' files in Rust
+
+The MPEG streams (`mpegps.rs` and `mpegts.rs`, 772 lines), and the thirty lines that tell
+a film's kind by its first bytes; then the decoders, which are another matter.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 
