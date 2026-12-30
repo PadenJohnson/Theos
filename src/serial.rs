@@ -234,6 +234,19 @@ fn flood_check(text: &[u8]) -> Option<u32> {
     }
 }
 
+/// The time before each line: "   123.456 " (eleven bytes).
+pub const STAMP: usize = 11;
+
+/// Bytes said since Theos started (the log keeps the last `LOG_SIZE` of them).
+static WRITTEN: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
+/// How much has been said since Theos started, and how much of it the log no longer holds
+/// (its oldest lines, the ones from starting up, are the first to go), in bytes.
+pub fn said() -> (u64, u64) {
+    let all = WRITTEN.load(Relaxed);
+    (all, all.saturating_sub(LOG_SIZE as u64))
+}
+
 pub fn _print(args: fmt::Arguments) {
     let mut line = Line { buf: [0; 2048], n: 0 };
     let _ = line.write_fmt(args);
@@ -253,7 +266,29 @@ pub fn _print(args: fmt::Arguments) {
             }
         }
     }
+    // When it was said, before the line: seconds since the computer's clock began counting
+    // (a PC's at switching on, so Theos's own first lines come some seconds in). So a log
+    // read afterwards says how long passed between two things: a click and what it started,
+    // a song asked for and its first sound. (Blank until the clock has been measured.)
+    let mut stamp = [b' '; STAMP];
+    if crate::cpu::us_known() {
+        // (Written out by hand: the line itself may be the one that says Theos stopped.)
+        let ms = crate::cpu::now_us() / 1000;
+        let (mut secs, thousandths) = (ms / 1000 % 1_000_000, ms % 1000);
+        for k in 0..3 {
+            stamp[9 - k] = b'0' + (thousandths / [1, 10, 100][k] % 10) as u8;
+        }
+        stamp[6] = b'.';
+        for k in (0..6).rev() {
+            stamp[k] = b'0' + (secs % 10) as u8;
+            secs /= 10;
+            if secs == 0 {
+                break;
+            }
+        }
+    }
     let text = &line.buf[..line.n];
+    WRITTEN.fetch_add((STAMP + text.len()) as u64, Relaxed);
     without_interrupts(|| {
         let mut ours = false;
         for _ in 0..5_000_000 {
@@ -263,11 +298,12 @@ pub fn _print(args: fmt::Arguments) {
             }
             core::hint::spin_loop();
         }
+        Serial.write_bytes(&stamp);
         Serial.write_bytes(text);
         // The on-screen copy: whoever is reading it (F12, saving) is quick.
         for _ in 0..1000 {
             if let Some(mut log) = LOG.try_lock() {
-                for &b in text {
+                for &b in stamp.iter().chain(text) {
                     log.push(b);
                 }
                 break;

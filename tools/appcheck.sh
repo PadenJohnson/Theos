@@ -73,7 +73,7 @@ for app in "${apps[@]}"; do
   why=
   if [ ! -f "$log" ]; then
     why="Theos didn't start (see $out.log)"
-  elif wrong=$(grep -a -m 1 -E "KERNEL PANIC|^user: .* stopped: |^guard: .* stopped|didn't answer for" "$log"); then
+  elif wrong=$(grep -a -m 1 -E "KERNEL PANIC|(^| )user: .* stopped: |(^| )guard: .* stopped|didn't answer for" "$log"); then
     why=$wrong
   elif [ $status != 0 ]; then
     why="a line that should be in its log isn't (see the end of $out.log)"

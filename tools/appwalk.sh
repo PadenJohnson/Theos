@@ -60,13 +60,18 @@ plan() {
       again=(wait:6000)
       said_again=("photos: [1-9][0-9]* thumbnails remembered" "all photos loaded") ;;
     Videos)
-      what="a film played"
-      first=("point:128,160$P" click wait:9000)
-      said_first=("videos: [1-9][0-9]* videos found" "videos: playing \"") ;;
+      what="a film played, paused, gone forward in and closed; the log saying each, and what was found in every film"
+      first=("point:128,160$P" click wait:9000 key:spc wait:1500 key:spc wait:2500 key:right wait:4000 key:esc wait:2500)
+      said_first=("videos: [1-9][0-9]* videos found in [0-9]+ ms \([1-9]" "videos: playing \"" "theos: click at [0-9]+,[0-9]+: Videos, at "
+        "videos: \".*\" \([0-9]+ KB\) looked into in [0-9]+ ms: [0-9]+x[0-9]+" "videos: the picture for [0-9]+ s ready [0-9]+ ms after"
+        "videos: paused at [0-9]+ s of" "videos: playing from [0-9]+ s" "videos: went to [0-9]+ s of [0-9]+ s \(from"
+        "videos: closed \".*\" at [0-9]+ s of [0-9]+ s: [1-9][0-9]* pictures shown") ;;
     Music)
-      what="a song played"
-      first=("point:99,146$P" dblclick wait:7000)
-      said_first=("music: [1-9][0-9]* songs found" "music: playing \"") ;;
+      what="a song played, paused, played again and gone forward in; the log saying each, and how the songs were looked into"
+      first=("point:99,146$P" dblclick wait:7000 key:spc wait:1500 key:spc wait:2500 key:right wait:3000)
+      said_first=("music: [1-9][0-9]* songs found in [0-9]+ ms \([1-9]" "music: playing \"" "theos: click at [0-9]+,[0-9]+: Music, at "
+        "music: [1-9][0-9]* songs looked into" "music: paused at [0-9]+ s of"
+        "music: playing again from [0-9]+ s" "music: went to [0-9]+ s of [0-9]+ s; sound from there after [0-9]+ ms") ;;
     Books)
       what="a book opened to read"
       first=("point:99,211$P" click wait:7000)
@@ -184,7 +189,7 @@ missing() {
   local log=$1; shift
   [ -f "$log" ] || { echo "Theos didn't start"; return; }
   local wrong
-  if wrong=$(grep -a -m 1 -E "KERNEL PANIC|^user: .* stopped: |^guard: .* stopped|didn't answer for" "$log"); then echo "$wrong"; return; fi
+  if wrong=$(grep -a -m 1 -E "KERNEL PANIC|(^| )user: .* stopped: |(^| )guard: .* stopped|didn't answer for" "$log"); then echo "$wrong"; return; fi
   for want in "$@"; do
     grep -a -q -E -- "$want" "$log" || { echo "the log has no line like: $want"; return; }
   done

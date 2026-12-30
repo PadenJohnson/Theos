@@ -62,7 +62,8 @@ def main():
     r = subprocess.run(cmd, cwd=THEOS, capture_output=True, text=True)
     log = open("%s/test-out/%s/serial.log" % (THEOS, out), errors="replace").read()
     for line in log.split("\n"):
-        if line.startswith(("raid:", "disk:", "selftest:", "library:")) and "selftest: raid file" not in line:
+        # (Each line has the time in front: "   123.456 raid: ...".)
+        if re.sub(r"^ *[\d.]* ", "", line).startswith(("raid:", "disk:", "selftest:", "library:")) and "selftest: raid file" not in line:
             print("  " + line)
     got = {}
     for m in re.finditer(r"selftest: raid file ([^|\n]*)\|([^|\n]*)\|(\d+)\|([0-9a-f]{8})", log):

@@ -199,6 +199,21 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A test's log that says how the test went** (30 December, evening; the laptop's next
+  try is the first with it). The laptop's log of build 1370 showed everything played
+  without complaint, and couldn't say more: clicks were pairs of numbers, no line had a
+  time, nothing said a pause, a jump, a gap in the sound or how long a picture took. Now:
+  the time before every line; what each click landed on (the app and the place in it, a
+  window's buttons, the taskbar, the menu); Music and Videos say how long finding their
+  files took and where, the kinds found, every file that can't be played and why, how long
+  each took to open, to its first sound, to its picture after a jump, each pause and jump,
+  the sound running dry, and how each song and film ended. Keys aren't logged. The log
+  keeps itself on the stick (`LASTLOG.TXT`): every two minutes when there's something new
+  and the keys are still, and after an app is closed, never while sound plays or is
+  recorded; so a computer switched off by its button leaves one. F12 then M puts a mark in
+  the log ("something looked wrong just now"). `tools/testlog.py` reads a log and gives
+  the account of the test. Music took 7.5 seconds to open on the laptop, 2.8 the day
+  before: its next log will say where that goes.
 - **Films' files in Bravo: the MPEG streams, the last of them** (30 December; not tried
   on a real computer). Program streams (.mpg, .vob from DVDs) and transport streams (.ts,
   .m2ts) are read by the films' program (`mpeg.bravo`); `mpegps.rs`, `mpegts.rs` and

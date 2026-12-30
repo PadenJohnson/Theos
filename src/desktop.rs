@@ -640,6 +640,14 @@ pub struct Desktop {
     capture: bool,
     /// F12 diagnostics overlay.
     show_log: bool,
+    /// Marks put in the log by the person at the keyboard (F12, then M).
+    marks: u32,
+    /// The log is kept on the stick as Theos is used, without being asked: when it's next
+    /// due, how much had been said when it was last saved, and whether the last try failed
+    /// (no stick to save to: not tried again until a save that's asked for works).
+    log_keep_at: u64,
+    log_kept: u64,
+    log_keep_off: bool,
     /// Diagnostics: how many lines up from the newest.
     log_scroll: usize,
     test_printer: Option<PrinterInfo>,
@@ -936,6 +944,10 @@ impl Desktop {
             job: None,
             capture: false,
             show_log: false,
+            marks: 0,
+            log_keep_at: 60 * HZ,
+            log_kept: 0,
+            log_keep_off: false,
             log_scroll: 0,
             test_printer: None,
             pending_print: None,
@@ -2216,7 +2228,7 @@ impl Desktop {
         // the computer is turned off after, with nobody having to think of F12. (Photos was
         // stopped on a laptop on 28 December 2026 and the log that came back was of another
         // start, with nothing of it.)
-        let saved = self.save_log_files("STOPPED.TXT", true);
+        let saved = self.save_log_files("STOPPED.TXT", true, true);
         self.toast = Some((
             format!("{} stopped working and was closed. Everything else is as it was.{}", app.name(), if saved { " Log saved: STOPPED.TXT." } else { "" }),
             now + 12 * HZ,
@@ -3177,6 +3189,20 @@ impl Desktop {
         if !self.asleep && now > 30 * HZ && crate::nvidia::optimus::take_new() {
             self.save_last_log();
         }
+        // And as Theos is used: every two minutes when anything new has been said, and soon
+        // after an app is closed or a mark is made. So a computer that's switched off by its
+        // button, or that hangs, leaves a log that reaches nearly to that moment. Saving
+        // holds everything for a third of a second on a slow stick: put off while sound is
+        // playing or being recorded, where that would be heard or seen, and until the keys
+        // and the pointer have been still for two seconds (or ten minutes have gone by).
+        let still = now >= self.last_input + 2 * HZ || now >= self.log_keep_at + 600 * HZ;
+        if !self.asleep && !self.log_keep_off && now >= self.log_keep_at && still && !crate::hda::sounding() && !crate::hda::recording() {
+            self.log_keep_at = now + 120 * HZ;
+            if crate::serial::said().0 != self.log_kept {
+                self.log_keep_off = !self.save_log_files("LASTLOG.TXT", true, false);
+                self.log_kept = crate::serial::said().0;
+            }
+        }
         crate::feel::doing("USB devices");
         if self.asleep {
             // Asleep: only USB (a keyboard may wake it) and the power events.
@@ -3564,26 +3590,40 @@ impl Desktop {
         // A laptop's second graphics chip the firmware left unstarted: started now, so the
         // log says how that went.
         crate::nvidia::optimus::start("the diagnostics were asked for");
-        self.save_log_files("THEOSLOG.TXT", false);
+        if self.save_log_files("THEOSLOG.TXT", false, true) {
+            self.log_keep_off = false;
+        }
     }
 
     /// The log as it stands, without being asked: when Theos is turned off or restarted from
     /// its menu, and once when a second graphics chip has been looked at. Under its own name,
     /// so a log saved by hand (F12, then S) stays as it was.
     pub fn save_last_log(&mut self) {
-        self.save_log_files("LASTLOG.TXT", true);
+        self.save_log_files("LASTLOG.TXT", true, true);
     }
 
     /// The log (and the NVIDIA driver's findings) to the Theos stick, under `name`.
     pub fn save_log_as(&mut self, name: &'static str) {
-        self.save_log_files(name, false);
+        self.save_log_files(name, false, true);
     }
 
     /// The log to the drive Theos started from (and the rest, as F12 then S saves them),
-    /// under `name`; with `quiet`, no notice of it. Whether it was saved anywhere.
-    fn save_log_files(&mut self, name: &'static str, quiet: bool) -> bool {
-        // What's plugged into the monitor sockets right now belongs in it.
-        crate::intel::log_sockets();
+    /// under `name`; with `quiet`, no notice of it. Whether it was saved anywhere. `whole`:
+    /// with what's looked up for it now (the monitor sockets), which the log kept by itself
+    /// every two minutes leaves out, so it doesn't fill with the same lines.
+    fn save_log_files(&mut self, name: &'static str, quiet: bool, whole: bool) -> bool {
+        if whole {
+            // What's plugged into the monitor sockets right now belongs in it.
+            crate::intel::log_sockets();
+        }
+        // Whether this is all of it: the log holds the last 128 KB said, and loses its oldest
+        // lines (those from starting up) first.
+        let (all, gone) = crate::serial::said();
+        if gone > 0 {
+            kprintln!("log: {} KB said since Theos started; the oldest {} KB are no longer in the log", all / 1024, gone / 1024);
+        } else if whole {
+            kprintln!("log: {} KB said since Theos started, all of it here", all / 1024);
+        }
         let mut text = String::new();
         for line in crate::serial::LOG.lock().lines() {
             text.push_str(&String::from_utf8_lossy(&line));
@@ -3642,7 +3682,9 @@ impl Desktop {
             }
         };
         drop(report);
-        kprintln!("diagnostics: {}", msg);
+        if whole || !kept {
+            kprintln!("diagnostics: {}", msg);
+        }
         if !quiet {
             self.toast = Some((msg, Self::now() + 8 * HZ));
         }
@@ -3658,7 +3700,7 @@ impl Desktop {
         let end = lines.len() - self.log_scroll.min(lines.len().saturating_sub(max.min(lines.len())));
         let start = end.saturating_sub(max);
         let info = format!(
-            "Screen {}x{}   |   Theos {} build {} ({})   |   Lines {}-{} of {}   |   Up/Down, Page Up/Down, Home/End to scroll   |   S: save to the stick{}   |   F12 or Esc to close",
+            "Screen {}x{}   |   Theos {} build {} ({})   |   Lines {}-{} of {}   |   Up/Down, Page Up/Down, Home/End to scroll   |   S: save to the stick   |   M: mark this moment{}   |   F12 or Esc to close",
             w, h, crate::stamp::version(), crate::stamp::build_number(), crate::stamp::build(), start + 1, end, lines.len(),
             if crate::nvidia::present() { "   |   T: test the NVIDIA driver   |   L: light the second monitor" } else { "" }
         );
@@ -5513,6 +5555,38 @@ impl Desktop {
         self.windows.iter().position(|w| w.app == app)
     }
 
+    /// What a click at this place lands on, for the log: so a log read after a test says what
+    /// was pressed, not only where. In a window, the place within what the app draws, which
+    /// doesn't change when the window is moved.
+    fn under(&self, x: i32, y: i32) -> String {
+        if self.show_log {
+            return String::from("the diagnostics");
+        }
+        if self.apps_menu.is_some() && self.menu_box().contains(x, y) {
+            return String::from("the Applications menu");
+        }
+        if self.dock_layout().0.contains(x, y) {
+            return String::from("the taskbar");
+        }
+        let Some(w) = self.windows.iter().rev().find(|w| !w.minimized && w.rect().contains(x, y)) else {
+            return String::from("the desktop");
+        };
+        let name = w.app.name();
+        let part = if w.close_box().contains(x, y) {
+            "close button"
+        } else if w.max_box().contains(x, y) {
+            "maximize button"
+        } else if w.min_box().contains(x, y) {
+            "minimize button"
+        } else if w.title_bar().contains(x, y) {
+            "title bar"
+        } else {
+            let b = w.body();
+            return format!("{}, at {},{} of its {}x{}", name, x - b.x, y - b.y, b.w, b.h);
+        };
+        format!("{}'s {}", name, part)
+    }
+
     /// The window with the keyboard focus: the top one that isn't minimized.
     fn focused(&self) -> Option<usize> {
         self.windows.iter().rposition(|w| !w.minimized)
@@ -5728,6 +5802,7 @@ impl Desktop {
         }
         self.capture = false;
         kprintln!("theos: close {}", app.name());
+        self.log_keep_at = self.log_keep_at.min(Self::now() + 2 * HZ);
     }
 
     // ---- the newest Theos here, or the one before (`starts.rs`) ----------------------------
@@ -7290,7 +7365,7 @@ impl Desktop {
             }
             return redraw;
         }
-        kprintln!("theos: click at {},{}", x, y);
+        kprintln!("theos: click at {},{}: {}", x, y, self.under(x, y));
         if let Some(h) = self.hosted(App::Studio) {
             h.clicked(x, y);
         }
@@ -7693,6 +7768,17 @@ impl Desktop {
                 0x47 => self.log_scroll = usize::MAX / 2,
                 0x4F => self.log_scroll = 0,
                 0x1F => self.save_diagnostics(),
+                0x32 => {
+                    // M: a mark in the log, by whoever is trying Theos out: "something looked
+                    // wrong just now". With the time before it, the lines above it say what
+                    // was going on.
+                    self.marks += 1;
+                    let top = self.focused_app().map(|a| a.name()).unwrap_or("the desktop");
+                    kprintln!("theos: MARK {}: the person at the keyboard marked this moment ({} in front)", self.marks, top);
+                    self.toast = Some((format!("Marked in the log (mark {})", self.marks), Self::now() + 4 * HZ));
+                    self.show_log = false;
+                    self.log_keep_at = Self::now() + 2 * HZ;
+                }
                 0x14 => {
                     // T: the NVIDIA driver's channel test (stage 3b).
                     let msg = crate::nvidia::channel_test();

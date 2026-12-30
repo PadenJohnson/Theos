@@ -185,7 +185,19 @@ first stick that has the `.cer` file is the last time it asks.
 - **F12** shows Theos's diagnostics: the boot log, including which USB devices, disks and
   screen size were found. Take a photo of it, or press S there to save it on the stick as
   `THEOSLOG.TXT`. Turning Theos off or restarting it from its menu also leaves the session's
-  log on the stick, as `LASTLOG.TXT`.
+  log on the stick, as `LASTLOG.TXT`; and Theos keeps that file up to date by itself as
+  it's used (every two minutes when the keys and the pointer are still, and after an app is
+  closed; not while sound is playing), so a computer that's switched off by its button, or
+  that hangs, still leaves a log.
+- **If something looks wrong, mark the moment**: F12, then M. A line goes into the log
+  (`MARK 1`, `MARK 2`, ...) with the time, and what happened just before it can be found
+  there afterwards. Nothing else needs writing down, though a word about what it was
+  helps.
+- **What the log holds**: each line has the time in front; a click is logged with what it
+  landed on (which app's window and where in it, the taskbar, the menu); Music and Videos
+  say what they found, what couldn't be played and why, and how each song and film went
+  (pauses, jumps, gaps in the sound, pictures that came late). Keys that are typed aren't
+  logged. `tools/testlog.py LASTLOG.TXT` on another computer gives the short account.
 - **If an app stops** (a notice says "... stopped working and was closed"), Theos saves the
   log by itself at that moment, as `STOPPED.TXT`: nothing to press, and it's there however
   the computer is turned off afterwards. The notice says when it was saved. A Theos started

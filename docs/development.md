@@ -154,6 +154,7 @@ may point the other way now.)
 - [Films' files in Bravo: AVI (2026-12-27, last)](#films-files-in-bravo-avi-2026-12-27-last)
 - [Songs' files in Bravo: every kind that's nothing but sound, and Ogg films (2026-12-30, morning)](#songs-files-in-bravo-every-kind-thats-nothing-but-sound-and-ogg-films-2026-12-30-morning)
 - [Films' files in Bravo: the MPEG streams, the last of them (2026-12-30, afternoon)](#films-files-in-bravo-the-mpeg-streams-the-last-of-them-2026-12-30-afternoon)
+- [A test's log that says how the test went (2026-12-30, evening)](#a-tests-log-that-says-how-the-test-went-2026-12-30-evening)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -9584,6 +9585,108 @@ program is
 Telling a film's kind by its first bytes (`media::open_demux`, thirty lines), which could
 be the program's too now that it reads every kind; then the decoders, which are another
 matter: 40,000 lines.
+
+## A test's log that says how the test went (2026-12-30, evening)
+
+Theos is tried on a real laptop by its owner, and what comes back is the stick with a log on
+it. The log of build 1370 (the day's four moves into Bravo) showed what such a log couldn't
+say. Music and Videos had been opened and seven songs and a film played, with no line of
+complaint: but 102 clicks were 102 pairs of numbers (`theos: click at 785,223`), no line had
+a time, nothing said whether a song was paused, jumped about in or left after two seconds,
+whether the sound had gaps, or how long a film took to show its picture after a jump, which
+is where the new reading of films' files would be slow if it were. Music had taken 7.5
+seconds to show its window where it took 2.8 a day before, and the log held nothing to say
+why. So more is said now, and there's a tool that reads it.
+
+### What the log says now
+
+- **The time before every line**, in seconds since the computer's clock began counting (a
+  PC's at switching on), to the thousandth: `   123.456 theos: click at ...`. Eleven bytes a
+  line, written by `serial::_print` after the line is made, so the rule that leaves a line
+  out when it's said over and over still goes by the line's own words. Blank until the
+  processor's clock has been measured (a PC's first lines). On the screen (F12) and on the
+  stop screen as well.
+- **What a click landed on**: `theos: click at 99,146: Music, at 99,107 of its 1024x663`
+  (the place within what the app draws, which doesn't move with the window), or `Videos's
+  close button`, `the taskbar`, `the Applications menu`, `the desktop`
+  (`Desktop::under`). Keys aren't logged, and what they did is said by the app they did it
+  in: what a person types is theirs.
+- **Music**: how long finding the songs took and where the time went, with the kinds found
+  (`110 songs found in 6900 ms (62 mp3, 30 ogg, ...): 40 on the Theos stick and in Theos
+  storage after 5200 ms and 31 folders read, 70 on USB drives and phones in 12 more
+  folders`); every song that can't be played, by name, size and reason, as Music looks
+  into each one (it opens them all, so a test on someone's own songs tries the reading of
+  each kind of file on every one: before, a song that couldn't be played was only marked
+  in the list), and when the last is done, how long that took and which was slowest; for a
+  song that's played, how long opening it took and how long until its first sound was
+  queued; `paused at`, `playing again from`, `went to 20 s of 229 s; sound from there
+  after 18 ms`; the sound running dry (more came after the output had nothing left: a gap
+  that's heard), said the first five times; and when a song is left, how far it had got,
+  how many times its sound was topped up, what that work took, and how often it ran dry.
+- **Videos**: the same for finding them; for every video looked into for its picture in
+  the list, its size, how long it took and what was found (`"x.mkv" (48213 KB) looked into
+  in 212 ms: 1280x720, 5400 s, a picture made of it`, or why not: once, since the picture
+  is remembered after); for a video that's played, how long opening took; `paused at`,
+  `playing from`, `went to`, `carrying on from`, `full screen on`, `played to the end`;
+  after each of those, how long the picture took to come (`the picture for 83 s ready 140
+  ms after it was asked for`); and when it's closed, how far it had got, how many pictures
+  were shown and how often one wasn't ready in time.
+- **How much of the log is there**: the log holds the last 128 KB said, and loses the
+  lines from starting up first. A saved log now says how much has been said since Theos
+  started and whether the oldest of it is gone (`serial::said`).
+
+### The log kept on the stick without being asked
+
+Until now the log reached the stick when S was pressed in the diagnostics, when Theos was
+turned off from its menu, or when an app stopped. A computer switched off by its button, or
+one that hung, left nothing. Now `LASTLOG.TXT` is saved every two minutes when anything new
+has been said, and two seconds after an app is closed or a mark is made (`Desktop::tick`).
+Saving holds everything for about a third of a second on a slow stick (the laptop's log:
+313 ms), so it waits until the keys and the pointer have been still for two seconds (ten
+minutes at the most) and for as long as sound is playing or being recorded, where it would
+be heard or seen in a recording. It says nothing in the log when it works, and leaves out
+the looking at the monitor sockets that a save by hand does, so the log doesn't fill with
+its own saving. Where there's nowhere to save (the test machine's plain start), it tries
+once and not again until a save that's asked for works.
+
+### A mark
+
+F12, then M: `theos: MARK 3: the person at the keyboard marked this moment (Videos in
+front)`, a notice that says so, and the log saved two seconds on. For "something looked
+wrong just now": with the time before each line, the lines above the mark say what was
+going on.
+
+### The tool that reads it
+
+`tools/testlog.py LOG...` gives the account of a test from its log: which Theos on which
+computer and for how long; each app opened, with how long to its first picture (marked
+slow past two seconds) and how it ended; the clicks, counted by what they landed on;
+Music and Videos line by line as above, with what couldn't be played set apart; each
+mark with the twelve lines before it; the lines that may say something went wrong, like
+ones counted together; and the longest times Theos didn't look at the keys. An older log,
+without times, is read too.
+
+### Tried
+
+In the test machine as a Raspberry Pi (KVM, on the Pi 5): the walks through Music and
+Videos (`tools/appwalk.sh`) now pause, play again, go forward and close, and ask the log
+for each of the new lines; both pass. With a sound card (`--sound`): the first sound 16 ms
+after a song was asked for, a jump's 18 and 48 ms, and the sound never dry. As a PC,
+emulated in software on the Pi 4, the same passes, and the new lines found something at
+once: a song's first sound came 499 ms after it was asked for and the sound ran dry five
+times in twenty seconds, because that machine decodes Opus more slowly than it plays (the
+test build, a processor emulated by a Pi 4): nothing there had said so before. The
+log kept by itself was tried there on a Theos started from a disk image with a stick
+image plugged in (the walk's "Save to a stick" arrangement, with the test build): 60
+seconds after starting, the keys still, `LASTLOG.TXT` was on the stick and on the disk
+with nothing pressed (626 ms of that slow machine's time); a mark was made, and the log
+saved after it held the mark; the notes that were on the stick were still there. In the
+test machine's plain start, with nowhere to save, it tried once and stopped.
+The two checks that looked for an app that stopped by a line's first
+letters (`tools/appcheck.sh`, `appwalk.sh`) allow for the time in front.
+
+Not known until the laptop is tried again: why Music took 7.5 seconds to open there. Its
+next log will say.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

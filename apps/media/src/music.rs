@@ -176,6 +176,16 @@ struct Playing {
     /// (frames).
     stretch: Option<crate::math::stretch::Stretch>,
     fed: u64,
+    /// For the log, so a test's log says how the song went and not only that it began: when
+    /// it was asked for (`cpu::now_us`; 0 once its first sound has been said), the times its
+    /// sound was topped up and how long that took in all, and the times the output had
+    /// nothing left to play when more came (a gap that's heard).
+    asked_us: u64,
+    feeds: u32,
+    feed_us: u64,
+    dry: u32,
+    /// Sound has been queued since playing last began (from the start, a pause or a jump).
+    flowing: bool,
 }
 
 /// The speeds to play at (original seconds a second), in the order the button goes round.
@@ -244,6 +254,10 @@ pub struct MusicApp {
     shown_sec: u64,
     scanned: bool,
     tag_next: usize,
+    /// For the log: songs looked into since it was last said (how many, the microseconds it
+    /// took, how many can't be played, the longest one took) and which took longest.
+    looked: (u32, u64, u32, u64),
+    looked_slowest: String,
     /// Folder pictures still to look at (for songs without a cover of their own).
     art_pending: bool,
     message: Option<(String, u64)>,
@@ -296,6 +310,8 @@ impl MusicApp {
             shown_sec: u64::MAX,
             scanned: false,
             tag_next: 0,
+            looked: (0, 0, 0, 0),
+            looked_slowest: String::new(),
             art_pending: false,
             message: None,
             cd: None,
@@ -355,6 +371,10 @@ impl MusicApp {
         }
         let mut songs = Vec::new();
         let mut folders: Vec<FolderArt> = Vec::new();
+        // (How long the looking takes, place by place, goes in the log: on a real computer
+        // with a slow disk or a full stick it's most of what opening Music costs.)
+        let began = crate::cpu::now_us();
+        let mut lists = 0u32;
         // The demo songs on the boot partition.
         if let Ok(list) = crate::display::boot_folder(storage, usb, "music") {
             let fi = Self::folder(&mut folders, &list, |e| Source::Boot { entry: e.clone() });
@@ -369,6 +389,7 @@ impl MusicApp {
                 let mut stack = vec![(root, 0u32)];
                 while let Some((dir, depth)) = stack.pop() {
                     let list = storage.list(usb, &dir).unwrap_or_default();
+                    lists += 1;
                     let d2 = dir.clone();
                     let fi = Self::folder(&mut folders, &list, |e| Source::Library { dir: d2.clone(), entry: e.clone() });
                     for e in list {
@@ -385,6 +406,7 @@ impl MusicApp {
                 }
             }
         }
+        let (after_stick, in_storage, storage_lists) = (began_plus(began), songs.len(), lists);
         // An audio CD: its tracks are songs, and it can be copied.
         let cd = usb.sources().into_iter().find(|s| s.disc && usb.volume_kind(s.drive, s.vol) == Some(crate::fs::FsKind::AudioCd));
         self.cd = cd.as_ref().map(|s| (s.drive, s.vol));
@@ -409,6 +431,7 @@ impl MusicApp {
             let mut seen = 0;
             while let Some((dir, depth)) = stack.pop() {
                 let Ok(list) = usb.list(s.drive, s.vol, &dir) else { continue };
+                lists += 1;
                 seen += list.len();
                 if seen > 20_000 {
                     break;
@@ -445,7 +468,17 @@ impl MusicApp {
                 s.tagged = old.cover.is_none();
             }
         }
-        kprintln!("music: {} songs found", songs.len());
+        kprintln!(
+            "music: {} songs found in {} ms ({}): {} on the Theos stick and in Theos storage after {} ms and {} folders read, {} on USB drives and phones in {} more folders",
+            songs.len(),
+            began_plus(began),
+            kinds_said(songs.iter().map(|s| s.name.as_str())),
+            in_storage,
+            after_stick,
+            storage_lists,
+            songs.len() - in_storage,
+            lists - storage_lists
+        );
         self.songs = songs;
         self.folders = folders;
         self.covers.clear();
@@ -487,6 +520,7 @@ impl MusicApp {
             }
             let src = self.songs[i].src.clone();
             let size = self.songs[i].size;
+            let looked = crate::cpu::now_us();
             let tags = {
                 let mut read = |off: u64, len: usize| io.read(&src, off, len);
                 crate::media::tags::read(&mut read, size)
@@ -527,6 +561,32 @@ impl MusicApp {
             s.cover = cover;
             s.tagged = true;
             changed = true;
+            // For the log: every song here is opened once, so a test on someone's own songs
+            // tries the reading of each kind of file on all of them. What couldn't be
+            // played is said, and when the last is done, how long it all took.
+            let took = crate::cpu::now_us().saturating_sub(looked);
+            if let Some(why) = &s.problem {
+                kprintln!("music: \"{}\" ({} bytes) can't be played: {}", s.name, s.size, why);
+                self.looked.2 += 1;
+            }
+            self.looked.0 += 1;
+            self.looked.1 += took;
+            if took > self.looked.3 {
+                self.looked.3 = took;
+                self.looked_slowest = self.songs[i].name.clone();
+            }
+        }
+        if self.tag_next >= self.songs.len() && self.looked.0 > 0 {
+            kprintln!(
+                "music: {} songs looked into (their tags, and whether they can be played) in {} ms of work: {} can't be played; the slowest took {} ms (\"{}\")",
+                self.looked.0,
+                self.looked.1 / 1000,
+                self.looked.2,
+                self.looked.3 / 1000,
+                self.looked_slowest
+            );
+            self.looked = (0, 0, 0, 0);
+            self.looked_slowest.clear();
         }
         // Folder pictures for songs without a cover of their own (once every song's tags are in).
         if self.tag_next < self.songs.len() || !self.art_pending {
@@ -895,10 +955,12 @@ impl MusicApp {
             let s = &self.songs[i];
             let src = s.src.clone();
             let size = s.size;
+            let asked = crate::cpu::now_us();
             let opened = {
                 let mut read = |off: u64, len: usize| io.read(&src, off, len);
                 Engine::open(&mut read, size)
             };
+            let open_ms = began_plus(asked);
             match opened {
                 Ok(e) if e.has_sound() => {
                     let dur = e.duration_ms;
@@ -914,14 +976,18 @@ impl MusicApp {
                     } else {
                         0
                     };
-                    kprintln!("music: playing \"{}\" ({} ms)", self.songs[i].name, dur);
-                    self.playing = Some(Playing { song: i, engine: e, from: 0, base, pos: 0, dur, paused: false, tick: TICKS.load(Relaxed), sound, stretch: None, fed: 0 });
+                    self.left("another began");
+                    kprintln!("music: playing \"{}\" ({} ms), opened in {} ms{}", self.songs[i].name, dur, open_ms, if sound { "" } else { ", without sound (no sound output)" });
+                    self.playing = Some(Playing { song: i, engine: e, from: 0, base, pos: 0, dur, paused: false, tick: TICKS.load(Relaxed), sound, stretch: None, fed: 0, asked_us: asked, feeds: 0, feed_us: 0, dry: 0, flowing: false });
                     self.selected = Some(i);
                     return true;
                 }
                 Ok(e) => self.songs[i].problem = Some(e.sound_problem.clone().unwrap_or_else(|| String::from("This file has no sound"))),
                 Err(e) => self.songs[i].problem = Some(e),
             }
+            // (A song that can't be played was only marked in the list: a log read after a
+            // test said nothing of it.)
+            kprintln!("music: can't play \"{}\" ({} bytes): {}", self.songs[i].name, size, self.songs[i].problem.as_deref().unwrap_or("?"));
             self.qpos += 1;
             if self.qpos >= self.queue.len() {
                 if self.repeat == Repeat::Off {
@@ -948,7 +1014,31 @@ impl MusicApp {
         true
     }
 
+    /// For the log: the song that's playing and where it has got to.
+    fn place_said(&self) -> String {
+        match &self.playing {
+            Some(p) => format!("\"{}\" at {} s of {} s", self.songs[p.song].name, p.pos / 1000, p.dur / 1000),
+            None => String::from("nothing"),
+        }
+    }
+
+    /// For the log: the song that was playing is left (`why`), with how it went: how far it
+    /// got, how often its sound was topped up and what that took, and whether the output
+    /// ever ran dry.
+    fn left(&self, why: &str) {
+        let Some(p) = &self.playing else { return };
+        kprintln!(
+            "music: left {} ({}): sound topped up {} times, {} ms of work in all, {}",
+            self.place_said(),
+            why,
+            p.feeds,
+            p.feed_us / 1000,
+            if p.dry == 0 { String::from("never ran dry") } else { format!("RAN DRY {} time(s): gaps in the sound", p.dry) }
+        );
+    }
+
     fn stop(&mut self) {
+        self.left("stopped");
         if self.playing.take().is_some_and(|p| p.sound && !p.paused) {
             crate::hda::stop(crate::hda::MUSIC);
         }
@@ -985,6 +1075,8 @@ impl MusicApp {
             p.from = p.pos;
             p.tick = TICKS.load(Relaxed);
             p.stretch = None;
+            p.flowing = false;
+            kprintln!("music: playing again from {} s", p.pos / 1000);
             if p.sound {
                 crate::hda::start(crate::hda::MUSIC);
                 p.base = crate::hda::write_pos();
@@ -992,6 +1084,7 @@ impl MusicApp {
             }
         } else {
             p.paused = true;
+            kprintln!("music: paused at {} s of {} s", p.pos / 1000, p.dur / 1000);
             if p.sound {
                 crate::hda::stop(crate::hda::MUSIC);
             }
@@ -1004,12 +1097,15 @@ impl MusicApp {
         p.from = p.pos;
         p.tick = TICKS.load(Relaxed);
         p.stretch = None;
+        p.flowing = false;
+        let (to, began) = (p.pos, crate::cpu::now_us());
         if !p.paused && p.sound {
             crate::hda::stop(crate::hda::MUSIC);
             crate::hda::start(crate::hda::MUSIC);
             p.base = crate::hda::write_pos();
             self.queue_sound(io);
         }
+        kprintln!("music: went to {} s of {} s; sound from there after {} ms", to / 1000, self.playing.as_ref().map(|p| p.dur).unwrap_or(0) / 1000, began_plus(began));
     }
 
     fn next(&mut self, io: &mut LibIo, by_user: bool) {
@@ -1063,6 +1159,7 @@ impl MusicApp {
             if want == 0 {
                 return;
             }
+            let feed_began = crate::cpu::now_us();
             let at = crate::hda::write_pos();
             // (At another speed, a frame played is `speed` frames of the song.)
             let start = p.from * 48 + (at.saturating_sub(p.base) as f64 * speed as f64) as u64;
@@ -1085,6 +1182,14 @@ impl MusicApp {
             };
             if n < 1024 && p.engine.sound_end().is_none() && start > 0 {
                 return; // not worth it yet
+            }
+            // Nothing left of what was queued before, and the song under way: the output
+            // ran dry, which is heard as a gap.
+            if p.flowing && want >= crate::hda::LEAD {
+                p.dry += 1;
+                if p.dry <= 5 {
+                    kprintln!("music: the sound ran dry at {} s (more came too late)", p.pos / 1000);
+                }
             }
             let mut read = |off: u64, len: usize| io.read(&src, off, len);
             let mut pcm = if speed == 1.0 {
@@ -1129,6 +1234,15 @@ impl MusicApp {
             }
             self.scope_end = at + (pcm.len() / 2) as u64;
             crate::hda::queue(crate::hda::MUSIC, &pcm);
+            if let Some(p) = self.playing.as_mut() {
+                p.feeds += 1;
+                p.feed_us += crate::cpu::now_us().saturating_sub(feed_began);
+                p.flowing = !pcm.is_empty();
+                if p.asked_us != 0 && !pcm.is_empty() {
+                    kprintln!("music: its first sound queued {} ms after it was asked for", began_plus(p.asked_us));
+                    p.asked_us = 0;
+                }
+            }
             return;
         }
     }
@@ -1192,6 +1306,7 @@ impl MusicApp {
         if self.playing.as_ref().is_some_and(|p| p.sound && !p.paused && crate::hda::owner() != crate::hda::MUSIC) {
             if let Some(p) = self.playing.as_mut() {
                 p.paused = true;
+                kprintln!("music: paused at {} s of {} s (another app took the sound)", p.pos / 1000, p.dur / 1000);
             }
             redraw = true;
         }
@@ -2196,4 +2311,27 @@ impl MusicApp {
         }
         true
     }
+}
+
+/// Milliseconds since `began` (a time from `cpu::now_us`).
+pub fn began_plus(began: u64) -> u64 {
+    crate::cpu::now_us().saturating_sub(began) / 1000
+}
+
+/// How many files of each kind, by the ends of their names, the most first: "62 mp3, 20 ogg,
+/// 8 flac". For the log: which kinds a test had to try.
+pub fn kinds_said<'a>(names: impl Iterator<Item = &'a str>) -> String {
+    let mut kinds: Vec<(String, u32)> = Vec::new();
+    for n in names {
+        let end = n.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default();
+        match kinds.iter_mut().find(|k| k.0 == end) {
+            Some(k) => k.1 += 1,
+            None => kinds.push((end, 1)),
+        }
+    }
+    kinds.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    if kinds.is_empty() {
+        return String::from("none");
+    }
+    kinds.iter().map(|(e, n)| format!("{} {}", n, e)).collect::<Vec<_>>().join(", ")
 }

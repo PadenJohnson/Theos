@@ -72,6 +72,13 @@ struct Player {
     /// overlay couldn't take this video at this size (not tried again).
     over: Option<Rect>,
     no_over: bool,
+    /// For the log, so a test's log says how the video went and not only that it began:
+    /// when a picture was last asked for by opening, playing or jumping (`cpu::now_us`; 0
+    /// once it has come and that's been said), and the pictures shown and the ticks a
+    /// picture wasn't ready in time, in all.
+    asked_us: u64,
+    pictures: u64,
+    late: u64,
 }
 
 /// How playback is keeping up, logged every 10 seconds while a video plays.
@@ -257,6 +264,7 @@ impl VideosApp {
         if self.player.is_some() {
             return;
         }
+        let began = crate::cpu::now_us();
         let mut items = Vec::new();
         for (name, bytes) in BOOT_FILES.lock().iter() {
             if is_video(name) {
@@ -281,6 +289,7 @@ impl VideosApp {
                 }
             }
         }
+        let (in_storage, after_storage) = (items.len(), crate::music::began_plus(began));
         for s in usb.sources() {
             usb_videos(usb, s.drive, s.vol, &s.label, s.phone, &mut items);
         }
@@ -293,7 +302,15 @@ impl VideosApp {
                 it.tried = old.tried;
             }
         }
-        kprintln!("videos: {} videos found", items.len());
+        kprintln!(
+            "videos: {} videos found in {} ms ({}): {} on the Theos stick and in Theos storage after {} ms, {} on USB drives and phones",
+            items.len(),
+            crate::music::began_plus(began),
+            crate::music::kinds_said(items.iter().map(|i| i.name.as_str())),
+            in_storage,
+            after_storage,
+            items.len() - in_storage
+        );
         self.items = items;
         self.scroll = 0;
         if !self.store_read {
@@ -608,6 +625,7 @@ impl VideosApp {
     }
 
     fn open_player(&mut self, i: usize, storage: &mut Storage, usb: &mut Usb) {
+        let asked = crate::cpu::now_us();
         let from = self.resume_at(i);
         let mut io = LibIo { storage, usb };
         let it = &mut self.items[i];
@@ -616,7 +634,10 @@ impl VideosApp {
                 let dur = f.duration_ms;
                 it.dur_ms = Some(dur);
                 it.problem = f.problem.clone();
-                kprintln!("videos: playing \"{}\" ({} ms)", it.name, dur);
+                kprintln!("videos: playing \"{}\" ({} ms), opened in {} ms{}", it.name, dur, crate::music::began_plus(asked), match &it.problem {
+                    Some(p) => format!("; its pictures can't be shown: {}", p),
+                    None => String::new(),
+                });
                 // Decode on a core of its own if there's one free (the first core stays free
                 // for the mouse, the sound and the screen).
                 let mut f = f;
@@ -627,9 +648,12 @@ impl VideosApp {
                 if pos > 0 {
                     self.notice = Some((format!("Carrying on from {}. Press Home to start from the beginning.", time_text(pos)), TICKS.load(Relaxed) + 6 * HZ));
                 }
-                self.player = Some(Player { item: i, file: f, pos, dur, play: None, picture: None, shown: None, dragging: 0, last_bar: (u64::MAX, 0), flash: None, elsewhere, over: None, no_over: false });
+                self.player = Some(Player { item: i, file: f, pos, dur, play: None, picture: None, shown: None, dragging: 0, last_bar: (u64::MAX, 0), flash: None, elsewhere, over: None, no_over: false, asked_us: asked, pictures: 0, late: 0 });
                 self.stats = Stats { since_us: crate::cpu::now_us(), ..Stats::default() };
-                self.toggle();
+                if pos > 0 {
+                    kprintln!("videos: carrying on from {} s", pos / 1000);
+                }
+                self.turn();
             }
             Err(e) => {
                 kprintln!("videos: can't open \"{}\": {}", it.name, e);
@@ -647,7 +671,21 @@ impl VideosApp {
         true
     }
 
+    /// Pause or play, as the person asked: said in the log.
     fn toggle(&mut self) {
+        self.turn();
+        if let Some(p) = self.player.as_mut() {
+            if p.play.is_some() {
+                p.asked_us = crate::cpu::now_us();
+                kprintln!("videos: playing from {} s", p.pos / 1000);
+            } else {
+                kprintln!("videos: paused at {} s of {} s", p.pos / 1000, p.dur / 1000);
+            }
+        }
+    }
+
+    /// Pause if playing, play if paused.
+    fn turn(&mut self) {
         let Some(p) = self.player.as_mut() else { return };
         if let Some(pl) = p.play.take() {
             if pl.sound {
@@ -668,6 +706,14 @@ impl VideosApp {
 
     fn close_player(&mut self) {
         if let Some(p) = self.player.take() {
+            kprintln!(
+                "videos: closed \"{}\" at {} s of {} s: {} pictures shown, a picture not ready in time {} times",
+                self.items.get(p.item).map(|it| it.name.as_str()).unwrap_or("?"),
+                p.pos / 1000,
+                p.dur / 1000,
+                p.pictures,
+                p.late
+            );
             if p.play.is_some_and(|pl| pl.sound) {
                 crate::hda::stop(crate::hda::VIDEOS);
             }
@@ -696,19 +742,22 @@ impl VideosApp {
     fn seek_to(&mut self, ms: u64) {
         let was_playing = self.playing();
         if was_playing {
-            self.toggle();
+            self.turn();
         }
         if let Some(p) = self.player.as_mut() {
+            kprintln!("videos: went to {} s of {} s (from {} s{})", ms.min(p.dur) / 1000, p.dur / 1000, p.pos / 1000, if was_playing { "" } else { ", paused" });
             p.pos = ms.min(p.dur);
             p.shown = None;
+            p.asked_us = crate::cpu::now_us();
         }
         if was_playing {
-            self.toggle();
+            self.turn();
         }
     }
 
     fn set_fullscreen(&mut self, on: bool) {
         self.fullscreen = on && self.player.is_some();
+        kprintln!("videos: full screen {}", if self.fullscreen { "on" } else { "off" });
         theos_app::fullscreen(self.fullscreen);
         self.controls_until = TICKS.load(Relaxed) + 3 * HZ;
         if let Some(p) = self.player.as_mut() {
@@ -730,7 +779,8 @@ impl VideosApp {
         let mut dirty: Option<Rect> = None;
         // Another app (Music, the Sound Editor) took the sound: pause.
         if self.player.as_ref().and_then(|p| p.play.as_ref()).is_some_and(|pl| pl.sound && !pl.held && crate::hda::owner() != crate::hda::VIDEOS) {
-            self.toggle();
+            self.turn();
+            kprintln!("videos: paused (another app took the sound)");
         }
         let stats = &mut self.stats;
         if let Some(p) = self.player.as_mut() {
@@ -751,6 +801,7 @@ impl VideosApp {
                     }
                     p.play = None;
                     redraw = true;
+                    kprintln!("videos: played to the end ({} s)", p.dur / 1000);
                 }
             }
             if p.file.problem.is_none() && pic.w > 2 {
@@ -780,6 +831,14 @@ impl VideosApp {
                 stats.decode_us += crate::cpu::now_us() - t0;
                 if !ready && !held {
                     stats.late += 1;
+                    p.late += 1;
+                }
+                // (How long a picture took to come after it was asked for: what opening a
+                // video and jumping about in it cost, which is where the reading of each
+                // kind of file is slow if it is.)
+                if ready && p.asked_us != 0 {
+                    kprintln!("videos: the picture for {} s ready {} ms after it was asked for", p.pos / 1000, crate::music::began_plus(p.asked_us));
+                    p.asked_us = 0;
                 }
                 // The picture caught up: start the clock and the sound from here, with the
                 // first sound queued at once (the clock counts from where it plays).
@@ -821,6 +880,7 @@ impl VideosApp {
                         }
                         p.shown = id;
                         stats.pictures += 1;
+                        p.pictures += 1;
                     } else if p.over.take().is_some() {
                         // (Not shown by Theos any more: drawn here from the next look on.)
                         theos_app::video_off();
@@ -831,6 +891,7 @@ impl VideosApp {
                         p.picture = Some(img);
                         p.shown = id;
                         stats.pictures += 1;
+                        p.pictures += 1;
                         redraw = true;
                         dirty = Some(pic);
                     }
@@ -898,11 +959,14 @@ impl VideosApp {
             let it = &mut self.items[i];
             it.tried = true;
             let mut opened = false;
+            let looked = crate::cpu::now_us();
+            let mut found = String::new();
             match open_file(&mut io, &it.src, it.size) {
                 Ok(mut f) => {
                     opened = true;
                     it.dur_ms = Some(f.duration_ms);
                     it.problem = f.problem.clone();
+                    found = format!("{}x{}, {} s", f.width, f.height, f.duration_ms / 1000);
                     if it.problem.is_none() {
                         let (vw, vh) = (f.width, f.height);
                         let (w, h) = crate::image::fit(vw, vh, 206, 128);
@@ -913,6 +977,21 @@ impl VideosApp {
                 }
                 Err(e) => it.problem = Some(e),
             }
+            // For the log: every video here is opened once for its picture in the list, so
+            // a test on someone's own videos tries the reading of each kind of file on all
+            // of them. How each went is said (once: the picture is remembered after).
+            kprintln!(
+                "videos: \"{}\" ({} KB) looked into in {} ms: {}",
+                it.name,
+                it.size / 1024,
+                crate::music::began_plus(looked),
+                match (&it.problem, it.thumb.is_some()) {
+                    (Some(p), _) if found.is_empty() => format!("can't be opened: {}", p),
+                    (Some(p), _) => format!("{}; can't be shown: {}", found, p),
+                    (None, true) => format!("{}, a picture made of it", found),
+                    (None, false) => format!("{}, but NO PICTURE could be made of it", found),
+                }
+            );
             // (Not a video that couldn't be read: it may be fine next time.)
             if let (true, Some(k)) = (opened, crate::thumbstore::key(&it.src)) {
                 let jpeg = it.thumb.as_ref().map(crate::thumbstore::jpeg).unwrap_or_default();
