@@ -944,6 +944,113 @@ impl Export {
     }
 }
 
+/// A file's reads answered from pieces of it already read. Looking into a song (its tags,
+/// then how long it is and whether it can be played) asks for the same first and last parts
+/// of the file many times over, a few hundred bytes at a time: 35 reads a song, measured, and
+/// on a real computer's USB drive each read takes some five thousandths of a second whatever
+/// its size, so 110 songs took 19 seconds, in which nothing else in Music got a turn. Here
+/// the file is read in pieces of 64 KB, each once, and every read is answered from them: a
+/// small song is one read, a long one three or four (its start and its end).
+pub struct Kept<'a> {
+    read: &'a mut dyn FnMut(u64, usize) -> Option<Vec<u8>>,
+    size: u64,
+    pieces: Vec<(u64, Vec<u8>)>,
+    /// Reads made of the drive, their bytes, and the microseconds they took.
+    pub asked: (u32, u64, u64),
+}
+
+const PIECE: u64 = 64 * 1024;
+
+impl<'a> Kept<'a> {
+    pub fn new(read: &'a mut dyn FnMut(u64, usize) -> Option<Vec<u8>>, size: u64) -> Kept<'a> {
+        Kept { read, size, pieces: Vec::new(), asked: (0, 0, 0) }
+    }
+
+    fn ask(&mut self, off: u64, len: usize) -> Option<Vec<u8>> {
+        let t = crate::cpu::now_us();
+        let got = (self.read)(off, len);
+        self.asked = (self.asked.0 + 1, self.asked.1 + got.as_ref().map(|g| g.len()).unwrap_or(0) as u64, self.asked.2 + crate::cpu::now_us().saturating_sub(t));
+        got
+    }
+
+    /// The bytes from `off`, `len` of them or as many as the file has (as a read of the
+    /// drive answers); None if the drive couldn't be read.
+    pub fn read(&mut self, off: u64, len: usize) -> Option<Vec<u8>> {
+        let off = off.min(self.size);
+        let end = off.saturating_add(len as u64).min(self.size);
+        // A big piece asked for at once (a cover's picture): straight from the drive.
+        if end - off > 4 * PIECE {
+            return self.ask(off, (end - off) as usize);
+        }
+        let mut out = Vec::with_capacity((end - off) as usize);
+        let mut at = off;
+        while at < end {
+            let base = at / PIECE * PIECE;
+            let k = match self.pieces.iter().position(|p| p.0 == base) {
+                Some(k) => k,
+                None => {
+                    // The pieces up to the read's end that aren't here yet, in one read.
+                    let mut last = base;
+                    while last + PIECE < end && !self.pieces.iter().any(|p| p.0 == last + PIECE) {
+                        last += PIECE;
+                    }
+                    let want = (last + PIECE).min(self.size) - base;
+                    let got = self.ask(base, want as usize)?;
+                    if got.len() as u64 != want {
+                        return None;
+                    }
+                    for (n, piece) in got.chunks(PIECE as usize).enumerate() {
+                        self.pieces.push((base + n as u64 * PIECE, piece.to_vec()));
+                    }
+                    self.pieces.iter().position(|p| p.0 == base)?
+                }
+            };
+            let piece = &self.pieces[k].1;
+            let (from, to) = ((at - base) as usize, ((end - base).min(PIECE) as usize).min(piece.len()));
+            if to <= from {
+                return None;
+            }
+            out.extend_from_slice(&piece[from..to]);
+            at = base + to as u64;
+        }
+        Some(out)
+    }
+}
+
+/// A drive that holds an operating system, by the folders at its top (their names in small
+/// letters): Linux's, Windows's or a Mac's. Songs, films and photos are looked for on every
+/// drive that's plugged in or built in, and such a drive is thousands of folders of the
+/// system's own, with its sounds in them: a laptop's Linux gave Music 74 "songs" that were
+/// the desktop's alert sounds and an office program's, and four seconds of looking.
+pub fn system_drive(top: &[String]) -> bool {
+    let has = |names: &[&str]| names.iter().filter(|n| top.iter().any(|t| t == *n)).count();
+    has(&["usr", "etc", "var", "bin", "lib", "proc", "boot"]) >= 3 || has(&["windows", "program files", "users", "programdata"]) >= 2 || has(&["system", "library", "applications", "users"]) >= 3
+}
+
+/// A folder at the top of such a drive that's the system's own (small letters): not looked
+/// in. People's own folders (`home`, `Users`, and whatever else is there) are.
+pub fn system_folder(name: &str) -> bool {
+    [
+        "usr", "etc", "var", "bin", "sbin", "lib", "lib32", "lib64", "libx32", "proc", "sys", "dev", "run", "boot", "snap", "tmp", "srv", "opt", "root", "lost+found", "windows", "program files", "program files (x86)",
+        "programdata", "recovery", "perflogs", "msocache", "system", "library", "applications", "private", "cores",
+    ]
+    .contains(&name)
+}
+
+/// A folder that's never looked in for songs, films or photos, wherever it is (small
+/// letters): programs' own files, in their thousands.
+pub fn never_media(name: &str) -> bool {
+    ["node_modules", "appdata", "__pycache__", "site-packages", "$recycle.bin", "system volume information"].contains(&name)
+}
+
+/// A file whose name ends as a transport stream's does (`.ts`) but which is plainly a
+/// program's source (TypeScript uses the same ending): `x.d.ts`, or too small to be a film.
+/// (One that's larger and still isn't a stream is found out when it's opened.)
+pub fn not_a_stream(name: &str, size: u64) -> bool {
+    let n = name.to_ascii_lowercase();
+    n.ends_with(".ts") && (n.ends_with(".d.ts") || size < 64 * 1024)
+}
+
 /// File names Theos tries as songs (what's inside decides whether they play).
 pub fn is_music(name: &str) -> bool {
     let n = name.to_ascii_lowercase();

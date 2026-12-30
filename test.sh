@@ -36,6 +36,8 @@
 #                       screen), "audio" (a USB sound device whose output is
 #                       saved to test-out/usb-sound.wav), "disk:<image>" (read-only check: a copy is used
 #                       and compared afterwards), "rwdisk:<image>" (used in place, writable),
+#                       "slowdisk:<image>" (a copy that answers 200 reads a second, as a real
+#                       stick's small reads go: for what's slow only on a real computer),
 #                       "reader:<img>,<img>,..." (a card reader with a slot for each, read-only
 #                       copies; an empty item is an empty slot, its drive "rd<slot>" for "insert:";
 #                       plugged in by the "plugreader" event: QEMU's firmware hangs on one at start),
@@ -378,6 +380,16 @@ if [ ${#usb[@]} -gt 0 ]; then
         cp "$rest" "$copy" || exit 1
         disk_checks+=("$rest" "$copy")
         args+=(-drive "if=none,id=disk$n,format=raw,file=$(q "$copy")"
+               -device "usb-storage,bus=$bus,drive=disk$n,id=dev-disk$n")
+        n=$((n + 1)) ;;
+      slowdisk)
+        # A copy, as "disk:", that answers 200 reads a second and no more (QEMU holds the
+        # rest back): five thousandths of a second a read whatever its size, which is what
+        # a real USB 2 stick's small reads cost on a laptop (Music's looking into its songs,
+        # 30 December 2026) and the test machine's own drives never do.
+        copy=$tout/usb-disk$n.img
+        cp "$rest" "$copy" || exit 1
+        args+=(-drive "if=none,id=disk$n,format=raw,file=$(q "$copy"),throttling.iops-total=200"
                -device "usb-storage,bus=$bus,drive=disk$n,id=dev-disk$n")
         n=$((n + 1)) ;;
       rwdisk)

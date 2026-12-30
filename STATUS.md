@@ -199,6 +199,18 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Music's gaps after it's opened, mended; system folders and TypeScript files left
+  alone** (30 December, night; not tried on the laptop yet). All three from the laptop's
+  log of build 1371. Looking into a song made 35 reads of its drive, a few hundred bytes
+  at a time, and a USB stick's read costs five thousandths of a second: now its file is
+  read in pieces of 64 KB, each once (`movie::Kept`), three reads a song, and the sound is
+  topped up before the looking as well as after. With 398 songs on a stick held to 200
+  reads a second (`./test.sh`'s new `slowdisk:`), the looking takes 4.4 seconds where it
+  took 94, and a song played meanwhile never runs dry where it did. A drive with an
+  operating system on it doesn't have its system's folders looked in for songs and
+  videos (74 of the laptop's 110 "songs" were a Linux desktop's sounds, and four seconds
+  of opening), nor `node_modules` and its like anywhere. `x.d.ts` and small `.ts` files
+  aren't videos, and a larger one that isn't a stream is taken out of the list.
 - **A picture of the screen with each mark, and what the first full log showed** (30
   December, later that evening). F12 then M now also keeps the screen as it was under the
   diagnostics, as `MARK01.PNG`, `MARK02.PNG`, ... beside the log on the stick (tried in
@@ -208,8 +220,8 @@ Newest first; each has its account, with figures, in
   for songs (173 ms for the stick and Theos storage), Videos' three the same; **the sound
   has gaps for the first twenty seconds after Music is opened**, while it looks into all
   110 songs (26 times dry on the first four songs played, never after: the looking holds
-  up the topping-up; not mended yet); and Videos lists five TypeScript `.d.ts` files as
-  videos that can't be opened (not mended yet). Jumps were quick (sound again in 4 to 78
+  up the topping-up; mended that night, above); and Videos lists five TypeScript `.d.ts`
+  files as videos that can't be opened (mended too). Jumps were quick (sound again in 4 to 78
   ms, a film's picture in 72 to 187), and every song could be played.
 - **A test's log that says how the test went** (30 December, evening; tried on the laptop
   that evening: above). The laptop's log of build 1370 showed everything played

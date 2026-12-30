@@ -220,8 +220,17 @@ fn usb_videos(usb: &mut Usb, drive: u32, vol: usize, label: &str, phone: bool, o
     let Some(root) = usb.source_root(drive, vol) else { return };
     let mut stack = vec![(root, 0u32)];
     let mut seen = 0;
+    let mut system = false;
     while let Some((dir, depth)) = stack.pop() {
         let Ok(list) = usb.list(drive, vol, &dir) else { continue };
+        // A drive with an operating system on it: not its own folders (`movie::system_drive`).
+        if depth == 0 {
+            let top: Vec<String> = list.iter().filter(|e| e.is_dir).map(|e| e.name.to_ascii_lowercase()).collect();
+            system = crate::movie::system_drive(&top);
+            if system {
+                kprintln!("videos: \"{}\" holds an operating system: its own folders aren't looked in for videos", label);
+            }
+        }
         // A DVD shows its films whole ("Title 1.vob"): not their pieces in VIDEO_TS as well.
         let dvd = list.iter().any(|e| !e.is_dir && e.name.starts_with("Title ") && e.name.ends_with(".vob"));
         for e in list {
@@ -236,10 +245,11 @@ fn usb_videos(usb: &mut Usb, drive: u32, vol: usize, label: &str, phone: bool, o
                 let lower = e.name.to_ascii_lowercase();
                 // Phones: only where photos and videos live (listing everything takes long).
                 let wanted = !phone || depth > 0 || ["dcim", "movies", "videos", "download", "downloads", "pictures", "camera"].contains(&lower.as_str());
-                if depth < 5 && wanted && !lower.starts_with('.') && lower != "android" {
+                let its_own = (depth == 0 && system && crate::movie::system_folder(&lower)) || crate::movie::never_media(&lower);
+                if depth < 5 && wanted && !its_own && !lower.starts_with('.') && lower != "android" {
                     stack.push((e, depth + 1));
                 }
-            } else if is_video(&e.name) && e.size > 0 {
+            } else if is_video(&e.name) && e.size > 0 && !crate::movie::not_a_stream(&e.name, e.size) {
                 out.push(item(e.name.clone(), String::from(label), Source::Usb { drive, vol, entry: e.clone() }, e.size));
             }
         }
@@ -278,10 +288,10 @@ impl VideosApp {
                     for e in storage.list(usb, &dir).unwrap_or_default() {
                         if e.is_dir {
                             let hidden = depth == 0 && (e.name.eq_ignore_ascii_case(crate::library::BIN) || e.name.eq_ignore_ascii_case("Originals"));
-                            if !hidden && depth < 6 {
+                            if !hidden && depth < 6 && !crate::movie::never_media(&e.name.to_ascii_lowercase()) {
                                 stack.push((e, depth + 1));
                             }
-                        } else if is_video(&e.name) && e.size > 0 {
+                        } else if is_video(&e.name) && e.size > 0 && !crate::movie::not_a_stream(&e.name, e.size) {
                             let size = e.size;
                             items.push(item(e.name.clone(), String::from("Theos storage"), Source::Library { dir: dir.clone(), entry: e }, size));
                         }
@@ -992,6 +1002,16 @@ impl VideosApp {
                     (None, false) => format!("{}, but NO PICTURE could be made of it", found),
                 }
             );
+            // A file named as a transport stream is (`.ts`) that isn't one, nor any other
+            // kind of film: a program's source (TypeScript's ending is the same). Out of
+            // the list; it was never a video.
+            if !opened && it.name.to_ascii_lowercase().ends_with(".ts") && it.problem.as_deref().is_some_and(|p| p.contains("can't read this kind of file")) {
+                kprintln!("videos: \"{}\" isn't a video (a program's source, by the look of it): taken out of the list", it.name);
+                self.items.remove(i);
+                self.menu = None;
+                self.last_click = None;
+                return VideosAction::Redraw;
+            }
             // (Not a video that couldn't be read: it may be fine next time.)
             if let (true, Some(k)) = (opened, crate::thumbstore::key(&it.src)) {
                 let jpeg = it.thumb.as_ref().map(crate::thumbstore::jpeg).unwrap_or_default();

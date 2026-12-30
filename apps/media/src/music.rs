@@ -257,6 +257,8 @@ pub struct MusicApp {
     /// For the log: songs looked into since it was last said (how many, the microseconds it
     /// took, how many can't be played, the longest one took) and which took longest.
     looked: (u32, u64, u32, u64),
+    /// What that asked of the drives: reads, bytes, microseconds.
+    looked_reads: (u32, u64, u64),
     looked_slowest: String,
     /// Folder pictures still to look at (for songs without a cover of their own).
     art_pending: bool,
@@ -311,6 +313,7 @@ impl MusicApp {
             scanned: false,
             tag_next: 0,
             looked: (0, 0, 0, 0),
+            looked_reads: (0, 0, 0),
             looked_slowest: String::new(),
             art_pending: false,
             message: None,
@@ -395,7 +398,7 @@ impl MusicApp {
                     for e in list {
                         if e.is_dir {
                             let hidden = depth == 0 && (e.name.eq_ignore_ascii_case(crate::library::BIN) || e.name.eq_ignore_ascii_case("Originals"));
-                            if !hidden && depth < 6 {
+                            if !hidden && depth < 6 && !crate::movie::never_media(&e.name.to_ascii_lowercase()) {
                                 stack.push((e, depth + 1));
                             }
                         } else if is_music(&e.name) && e.size > 0 {
@@ -429,6 +432,7 @@ impl MusicApp {
             let Some(root) = usb.source_root(s.drive, s.vol) else { continue };
             let mut stack = vec![(root, 0u32)];
             let mut seen = 0;
+            let mut system = false;
             while let Some((dir, depth)) = stack.pop() {
                 let Ok(list) = usb.list(s.drive, s.vol, &dir) else { continue };
                 lists += 1;
@@ -436,13 +440,22 @@ impl MusicApp {
                 if seen > 20_000 {
                     break;
                 }
+                // A drive with an operating system on it: not its own folders.
+                if depth == 0 {
+                    let top: Vec<String> = list.iter().filter(|e| e.is_dir).map(|e| e.name.to_ascii_lowercase()).collect();
+                    system = crate::movie::system_drive(&top);
+                    if system {
+                        kprintln!("music: \"{}\" holds an operating system: its own folders aren't looked in for songs", s.label);
+                    }
+                }
                 let (drive, vol) = (s.drive, s.vol);
                 let fi = Self::folder(&mut folders, &list, |e| Source::Usb { drive, vol, entry: e.clone() });
                 for e in list {
                     if e.is_dir {
                         let lower = e.name.to_ascii_lowercase();
                         let wanted = !s.phone || depth > 0 || ["music", "download", "downloads", "audio", "sounds", "ringtones", "recordings", "podcasts"].contains(&lower.as_str());
-                        if depth < 6 && wanted && !lower.starts_with('.') && lower != "android" {
+                        let its_own = (depth == 0 && system && crate::movie::system_folder(&lower)) || crate::movie::never_media(&lower);
+                        if depth < 6 && wanted && !its_own && !lower.starts_with('.') && lower != "android" {
                             stack.push((e, depth + 1));
                         }
                     } else if is_music(&e.name) && e.size > 0 {
@@ -521,13 +534,17 @@ impl MusicApp {
             let src = self.songs[i].src.clone();
             let size = self.songs[i].size;
             let looked = crate::cpu::now_us();
+            // (The file read in a few large pieces, each once, and both lookings answered
+            // from them: `movie::Kept`, which also counts what's asked of the drive.)
+            let mut from_drive = |off: u64, len: usize| io.read(&src, off, len);
+            let mut kept = crate::movie::Kept::new(&mut from_drive, size);
             let tags = {
-                let mut read = |off: u64, len: usize| io.read(&src, off, len);
+                let mut read = |off: u64, len: usize| kept.read(off, len);
                 crate::media::tags::read(&mut read, size)
             };
             // The length and whether it can be played: the container's header.
             let (dur, problem) = {
-                let mut read = |off: u64, len: usize| io.read(&src, off, len);
+                let mut read = |off: u64, len: usize| kept.read(off, len);
                 match crate::media::open_demux(&mut read, size) {
                     Ok(d) => {
                         let info = d.info();
@@ -569,6 +586,8 @@ impl MusicApp {
                 kprintln!("music: \"{}\" ({} bytes) can't be played: {}", s.name, s.size, why);
                 self.looked.2 += 1;
             }
+            let (n, bytes, us) = kept.asked;
+            self.looked_reads = (self.looked_reads.0 + n, self.looked_reads.1 + bytes, self.looked_reads.2 + us);
             self.looked.0 += 1;
             self.looked.1 += took;
             if took > self.looked.3 {
@@ -578,14 +597,18 @@ impl MusicApp {
         }
         if self.tag_next >= self.songs.len() && self.looked.0 > 0 {
             kprintln!(
-                "music: {} songs looked into (their tags, and whether they can be played) in {} ms of work: {} can't be played; the slowest took {} ms (\"{}\")",
+                "music: {} songs looked into (their tags, and whether they can be played) in {} ms of work, {} ms of it in {} reads of {} KB from their drives: {} can't be played; the slowest took {} ms (\"{}\")",
                 self.looked.0,
                 self.looked.1 / 1000,
+                self.looked_reads.2 / 1000,
+                self.looked_reads.0,
+                self.looked_reads.1 / 1024,
                 self.looked.2,
                 self.looked.3 / 1000,
                 self.looked_slowest
             );
             self.looked = (0, 0, 0, 0);
+            self.looked_reads = (0, 0, 0);
             self.looked_slowest.clear();
         }
         // Folder pictures for songs without a cover of their own (once every song's tags are in).
@@ -1300,6 +1323,11 @@ impl MusicApp {
         }
         let mut io = LibIo { storage, usb };
         if visible && self.scanned && (self.tag_next < self.songs.len() || self.art_pending) {
+            // (The sound is topped up before the looking as well as after it: the output
+            // holds three tenths of a second, and a slow drive's song once took longer than
+            // that to look into. On a laptop the first twenty seconds after Music was opened
+            // had gaps in whatever was played: 26 in four songs.)
+            self.queue_sound(&mut io);
             redraw |= self.read_tags(&mut io);
         }
         // Another app took the sound: pause.

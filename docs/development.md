@@ -155,6 +155,7 @@ may point the other way now.)
 - [Songs' files in Bravo: every kind that's nothing but sound, and Ogg films (2026-12-30, morning)](#songs-files-in-bravo-every-kind-thats-nothing-but-sound-and-ogg-films-2026-12-30-morning)
 - [Films' files in Bravo: the MPEG streams, the last of them (2026-12-30, afternoon)](#films-files-in-bravo-the-mpeg-streams-the-last-of-them-2026-12-30-afternoon)
 - [A test's log that says how the test went (2026-12-30, evening)](#a-tests-log-that-says-how-the-test-went-2026-12-30-evening)
+- [Music's gaps after it's opened, mended: a song looked into in three reads, not thirty-five (2026-12-30, night)](#musics-gaps-after-its-opened-mended-a-song-looked-into-in-three-reads-not-thirty-five-2026-12-30-night)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -9693,11 +9694,11 @@ Three minutes on the Latitude E6530; read by `tools/testlog.py` in a second.
   The gaps stop at the second the log says `110 songs looked into ... in 19290 ms of
   work` (175 ms a song, the slowest 761): Music looks into every song when it opens, one
   or more each time round, before it tops the sound up, and the output holds three tenths
-  of a second. A song played at once after opening is starved by the looking. Not mended
-  yet: the sound should be fed from where the looking can't hold it up.
+  of a second. A song played at once after opening is starved by the looking. (Mended
+  that night: the next section.)
 - **Videos takes TypeScript files for films**: five `.d.ts` files on that drive ("index.d.ts",
   0 to 15 KB) are listed as videos that can't be opened (`.ts` is a transport stream's
-  ending too). Not mended yet.
+  ending too). (Mended that night: the next section.)
 - What went well: jumps in songs gave sound again in 4 to 78 ms, in a film its picture in
   72 to 187 ms; a film of 1,071 pictures had 6 not ready in time; all 110 songs can be
   played, of seven kinds; the log saved itself half a minute in (438 ms).
@@ -9736,6 +9737,81 @@ letters (`tools/appcheck.sh`, `appwalk.sh`) allow for the time in front.
 
 Not known until the laptop is tried again: why Music took 7.5 seconds to open there. Its
 next log will say.
+
+## Music's gaps after it's opened, mended: a song looked into in three reads, not thirty-five (2026-12-30, night)
+
+The laptop's log of build 1371 (the section before) said three things were wrong, and what
+it said was enough to find each.
+
+### The gaps
+
+Music looks into every song when it's opened: its tags, then how long it is and whether it
+can be played. The log said that took 19 seconds for 110 songs and that the sound ran dry
+for as long as it went on. What it didn't say is what the 19 seconds were spent on, so that
+was counted first: the reads asked of the drive, their bytes and their time
+(`music: 30 songs looked into ... in 564 ms of work, 494 ms of it in 1051 reads of 4486 KB`).
+**Thirty-five reads a song**, a few hundred bytes to a few thousand each, the same first
+and last parts of the file asked for over and over by the tag reader and then by the
+films' program; nine tenths of the time in them even on the test machine's quick drive.
+The laptop's 19 seconds over some 3,900 reads is five thousandths of a second a read,
+which is what a USB stick's read costs whatever its size.
+
+So a song's file is now read in pieces of 64 KB, each once, and every read of the looking
+is answered from them (`movie::Kept`, 60 lines: a small song is one read, a long one three
+or four, its start and its end; a big piece asked for at once, a cover's picture, goes
+straight to the drive). Held to reading the file directly on 80,000 made-up reads of 400
+made-up files (sizes on and off the pieces' edges, reads past the end, of nothing, across
+pieces): the same bytes every time; a drive that fails or answers short gives None.
+
+And the sound is topped up before the looking as well as after it (`MusicApp::tick`), so
+the longest the output waits is one song's looking, not that and the drawing after it.
+
+**The test machine couldn't show this**: its drives answer in no time. `./test.sh` has a
+new kind of USB disk for it, `slowdisk:<image>`, a copy that QEMU holds to 200 reads a
+second. With 398 songs on such a stick (FFmpeg's: 376 short .oga as a desktop's sounds
+are, and songs of minutes in five kinds), Music opened and a song played three seconds
+later:
+
+| | looking into 398 songs | reads | bytes | the sound |
+| --- | --- | --- | --- | --- |
+| as it was | 94.1 s | 15,035 | 18.0 MB | ran dry (the log's five lines, and on) |
+| now | 4.4 s | 427 | 5.1 MB | never dry |
+
+On the quick drive the seven demo songs take 220 ms where they took 150 to 170: more
+bytes are read than were (887 KB), and there a byte costs more than a read. The laptop's
+next log has the reads, the bytes and the time, to set the piece's size by.
+
+### An operating system's own folders
+
+The other 4 seconds of opening Music on the laptop, and 74 of its 110 "songs", were a
+Linux drive: 1,341 folders walked, and the desktop's alert sounds and an office program's
+found in them. A drive whose top holds an operating system (three of Linux's folders,
+two of Windows's, three of a Mac's: `movie::system_drive`) no longer has its system's own
+folders looked in (`usr`, `lib`, `Windows`, `Program Files`, `Library` and the rest:
+`system_folder`); `home` and `Users` and whatever else is at the top still are. And
+`node_modules`, `AppData`, `site-packages`, `__pycache__`, `$Recycle.Bin` and `System
+Volume Information` aren't looked in anywhere, in Theos storage either. Music and Videos
+both, and the log says when a drive is taken for one. A music stick with a folder called
+Library is not such a drive: one name isn't enough.
+
+### TypeScript's files
+
+`.ts` is a transport stream's ending and TypeScript's. `x.d.ts`, and a `.ts` file under
+64 KB, are not listed as videos (`movie::not_a_stream`); a larger one that turns out to be
+no kind of film when Videos looks into it is taken out of the list, and the log says so.
+A real stream of 414 KB beside them is still listed, with its picture.
+
+### Tried
+
+In the test machine as a Pi, with a stick laid out as a Linux drive (system sounds in
+`usr`, songs in `home/sam/Music` and `Music`, a `node_modules` with `.d.ts` files, a
+TypeScript source of 131 KB, a transport stream): Music finds 14 songs where it found 30
+and says the drive holds an operating system; Videos lists the stream and the demo film,
+and takes the large TypeScript file out. The slow stick as above. The walks through
+Music, Videos, Photos and Files pass. As a PC,
+emulated on the other Raspberry Pi: Music opens, looks into its songs in 18 reads, plays
+and jumps (that machine's sound runs dry as it did before, from decoding more slowly than
+it plays: "A test's log", above).
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 
