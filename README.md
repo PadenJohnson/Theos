@@ -24,6 +24,11 @@ documents and videos, plain enough for anyone, and careful with your files. It s
 USB stick and can be installed on the computer's own disk. (Until December 2026 it was called
 SimpleOS; sticks, installed computers and backups made then go on working.)
 
+**Where it's going:** a system that sustains itself. Theos is being rewritten, a part at a
+time, in its own language, Bravo, until it's built, checked and changed on a computer
+running Theos, with nothing needed from any other system
+([STATUS.md](STATUS.md), "The goal").
+
 ## For the whole family
 
 - **Your photos, looked after.** Every kind of photo, iPhone's too, in one place; an easy

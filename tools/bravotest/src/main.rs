@@ -2687,6 +2687,20 @@ fn work(args: Vec<String>) -> i32 {
             menucheck::exact(&mut score);
             score.bad as i32
         }
+        // Bravo's compiler in Bravo (30 December), by itself. (`COMPILER_ROUNDS`,
+        // `COMPILER_PLAIN`, `COMPILER_LOUD`.)
+        Some("compiler") if args.get(1).map(String::as_str) == Some("speed") => {
+            compilercheck::speed();
+            0
+        }
+        Some("compiler") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "compiler_words");
+            six::part(&mut score, &folder, "compiler");
+            compilercheck::exact(&mut score);
+            score.bad as i32
+        }
         // Audio CDs (25 December), by themselves.
         Some("audiocd") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -3420,6 +3434,7 @@ mod dockcheck;
 #[path = "../../../src/dockfacts.rs"]
 mod dockfacts;
 mod menucheck;
+mod compilercheck;
 #[path = "../../../src/menufacts.rs"]
 mod menufacts;
 /// (The records of the PDF window's part, as the docs program hands them over.)
@@ -4599,6 +4614,11 @@ fn parts_exact(score: &mut Score) {
     seen::group(score, "menu", |score| {
         six::part(score, &folder, "menuui");
         menucheck::exact(score);
+    });
+    seen::group(score, "compiler", |score| {
+        six::part(score, &folder, "compiler_words");
+        six::part(score, &folder, "compiler");
+        compilercheck::exact(score);
     });
     seen::group(score, "pdfui", |score| {
         six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");

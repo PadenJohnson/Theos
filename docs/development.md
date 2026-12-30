@@ -156,6 +156,7 @@ may point the other way now.)
 - [Films' files in Bravo: the MPEG streams, the last of them (2026-12-30, afternoon)](#films-files-in-bravo-the-mpeg-streams-the-last-of-them-2026-12-30-afternoon)
 - [A test's log that says how the test went (2026-12-30, evening)](#a-tests-log-that-says-how-the-test-went-2026-12-30-evening)
 - [Music's gaps after it's opened, mended: a song looked into in three reads, not thirty-five (2026-12-30, night)](#musics-gaps-after-its-opened-mended-a-song-looked-into-in-three-reads-not-thirty-five-2026-12-30-night)
+- [Theos building itself: the goal, and the compiler in Bravo begun with a program's words (2026-12-30, late)](#theos-building-itself-the-goal-and-the-compiler-in-bravo-begun-with-a-programs-words-2026-12-30-late)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -9812,6 +9813,94 @@ Music, Videos, Photos and Files pass. As a PC,
 emulated on the other Raspberry Pi: Music opens, looks into its songs in 18 reads, plays
 and jumps (that machine's sound runs dry as it did before, from decoding more slowly than
 it plays: "A test's log", above).
+
+## Theos building itself: the goal, and the compiler in Bravo begun with a program's words (2026-12-30, late)
+
+Theos's owner asked for a goal to be written: "Theos should have a goal written to be a
+self sustaining system and Theos building itself. This should allow AI full capability of
+efficiency." It's at the top of [STATUS.md](../STATUS.md) with what it's measured by, and
+its road is there under "To do: Theos building itself": nine steps, each with what's done
+when it's done and the check that shows it. This section and the ones that follow it under
+the same name are the account of each step as it's walked.
+
+### Where the road starts
+
+About 308,000 lines of Rust and 86,000 of Bravo; built only on Linux, by Rust's tools; the
+compiler that turns Bravo into instructions and machine code is itself 27,500 lines of
+Rust (`src/bravo`). A language whose compiler is written in another can't build itself, so
+the compiler is the first step, in three stages (reading and checking; instructions;
+machine code), and each stage in pieces small enough to hold to the Rust exactly.
+
+### The first piece: a program's words
+
+`src/bravo/lex.rs` (418 lines) cuts a program's text into its words: names, numbers,
+texts in quotes with the `{...}` inside them, the language's own words, signs, the ends of
+lines that end a statement, comments. It's now also `src/parts/compiler_words.bravo` (527
+lines as the formatter writes them, a thing to a line), with `src/parts/compiler.bravo`
+(68 lines) as what's asked from outside. They live among the kernel's parts because the
+compiler will be one (step 2: Theos carries it and builds with it); the kernel doesn't
+carry them yet. Both passed the compiler in Rust the first time they were given to it.
+
+How it's written, for the pieces that follow:
+
+- **On bytes, not letters.** The text's bytes (`bytes_of_text`), a place in them, and the
+  letter that starts there worked out when it's needed. A column is a letter, so letters
+  are counted beside bytes. What a letter is (of any alphabet), a capital, a figure, a
+  space: `characters.bravo`, which the reading-aloud part already had and which is held to
+  Unicode's own tables for every character.
+- **A word is a record** (`Word`): its kind (a number from 1 to 10), what it says, a whole
+  number's value or a key word's or sign's number, a number's value, a text's pieces, its
+  line and column. A choice would say it more prettily; a record with a number for its
+  kind is what machine code is quickest with today.
+- **What's wrong is a failure whose words are `line:column:the sentence`.** `fail` carries
+  a text and nothing else; the pieces that follow pass it on as it is.
+- The key words are a table of the word to its number (their order in the alphabet, which
+  is the Rust's order too).
+- A number too big for a number to hold (`1e999`) is "past every number", as the Rust has
+  it: `number("1e999")` is nothing in Bravo, and `1e308 * 10.0` is what it's given.
+
+### Held to the Rust
+
+`bravotest compiler` asks both for the words of the same text and compares what each
+says, a line a word: where it stands, its kind, what it says, a number's every bit; or
+the sentence about what's wrong and where.
+
+- **Every Bravo file in the repository**, 292 of them (Theos's parts and programs and the
+  language's tests, those that must be turned down among them), 2.9 MB: 612,674 words, the
+  same.
+- **4,000 stretches of those files damaged** (a letter taken out, one of 78 awkward things
+  put in or put in a letter's place, or the text cut short) and **22,528 made-up texts**
+  (96 pieces a lexer has to be careful about, each by itself, every two side by side and
+  a space apart, and 4,000 runs of them picked by chance): the same words, and where a
+  text can't be read (4,104 of the ones picked by chance) the same sentence about the
+  same place, in 38 different sentences.
+
+It was the same on the first run. **150 mistakes planted** in the part
+(`tools/bravotest/plant.py`): 130 found at first. Of the 20 that weren't, 14 showed what
+the check didn't try, and it tries it now: letters of three and four bytes at the edges of
+how they're written and of what counts as a letter or a capital (the first run's texts had
+only a handful of letters past the Latin ones), `0x1g`, a `\` inside a text inside a text's
+braces, and a number with a point as the very last thing in a text (which is why every
+piece is now tried by itself). With those, 145 are found. The other five change nothing a
+program could show: three compare a byte with 192 or 193, which no text holds; one lets
+the trimming of a comment look two bytes further back, where the comment's own `--` stops
+it; one is in the fourth byte's share of a letter past U+3FFFF, where no alphabet has
+letters.
+
+### What it costs
+
+Every Bravo file there is, 590,523 words: 73 ms by the Rust (124 thousand-millionths of a
+second a word), 570 ms by the part as machine code (966 a word), 7.8 times. Not looked
+into yet; what's likely is that each word is a record of seven fields, and each of a
+text's pieces a record in a list, made by a call to Rust, and each key word a table
+looked in with a text. (`bravotest compiler speed`.) All of Theos's Bravo read in half a
+second is enough to go on with; the compiler's speed as a whole is worked on when there
+is a whole.
+
+### Next
+
+A2: the tree (`parse.rs`, 1,295 lines; `ast.rs`), with the standard form (`fmt.rs`, 533)
+as its check: every file written out again the same by both. Then A3, the checker.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

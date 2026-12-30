@@ -1,0 +1,527 @@
+-- Bravo's compiler, written in Bravo. Its first half's first half: a program's text cut into
+-- words, numbers, texts and signs.
+--
+-- A line is a statement, so the ends of lines are kept (a word of their own), except
+-- inside brackets and after something that can't end a statement (a sign such as `+` or a
+-- comma, or `and`, `or`, `not`, `is`, `div`, `mod`), where the statement runs on. Comments
+-- (`--` to the end of the line) are kept too: the standard form puts them back.
+--
+-- This is `src/bravo/lex.rs` moved, and held to it: every word of every Bravo file there
+-- is, and what's said about one that can't be read, the same (`bravotest compiler`).
+-- What's wrong is said as a failure whose words are "line:column:the sentence".
+
+use machine
+use "characters"
+
+-- What a word is.
+let a_name = 1
+let a_type = 2
+let a_whole = 3
+let a_number = 4
+let a_text = 5
+let a_key = 6
+let a_sign = 7
+let a_line_end = 8
+let a_comment = 9
+let the_end = 10
+
+-- The words that are part of the language and can't be names, each with its number (their
+-- order in the alphabet).
+let key_words: table of text to whole = [
+    "and": 1,
+    "change": 2,
+    "choice": 3,
+    "div": 4,
+    "each": 5,
+    "else": 6,
+    "end": 7,
+    "fail": 8,
+    "false": 9,
+    "for": 10,
+    "function": 11,
+    "have": 12,
+    "if": 13,
+    "in": 14,
+    "is": 15,
+    "leave": 16,
+    "let": 17,
+    "maybe": 18,
+    "mod": 19,
+    "not": 20,
+    "nothing": 21,
+    "of": 22,
+    "or": 23,
+    "record": 24,
+    "repeat": 25,
+    "return": 26,
+    "returns": 27,
+    "show": 28,
+    "skip": 29,
+    "then": 30,
+    "true": 31,
+    "try": 32,
+    "use": 33,
+    "var": 34,
+    "when": 35,
+    "while": 36,
+]
+
+-- The signs' numbers.
+let sign_open = 1
+let sign_close = 2
+let sign_open_square = 3
+let sign_close_square = 4
+let sign_comma = 5
+let sign_colon = 6
+let sign_dot = 7
+let sign_set = 8
+let sign_plus = 9
+let sign_minus = 10
+let sign_times = 11
+let sign_over = 12
+let sign_join = 13
+let sign_less = 14
+let sign_less_or_same = 15
+let sign_more = 16
+let sign_more_or_same = 17
+
+-- A piece of a text in quotes: letters as they are, or `{...}`, something to work out and
+-- put there (its own text, and where it starts).
+record Piece
+    worked_out: truth
+    words: text
+    line: whole = 0
+    col: whole = 0
+end
+
+-- A word of the program: which kind; what it says (a name, a number as it was written, a
+-- comment's words, a key word, a sign); a whole number's value, or a key word's or a
+-- sign's number; a number's value; a text's pieces; and where it stands.
+record Word
+    kind: whole
+    says: text = ""
+    value: whole = 0
+    real: number = 0.0
+    pieces: list of Piece = []
+    line: whole
+    col: whole
+end
+
+-- How much of the program something took: bytes, and letters (a column is a letter).
+record Taken
+    bytes: whole
+    letters: whole
+end
+
+-- The byte at a place, or 0 past the end.
+function byte_at(d: list of byte, i: whole) returns whole
+    if i > count(d) then
+        return 0
+    end
+    return d[i]
+end
+
+-- The letter that starts at a place (the bytes are UTF-8, as every text's are).
+function letter_at(d: list of byte, i: whole) returns whole
+    let b = d[i]
+    if b < 128 then
+        return b
+    else if b < 224 then
+        return (b - 192) * 64 + d[i + 1] - 128
+    else if b < 240 then
+        return (b - 224) * 4096 + (d[i + 1] - 128) * 64 + d[i + 2] - 128
+    end
+    return (b - 240) * 262144 + (d[i + 1] - 128) * 4096 + (d[i + 2] - 128) * 64 + d[i + 3] - 128
+end
+
+-- So many bytes from a place as a text (none: an empty one).
+function words_at(d: list of byte, i: whole, many: whole) returns text
+    if many <= 0 then
+        return ""
+    end
+    return text_at(d, i, many)
+end
+
+function is_figure(b: whole) returns truth
+    return b >= 48 and b <= 57
+end
+
+function is_hex_figure(b: whole) returns truth
+    return (b >= 48 and b <= 57) or (b >= 97 and b <= 102) or (b >= 65 and b <= 70)
+end
+
+-- The place after a run of figures and `_`.
+function past_figures(d: list of byte, from: whole) returns whole
+    var j = from
+    while j <= count(d) and (is_figure(d[j]) or d[j] is 95)
+        j = j + 1
+    end
+    return j
+end
+
+-- A text without its `_`s.
+function plain_figures(t: text) returns text
+    return replace(t, "_", "")
+end
+
+-- A number that starts at a place: the word (what it says is the number as written, so
+-- how much it took is how long that is: figures are a byte each).
+function number_at(d: list of byte, i: whole, line: whole, col: whole) returns Word can fail
+    let ends = count(d)
+    if d[i] is 48 and (byte_at(d, i + 1) is 120 or byte_at(d, i + 1) is 88) then
+        var j = i + 2
+        while j <= ends and (is_hex_figure(d[j]) or d[j] is 95)
+            j = j + 1
+        end
+        var v = 0
+        var any = false
+        for k from i + 2 to j - 1
+            let b = d[k]
+            if b is not 95 then
+                any = true
+                var figure = b - 48
+                if b >= 97 then
+                    figure = b - 87
+                else if b >= 65 then
+                    figure = b - 55
+                end
+                if v > (9223372036854775807 - figure) div 16 then
+                    fail "{line}:{col}:this whole number is too big (the most is 9,223,372,036,854,775,807)"
+                end
+                v = v * 16 + figure
+            end
+        end
+        if not any then
+            fail "{line}:{col}:`0x` needs digits after it"
+        end
+        return Word(kind: a_whole, says: words_at(d, i, j - i), value: v, line: line, col: col)
+    end
+    var j = past_figures(d, i)
+    var real = false
+    if byte_at(d, j) is 46 and is_figure(byte_at(d, j + 1)) then
+        real = true
+        j = past_figures(d, j + 1)
+    end
+    if byte_at(d, j) is 46 then
+        -- (A point with a name after it is a number's own field or word: `3.x`. Anything
+        -- else after a point is a number left unfinished.)
+        var named = false
+        if j + 1 <= ends then
+            let after = letter_at(d, j + 1)
+            named = after is 95 or is_letter(after)
+        end
+        if not named then
+            fail "{line}:{col + j - i}:a number needs digits after its point (`1.5`, `1.0`)"
+        end
+    end
+    if byte_at(d, j) is 101 or byte_at(d, j) is 69 then
+        var k = j + 1
+        if byte_at(d, k) is 43 or byte_at(d, k) is 45 then
+            k = k + 1
+        end
+        if is_figure(byte_at(d, k)) then
+            real = true
+            j = past_figures(d, k)
+        end
+    end
+    if j <= ends and is_letter(letter_at(d, j)) then
+        fail "{line}:{col + j - i}:a name can't start with a number"
+    end
+    let written = words_at(d, i, j - i)
+    let plain = plain_figures(written)
+    if real then
+        -- (Too big for a number to hold: it's held as past every number, as it always was.)
+        let v = number(plain) or else 1e308 * 10.0
+        return Word(kind: a_number, says: written, real: v, line: line, col: col)
+    end
+    if have v = whole(plain) then
+        return Word(kind: a_whole, says: written, value: v, line: line, col: col)
+    end
+    fail "{line}:{col}:this whole number is too big (the most is 9,223,372,036,854,775,807)"
+end
+
+-- A text in quotes that starts at a place: its pieces put into `pieces`, and how much of
+-- the program it took.
+function text_at_quote(d: list of byte, i: whole, line: whole, col: whole, change pieces: list of Piece) returns Taken can fail
+    let ends = count(d)
+    var plain: list of byte = []
+    -- (Places counted from the quote: `j` in bytes, `n` in letters.)
+    var j = 1
+    var n = 1
+    while true
+        if i + j > ends then
+            fail "{line}:{col}:this text has no closing `\"`"
+        end
+        let b = d[i + j]
+        if b is 10 then
+            fail "{line}:{col}:this text has no closing `\"` on its line"
+        else if b is 34 then
+            j = j + 1
+            n = n + 1
+            leave
+        else if b is 92 then
+            let e = byte_at(d, i + j + 1)
+            if e is 110 then
+                add(change plain, 10)
+            else if e is 116 then
+                add(change plain, 9)
+            else if e is 114 then
+                add(change plain, 13)
+            else if e is 34 or e is 92 or e is 123 or e is 125 then
+                add(change plain, e)
+            else
+                fail "{line}:{col + n}:after `\\` in a text comes one of: n, t, r, \", \\, \{, }"
+            end
+            j = j + 2
+            n = n + 2
+        else if b is 123 then
+            -- Up to the `}` that closes it (texts and braces inside it passed over).
+            let start = j + 1
+            let start_letters = n + 1
+            var k = start
+            var kn = start_letters
+            var depth = 1
+            var quoted = false
+            while true
+                if i + k > ends or d[i + k] is 10 then
+                    fail "{line}:{col + n}:this `\{` in a text has no closing `}`"
+                end
+                let c = d[i + k]
+                if c is 92 and quoted then
+                    -- (What's after a `\` inside a text there isn't looked at.)
+                    if i + k + 1 <= ends then
+                        k = k + letter_bytes(d[i + k + 1])
+                        kn = kn + 1
+                    end
+                else if c is 34 then
+                    quoted = not quoted
+                else if c is 123 and not quoted then
+                    depth = depth + 1
+                else if c is 125 and not quoted then
+                    depth = depth - 1
+                    if depth is 0 then
+                        leave
+                    end
+                end
+                k = k + letter_bytes(c)
+                kn = kn + 1
+            end
+            if count(plain) > 0 then
+                add(change pieces, Piece(worked_out: false, words: text_at(plain, 1, count(plain))))
+                plain = []
+            end
+            add(
+                change pieces,
+                Piece(
+                    worked_out: true,
+                    words: words_at(d, i + start, k - start),
+                    line: line,
+                    col: col + start_letters,
+                ),
+            )
+            j = k + 1
+            n = kn + 1
+        else
+            let wide = letter_bytes(b)
+            for k from 0 to wide - 1
+                add(change plain, d[i + j + k])
+            end
+            j = j + wide
+            n = n + 1
+        end
+    end
+    if count(plain) > 0 or count(pieces) is 0 then
+        add(change pieces, Piece(worked_out: false, words: words_at(plain, 1, count(plain))))
+    end
+    return Taken(bytes: j, letters: n)
+end
+
+-- How many bytes the letter takes whose first byte this is.
+function letter_bytes(first: whole) returns whole
+    if first < 192 then
+        return 1
+    else if first < 224 then
+        return 2
+    else if first < 240 then
+        return 3
+    end
+    return 4
+end
+
+-- A program's text as its words, added to `out`. `line` and `col` are where it starts
+-- (1, 1 for a file; a `{...}` in a text is read from where it stands).
+function words_into(change out: list of Word, source: text, first_line: whole, first_col: whole) can fail
+    let d = bytes_of_text(source)
+    let ends = count(d)
+    let keys = key_words
+    var i = 1
+    var line = first_line
+    var col = first_col
+    -- How many brackets are open: inside them a line's end doesn't end the statement.
+    var open = 0
+    -- After the last word that isn't a comment, a statement can't be over.
+    var carries = false
+    while i <= ends
+        let b = d[i]
+        if b is 32 or b is 9 or b is 13 then
+            i = i + 1
+            col = col + 1
+        else if b is 10 then
+            if open is 0 and not carries then
+                add(change out, Word(kind: a_line_end, line: line, col: col))
+            end
+            i = i + 1
+            line = line + 1
+            col = 1
+        else if b is 45 and byte_at(d, i + 1) is 45 then
+            var j = i + 2
+            var letters = 2
+            while j <= ends and d[j] is not 10
+                if d[j] < 128 or d[j] >= 192 then
+                    letters = letters + 1
+                end
+                j = j + 1
+            end
+            -- (As written, but for the first space and whatever trails.)
+            var last = j - 1
+            while last >= i + 2
+                var s = last
+                while d[s] >= 128 and d[s] < 192
+                    s = s - 1
+                end
+                if not is_space(letter_at(d, s)) then
+                    leave
+                end
+                last = s - 1
+            end
+            var first = i + 2
+            if first <= last and d[first] is 32 then
+                first = first + 1
+            end
+            add(
+                change out,
+                Word(
+                    kind: a_comment,
+                    says: words_at(d, first, last - first + 1),
+                    line: line,
+                    col: col,
+                ),
+            )
+            col = col + letters
+            i = j
+        else if b is 34 then
+            var pieces: list of Piece = []
+            let took = try text_at_quote(d, i, line, col, change pieces)
+            add(change out, Word(kind: a_text, pieces: pieces, line: line, col: col))
+            carries = false
+            i = i + took.bytes
+            col = col + took.letters
+        else if is_figure(b) then
+            let word = try number_at(d, i, line, col)
+            add(change out, word)
+            carries = false
+            i = i + count(word.says)
+            col = col + count(word.says)
+        else
+            let c = letter_at(d, i)
+            if c is 95 or is_letter(c) then
+                var j = i
+                var letters = 0
+                while j <= ends
+                    let cj = letter_at(d, j)
+                    if not (cj is 95 or is_letter_or_digit(cj)) then
+                        leave
+                    end
+                    j = j + letter_bytes(d[j])
+                    letters = letters + 1
+                end
+                let word = text_at(d, i, j - i)
+                if have k = keys[word] then
+                    add(change out, Word(kind: a_key, says: word, value: k, line: line, col: col))
+                    -- and, div, is, mod, not, or
+                    carries = k is 1 or k is 4 or k is 15 or k is 19 or k is 20 or k is 23
+                else if is_capital(c) then
+                    add(change out, Word(kind: a_type, says: word, line: line, col: col))
+                    carries = false
+                else
+                    add(change out, Word(kind: a_name, says: word, line: line, col: col))
+                    carries = false
+                end
+                col = col + letters
+                i = j
+            else
+                let two = byte_at(d, i + 1)
+                var sign = 0
+                var says = ""
+                if b is 60 and two is 61 then
+                    sign = sign_less_or_same
+                    says = "<="
+                else if b is 62 and two is 61 then
+                    sign = sign_more_or_same
+                    says = ">="
+                else if b is 61 and two is 61 then
+                    fail "{line}:{col}:to compare two things write `is`, not `==`"
+                else if b is 33 and two is 61 then
+                    fail "{line}:{col}:to say two things differ write `is not`, not `!=`"
+                else if b is 40 then
+                    sign = sign_open
+                    says = "("
+                else if b is 41 then
+                    sign = sign_close
+                    says = ")"
+                else if b is 91 then
+                    sign = sign_open_square
+                    says = "["
+                else if b is 93 then
+                    sign = sign_close_square
+                    says = "]"
+                else if b is 44 then
+                    sign = sign_comma
+                    says = ","
+                else if b is 58 then
+                    sign = sign_colon
+                    says = ":"
+                else if b is 46 then
+                    sign = sign_dot
+                    says = "."
+                else if b is 61 then
+                    sign = sign_set
+                    says = "="
+                else if b is 43 then
+                    sign = sign_plus
+                    says = "+"
+                else if b is 45 then
+                    sign = sign_minus
+                    says = "-"
+                else if b is 42 then
+                    sign = sign_times
+                    says = "*"
+                else if b is 47 then
+                    sign = sign_over
+                    says = "/"
+                else if b is 38 then
+                    sign = sign_join
+                    says = "&"
+                else if b is 60 then
+                    sign = sign_less
+                    says = "<"
+                else if b is 62 then
+                    sign = sign_more
+                    says = ">"
+                else
+                    fail "{line}:{col}:`{text_at(d, i, letter_bytes(b))}` isn't something Bravo uses here"
+                end
+                if sign is sign_open or sign is sign_open_square then
+                    open = open + 1
+                else if (sign is sign_close or sign is sign_close_square) and open > 0 then
+                    open = open - 1
+                end
+                add(change out, Word(kind: a_sign, says: says, value: sign, line: line, col: col))
+                carries = sign is not sign_close and sign is not sign_close_square
+                i = i + count(says)
+                col = col + count(says)
+            end
+        end
+    end
+    add(change out, Word(kind: the_end, line: line, col: col))
+end

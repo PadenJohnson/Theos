@@ -1,0 +1,68 @@
+-- Bravo's compiler, written in Bravo (STATUS.md, "Theos building itself", step 1). So far:
+-- a program's words (`compiler_words.bravo`). This file is what's asked from outside: by
+-- `tools/bravotest` now, which holds each answer to the compiler in Rust's (`src/bravo`),
+-- and by Theos's own `build` when the rest is here.
+
+use machine
+use "compiler_words"
+
+-- A text with what would break a line of a listing written out.
+function on_a_line(t: text) returns text
+    return replace(
+        replace(replace(replace(t, "\\", "\\\\"), "\n", "\\n"), "\r", "\\r"),
+        "\t",
+        "\\t",
+    )
+end
+
+-- A program's words, a line each: where it stands, its kind and what it says; or the one
+-- line that says what's wrong with it. (What the compiler in Rust is asked for the same
+-- way, and the two compared.)
+function words_said(source: text) returns text
+    var words: list of Word = []
+    try words_into(change words, source, 1, 1) else
+        return "problem {problem}\n"
+    end
+    var out = ""
+    for each w in words
+        out = out & "{w.line}:{w.col} "
+        if w.kind is a_name then
+            out = out & "name {w.says}\n"
+        else if w.kind is a_type then
+            out = out & "type {w.says}\n"
+        else if w.kind is a_whole then
+            out = out & "whole {w.value} {w.says}\n"
+        else if w.kind is a_number then
+            out = out & "number {hex_text(unsigned(double_bytes(w.real), 1, 8), 16)} {w.says}\n"
+        else if w.kind is a_text then
+            out = out & "text {count(w.pieces)}\n"
+            for each p in w.pieces
+                if p.worked_out then
+                    out = out & "    worked out at {p.line}:{p.col} {on_a_line(p.words)}\n"
+                else
+                    out = out & "    plain {on_a_line(p.words)}\n"
+                end
+            end
+        else if w.kind is a_key then
+            out = out & "key {w.value} {w.says}\n"
+        else if w.kind is a_sign then
+            out = out & "sign {w.value} {w.says}\n"
+        else if w.kind is a_line_end then
+            out = out & "line end\n"
+        else if w.kind is a_comment then
+            out = out & "comment {on_a_line(w.says)}\n"
+        else
+            out = out & "end\n"
+        end
+    end
+    return out
+end
+
+-- How many words a program has (0 if it can't be read): the reading by itself, for timing.
+function words_counted(source: text) returns whole
+    var words: list of Word = []
+    try words_into(change words, source, 1, 1) else
+        return 0
+    end
+    return count(words)
+end
