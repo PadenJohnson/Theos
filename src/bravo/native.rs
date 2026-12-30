@@ -227,6 +227,12 @@ pub fn added_to_field(e: &Expr) -> Option<(u32, u32, u32, bool)> {
 /// holds it (`run::join_onto`). 1: done; 2: not done, and nothing touched (they aren't two
 /// that join, or it's more than the program may make without whoever runs it being asked).
 ///
+/// 13: the first place, which holds nothing, given an empty list of values (`name = []`
+/// where there's no list yet to empty: the top of nearly every function that gives a list
+/// back), counted as the interpreter counts one it makes. 1: done; 2: not done, and nothing
+/// touched (something's there after all, or it's more than the program may make without
+/// whoever runs it being asked).
+///
 /// On 2, machine code goes back to the interpreter for the instruction, which does it or
 /// says what's wrong.
 ///
@@ -279,6 +285,17 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
                 }
             }
         }
+        STRAIGHT_EMPTY => {
+            let bytes = super::run::HEAD as u64;
+            // SAFETY: a place of the frame.
+            let place = unsafe { &mut *frame.add(first) };
+            if !matches!(place, Value::Nothing) || ctx.bytes + bytes > ctx.budget {
+                return 2;
+            }
+            ctx.bytes += bytes;
+            *place = Value::List(Counted::new(Items(Vec::new())));
+            1
+        }
         _ => 2,
     }
 }
@@ -286,6 +303,7 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
 /// The comparisons `straight` is asked for, by their numbers (and six on, with a constant).
 const STRAIGHT: [Op; 6] = [Op::Eq, Op::Ne, Op::LtT, Op::LeT, Op::GtT, Op::GeT];
 const STRAIGHT_JOIN: u64 = 12;
+const STRAIGHT_EMPTY: u64 = 13;
 
 /// A build that counts (`counted`, the host tools' only: `tools/bravotest`'s Cargo.toml):
 /// how many times each instruction was asked of Rust, and what it is, so that a person can
@@ -4652,19 +4670,38 @@ impl<A: Asm> Maker<'_, A> {
 
     /// `name = []` and `r.field = []` (`emptied`): a list of whole numbers, numbers or
     /// truths, held only here and without much room, emptied where it is: it has no items
-    /// now, and keeps its room. Anything else (nothing there yet, a list held elsewhere too,
-    /// one with much room, a record held elsewhere too) is Rust's, with nothing done, as
-    /// the interpreter does it (`run.rs`: `Builtin::Empty`, which goes by the same).
+    /// now, and keeps its room. And one of the function's names that holds nothing yet
+    /// (the first `var out: list of whole = []` of a call) is given an empty list by
+    /// Rust's maker, called straight (`straight`, 13: since 29 December 2026; until then
+    /// the interpreter was asked for the whole instruction). Anything else (a list held
+    /// elsewhere too, one with much room, a record held elsewhere too, or nothing there
+    /// and no more to be made without asking) is Rust's, with nothing done, as the
+    /// interpreter does it (`run.rs`: `Builtin::Empty`, which goes by the same).
     fn empty_here(&mut self, pc: usize, slot: u32, field: Option<u32>) -> bool {
         if !self.reads().plain() || slot >= self.chunk.locals || field.is_some_and(|k| k >= FIELDS) {
             return false;
         }
         let out = self.out(pc);
+        let mut made = None;
         match field {
             None => {
+                let (there, done) = (self.a.label(), self.a.label());
+                self.ld_byte(0, slot, 0);
+                self.a.if_cmp_k(Cond::Ne, 0, self.lay.nothing as i64, there);
+                // (Nothing there: the empty list made by Rust, where the place is.)
+                self.a.frame_plus(0, 0);
+                self.a.number(1, slot as i64);
+                self.a.number(2, STRAIGHT_EMPTY as i64);
+                self.a.straight();
+                self.a.if_cmp_k(Cond::Ne, 0, 1, out);
+                self.a.jump(done);
+                self.a.bind(there);
+                // (What the place holds is read again: the working registers aren't kept
+                // across the way round the call.)
                 self.ld_byte(0, slot, 0);
                 self.a.if_cmp_k(Cond::Ne, 0, self.lay.list as i64, out);
                 self.ld(0, slot, HELD);
+                made = Some(done);
             }
             Some(k) => {
                 // (The record, there and held only here; then its field's list.)
@@ -4682,6 +4719,14 @@ impl<A: Asm> Maker<'_, A> {
         self.a.if_cmp_k(Cond::Gt, 2, (super::run::ROOM_KEPT / super::run::VALUE) as i64, out);
         self.a.number(1, 0);
         self.a.store_at(0, self.lay.len, 1);
+        if let Some(done) = made {
+            self.a.bind(done);
+            // (The place may hold another list than it did: where one was held isn't
+            // kept in a register past here.)
+            if let Some(k) = self.kept_of(LIST | slot) {
+                self.kept[k] = None;
+            }
+        }
         true
     }
 

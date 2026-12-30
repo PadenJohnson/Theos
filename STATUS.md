@@ -199,6 +199,17 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **An empty list made by Rust's maker, called straight** (29 December, last; the first
+  of what the counting build says to do). A name set to `[]` where there's no list yet,
+  the top of nearly every function that gives a list back, was the interpreter's: 400,004
+  askings in the colour functions' timing, six at the top of every input report. Machine
+  code calls Rust's maker straight now (`straight`, 13), for lists of whole numbers,
+  numbers and truths. Of the two ways, the one asked for ("the direct call first"; the
+  other, one empty list for everybody, would change how every value is counted). A
+  gamepad's report 5.25 millionths of a second (5.65), a colour function's value 922 to
+  2,605 thousand-millionths (998 to 2,790). The whole of `bravotest`; the language's 1,119
+  checks and two parts' on a PC's machine code; `selftest`, 49, as a Pi and as a PC.
+
 - **The profiler and the counting build on the second Pi, and two things they found** (29
   December, late night). `perf`, the emulator a PC's machine code is checked with off
   Theos (`qemu-x86_64`) and Rust's PC target are set up on the Pi 5, in the home folder,
@@ -1999,7 +2010,8 @@ The drivers, stage by stage (NVIDIA, Intel, two screens, sound to monitors):
    just as long as what the word is given). The other sub-languages' words are left as
    they are: the counting build finds none of them among what the parts ask most. The
    order from here is what it does find (docs/development.md, "the profiler and the
-   counting build"): a list set to `[]` in a place that holds nothing; the end of a
+   counting build"): a list set to `[]` in a place that holds nothing (*done, last thing
+   on the 29th*); the end of a
    function whose `when` gives the answer; a number read out of bytes with the count not
    written out, called straight; `contains` of whole numbers; small records and short
    lists made.

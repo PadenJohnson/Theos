@@ -10467,7 +10467,8 @@ so reaching those by their place too would gain nothing that could be measured.
 In the order it weighs, each a piece of step (c) or of "the asking itself":
 
 1. **A list set to `[]` in a place that holds nothing** (the top of nearly every function
-   that gives a list back): Rust is asked to make it. Machine code empties a list where
+   that gives a list back; *done the same night, by the first of the two ways: the next
+   section*): Rust is asked to make it. Machine code empties a list where
    it is already; making one needs memory, so either Rust's maker called straight (as
    `maths`'s words are), or one empty list for everybody, held once more, until it's
    added to.
@@ -10479,6 +10480,77 @@ In the order it weighs, each a piece of step (c) or of "the asking itself":
    the 131.
 4. **`contains` of a list of whole numbers**: a loop machine code could make.
 5. **Small records and short lists of numbers made**: step (c) proper.
+
+## Bravo's machine code made quicker: an empty list made by Rust's maker, called straight (2026-12-29, last)
+
+The first of "what's next, by what the counting says" above: a name set to `[]` where
+there's no list yet. It's the top of nearly every function that gives a list back
+(`var out: list of whole = []`), and the interpreter was asked for the whole instruction:
+400,004 of the 2,167,338 askings in the colour functions' timing, six at the top of every
+input report.
+
+Two ways were open: one empty list for everybody, held once more until it's added to
+(nothing made at all, but it changes how every value is counted and what "nothing left
+held" means); or Rust's maker called straight. The second was chosen (asked, and
+answered: "the direct call first").
+
+### What's made
+
+`straight` (the Rust function machine code calls by an address the `Ctx` keeps, for
+comparing two things and joining them) has a thirteenth thing to do: a place that holds
+nothing is given an empty list of values, counted as the interpreter counts one it makes
+(`run::HEAD` bytes against what the program may make without asking). Machine code for
+`name = []` (`empty_here`) looks at what the place holds first: nothing, and it calls
+`straight`; a list, and it empties it where it is, as before (held only here, without
+much room); anything else, or Rust saying it's more than may be made without asking, is
+the interpreter's, as before. Only where the list is of whole numbers, numbers or truths,
+which is where machine code was already; a list of texts or records is still the
+interpreter's. Nothing in the instructions a program is made of changes, so nothing is
+made ready again.
+
+### How fast (Raspberry Pi 5, each three times)
+
+| | Before | After |
+|---|---|---|
+| A gamepad's report | 5.65 millionths of a second | 5.25 |
+| A touchpad's report, five fingers | 9.1 | 8.73 |
+| A PDF colour function's value: exponential | 998 thousand-millionths | 922 |
+| from a table of samples | 2,790 | 2,605 |
+| calculated | 1,980 | 1,905 |
+
+Since that morning: a five-finger touchpad report 9.85 to 8.73, a value from a table of
+samples 3,255 to 2,605.
+
+### Held to
+
+- **`tests/run/native_empty_made.bravo`**: functions that begin with an empty list of
+  whole numbers, of numbers, of truths and of texts, called 41 times each and what they
+  give back added up; three lists made at the top of one function, one never added to,
+  one emptied again and again; a list held elsewhere too when it's set to `[]` (the other
+  holder keeps what it had); one with much room. What it should show was worked out
+  apart, in Python.
+- **That it can fail**: Rust's maker made to give a list with one thing in it. The
+  program shows it at once, in every list of plain numbers (and not in the list of texts,
+  which doesn't go that way).
+- **The whole of `bravotest`** on the Pi 5: 1,482 checks before the new program was
+  added, none failed; and the language's checks with it, 1,119 (the new program seven
+  ways: with machine code as without, kept as bytes and read back, nothing left held,
+  line by line, in the standard form).
+- **A PC's machine code** (`bravotest` as a PC's program, by `qemu-x86_64` on the Pi 5):
+  the language's 1,119 checks, the input devices' and the PDF colour functions': none
+  failed.
+- **In the test machine**: the Terminal's `selftest`, 49 checks now, the new program
+  among them ("11 lines, the same as the interpreter alone shows"), as a Pi (ARM under
+  KVM) and as a PC (built on the Pi 5, run on the Pi 4); the walks of the PDF app, Files,
+  Music and Settings.
+
+### What it leaves
+
+By the same counting, the next are as they were listed: the end of a function whose
+`when` gives the answer; a number read out of bytes with the count not written out,
+called straight; `contains` of whole numbers; small records and short lists made. And of
+this one: an empty list of bytes (`bytes([])`, which a Type 1 font's reading sets 9,694
+times a font) and a list of texts or records still go to the interpreter.
 
 ## Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)
 

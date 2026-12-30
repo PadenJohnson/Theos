@@ -1,0 +1,108 @@
+-- A name set to `[]` where there's no list yet (the top of a function that gives a list
+-- back): Rust's maker of an empty list, called straight by machine code. And the ways
+-- round it: a list that's there emptied where it is, one held elsewhere too, one with
+-- much room, lists of things that aren't plain numbers.
+
+function squares(n: whole) returns list of whole
+    var out: list of whole = []
+    for k from 1 to n
+        add(change out, k * k)
+    end
+    return out
+end
+
+function halves(n: whole) returns list of number
+    var out: list of number = []
+    for k from 1 to n
+        add(change out, k / 2)
+    end
+    return out
+end
+
+function evens(n: whole) returns list of truth
+    var out: list of truth = []
+    for k from 1 to n
+        add(change out, k mod 2 is 0)
+    end
+    return out
+end
+
+function names(n: whole) returns list of text
+    var out: list of text = []
+    for k from 1 to n
+        add(change out, "n{k}")
+    end
+    return out
+end
+
+-- Three lists made at the top, one never added to, one emptied again and again.
+function tally(n: whole) returns whole
+    var seen: list of whole = []
+    var none: list of whole = []
+    var round: list of whole = []
+    var total = 0
+    for k from 1 to n
+        round = []
+        for j from 1 to k mod 5
+            add(change round, j)
+        end
+        add(change seen, count(round))
+        total = total + count(round) + count(none)
+    end
+    return total * 1000 + count(seen)
+end
+
+-- A list held elsewhere too when it's set to `[]`: the other holder keeps what it had.
+function kept_apart(n: whole) returns whole
+    var a: list of whole = []
+    var sum = 0
+    for k from 1 to n
+        add(change a, k)
+        let b = a
+        a = []
+        add(change a, k * 10)
+        sum = sum + count(b) + b[1] + a[1]
+        a = []
+    end
+    return sum
+end
+
+-- One with much room set to `[]`: a new list, not the old one's room kept.
+function roomy() returns whole
+    var a: list of whole = []
+    for k from 1 to 2000
+        add(change a, k)
+    end
+    let had = count(a)
+    a = []
+    add(change a, 7)
+    return had * 10 + count(a) + a[1]
+end
+
+function main()
+    var all = 0
+    for n from 0 to 40
+        let s = squares(n)
+        let h = halves(n)
+        let e = evens(n)
+        let t = names(n)
+        all = all + count(s) + count(h) + count(e) + count(t)
+        if n > 0 then
+            all = all + s[n] + round(h[n] * 2) + count(t[n])
+            if e[n] then
+                all = all + 1
+            end
+        end
+    end
+    show all
+    show squares(0)
+    show squares(5)
+    show halves(3)
+    show evens(4)
+    show names(3)
+    show tally(0)
+    show tally(1)
+    show tally(23)
+    show kept_apart(50)
+    show roomy()
+end
