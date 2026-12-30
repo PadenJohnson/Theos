@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,517 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,520 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,19 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: the compiler in Bravo reads a program into its tree** (30
+  December, last). The parser (`parse.rs`, 1,295 lines, and the tree, `ast.rs`) is
+  `src/parts/compiler_tree.bravo`: one kind of record for every thing in the tree, since a
+  record in Bravo holds itself only through a list. Held to the Rust by `bravotest
+  compiler`, both trees listed a line a node and compared: all 293 Bravo files (434,757
+  lines of listing) the same on the first run, and 4,000 of them damaged and 61,260
+  made-up programs (every kind of statement, value, window thing and item, right and
+  wrong, alone and in pairs, and every shape at every depth round the most allowed), with
+  the same sentence about the same place where one can't be read. 200 mistakes planted:
+  184 found at first; ten showed what the check didn't try and are found now; six are no
+  mistakes. All the Bravo there is read
+  into trees in 1.5 seconds, 7.7 times the Rust's. Next: the standard form, then the
+  checker.
 - **Theos building itself: the goal, and the compiler in Bravo begun** (30 December,
   late). Asked for by Theos's owner: a goal written, to be a system that sustains itself
   and builds itself, so that an AI can work on it at its best. It's at the top of this
@@ -1875,7 +1888,8 @@ possible or much cheaper. Sizes are the Rust that's replaced, in lines, on 30 De
 2026. The account of each finished step goes in [docs/development.md](docs/development.md)
 under "Theos building itself".
 
-**Where it stands: step 1, stage A; A1 done 30 December 2026, A2 (the tree) next.**
+**Where it stands: step 1, stage A; A1 (the words) and A2 (the tree) done 30 December
+2026; the standard form next, then A3 (the checker).**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -1891,8 +1905,12 @@ under "Theos building itself".
        word of all 292 Bravo files and 26,528 damaged and made-up texts the Rust's, 145 of
        150 planted mistakes found and the other five no mistakes; 7.8 times the Rust's
        time, not yet looked into).
-     - A2, the tree (parser), with the standard form (formatter) as its check: every file
-       written out again the same.
+     - A2, the tree (parser): **done 30 December 2026** (`compiler_tree.bravo`; the tree
+       of all 293 Bravo files, of 4,000 of them damaged and of 61,260 made-up programs the
+       Rust's, node for node, and the same sentence where one can't be read; the same on
+       the first run; 194 of 200 planted mistakes found, the other six no mistakes; 7.7
+       times the Rust's time). **Next: the standard form** (formatter,
+       `fmt.rs`, 533 lines): every file written out again the same by both.
      - A3, the checker: every type worked out the same, every mistake said the same.
    - **B. Instructions** (5,000 lines: `lower.rs` 3,193, `code.rs` 912, `image.rs` 848).
      *Done when:* a program's made-ready image is the same bytes from both compilers.

@@ -4,7 +4,7 @@
 -- and by Theos's own `build` when the rest is here.
 
 use machine
-use "compiler_words"
+use "compiler_tree"
 
 -- A text with what would break a line of a listing written out.
 function on_a_line(t: text) returns text
@@ -65,4 +65,59 @@ function words_counted(source: text) returns whole
         return 0
     end
     return count(words)
+end
+
+-- A tree as a listing, a line a node from the top down and each node's inside after it:
+-- its kind, where it stands, its flag and number, how many things are inside it and how
+-- many notes before and after, and its words; then its notes.
+function tree_into(change out: text, n: Node)
+    var flag = 0
+    if n.flag then
+        flag = 1
+    end
+    out = out & "{n.kind} {n.line}:{n.col} {flag} {n.value} k{count(n.kids)} l{count(n.lead)} t{count(n.tail)} [{on_a_line(n.says)}] [{on_a_line(n.more)}]"
+    if n.kind is k_number then
+        out = out & " r{hex_text(unsigned(double_bytes(n.real), 1, 8), 16)}"
+    end
+    out = out & "\n"
+    for each note in n.lead
+        if note.blank then
+            out = out & "  lead blank\n"
+        else
+            out = out & "  lead comment {on_a_line(note.words)}\n"
+        end
+    end
+    if have words = n.trail then
+        out = out & "  trail {on_a_line(words)}\n"
+    end
+    for each note in n.tail
+        if note.blank then
+            out = out & "  tail blank\n"
+        else
+            out = out & "  tail comment {on_a_line(note.words)}\n"
+        end
+    end
+    for each kid in n.kids
+        tree_into(change out, kid)
+    end
+end
+
+function tree_said_into(change out: text, source: text) can fail
+    tree_into(change out, try tree_of(source))
+end
+
+-- A program's tree as that listing; or the one line that says what's wrong with it.
+function tree_said(source: text) returns text
+    var out = ""
+    try tree_said_into(change out, source) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- How many things a program holds (0 if it can't be read): the reading by itself, for
+-- timing.
+function tree_counted(source: text) returns whole
+    let top = try tree_of(source) else none()
+    return count(top.kids)
 end

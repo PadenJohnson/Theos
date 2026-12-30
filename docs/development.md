@@ -157,6 +157,7 @@ may point the other way now.)
 - [A test's log that says how the test went (2026-12-30, evening)](#a-tests-log-that-says-how-the-test-went-2026-12-30-evening)
 - [Music's gaps after it's opened, mended: a song looked into in three reads, not thirty-five (2026-12-30, night)](#musics-gaps-after-its-opened-mended-a-song-looked-into-in-three-reads-not-thirty-five-2026-12-30-night)
 - [Theos building itself: the goal, and the compiler in Bravo begun with a program's words (2026-12-30, late)](#theos-building-itself-the-goal-and-the-compiler-in-bravo-begun-with-a-programs-words-2026-12-30-late)
+- [Theos building itself: the compiler in Bravo reads a program into its tree (2026-12-30, last)](#theos-building-itself-the-compiler-in-bravo-reads-a-program-into-its-tree-2026-12-30-last)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -9901,6 +9902,92 @@ is a whole.
 
 A2: the tree (`parse.rs`, 1,295 lines; `ast.rs`), with the standard form (`fmt.rs`, 533)
 as its check: every file written out again the same by both. Then A3, the checker.
+
+## Theos building itself: the compiler in Bravo reads a program into its tree (2026-12-30, last)
+
+The second piece of the compiler's first stage ("To do: Theos building itself", step 1,
+A2). `src/bravo/parse.rs` (1,295 lines) and the tree it makes (`ast.rs`, 355) are now also
+`src/parts/compiler_tree.bravo`: 1,926 lines as the formatter writes them, about 1,100 as
+they were typed. The compiler in Rust accepted the file the first time it was given it,
+and the first run of the check found the two parsers' trees the same for every file.
+
+### The tree, in Bravo
+
+The Rust's tree is some thirty kinds of thing, each its own type, holding each other
+directly. A record in Bravo can hold itself only through a list, so the tree here is one
+kind of record, `Node`: which kind of thing it is (a number; the kinds are named at the
+top of the file, with what's inside each and in what order), its words (`says`, `more`), a
+number, a flag, a number with a fraction, the things inside it (`kids`), the comments and
+blank lines before it and after its last (`lead`, `tail`), the comment at its line's end
+(`trail`, a maybe: an empty comment isn't no comment), and its line and column. Where a
+thing may be missing (a function that returns nothing, an `if` without an `else`) a node
+of kind 0 stands in its place, so each kind's insides are always in the same places.
+
+Three things in the Rust that Bravo says another way:
+
+- **A reading tried and taken back.** A line that starts with `try` is read as a call
+  first, to see whether `else` ends the line; if not, the reading goes back to where it
+  was. In Rust that's a result looked at; here it's `try chain_read(change p) else none()`
+  and the place and depth put back by hand, since what a failed function had changed of
+  what it was handed stays changed.
+- **Things in brackets**, with their commas and the comments around them, are read by one
+  function in the Rust that's handed another function for what each thing is. Bravo has
+  no functions handed about: `listed` is told which of the three it's reading (what a
+  call is handed, a record's fields given, a list's items or a table's entries) by a
+  number.
+- **What's wrong** is the failure's words, `line:column:sentence`, passed on by every
+  function between (`try` before each call).
+
+### Held to the Rust
+
+`bravotest compiler` lists both trees a line a node, from the top down (the Rust's by
+`compilercheck.rs`'s `listing`, which is the same arrangement made from `ast`), and
+compares them; or the sentences, where a program can't be read.
+
+- **Every Bravo file in the repository**, 293: 434,757 lines of listing, the same.
+- **4,000 of those files damaged** in one place (a letter taken out or one of 78 awkward
+  things put in, the text cut short, a line taken out, said twice, or changed places with
+  the next).
+- **61,260 made-up programs**: 160 lines a parser has to be careful about (every kind of
+  statement and value, written right and written wrong: `try f() else` with nothing
+  under it, comments before an `else` that belong to it and ones further in that don't,
+  comments above, beside and below things in brackets, brackets sixty deep, `a < b < c`,
+  a question's parts out of order), each by itself in a function, in a function with no
+  `end`, and every two one after the other; 52 things of an app's window the same way in
+  a window; 46 things that stand outside the functions, alone and in pairs; and **how
+  deep things may be inside each other, tried at its edge**: 19 values inside each of 12
+  kinds of bracket, rows of ten kinds of thing joined by nine kinds of sign, `-` and
+  `not` in a row, five kinds of block and four of type, each from 30 deep to 126 (the
+  most allowed is 120, and each shape counts towards it differently). More than half of
+  them can't be read, and the two compilers say the same of each, in some 85 different
+  sentences.
+
+**200 mistakes planted** in the part: 184 found at first. Of the 16 that weren't, ten
+showed what the check didn't try, and it tries it now (all ten found, each planted
+again by itself): two comments before an `else`, one further in than it and one not;
+a comparison chained with `<=`, `>` or `>=` (only `<` and `is` were tried); `not` after a
+sign (`a + not b`), which is read by another road than `not` at a value's start; a
+thing of the screen inside what an `every` or an `item` does; a pointer's word
+(`pressed x`) outside a canvas, and after one; and four that miscount how deep the
+reading is, which nothing shows until the depth is at its edge: hence the 36,000
+programs above, which try every shape at every depth round the most allowed. The other
+six change nothing a program could show (a number handed to a function that doesn't use
+it there; a guard against a place before the first word or after the last, where the
+reading never stands; `not` asked about at a strength nothing is read at; the depth
+after a question, which is put right by whoever asked before anything looks at it).
+
+### What it costs
+
+Every Bravo file there is (3 MB) read into its tree: 198 ms by the Rust, 1,532 ms by the
+part as machine code, 7.7 times (the words alone: 82 and 595 ms, 7.2 times). Much as the
+words': each node is a record of twelve fields made by a call to Rust, and each list of
+them grown by one. Not looked into yet.
+
+### Next
+
+The standard form (`fmt.rs`, 533 lines): the tree written out again, every file the same
+text from both. Then A3, the checker (2,943 lines), which is where a program's meaning
+begins: every name looked up, every type worked out, every mistake said.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 
