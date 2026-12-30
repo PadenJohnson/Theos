@@ -1,0 +1,44 @@
+-- Numbers read out of bytes where how many isn't written out as 1, 2, 4 or 8 (a name, a
+-- sum, or 3, 5, 6 and 7), in loops that are machine code: `unsigned`, `unsigned_big`,
+-- `signed` and `signed_big`, which machine code has Rust's reading called straight for.
+-- What's shown was worked out apart from Bravo.
+
+use machine
+
+function main()
+    var d: list of byte = []
+    for k from 0 to 47
+        add(change d, (k * 37 + 11) mod 256)
+    end
+    for n from 1 to 8
+        var a = 0
+        var b = 0
+        var c = 0
+        var e = 0
+        for p from 1 to count(d) - n + 1
+            a = add64(a, unsigned(d, p, n))
+            b = add64(b, unsigned_big(d, p, n))
+            c = add64(c, signed(d, p, n))
+            e = add64(e, signed_big(d, p, n))
+        end
+        show "{n} bytes: {a} {b} {c} {e}"
+    end
+    -- (Three, five, six and seven, written out.)
+    var sum = 0
+    for p from 1 to count(d) - 6
+        sum = add64(
+            sum,
+            unsigned(d, p, 3) + signed_big(d, p, 5) - unsigned_big(d, p, 6) + signed(d, p, 7),
+        )
+    end
+    show "written out: {sum}"
+    -- (The place and how many, each a sum.)
+    var odd = 0
+    for p from 0 to 20
+        odd = add64(odd, signed(d, p * 2 + 1, p mod 8 + 1))
+    end
+    show "as sums: {odd}"
+    -- (The last bytes there are.)
+    let last = count(d)
+    show "{unsigned(d, last, 1)} {unsigned_big(d, last - 7, 8)} {signed(d, last - 2, 3)}"
+end

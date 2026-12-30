@@ -119,7 +119,7 @@ const SELFTEST: [(&str, &str, &str); 6] = [
 
 /// (And programs made of what machine code is made for: the same ones `tools/bravotest`
 /// holds against the interpreter off Theos.)
-const MACHINE_CODE_TEST: [(&str, &str); 41] = [
+const MACHINE_CODE_TEST: [(&str, &str); 42] = [
     ("sums, loops, lists and records", include_str!("../../../tools/bravotest/tests/run/native_sums.bravo")),
     ("functions calling functions", include_str!("../../../tools/bravotest/tests/run/native_calls.bravo")),
     ("texts, lists and records handed about", include_str!("../../../tools/bravotest/tests/run/native_held.bravo")),
@@ -161,6 +161,7 @@ const MACHINE_CODE_TEST: [(&str, &str); 41] = [
     ("numbers without their signs and with them turned over", include_str!("../../../tools/bravotest/tests/run/native_signs.bravo")),
     ("numbers with a sign read out of bytes", include_str!("../../../tools/bravotest/tests/run/native_signed.bravo")),
     ("empty lists made where there was none", include_str!("../../../tools/bravotest/tests/run/native_empty_made.bravo")),
+    ("numbers read out of bytes, how many not written out", include_str!("../../../tools/bravotest/tests/run/native_read_many.bravo")),
 ];
 
 /// The Bravo program that puts the tests in groups, lists them, finds them and picks the

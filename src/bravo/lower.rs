@@ -887,7 +887,7 @@ fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 | Op::UnN | Op::BigN | Op::SiN | Op::SiBigN => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) | Op::AbsN | Op::NegN => Kind::Number,
         Op::Join => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC => Kind::Truth,
@@ -1003,7 +1003,7 @@ fn kinds(ops: &[Ins], exprs: &[Expr], places: &[Place], locals: u32, slots: u32,
         let list_bytes = match *ins {
             Ins::Item(_, list, _) | Ins::Count(_, list) => of_bytes(type_of(list)),
             // (A number read out of a list's bytes: whether it's a list of bytes by its type.)
-            Ins::Binary(op, _, list, _) | Ins::BinaryK(op, _, list, _) if op.read().is_some() => of_bytes(type_of(list)),
+            Ins::Binary(op, _, list, _) | Ins::BinaryK(op, _, list, _) if op.read().is_some() || op.read_many().is_some() => of_bytes(type_of(list)),
             Ins::SetItem(list, ..) | Ins::Push(list, _) | Ins::EachNext(list, ..) if list < locals => of_bytes(types.get(list as usize)),
             Ins::Put(p, _) => match places.get(p as usize) {
                 Some(Place::Item(inner, ..)) => match &**inner {
@@ -1393,6 +1393,24 @@ fn read_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
     })
 }
 
+/// The same four words where how many bytes isn't written out as 1, 2, 4 or 8 (or as 8
+/// with a sign, which they have an operation for): the operation that reads as many as a
+/// place says (`Op::read_many`). Only where working out the place and how many changes
+/// nothing (they're worked out into two working places after the list is looked at).
+fn read_many_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
+    let kit = kit::KITS.get(k as usize)?;
+    if kit.name != "machine" || args.len() != 3 || !matches!(args[0], Expr::Local(_)) || read_op(k, f, args).is_some() || changes(&args[1]) || changes(&args[2]) {
+        return None;
+    }
+    Some(match kit.functions.get(f as usize)?.name {
+        "unsigned" => Op::UnN,
+        "unsigned_big" => Op::BigN,
+        "signed" => Op::SiN,
+        "signed_big" => Op::SiBigN,
+        _ => return None,
+    })
+}
+
 /// A field of a field ... of one of the function's names: what an instruction can reach
 /// by working the outer parts out into working places first.
 fn reachable(e: &Expr) -> bool {
@@ -1562,11 +1580,17 @@ impl<'a> Lower<'a> {
     /// would cost dozens of times as much, so it's worked out before the tree is; and whatever
     /// comes before it in the tree is too, as if this called a function, so that what goes
     /// wrong first is what would have.
+    /// Are these each no work, or quick work (`quick`)?
+    fn quick_parts(&self, parts: &[Expr]) -> bool {
+        parts.iter().all(|x| simple(x) || matches!(x, Expr::Local(_)) || self.quick(x))
+    }
+
     fn quick(&self, e: &Expr) -> bool {
         let part = |x: &Expr| simple(x) || matches!(x, Expr::Local(_)) || self.quick(x);
         match e {
             Expr::Binary(op, a, b, _) => matches!(op_kind(*op), Kind::Whole | Kind::Number) && part(a) && part(b),
             Expr::Kit(k, f, args, _) if read_op(*k, *f, args).is_some() => part(&args[1]),
+            Expr::Kit(k, f, args, _) if read_many_op(*k, *f, args).is_some() => part(&args[1]) && part(&args[2]),
             Expr::Kit(k, f, args, _) => bit_op(*k, *f).is_some() && args.iter().all(part),
             Expr::Field(inner, _) => reachable(inner) && self.kind(e).plain(),
             Expr::Item(list, index, _) => (reachable(list) || matches!(**list, Expr::Constant(_))) && part(index) && self.kind(e).plain(),
@@ -1709,6 +1733,18 @@ impl<'a> Lower<'a> {
                 let mut given = args.into_iter();
                 let (Some(list), Some(place)) = (given.next(), given.next()) else { return };
                 self.value(Expr::Binary(op, Box::new(list), Box::new(place), line), dst);
+            }
+            // (And with how many bytes not written out: the place and how many worked out
+            // into two working places in a row, which the instruction names the first of.
+            // Machine code has the word's own Rust called straight for it.)
+            Expr::Kit(k, f, args, line) if read_many_op(k, f, &args).is_some() && self.quick_parts(&args[1..]) => {
+                let Some(op) = read_many_op(k, f, &args) else { return };
+                let mut given = args.into_iter();
+                let (Some(Expr::Local(list)), Some(place), Some(many)) = (given.next(), given.next(), given.next()) else { return };
+                let t = self.temps(2);
+                self.value(place, t);
+                self.value(many, t + 1);
+                self.emit_at(Ins::Binary(op, dst, list, t), line);
             }
             Expr::Local(s) => {
                 if s != dst {

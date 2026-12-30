@@ -1057,18 +1057,7 @@ pub fn machine_at(which: usize, args: &[Value]) -> Option<Result<Value, String>>
                 return Err(format!("bytes {} to {} were asked for, but there are {}", place, place as i128 + count as i128 - 1, bytes.len()));
             }
             let b = &bytes[place as usize - 1..(place + count) as usize - 1];
-            let mut all = [0u8; 8];
-            if which == word::UNSIGNED_BIG || which == word::SIGNED_BIG {
-                for (to, from) in all.iter_mut().zip(b.iter().rev()) {
-                    *to = *from;
-                }
-            } else {
-                all[..b.len()].copy_from_slice(b);
-            }
-            let n = u64::from_le_bytes(all);
-            let bits = b.len() as u32 * 8;
-            // (With a sign: the top bit of what was read is the sign of the whole.)
-            Ok(Value::Whole(if (which == word::SIGNED || which == word::SIGNED_BIG) && bits < 64 { ((n << (64 - bits)) as i64) >> (64 - bits) } else { n as i64 }))
+            Ok(Value::Whole(number_of(b, which == word::UNSIGNED_BIG || which == word::SIGNED_BIG, which == word::SIGNED || which == word::SIGNED_BIG)))
         })(),
         word::FLOAT_AT => part(4, 4).map(|b| Value::Number(f32::from_le_bytes([b[0], b[1], b[2], b[3]]) as f64)),
         word::DOUBLE_AT => part(8, 8).map(|b| {
@@ -1185,6 +1174,28 @@ mod word {
     pub const FLOAT_BYTES: usize = super::machine_word("float_bytes");
     pub const DOUBLE_BYTES: usize = super::machine_word("double_bytes");
     pub const SINGLE: usize = super::machine_word("single");
+}
+
+/// From one to eight bytes as a whole number: the lowest first, or (`big`) the highest;
+/// with `sign`, the top bit of what's read is the sign of the whole. (What `unsigned`,
+/// `unsigned_big`, `signed` and `signed_big` come to, for the words and for machine code,
+/// which asks for it straight.)
+pub fn number_of(b: &[u8], big: bool, sign: bool) -> i64 {
+    let mut all = [0u8; 8];
+    if big {
+        for (to, from) in all.iter_mut().zip(b.iter().rev()) {
+            *to = *from;
+        }
+    } else {
+        all[..b.len().min(8)].copy_from_slice(&b[..b.len().min(8)]);
+    }
+    let n = u64::from_le_bytes(all);
+    let bits = b.len().min(8) as u32 * 8;
+    if sign && bits < 64 && bits > 0 {
+        ((n << (64 - bits)) as i64) >> (64 - bits)
+    } else {
+        n as i64
+    }
 }
 
 /// `machine`'s place among the sub-languages, and which of its words are worked out here

@@ -485,25 +485,36 @@ pub fn speed() {
         let Ok(d) = std::fs::read(&f) else { continue };
         let mut line = format!("{:>40}:", f.file_name().unwrap_or_default().to_string_lossy().chars().take(40).collect::<String>());
         for way in [Way::Old, Way::New] {
-            let reads = std::cell::RefCell::new(Vec::new());
-            let mut read = reader(&d, &reads);
-            let mut best = (f64::MAX, f64::MAX, 0usize);
-            for _ in 0..3 {
-                let t = std::time::Instant::now();
-                let Ok(mut film) = open(way, &mut read, d.len() as u64) else { break };
-                let opened = t.elapsed().as_secs_f64() * 1e3;
-                let t = std::time::Instant::now();
-                let mut n = 0usize;
-                while film.next_video(&mut read).is_some() {
-                    n += 1;
+            // (A file one way stops on, or can't open, is said and passed over: the files
+            // are made to be wrong in every way.)
+            let timed = std::panic::catch_unwind(|| {
+                let reads = std::cell::RefCell::new(Vec::new());
+                let mut read = reader(&d, &reads);
+                let mut best = None;
+                for _ in 0..3 {
+                    let t = std::time::Instant::now();
+                    let Ok(mut film) = open(way, &mut read, d.len() as u64) else { break };
+                    let opened = t.elapsed().as_secs_f64() * 1e3;
+                    let t = std::time::Instant::now();
+                    let mut n = 0usize;
+                    while film.next_video(&mut read).is_some() {
+                        n += 1;
+                    }
+                    while film.next_audio(&mut read).is_some() {
+                        n += 1;
+                    }
+                    let each = t.elapsed().as_secs_f64() * 1e6 / n.max(1) as f64;
+                    let (o, e, _) = best.unwrap_or((f64::MAX, f64::MAX, 0));
+                    best = Some((o.min(opened), e.min(each), n));
                 }
-                while film.next_audio(&mut read).is_some() {
-                    n += 1;
-                }
-                let each = t.elapsed().as_secs_f64() * 1e6 / n.max(1) as f64;
-                best = (best.0.min(opened), best.1.min(each), n);
-            }
-            line += &format!(" {} opened in {:.2} ms, {} packets {:.2} us each;", if way == Way::Old { "Rust" } else { "Bravo" }, best.0, best.2, best.1);
+                best
+            });
+            let who = if way == Way::Old { "Rust" } else { "Bravo" };
+            line += &match timed {
+                Ok(Some((opened, each, n))) => format!(" {} opened in {:.2} ms, {} packets {:.2} us each;", who, opened, n, each),
+                Ok(None) => format!(" {} couldn't open it;", who),
+                Err(_) => format!(" {} stopped;", who),
+            };
         }
         println!("{}", line);
     }

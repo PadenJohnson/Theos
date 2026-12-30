@@ -2994,6 +2994,12 @@ impl<'a> Machine<'a> {
                             at!(dst) = v;
                         }
                     }
+                    // (A number read out of bytes, with how many in a place of its own: the
+                    // place and how many are in two working places in a row.)
+                    Ins::Binary(op, dst, a, b) if op.read_many().is_some() => {
+                        let v = tri!(read_many(op, &[at!(a).clone(), at!(b).clone(), at!(b + 1).clone()], chunk.lines[pc - 1]));
+                        at!(dst) = v;
+                    }
                     Ins::Binary(op, dst, a, b) => {
                         let v = match (op, &at!(a), &at!(b)) {
                             (Op::AddW, Value::Whole(x), Value::Whole(y)) => x.checked_add(*y).map(Value::Whole),
@@ -4548,6 +4554,24 @@ fn read_number(op: Op, list: Value, place: i64, line: u32) -> Res<Value> {
         (true, true) => "signed_big",
     };
     match super::kit::machine(word, &[list, Value::Whole(place), Value::Whole(size as i64)]) {
+        Some(Ok(v)) => Ok(v),
+        Some(Err(e)) => stop(line, e),
+        None => stop(line, "Bravo itself went wrong here (a number read out of bytes)"),
+    }
+}
+
+/// The same with how many bytes in a place of its own (`Op::read_many`): the list, the
+/// place and how many, as the word takes them.
+#[cold]
+#[inline(never)]
+fn read_many(op: Op, given: &[Value; 3], line: u32) -> Res<Value> {
+    let word = match op.read_many().unwrap_or((false, false)) {
+        (false, false) => "unsigned",
+        (true, false) => "unsigned_big",
+        (false, true) => "signed",
+        (true, true) => "signed_big",
+    };
+    match super::kit::machine(word, given) {
         Some(Ok(v)) => Ok(v),
         Some(Err(e)) => stop(line, e),
         None => stop(line, "Bravo itself went wrong here (a number read out of bytes)"),

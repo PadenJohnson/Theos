@@ -163,6 +163,7 @@ may point the other way now.)
 - [Bravo's machine code made quicker, a further step: numbers with a sign read out of bytes, and `machine`'s words reached by their place (2026-12-29, night)](#bravos-machine-code-made-quicker-a-further-step-numbers-with-a-sign-read-out-of-bytes-and-machines-words-reached-by-their-place-2026-12-29-night)
 - [Bravo's machine code made quicker: the profiler and the counting build on the second Pi, and what they say (2026-12-29, late night)](#bravos-machine-code-made-quicker-the-profiler-and-the-counting-build-on-the-second-pi-and-what-they-say-2026-12-29-late-night)
 - [Bravo's machine code made quicker: an empty list made by Rust's maker, called straight (2026-12-29, last)](#bravos-machine-code-made-quicker-an-empty-list-made-by-rusts-maker-called-straight-2026-12-29-last)
+- [Bravo's machine code made quicker: a number read out of bytes with how many not written out, called straight (2026-12-30, morning)](#bravos-machine-code-made-quicker-a-number-read-out-of-bytes-with-how-many-not-written-out-called-straight-2026-12-30-morning)
 - [Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)](#scanned-pages-at-the-old-speed-again-and-abs-and-a-minus-sign-as-sums-2026-12-28-morning)
 - [A try on the laptop: started by UEFI; Photos stopped, the menu's box to type in, and what the second screen's engine drops (2026-12-28, midday)](#a-try-on-the-laptop-started-by-uefi-photos-stopped-the-menus-box-to-type-in-and-what-the-second-screens-engine-drops-2026-12-28-midday)
 - [The second screen lit on the laptop, with rows of older pictures left in it; blank pages in the PDF app (2026-12-28, afternoon)](#the-second-screen-lit-on-the-laptop-with-rows-of-older-pictures-left-in-it-blank-pages-in-the-pdf-app-2026-12-28-afternoon)
@@ -9427,6 +9428,18 @@ KB of it there.
   the Pi 5 planted mistakes and built kernels; and its media check again on the last
   state of things).
 
+### What it costs
+
+Timed from memory, so that reading the file costs nothing (`bravotest media speed`, which
+passes over a file one way stops on now: it ended at the first such): a packet of MP3,
+AAC, Vorbis, Opus, plain samples or Apple Lossless takes the program 3 millionths of a
+second where the Rust took a tenth of one, which is the crossing into the program and
+back, as with the films. A packet of MP3 is 26 thousandths of a second of sound, so it's
+a ten-thousandth of a core. FLAC costs more, since each frame's end has to be found and
+its sum reckoned: 109 millionths of a second for a frame of CD sound where the Rust took
+52, for 93 thousandths of a second of sound: a thousandth of a core. Opening takes from 20
+to 200 millionths of a second, an Ogg film 0.7 thousandths.
+
 ### A check that ended without a word
 
 The whole suite, run on the Pi 5 with the new files in place, stopped after the songs'
@@ -10780,6 +10793,90 @@ By the same counting, the next are as they were listed: the end of a function wh
 called straight; `contains` of whole numbers; small records and short lists made. And of
 this one: an empty list of bytes (`bytes([])`, which a Type 1 font's reading sets 9,694
 times a font) and a list of texts or records still go to the interpreter.
+
+## Bravo's machine code made quicker: a number read out of bytes with how many not written out, called straight (2026-12-30, morning)
+
+Another of "what it leaves" above. `unsigned(bytes, place, count)` and its three fellows
+are one instruction of the processor's where `count` is written out as 1, 2, 4 or 8 (26
+and 29 December). With anything else there (a name, a sum, or 3, 5, 6 or 7) the whole
+instruction was the interpreter's: a tree handed to Rust, its three values put in a row,
+the word asked. An input device's report is read that way (a field is as many bits as
+the device says), and so is a PDF colour function's table of samples.
+
+### What's made
+
+- **Four operations** (`Op::UnN`, `BigN`, `SiN`, `SiBigN`): the list of bytes on one
+  side; on the other, the first of two working places in a row, which hold the place and
+  how many. (An instruction has room for two places and where the answer goes; two in a
+  row is how a `for` keeps its three numbers.) The lowering makes one where the list is
+  one of the function's own names and working out the place and how many changes
+  nothing. The interpreter does it by the word's own Rust, as it did the tree. A program
+  kept as bytes keeps them: the format's number is 18, so programs made ready before are
+  made ready again.
+- **Machine code calls `straight`** for it (14 to 17, by which of the four words it is):
+  Rust reads the list where it lies in the frame, sees that it is a list of bytes, that
+  the bytes are there and that it's from 1 to 8 of them, and writes the whole number
+  where it goes. Anything else it leaves untouched and says so, and machine code goes
+  back to the interpreter for that one instruction, which says what's wrong in the word's
+  own words.
+- **The reading itself is one function now** (`kit::number_of`), for the word and for the
+  straight call.
+
+### How fast (Raspberry Pi 5, each three times, old and new in turn)
+
+| | Before | After |
+|---|---|---|
+| Eight million reads of 3 to 6 bytes | 0.97 s | 0.195 s |
+| A gaming mouse's report | 2.37 millionths of a second | 2.13 |
+| A touchpad's report, two fingers | 6.51 | 5.82 |
+| five fingers | 8.81 | 7.55 |
+| A keyboard's with a bit for each key | 9.41 | 9.24 |
+| A PDF colour function's value from a table of samples | 2,700 to 2,970 thousand-millionths | 2,050 |
+| exponential | 953 | 933 |
+| calculated | 1,955 | 1,905 |
+
+A read is 22 thousand-millionths of a second where it was 119. A gamepad's report (5.2),
+a six-key keyboard's (3.9) and a font's tables are as they were: they read with the
+count written out. Since the morning of the 29th: a five-finger touchpad report 9.85 to
+7.55, a value from a table of samples 3,255 to 2,050.
+
+### Held to
+
+- **`tests/run/native_read_many.bravo`**: the four words on 48 bytes with every count
+  from 1 to 8 in a name, at every place there is; 3, 5, 6 and 7 written out; the place
+  and how many each a sum; the last bytes there are. What it should show was worked out
+  apart, in Python.
+- **That it can fail**: one added to what the straight call writes. This program and
+  `native_byte_lists` show it at once, with machine code and not without.
+- **The language's checks**, 1,126 with the new program (seven ways), none failed.
+- **The whole of `bravotest`**, 1,510 checks, none failed, on the Pi 4 and on the Pi 5.
+- **A PC's machine code** (`bravotest` as a PC's program, by `qemu-x86_64` on the Pi 5):
+  the language's 1,126 checks, the input devices' and the PDF colour functions': none
+  failed. (At the first try one of the language's did: the tool's own limit on how long a
+  program may run, which wants raising under the emulator, `BRAVO_SLOW=30`, and hadn't
+  been.)
+- **In the test machine**: the Terminal's `selftest`, 50 checks now, the new program among
+  them ("11 lines, the same as the interpreter alone shows"), as a Pi (ARM under KVM) and
+  as a PC with four cores (built on the Pi 5, run on the Pi 4); the walks of the PDF
+  app, Files, Music and Settings.
+
+### Found on the way, and not of this change
+
+The Terminal's tests on the emulated PC stood still after the second machine-code program
+began: an hour went on it. They stand still the same way on yesterday's Theos, where they
+had passed: the difference was the test's own command, which had given the emulated PC
+four cores before and gave it one this time. With one core, an app that's long at one
+turn (the program in machine code doesn't hand back until its ten thousandths of a second
+are up, and under the emulator little gets done in them) is given next to no processor:
+eight turns a minute by the log, with Theos idle between. With four it runs on a core of
+its own and all 50 checks pass in a few minutes. So: the command is written down whole
+now; and how Theos shares one core between itself and an app that's working is worth a
+look on a real one-core computer, where nothing has tried it.
+
+### What it leaves
+
+By the same counting: the end of a function whose `when` gives the answer; `contains` of
+whole numbers; small records and short lists made; an empty list of bytes.
 
 ## Scanned pages at the old speed again, and `abs` and a minus sign as sums (2026-12-28, morning)
 

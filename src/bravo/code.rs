@@ -270,6 +270,16 @@ pub enum Op {
     Si4,
     SiBig2,
     SiBig4,
+    /// The same four words where how many bytes isn't written out as one of those (a
+    /// name, a sum, or 3, 5, 6 or 7): the list of bytes on the first side, and on the
+    /// second the first of two working places in a row, which hold the place and how
+    /// many. Machine code has the word's own Rust called straight for them
+    /// (`native::straight`), where until 30 December 2026 it left the whole instruction
+    /// to the interpreter. Whatever goes wrong goes wrong as the word's own Rust says.
+    UnN,
+    BigN,
+    SiN,
+    SiBigN,
     /// `machine`'s `single`: a number as the nearest that four bytes can keep (the other
     /// side of the sum is written out as nought and means nothing). A processor rounds so
     /// in two instructions; sums that must come out the bits a 32-bit sum gives (a PDF's
@@ -372,6 +382,19 @@ impl Op {
     /// Of those, the ones that read a number with a sign.
     pub fn read_signed(self) -> bool {
         matches!(self, Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4)
+    }
+
+    /// For the operations that read a number out of bytes with how many in a place of its
+    /// own (`Op::UnN` and the rest): whether the highest byte comes first, and whether the
+    /// number has a sign.
+    pub fn read_many(self) -> Option<(bool, bool)> {
+        Some(match self {
+            Op::UnN => (false, false),
+            Op::BigN => (true, false),
+            Op::SiN => (false, true),
+            Op::SiBigN => (true, true),
+            _ => return None,
+        })
     }
 }
 

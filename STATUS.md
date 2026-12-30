@@ -199,6 +199,19 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Bravo's machine code: a number read out of bytes with how many not written out,
+  called straight** (30 December; not tried on a real computer). `unsigned`,
+  `unsigned_big`, `signed` and `signed_big` with the count in a name or a sum (or 3, 5, 6
+  or 7) left the whole instruction to the interpreter. Machine code has the word's own
+  Rust called straight now, by a new kind of instruction (the list, and two working
+  places in a row for the place and how many). A read takes 22 thousand-millionths of a
+  second where it took 119; a five-finger touchpad report 7.55 millionths where it took
+  8.81, a PDF colour function's value from a table of samples 2,050 thousand-millionths
+  where it took 2,700 or more. A new program holds it (`native_read_many`), with what it
+  shows worked out apart; a mistake planted in the straight call shows at once. Programs
+  made ready before are made ready again (the format's number is 18). And `bravotest
+  media speed` passes over a file one way stops on (it ended at the first).
+
 - **Songs' files in Bravo: every kind that's nothing but sound, and Ogg films** (30
   December; not tried on a real computer). The 1,509 lines of Rust that read sound files
   are 20: MP3 and MP2, AAC with a header on every frame, FLAC, Ogg (Vorbis, Opus or FLAC
