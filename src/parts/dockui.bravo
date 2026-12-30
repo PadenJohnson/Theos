@@ -1,0 +1,495 @@
+-- The taskbar: the bar along the bottom of a screen, with the Applications button, the
+-- apps that are open, the buttons that come and go (bring every window back, the kids'
+-- padlock, the on-screen keyboard), and on its right the microphone, the speaker, the
+-- battery, the clock and the power button. Where each is, every stroke of it, and the
+-- name shown above what the pointer's on. What only the desktop can draw (an app's icon,
+-- the battery, the speaker, the microphone) is a stroke handed back to it.
+--
+-- One of the kernel's parts, asked by `src/desktop.rs`. Stroke for stroke as that file's
+-- Rust drew the taskbar until 29 December 2026 (`tools/bravotest` holds it to that).
+
+use graphics
+
+-- Somewhere on the screen.
+record Rect
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+end
+
+-- What the taskbar is drawn from. The screen it's on. What's on its left, in order, by
+-- kind (1 the Applications button, 2 an app, 3 bring every window back, 4 the padlock, 5
+-- the on-screen keyboard), and of each whether it's an app that's open, the one in front,
+-- and one that's recording. The clock's words and the date's ("": no date). Whether
+-- there's a battery, and whether dictation is offered. Whether this taskbar is the one in
+-- use (the menus belong to it), and whether the Applications menu, the sound's panel and
+-- the power menu are open, and the on-screen keyboard. What dictation is doing (2:
+-- listening, 4: something's being said, 8: what was said is being typed, 16: getting
+-- ready). Which thing the pointer's on (its place among everything laid out, from 1; 0:
+-- none) and its name ("": none). And the three shades of the highlight colour.
+record Facts
+    screen: Rect
+    kinds: list of whole
+    open: list of truth
+    front: list of truth
+    recording: list of truth
+    clock: text
+    date: text
+    battery: truth
+    dictation: truth
+    in_use: truth
+    menu_open: truth
+    sound_open: truth
+    power_open: truth
+    keyboard_open: truth
+    heard: whole
+    over: whole
+    label: text
+    accent: whole
+    accent_deep: whole
+    accent_pale: whole
+end
+
+-- One thing in the taskbar: its kind (those above, and 6 the battery, 7 the speaker, 8
+-- the microphone, 9 the power button), which of the things on the left it is (from 1; 0
+-- for the ones on the right), and where it is.
+record Thing
+    kind: whole
+    which: whole
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+end
+
+-- Where everything is: the bar, the things in it (those on the left first, the power
+-- button last), and the clock's room.
+record Laid
+    bar: Rect
+    things: list of Thing
+    clock: Rect
+end
+
+-- One thing drawn: which kind, the numbers it takes (in the order the canvas takes them),
+-- its colour, and for words what they say, whether they're the bigger letters and whether
+-- thick. The same record, and the same numbers for the kinds, as the other windows'
+-- parts: one piece of Rust draws any of them (`src/strokes.rs`).
+record Stroke
+    kind: whole
+    a: whole
+    b: whole
+    c: whole
+    d: whole
+    e: whole
+    f: whole
+    shade: whole
+    words: text
+    big: truth
+    strong: truth
+end
+
+-- The kinds of stroke: a filled box (x, y, wide, tall); one with round corners (and the
+-- corners' size); the same seen through (and how solid, of 255); a box seen through; a
+-- disc (middle and radius); words centred on an x; something lifted off what's behind it
+-- (a box, its corners' size and how far it's lifted); frosted glass (a box, its corners'
+-- size, and how solid). And the four the desktop draws itself: an app's icon (where, and
+-- which of the things on the left), the battery (its box), the speaker and the
+-- microphone (their middles).
+let as_box = 0
+let as_round = 1
+let as_round_faint = 2
+let as_faint = 3
+let as_disc = 4
+let as_centred = 8
+let as_lifted = 15
+let as_glass = 16
+let as_icon = 40
+let as_battery = 41
+let as_speaker = 42
+let as_microphone = 43
+
+let is_apps = 1
+let is_app = 2
+let is_gather = 3
+let is_lock = 4
+let is_keyboard = 5
+let is_battery = 6
+let is_sound = 7
+let is_listen = 8
+let is_power = 9
+
+-- How tall the strip the taskbar floats in is, how tall the bar, how big an icon, and how
+-- far apart; and the gap, with a line in it, after the Applications button.
+let strip_tall = 66
+let bar_tall = 56
+let icon = 42
+let apart = 8
+let divider = 14
+
+function tint(much_red: whole, much_green: whole, much_blue: whole) returns whole
+    return much_red * 65536 + much_green * 256 + much_blue
+end
+
+let paper_white = 16777215
+let ink = 1843240
+let ink_dim = 6318196
+let glass = 16448510
+let dark_glass = 1711656
+let pale = 15396338
+
+-- A whole number divided by another, towards nought (-7 by 2 gives -3): how the taskbar's
+-- sums have always shared widths out, also where there's less than nothing to share.
+function shared(n: whole, by: whole) returns whole
+    if n < 0 then
+        return 0 - (0 - n) div by
+    end
+    return n div by
+end
+
+function stroke(kind: whole, a: whole, b: whole, c: whole, d: whole, e: whole, f: whole, shade: whole) returns Stroke
+    return Stroke(
+        kind: kind,
+        a: a,
+        b: b,
+        c: c,
+        d: d,
+        e: e,
+        f: f,
+        shade: shade,
+        words: "",
+        big: false,
+        strong: false,
+    )
+end
+
+function filled(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, shade: whole)
+    add(change strokes, stroke(as_box, x, y, wide, tall, 0, 0, shade))
+end
+
+function rounded(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, corner: whole, shade: whole)
+    add(change strokes, stroke(as_round, x, y, wide, tall, corner, 0, shade))
+end
+
+function disc(change strokes: list of Stroke, x: whole, y: whole, radius: whole, shade: whole)
+    add(change strokes, stroke(as_disc, x, y, radius, 0, 0, 0, shade))
+end
+
+function centred(change strokes: list of Stroke, x: whole, y: whole, words: text, large: truth, strong: truth, shade: whole)
+    var s = stroke(as_centred, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.big = large
+    s.strong = strong
+    add(change strokes, s)
+end
+
+-- How wide some words are, in the smaller letters or the bigger, thick or not.
+function wide_of(words: text, large: truth, strong: truth) returns whole
+    if large then
+        letters(18)
+    else
+        letters(14)
+    end
+    bold(strong)
+    return round(written_wide(words))
+end
+
+-- How much room the clock takes: its words in the bigger thick letters, or the date
+-- under it if that's wider, and a little.
+function clock_wide(f: Facts) returns whole
+    return max(wide_of(f.clock, true, true), wide_of(f.date, false, false)) + 8
+end
+
+-- The battery's room (none without one).
+function battery_wide(f: Facts) returns whole
+    if f.battery then
+        return max(wide_of("100%", false, false), 34) + 8
+    end
+    return 0
+end
+
+-- Where everything is. The bar is in the middle of the screen's bottom, as wide as what's
+-- in it: the things on the left an icon and a gap apart (closer where the screen is too
+-- narrow for that, never closer than 24), then, from the right, the power button, the
+-- clock, the battery, the speaker, and the microphone where dictation is offered.
+function laid(f: Facts) returns Laid
+    let m = f.screen
+    let n = count(f.kinds)
+    let clock = clock_wide(f)
+    let battery = battery_wide(f)
+    var gap = 0
+    if n > 1 then
+        gap = divider
+    end
+    var fixed = 12 + 17 + clock + 10 + 40 + 10 + gap + 40 + 6
+    if battery > 0 then
+        fixed = fixed + battery + 6
+    end
+    if f.dictation then
+        fixed = fixed + 40 + 6
+    end
+    let step = max(min(icon + apart, shared(m.wide - 24 - fixed, max(n, 1))), 24)
+    let wide = 12 + n * step - apart + fixed
+    let bar = Rect(
+        x: m.x + shared(m.wide - wide, 2),
+        y: m.y + m.tall - bar_tall - shared(strip_tall - bar_tall, 2),
+        wide: wide,
+        tall: bar_tall,
+    )
+    let top = bar.y + shared(bar_tall - icon, 2) - 1
+    var things: list of Thing = []
+    for k from 1 to n
+        var x = bar.x + 12 + (k - 1) * step
+        if k > 1 then
+            x = x + gap
+        end
+        add(change things, Thing(kind: f.kinds[k], which: k, x: x, y: top, wide: icon, tall: icon))
+    end
+    let power_x = bar.x + bar.wide - 10 - 40
+    let middle = bar.y + shared(bar_tall - 40, 2)
+    var left = power_x - 10 - clock
+    let clock_x = left
+    if battery > 0 then
+        left = left - 6 - battery
+        add(
+            change things,
+            Thing(
+                kind: is_battery,
+                which: 0,
+                x: left,
+                y: bar.y + 4,
+                wide: battery,
+                tall: bar_tall - 8,
+            ),
+        )
+    end
+    left = left - 6 - 40
+    add(change things, Thing(kind: is_sound, which: 0, x: left, y: middle, wide: 40, tall: 40))
+    if f.dictation then
+        left = left - 6 - 40
+        add(change things, Thing(kind: is_listen, which: 0, x: left, y: middle, wide: 40, tall: 40))
+    end
+    add(change things, Thing(kind: is_power, which: 0, x: power_x, y: middle, wide: 40, tall: 40))
+    return Laid(
+        bar: bar,
+        things: things,
+        clock: Rect(x: clock_x, y: bar.y, wide: clock, tall: bar_tall),
+    )
+end
+
+-- One thing drawn.
+function thing_drawn(change strokes: list of Stroke, f: Facts, bar: Rect, t: Thing)
+    if t.kind is is_apps then
+        var ground = f.accent
+        if f.menu_open and f.in_use then
+            ground = f.accent_deep
+        end
+        rounded(change strokes, t.x, t.y, t.wide, t.tall, 12, ground)
+        for row from 0 to 2
+            for k from 0 to 2
+                rounded(change strokes, t.x + 10 + k * 8, t.y + 10 + row * 8, 6, 6, 2, paper_white)
+            end
+        end
+    else if t.kind is is_app then
+        add(change strokes, stroke(as_icon, t.x, t.y, t.wide, t.tall, t.which, 0, 0))
+        if f.recording[t.which] then
+            -- (Recording: a red dot on the icon.)
+            disc(change strokes, t.x + t.wide - 6, t.y + 6, 7, paper_white)
+            disc(change strokes, t.x + t.wide - 6, t.y + 6, 5, tint(224, 58, 58))
+        end
+        if f.open[t.which] then
+            -- (A mark under an app that's open, longer and in colour under the one in front.)
+            var long = 6
+            var shade = ink_dim
+            if f.front[t.which] then
+                long = 16
+                shade = f.accent
+            end
+            rounded(
+                change strokes,
+                t.x + shared(t.wide, 2) - shared(long, 2),
+                bar.y + bar.tall - 6,
+                long,
+                4,
+                2,
+                shade,
+            )
+        end
+    else if t.kind is is_battery then
+        add(change strokes, stroke(as_battery, t.x, t.y, t.wide, t.tall, 0, 0, 0))
+    else if t.kind is is_sound then
+        if f.sound_open and f.in_use then
+            rounded(change strokes, t.x, t.y, t.wide, t.tall, 12, tint(214, 220, 230))
+        end
+        add(
+            change strokes,
+            stroke(
+                as_speaker,
+                t.x + shared(t.wide, 2) - 2,
+                t.y + shared(t.tall, 2),
+                0,
+                0,
+                0,
+                0,
+                ink,
+            ),
+        )
+    else if t.kind is is_listen then
+        -- (A microphone: lit while it listens, with a dot while something is being said
+        -- (red) or what was said is being worked out (the highlight colour).)
+        let on = (f.heard div 2) mod 2 is 1
+        var shade = ink
+        if on then
+            rounded(change strokes, t.x, t.y, t.wide, t.tall, 12, f.accent_pale)
+            shade = f.accent_deep
+        end
+        add(
+            change strokes,
+            stroke(
+                as_microphone,
+                t.x + shared(t.wide, 2),
+                t.y + shared(t.tall, 2),
+                0,
+                0,
+                0,
+                0,
+                shade,
+            ),
+        )
+        if (f.heard div 4) mod 2 is 1 then
+            disc(change strokes, t.x + t.wide - 8, t.y + 8, 4, tint(224, 58, 58))
+        else if (f.heard div 8) mod 2 is 1 or (f.heard div 16) mod 2 is 1 then
+            disc(change strokes, t.x + t.wide - 8, t.y + 8, 4, f.accent)
+        end
+    else if t.kind is is_keyboard then
+        -- (A keyboard: its outline and three rows of keys.)
+        var ground = pale
+        if f.keyboard_open then
+            ground = f.accent_pale
+        end
+        rounded(change strokes, t.x + 2, t.y + 8, t.wide - 4, t.tall - 16, 10, ground)
+        rounded(change strokes, t.x + 7, t.y + 12, t.wide - 14, t.tall - 24, 4, ink_dim)
+        for row from 0 to 1
+            for k from 0 to 4
+                filled(change strokes, t.x + 10 + k * 5, t.y + 15 + row * 5, 3, 3, paper_white)
+            end
+        end
+        filled(change strokes, t.x + 14, t.y + 25, 14, 3, paper_white)
+    else if t.kind is is_gather then
+        -- (Two windows, one in front of the other.)
+        rounded(change strokes, t.x + 4, t.y + 8, t.wide - 8, t.tall - 16, 10, pale)
+        let bx = t.x + 11
+        let by = t.y + 13
+        rounded(change strokes, bx, by, 18, 14, 3, ink_dim)
+        rounded(change strokes, bx + 1, by + 4, 16, 9, 2, pale)
+        rounded(change strokes, bx + 8, by + 8, 18, 14, 3, ink)
+        rounded(change strokes, bx + 9, by + 12, 16, 9, 2, paper_white)
+    else if t.kind is is_lock then
+        -- (A padlock.)
+        let cream = tint(255, 238, 214)
+        let brass = tint(200, 120, 30)
+        rounded(change strokes, t.x + 4, t.y + 8, t.wide - 8, t.tall - 16, 10, cream)
+        let cx = t.x + shared(t.wide, 2)
+        let cy = t.y + shared(t.tall, 2)
+        disc(change strokes, cx, cy - 5, 8, brass)
+        disc(change strokes, cx, cy - 5, 5, cream)
+        filled(change strokes, cx - 8, cy - 5, 16, 5, cream)
+        rounded(change strokes, cx - 10, cy - 2, 20, 15, 3, brass)
+        disc(change strokes, cx, cy + 4, 2, cream)
+    else if t.kind is is_power then
+        var ground = pale
+        if f.power_open and f.in_use then
+            ground = tint(214, 220, 230)
+        end
+        rounded(change strokes, t.x, t.y, t.wide, t.tall, 12, ground)
+        let cx = t.x + shared(t.wide, 2)
+        let cy = t.y + shared(t.tall, 2) + 1
+        disc(change strokes, cx, cy, 9, ink)
+        disc(change strokes, cx, cy, 7, ground)
+        filled(change strokes, cx - 3, cy - 11, 6, 7, ground)
+        rounded(change strokes, cx - 1, cy - 12, 3, 10, 1, ink)
+    end
+end
+
+-- Whether the pointer on a thing lights it: an app, the battery, the two that come and
+-- go, the speaker (not while its panel's open) and the microphone.
+function lights(f: Facts, t: Thing) returns truth
+    if t.kind is is_sound then
+        return not f.sound_open
+    end
+    return t.kind is is_app or t.kind is is_battery or t.kind is is_gather or t.kind is is_lock or t.kind is is_listen
+end
+
+-- The whole taskbar, in the order it's drawn: the bar, the line after the Applications
+-- button, each thing (lit if the pointer's on it), the name of what the pointer's on
+-- above it, the line before the clock's side, and the clock with the date under it.
+function drawn(f: Facts) returns list of Stroke
+    var strokes: list of Stroke = []
+    let all = laid(f)
+    let bar = all.bar
+    let things = all.things
+    add(change strokes, stroke(as_lifted, bar.x, bar.y, bar.wide, bar.tall, 20, 2, 0))
+    add(change strokes, stroke(as_glass, bar.x, bar.y, bar.wide, bar.tall, 20, 118, glass))
+    if count(f.kinds) > 1 then
+        let first = things[1]
+        add(
+            change strokes,
+            stroke(
+                as_faint,
+                first.x + first.wide + shared(apart + divider, 2),
+                bar.y + 14,
+                1,
+                bar.tall - 28,
+                40,
+                0,
+                0,
+            ),
+        )
+    end
+    for k from 1 to count(things)
+        let t = things[k]
+        if f.over is k and lights(f, t) then
+            add(
+                change strokes,
+                stroke(
+                    as_round_faint,
+                    t.x - 4,
+                    t.y - 4,
+                    t.wide + 8,
+                    t.tall + 8,
+                    14,
+                    170,
+                    paper_white,
+                ),
+            )
+        end
+        thing_drawn(change strokes, f, bar, t)
+    end
+    -- (Not while the Applications menu is open there: it would only peep out from under it.)
+    if f.over >= 1 and f.over <= count(things) and not f.menu_open and f.label is not "" then
+        let t = things[f.over]
+        let wide = wide_of(f.label, false, true) + 24
+        let most = f.screen.x + f.screen.wide - wide - 4
+        let x = min(max(t.x + shared(t.wide, 2) - shared(wide, 2), f.screen.x + 4), most)
+        let y = bar.y - 40
+        add(change strokes, stroke(as_lifted, x, y, wide, 30, 10, 1, 0))
+        add(change strokes, stroke(as_glass, x, y, wide, 30, 10, 190, dark_glass))
+        centred(change strokes, x + shared(wide, 2), y + 7, f.label, false, true, paper_white)
+    end
+    var before = all.clock.x
+    for each t in things
+        -- (The microphone, where there is one, comes after the speaker here.)
+        if t.kind is is_sound or t.kind is is_listen then
+            before = t.x
+        end
+    end
+    add(change strokes, stroke(as_faint, before - 9, bar.y + 12, 1, bar.tall - 24, 40, 0, 0))
+    let middle = all.clock.x + shared(all.clock.wide, 2)
+    if f.date is "" then
+        centred(change strokes, middle, bar.y + shared(bar.tall - 20, 2), f.clock, true, true, ink)
+    else
+        centred(change strokes, middle, bar.y + 7, f.clock, true, true, ink)
+        centred(change strokes, middle, bar.y + 30, f.date, false, false, ink_dim)
+    end
+    return strokes
+end

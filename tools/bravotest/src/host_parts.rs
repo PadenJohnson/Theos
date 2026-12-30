@@ -84,13 +84,13 @@ fn ready(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str) -> Option
         // (Or one the docs program carries for a window of its own.)
         folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src");
     }
-    let source = std::fs::read_to_string(folder.join(format!("{}.bravo", part))).ok()?;
+    let source = crate::seen::text(folder.join(format!("{}.bravo", part))).ok()?;
     Some(made(r, part, &source, &folder))
 }
 
 /// A program made ready from its source, the files it uses read from a folder.
 fn made(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str, source: &str, folder: &Path) -> usize {
-    let read = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
+    let read = |name: &str| crate::seen::text(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
     let mut code = bravotest::bravo::compile_for(source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("{}.bravo doesn't pass the checker: {:?}", part, p));
     if let Some(make) = MACHINE.with(|m| m.get()) {
         make(&mut code);

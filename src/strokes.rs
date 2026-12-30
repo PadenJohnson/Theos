@@ -115,6 +115,10 @@ pub fn play<S: Stroke>(c: &mut Canvas, strokes: &[S], own: &mut dyn FnMut(&mut C
             // (A shadow's darkness is in the colour's place.)
             13 => c.shadow(a, b, w, h, e, f, shade),
             14 => c.reset_clip(),
+            // (Something lifted off what's behind it, by so much; frosted glass of a tint,
+            // so solid: the taskbar's, and what floats over the desktop.)
+            15 => c.elevation(a, b, w, h, e, f),
+            16 => c.glass(a, b, w, h, e, shade, f as u32),
             _ => own(c, s),
         }
     }

@@ -369,7 +369,7 @@ fn part_given() {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
-    crate::host_parts::given("listen", &std::fs::read_to_string(folder.join("listen.bravo")).unwrap_or_default(), &folder);
+    crate::host_parts::given("listen", &crate::seen::text(folder.join("listen.bravo")).unwrap_or_default(), &folder);
 }
 
 /// What's listened with read from its file or files (None: this computer hasn't them; an
@@ -444,7 +444,7 @@ fn utterances(folder: &Path, many: usize) -> Vec<(PathBuf, String)> {
             } else if p.extension().is_some_and(|e| e == "flac") {
                 flacs.push(p);
             } else if p.to_string_lossy().ends_with(".trans.txt") {
-                for line in std::fs::read_to_string(&p).unwrap_or_default().lines() {
+                for line in crate::seen::text(&p).unwrap_or_default().lines() {
                     if let Some((id, words)) = line.trim().split_once(' ') {
                         said.insert(id.to_string(), words.to_lowercase());
                     }
@@ -462,7 +462,7 @@ fn utterances(folder: &Path, many: usize) -> Vec<(PathBuf, String)> {
 /// of speech, the seconds it took, and how many utterances it heard otherwise than the plain
 /// reference (of those the reference's words are known for).
 fn tried(net: &With, folder: &Path, many: usize, loud: bool) -> (usize, usize, f64, f64, usize, usize) {
-    let known: std::collections::HashMap<String, String> = std::fs::read_to_string(net.reference()).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.to_string(), b.to_string())).collect();
+    let known: std::collections::HashMap<String, String> = crate::seen::text(net.reference()).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).map(|(a, b)| (a.to_string(), b.to_string())).collect();
     let (mut wrong, mut words, mut seconds, mut took, mut other, mut compared) = (0, 0, 0.0, 0.0, 0, 0);
     for (path, said) in utterances(folder, many) {
         let Some(sound) = sound_of(&path) else { continue };

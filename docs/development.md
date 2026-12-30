@@ -12240,6 +12240,136 @@ they said. What changed is the Rust between a part and the screen:
 - **On the emulated PC** (built on the Pi 5, run on the Pi 4): Settings, Date & time, the
   clock set to 24 hours by a press (`clock24: true` in the log), This PC.
 
+## Checks made again only for what changed, and the suite on the other Pi (2026-12-30)
+
+The first of the "two things that would shorten every move" of 23 December. The whole of
+`bravotest` is 22 minutes on the Raspberry Pi 5 with nothing else running (half an hour
+beside a build), and on 29 December it was run eight times.
+
+### What's remembered
+
+The parts' checks are in groups now (`seen::group` in `tools/bravotest/src/main.rs`: 30 of
+them, `fat`, `ext`, `settings`, `pdfui`, ...; the language's own checks, 23 seconds in
+all, are made every time). What a group read and what came of it is kept
+(`target/remembered/`), and the next time, if nothing it went by has changed, its checks
+are said again without the work. A group is remembered against:
+
+- **the tool itself**, every byte: the checks' own Rust, the references, Bravo's compiler
+  and interpreter are all in it;
+- **every text file it read while it ran**, by what's in it (everything in the tool reads
+  text through `seen::text`: the parts' sources and the files they use, expected results);
+- **the made-up volumes, libraries and fonts** it may read as bytes, by their names, sizes
+  and dates (all of them, for every group);
+- **what the environment says** to any name the tool looks up (`PDFUI_ROUNDS` and the
+  like: found by looking for each name set in the tool's own bytes).
+
+Only a group in which nothing failed is remembered. No group goes by what an earlier one
+left set (three that had machine code switched on for them by the groups before ask for
+it themselves now). `BRAVOTEST_FRESH=1` makes every check again. Each group says how long
+it took, which nothing said before: the FAT family's 310 seconds, Settings' 132, films'
+and songs' 127, ext's writing 113, NTFS 113, BitLocker 103, ext 86, PDFs 76.
+
+### What it saves, and what it doesn't
+
+| (Raspberry Pi 5) | |
+|---|---|
+| Everything made | 22 min 12 s |
+| Run again with nothing changed | 27 s |
+| A note added to one part (`alarms.bravo`) | 31 s: that part's group made again (and its form found wrong, rightly) |
+| A mistake planted in the PDF window's part | 1 min: that group made again, and failed |
+
+A change to the tool is a change to every group: a new check, or a line of Bravo's
+compiler, makes everything again, as it should (which Rust a group's result hangs on
+can't be told apart from the rest). So it saves the runs after a part's own text
+changes, and the run before a push when only the notes have changed since; it doesn't
+save the run after a check is written.
+
+### The suite on the other Pi
+
+`theos-suite-on-pi4` (in `~/.local/bin` on the Pi 5, beside `theos-test-on-pi4`) copies
+the working tree to the shared folder, builds `bravotest` on the Pi 4 (its paths are
+built into it) and runs it there, any of its commands or all of it, what it says left in
+`/raid/shared/theos-suite-out/`. So the half hour that a changed tool still costs can be
+spent on the Pi 4 while the Pi 5 builds and tries Theos in the test machine.
+
+## The taskbar and the Applications menu, drawn by their parts (2026-12-30)
+
+Stage 4 of the windows' move, the last: the two things on the desktop that every person
+uses. Each is a part of the kernel's now, as the Settings and Files windows are.
+
+### What moved
+
+- **The taskbar** (`src/parts/dockui.bravo`, 495 lines): where the bar is and everything
+  in it (`laid`: the Applications button, the open apps, the three that come and go, and
+  from the right the power button, the clock, the battery, the speaker and the
+  microphone, closer together on a screen too narrow for them), and every stroke of it
+  (`drawn`: the bar, the line after the Applications button, each thing lit if the
+  pointer's on it, an open app's mark, the keyboard, the two windows, the padlock and
+  the power sign drawn out of boxes and discs, the name above what the pointer's on, the
+  clock with the date under it).
+- **The Applications menu** (`src/parts/menuui.bravo`, 470 lines): how many tiles across
+  (five; six on a short screen; four on a narrow one, or where five would leave one tile
+  by itself), how tall a row, the menu's box, each tile, the box to type in, the things
+  found that there's room for, whether there's the line at the bottom (`laid`); and
+  every stroke (`drawn`: the heading, the magnifying glass, a name on two lines where
+  it's long, cut short with dots where it's longer still, "Your things", what the chosen
+  one is for).
+
+What stays the desktop's to draw is a stroke handed back to it: an app's icon, the
+battery, the speaker, the microphone; a tile's icon, a found thing's small one, and
+what's typed in the menu with the mark after it (below). `strokes.rs` learnt two kinds
+of stroke: something lifted off what's behind it, and frosted glass.
+
+`desktop.rs` is 8,710 lines, where it was 8,823: the layout sums and both drawings went
+(349 lines), and what gathers the facts and maps the parts' answers back came in (236).
+What the desktop asks is remembered (`strokes::Asked`), a taskbar to a screen.
+
+### Held to
+
+- **`bravotest dock`** and **`bravotest menu`**: the Rust that did it before is kept, word
+  for word, as the references (`reference/dockui.rs`, `reference/menuui.rs`), on a canvas
+  that only notes what's drawn. 20,000 made-up taskbars (screens of every usual size and
+  narrow ones, none to thirteen apps open, with and without a battery, a microphone, a
+  date; the pointer on any of the things): where 174,427 things are and 785,782 strokes,
+  the same. 20,000 made-up menus (short and narrow screens, none to 25 tiles, a folder
+  open, something typed, up to eleven things found, any one chosen): where 160,772 tiles
+  and 27,258 things found are and 610,473 strokes, the same.
+- **That they can fail**: twelve mistakes planted in each. Of the taskbar's, eleven were
+  found (the twelfth, a sum shared out downwards where there's less than nothing to
+  share, changes nothing: the answer is held to 24 at the least); one line of the part
+  turned out to be said twice and was taken out. Of the menu's, eleven (one only once
+  the check typed nothing but spaces into the box); the twelfth changes nothing for the
+  same reason.
+- **Pictures before and after**, in the test machine (ARM under KVM, 1,024 by 768, the
+  clock started at the same moment each time): nineteen. Settings open: the taskbar
+  plain; the pointer on the app, on "bring all windows back", on the speaker, on the
+  power button; the sound's panel open; the power menu open; the Applications menu open,
+  and with the pointer on the app under it. Nothing open: the taskbar; the pointer on
+  three places; the menu opened by a press; "pho" typed into it (three apps found, "Your
+  things" under them); Esc. All nineteen the same to the pixel. (Two runs of one and the
+  same Theos differ in seven of them by a strip one dot high, something that moves by
+  itself; and pictures taken while this computer was building something else caught the
+  menu half faded in. Taken with nothing else running, all nineteen were the same as the
+  first set from the Theos of before.)
+- **A PC's machine code**: both checks by `qemu-x86_64` on the Pi 5, 3,000 of each: the
+  same.
+- **On the emulated PC** (built on the Pi 5, run on the Pi 4): the pointer on an app in
+  the taskbar; the Applications menu opened and "pho" typed into it: ten apps found, the
+  mark after the letters, "Photos  See your photos..." along the bottom. The parts are
+  56,530 and 53,696 bytes of the PC's machine code.
+- **Everything else**: the whole of `bravotest`, 1,495 checks, none failed, on the Pi 5
+  (22 minutes) and on the Pi 4 (56 minutes with its build: the first time the suite has
+  been run there from the Pi 5's working tree).
+
+### One thing the pictures found that the checks couldn't
+
+The menu's box to type in has a mark after what's typed. The Rust put it where drawing
+the words left off (`let tw = c.text(...)`), which is the words' width rounded down;
+the width a part can ask for (`written_wide`) is rounded up. The check, whose made-up
+widths are whole numbers, passed; the picture with "pho" typed had the mark one dot to
+the right. What's typed, with its mark, is the desktop's own to draw now (a stroke
+handed back, as an icon is).
+
 ## Four more walks: Mail, Discover, Pinch, Show me how (2026-12-29, morning)
 
 With the hours left of the night's work, the walk through the apps (`tools/appwalk.sh`) was

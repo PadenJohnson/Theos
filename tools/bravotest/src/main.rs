@@ -1137,7 +1137,7 @@ fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result
     // (Beside it; or, for one of Theos's own apps, among the kernel's parts, which Theos
     // carries for them as well: the Clock uses `alarms`.)
     let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
-    let mut code = bravo::compile_for(source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).or_else(|e| if folder.ends_with("apps/bravo") { std::fs::read_to_string(parts.join(format!("{}.bravo", name))) } else { Err(e) }).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
+    let mut code = bravo::compile_for(source, &own, &mut |name| crate::seen::text(folder.join(format!("{}.bravo", name))).or_else(|e| if folder.ends_with("apps/bravo") { crate::seen::text(parts.join(format!("{}.bravo", name))) } else { Err(e) }).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     let mut machine: Option<Vec<u8>> = None;
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
@@ -1424,6 +1424,7 @@ impl Score {
     fn check(&mut self, name: &str, ok: bool, detail: impl FnOnce() -> String) {
         self.checks += 1;
         if ok {
+            seen::passed(name);
             println!("ok    {}", name);
         } else {
             self.bad += 1;
@@ -1440,8 +1441,204 @@ impl Score {
             println!("wrote {}", file.display());
             return;
         }
-        let want = std::fs::read_to_string(file).unwrap_or_default();
+        let want = crate::seen::text(file).unwrap_or_default();
         self.check(name, got == want, || differ(&want, got));
+    }
+}
+
+/// Checks that needn't be made again: what a group of checks read and what came of it is
+/// remembered, and the next time, if nothing it read has changed, what came of it is said
+/// again without the work (23 December 2026's "checks rerun only for what changed"; built
+/// 29 December). The whole suite is half an hour on a Raspberry Pi 5, most of it file
+/// systems' volumes that a change to another part can't touch.
+///
+/// A group is remembered against: this tool itself (every byte of it: the checks' own Rust,
+/// the references, Bravo's compiler and interpreter are all in it); every text file it read
+/// while it ran, by what's in it (`seen::text`, which everything here reads text through:
+/// the parts' sources and the files they use, expected results); the made-up volumes,
+/// libraries and fonts it may read as bytes, by their names, sizes and dates (all of
+/// them, for every group: they seldom change); and what the environment says to any name
+/// this tool looks up (`PDFUI_ROUNDS` and the like). Only a group in which nothing failed
+/// is remembered. `BRAVOTEST_FRESH=1`: nothing remembered is used (or kept).
+mod seen {
+    use std::collections::BTreeMap;
+    use std::path::{Path, PathBuf};
+    use std::sync::{Mutex, OnceLock};
+
+    /// The text files read since a group began (each with what was in it, as a sum), and
+    /// the checks that passed in it; None while no group is being noted.
+    static READ: Mutex<Option<BTreeMap<PathBuf, u64>>> = Mutex::new(None);
+    static PASSED: Mutex<Option<Vec<String>>> = Mutex::new(None);
+
+    fn sum(bytes: &[u8], from: u64) -> u64 {
+        // (FNV-1a, 64 bits.)
+        bytes.iter().fold(from ^ 0xcbf2_9ce4_8422_2325, |h, b| (h ^ *b as u64).wrapping_mul(0x0000_0100_0000_01b3))
+    }
+
+    /// A text file read, as `std::fs::read_to_string` reads it; noted for the group.
+    pub fn text(path: impl AsRef<Path>) -> std::io::Result<String> {
+        let read = std::fs::read_to_string(path.as_ref());
+        if let Some(seen) = READ.lock().unwrap().as_mut() {
+            let what = read.as_ref().map_or(0, |t| sum(t.as_bytes(), 1));
+            seen.insert(path.as_ref().to_path_buf(), what);
+        }
+        read
+    }
+
+    pub fn passed(name: &str) {
+        if let Some(names) = PASSED.lock().unwrap().as_mut() {
+            names.push(String::from(name));
+        }
+    }
+
+    /// Everything a group might read that isn't a text read through `text`, as one sum:
+    /// this tool, what the environment says to the names it looks up, and the names, sizes
+    /// and dates of the made-up volumes, libraries and fonts.
+    fn around() -> u64 {
+        static AROUND: OnceLock<u64> = OnceLock::new();
+        *AROUND.get_or_init(|| {
+            let tool = std::env::current_exe().ok().and_then(|p| std::fs::read(p).ok()).unwrap_or_default();
+            let mut all = sum(&tool, 2);
+            // (The names it looks up are in it as they're written: runs of capitals,
+            // figures and `_`, which a name set in the environment is looked for in.)
+            let mut runs: Vec<&[u8]> = Vec::new();
+            let mut from = None;
+            for (k, b) in tool.iter().enumerate() {
+                let capital = b.is_ascii_uppercase() || b.is_ascii_digit() || *b == b'_';
+                match (capital, from) {
+                    (true, None) => from = Some(k),
+                    (false, Some(f)) => {
+                        if k - f >= 4 {
+                            runs.push(&tool[f..k]);
+                        }
+                        from = None;
+                    }
+                    _ => {}
+                }
+            }
+            let mut said: Vec<(String, String)> = std::env::vars().filter(|(name, _)| name.len() >= 4 && runs.iter().any(|r| r.windows(name.len()).any(|w| w == name.as_bytes()))).collect();
+            said.sort();
+            for (name, value) in said {
+                // (Whether to remember isn't something a group goes by.)
+                if name != "BRAVOTEST_FRESH" {
+                    all = sum(value.as_bytes(), sum(name.as_bytes(), all));
+                }
+            }
+            // The files read as bytes: under ~/.cache/theos-*, the system's fonts, and this
+            // project's fonts, samples and pictures.
+            let mut trees: Vec<PathBuf> = vec![PathBuf::from("/usr/share/fonts")];
+            for inside in ["fonts", "samples", "assets"] {
+                trees.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(inside));
+            }
+            if let Some(home) = std::env::var_os("HOME") {
+                if let Ok(read) = std::fs::read_dir(Path::new(&home).join(".cache")) {
+                    let mut caches: Vec<PathBuf> = read.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("theos-"))).collect();
+                    caches.sort();
+                    trees.extend(caches);
+                }
+            }
+            for tree in trees {
+                let mut todo = vec![tree];
+                while let Some(folder) = todo.pop() {
+                    let Ok(read) = std::fs::read_dir(&folder) else { continue };
+                    let mut inside: Vec<PathBuf> = read.filter_map(|e| e.ok()).map(|e| e.path()).collect();
+                    inside.sort();
+                    for path in inside {
+                        // (Through links: the caches may be kept on another drive.)
+                        let Ok(about) = std::fs::metadata(&path) else { continue };
+                        all = sum(path.to_string_lossy().as_bytes(), all);
+                        if about.is_dir() {
+                            todo.push(path);
+                        } else {
+                            let dated = about.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| d.as_nanos() as u64);
+                            all = sum(&about.len().to_le_bytes(), sum(&dated.to_le_bytes(), all));
+                        }
+                    }
+                }
+            }
+            all
+        })
+    }
+
+    fn kept(group: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("target/remembered").join(format!("{}.txt", group.replace(|c: char| !c.is_ascii_alphanumeric(), "-")))
+    }
+
+    /// The checks that passed in a group the last time, if nothing it read has changed
+    /// since.
+    fn remembered(group: &str) -> Option<Vec<String>> {
+        let said = std::fs::read_to_string(kept(group)).ok()?;
+        let mut lines = said.lines();
+        if lines.next()? != format!("around {:016x}", around()) {
+            return None;
+        }
+        let mut passed = Vec::new();
+        for line in lines {
+            if let Some(read) = line.strip_prefix("read ") {
+                let (what, path) = read.split_once(' ')?;
+                let now = match std::fs::read_to_string(path) {
+                    Ok(t) => sum(t.as_bytes(), 1),
+                    Err(_) => 0,
+                };
+                if u64::from_str_radix(what, 16).ok()? != now {
+                    return None;
+                }
+            } else {
+                passed.push(String::from(line.strip_prefix("ok ")?));
+            }
+        }
+        Some(passed)
+    }
+
+    /// A group of checks: made, unless what came of it the last time is remembered and
+    /// nothing it read has changed, in which case that's said again. (Not when expected
+    /// results are being written anew.)
+    pub fn group(score: &mut super::Score, group: &str, work: impl FnOnce(&mut super::Score)) {
+        let fresh = score.bless || std::env::var_os("BRAVOTEST_FRESH").is_some();
+        if !fresh {
+            if let Some(passed) = remembered(group) {
+                for name in &passed {
+                    score.checks += 1;
+                    println!("ok    {}", name);
+                }
+                println!("      ({}: {} checks as they were the last time; nothing they read has changed)", group, passed.len());
+                return;
+            }
+        }
+        let (bad, began) = (score.bad, std::time::Instant::now());
+        *READ.lock().unwrap() = Some(BTreeMap::new());
+        *PASSED.lock().unwrap() = Some(Vec::new());
+        work(score);
+        let (read, passed) = (READ.lock().unwrap().take().unwrap_or_default(), PASSED.lock().unwrap().take().unwrap_or_default());
+        println!("      ({}: {} checks in {:.1} s)", group, passed.len(), began.elapsed().as_secs_f64());
+        let file = kept(group);
+        if fresh || score.bad != bad || passed.is_empty() {
+            let _ = std::fs::remove_file(file);
+            return;
+        }
+        // (What each text holds now, not what it held when it was read: one written while
+        // the group ran is then other than what the group went by, and the group is made
+        // again the next time.)
+        let mut said = format!("around {:016x}\n", around());
+        for (path, what) in &read {
+            if std::fs::read_to_string(path).map_or(0, |t| sum(t.as_bytes(), 1)) != *what {
+                let _ = std::fs::remove_file(file);
+                return;
+            }
+            said.push_str(&format!("read {:016x} {}\n", what, path.display()));
+        }
+        for name in &passed {
+            // (A name is one line.)
+            if name.contains('\n') {
+                let _ = std::fs::remove_file(file);
+                return;
+            }
+            said.push_str(&format!("ok {}\n", name));
+        }
+        if let Some(folder) = file.parent() {
+            let _ = std::fs::create_dir_all(folder);
+        }
+        let _ = std::fs::write(file, said);
     }
 }
 
@@ -1466,7 +1663,7 @@ fn programs(folder: &str) -> Vec<(String, PathBuf, String)> {
     let dir = tests().join(folder);
     let mut found: Vec<PathBuf> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "bravo")).collect()).unwrap_or_default();
     found.sort();
-    found.into_iter().map(|p| (format!("{}/{}", folder, p.file_stem().unwrap().to_string_lossy()), p.clone(), std::fs::read_to_string(&p).expect("reading a test program"))).collect()
+    found.into_iter().map(|p| (format!("{}/{}", folder, p.file_stem().unwrap().to_string_lossy()), p.clone(), crate::seen::text(&p).expect("reading a test program"))).collect()
 }
 
 /// A test file's programs: one, or several with a line of `---` between them.
@@ -1496,7 +1693,7 @@ fn patience() -> Duration {
 fn from_files(score: &mut Score) {
     for (name, path, source) in programs("run") {
         // (What it's told when it asks: the lines of the `.in` file beside it, if there's one.)
-        let answers = std::fs::read_to_string(path.with_extension("in")).unwrap_or_default();
+        let answers = crate::seen::text(path.with_extension("in")).unwrap_or_default();
         let (got, shared) = told_on(&source, true, &answers, true);
         score.held(&name, &got, &path.with_extension("out"));
         // With machine code made for some of it, it does what the interpreter alone does.
@@ -1550,7 +1747,7 @@ fn from_files(score: &mut Score) {
     for path in apps {
         let stem = path.file_stem().unwrap().to_string_lossy().to_string();
         let name = format!("apps/{}", stem);
-        let source = std::fs::read_to_string(&path).expect("reading an app");
+        let source = crate::seen::text(&path).expect("reading an app");
         // (A file the apps use, not an app of its own, as the box Notes writes in: it's
         // right, and in the standard form.)
         if !source.lines().any(|l| l.starts_with("app ")) {
@@ -1566,11 +1763,11 @@ fn from_files(score: &mut Score) {
             continue;
         }
         let script = tests().join("apps").join(format!("{}.in", stem));
-        let answers = std::fs::read_to_string(&script).unwrap_or_default();
+        let answers = crate::seen::text(&script).unwrap_or_default();
         score.held(&name, &told_app(&source, &answers, &shipped), &script.with_extension("out"));
         // (And a second script, if it has one: the app closed and opened again.)
         let again = tests().join("apps").join(format!("{}.again.in", stem));
-        if let Ok(answers) = std::fs::read_to_string(&again) {
+        if let Ok(answers) = crate::seen::text(&again) {
             score.held(&format!("{} opened again", name), &told_app(&source, &answers, &shipped), &again.with_extension("out"));
         }
         if score.bless {
@@ -1590,8 +1787,8 @@ fn from_files(score: &mut Score) {
     for (name, path, source) in programs("step") {
         // Stepped through as the `.steps` file beside it says (and told what the `.in`
         // file says, if it asks or has a window).
-        let answers = std::fs::read_to_string(path.with_extension("in")).unwrap_or_default();
-        let steps = std::fs::read_to_string(path.with_extension("steps")).unwrap_or_default();
+        let answers = crate::seen::text(path.with_extension("in")).unwrap_or_default();
+        let steps = crate::seen::text(path.with_extension("steps")).unwrap_or_default();
         score.held(&name, &told_stepped(&source, &answers, &steps), &path.with_extension("stepped"));
     }
     // Where a stepped program can stop, and where a mark beside a line that isn't one of
@@ -1623,7 +1820,7 @@ fn from_files(score: &mut Score) {
                     for p in problems {
                         let _ = writeln!(got, "{}: {}", place(&p.file, p.line), p.message);
                         let text = match &p.file {
-                            Some(file) => std::fs::read_to_string(used().join(file)).unwrap_or_default(),
+                            Some(file) => crate::seen::text(used().join(file)).unwrap_or_default(),
                             None => part.to_string(),
                         };
                         let _ = writeln!(got, "    | {}", text.lines().nth(p.line.saturating_sub(1) as usize).unwrap_or("").trim());
@@ -1782,7 +1979,7 @@ fn no_room(score: &mut Score) {
 fn words_are_written_down(score: &mut Score) {
     let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
     for file in ["language.md", "bravo-guide.md"] {
-        let doc = std::fs::read_to_string(docs.join(file)).unwrap_or_default();
+        let doc = crate::seen::text(docs.join(file)).unwrap_or_default();
         let there = |name: &str| doc.contains(&format!("`{}(", name)) || doc.contains(&format!("`{}`", name));
         for kit in bravo::kit::KITS {
             let mut missing: Vec<&str> = kit.functions.iter().map(|f| f.name).filter(|name| !there(name)).collect();
@@ -1801,7 +1998,7 @@ fn words_are_written_down(score: &mut Score) {
 /// whole program in it (the parts fenced with ```bravo) passes the checker, and is in the
 /// standard form already, so what the guide shows is what Tidy would leave.
 fn the_guide_is_right(score: &mut Score) {
-    let guide = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/bravo-guide.md")).unwrap_or_default();
+    let guide = crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/bravo-guide.md")).unwrap_or_default();
     let mut programs: Vec<(usize, String)> = Vec::new();
     let mut inside: Option<(usize, String)> = None;
     for (k, line) in guide.lines().enumerate() {
@@ -1841,7 +2038,7 @@ fn the_guide_is_right(score: &mut Score) {
 /// Bravo's own library files, by name: what a program's `use "space"` finds.
 fn library(name: &str) -> Result<String, String> {
     match name {
-        "space" => std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/shaders/space.bravo")).map_err(|e| e.to_string()),
+        "space" => crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/shaders/space.bravo")).map_err(|e| e.to_string()),
         _ => Err(format!("there's no `{}` here", name)),
     }
 }
@@ -1864,7 +2061,7 @@ fn shaders_are_right(score: &mut Score) {
     maker_names.sort();
     score.check("shaders: the code maker for ARM is there", maker_names.iter().any(|n| n == "arm64"), || format!("{:?}", maker_names));
     for name in &maker_names {
-        let source = std::fs::read_to_string(makers.join(format!("{}.bravo", name))).unwrap_or_default();
+        let source = crate::seen::text(makers.join(format!("{}.bravo", name))).unwrap_or_default();
         match bravo::format(&source) {
             Err(p) => score.check(&format!("makers/{} is in the standard form", name), false, || format!("{}", p)),
             Ok(formatted) => score.check(&format!("makers/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
@@ -1893,7 +2090,7 @@ fn shaders_are_right(score: &mut Score) {
         }
     }
     for name in &names {
-        let source = std::fs::read_to_string(dir.join(format!("{}.bravo", name))).unwrap_or_default();
+        let source = crate::seen::text(dir.join(format!("{}.bravo", name))).unwrap_or_default();
         match bravo::format(&source) {
             Err(p) => score.check(&format!("shaders/{} is in the standard form", name), false, || format!("{}", p)),
             Ok(formatted) => score.check(&format!("shaders/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
@@ -2272,7 +2469,7 @@ fn file(args: &[String]) -> String {
     };
     let _ = BESIDE.set(Path::new(path).parent().map(PathBuf::from).unwrap_or_default());
     let _ = NAMED.set(Path::new(path).file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default());
-    std::fs::read_to_string(path).unwrap_or_else(|e| {
+    crate::seen::text(path).unwrap_or_else(|e| {
         eprintln!("{}: {}", path, e);
         std::process::exit(2);
     })
@@ -2343,7 +2540,7 @@ fn work(args: Vec<String>) -> i32 {
         Some("engine") if args.get(1).is_some_and(|a| a == "edid") => {
             COUNTED.store(false, Relaxed);
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
-            let source = std::fs::read_to_string(folder.join("edid.bravo")).unwrap_or_default();
+            let source = crate::seen::text(folder.join("edid.bravo")).unwrap_or_default();
             let Ok(code) = compiled(&source, &folder) else { return 1 };
             let made = made_edids();
             let mut kept = bravo::run::Kept::default();
@@ -2471,6 +2668,25 @@ fn work(args: Vec<String>) -> i32 {
             pdfuicheck::exact(&mut score);
             score.bad as i32
         }
+        // The taskbar (29 December), by itself. (`DOCK_ROUNDS=N`: how many are made up;
+        // `DOCK_PLAIN=1`: the part as instructions; `DOCK_LOUD=1`: where the old Rust
+        // stopped, if it did.)
+        Some("dock") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "dockui");
+            dockcheck::exact(&mut score);
+            score.bad as i32
+        }
+        // The Applications menu (30 December), by itself. (`MENU_ROUNDS`, `MENU_PLAIN`,
+        // `MENU_LOUD`, as the taskbar's.)
+        Some("menu") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            six::part(&mut score, &folder, "menuui");
+            menucheck::exact(&mut score);
+            score.bad as i32
+        }
         // Audio CDs (25 December), by themselves.
         Some("audiocd") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -2549,7 +2765,7 @@ fn work(args: Vec<String>) -> i32 {
         // way, as the apps of Theos's own are held to theirs: for writing such a script.
         Some("app") => {
             let source = file(&args);
-            let answers = args.get(2).and_then(|p| std::fs::read_to_string(p).ok()).unwrap_or_default();
+            let answers = args.get(2).and_then(|p| crate::seen::text(p).ok()).unwrap_or_default();
             print!("{}", told_app(&source, &answers, &used()));
             0
         }
@@ -2725,7 +2941,7 @@ fn work(args: Vec<String>) -> i32 {
             let folder = used();
             let processor = args.get(2).cloned().unwrap_or_else(|| String::from(if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" }));
             let own = NAMED.get().cloned().unwrap_or_default();
-            match (bravo::compile_for(&source, &own, &mut |name| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string()), false), bravo::native::layout()) {
+            match (bravo::compile_for(&source, &own, &mut |name| crate::seen::text(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string()), false), bravo::native::layout()) {
                 (Err(problems), _) => {
                     problems.iter().for_each(|p| println!("{}", p));
                     1
@@ -2864,11 +3080,11 @@ fn engine(only_native: bool) -> i32 {
     // (Timed as the kernel runs: with no count of memory kept. Nothing here checks it.)
     COUNTED.store(false, Relaxed);
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let source = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
+    let source = crate::seen::text(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
     // How long a program takes to be made ready (as Theos does each time one starts: read
     // and checked, turned into instructions, then machine code), best of five.
     for (name, path) in [("the unpacker", here.join("tests/engine/inflate.bravo")), ("the Calculator", here.join("../../apps/bravo/calculator.bravo"))].into_iter().filter(|_| !only_native) {
-        let text = std::fs::read_to_string(&path).expect("a program");
+        let text = crate::seen::text(&path).expect("a program");
         let (mut checked, mut machine, mut bytes, mut kept, mut read_back) = (Duration::MAX, Duration::MAX, 0, 0, Duration::MAX);
         for _ in 0..5 {
             let t = Instant::now();
@@ -2912,7 +3128,7 @@ fn engine(only_native: bool) -> i32 {
         }
         // A key pressed, as the kernel's keys in Bravo type it: é on a French keyboard.
         let parts = here.join("../../src/parts");
-        if let Ok(code) = compiled(&std::fs::read_to_string(parts.join("keys.bravo")).unwrap_or_default(), &parts) {
+        if let Ok(code) = compiled(&crate::seen::text(parts.join("keys.bravo")).unwrap_or_default(), &parts) {
             let mut kept = bravo::run::Kept::default();
             let mut best = Duration::MAX;
             for _ in 0..10_000 {
@@ -2925,7 +3141,7 @@ fn engine(only_native: bool) -> i32 {
         }
         // What was meant despite a slip, looked for among 5,000 names (as `bravotest seven`
         // holds it against the Rust), each the quickest of five.
-        if let Ok(code) = compiled(&std::fs::read_to_string(parts.join("fuzzy.bravo")).unwrap_or_default(), &parts) {
+        if let Ok(code) = compiled(&crate::seen::text(parts.join("fuzzy.bravo")).unwrap_or_default(), &parts) {
             let mut r = 5u64;
             let mut next = || {
                 r ^= r << 13;
@@ -3024,7 +3240,7 @@ fn engine(only_native: bool) -> i32 {
     // made ones.
     if !only_native {
         let folder = here.join("../../src/parts");
-        if let Ok(code) = std::fs::read_to_string(folder.join("edid.bravo")).map_err(|_| ()).and_then(|s| compiled(&s, &folder).map_err(|_| ())) {
+        if let Ok(code) = crate::seen::text(folder.join("edid.bravo")).map_err(|_| ()).and_then(|s| compiled(&s, &folder).map_err(|_| ())) {
             for (name, e) in made_edids() {
                 let rust = (0..5).map(|_| {
                     let t = Instant::now();
@@ -3200,6 +3416,12 @@ mod filesfacts;
 #[path = "../../../src/filesacts.rs"]
 mod filesacts;
 mod pdfuicheck;
+mod dockcheck;
+#[path = "../../../src/dockfacts.rs"]
+mod dockfacts;
+mod menucheck;
+#[path = "../../../src/menufacts.rs"]
+mod menufacts;
 /// (The records of the PDF window's part, as the docs program hands them over.)
 #[path = "../../../apps/docs/src/pdfuifacts.rs"]
 mod pdfuifacts;
@@ -3343,6 +3565,10 @@ mod reference {
     #[allow(dead_code)]
     pub mod pdfpages;
     #[allow(dead_code)]
+    pub mod dockui;
+    #[allow(dead_code)]
+    pub mod menuui;
+    #[allow(dead_code)]
     pub mod pdfadded;
     #[allow(dead_code)]
     pub mod holidays;
@@ -3427,7 +3653,7 @@ fn days_exact(score: &mut Score, folder: &Path) {
     use reference::{holidays, places, sun};
     let mut codes = Vec::new();
     for name in ["dates", "sky"] {
-        let Ok(source) = std::fs::read_to_string(folder.join(format!("{}.bravo", name))) else {
+        let Ok(source) = crate::seen::text(folder.join(format!("{}.bravo", name))) else {
             score.check(&format!("parts: src/parts/{}.bravo is there", name), false, String::new);
             return;
         };
@@ -3630,7 +3856,7 @@ fn days_exact(score: &mut Score, folder: &Path) {
 fn keys_exact(score: &mut Score, folder: &Path, every: u64) {
     use reference::keys::{self as rk, Key, Keys};
     for name in ["layouts", "keys"] {
-        let Ok(source) = std::fs::read_to_string(folder.join(format!("{}.bravo", name))) else {
+        let Ok(source) = crate::seen::text(folder.join(format!("{}.bravo", name))) else {
             score.check(&format!("parts: src/parts/{}.bravo is there", name), false, String::new);
             return;
         };
@@ -3639,7 +3865,7 @@ fn keys_exact(score: &mut Score, folder: &Path, every: u64) {
             Ok(formatted) => score.check(&format!("parts/{} is in the standard form", name), formatted == source, || differ(&source, &formatted)),
         }
     }
-    let source = std::fs::read_to_string(folder.join("keys.bravo")).unwrap_or_default();
+    let source = crate::seen::text(folder.join("keys.bravo")).unwrap_or_default();
     let code = compiled(&source, folder);
     score.check("parts: the keys in Bravo pass the checker", code.is_ok(), || format!("{:?}", code.as_ref().err()));
     let Ok(code) = code else { return };
@@ -3906,7 +4132,7 @@ fn board_in_bravo(code: &bravo::code::Code, t: &[u8], native: bool, kept: &mut b
 /// tables until 20 December 2026 (`src/reference/smbios.rs`): tables made as five kinds of
 /// computer's firmware makes them, each damaged at random, and entry points.
 fn smbios_exact(score: &mut Score, folder: &Path) {
-    let Ok(source) = std::fs::read_to_string(folder.join("smbios.bravo")) else {
+    let Ok(source) = crate::seen::text(folder.join("smbios.bravo")) else {
         score.check("parts: src/parts/smbios.bravo is there", false, String::new);
         return;
     };
@@ -4056,7 +4282,7 @@ impl Typist<'_> {
 /// dozen of the layouts (the checks `tools/edittest` made of the keys in Rust, until 20
 /// December 2026).
 fn keys_typed(score: &mut Score, folder: &Path) {
-    let source = std::fs::read_to_string(folder.join("keys.bravo")).unwrap_or_default();
+    let source = crate::seen::text(folder.join("keys.bravo")).unwrap_or_default();
     let Ok(code) = compiled(&source, folder) else { return };
     let mut t = Typist { code: &code, kept: bravo::run::Kept::default(), state: 0, waiting: String::new() };
     let names: Vec<String> = match part_call(&code, "layout_names", Vec::new(), &mut t.kept) {
@@ -4228,7 +4454,7 @@ fn made_clock_files() -> Vec<String> {
 /// machine code and without. And each part in the standard form.
 fn parts_exact(score: &mut Score) {
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
-    let Ok(source) = std::fs::read_to_string(folder.join("edid.bravo")) else {
+    let Ok(source) = crate::seen::text(folder.join("edid.bravo")) else {
         score.check("parts: src/parts/edid.bravo is there", false, String::new);
         return;
     };
@@ -4288,65 +4514,112 @@ fn parts_exact(score: &mut Score) {
     if real.is_empty() {
         println!("      (no real monitors' EDIDs on this computer: ~/.cache/theos-stick-logs has none)");
     }
-    alarms_exact(score, &folder);
-    days_exact(score, &folder);
-    keys_exact(score, &folder, 9);
-    keys_typed(score, &folder);
-    smbios_exact(score, &folder);
-    six::exact(score, &folder);
-    seven::exact(score, &folder);
-    five::exact(score, &folder);
-    tags::exact(score, &folder);
-    six::part(score, &folder, "fat");
-    fatcheck::exact(score);
-    for p in ["fatwrite", "fatdrive", "exfat"] {
-        six::part(score, &folder, p);
-    }
-    fatcheck::writes(score);
-    fatmore::more(score);
-    six::part(score, &folder, "hid");
-    input::exact(score);
+    // The rest in groups, each made again only if something it reads has changed since it
+    // last passed (`seen::group`). (A group goes by nothing an earlier one left set: the
+    // three that don't ask for machine code themselves ask for it here, as they had it
+    // from the groups before them when every group ran.)
+    let with_machine_code = || {
+        host_parts::with_machine_code(|code| {
+            bravo::native::make(code, &mut |b| runnable(b));
+        })
+    };
+    seen::group(score, "alarms", |score| alarms_exact(score, &folder));
+    seen::group(score, "days", |score| days_exact(score, &folder));
+    seen::group(score, "keys", |score| {
+        keys_exact(score, &folder, 9);
+        keys_typed(score, &folder);
+    });
+    seen::group(score, "smbios", |score| smbios_exact(score, &folder));
+    seen::group(score, "six", |score| six::exact(score, &folder));
+    seen::group(score, "seven", |score| seven::exact(score, &folder));
+    seen::group(score, "five", |score| five::exact(score, &folder));
+    seen::group(score, "tags", |score| tags::exact(score, &folder));
+    seen::group(score, "fat", |score| {
+        six::part(score, &folder, "fat");
+        fatcheck::exact(score);
+        for p in ["fatwrite", "fatdrive", "exfat"] {
+            six::part(score, &folder, p);
+        }
+        fatcheck::writes(score);
+        fatmore::more(score);
+    });
+    seen::group(score, "hid", |score| {
+        six::part(score, &folder, "hid");
+        input::exact(score);
+    });
     // PDF files opened and saved: the docs program's, not the kernel's.
-    pdfcheck::exact(score, 150);
-    type1check::exact(score, 300);
-    fontscheck::exact(score, 300);
+    seen::group(score, "pdf", |score| pdfcheck::exact(score, 150));
+    seen::group(score, "type1", |score| type1check::exact(score, 300));
+    seen::group(score, "fonts", |score| fontscheck::exact(score, 300));
     // A TrueType font cut down to the shapes a new PDF uses: the kernel's part.
-    ttfcheck::exact(score, 60);
-    six::part(score, &folder, "ntfs");
-    ntfscheck::exact(score);
-    six::part(score, &folder, "ext");
-    extcheck::exact(score);
-    owned(score);
-    six::part(score, &folder, "ext_sums");
-    six::part(score, &folder, "extwrite");
-    six::part(score, &folder, "linux");
-    extwcheck::writes(score);
-    for p in ["iso", "udf", "mac", "partitions"] {
-        six::part(score, &folder, p);
-    }
-    discs::exact(score);
-    tables_check::exact(score);
-    six::part(score, &folder, "speaking");
-    speaking::exact(score);
-    six::part(score, &folder, "bitlocker");
-    bitlk::exact(score, false);
-    six::part(score, &folder, "audiocd");
-    cdaudio::exact(score);
-    settingscheck::exact(score);
-    faxcheck::exact(score);
-    filescheck::exact(score);
-    six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");
-    pdfuicheck::exact(score);
-    let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
-    for name in ["film", "mp4", "mkv", "avi", "media"] {
-        six::part(score, &films, name);
-    }
-    mediacheck::exact(score);
-    six::part(score, &folder, "listen");
-    six::part(score, &folder, "listen_writer");
-    listencheck::exact(score);
-    six::part(score, &folder, "dictation");
-    listencheck::exact_dictation(score);
+    seen::group(score, "ttf", |score| ttfcheck::exact(score, 60));
+    seen::group(score, "ntfs", |score| {
+        six::part(score, &folder, "ntfs");
+        ntfscheck::exact(score);
+    });
+    seen::group(score, "ext", |score| {
+        six::part(score, &folder, "ext");
+        extcheck::exact(score);
+        owned(score);
+    });
+    seen::group(score, "extwrite", |score| {
+        six::part(score, &folder, "ext_sums");
+        six::part(score, &folder, "extwrite");
+        six::part(score, &folder, "linux");
+        extwcheck::writes(score);
+    });
+    seen::group(score, "discs", |score| {
+        with_machine_code();
+        for p in ["iso", "udf", "mac", "partitions"] {
+            six::part(score, &folder, p);
+        }
+        discs::exact(score);
+        tables_check::exact(score);
+    });
+    seen::group(score, "speaking", |score| {
+        with_machine_code();
+        six::part(score, &folder, "speaking");
+        speaking::exact(score);
+    });
+    seen::group(score, "bitlocker", |score| {
+        six::part(score, &folder, "bitlocker");
+        bitlk::exact(score, false);
+    });
+    seen::group(score, "audiocd", |score| {
+        six::part(score, &folder, "audiocd");
+        cdaudio::exact(score);
+    });
+    seen::group(score, "settings", |score| settingscheck::exact(score));
+    seen::group(score, "fax", |score| faxcheck::exact(score));
+    seen::group(score, "files", |score| filescheck::exact(score));
+    seen::group(score, "dock", |score| {
+        six::part(score, &folder, "dockui");
+        dockcheck::exact(score);
+    });
+    seen::group(score, "menu", |score| {
+        six::part(score, &folder, "menuui");
+        menucheck::exact(score);
+    });
+    seen::group(score, "pdfui", |score| {
+        six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");
+        pdfuicheck::exact(score);
+    });
+    seen::group(score, "media", |score| {
+        let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
+        for name in ["film", "mp4", "mkv", "avi", "media"] {
+            six::part(score, &films, name);
+        }
+        mediacheck::exact(score);
+    });
+    seen::group(score, "listen", |score| {
+        six::part(score, &folder, "listen");
+        six::part(score, &folder, "listen_writer");
+        listencheck::exact(score);
+    });
+    seen::group(score, "dictation", |score| {
+        six::part(score, &folder, "dictation");
+        listencheck::exact_dictation(score);
+    });
     // Every part has machine code, for either processor, as the kernel's build makes it:
     // a part that made none would run as instructions, right but slowly, and nothing else
     // would say so. (Every part the kernel has: those src/parts.rs names with `part!`; the
@@ -4354,7 +4627,7 @@ fn parts_exact(score: &mut Score) {
     if let Some(lay) = bravo::native::layout() {
         let mut none = Vec::new();
         let mut sizes = Vec::new();
-        let listed = std::fs::read_to_string(folder.join("../parts.rs")).unwrap_or_default();
+        let listed = crate::seen::text(folder.join("../parts.rs")).unwrap_or_default();
         let names: Vec<&str> = listed.lines().filter(|l| l.starts_with("part!(")).filter_map(|l| l.split('"').nth(1)).collect();
         if names.len() < 27 {
             none.push(format!("src/parts.rs names only {} parts", names.len()));
@@ -4362,9 +4635,9 @@ fn parts_exact(score: &mut Score) {
         let documents = folder.join("../pdf");
         let played = folder.join("../media");
         for (folder, name) in names.into_iter().map(|n| (&folder, n)).chain([(&documents, "pdf"), (&played, "media")]) {
-            let text = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
+            let text = crate::seen::text(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
-                let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| std::fs::read_to_string(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {
+                let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| crate::seen::text(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {
                     none.push(format!("{} doesn't pass the checker", name));
                     continue;
                 };
@@ -4412,7 +4685,7 @@ fn parts_exact(score: &mut Score) {
 /// the made Clock.txt files, and on each of them damaged at random, with machine code and
 /// without; and the file read and written back as Rust wrote it.
 fn alarms_exact(score: &mut Score, folder: &Path) {
-    let Ok(source) = std::fs::read_to_string(folder.join("alarms.bravo")) else {
+    let Ok(source) = crate::seen::text(folder.join("alarms.bravo")) else {
         score.check("parts: src/parts/alarms.bravo is there", false, String::new);
         return;
     };
@@ -4567,7 +4840,7 @@ fn timers_right(score: &mut Score, code: &bravo::code::Code) {
 
 fn engine_exact(score: &mut Score) {
     let here = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let Ok(source) = std::fs::read_to_string(here.join("tests/engine/inflate.bravo")) else {
+    let Ok(source) = crate::seen::text(here.join("tests/engine/inflate.bravo")) else {
         score.check("engine: tests/engine/inflate.bravo is there", false, String::new);
         return;
     };

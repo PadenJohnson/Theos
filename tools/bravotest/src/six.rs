@@ -88,7 +88,7 @@ pub(crate) fn truth(v: &Value) -> bool {
 
 /// A part's source checked and in the standard form, made ready.
 pub(crate) fn part(score: &mut Score, folder: &Path, name: &str) -> Option<bravo::code::Code> {
-    let source = std::fs::read_to_string(folder.join(format!("{}.bravo", name))).unwrap_or_default();
+    let source = crate::seen::text(folder.join(format!("{}.bravo", name))).unwrap_or_default();
     match bravo::format(&source) {
         Err(p) => score.check(&format!("parts/{} is in the standard form", name), false, || format!("{}", p)),
         Ok(f) => score.check(&format!("parts/{} is in the standard form", name), f == source, || differ(&source, &f)),

@@ -1,6 +1,6 @@
 # Theos: where it stands, and what's next
 
-*Kept up to date with the code. Last brought up to date: 29 December 2026.*
+*Kept up to date with the code. Last brought up to date: 30 December 2026.*
 
 This page is the short answer to "what works, what hasn't been tried, and what's being done
 next". The long answers are linked from each part; how each finished piece was built, with
@@ -198,6 +198,23 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
+
+- **The taskbar and the Applications menu, drawn by their parts** (30 December; stage 4
+  of the windows' move, the last). `dockui.bravo` and `menuui.bravo` say where everything
+  in them is and every stroke; the desktop draws only the icons, the battery, the speaker
+  and the microphone, and what's typed in the menu. 20,000 made-up taskbars and 20,000
+  made-up menus, 1.4 million strokes, the same as the Rust; eleven of twelve planted
+  mistakes found in each; nineteen pictures before and after the same to the pixel. The
+  pictures found what the checks couldn't: the mark after what's typed in the menu, one
+  dot out, mended before it was pushed.
+
+- **Checks made again only for what changed; the suite on the other Pi** (30 December).
+  `bravotest` remembers what each group of a part's checks read and what came of it, and
+  says it again when nothing it went by has changed: 27 seconds for the whole suite with
+  nothing changed, where it's 22 minutes; a part's own group alone when only that part
+  changed. A change to the tool itself still makes everything again. And
+  `theos-suite-on-pi4` runs the suite on the Raspberry Pi 4 from the Pi 5's working tree,
+  so the two share the work.
 
 - **An empty list made by Rust's maker, called straight** (29 December, last; the first
   of what the counting build says to do). A name set to `[]` where there's no list yet,
@@ -1521,7 +1538,7 @@ Newest first; each has its account, with figures, in
   window's Rust is left its pages to draw and its file to change. The PDF window is
   done*; **(2)** Settings whole, so that the drag of Display's screens
   is Bravo (*done, 29 December, last: "Done lately"*); **(3)** the PDF app's window, where a blank page becomes a page of its own kind
-  and not a white picture of one dot; **(4)** the Applications menu and the taskbar. With
+  and not a white picture of one dot; **(4)** the Applications menu and the taskbar (*done, 30 December: "Done lately"*). With
   them, a walk through every app in the test machine (opened, its main thing done, saved,
   opened again), which would have caught Photos and the save to the stick before the laptop
   did.
@@ -1875,7 +1892,7 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    FAT family's, left: a folder's listing takes 5 to 6.5 times the Rust's time (10 ms for a
    thousand names), and a thousand files made in one exFAT folder twice its time.
    **Two things that would shorten every move** (found on 23 December, going over where
-   the time of moving a piece goes; neither built): the checks rerun only for what
+   the time of moving a piece goes; the first built on 30 December, "Done lately"): the checks rerun only for what
    changed (each check's result remembered against a fingerprint of the files it reads:
    the whole of `bravotest` is 25 minutes on this Raspberry Pi 4, most of it the file
    systems' volumes, and a change to one part reruns all of it); and one harness for holding any part to its

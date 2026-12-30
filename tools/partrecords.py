@@ -17,6 +17,21 @@ HEADS = {
 //! Made by `tools/partrecords.py` from the part's own records: change them there, and make
 //! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
 ''',
+    "dockui": '''//! What the taskbar is drawn from, and what it's drawn with: the records of the kernel's
+//! part `parts/dockui.bravo`, as Rust. `Facts` is what's to be shown (gathered by
+//! `desktop.rs`), `Thing` one thing in the taskbar and where it is, `Laid` where everything
+//! is, `Stroke` one thing drawn.
+//!
+//! Made by `tools/partrecords.py` from the part's own records: change them there, and make
+//! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
+''',
+    "menuui": '''//! What the Applications menu is drawn from, and what it's drawn with: the records of the
+//! kernel's part `parts/menuui.bravo`, as Rust. `Facts` is what's to be shown (gathered by
+//! `desktop.rs`), `Laid` where everything is, `Stroke` one thing drawn.
+//!
+//! Made by `tools/partrecords.py` from the part's own records: change them there, and make
+//! this again. Shared with `tools/bravotest`, which holds the part to the Rust it replaced.
+''',
     "pdfui": '''//! What the PDF window's frame is drawn from, and what it's drawn with: the records of the
 //! docs program's part `apps/docs/src/pdfui.bravo`, as Rust. `Shown` is what the window says
 //! of itself (gathered by `pdfui.rs`), `Button` where one of its buttons is, `Stroke` one

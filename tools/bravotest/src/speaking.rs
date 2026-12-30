@@ -149,7 +149,7 @@ pub fn exact(score: &mut Score) {
     let mut sentences = 0;
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     for f in ["README.md", "STATUS.md", "docs/features.md", "docs/real-pc-guide.md", "docs/hardware.md", "docs/bravo-guide.md"].into_iter().take(if quick { 0 } else { 6 }) {
-        let text = std::fs::read_to_string(root.join(f)).unwrap_or_default();
+        let text = crate::seen::text(root.join(f)).unwrap_or_default();
         let (was, is) = (old_lines(&text, Some(&old_lex)), new_lines(&text, Some(&new_lex)));
         sentences += is.len();
         if let Some(w) = differ(&was, &is) {
@@ -174,7 +174,7 @@ pub fn speed() {
     let Some(_) = dictionary() else { return };
     let old_lex = old::ipa::Lexicon::new(&[], |_, _| dictionary()).unwrap();
     let new_lex = new::text::Lexicon::new(&[], |_, _| dictionary()).unwrap();
-    let text = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/features.md")).unwrap_or_default();
+    let text = crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/features.md")).unwrap_or_default();
     let text: String = text.chars().take(100_000).collect();
     let mut t = [f64::MAX; 5];
     let mut n = 0;

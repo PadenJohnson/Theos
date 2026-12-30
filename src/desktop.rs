@@ -5,6 +5,8 @@ use alloc::format;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::dockfacts as dock;
+use crate::menufacts as menu;
 use crate::gfx::{rgb, text_width, Canvas, Rect, Size};
 use crate::icons;
 use crate::fs::{DirEntry, FsError};
@@ -85,10 +87,9 @@ fn hosted_apps() -> Vec<(App, crate::user::Hosted)> {
 /// Room kept along the bottom for the dock (windows stay above it).
 
 const BAR_H: i32 = 66;
-/// The dock: a floating rounded bar centred at the bottom.
-const DOCK_H: i32 = 56;
+/// The dock: a floating rounded bar centred at the bottom (where it is and what's in it:
+/// `parts/dockui.bravo`). Its icons are this big.
 const DOCK_ICON: i32 = 42;
-const DOCK_GAP: i32 = 8;
 const TITLE_H: i32 = 38;
 /// A window's edges, as bits (dragging them changes its size).
 const EDGE_L: u8 = 1;
@@ -254,12 +255,6 @@ impl MenuEntry {
     }
 }
 
-/// The Applications menu's layout: the heading's height, each item's size and spacing, and the
-/// line along the bottom saying what the chosen app is for.
-const MENU_HEAD: i32 = 64;
-const MENU_COL: i32 = 124;
-const MENU_ROW: i32 = 110;
-const MENU_FOOT: i32 = 44;
 /// What the notice's Undo button brings back: something sent to the Recycle bin (its name
 /// there), or what a separate app just deleted.
 enum Undo {
@@ -277,8 +272,6 @@ struct Recent {
     title: String,
 }
 
-/// A row of the menu's search results (your files, people, notes).
-const FIND_ROW: i32 = 46;
 
 /// How well each app is what's typed in the Applications menu (lower is better; None: not
 /// at all): its name begins with it, a word of its name does, or a word of what it's for or
@@ -5829,9 +5822,6 @@ impl Desktop {
         crate::osk::Osk::rect(self.dock_screen(), BAR_H)
     }
 
-    /// The gap (with a divider in it) between the Applications button and open apps.
-    const DOCK_DIVIDER: i32 = 14;
-
     /// What the pointer is over in the taskbar, for the highlight and the name above it.
     fn dock_item_at(&self, x: i32, y: i32) -> Option<(DockItem, Rect)> {
         let k = self.dock_strip_at(x, y)?;
@@ -5870,55 +5860,91 @@ impl Desktop {
         (clock, date)
     }
 
-    fn dock_clock_w(&self) -> i32 {
-        let (clock, date) = self.clock_strings();
-        text_width(&clock, Size::Medium, true).max(text_width(&date, Size::Small, false)) + 8
-    }
-
     /// The taskbar in use and where everything in it is (the power button last).
     fn dock_layout(&self) -> (Rect, Vec<(DockItem, Rect)>) {
         self.dock_layout_on(self.dock_screen())
     }
 
-    /// The battery's width in the taskbar (0 without one).
-    fn dock_battery_w(&self) -> i32 {
-        if self.power.is_some() { text_width("100%", Size::Small, false).max(34) + 8 } else { 0 }
+    /// What the taskbar on screen `m` is laid out and drawn from, as its part takes it
+    /// (`parts/dockui.bravo`), but for what the pointer's on.
+    fn dock_facts(&self, m: Rect) -> dock::Facts {
+        let items = self.dock_items();
+        let focus = self.focused_app();
+        let app = |it: &DockItem| match it {
+            DockItem::Entry(MenuEntry::App(a)) => Some(*a),
+            _ => None,
+        };
+        let (clock, date) = self.clock_strings();
+        dock::Facts {
+            screen: dock_rect(m),
+            kinds: items.iter().map(dock_kind).collect(),
+            open: items.iter().map(|it| app(it).is_some_and(|a| self.is_open(a))).collect(),
+            front: items.iter().map(|it| app(it).is_some_and(|a| focus == Some(a))).collect(),
+            recording: items.iter().map(|it| app(it) == Some(App::Studio) && self.host(App::Studio).is_some_and(|h| h.recording())).collect(),
+            clock,
+            date,
+            battery: self.power.is_some(),
+            dictation: crate::listen::offered(),
+            in_use: m == self.dock_screen(),
+            menu_open: self.apps_menu.is_some(),
+            sound_open: self.sound_panel,
+            power_open: self.power_menu,
+            keyboard_open: self.osk.open,
+            heard: crate::listen::state() as i64,
+            over: 0,
+            label: String::new(),
+            accent: crate::gfx::accent() as i64,
+            accent_deep: crate::gfx::accent_deep() as i64,
+            accent_pale: crate::gfx::accent_pale() as i64,
+        }
+    }
+
+    /// Which of a few places a screen's taskbar is remembered in.
+    fn dock_place(&self, m: Rect) -> usize {
+        self.screens.iter().position(|s| *s == m).unwrap_or(0).min(DOCKS - 1)
+    }
+
+    /// Where the taskbar on screen `m` is and everything in it, as its part says (`laid`):
+    /// asked once for what it's laid out from (the screen, what's in it, the clock's words,
+    /// whether there's a battery and a microphone) and remembered.
+    fn dock_laid(&self, m: Rect) -> alloc::sync::Arc<dock::Laid> {
+        let now = self.dock_facts(m);
+        // (Where things are goes by nothing of what's open, lit or pointed at.)
+        let f = dock::Facts { screen: now.screen, kinds: now.kinds, clock: now.clock, date: now.date, battery: now.battery, dictation: now.dictation, ..dock::Facts::default() };
+        DOCK_LAID[self.dock_place(m)].answer(f, |f| {
+            alloc::sync::Arc::new(ask_dock("laid", alloc::vec![f.val()]).map_or_else(
+                || {
+                    // (The part couldn't say: the Applications button and the power button,
+                    // which everything else here counts on being there.)
+                    let (y, h) = ((f.screen.y + f.screen.tall - 61), 56);
+                    let thing = |kind: i64, which: i64, x: i64| dock::Thing { kind, which, x, y: y + 8, wide: 40, tall: 40 };
+                    dock::Laid { bar: dock::Rect { x: f.screen.x, y, wide: f.screen.wide, tall: h }, things: alloc::vec![thing(1, 1, f.screen.x + 12), thing(9, 0, f.screen.x + f.screen.wide - 52)], clock: dock::Rect { x: f.screen.x + f.screen.wide - 62, y, wide: 0, tall: h } }
+                },
+                |v| dock::Laid::of(&v),
+            ))
+        })
     }
 
     /// The taskbar on screen `m` and where everything in it is. The power button is last.
     fn dock_layout_on(&self, m: Rect) -> (Rect, Vec<(DockItem, Rect)>) {
-        let items = self.dock_items();
-        let n = items.len() as i32;
-        let clock_w = self.dock_clock_w();
-        let battery_w = self.dock_battery_w();
-        let divider = if n > 1 { Self::DOCK_DIVIDER } else { 0 };
-        let listen = crate::listen::offered();
-        let fixed = 12 + 17 + clock_w + 10 + 40 + 10 + divider + if battery_w > 0 { battery_w + 6 } else { 0 } + 40 + 6 + if listen { 40 + 6 } else { 0 };
-        let step = (DOCK_ICON + DOCK_GAP).min((m.w - 24 - fixed) / n.max(1)).max(24);
-        let width = 12 + n * step - DOCK_GAP + fixed;
-        let dock = Rect::new(m.x + (m.w - width) / 2, m.y + m.h - DOCK_H - (BAR_H - DOCK_H) / 2, width, DOCK_H);
-        let iy = dock.y + (DOCK_H - DOCK_ICON) / 2 - 1;
-        let mut v: Vec<(DockItem, Rect)> = items
+        let laid = self.dock_laid(m);
+        let left = self.dock_items();
+        let things = laid
+            .things
             .iter()
-            .enumerate()
-            .map(|(i, &it)| (it, Rect::new(dock.x + 12 + i as i32 * step + if i > 0 { divider } else { 0 }, iy, DOCK_ICON, DOCK_ICON)))
+            .filter_map(|t| {
+                let item = match t.kind {
+                    6 => DockItem::Battery,
+                    7 => DockItem::Sound,
+                    8 => DockItem::Listen,
+                    9 => DockItem::Power,
+                    // (One of those on the left: whichever is there now.)
+                    _ => *left.get(usize::try_from(t.which - 1).ok()?)?,
+                };
+                Some((item, Rect::new(t.x as i32, t.y as i32, t.wide as i32, t.tall as i32)))
+            })
             .collect();
-        let px = dock.x + dock.w - 10 - 40;
-        // (Right to left: the power button, the clock, the battery, the speaker, and the
-        // microphone where dictation is offered.)
-        let mut left = px - 10 - clock_w;
-        if battery_w > 0 {
-            left -= 6 + battery_w;
-            v.push((DockItem::Battery, Rect::new(left, dock.y + 4, battery_w, DOCK_H - 8)));
-        }
-        left -= 6 + 40;
-        v.push((DockItem::Sound, Rect::new(left, dock.y + (DOCK_H - 40) / 2, 40, 40)));
-        if listen {
-            left -= 6 + 40;
-            v.push((DockItem::Listen, Rect::new(left, dock.y + (DOCK_H - 40) / 2, 40, 40)));
-        }
-        v.push((DockItem::Power, Rect::new(px, dock.y + (DOCK_H - 40) / 2, 40, 40)));
-        (dock, v)
+        (undock_rect(&laid.bar), things)
     }
 
     fn apps_button(&self) -> Rect {
@@ -5951,25 +5977,43 @@ impl Desktop {
         Rect::new((p.x + p.w - 220).min(m.x + m.w - 236), dock.y - 12 - n * 46 + i * 46, 220, 42)
     }
 
-    /// Columns in the Applications menu: 5, or 6 where 5 would make it too tall for the
-    /// screen (800 x 600), or 4 where 5 is too wide, or where 5 would leave one tile by
-    /// itself on the last row and 4 fill every row (sixteen tiles).
-    fn menu_cols(&self) -> usize {
-        let m = self.dock_screen();
+    /// What the Applications menu is laid out and drawn from, as its part takes it
+    /// (`parts/menuui.bravo`).
+    fn menu_facts(&self) -> menu::Facts {
         let (dock, _) = self.dock_layout();
-        let room = dock.y - 14 - m.y - 4;
-        let n = self.menu_entries_count();
-        let fits = |cols: usize| (cols as i32) * MENU_COL + 48 <= m.w;
-        let tall = |cols: usize| MENU_HEAD + n.div_ceil(cols) as i32 * MENU_ROW + 12;
-        if !fits(5) {
-            4
-        } else if tall(5) > room && fits(6) {
-            6
-        } else if n % 5 == 1 && n % 4 == 0 && tall(4) <= room {
-            4
-        } else {
-            5
+        let entries = self.menu_entries();
+        menu::Facts {
+            screen: menu_rect(self.dock_screen()),
+            bar_top: dock.y as i64,
+            title: String::from(self.folder.map(|f| f.name()).unwrap_or("Applications")),
+            finding: self.folder.is_none(),
+            typed: self.menu_find.clone(),
+            names: entries.iter().map(|e| String::from(self.entry_name(*e))).collect(),
+            abouts: entries.iter().map(|e| String::from(e.about())).collect(),
+            places: self.menu_entries_count() as i64,
+            chosen: self.apps_menu.map_or(0, |sel| sel as i64 + 1),
+            found: self.find_hits.iter().map(|h| h.title.clone()).collect(),
+            details: self.find_hits.iter().map(|h| h.detail.clone()).collect(),
+            openers: self.find_hits.iter().map(|h| String::from(h.app.name())).collect(),
+            accent: crate::gfx::accent() as i64,
+            accent_pale: crate::gfx::accent_pale() as i64,
         }
+    }
+
+    /// Where the menu is and everything in it, as its part says (`laid`): asked once for
+    /// what it's laid out from (the screen, the taskbar's top, how many tiles and places
+    /// and things found, whether there's a box to type in) and remembered.
+    fn menu_laid(&self) -> alloc::sync::Arc<menu::Laid> {
+        let now = self.menu_facts();
+        // (Where things are goes by how many there are, not by what they're called.)
+        let f = menu::Facts { screen: now.screen, bar_top: now.bar_top, finding: now.finding, names: alloc::vec![String::new(); now.names.len()], places: now.places, found: alloc::vec![String::new(); now.found.len()], ..menu::Facts::default() };
+        MENU_LAID.answer(f, |f| alloc::sync::Arc::new(ask_menu("laid", alloc::vec![f.val()]).map_or_else(menu::Laid::default, |v| menu::Laid::of(&v))))
+    }
+
+    /// Columns in the Applications menu (its part's to say: five, six on a short screen,
+    /// four on a narrow one or where five would leave one tile by itself).
+    fn menu_cols(&self) -> usize {
+        (self.menu_laid().across.max(1)) as usize
     }
 
     /// How many places the menu has room for: while typing to find an app, as many as all
@@ -6107,35 +6151,7 @@ impl Desktop {
     }
 
     fn menu_box(&self) -> Rect {
-        let cols = self.menu_cols() as i32;
-        let rows = self.menu_entries_count().div_ceil(cols as usize) as i32;
-        let (dock, _) = self.dock_layout();
-        let m = self.dock_screen();
-        let (w, mut h) = (cols * MENU_COL + 40, MENU_HEAD + rows * self.menu_row() + 12);
-        // The line saying what the app is for, where there's room for it.
-        if h + MENU_FOOT <= dock.y - 14 - m.y - 4 {
-            h += MENU_FOOT;
-        }
-        Rect::new(m.x + (m.w - w) / 2, (dock.y - 14 - h).max(m.y + 4), w, h)
-    }
-
-    /// Each row's height: MENU_ROW, or less on a short screen so every app still fits (names
-    /// then stay on one line).
-    fn menu_row(&self) -> i32 {
-        let m = self.dock_screen();
-        let (dock, _) = self.dock_layout();
-        let room = dock.y - 14 - m.y - 4;
-        let rows = self.menu_entries_count().div_ceil(self.menu_cols()).max(1) as i32;
-        if MENU_HEAD + rows * MENU_ROW + 12 <= room {
-            MENU_ROW
-        } else {
-            ((room - MENU_HEAD - 12) / rows).clamp(86, MENU_ROW)
-        }
-    }
-
-    fn menu_has_foot(&self) -> bool {
-        let rows = self.menu_entries_count().div_ceil(self.menu_cols()) as i32;
-        self.menu_box().h > MENU_HEAD + rows * self.menu_row() + 12
+        unmenu_rect(&self.menu_laid().frame)
     }
 
     // ---- the menu's search: your things -----------------------------------------------------
@@ -6223,20 +6239,13 @@ impl Desktop {
         self.find_hits = hits;
     }
 
-    /// Where the things found go in the menu, under the apps found: (x, y of the first, width,
-    /// how many are shown).
-    fn find_area(&self) -> (i32, i32, i32, usize) {
-        let b = self.menu_box();
-        let app_rows = self.menu_entries().len().div_ceil(self.menu_cols()) as i32;
-        let y0 = b.y + MENU_HEAD + app_rows * self.menu_row() + 30;
-        let bottom = b.y + b.h - if self.menu_has_foot() { MENU_FOOT } else { 0 } - 6;
-        let fit = ((bottom - y0) / FIND_ROW).max(0) as usize;
-        (b.x + 20, y0, b.w - 40, self.find_hits.len().min(fit))
+    /// How many of the things found the menu has room for, under the apps found.
+    fn find_shown(&self) -> usize {
+        self.menu_laid().things.len()
     }
 
     fn find_item(&self, k: usize) -> Rect {
-        let (x, y, w, _) = self.find_area();
-        Rect::new(x, y + k as i32 * FIND_ROW, w, FIND_ROW - 4)
+        self.menu_laid().things.get(k).map_or(Rect::new(0, 0, 0, 0), unmenu_rect)
     }
 
     /// Open something the menu's search found, in its app.
@@ -6301,10 +6310,7 @@ impl Desktop {
     }
 
     fn menu_item(&self, i: usize) -> Rect {
-        let b = self.menu_box();
-        let cols = self.menu_cols();
-        let row = self.menu_row();
-        Rect::new(b.x + 20 + (i % cols) as i32 * MENU_COL, b.y + MENU_HEAD - 4 + (i / cols) as i32 * row, MENU_COL - 4, row - 4)
+        self.menu_laid().tiles.get(i).map_or(Rect::new(0, 0, 0, 0), unmenu_rect)
     }
 
     fn icon_img(list: &[(icons::Icon, crate::image::Image, Option<crate::image::Image>)], icon: icons::Icon) -> Option<(&crate::image::Image, Option<&crate::image::Image>)> {
@@ -6342,248 +6348,78 @@ impl Desktop {
         }
     }
 
+    /// A screen's taskbar drawn. What's drawn is its part's to say (`drawn` in
+    /// `parts/dockui.bravo`: a list of strokes, asked again only when something to be shown
+    /// has changed), and `strokes.rs` makes each on the screen; the four things only the
+    /// desktop can draw are made here: an app's icon, the battery, the speaker and the
+    /// microphone.
     fn draw_dock(&self, c: &mut Canvas, s: Rect) {
-        let (dock, items) = self.dock_layout_on(s);
-        // The Applications and power menus belong to the taskbar in use.
-        let in_use = s == self.dock_screen();
-        c.elevation(dock.x, dock.y, dock.w, dock.h, 20, 2);
-        c.glass(dock.x, dock.y, dock.w, dock.h, 20, GLASS, 118);
-        let focus = self.focused_app();
-        let hover = self.dock_hover.filter(|_| s.contains(self.pointer.0, self.pointer.1));
-        if items.len() > 1 && !matches!(items[1].0, DockItem::Battery | DockItem::Sound | DockItem::Listen | DockItem::Power) {
-            // A divider between the Applications button and the open apps.
-            let x = items[0].1.x + items[0].1.w + (DOCK_GAP + Self::DOCK_DIVIDER) / 2;
-            c.fill_rect_alpha(x, dock.y + 14, 1, dock.h - 28, 0, 40);
-        }
-        for &(item, r) in &items {
-            if hover == Some(item) && matches!(item, DockItem::Entry(_) | DockItem::Battery | DockItem::Gather | DockItem::Lock | DockItem::Sound | DockItem::Listen) && !(item == DockItem::Sound && self.sound_panel) {
-                c.round_rect_alpha(r.x - 4, r.y - 4, r.w + 8, r.h + 8, 14, rgb(255, 255, 255), 170);
-            }
-            match item {
-                DockItem::Apps => {
-                    let open = self.apps_menu.is_some() && in_use;
-                    c.round_rect(r.x, r.y, r.w, r.h, 12, if open { crate::gfx::accent_deep() } else { crate::gfx::accent() });
-                    for row in 0..3 {
-                        for k in 0..3 {
-                            c.round_rect(r.x + 10 + k * 8, r.y + 10 + row * 8, 6, 6, 2, rgb(255, 255, 255));
-                        }
-                    }
-                }
-                DockItem::Entry(e) => {
+        let (_, items) = self.dock_layout_on(s);
+        // (What the pointer's on, if it's on this screen, and its name.)
+        let over = self.dock_hover.filter(|_| s.contains(self.pointer.0, self.pointer.1)).and_then(|h| items.iter().position(|(i, _)| *i == h));
+        let mut f = self.dock_facts(s);
+        f.over = over.map_or(0, |k| k as i64 + 1);
+        f.label = over.and_then(|k| self.dock_label(items[k].0)).unwrap_or_default();
+        let strokes = DOCK_DRAWN[self.dock_place(s)].answer(f, |f| alloc::sync::Arc::new(ask_dock("drawn", alloc::vec![f.val()]).map_or(Vec::new(), |v| v.items().iter().map(dock::Stroke::of).collect())));
+        let left = self.dock_items();
+        crate::strokes::play(c, &strokes, &mut |c, st| match st.kind {
+            40 => {
+                if let Some(DockItem::Entry(e)) = usize::try_from(st.e - 1).ok().and_then(|k| left.get(k)) {
                     if let Some((img, hi)) = Self::icon_img(&self.dock_icons, e.icon()) {
-                        c.draw_image_sharp(img, hi, r.x, r.y);
+                        c.draw_image_sharp(img, hi, st.a as i32, st.b as i32);
                     }
-                    if e == MenuEntry::App(App::Studio) && self.host(App::Studio).is_some_and(|h| h.recording()) {
-                        // Recording: a red dot on the studio's icon.
-                        c.circle(r.x + r.w - 6, r.y + 6, 7, rgb(255, 255, 255));
-                        c.circle(r.x + r.w - 6, r.y + 6, 5, rgb(224, 58, 58));
-                    }
-                    if let MenuEntry::App(app) = e {
-                        if self.is_open(app) {
-                            let focused = focus == Some(app);
-                            let w = if focused { 16 } else { 6 };
-                            c.round_rect(r.x + r.w / 2 - w / 2, dock.y + dock.h - 6, w, 4, 2, if focused { crate::gfx::accent() } else { INK_DIM });
-                        }
-                    }
-                }
-                DockItem::Battery => {
-                    if let Some(p) = &self.power {
-                        draw_battery(c, r, p);
-                    }
-                }
-                DockItem::Sound => {
-                    if self.sound_panel && in_use {
-                        c.round_rect(r.x, r.y, r.w, r.h, 12, rgb(214, 220, 230));
-                    }
-                    draw_speaker(c, r.x + r.w / 2 - 2, r.y + r.h / 2, self.volume_now(), INK);
-                }
-                DockItem::Listen => {
-                    // A microphone: lit while it listens, with a dot while something is
-                    // being said (red) or what was said is being worked out (the accent).
-                    let st = crate::listen::state();
-                    let on = st & 2 != 0;
-                    if on {
-                        c.round_rect(r.x, r.y, r.w, r.h, 12, crate::gfx::accent_pale());
-                    }
-                    draw_microphone(c, r.x + r.w / 2, r.y + r.h / 2, if on { crate::gfx::accent_deep() } else { INK });
-                    if st & 4 != 0 {
-                        c.circle(r.x + r.w - 8, r.y + 8, 4, rgb(224, 58, 58));
-                    } else if st & (8 | 16) != 0 {
-                        c.circle(r.x + r.w - 8, r.y + 8, 4, crate::gfx::accent());
-                    }
-                }
-                DockItem::Keyboard => {
-                    // A keyboard: its outline and three rows of keys.
-                    let bg = if self.osk.open { crate::gfx::accent_pale() } else { rgb(234, 237, 242) };
-                    c.round_rect(r.x + 2, r.y + 8, r.w - 4, r.h - 16, 10, bg);
-                    c.round_rect(r.x + 7, r.y + 12, r.w - 14, r.h - 24, 4, INK_DIM);
-                    for row in 0..2 {
-                        for k in 0..5 {
-                            c.fill_rect(r.x + 10 + k * 5, r.y + 15 + row * 5, 3, 3, rgb(255, 255, 255));
-                        }
-                    }
-                    c.fill_rect(r.x + 14, r.y + 25, 14, 3, rgb(255, 255, 255));
-                }
-                DockItem::Gather => {
-                    // Two windows, one in front of the other.
-                    c.round_rect(r.x + 4, r.y + 8, r.w - 8, r.h - 16, 10, rgb(234, 237, 242));
-                    let (bx, by) = (r.x + 11, r.y + 13);
-                    c.round_rect(bx, by, 18, 14, 3, INK_DIM);
-                    c.round_rect(bx + 1, by + 4, 16, 9, 2, rgb(234, 237, 242));
-                    c.round_rect(bx + 8, by + 8, 18, 14, 3, INK);
-                    c.round_rect(bx + 9, by + 12, 16, 9, 2, rgb(255, 255, 255));
-                }
-                DockItem::Lock => {
-                    // A padlock.
-                    c.round_rect(r.x + 4, r.y + 8, r.w - 8, r.h - 16, 10, rgb(255, 238, 214));
-                    let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2);
-                    c.circle(cx, cy - 5, 8, rgb(200, 120, 30));
-                    c.circle(cx, cy - 5, 5, rgb(255, 238, 214));
-                    c.fill_rect(cx - 8, cy - 5, 16, 5, rgb(255, 238, 214));
-                    c.round_rect(cx - 10, cy - 2, 20, 15, 3, rgb(200, 120, 30));
-                    c.circle(cx, cy + 4, 2, rgb(255, 238, 214));
-                }
-                DockItem::Power => {
-                    let bg = if self.power_menu && in_use { rgb(214, 220, 230) } else { rgb(234, 237, 242) };
-                    c.round_rect(r.x, r.y, r.w, r.h, 12, bg);
-                    let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2 + 1);
-                    c.circle(cx, cy, 9, INK);
-                    c.circle(cx, cy, 7, bg);
-                    c.fill_rect(cx - 3, cy - 11, 6, 7, bg);
-                    c.round_rect(cx - 1, cy - 12, 3, 10, 1, INK);
                 }
             }
-        }
-        // The name of what the pointer is on, in a small label above it (not while the
-        // Applications menu is open there: it would only peep out from under it).
-        if let Some((item, r)) = hover.filter(|_| self.apps_menu.is_none()).and_then(|h| items.iter().find(|(i, _)| *i == h)) {
-            if let Some(label) = self.dock_label(*item) {
-                let tw = text_width(&label, Size::Small, true) + 24;
-                let x = (r.x + r.w / 2 - tw / 2).clamp(s.x + 4, s.x + s.w - tw - 4);
-                let y = dock.y - 40;
-                c.elevation(x, y, tw, 30, 10, 1);
-                c.glass(x, y, tw, 30, 10, DARK_GLASS, 190);
-                c.text_centered(x + tw / 2, y + 7, &label, Size::Small, true, rgb(255, 255, 255));
+            41 => {
+                if let Some(p) = &self.power {
+                    draw_battery(c, Rect::new(st.a as i32, st.b as i32, st.c as i32, st.d as i32), p);
+                }
             }
-        }
-        // Separator, then the battery and the clock.
-        let clock_w = self.dock_clock_w();
-        let px = items.last().unwrap().1.x;
-        let cx = px - 10 - clock_w;
-        let sep = items.iter().find(|(it, _)| *it == DockItem::Listen).or(items.iter().find(|(it, _)| *it == DockItem::Sound)).map_or(cx, |(_, r)| r.x);
-        c.fill_rect_alpha(sep - 9, dock.y + 12, 1, dock.h - 24, 0, 40);
-        let (clock, date) = self.clock_strings();
-        if date.is_empty() {
-            c.text_centered(cx + clock_w / 2, dock.y + (dock.h - 20) / 2, &clock, Size::Medium, true, INK);
-        } else {
-            c.text_centered(cx + clock_w / 2, dock.y + 7, &clock, Size::Medium, true, INK);
-            c.text_centered(cx + clock_w / 2, dock.y + 30, &date, Size::Small, false, INK_DIM);
-        }
+            42 => draw_speaker(c, st.a as i32, st.b as i32, self.volume_now(), st.shade as u32),
+            43 => draw_microphone(c, st.a as i32, st.b as i32, st.shade as u32),
+            _ => {}
+        });
     }
 
     /// The box to type in at the top of the Applications menu, to find anything (a folder's
     /// own view has none).
     fn find_field(&self) -> Option<Rect> {
-        if self.folder.is_some() {
-            return None;
-        }
-        let b = self.menu_box();
-        let fw = (b.w - text_width("Applications", Size::Medium, true) - 90).min(300);
-        Some(Rect::new(b.x + b.w - 24 - fw, b.y + 16, fw, 36))
+        let field = unmenu_rect(&self.menu_laid().field);
+        (self.folder.is_none() && field.w != 0).then_some(field)
     }
 
+    /// The Applications menu drawn. What's drawn is its part's to say (`drawn` in
+    /// `parts/menuui.bravo`: a list of strokes, asked again only when something to be shown
+    /// has changed), and `strokes.rs` makes each on the screen; the two things only the
+    /// desktop can draw are made here: a tile's icon, and a found thing's small one.
     fn draw_apps_menu(&self, c: &mut Canvas) {
-        let Some(sel) = self.apps_menu else { return };
-        let b = self.menu_box();
-        c.elevation(b.x, b.y, b.w, b.h, 24, 3);
-        c.glass(b.x, b.y, b.w, b.h, 24, GLASS, 152);
-        // The heading, and the box to type in to find an app.
-        let title = self.folder.map(|f| f.name()).unwrap_or("Applications");
-        c.text(b.x + 26, b.y + 22, title, Size::Medium, true, INK);
-        if let Some(f) = self.find_field() {
-            c.round_rect_alpha(f.x, f.y, f.w, f.h, 18, rgb(255, 255, 255), 190);
-            // A magnifying glass.
-            let (gx, gy) = (f.x + 20, f.y + 16);
-            c.circle(gx, gy, 7, INK_DIM);
-            c.circle(gx, gy, 5, rgb(250, 251, 253));
-            c.line_thick(gx + 4, gy + 4, gx + 9, gy + 9, 3, INK_DIM);
-            // (The mark where typing goes is there from the first: whatever's typed with the
-            // menu open goes into this box, clicked or not.)
-            if self.menu_find.is_empty() {
-                c.fill_rect(f.x + 38, f.y + 9, 2, 18, crate::gfx::accent());
-                c.text(f.x + 46, f.y + 9, "Type to find anything", Size::Small, false, INK_DIM);
-            } else {
-                let tw = c.text(f.x + 38, f.y + 9, &self.menu_find, Size::Small, true, INK);
-                c.fill_rect(f.x + 38 + tw + 2, f.y + 9, 2, 18, crate::gfx::accent());
-            }
+        if self.apps_menu.is_none() {
+            return;
         }
+        let strokes = MENU_DRAWN.answer(self.menu_facts(), |f| alloc::sync::Arc::new(ask_menu("drawn", alloc::vec![f.val()]).map_or(Vec::new(), |v| v.items().iter().map(menu::Stroke::of).collect())));
         let entries = self.menu_entries();
-        if entries.is_empty() && self.find_hits.is_empty() {
-            let msg = format!("Nothing found for \"{}\"", self.menu_find.trim());
-            c.text_centered(b.x + b.w / 2, b.y + MENU_HEAD + 40, &msg, Size::Medium, false, INK_DIM);
-            c.text_centered(b.x + b.w / 2, b.y + MENU_HEAD + 76, "Backspace takes letters away; Esc shows all the apps", Size::Small, false, INK_DIM);
-        }
-        for (i, &e) in entries.iter().enumerate() {
-            let r = self.menu_item(i);
-            if i == sel {
-                c.round_rect_alpha(r.x, r.y, r.w, r.h, 16, crate::gfx::accent_pale(), 200);
+        crate::strokes::play(c, &strokes, &mut |c, st| match st.kind {
+            50 => {
+                if let Some(&e) = usize::try_from(st.e - 1).ok().and_then(|k| entries.get(k)) {
+                    icons::draw_icon(c, self.entry_icon(e), st.a as i32, st.b as i32);
+                }
             }
-            let compact = r.h < MENU_ROW - 4;
-            let top = if compact { 3 } else { 8 };
-            icons::draw_icon(c, self.entry_icon(e), r.x + (r.w - 64) / 2, r.y + top);
-            // The whole name: on two lines if it's long (one on a short screen).
-            let bold = i == sel;
-            let full = self.entry_name(e);
-            let (first, second) = match full.rfind(' ').filter(|_| !compact && text_width(full, Size::Small, bold) > r.w - 6) {
-                Some(k) => (&full[..k], Some(&full[k + 1..])),
-                None => (full, None),
-            };
-            let first = crate::photos::ellipsize(first, r.w - 6, Size::Small, bold);
-            c.text_centered(r.x + r.w / 2, r.y + top + 68, &first, Size::Small, bold, INK);
-            if let Some(s) = second {
-                let s = crate::photos::ellipsize(s, r.w - 6, Size::Small, bold);
-                c.text_centered(r.x + r.w / 2, r.y + 92, &s, Size::Small, bold, INK);
+            // (What's typed, and the mark where typing goes, just after where drawing the
+            // words left off.)
+            52 => {
+                let tw = c.text(st.a as i32, st.b as i32, &st.words, Size::Small, true, st.shade as u32);
+                c.fill_rect(st.a as i32 + tw + 2, st.b as i32, 2, 18, st.c as u32);
             }
-        }
-        // Your things that match what's typed: files, people, notes.
-        let (_, fy, _, shown) = self.find_area();
-        if shown > 0 {
-            c.text(b.x + 28, fy - 24, "Your things", Size::Small, true, INK_DIM);
-        }
-        for (k, h) in self.find_hits.iter().take(shown).enumerate() {
-            let r = self.find_item(k);
-            let on = sel == entries.len() + k;
-            if on {
-                c.round_rect(r.x, r.y, r.w, r.h, 12, crate::gfx::accent_pale());
+            // (In the middle of its row, however tall the icon is.)
+            51 => {
+                if let Some(h) = usize::try_from(st.e - 1).ok().and_then(|k| self.find_hits.get(k)) {
+                    if let Some((img, hi)) = Self::icon_img(&self.title_icons, icons::Icon::App(h.app)) {
+                        c.draw_image_sharp(img, hi, st.a as i32, st.b as i32 + (st.d as i32 - img.h as i32) / 2);
+                    }
+                }
             }
-            if let Some((img, hi)) = Self::icon_img(&self.title_icons, icons::Icon::App(h.app)) {
-                c.draw_image_sharp(img, hi, r.x + 12, r.y + (r.h - img.h as i32) / 2);
-            }
-            let title = crate::photos::ellipsize(&h.title, r.w - 70, Size::Small, true);
-            c.text(r.x + 48, r.y + 3, &title, Size::Small, true, INK);
-            let detail = crate::photos::ellipsize(&h.detail, r.w - 70, Size::Small, false);
-            c.text(r.x + 48, r.y + 22, &detail, Size::Small, false, INK_DIM);
-        }
-        // What the chosen app is for.
-        if self.menu_has_foot() {
-            if let Some(h) = sel.checked_sub(entries.len()).and_then(|k| self.find_hits.get(k)).filter(|_| sel < entries.len() + shown) {
-                let y = b.y + b.h - MENU_FOOT;
-                c.fill_rect(b.x + 24, y, b.w - 48, 1, rgb(222, 226, 234));
-                let about = format!("Enter or a click opens it in {}", h.app.name());
-                c.text_centered(b.x + b.w / 2, y + 12, &about, Size::Small, false, INK_DIM);
-            }
-            if let Some(&e) = entries.get(sel) {
-                let y = b.y + b.h - MENU_FOOT;
-                c.fill_rect(b.x + 24, y, b.w - 48, 1, rgb(222, 226, 234));
-                let name = self.entry_name(e);
-                let nw = text_width(name, Size::Small, true);
-                let about = crate::photos::ellipsize(e.about(), b.w - 64 - nw - 16, Size::Small, false);
-                let total = nw + 12 + text_width(&about, Size::Small, false);
-                let x = b.x + (b.w - total) / 2;
-                c.text(x, y + 12, name, Size::Small, true, INK);
-                c.text(x + nw + 12, y + 12, &about, Size::Small, false, INK_DIM);
-            }
-        }
+            _ => {}
+        });
     }
 
     // ---- drawing ------------------------------------------------------------------------
@@ -7165,7 +7001,7 @@ impl Desktop {
             // along the bottom says what it's for).
             if let Some(sel) = self.apps_menu {
                 let apps = self.menu_entries().len();
-                let hover = (0..apps).find(|&i| self.menu_item(i).contains(x, y)).or_else(|| (0..self.find_area().3).find(|&k| self.find_item(k).contains(x, y)).map(|k| apps + k));
+                let hover = (0..apps).find(|&i| self.menu_item(i).contains(x, y)).or_else(|| (0..self.find_shown()).find(|&k| self.find_item(k).contains(x, y)).map(|k| apps + k));
                 if let Some(i) = hover {
                     if i != sel {
                         self.apps_menu = Some(i);
@@ -7566,7 +7402,7 @@ impl Desktop {
                 self.activate(entries[i]);
                 return true;
             }
-            if let Some(k) = (0..self.find_area().3).find(|&k| self.find_item(k).contains(x, y)) {
+            if let Some(k) = (0..self.find_shown()).find(|&k| self.find_item(k).contains(x, y)) {
                 let h = self.find_hits[k].clone();
                 return self.open_hit(h);
             }
@@ -7619,10 +7455,9 @@ impl Desktop {
                 Some(DockItem::Lock) => self.pin_pad = Some(PinPad::new(PinFor::Unlock)),
                 None => {
                     // The clock and date open the Calendar.
-                    let (dock, items) = self.dock_layout();
-                    let px = items.last().map(|i| i.1.x).unwrap_or(dock.x + dock.w);
-                    let cx = px - 10 - self.dock_clock_w();
-                    if x >= cx - 4 && x < px - 4 && dock.contains(x, y) {
+                    let (dock, _) = self.dock_layout();
+                    let room = undock_rect(&self.dock_laid(self.dock_screen()).clock);
+                    if x >= room.x - 4 && x < room.x + room.w + 6 && dock.contains(x, y) {
                         self.open(App::Calendar);
                     }
                 }
@@ -7914,7 +7749,7 @@ impl Desktop {
             let n = entries.len().max(1);
             let typed = crate::keys::Keys::default().feed(sc);
             // The things found come after the apps: Down goes on into them, Up comes back.
-            let (apps, things) = (entries.len(), self.find_area().3);
+            let (apps, things) = (entries.len(), self.find_shown());
             match sc {
                 0x01 if !self.menu_find.is_empty() => {
                     self.menu_find.clear();
@@ -8580,8 +8415,58 @@ impl Desktop {
     }
 }
 
-/// The battery in the taskbar: how full it is (green, then amber and red as it runs low), a
-/// lightning bolt while charging, and the charge underneath.
+crate::strokes::is_stroke!(dock::Stroke);
+
+/// How many screens' taskbars are remembered apart (a screen past them shares the last's
+/// place: asked again whenever the other was drawn between).
+const DOCKS: usize = 4;
+/// Where each screen's taskbar is and what's in it, and its strokes, as the part last said,
+/// with what they were asked for (`strokes::Asked`).
+static DOCK_LAID: [crate::strokes::Asked<dock::Facts, alloc::sync::Arc<dock::Laid>>; DOCKS] = [const { crate::strokes::Asked::new() }; DOCKS];
+static DOCK_DRAWN: [crate::strokes::Asked<dock::Facts, alloc::sync::Arc<Vec<dock::Stroke>>>; DOCKS] = [const { crate::strokes::Asked::new() }; DOCKS];
+
+crate::strokes::is_stroke!(menu::Stroke);
+
+/// Where the Applications menu is and what's in it, and its strokes, as its part last said.
+static MENU_LAID: crate::strokes::Asked<menu::Facts, alloc::sync::Arc<menu::Laid>> = crate::strokes::Asked::new();
+static MENU_DRAWN: crate::strokes::Asked<menu::Facts, alloc::sync::Arc<Vec<menu::Stroke>>> = crate::strokes::Asked::new();
+
+fn ask_menu(function: &str, args: Vec<crate::parts::Val>) -> Option<crate::parts::Val> {
+    crate::parts::ask_hosted("menuui", function, args, &mut crate::strokes::Measures::of("menu"))
+}
+
+fn menu_rect(r: Rect) -> menu::Rect {
+    menu::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
+}
+
+fn unmenu_rect(r: &menu::Rect) -> Rect {
+    Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
+}
+
+fn ask_dock(function: &str, args: Vec<crate::parts::Val>) -> Option<crate::parts::Val> {
+    crate::parts::ask_hosted("dockui", function, args, &mut crate::strokes::Measures::of("taskbar"))
+}
+
+fn dock_rect(r: Rect) -> dock::Rect {
+    dock::Rect { x: r.x as i64, y: r.y as i64, wide: r.w as i64, tall: r.h as i64 }
+}
+
+fn undock_rect(r: &dock::Rect) -> Rect {
+    Rect::new(r.x as i32, r.y as i32, r.wide as i32, r.tall as i32)
+}
+
+/// A thing on the taskbar's left, as its part numbers the kinds.
+fn dock_kind(item: &DockItem) -> i64 {
+    match item {
+        DockItem::Apps => 1,
+        DockItem::Entry(_) => 2,
+        DockItem::Gather => 3,
+        DockItem::Lock => 4,
+        DockItem::Keyboard => 5,
+        _ => 0,
+    }
+}
+
 /// A speaker centred near (cx, cy) in `ink`: with one, two or three waves for how loud it
 /// is, and a cross when the sound is off.
 fn draw_speaker(c: &mut Canvas, cx: i32, cy: i32, volume: u8, ink: u32) {
@@ -8626,6 +8511,8 @@ fn draw_microphone(c: &mut Canvas, cx: i32, cy: i32, ink: u32) {
     c.fill_rect(cx - 5, cy + 10, 10, 2, ink);
 }
 
+/// The battery in the taskbar: how full it is (green, then amber and red as it runs low), a
+/// lightning bolt while charging, and the charge underneath.
 fn draw_battery(c: &mut Canvas, r: Rect, p: &crate::battery::Power) {
     let pc = p.percent().unwrap_or(0) as i32;
     let (bw, bh) = (28, 14);

@@ -1,0 +1,470 @@
+-- The Applications menu: the box that opens above the taskbar, with its heading and the
+-- box to type in, a tile for each app or folder, the things found for what's typed, and
+-- the line along its bottom saying what the chosen one is for. Where each is, and every
+-- stroke of it. What only the desktop can draw (a tile's icon, a found thing's small
+-- icon) is a stroke handed back to it.
+--
+-- One of the kernel's parts, asked by `src/desktop.rs`. Stroke for stroke as that file's
+-- Rust drew the menu until 30 December 2026 (`tools/bravotest` holds it to that).
+
+use graphics
+
+-- Somewhere on the screen.
+record Rect
+    x: whole
+    y: whole
+    wide: whole
+    tall: whole
+end
+
+-- What the menu is drawn from. The screen it's on, and where the top of the taskbar is
+-- (the menu stands above it). Its heading. Whether there's a box to type in (not in a
+-- folder), and what's typed there. The tiles' names and what each is for. How many places
+-- the menu has room for (while something's typed, as many as all the apps, so it doesn't
+-- change size with each letter). Which is chosen (among the tiles and then the things
+-- found, from 1). The things found: each one's name, what's said under it, and the app
+-- that opens it. And two shades of the highlight colour.
+record Facts
+    screen: Rect
+    bar_top: whole
+    title: text
+    finding: truth
+    typed: text
+    names: list of text
+    abouts: list of text
+    places: whole
+    chosen: whole
+    found: list of text
+    details: list of text
+    openers: list of text
+    accent: whole
+    accent_pale: whole
+end
+
+-- Where everything is: the menu's frame, how many tiles across and how tall a row, each
+-- tile, the box to type in (no width: none), the things found that there's room for and
+-- where the first begins, and whether there's the line at the bottom.
+record Laid
+    frame: Rect
+    across: whole
+    row: whole
+    tiles: list of Rect
+    field: Rect
+    things: list of Rect
+    things_top: whole
+    foot: truth
+end
+
+-- One thing drawn: which kind, the numbers it takes (in the order the canvas takes them),
+-- its colour, and for words what they say, whether they're the bigger letters and whether
+-- thick. The same record, and the same numbers for the kinds, as the other windows'
+-- parts: one piece of Rust draws any of them (`src/strokes.rs`).
+record Stroke
+    kind: whole
+    a: whole
+    b: whole
+    c: whole
+    d: whole
+    e: whole
+    f: whole
+    shade: whole
+    words: text
+    big: truth
+    strong: truth
+end
+
+-- The kinds of stroke: a filled box (x, y, wide, tall); one with round corners (and the
+-- corners' size); the same seen through (and how solid, of 255); a disc (middle and
+-- radius); a line (from, to, and how thick); words (x, y); words centred on an x;
+-- something lifted off what's behind it (a box, its corners' size and how far); frosted
+-- glass (a box, its corners' size, and how solid). And the three the desktop draws itself:
+-- a tile's icon (where, and which tile), a found thing's small icon (its row's left, top
+-- and height, and which), and what's typed with the mark after it (the words, where they
+-- begin, and the mark's colour).
+let as_box = 0
+let as_round = 1
+let as_round_faint = 2
+let as_disc = 4
+let as_line = 5
+let as_words = 7
+let as_centred = 8
+let as_lifted = 15
+let as_glass = 16
+let as_tile_icon = 50
+let as_small_icon = 51
+let as_typed = 52
+
+-- The heading's height, a tile's room across and down, the bottom line's height, and a
+-- found thing's row.
+let head = 64
+let column = 124
+let row_tall = 110
+let foot_tall = 44
+let thing_tall = 46
+
+function tint(much_red: whole, much_green: whole, much_blue: whole) returns whole
+    return much_red * 65536 + much_green * 256 + much_blue
+end
+
+let paper_white = 16777215
+let ink = 1843240
+let ink_dim = 6318196
+let glass = 16448510
+let dark_glass = 1711656
+let pale = 15396338
+
+-- A whole number divided by another, towards nought (-7 by 2 gives -3): how the taskbar's
+-- sums have always shared widths out, also where there's less than nothing to share.
+function shared(n: whole, by: whole) returns whole
+    if n < 0 then
+        return 0 - (0 - n) div by
+    end
+    return n div by
+end
+
+function stroke(kind: whole, a: whole, b: whole, c: whole, d: whole, e: whole, f: whole, shade: whole) returns Stroke
+    return Stroke(
+        kind: kind,
+        a: a,
+        b: b,
+        c: c,
+        d: d,
+        e: e,
+        f: f,
+        shade: shade,
+        words: "",
+        big: false,
+        strong: false,
+    )
+end
+
+function filled(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, shade: whole)
+    add(change strokes, stroke(as_box, x, y, wide, tall, 0, 0, shade))
+end
+
+function rounded(change strokes: list of Stroke, x: whole, y: whole, wide: whole, tall: whole, corner: whole, shade: whole)
+    add(change strokes, stroke(as_round, x, y, wide, tall, corner, 0, shade))
+end
+
+function disc(change strokes: list of Stroke, x: whole, y: whole, radius: whole, shade: whole)
+    add(change strokes, stroke(as_disc, x, y, radius, 0, 0, 0, shade))
+end
+
+function centred(change strokes: list of Stroke, x: whole, y: whole, words: text, large: truth, strong: truth, shade: whole)
+    var s = stroke(as_centred, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.big = large
+    s.strong = strong
+    add(change strokes, s)
+end
+
+-- How wide some words are, in the smaller letters or the bigger, thick or not.
+function wide_of(words: text, large: truth, strong: truth) returns whole
+    if large then
+        letters(18)
+    else
+        letters(14)
+    end
+    bold(strong)
+    return round(written_wide(words))
+end
+
+function said_at(change strokes: list of Stroke, x: whole, y: whole, words: text, large: truth, strong: truth, shade: whole)
+    var s = stroke(as_words, x, y, 0, 0, 0, 0, shade)
+    s.words = words
+    s.big = large
+    s.strong = strong
+    add(change strokes, s)
+end
+
+-- Words cut short with "..." where they're wider than the room for them.
+function shortened(words: text, room: whole, strong: truth) returns text
+    if wide_of(words, false, strong) <= room then
+        return words
+    end
+    let dots = wide_of("...", false, strong)
+    var out = ""
+    for k from 1 to count(words)
+        let longer = part(words, 1, k)
+        if wide_of(longer, false, strong) + dots > room then
+            leave
+        end
+        out = longer
+    end
+    return out & "..."
+end
+
+-- So many shared out so many to a row: how many rows.
+function rows_of(n: whole, across: whole) returns whole
+    return (n + across - 1) div across
+end
+
+-- How many tiles across: five; six where five would make the menu too tall for the screen
+-- and six fit; four where five are too wide, or where five would leave one tile by
+-- itself on the last row and four fill every row.
+function across_of(f: Facts) returns whole
+    let room = f.bar_top - 14 - f.screen.y - 4
+    let n = f.places
+    if 5 * column + 48 > f.screen.wide then
+        return 4
+    end
+    if head + rows_of(n, 5) * row_tall + 12 > room and 6 * column + 48 <= f.screen.wide then
+        return 6
+    end
+    if n mod 5 is 1 and n mod 4 is 0 and head + rows_of(n, 4) * row_tall + 12 <= room then
+        return 4
+    end
+    return 5
+end
+
+-- Where everything is. The menu is in the middle of the screen above the taskbar, as
+-- wide as its tiles and as tall as its rows, each row a little shorter on a screen too
+-- short for them all (never under 86); with the line at the bottom where there's room.
+function laid(f: Facts) returns Laid
+    let m = f.screen
+    let room = f.bar_top - 14 - m.y - 4
+    let across = across_of(f)
+    let rows = rows_of(f.places, across)
+    var row = row_tall
+    if head + max(rows, 1) * row_tall + 12 > room then
+        row = min(max(shared(room - head - 12, max(rows, 1)), 86), row_tall)
+    end
+    let wide = across * column + 40
+    var tall = head + rows * row + 12
+    let foot = tall + foot_tall <= room
+    if foot then
+        tall = tall + foot_tall
+    end
+    let box = Rect(
+        x: m.x + shared(m.wide - wide, 2),
+        y: max(f.bar_top - 14 - tall, m.y + 4),
+        wide: wide,
+        tall: tall,
+    )
+    var tiles: list of Rect = []
+    for k from 0 to count(f.names) - 1
+        add(
+            change tiles,
+            Rect(
+                x: box.x + 20 + (k mod across) * column,
+                y: box.y + head - 4 + (k div across) * row,
+                wide: column - 4,
+                tall: row - 4,
+            ),
+        )
+    end
+    var field = Rect(x: box.x, y: box.y, wide: 0, tall: 0)
+    if f.finding then
+        let long = min(box.wide - wide_of("Applications", true, true) - 90, 300)
+        field = Rect(x: box.x + box.wide - 24 - long, y: box.y + 16, wide: long, tall: 36)
+    end
+    -- (The things found go under the tiles, as many as there's room for.)
+    let top = box.y + head + rows_of(count(f.names), across) * row + 30
+    var bottom = box.y + box.tall - 6
+    if foot then
+        bottom = bottom - foot_tall
+    end
+    let fit = min(count(f.found), max(shared(bottom - top, thing_tall), 0))
+    var things: list of Rect = []
+    for k from 0 to fit - 1
+        add(
+            change things,
+            Rect(x: box.x + 20, y: top + k * thing_tall, wide: box.wide - 40, tall: thing_tall - 4),
+        )
+    end
+    return Laid(
+        frame: box,
+        across: across,
+        row: row,
+        tiles: tiles,
+        field: field,
+        things: things,
+        things_top: top,
+        foot: foot,
+    )
+end
+
+-- Where a name's last space is (0: it has none).
+function last_space(name: text) returns whole
+    var at = 0
+    for k from 1 to count(name)
+        if part(name, k, k) is " " then
+            at = k
+        end
+    end
+    return at
+end
+
+-- The whole menu, in the order it's drawn: the box, the heading, the box to type in,
+-- "nothing found", the tiles, the things found, and the line at the bottom.
+function drawn(f: Facts) returns list of Stroke
+    var strokes: list of Stroke = []
+    let all = laid(f)
+    let b = all.frame
+    let tiles = count(f.names)
+    add(change strokes, stroke(as_lifted, b.x, b.y, b.wide, b.tall, 24, 3, 0))
+    add(change strokes, stroke(as_glass, b.x, b.y, b.wide, b.tall, 24, 152, glass))
+    said_at(change strokes, b.x + 26, b.y + 22, f.title, true, true, ink)
+    if f.finding then
+        let at = all.field
+        add(
+            change strokes,
+            stroke(as_round_faint, at.x, at.y, at.wide, at.tall, 18, 190, paper_white),
+        )
+        -- (A magnifying glass.)
+        let gx = at.x + 20
+        let gy = at.y + 16
+        disc(change strokes, gx, gy, 7, ink_dim)
+        disc(change strokes, gx, gy, 5, tint(250, 251, 253))
+        add(change strokes, stroke(as_line, gx + 4, gy + 4, gx + 9, gy + 9, 3, 0, ink_dim))
+        -- (The mark where typing goes is there from the first: whatever's typed with the
+        -- menu open goes into this box, pressed or not.)
+        if f.typed is "" then
+            filled(change strokes, at.x + 38, at.y + 9, 2, 18, f.accent)
+            said_at(
+                change strokes,
+                at.x + 46,
+                at.y + 9,
+                "Type to find anything",
+                false,
+                false,
+                ink_dim,
+            )
+        else
+            -- (The desktop's own to draw: where the mark goes is where drawing the words
+            -- leaves off, to a fraction of a dot.)
+            var typed = stroke(as_typed, at.x + 38, at.y + 9, f.accent, 0, 0, 0, ink)
+            typed.words = f.typed
+            typed.strong = true
+            add(change strokes, typed)
+        end
+    end
+    if tiles is 0 and count(f.found) is 0 then
+        let middle = b.x + shared(b.wide, 2)
+        centred(
+            change strokes,
+            middle,
+            b.y + head + 40,
+            "Nothing found for \"{trim(f.typed)}\"",
+            true,
+            false,
+            ink_dim,
+        )
+        centred(
+            change strokes,
+            middle,
+            b.y + head + 76,
+            "Backspace takes letters away; Esc shows all the apps",
+            false,
+            false,
+            ink_dim,
+        )
+    end
+    for k from 1 to tiles
+        let r = all.tiles[k]
+        let on = f.chosen is k
+        if on then
+            add(
+                change strokes,
+                stroke(as_round_faint, r.x, r.y, r.wide, r.tall, 16, 200, f.accent_pale),
+            )
+        end
+        -- (On a short screen the rows are short, and a name stays on one line.)
+        let short = r.tall < row_tall - 4
+        var top = 8
+        if short then
+            top = 3
+        end
+        add(
+            change strokes,
+            stroke(as_tile_icon, r.x + shared(r.wide - 64, 2), r.y + top, 0, 0, k, 0, 0),
+        )
+        -- (The whole name: on two lines if it's long.)
+        let name = f.names[k]
+        let space = last_space(name)
+        var first = name
+        var second = ""
+        var two = false
+        if space > 0 and not short and wide_of(name, false, on) > r.wide - 6 then
+            first = part(name, 1, space - 1)
+            second = part(name, space + 1, count(name))
+            two = true
+        end
+        centred(
+            change strokes,
+            r.x + shared(r.wide, 2),
+            r.y + top + 68,
+            shortened(first, r.wide - 6, on),
+            false,
+            on,
+            ink,
+        )
+        if two then
+            centred(
+                change strokes,
+                r.x + shared(r.wide, 2),
+                r.y + 92,
+                shortened(second, r.wide - 6, on),
+                false,
+                on,
+                ink,
+            )
+        end
+    end
+    -- The person's own things that match what's typed: files, people, notes.
+    let shown = count(all.things)
+    if shown > 0 then
+        said_at(change strokes, b.x + 28, all.things_top - 24, "Your things", false, true, ink_dim)
+    end
+    for k from 1 to shown
+        let r = all.things[k]
+        if f.chosen is tiles + k then
+            rounded(change strokes, r.x, r.y, r.wide, r.tall, 12, f.accent_pale)
+        end
+        add(change strokes, stroke(as_small_icon, r.x + 12, r.y, 0, r.tall, k, 0, 0))
+        said_at(
+            change strokes,
+            r.x + 48,
+            r.y + 3,
+            shortened(f.found[k], r.wide - 70, true),
+            false,
+            true,
+            ink,
+        )
+        said_at(
+            change strokes,
+            r.x + 48,
+            r.y + 22,
+            shortened(f.details[k], r.wide - 70, false),
+            false,
+            false,
+            ink_dim,
+        )
+    end
+    -- What the chosen one is for.
+    if all.foot then
+        let y = b.y + b.tall - foot_tall
+        if f.chosen > tiles and f.chosen <= tiles + shown then
+            filled(change strokes, b.x + 24, y, b.wide - 48, 1, tint(222, 226, 234))
+            centred(
+                change strokes,
+                b.x + shared(b.wide, 2),
+                y + 12,
+                "Enter or a click opens it in {f.openers[f.chosen - tiles]}",
+                false,
+                false,
+                ink_dim,
+            )
+        end
+        if f.chosen >= 1 and f.chosen <= tiles then
+            filled(change strokes, b.x + 24, y, b.wide - 48, 1, tint(222, 226, 234))
+            let name = f.names[f.chosen]
+            let long = wide_of(name, false, true)
+            let about = shortened(f.abouts[f.chosen], b.wide - 64 - long - 16, false)
+            let x = b.x + shared(b.wide - (long + 12 + wide_of(about, false, false)), 2)
+            said_at(change strokes, x, y + 12, name, false, true, ink)
+            said_at(change strokes, x + long + 12, y + 12, about, false, false, ink_dim)
+        end
+    end
+    return strokes
+end

@@ -611,7 +611,7 @@ fn real_folder() -> Option<String> {
 /// Each of them with what its `images.conf` says opens it (`all`: every way; else the first
 /// of them, and nothing), read whole both ways, against the sum the file gives too.
 fn real_volumes(folder: &str, all: bool) -> (usize, usize, Vec<String>) {
-    let conf = std::fs::read_to_string(format!("{folder}/images.conf")).unwrap_or_default();
+    let conf = crate::seen::text(format!("{folder}/images.conf")).unwrap_or_default();
     let mut d = Dice(0x5eed);
     let (mut volumes, mut same) = (0, 0);
     let mut wrong = Vec::new();
@@ -706,7 +706,7 @@ pub fn speed() {
         }
         return println!("      {} reads of {} bytes, {:.1} millionths of a second each, {:.1} MB a second", n, piece, t.elapsed().as_secs_f64() * 1e6 / n as f64, n as f64 * piece as f64 / 1e6 / t.elapsed().as_secs_f64());
     }
-    let conf = std::fs::read_to_string(format!("{folder}/images.conf")).unwrap_or_default();
+    let conf = crate::seen::text(format!("{folder}/images.conf")).unwrap_or_default();
     for name in ["bitlk-aes-xts-128", "bitlk-aes-xts-256", "bitlk-aes-cbc-128", "bitlk-aes-cbc-elephant-128", "bitlk-aes-xts-128-4k"] {
         let Some(sec) = conf.split("\n[").find(|s| s.trim_start_matches('[').starts_with(&format!("{name}]"))) else { continue };
         let Some(recovery) = sec.lines().find_map(|l| l.strip_prefix("RP=")) else { continue };

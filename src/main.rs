@@ -131,6 +131,8 @@ mod ehci;
 mod files;
 mod filesacts;
 mod filesfacts;
+mod dockfacts;
+mod menufacts;
 // Packing and unpacking (deflate, zlib): zip files, PNG, PDF, TIFF, the word list.
 mod flate;
 // (Letters, font files and filling shapes: shared with the separate apps, which use more of them.)

@@ -71,6 +71,8 @@ part!(FILESUI, "filesui", theos_part_filesui, theos_part_filesui_end);
 part!(LISTEN, "listen", theos_part_listen, theos_part_listen_end);
 part!(DICTATION, "dictation", theos_part_dictation, theos_part_dictation_end);
 part!(TTF, "ttf", theos_part_ttf, theos_part_ttf_end);
+part!(DOCKUI, "dockui", theos_part_dockui, theos_part_dockui_end);
+part!(MENUUI, "menuui", theos_part_menuui, theos_part_menuui_end);
 
 /// What a part may ask of the kernel: nothing but showing a line (in the log). A part does
 /// its work in Bravo and its `machine` words; it has no screen, files or sound.
@@ -100,7 +102,7 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
 
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING, &HID, &BITLOCKER, &AUDIOCD, &SETTINGSUI, &FILESUI, &LISTEN, &DICTATION, &TTF].into_iter().find(|p| p.name == name)
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING, &HID, &BITLOCKER, &AUDIOCD, &SETTINGSUI, &FILESUI, &LISTEN, &DICTATION, &TTF, &DOCKUI, &MENUUI].into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
