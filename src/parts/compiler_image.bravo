@@ -159,6 +159,9 @@ function put_value(change out: list of byte, m: Made)
     else if m.what is m_local then
         add(change out, 5)
         put_number(change out, m.n)
+    else if m.what is m_take then
+        add(change out, 6)
+        put_number(change out, m.n)
     else if m.what is m_constant then
         add(change out, 7)
         put_number(change out, m.n - 1)

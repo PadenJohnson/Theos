@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,555 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,558 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,27 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: values into instructions** (31 December, midday). Stage B's
+  third piece, and the first that makes instructions: `src/parts/compiler_steps.bravo`
+  (1,343 lines; `lower.rs`'s `value` and what it rests on, some 850 lines). A function's
+  instructions are rows of numbers here (a kind, a sum, four numbers, a number with a
+  fraction, a line), with one table saying what each of the 78 kinds holds, which the
+  listing goes by and the image's bytes will. Every case of how a value becomes
+  instructions, in the Rust's order: sums, joins in a row, a small number carried in
+  the instruction, `div` by a power of two as bits moved, `and`/`or`/`or else`/`try`
+  as jumps, fields and items reached through working places, `min`/`max`/`abs`,
+  records and lists made of parts worked out first, calls with what's handed over to
+  be changed opened last, and the tree made over to read working places where part of
+  it needs instructions. The same as the Rust on the first run. Before planting, every
+  one of the 519 made-up values was put where a function's line can have one, ten
+  ways, and 9,000 functions of twos of them: the lines' check is 245,270 made-up
+  functions, and the checker itself says 180 different sentences in it where it said
+  98. 200 mistakes planted: 136 found at first, fourteen more once what they showed
+  was tried (something read before what follows changes it; items and fields that
+  aren't numbers, inside a word; a place inside a place), and the other fifty change
+  nothing that can be seen yet. The tool keeps only the made-up programs it will try
+  (it kept all 190,000 to pick from: 400 MB), and has a way to compare instructions
+  alone, for planting.
 - **Theos building itself: what's asked before instructions are made** (31 December,
   morning). Stage B's second piece: everything the instruction maker asks of a program
   before it makes anything, `src/parts/compiler_asked.bravo` (1,553 lines; in Rust,
@@ -1755,11 +1776,11 @@ Newest first; each has its account, with figures, in
 **First, since 30 December 2026: the road to Theos building itself** ("To do: Theos
 building itself", which says where it stands). In hand: step 1, the compiler in Bravo.
 Stage A (reading and checking) was finished on 31 December; stage B (instructions) is
-laid out in seven pieces there, and two are done (the image's bytes for what the
-checker made; what's asked of a function and a value before instructions are made).
-Next: B3, values into instructions, for a program made to be stepped through: the
-first piece that makes instructions, and the one that needs a listing of them to
-compare (`Ins` in Bravo, 77 kinds). After that, the order of "Theos building itself"
+laid out in seven pieces there, and three are done (the image's bytes for what the
+checker made; what's asked of a function and a value before instructions are made;
+values into instructions, for a program made to be stepped through). Next: B4,
+statements into instructions the same way (`if`, the loops, `when`, `try`), on the
+rows and the listing B3 made. After that, the order of "Theos building itself"
 holds. The checker's speed was looked into on the 31st (5.8 times the Rust's, from
 7.0): what's left of it is memory made and let go of, which is the code maker's to
 mend ("The kernel in Bravo", 1), not the checker's.
@@ -1991,9 +2012,10 @@ under "Theos building itself".
 **Where it stands: step 1; stage A (reading and checking) done on 31 December 2026: the
 words, the tree, the standard form and the whole checker, held to the Rust on every
 program in the repository, right and wrong. Stage B (instructions) is laid out in seven
-pieces, and two are done (31 December): the image's bytes for what the checker made, and
-what's asked of a function and of a value before instructions are made. Its third,
-values into instructions for a program made to be stepped through, is next.**
+pieces, and three are done (31 December): the image's bytes for what the checker made,
+what's asked of a function and of a value before instructions are made, and values
+into instructions for a program made to be stepped through. Its fourth, statements,
+is next.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -2082,9 +2104,22 @@ values into instructions for a program made to be stepped through, is next.**
        trees and places, on functions with no loops or branches. (Made for stepping, a
        program has no function put where it's called, no text or list kept among the
        constants, no record's fields kept in places through a loop: the plainest
-       instructions there are, and the Rust makes them already.) **Next.**
+       instructions there are, and the Rust makes them already.) **Done 31 December
+       2026** (`compiler_steps.bravo`, 1,343 lines: a function's instructions as rows of
+       numbers, one table saying what each of the 78 kinds holds; every case of the
+       Rust's `value` in its order, and the plainest statements, since a value has to
+       stand somewhere; the same on the first run; held on every function made of
+       those statements in every right program the checks try, 719,273 functions in 51,706 programs;
+       200 mistakes planted: 136 found at first, fourteen more once what they
+       showed was tried, 23 a number nothing reads, 22 guards that can't be otherwise,
+       five for the pieces to come).
      - B4, statements, the same way (450 lines). *Held by:* the same listing on every
-       function without a question (`from`).
+       function without a question (`from`). **Next.** (What's there to build on: the
+       rows and their table, `value_into`, `operand`, `settled`, `call_into` and
+       `line_into`'s plainest statements in `compiler_steps.bravo`; to add, `jump_if`,
+       the scopes a `leave`, a `skip` and a `return` get out of, `if`, the five loops,
+       `when`, `try` with lines under it, and the check's listing opened to every
+       function that has them.)
      - B5, questions, `together`, an app's state, window and what its things do (350
        lines). *Held by:* the same listing with what's shared and the app's numbers: every
        program there is, made for stepping.

@@ -164,6 +164,7 @@ may point the other way now.)
 - [Theos building itself: a program in several files (2026-12-30, after the speed)](#theos-building-itself-a-program-in-several-files-2026-12-30-after-the-speed)
 - [Theos building itself: the checker finished, and stage B begun (2026-12-31, small hours)](#theos-building-itself-the-checker-finished-and-stage-b-begun-2026-12-31-small-hours)
 - [Theos building itself: what's asked before instructions are made (2026-12-31, morning)](#theos-building-itself-whats-asked-before-instructions-are-made-2026-12-31-morning)
+- [Theos building itself: values into instructions (2026-12-31, midday)](#theos-building-itself-values-into-instructions-2026-12-31-midday)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10559,6 +10560,112 @@ next gain here is there, and it gains for every part.
 One thing found on the way that wasn't the compiler's: the measure copied the text of
 every file in a folder for every file in it before handing them over. They're made once
 for each folder now, and shared. `bravotest compiler speed` says the two halves.
+
+## Theos building itself: values into instructions (2026-12-31, midday)
+
+Stage B's third piece (STATUS.md, "Theos building itself", B3), and the first that makes
+instructions: `src/parts/compiler_steps.bravo` (1,343 lines) is `lower.rs`'s `Lower` as
+far as values go (`value`, `operand`, `leaf`, `leaves`, `place`, `args`, `call`,
+`settled`, `quick`, `kind`, `two_texts`, `worth`, `whole_work`, some 850 lines of Rust),
+for a program made to be stepped through.
+
+**What an instruction is, in Bravo.** The Rust has 78 kinds of instruction, each holding
+up to five things. Here a function's instructions are rows of numbers: for each, its
+kind (the number the image has for it), a sum, four numbers, a number with a fraction,
+and its line; beside them the trees and the places some instructions name. A record for
+each would be dearer by far (the lesson of the 30th), and rows are what the image's
+bytes are written from in a later piece. One table says each kind's name and what it
+holds in order (`"BinaryK:ouui"`: a sum, two numbers, and one that may be below
+nought), and the listing, and later the bytes, go by it.
+
+**How a value becomes instructions**, as the Rust does it, case by case and in the same
+order (the order matters: the first case a value fits is the one it gets):
+
+- one of `machine`'s or `maths`'s words that's a sum is made a sum, and a number read
+  out of bytes a sum of the list and the place (with how many in a place of its own
+  where it isn't written out);
+- a name is moved, a working place's value taken; a whole number thirty-two bits hold, a
+  number, a truth, each one instruction; a minus sign before one written out is the
+  number itself (minus nought kept minus nought);
+- joins: two things joined is an instruction; several in a row are each worked out into
+  a place first, in the order written, then joined one onto the next in a working
+  place, or onto the name itself where the whole goes back into its first piece and no
+  other piece reads it (`s = s & line & "\n"`);
+- a sum or a comparison with a small whole number written out on its right carries it
+  in the instruction; `div` and `mod` by a power of two become bits moved down and low
+  bits; a number four bytes hold exactly is carried likewise;
+- `and`, `or`, `or else` and `try` jump over what needn't be worked out (and `or else`
+  into a name that's a whole number goes by a working place, so the name never holds
+  nothing even for a moment);
+- a field of a name, a field of a field, an item of something reachable, how many there
+  are: instructions, the outer part in a working place that's emptied at once;
+- `min`, `max` and `abs` of whole numbers by comparing and moving;
+- a record, a list or a case with a part that has to be worked out: each such part into
+  a working place, then the thing made of those by one instruction holding a tree;
+- a call: what's handed over into working places in a row, what's handed over to be
+  changed opened last where nothing after it could change it, then the call;
+- a sub-language's word that may wait: what it's handed in a row of places, then it;
+- anything else with nothing in it that needs instructions stays a tree for one
+  instruction to work out; and what's left has its busy parts worked out first, in the
+  order written (each read before whatever comes after it that could change it), and
+  the tree made over to read the working places.
+
+The checker's values gain one kind only this stage makes, a working place's value taken
+out of it. The plainest statements are in this piece too, since a value has to stand
+somewhere: a name made, a place set (a name, its field, its item, an item of its field's
+list, anything else by way of a place), something given back, shown, a failure, a call
+by itself (and something added to the end of a list, which has an instruction).
+
+### Held to the Rust
+
+The tool lists what `bravo::compile_for` makes for a program to be stepped through (every
+instruction with its line, then the trees and the places), and the part lists its own,
+for every function made of the plainest statements only and with no question in it; in
+every program with nothing wrong that the three checks try. The same on the first run:
+12,800 functions on the sample it was first run on, 419,742 in 35,698 programs on the
+whole; 719,273 in 51,706 programs since the made-up functions grew (below).
+
+Most of those were the same few small functions every made-up program begins with, so
+the made-up functions were added to before any mistake was planted: every one of the 519
+values a checker has to be careful about, in each of ten places a function's line can
+have a value (made into a name, given back, shown, put into a name, a field, an item,
+handed to a function and to a word, as a number and as a maybe, in a list and a
+record), and 9,000 functions of twos of them joined fourteen ways. That's 191,764
+made-up functions for the lines' check, and the checker itself is asked more by it than
+it ever was: 180 different sentences where there were 98, every one the Rust's.
+
+### Mistakes planted
+
+200 in the new part, three at a time on the Pi 5 from a copy. The first tries went at one
+a minute and less, for two reasons that were the tool's: it made every made-up program
+before picking which to try (190,000 of them, 400 MB a run, so three runs at once went
+to the drive for memory); and every run compared everything a program has. It keeps only
+the ones it will try now, and `COMPILER_QUICK=steps` compares instructions alone: 22
+seconds for a run on an eighth of the made-up functions and every file, 86 for all.
+
+136 found at first. The other 64 were tried again against all of it as cases were added:
+
+- **Fourteen showed what wasn't tried**, and are found now: something read before what
+  comes after it changes it, in a join (`s & tx(change s)`), in what a word of Theos's
+  own is handed, in a list, a record, a text and a table written out; an item or a
+  field of the function's own lists and records that isn't a number, inside a word;
+  quick sums (`max`, `min`, `abs`, a whole number made a number) inside a text; a
+  function handed a place and then a value that calls; a place inside a place with
+  something to work out in both; a word handed something to change and a call; an
+  empty list put into an item; a number read out of bytes at a place a call works out,
+  and at one that's neither quick nor a call; a question in a place.
+- **Twenty-three are a number nothing reads**: an instruction's kinds hold from none to
+  five things, the rows have room for the most, and what a kind doesn't hold is nought
+  here and never looked at (nor is a jump's target before it's pointed).
+- **Twenty-two are guards that can't be otherwise, or can't be seen**: a count that's
+  never out of its range; `min` handed something to change, which the checker never
+  lets by; and one worth saying, since the Rust has it too: whether something is
+  "worked out by instructions into a whole number" is asked in two places that both
+  go on to ask whether its sort says it's a whole number, which is already yes.
+- **Five are for the pieces to come**: where a loop's jump is pointed (no loop is made
+  yet), and a working place's value moved to another (nothing in this piece does).
+
+The made-up statements are 454 now, in 245,270 functions.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

@@ -576,7 +576,7 @@ end
 
 -- Is it written out in full where it stands (so when it's read makes no difference)?
 function simple(e: Made) returns truth
-    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_constant or e.what is m_colour
+    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_constant or e.what is m_colour or e.what is m_take
 end
 
 -- Does working this out hand something over to be changed? (Then whatever's read before
@@ -639,7 +639,7 @@ end
 function apart(e: Made, name: whole) returns truth
     if e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_constant or e.what is m_colour then
         return true
-    else if e.what is m_local then
+    else if e.what is m_local or e.what is m_take then
         return e.n is not name
     else if e.what is m_field or e.what is m_not or e.what is m_minus then
         return apart(e.kids[1], name)
@@ -742,7 +742,7 @@ end
 -- Can a record, a list or a case be made with this as a part as it stands: a value
 -- written out, a name's, or a constant.
 function made_of(e: Made) returns truth
-    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_local or e.what is m_constant
+    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_local or e.what is m_constant or e.what is m_take
 end
 
 -- ---- what's asked of a function's lines -------------------------------------------------
@@ -903,7 +903,7 @@ end
 -- The same of a value: no question, and no call of the function itself (`me`).
 function inline_value(x: Made, me: whole, change size: whole) returns truth
     size = size + 1
-    if x.what is m_from then
+    if x.what is m_from or x.what is m_take then
         return false
     else if x.what is m_call or x.what is m_own then
         if x.what is m_call and x.n is me then
@@ -1490,7 +1490,7 @@ end
 
 -- The function's places a value reads.
 function names_in(e: Made, change out: list of whole)
-    if e.what is m_local then
+    if e.what is m_local or e.what is m_take then
         add(change out, e.n)
     else if e.what is m_call or e.what is m_own then
         for each a in e.kids

@@ -232,6 +232,33 @@ fn fewer(all: Vec<String>) -> Vec<String> {
     all.into_iter().step_by(every).collect()
 }
 
+/// `COMPILER_QUICK=steps`: of a program with nothing wrong only its instructions are
+/// compared (for planting mistakes in what makes them, where every run counts).
+fn only_steps() -> bool {
+    std::env::var("COMPILER_QUICK").is_ok_and(|q| q == "steps")
+}
+
+/// Made-up programs as they're made, every Nth kept (`COMPILER_FEWER`; all of them as a
+/// rule): the others are let go at once, where keeping all of them to pick from was
+/// hundreds of megabytes.
+struct Sampled {
+    kept: Vec<String>,
+    seen: usize,
+    every: usize,
+}
+
+impl Sampled {
+    fn new() -> Sampled {
+        Sampled { kept: Vec::new(), seen: 0, every: std::env::var("COMPILER_FEWER").ok().and_then(|n| n.parse().ok()).unwrap_or(1).max(1) }
+    }
+    fn push(&mut self, program: String) {
+        if self.seen % self.every == 0 {
+            self.kept.push(program);
+        }
+        self.seen += 1;
+    }
+}
+
 pub fn exact(score: &mut Score) {
     if std::env::var_os("COMPILER_PLAIN").is_none() {
         crate::host_parts::with_machine_code(|code| {
@@ -2012,7 +2039,7 @@ fn same_values() -> Result<ValuesCounts, String> {
     let mut d = Dice(0x7a1_0e5_0f_a_1e7_0006);
     let (mut made, mut wrong) = (0, 0);
     let mut sentences = std::collections::BTreeSet::new();
-    let mut programs: Vec<String> = Vec::new();
+    let mut programs = Sampled::new();
     for uses in ["use graphics\nuse data\nuse machine\nuse store\nuse time\n\n", ""] {
         for v in VALUES {
             programs.push(format!("{}{}let x = {}\nlet later = 1\nlet after = x\n", uses, VALUES_BEGIN, v));
@@ -2056,7 +2083,7 @@ fn same_values() -> Result<ValuesCounts, String> {
         }
         programs.push(program);
     }
-    for text in fewer(programs) {
+    for text in programs.kept {
         let was = rust_values(&text, "main", &[], false).unwrap_or_default();
         let is = bravo_values(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))?;
         if was != is {
@@ -2073,6 +2100,7 @@ fn same_values() -> Result<ValuesCounts, String> {
         } else {
             image_same(&text, "main", &[])?;
             asked_same(&text, "main", &[])?;
+            steps_same(&text, "main", &[])?;
         }
     }
     // Every Bravo file in the repository with the files beside it.
@@ -2157,7 +2185,7 @@ fn bravo_lines(source: &str, name: &str, beside: &[(String, String)]) -> Result<
 
 /// What the made-up programs of lines have after what the values' begin with: a function
 /// that gives something back, and one that changes what it's handed.
-const LINES_BEGIN: &str = "function h(a: whole) returns whole\n    return a\nend\n\nfunction ch(change a: list of whole)\nend\n\nfunction two(change a: list of whole, change b: list of whole)\nend\n\nfunction fill(change a: list of any T, b: T)\nend\n\nfunction took(change a: list of whole) returns whole\n    return count(a)\nend\n\nfunction mk(change a: list of whole) returns P\n    return P(a: count(a), b: \"b\")\nend\n\n";
+const LINES_BEGIN: &str = "function h(a: whole) returns whole\n    return a\nend\n\nfunction ch(change a: list of whole)\nend\n\nfunction two(change a: list of whole, change b: list of whole)\nend\n\nfunction fill(change a: list of any T, b: T)\nend\n\nfunction took(change a: list of whole) returns whole\n    return count(a)\nend\n\nfunction mk(change a: list of whole) returns P\n    return P(a: count(a), b: \"b\")\nend\n\nfunction tx(change a: text) returns text\n    a = a & \"!\"\n    return a\nend\n\nfunction mix(change a: list of whole, b: whole) returns whole\n    return b\nend\n\n";
 
 /// Statements a checker has to be careful about, right and wrong (in a function that
 /// takes `change p: list of whole` and `q: maybe whole`).
@@ -2230,6 +2258,34 @@ const STATEMENTS: &[&str] = &[
     "let a = add64(v2, 1)", "let a = below64(v2, 3)", "let a = count_ones(v2) + first_one(v2) + last_one(v2)", "let a = single(v7)", "let a = unsigned(v9, 1, 2)", "let d = v9\nlet a = unsigned(d, 1, 2)", "let d = v9\nlet a = unsigned(d, v2, 3)",
     "let d = v9\nlet a = signed_big(d, 1, 4) + unsigned_big(d, 1, 8) + signed(d, 1, 1)", "let d = v9\nlet a = text_at(d, 1, v2)", "let d = v9\nlet a = unsigned(d, 1, took(change p))", "let d = v9\nlet a = signed(d, 1, 8) + signed_big(d, 1, 2) + unsigned_big(d, 2, 2)",
     "let d = v9\nlet a = unsigned(d, 1, 5) + signed(d, count(p), v2 + 1)", "let d = v9\nlet a = low_bits(shift_right(sub64(mul64(v2, 3), 1), 2), 4) + shift_down(v2, 1) + bits_xor(v2, bits_or(1, 2))",
+    // (Something read before what comes after it changes it: in a join, in what a word of
+    // Theos's own is handed, in a list, a record, a text and a table written out; and
+    // items and fields of the function's own lists and records that aren't numbers.)
+    "var s = \"x\"\nlet b = s & tx(change s)", "var s = \"x\"\nlet b = s & \"-\" & tx(change s)", "var s = \"x\"\ns = s & tx(change s) & s", "var s = \"x\"\ns = s & \"a\" & \"b\"", "var s = \"x\"\nlet b = \"a\" & s & tx(change s) & s",
+    "var s = \"x\"\nvar u = \"y\"\ns = s & u & \"{count(p)}\"\nu = s & u", "var l = [1]\nlet b = contains(l, took(change l))", "var l = [1]\nlet b = part(\"abc\", count(l), took(change l))", "var l = [1]\nlet b = max(count(l), took(change l)) + min(took(change l), count(l))",
+    "var l = [1]\nlet b = [count(l), took(change l), count(l)]", "var l = [1]\nlet b = P(a: count(l), b: \"{took(change l)}\")", "var l = [1]\nlet b = \"{count(l)} {took(change l)} {l[1]}\"", "var l = [1]\nlet b = [\"{count(l)}\": took(change l)]",
+    "var l = [1]\nlet b = h(l[1]) + took(change l) + l[1]", "var l = [1]\nlet b = [l, [took(change l)], l]", "var l = [1]\nvar i = 1\nlet b = l[i] + took(change l) * i", "var ws = [\"a\", \"b\"]\nlet b = upper(ws[1]) & ws[2]", "var rs = [v4]\nlet b = rs[1].a + 1",
+    "var rs = [v4]\nshow rs[1].b", "var ll = [[1], [2]]\nlet b = count(ll[1]) + ll[2][1]", "var ws = [\"a\"]\nlet b = contains(ws[1], \"a\")", "var rs = [v4]\nlet b = abs(rs[1].a) + max(rs[1].a, 2)", "var r = v4\nlet b = r.a * 2 + count(r.b)",
+    "var r = Q(a: 1, b: [1])\nlet b = r.b[r.a] + count(r.b)", "var r = Q(a: 1, b: [1])\nr.b[r.a] = r.b[1] + 1", "var ll = [[1], [2]]\nll[count(ll)][1] = ll[1][1]", "var ws = [\"a\"]\nlet b = ws[1] is \"a\" and ws[1] < \"b\"", "var r = v4\nlet b = r.b is v6 or r is v4",
+    "var i = 2\nlet b = v1[i] + v9[1] + [1, 2, 3][i]", "var a = 7\nlet b = a div 8 + a mod 16 + a div 6 + a mod 1 + a div -8 + a * 2147483647 + a * 2147483648 + a - -2147483648", "var a = 1.5\nlet b = a * 0.5 + a / 0.1 - a * 16777217.0 + -a + abs(a)",
+    "var a = 7\nlet b = min(a, 3)\nlet e = max(b, a)\nvar m = abs(a)\nm = min(m, e)\nm = max(a, m)\nm = abs(m)", "var m: maybe whole = nothing\nvar a = 1\na = m or else 2\nlet t9 = m or else a\nm = m or else 3",
+    // (More that the planting in the instruction maker showed wasn't tried: quick sums inside
+    // a text and a word; a function handed a place and then a value that calls; a place
+    // inside a place with something to work out in both; a word of Theos's own handed
+    // something to change and a call; one name copied to another; an empty list put into
+    // an item and a field of an item; a number read out of bytes inside a text; a question
+    // in a place.)
+    "var a = 7\nlet b = \"{max(a, 3)} {min(a, 2)} {abs(a)} {number(a)}\"", "var a = 7\nlet b = text(max(a, 3)) & text(min(a, 2)) & text(abs(a))", "var a = 7\nlet b = number(a) + 0.5", "var ll = [[1]]\nlet b = mix(change ll[1], h(2))",
+    "var ll = [[1]]\nlet b = mix(change ll[h(1)], took(change ll[1]))", "var l = [1]\nlet b = mix(change l, h(2))", "var ll = [[1]]\nlet b = mix(change ll[1], 2)", "var ll = [[1]]\nlet b = mix(change ll[1], count(ll)) + mix(change ll[1], ll[1][1])",
+    "var ll = [[1], [2]]\nvar i = 1\nll[i + 1][h(1)] = 2", "var rs = [Q(a: 1, b: [1])]\nvar i = 1\nrs[i].b[h(1)] = 2", "var ll = [[[1]]]\nvar i = 1\nll[i][i + 0][h(i)] = took(change ll[1][1])", "var l = [1]\ninsert(change l, h(1), 2)",
+    "var l = [1]\nremove(change l, h(1))", "var t5 = v5\nremove(change t5, \"{h(1)}\")", "var ll = [[1]]\ninsert(change ll[h(1)], 1, took(change ll[1]))", "var a = 1\nlet b = a\nvar e = b\ne = a\na = a", "let b = p\nlet e = q\nvar m = q\nm = e",
+    "var ll = [[1]]\nll[1] = []", "var rs = [Q(a: 1, b: [1])]\nrs[1].b = []", "var r = Q(a: 1, b: [1])\nr.b = []\nvar l = [1]\nl = []", "var l9: list of byte = []\nl9 = []\nvar r = Q(a: 1, b: [])",
+    "let d = v9\nvar i = 1\nlet b = \"{unsigned(d, i + 1, 3)} {unsigned(d, 1, i + 2)} {signed(d, i, 2)} {text_at(d, 1, i)}\"", "var l = [1]\nl[count(from n in p where n > 0)] = 2", "var l = [1]\nshow count(from n in l where n > 0)",
+    // (A number read out of bytes at a place that has to be worked out by a call; a join
+    // over several lines.)
+    "let d = v9\nvar i = 3\nlet b = unsigned(d, h(1), i) + signed(d, took(change p), 3)\nlet t9 = text_at(d, h(1), i)", "let d = v9\nvar i = 3\nlet b = unsigned(d, i, h(1)) + signed_big(d, i + 1, i)\nlet t9 = text_at(d, i, h(2))",
+    "let d = v9\nvar i = 3\nlet b = \"{unsigned(d, q or else 1, i)} {text_at(d, q or else 1, i)} {signed(d, i, q or else 2)}\"",
+    "var s = \"x\"\nlet b = (s &\n    \"a\" &\n    \"b\" &\n    s)", "var s = \"x\"\ns = (s &\n    \"a\" &\n    tx(change s) &\n    \"{count(p)}\")",
     // (Ways through that give nothing back, each in a different place among ways that do.)
     "if v2 > 1 then\n    let a = 1\nelse if v2 > 0 then\n    return 2\nelse\n    return 3\nend", "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    let a = 1\nelse\n    return 3\nend", "if v2 > 1 then\n    return 1\nelse\n    let a = 1\nend",
     "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    return 2\nelse if v2 > -1 then\n    show 1\nelse\n    return 3\nend", "when v2\n    is 1\n        let a = 1\n    is 2\n        return 2\n    else\n        return 3\nend",
@@ -2311,7 +2367,7 @@ fn same_lines() -> Result<ValuesCounts, String> {
     let mut d = Dice(0x11e5_0f_a_f0_1c7_10e);
     let (mut made, mut wrong) = (0, 0);
     let mut sentences = std::collections::BTreeSet::new();
-    let mut programs: Vec<String> = Vec::new();
+    let mut programs = Sampled::new();
     let with_uses = "use graphics\nuse data\nuse machine\nuse maths\n\n";
     for (i, a) in STATEMENTS.iter().enumerate() {
         for which in 0..3 {
@@ -2378,6 +2434,58 @@ fn same_lines() -> Result<ValuesCounts, String> {
             programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(body.trim_end(), 0)));
         }
     }
+    // Every value a checker has to be careful about, where a function's line has a value:
+    // made into a name, given back, shown, put into a name, a field and an item, handed
+    // to a function and to a word of Theos's own; and twos of them joined.
+    let all_uses = "use graphics\nuse data\nuse machine\nuse store\nuse time\nuse maths\n\n";
+    for (i, v) in VALUES.iter().enumerate() {
+        for (j, body) in [
+            format!("let x = {}\nshow x", v),
+            format!("return {}", v),
+            format!("show {}", v),
+            format!("var y = v2\ny = {}", v),
+            format!("g({})", v),
+            format!("var r = v4\nr.a = {}\nr.b = {}", v, v),
+            format!("var l9 = [1, 2]\nl9[{}] = 2\nl9[1] = {}", v, v),
+            format!("add(change p, {})\nlet z = h({}) + 1", v, v),
+            format!("var y: number = 1.5\ny = {}\nvar m: maybe whole = nothing\nm = {}", v, v),
+            format!("let x = [{}, {}]\nlet y = P(a: {}, b: \"b\")", v, v, v),
+        ]
+        .iter()
+        .enumerate()
+        {
+            programs.push(format!("{}{}{}{}", if (i + j) % 4 == 0 { "" } else { all_uses }, VALUES_BEGIN, LINES_BEGIN, in_function(body, if (i + j) % 5 == 0 { 2 } else { 0 })));
+        }
+    }
+    for n in 0..9_000 {
+        let mut body = Vec::new();
+        for k in 0..1 + d.below(3) {
+            let (a, b) = (d.pick(VALUES), d.pick(VALUES));
+            let value = match d.below(14) {
+                0 => format!("{} + {}", a, b),
+                1 => format!("{} is {}", a, b),
+                2 => format!("{} & {}", a, b),
+                3 => format!("{} or else {}", a, b),
+                4 => format!("[{}, {}]", a, b),
+                5 => format!("[\"k\": {}, \"m\": {}]", a, b),
+                6 => format!("min({}, {})", a, b),
+                7 => format!("Q(a: {}, b: {})", a, b),
+                8 => format!("contains({}, {})", a, b),
+                9 => format!("\"{{{}}} and {{{}}}\"", a.replace('"', "'"), b.replace('"', "'")),
+                10 => format!("{} < {}", a, b),
+                11 => format!("h({}) * {}", a, b),
+                12 => format!("{} & {} & \"x\"", a, b),
+                _ => format!("({}) and ({})", a, b),
+            };
+            body.push(match d.below(5) {
+                0 => format!("return {}", value),
+                1 => format!("show {}", value),
+                2 => format!("var w{} = v2\nw{} = {}", k, k, value),
+                _ => format!("let w{} = {}", k, value),
+            });
+        }
+        programs.push(format!("{}{}{}{}", all_uses, VALUES_BEGIN, LINES_BEGIN, in_function(&body.join("\n"), if n % 3 == 0 { 2 } else { 0 })));
+    }
     // A program in two files, where a function of one is called like a sub-language's
     // word that the other uses (and the other way about).
     let beside = [(String::from("other"), String::from("function circle(a: whole) returns whole\n    return a\nend\n\nfunction plain(a: whole) returns whole\n    return a\nend\n\nfunction sum(a: list of whole) returns whole\n    return 0\nend\n"))];
@@ -2408,9 +2516,11 @@ fn same_lines() -> Result<ValuesCounts, String> {
             programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(body.trim_end(), 0)));
         }
     }
-    for text in fewer(programs) {
+    for text in programs.kept {
         let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
-        let is = bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))?;
+        // (`COMPILER_QUICK=steps`: only the instructions compared, for a mistake planted in
+        // what makes them; what the checker says is taken as the Rust says it.)
+        let is = if only_steps() { was.clone() } else { bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))? };
         if was != is {
             let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
             let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
@@ -2427,6 +2537,7 @@ fn same_lines() -> Result<ValuesCounts, String> {
         } else {
             image_same(&text, "main", &[])?;
             asked_same(&text, "main", &[])?;
+            steps_same(&text, "main", &[])?;
         }
     }
     // Every Bravo file in the repository with the files beside it.
@@ -2450,7 +2561,7 @@ fn same_lines() -> Result<ValuesCounts, String> {
             left_out += 1;
             continue;
         };
-        let is = bravo_lines(&text, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
+        let is = if only_steps() { was.clone() } else { bravo_lines(&text, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))? };
         if was != is {
             let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
             let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
@@ -2459,6 +2570,11 @@ fn same_lines() -> Result<ValuesCounts, String> {
             let same = x.chars().zip(y.chars()).take_while(|(p, q)| p == q).count().saturating_sub(200);
             let cut = |l: &str| l.chars().skip(same).take(700).collect::<String>();
             return Err(format!("{}\n  line {} of what they say (from letter {}):\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, same, cut(x), cut(y)));
+        }
+        // (The files' instructions are compared by the apps' check; here too when only
+        // instructions are.)
+        if only_steps() {
+            steps_same(&text, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
         }
         compared += 1;
     }
@@ -2543,7 +2659,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
     let mut d = Dice(0xa99_0f_a_5c_4ee_17);
     let (mut made, mut wrong) = (0, 0);
     let mut sentences = std::collections::BTreeSet::new();
-    let mut programs: Vec<String> = Vec::new();
+    let mut programs = Sampled::new();
     let graphics = "use graphics\n\n";
     let usual = format!("app \"Test\"\n\n{}", APP_STATE);
     let first = "window \"Title\" size 400 by 300";
@@ -2641,7 +2757,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
         let borrowed: Vec<(&str, &str)> = windows.iter().map(|(a, b)| (*a, b.as_str())).collect();
         programs.push(app_made_up(if d.below(5) == 0 { "" } else { graphics }, &usual, &borrowed));
     }
-    for text in fewer(programs) {
+    for text in programs.kept {
         let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
         let is = bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up app:\n{}\n{}", &text[text.len().saturating_sub(600)..], e))?;
         if was != is {
@@ -2660,6 +2776,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
         } else {
             image_same(&text, "main", &[])?;
             asked_same(&text, "main", &[])?;
+            steps_same(&text, "main", &[])?;
         }
     }
     // Every Bravo file in the repository with the files beside it, right or wrong (and
@@ -2698,6 +2815,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
             } else {
                 image_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
                 asked_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
+                steps_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
             }
         }
     }
@@ -2738,6 +2856,9 @@ static IMAGES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::
 /// `image.rs` writes of what the checker in Rust made, and the bytes the part writes of
 /// what the checker in Bravo made, the same.
 fn image_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
+    if only_steps() {
+        return Ok(());
+    }
     let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
     let Ok(code) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
     let was = bravotest::bravo::image::to_bytes(&code, None);
@@ -2782,6 +2903,11 @@ mod asked {
             }
         }
     }
+    /// (Every value in a block, for whoever asks from outside.)
+    pub fn each_value(b: &Block, f: &mut dyn FnMut(&Expr)) {
+        block(b, f)
+    }
+
     /// Every value, a value before what's inside it.
     fn expr(e: &Expr, f: &mut dyn FnMut(&Expr)) {
         f(e);
@@ -2978,6 +3104,9 @@ static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::n
 /// A program with nothing wrong: what the instruction maker asks of it before it makes
 /// anything, the Rust's answers and the part's, the same.
 fn asked_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
+    if only_steps() {
+        return Ok(());
+    }
     let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
     let Ok(code) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
     let was = asked::listed(&code);
@@ -3023,6 +3152,107 @@ pub fn exact_asked(score: &mut Score) {
     });
     score.check(
         &format!("the compiler in Bravo, what's asked before instructions are made: of every function (does it only work values out, can it be written into its callers and how big is it, the names it changes, the room what's written into it takes, whom it calls) and of every value (ten answers, its kind, and more for a number, a sub-language's word and a question), the Rust's, for each of the {} programs above with nothing wrong", programs),
+        true,
+        String::new,
+    );
+}
+
+/// The instructions the Rust makes for a program made to be stepped through, listed as the
+/// part's `steps_said` lists its own: for now, of the functions made of the plainest
+/// statements only.
+mod steps {
+    use bravotest::bravo::code::{Chunk, Code, Expr, Ins, Stmt};
+
+    /// Is a function made of the plainest statements only (a name made, a place set,
+    /// something given back, shown, a failure, a call by itself), with no question in it?
+    pub fn plainest(body: &bravotest::bravo::code::Block) -> bool {
+        let mut question = false;
+        super::asked::each_value(body, &mut |e| question |= matches!(e, Expr::From(_) | Expr::Take(_)));
+        !question && body.iter().all(|(_, s)| matches!(s, Stmt::Let(..) | Stmt::Assign(..) | Stmt::Return(_) | Stmt::Show(_) | Stmt::Fail(_) | Stmt::Expr(_)))
+    }
+
+    fn ins(i: &Ins) -> String {
+        match i {
+            Ins::Number(d, n) => format!("Number({}, #{:016X})", d, n.to_bits()),
+            Ins::BinaryF(op, d, a, k) => format!("BinaryF({:?}, {}, {}, #{:08X})", op, d, a, k.to_bits()),
+            Ins::IfOpF(op, a, k, t) => format!("IfOpF({:?}, {}, #{:08X}, {})", op, a, k.to_bits(), t),
+            Ins::UnlessOpF(op, a, k, t) => format!("UnlessOpF({:?}, {}, #{:08X}, {})", op, a, k.to_bits(), t),
+            other => format!("{:?}", other),
+        }
+    }
+
+    pub fn chunk(code: &Code, c: &Chunk) -> String {
+        let mut out = format!(
+            "chunk {} slots={} locals={} params={} changes=[{}] gives={}\n",
+            c.name,
+            c.slots,
+            c.locals,
+            c.params,
+            c.changes.iter().map(|x| if *x { "1" } else { "0" }).collect::<Vec<_>>().join(", "),
+            c.gives.map_or(String::from("-"), |k| format!("{:?}", k))
+        );
+        for (k, i) in c.ops.iter().enumerate() {
+            out += &format!("  {} {}\n", c.lines[k], ins(i));
+        }
+        for (k, e) in c.exprs.iter().enumerate() {
+            out += &format!("  tree {} {}\n", k, super::made::expr(code, e));
+        }
+        for (k, p) in c.places.iter().enumerate() {
+            out += &format!("  place {} {}\n", k, super::made::place(code, p));
+        }
+        out
+    }
+}
+
+/// How many programs have had their instructions compared, and how many functions.
+static STEPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static STEPS_FUNCTIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A program with nothing wrong, made to be stepped through: the instructions of each of
+/// its functions that's made of the plainest statements only, the Rust's and the part's,
+/// the same.
+fn steps_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    let Ok(checked) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
+    let plainest: Vec<bool> = checked.functions.iter().map(|f| steps::plainest(&f.body)).collect();
+    if !plainest.iter().any(|p| *p) {
+        return Ok(());
+    }
+    let Ok(code) = bravotest::bravo::compile_for(source, name, &mut find, true) else { return Ok(()) };
+    let was: String = plainest.iter().enumerate().filter(|(_, p)| **p).filter_map(|(k, _)| code.chunks.get(k)).map(|c| steps::chunk(&code, c)).collect();
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
+    let is = String::from(crate::host_parts::run_with("compiler", "steps_said", given, &mut Quiet)?.text());
+    if was != is {
+        let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+        let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+        let from = k.saturating_sub(8);
+        let shown = |v: &[&str]| v.iter().skip(from).take(14).map(|l| format!("      {}", l.chars().take(260).collect::<String>())).collect::<Vec<_>>().join("\n");
+        return Err(format!(
+            "the instructions differ at line {} of their listing; from line {}:\n    the Rust:\n{}\n    the Bravo:\n{}\n  the program ends:\n{}",
+            k + 1,
+            from + 1,
+            shown(&a),
+            shown(&b),
+            source.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()
+        ));
+    }
+    STEPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    STEPS_FUNCTIONS.fetch_add(plainest.iter().filter(|p| **p).count(), std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+pub fn exact_steps(score: &mut Score) {
+    let programs = STEPS.load(std::sync::atomic::Ordering::Relaxed);
+    if programs == 0 {
+        return;
+    }
+    score.check(
+        &format!(
+            "the compiler in Bravo, values into instructions: for a program made to be stepped through, every instruction of every function made of the plainest statements only (a name made, a place set, something given back, shown, a failure, a call by itself), with its line, its trees and its places, the Rust's: {} functions in {} of the programs above",
+            STEPS_FUNCTIONS.load(std::sync::atomic::Ordering::Relaxed),
+            programs
+        ),
         true,
         String::new,
     );

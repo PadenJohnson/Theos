@@ -7,7 +7,7 @@ use machine
 use "compiler_form"
 use "compiler_files"
 use "compiler_image"
-use "compiler_asked"
+use "compiler_steps"
 
 -- A text with what would break a line of a listing written out.
 function on_a_line(t: text) returns text
@@ -296,6 +296,8 @@ function made_listed(c: Checking, m: Made) returns text
         return "Nothing"
     else if m.what is m_local then
         return "Local({m.n})"
+    else if m.what is m_take then
+        return "Take({m.n})"
     else if m.what is m_constant then
         return "Constant({m.n - 1})"
     else if m.what is m_field then
@@ -343,7 +345,7 @@ function made_listed(c: Checking, m: Made) returns text
     else if m.what is m_not then
         return "Not({made_listed(c, m.kids[1])})"
     else if m.what is m_two then
-        return "Binary({sum_made[m.n + 1]}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+        return "Binary({op_listed(m.n mod 100, m.n div 100)}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
     else if m.what is m_and then
         return "And({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
     else if m.what is m_or then
@@ -1004,6 +1006,119 @@ function sums_said() returns text
     var out = ""
     for op from 0 to count(op_names) - 1
         out = out & "op {op_listed(op, 0)} {kind_names[op_kind(op) + 1]} {digit_of(op_sums(op))}{digit_of(op_compares(op))}{digit_of(op_of_wholes(op))}{digit_of(op_of_numbers(op))} {op_listed(op_with_constant(op), 0)} {op_listed(op_turned(op), 0)}\n"
+    end
+    return out
+end
+
+-- An instruction as it's listed: its kind's name and what it holds, as `step_shapes` says
+-- (`at`: which, from 1).
+function step_listed(l: Steps, at: whole) returns text
+    let shape = split(step_shapes[l.kinds[at] + 1], ":")
+    let numbers = [l.a[at], l.b[at], l.c[at], l.d[at]]
+    var next = 1
+    var out = ""
+    for each letter in bytes_of_text(shape[2])
+        if out is not "" then
+            out = out & ", "
+        end
+        if letter is 111 then
+            out = out & op_listed(l.ops[at] mod 100, l.ops[at] div 100)
+        else if letter is 107 then
+            out = out & "{l.ops[at]}"
+        else if letter is 70 then
+            out = out & "#" & hex_text(unsigned(double_bytes(l.reals[at]), 1, 8), 16)
+        else if letter is 102 then
+            out = out & "#" & hex_text(unsigned(float_bytes(l.reals[at]), 1, 4), 8)
+        else
+            if letter is 116 then
+                if numbers[next] is 1 then
+                    out = out & "true"
+                else
+                    out = out & "false"
+                end
+            else
+                out = out & "{numbers[next]}"
+            end
+            next = next + 1
+        end
+    end
+    if shape[2] is "" then
+        return shape[1]
+    end
+    return "{shape[1]}({out})"
+end
+
+-- A function's instructions as they were made, listed: a line for each with the line of
+-- the program it's for, then the trees and the places they name.
+function steps_listed(change out: text, c: Checking, l: Steps)
+    for at from 1 to count(l.kinds)
+        out = out & "  {l.lines[at]} {step_listed(l, at)}\n"
+    end
+    for k from 1 to count(l.trees)
+        out = out & "  tree {k - 1} {made_listed(c, l.trees[k])}\n"
+    end
+    for k from 1 to count(l.places)
+        out = out & "  place {k - 1} {place_listed(c, l.places[k])}\n"
+    end
+end
+
+function steps_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = "wrong\n"
+        return
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        out = "wrong\n"
+        return
+    end
+    let w = making_of(c, made)
+    for each f in made
+        var plainest = true
+        for each s in f.body.kids
+            if not plainest_line(s) then
+                plainest = false
+            end
+        end
+        if not plainest then
+            skip
+        end
+        let l = plainest_steps(w, f)
+        var changes_said = ""
+        var any = false
+        for each changed in f.changes
+            if changed then
+                any = true
+            end
+        end
+        if any then
+            for each changed in f.changes
+                if changes_said is not "" then
+                    changes_said = changes_said & ", "
+                end
+                changes_said = changes_said & digit_of(changed)
+            end
+        end
+        var gives = "-"
+        if f.gives.what is not s_unit then
+            gives = kind_names[kind_of(f.gives) + 1]
+        end
+        out = out & "chunk {f.name} slots={l.most} locals={l.locals} params={count(f.changes)} changes=[{changes_said}] gives={gives}\n"
+        steps_listed(change out, c, l)
+    end
+end
+
+-- The instructions of every function of a program that's made of the plainest statements
+-- only (made to be stepped through), listed; "wrong" if something's wrong with it.
+function steps_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try steps_said_into(change out, source, name, names, texts) else
+        return "wrong\n"
     end
     return out
 end

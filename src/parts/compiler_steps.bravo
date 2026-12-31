@@ -1,0 +1,1343 @@
+-- Bravo's compiler, written in Bravo: values into instructions. The third piece of the
+-- second stage.
+--
+-- A function's instructions are kept as rows of numbers (an instruction's kind, its sum,
+-- up to four numbers and a number with a fraction, and its line), with the trees and the
+-- places some of them name beside them. A value is worked out into a place of the
+-- function's frame: one of its names, or a working place after them. What needs no
+-- instructions of its own stays a tree for one instruction to work out (`Eval`); what
+-- calls a function, waits or catches a failure is worked out first, into working places,
+-- in the order written, and the tree made over to read those.
+--
+-- This is `src/bravo/lower.rs`'s `Lower` as far as values go (`value`, `operand`, `leaf`,
+-- `call` and what they ask), for a program made to be stepped through: nothing written
+-- into its callers, nothing kept among the constants. Held to it (`bravotest compiler`).
+
+use machine
+use maths
+use "compiler_asked"
+
+-- The kinds of instruction, by the number the image has for each: its name, then what it
+-- holds in order (`o` a sum, `k` a number kept where a sum would be, `u` a number, `i` one
+-- that may be below nought, `t` a truth, `F` a number with a fraction, `f` one that four
+-- bytes hold).
+let step_shapes = [
+    "Eval:uu",
+    "Do:u",
+    "Move:uu",
+    "Take:uu",
+    "Clear:u",
+    "Small:ui",
+    "Number:uF",
+    "Truth:ut",
+    "Binary:ouuu",
+    "BinaryK:ouui",
+    "BinaryF:ouuf",
+    "Not:uu",
+    "Field:uuu",
+    "Item:uuu",
+    "Put:uu",
+    "SetField:uuu",
+    "SetItem:uuu",
+    "Count:uu",
+    "Push:uu",
+    "Sorted:uuu",
+    "Shared:uuu",
+    "Jump:u",
+    "If:uu",
+    "Unless:uu",
+    "IfOp:ouuu",
+    "UnlessOp:ouuu",
+    "IfOpK:ouiu",
+    "UnlessOpK:ouiu",
+    "IfOpF:oufu",
+    "UnlessOpF:oufu",
+    "IfNothing:uu",
+    "IfSome:uu",
+    "Round:",
+    "EachNext:uuu",
+    "EntryNext:uu",
+    "RangeStart:u",
+    "RangeNext:uuu",
+    "RangeStep:uu",
+    "RepeatNext:uu",
+    "ChangeOpen:uuu",
+    "ChangeNext:u",
+    "ChangeBack:",
+    "ChangeClose:",
+    "ChangeNextIn:uuu",
+    "ChangeBackIn:uu",
+    "UnlessCase:uuu",
+    "Held:uuu",
+    "Open:u",
+    "Call:uuu",
+    "Return:u",
+    "ReturnNothing:",
+    "Fail:u",
+    "Try:uu",
+    "Tried:",
+    "Kit:kuuuu",
+    "Ask:uu",
+    "Show:u",
+    "Start:uuu",
+    "Join:",
+    "Native:u",
+    "Line:",
+    "ColumnOpen:",
+    "ColumnClose:t",
+    "Label:u",
+    "Button:uuu",
+    "TypeOn:uuu",
+    "Tick:uu",
+    "Slider:uuu",
+    "Space:",
+    "Every:uuu",
+    "Pick:uu",
+    "CanvasOpen:uu",
+    "CanvasClose:uuu",
+    "Typed:uuu",
+    "CanvasHeld:uuu",
+    "WindowClose:uuu",
+    "DialogClose:u",
+    "MenuClose:u",
+]
+let i_eval = 0
+let i_do = 1
+let i_move = 2
+let i_take = 3
+let i_clear = 4
+let i_small = 5
+let i_number = 6
+let i_truth = 7
+let i_binary = 8
+let i_binary_k = 9
+let i_binary_f = 10
+let i_not = 11
+let i_field = 12
+let i_item = 13
+let i_put = 14
+let i_set_field = 15
+let i_set_item = 16
+let i_count = 17
+let i_push = 18
+let i_jump = 21
+let i_if = 22
+let i_unless = 23
+let i_if_op = 24
+let i_unless_op = 25
+let i_if_op_k = 26
+let i_unless_op_k = 27
+let i_if_op_f = 28
+let i_unless_op_f = 29
+let i_if_nothing = 30
+let i_if_some = 31
+let i_open = 47
+let i_call = 48
+let i_return = 49
+let i_return_nothing = 50
+let i_fail = 51
+let i_try = 52
+let i_tried = 53
+let i_kit = 54
+let i_ask = 55
+let i_show = 56
+let i_line = 60
+
+-- No place: where an instruction says where an answer goes, it's thrown away.
+let nowhere = 4294967295
+
+-- Theos's own word that empties a list where it is (only this stage makes it).
+let own_empty = 53
+
+-- More sums by name.
+let op_sub_w = 1
+let op_div_w = 3
+let op_mod_w = 4
+let op_lt_w = 13
+
+-- A function's instructions as they're being made: the rows (an instruction's kind, its
+-- sum, four numbers, a number with a fraction, its line), the trees and the places they
+-- name, the sort of each of the frame's places, how many of those are the function's own
+-- names, the next working place that's free and the most there have been, and the line
+-- of the statement being turned into instructions.
+record Steps
+    kinds: list of whole = []
+    ops: list of whole = []
+    a: list of whole = []
+    b: list of whole = []
+    c: list of whole = []
+    d: list of whole = []
+    reals: list of number = []
+    lines: list of whole = []
+    trees: list of Made = no_mades
+    places: list of Made = no_mades
+    sorts: list of Sort = no_sorts
+    locals: whole = 0
+    temp: whole = 0
+    most: whole = 0
+    line: whole = 0
+    -- One of an app's parts; the window's description itself; a question's own instructions.
+    part: truth = false
+    window: truth = false
+    inner: truth = false
+end
+
+-- What turning every function into instructions shares: the checked program (its
+-- records' fields), the sort of each of its own values, the kind of value each function
+-- gives back, and which functions only work values out.
+record Making
+    c: Checking
+    constants: list of Sort = no_sorts
+    gives: list of whole = []
+    pure: list of truth = []
+end
+
+-- ---- the small things ------------------------------------------------------------------
+
+-- An instruction added: where it is (from 0).
+function step_put(change l: Steps, kind: whole, op: whole, a: whole, b: whole, c: whole, d: whole, real: number) returns whole
+    add(change l.kinds, kind)
+    add(change l.ops, op)
+    add(change l.a, a)
+    add(change l.b, b)
+    add(change l.c, c)
+    add(change l.d, d)
+    add(change l.reals, real)
+    add(change l.lines, l.line)
+    return count(l.kinds) - 1
+end
+
+function emit(change l: Steps, kind: whole, a: whole, b: whole, c: whole) returns whole
+    return step_put(change l, kind, 0, a, b, c, 0, 0.0)
+end
+
+function step_op(change l: Steps, kind: whole, op: whole, a: whole, b: whole, c: whole) returns whole
+    return step_put(change l, kind, op, a, b, c, 0, 0.0)
+end
+
+-- (An instruction that came from something with a line of its own: what goes wrong there
+-- is said to be on that line.)
+function step_at(change l: Steps, at: whole, line: whole)
+    if line is not 0 then
+        l.lines[at + 1] = line
+    end
+end
+
+function step_here(l: Steps) returns whole
+    return count(l.kinds)
+end
+
+-- Point a jump at where it goes.
+function step_patch(change l: Steps, at: whole, target: whole)
+    let kind = l.kinds[at + 1]
+    if kind is i_jump or kind is 40 or kind is i_try then
+        l.a[at + 1] = target
+    else if kind is i_if or kind is i_unless or kind is i_if_nothing or kind is i_if_some or kind is 34 or kind is 38 or kind is 37 or kind is i_if_op_f or kind is i_unless_op_f then
+        l.b[at + 1] = target
+    else if kind is i_if_op or kind is i_unless_op or kind is i_if_op_k or kind is i_unless_op_k or kind is 33 or kind is 36 or kind is 45 or kind is 43 then
+        l.c[at + 1] = target
+    end
+end
+
+-- Working places in a row: the first.
+function step_temps(change l: Steps, n: whole) returns whole
+    let t = l.temp
+    l.temp = l.temp + n
+    l.most = max(l.most, l.temp)
+    return t
+end
+
+function step_tree(change l: Steps, e: Made) returns whole
+    add(change l.trees, e)
+    return count(l.trees) - 1
+end
+
+-- A working place emptied once what was worked out into it has been used (not one of
+-- the function's names).
+function clear_working(change l: Steps, s: whole)
+    if s >= l.locals then
+        let at = emit(change l, i_clear, s, 0, 0)
+    end
+end
+
+-- A place read as a value: taken out of a working place, read where it is in a name.
+function read_of(l: Steps, place: whole) returns Made
+    if place >= l.locals then
+        return Made(what: m_take, n: place)
+    end
+    return Made(what: m_local, n: place)
+end
+
+-- ---- what's asked of a value, with the function's sorts ----------------------------------
+
+-- What sort something reachable is (a name, a field or an item of something that is, one
+-- of the program's own values), where it's known (`what` nought: it isn't).
+function sort_known(l: Steps, w: Making, e: Made) returns Sort
+    if e.what is m_local then
+        if e.n < l.locals and e.n < count(l.sorts) then
+            return l.sorts[e.n + 1]
+        end
+    else if e.what is m_constant then
+        if e.n >= 1 and e.n <= count(w.constants) then
+            return w.constants[e.n]
+        end
+    else if e.what is m_field then
+        let inner = sort_known(l, w, e.kids[1])
+        if inner.what is s_record and inner.which <= count(w.c.records) then
+            if e.n <= count(w.c.records[inner.which].sorts) then
+                return w.c.records[inner.which].sorts[e.n]
+            end
+        end
+    else if e.what is m_item then
+        let inner = sort_known(l, w, e.kids[1])
+        if inner.what is s_list then
+            return inner.inside[1]
+        end
+    end
+    return Sort(what: 0)
+end
+
+function kind_plain(kind: whole) returns truth
+    return kind is kind_whole or kind is kind_number or kind is kind_truth
+end
+
+-- What kind of value it is, where its sorts say.
+function value_kind(l: Steps, w: Making, e: Made) returns whole
+    if e.what is m_call then
+        if e.n >= 1 and e.n <= count(w.gives) then
+            return w.gives[e.n]
+        end
+        return kind_other
+    else if e.what is m_item then
+        -- (A byte, or a 16- or 32-bit number, out of a list of them is a whole number.)
+        let t = sort_known(l, w, e)
+        if t.what is s_byte or t.what is s_int16 or t.what is s_int32 then
+            return kind_whole
+        else if t.what is not 0 then
+            if kind_plain(kind_of(t)) then
+                return kind_of(t)
+            end
+        end
+        return kind_other
+    else if e.what is m_field then
+        let t = sort_known(l, w, e)
+        if t.what is 0 then
+            return kind_other
+        end
+        return kind_of(t)
+    end
+    return tree_kind(w.c, e, l.locals, l.sorts, w.constants)
+end
+
+-- (Is it no work, or quick work?)
+function quick_part(l: Steps, w: Making, x: Made) returns truth
+    return simple(x) or x.what is m_local or quick(l, w, x)
+end
+
+-- Is this worked out, by instructions machine code has, into a whole number, a number or a
+-- truth: a sum of such things, a field or an item, how many there are, a word for bits?
+-- (A name, or something written out, is no work.) In a tree handed over whole each step of
+-- it would cost dozens of times as much, so it's worked out before the tree is.
+function quick(l: Steps, w: Making, e: Made) returns truth
+    if e.what is m_two then
+        let kind = op_kind(e.n mod 100)
+        return (kind is kind_whole or kind is kind_number) and quick_part(l, w, e.kids[1]) and quick_part(l, w, e.kids[2])
+    else if e.what is m_kit then
+        if read_op(e) >= 0 then
+            return quick_part(l, w, e.kids[2])
+        end
+        let many = read_many_op(e)
+        if many >= 0 and many is not op_text_n then
+            return quick_part(l, w, e.kids[2]) and quick_part(l, w, e.kids[3])
+        end
+        if not word_sum(e.n, e.m).found then
+            return false
+        end
+        for each x in e.kids
+            if not quick_part(l, w, x) then
+                return false
+            end
+        end
+        return true
+    else if e.what is m_field then
+        return reachable(e.kids[1]) and kind_plain(value_kind(l, w, e))
+    else if e.what is m_item then
+        return (reachable(e.kids[1]) or e.kids[1].what is m_constant) and quick_part(l, w, e.kids[2]) and kind_plain(value_kind(l, w, e))
+    else if e.what is m_own then
+        if e.n is own_count then
+            if count(e.kids) is 1 then
+                if e.kids[1].what is not m_change then
+                    return reachable(e.kids[1])
+                end
+            end
+            return false
+        else if e.n is own_min_w or e.n is own_max_w or e.n is own_abs_w or e.n is own_whole_to_number then
+            for each x in e.kids
+                if x.what is m_change then
+                    return false
+                else if not quick_part(l, w, x) then
+                    return false
+                end
+            end
+            return true
+        end
+    end
+    return false
+end
+
+-- Has a tree a part that's `quick`? (Not one of a record's, a list's or a case's: each of
+-- those is worked out by itself already.)
+function has_quick(l: Steps, w: Making, e: Made) returns truth
+    if e.what is m_two or e.what is m_item or e.what is m_entry then
+        return quick(l, w, e.kids[1]) or quick(l, w, e.kids[2])
+    else if e.what is m_minus or e.what is m_field then
+        return quick(l, w, e.kids[1])
+    else if e.what is m_own or e.what is m_kit then
+        for each x in e.kids
+            if x.what is not m_change then
+                if quick(l, w, x) then
+                    return true
+                end
+            end
+        end
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                if quick(l, w, piece.kids[1]) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Can it be compared by an instruction: one of the function's names, or something that
+-- takes no room of its own (worked out by instructions into a whole number or a number,
+-- if need be)?
+function comparable(l: Steps, w: Making, e: Made) returns truth
+    return e.what is m_local or e.what is m_take or plain(e) or whole_work(l, w, e)
+end
+
+-- Worth working out into a place to compare by an instruction: what `comparable` says, or
+-- anything whose sort says it's a whole number, a number or a truth.
+function worth(l: Steps, w: Making, e: Made) returns truth
+    return comparable(l, w, e) or kind_plain(value_kind(l, w, e))
+end
+
+-- Worked out by instructions into a whole number or a number, with nothing made: a field
+-- of one of the function's records, a `machine` word for bits, `min`, `max` or `abs` of
+-- whole numbers, an item of one of its lists of numbers.
+function whole_work(l: Steps, w: Making, e: Made) returns truth
+    let kind = value_kind(l, w, e)
+    if kind is not kind_whole and kind is not kind_number then
+        return false
+    end
+    if e.what is m_field then
+        return e.kids[1].what is m_local
+    else if e.what is m_kit then
+        if not word_sum(e.n, e.m).found then
+            return false
+        end
+        for each x in e.kids
+            if not comparable(l, w, x) then
+                return false
+            end
+        end
+        return true
+    else if e.what is m_own then
+        if e.n is own_min_w or e.n is own_max_w or e.n is own_abs_w then
+            for each x in e.kids
+                if x.what is m_change then
+                    return false
+                else if not comparable(l, w, x) then
+                    return false
+                end
+            end
+            return true
+        end
+    else if e.what is m_item then
+        return (e.kids[1].what is m_local or e.kids[1].what is m_constant) and (plain_index(e.kids[2]) or quick(l, w, e.kids[2]))
+    end
+    return false
+end
+
+-- Are these two texts being compared (which comes first; or whether they're the same,
+-- where their sorts say both are texts), or two things of any kind that takes room of
+-- its own, each in a place already or to be worked out into one whatever is done with it?
+-- Then an instruction compares them.
+function two_texts(l: Steps, w: Making, op: whole, x: Made, y: Made) returns truth
+    if op >= op_lt_t and op <= op_ge_t then
+        return true
+    else if op is op_eq or op is op_ne then
+        if is_text(l, w, x) and is_text(l, w, y) then
+            return true
+        end
+        return is_placed(l, w, x) and is_placed(l, w, y)
+    end
+    return false
+end
+
+function is_text(l: Steps, w: Making, e: Made) returns truth
+    return e.what is m_text or sort_known(l, w, e).what is s_text
+end
+
+function is_placed(l: Steps, w: Making, e: Made) returns truth
+    if kind_plain(value_kind(l, w, e)) or plain(e) then
+        return false
+    end
+    return e.what is m_local or e.what is m_take or busy(e)
+end
+
+-- ---- values into places ------------------------------------------------------------------
+
+-- A value where an instruction can use it: the place it's already in, if it's one of the
+-- function's names (unless something later could change it first), or a working place
+-- it's worked out into.
+function operand(change l: Steps, w: Making, e: Made, changed_later: truth) returns whole
+    if e.what is m_local and not changed_later then
+        return e.n
+    else if e.what is m_take then
+        return e.n
+    end
+    let t = step_temps(change l, 1)
+    value_into(change l, w, e, t)
+    return t
+end
+
+-- The same as a tree for a tree to hold. `early`: it has to be read now, before what
+-- comes after it is worked out (something after it calls a function, or waits); then
+-- anything that isn't written out in full is worked out into a working place, which the
+-- tree reads. Otherwise it stays as it is, unless it needs instructions itself, or is
+-- quicker worked out by them.
+function leaf(change l: Steps, w: Making, e: Made, early: truth, changed_later: truth) returns Made
+    if simple(e) then
+        return e
+    end
+    if e.what is m_local then
+        if not changed_later then
+            return e
+        end
+    else if not early and not busy(e) and not quick(l, w, e) then
+        return e
+    end
+    let t = step_temps(change l, 1)
+    value_into(change l, w, e, t)
+    return Made(what: m_take, n: t)
+end
+
+-- Several in the order they're worked out, each read before whatever comes after it:
+-- `works[k]` says whether the k-th needs instructions (or is quicker by them), `hands[k]`
+-- whether it hands something over to be changed; what comes back says of each whether
+-- something after it does the one (`early`) and the other (`changed`).
+function leaves(change l: Steps, w: Making, all: list of Made) returns list of Made
+    var works: list of truth = []
+    var hands: list of truth = []
+    for each e in all
+        add(change works, busy(e) or quick(l, w, e))
+        add(change hands, changes(e))
+    end
+    var early = false
+    var changed = false
+    var earlies: list of truth = []
+    var changeds: list of truth = []
+    for each e in all
+        add(change earlies, false)
+        add(change changeds, false)
+    end
+    var k = count(all)
+    while k >= 1
+        earlies[k] = early
+        changeds[k] = changed
+        early = early or works[k]
+        changed = changed or hands[k]
+        k = k - 1
+    end
+    var out: list of Made = []
+    for n from 1 to count(all)
+        add(change out, leaf(change l, w, all[n], earlies[n], changeds[n]))
+    end
+    return out
+end
+
+-- A place to put something, with whatever in it needs instructions worked out first
+-- (`early`: everything in it that's worked out at all).
+function place_made(change l: Steps, w: Making, p: Made, early: truth) returns Made
+    -- (Once anything in it is worked out early, everything in it is, in order.)
+    if not early and not busy_place(p) then
+        return p
+    end
+    if p.what is m_at_field then
+        return Made(what: m_at_field, n: p.n, kids: [place_made(change l, w, p.kids[1], true)])
+    else if p.what is m_at_item or p.what is m_at_entry then
+        let inner = place_made(change l, w, p.kids[1], true)
+        return Made(
+            what: p.what,
+            kids: [inner, leaf(change l, w, p.kids[2], true, true)],
+            line: p.line,
+        )
+    end
+    return p
+end
+
+-- (A place noted among the function's places: which it is.)
+function a_place(change l: Steps, w: Making, p: Made) returns whole
+    let made = place_made(change l, w, p, false)
+    add(change l.places, made)
+    return count(l.places) - 1
+end
+
+-- What's handed to a function of Theos's own, in order.
+function handed_made(change l: Steps, w: Making, args: list of Made) returns list of Made
+    var works: list of truth = []
+    var hands: list of truth = []
+    for each a in args
+        if a.what is m_change then
+            add(change works, busy_place(a.kids[1]))
+            add(change hands, true)
+        else
+            add(change works, busy(a) or quick(l, w, a))
+            add(change hands, changes(a))
+        end
+    end
+    var early = false
+    var changed = false
+    var earlies: list of truth = []
+    var changeds: list of truth = []
+    for each a in args
+        add(change earlies, false)
+        add(change changeds, false)
+    end
+    var k = count(args)
+    while k >= 1
+        earlies[k] = early
+        changeds[k] = changed
+        early = early or works[k]
+        changed = changed or hands[k]
+        k = k - 1
+    end
+    var out: list of Made = []
+    for n from 1 to count(args)
+        let a = args[n]
+        if a.what is m_change then
+            add(
+                change out,
+                Made(what: m_change, kids: [place_made(change l, w, a.kids[1], earlies[n])]),
+            )
+        else
+            add(change out, leaf(change l, w, a, earlies[n], changeds[n]))
+        end
+    end
+    return out
+end
+
+-- A value worked out into one of the function's own names, which what's worked out may
+-- read: nothing is written there until the value's whole. (Only what begins with `and`,
+-- `or`, `or else`, `try` or `from` writes to its place before it's done.)
+function settled(change l: Steps, w: Making, e: Made, dst: whole)
+    if e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_try or e.what is m_from then
+        let t = step_temps(change l, 1)
+        value_into(change l, w, e, t)
+        let at = emit(change l, i_take, dst, t, 0)
+    else
+        value_into(change l, w, e, dst)
+    end
+end
+
+-- A call of one of the program's functions: what it's handed into a row of working
+-- places (what's handed over to be changed is found, and taken when the call is made),
+-- then the call.
+function call_into(change l: Steps, w: Making, e: Made, dst: whole)
+    let args = e.kids
+    let at = step_temps(change l, count(args))
+    -- (What's handed over to be changed is opened last, just before the call, where
+    -- nothing worked out after it could change it. That's when every value after the
+    -- first such place only reads; otherwise each in the order written.)
+    var quiet_after = true
+    var seen = false
+    for each a in args
+        if a.what is m_change then
+            seen = true
+        else if seen then
+            if busy(a) or changes(a) then
+                quiet_after = false
+            end
+        end
+    end
+    -- (And when everything handed over is one of the function's names by itself.)
+    var names_only = true
+    for each a in args
+        if a.what is m_change then
+            if a.kids[1].what is not m_at_local then
+                names_only = false
+            end
+        end
+    end
+    if quiet_after or names_only then
+        var handed: list of Made = []
+        for k from 1 to count(args)
+            if args[k].what is m_change then
+                add(change handed, args[k].kids[1])
+            else
+                value_into(change l, w, args[k], at + k - 1)
+            end
+        end
+        for each p in handed
+            let which = a_place(change l, w, p)
+            step_at(change l, emit(change l, i_open, which, 0, 0), e.line)
+        end
+    else
+        for k from 1 to count(args)
+            if args[k].what is m_change then
+                let which = a_place(change l, w, args[k].kids[1])
+                step_at(change l, emit(change l, i_open, which, 0, 0), e.line)
+            else
+                value_into(change l, w, args[k], at + k - 1)
+            end
+        end
+    end
+    step_at(change l, emit(change l, i_call, e.n - 1, at, dst), e.line)
+end
+
+-- A record, a list or a case made of parts worked out first where they need to be: each
+-- such part into a working place, in order (a name read where it is, unless something
+-- after it hands it over to be changed), then the thing made of those by one instruction.
+function made_of_parts(change l: Steps, w: Making, e: Made, dst: whole)
+    var hands_after: list of truth = []
+    for each f in e.kids
+        add(change hands_after, false)
+    end
+    var changed = false
+    var k = count(e.kids)
+    while k >= 1
+        hands_after[k] = changed
+        changed = changed or changes(e.kids[k])
+        k = k - 1
+    end
+    var made: list of Made = []
+    for n from 1 to count(e.kids)
+        let f = e.kids[n]
+        if made_of(f) and not (f.what is m_local and hands_after[n]) then
+            add(change made, f)
+        else
+            add(change made, read_of(l, operand(change l, w, f, hands_after[n])))
+        end
+    end
+    let tree = step_tree(change l, Made(what: e.what, n: e.n, m: e.m, kids: made))
+    let at = emit(change l, i_eval, tree, dst, 0)
+end
+
+-- A value worked out into a place.
+function value_into(change l: Steps, w: Making, e: Made, dst: whole)
+    if e.what is m_kit then
+        -- (`machine`'s words for bits, and `maths`'s of numbers, are sums, and done as sums.)
+        let sum = word_sum(e.n, e.m)
+        if sum.found then
+            var first = made_whole(0)
+            if count(e.kids) >= 1 then
+                first = e.kids[1]
+            end
+            var second = made_whole(0)
+            if sum.alone then
+                if op_of_numbers(sum.op) then
+                    second = Made(what: m_number, real: sum.other)
+                else
+                    second = made_whole(sum.other)
+                end
+            else if count(e.kids) >= 2 then
+                second = e.kids[2]
+            end
+            value_into(
+                change l,
+                w,
+                Made(what: m_two, n: sum.op + 100 * sum.which, kids: [first, second], line: e.line),
+                dst,
+            )
+            return
+        end
+        -- (And its words that read a number out of a list of bytes are a sum of the list
+        -- and the place.)
+        let read = read_op(e)
+        if read >= 0 then
+            value_into(
+                change l,
+                w,
+                Made(what: m_two, n: read, kids: [e.kids[1], e.kids[2]], line: e.line),
+                dst,
+            )
+            return
+        end
+        -- (And with how many bytes not written out: the place and how many worked out into
+        -- two working places in a row, which the instruction names the first of.)
+        let many = read_many_op(e)
+        if many >= 0 then
+            if quick_part(l, w, e.kids[2]) and quick_part(l, w, e.kids[3]) then
+                let t = step_temps(change l, 2)
+                value_into(change l, w, e.kids[2], t)
+                value_into(change l, w, e.kids[3], t + 1)
+                step_at(change l, step_op(change l, i_binary, many, dst, e.kids[1].n, t), e.line)
+                return
+            end
+        end
+    end
+    if e.what is m_local then
+        if e.n is not dst then
+            let at = emit(change l, i_move, dst, e.n, 0)
+        end
+    else if e.what is m_take then
+        if e.n is not dst then
+            let at = emit(change l, i_take, dst, e.n, 0)
+        end
+    else if e.what is m_whole and e.n >= -2147483648 and e.n <= 2147483647 then
+        let at = emit(change l, i_small, dst, e.n, 0)
+    else if e.what is m_minus and small(e).what is m_whole then
+        -- (A whole number written out with a minus sign, as it is.)
+        let at = emit(change l, i_small, dst, small(e).n, 0)
+    else if e.what is m_minus and minus_of_number(e) then
+        let at = step_put(change l, i_number, 0, dst, 0, 0, 0, e.kids[1].real * -1.0)
+    else if e.what is m_minus and e.n is 1 and value_kind(l, w, e.kids[1]) is kind_number then
+        -- (A number with a minus sign before it: a sum of the one number.)
+        let x = operand(change l, w, e.kids[1], false)
+        step_at(change l, step_put(change l, i_binary_f, op_neg_n, dst, x, 0, 0, 0.0), e.line)
+    else if e.what is m_own and e.n is own_abs_n and abs_of_number(l, w, e) then
+        let x = operand(change l, w, e.kids[1], false)
+        step_at(change l, step_put(change l, i_binary_f, op_abs_n, dst, x, 0, 0, 0.0), e.line)
+    else if e.what is m_truth then
+        let at = emit(change l, i_truth, dst, e.n, 0)
+    else if e.what is m_number then
+        let at = step_put(change l, i_number, 0, dst, 0, 0, 0, e.real)
+    else if e.what is m_two and e.n is op_join then
+        joined_into(change l, w, e, dst)
+    else if e.what is m_two and (op_sums(e.n mod 100) or ((e.n is op_eq or e.n is op_ne) and worth(l, w, e.kids[1]) and worth(l, w, e.kids[2])) or two_texts(l, w, e.n, e.kids[1], e.kids[2])) then
+        let op = e.n mod 100
+        let little = small(e.kids[2])
+        if op_of_wholes(op) and little.what is m_whole then
+            let x = operand(change l, w, e.kids[1], false)
+            -- (By a power of two written out, `div` is the bits moved down that many
+            -- places and `mod` the low bits, for any whole number, those below nought too.)
+            var does = e.n
+            var k = little.n
+            if (op is op_div_w or op is op_mod_w) and k > 0 then
+                if bits_and(k, k - 1) is 0 then
+                    k = first_one(k)
+                    if op is op_div_w then
+                        does = op_shr_w
+                    else
+                        does = op_low_w
+                    end
+                end
+            end
+            step_at(change l, step_op(change l, i_binary_k, does, dst, x, k), e.line)
+        else if op_of_numbers(op) and short(e.kids[2]) then
+            let x = operand(change l, w, e.kids[1], false)
+            step_at(
+                change l,
+                step_put(change l, i_binary_f, e.n, dst, x, 0, 0, e.kids[2].real),
+                e.line,
+            )
+        else
+            let later = changes(e.kids[2])
+            let x = operand(change l, w, e.kids[1], later)
+            let y = operand(change l, w, e.kids[2], false)
+            step_at(change l, step_op(change l, i_binary, e.n, dst, x, y), e.line)
+        end
+    else if e.what is m_not then
+        let x = operand(change l, w, e.kids[1], false)
+        let at = emit(change l, i_not, dst, x, 0)
+    else if e.what is m_and or e.what is m_or then
+        value_into(change l, w, e.kids[1], dst)
+        var over = 0
+        if e.what is m_and then
+            over = emit(change l, i_unless, dst, 0, 0)
+        else
+            over = emit(change l, i_if, dst, 0, 0)
+        end
+        value_into(change l, w, e.kids[2], dst)
+        step_patch(change l, over, step_here(l))
+    else if e.what is m_or_else and name_is_plain(l, dst) then
+        -- (Into a name that's a whole number, a number or a truth, the side that may be
+        -- nothing is worked out in a working place first: such a name never holds nothing,
+        -- even for a moment.)
+        let t = step_temps(change l, 1)
+        value_into(change l, w, e.kids[1], t)
+        let some = emit(change l, i_if_some, t, 0, 0)
+        let cleared = emit(change l, i_clear, t, 0, 0)
+        value_into(change l, w, e.kids[2], dst)
+        let over = emit(change l, i_jump, 0, 0, 0)
+        step_patch(change l, some, step_here(l))
+        let taken = emit(change l, i_take, dst, t, 0)
+        step_patch(change l, over, step_here(l))
+    else if e.what is m_or_else then
+        value_into(change l, w, e.kids[1], dst)
+        let over = emit(change l, i_if_some, dst, 0, 0)
+        value_into(change l, w, e.kids[2], dst)
+        step_patch(change l, over, step_here(l))
+    else if e.what is m_field and e.kids[1].what is m_local then
+        let at = emit(change l, i_field, dst, e.kids[1].n, e.n - 1)
+    else if e.what is m_field and reachable(e.kids[1]) then
+        -- (A field of a field: the outer one into a working place first, which is emptied
+        -- again at once, so that nothing holds the record a moment longer than it's needed.)
+        let s = operand(change l, w, e.kids[1], false)
+        let at = emit(change l, i_field, dst, s, e.n - 1)
+        clear_working(change l, s)
+    else if e.what is m_item and (reachable(e.kids[1]) or e.kids[1].what is m_constant) then
+        -- (Its number worked out first, whatever it is, then the list, as the tree does it.)
+        let i = operand(change l, w, e.kids[2], false)
+        let s = operand(change l, w, e.kids[1], false)
+        step_at(change l, emit(change l, i_item, dst, s, i), e.line)
+        clear_working(change l, s)
+    else if e.what is m_own and e.n is own_count and count_of_name(e) then
+        let at = emit(change l, i_count, dst, e.kids[1].n, 0)
+    else if e.what is m_own and e.n is own_count and counted(e) then
+        let s = operand(change l, w, e.kids[1], false)
+        let at = emit(change l, i_count, dst, s, 0)
+        clear_working(change l, s)
+    else if e.what is m_own and (e.n is own_min_w or e.n is own_max_w) and two_values(e) then
+        -- `min` and `max` of whole numbers: by instructions, the answer made in a working
+        -- place first where it goes into one of the names it may read.
+        let later = changes(e.kids[2])
+        let x = operand(change l, w, e.kids[1], later)
+        let y = operand(change l, w, e.kids[2], false)
+        var t = dst
+        if dst < l.locals or dst is x or dst is y then
+            t = step_temps(change l, 1)
+        end
+        let moved = emit(change l, i_move, t, x, 0)
+        -- (The other one where it's the bigger, for `max`; the smaller, for `min`.)
+        var keep = 0
+        if e.n is own_max_w then
+            keep = step_op(change l, i_unless_op, op_lt_w, x, y, 0)
+        else
+            keep = step_op(change l, i_unless_op, op_lt_w, y, x, 0)
+        end
+        step_at(change l, keep, e.line)
+        let other = emit(change l, i_move, t, y, 0)
+        step_patch(change l, keep, step_here(l))
+        if t is not dst then
+            let taken = emit(change l, i_take, dst, t, 0)
+        end
+    else if e.what is m_own and e.n is own_abs_w and count(e.kids) is 1 and e.kids[1].what is not m_change then
+        let x = operand(change l, w, e.kids[1], false)
+        var t = dst
+        if dst < l.locals or dst is x then
+            t = step_temps(change l, 1)
+        end
+        let moved = emit(change l, i_move, t, x, 0)
+        let keep = step_op(change l, i_unless_op_k, op_lt_w, t, 0, 0)
+        step_at(change l, keep, e.line)
+        let zero = step_temps(change l, 1)
+        let nought = emit(change l, i_small, zero, 0, 0)
+        step_at(change l, step_op(change l, i_binary, op_sub_w, t, zero, t), e.line)
+        step_patch(change l, keep, step_here(l))
+        if t is not dst then
+            let taken = emit(change l, i_take, dst, t, 0)
+        end
+    else if (e.what is m_record or e.what is m_list or e.what is m_case) and has_part_to_work(e) then
+        made_of_parts(change l, w, e, dst)
+    else if e.what is m_call then
+        call_into(change l, w, e, dst)
+    else if e.what is m_own and e.n is own_ask then
+        if count(e.kids) is 0 then
+            return
+        end
+        if e.kids[1].what is m_change then
+            return
+        end
+        let question = operand(change l, w, e.kids[1], false)
+        step_at(change l, emit(change l, i_ask, dst, question, 0), e.line)
+    else if e.what is m_kit and kit_words[e.n][e.m].waits is not 0 then
+        let n = min(count(e.kids), 8)
+        let at = step_temps(change l, n)
+        for j from 1 to n
+            value_into(change l, w, e.kids[j], at + j - 1)
+        end
+        step_at(change l, step_put(change l, i_kit, e.n - 1, e.m - 1, n, at, dst, 0.0), e.line)
+    else if e.what is m_try then
+        let handler = emit(change l, i_try, 0, e.n, 0)
+        value_into(change l, w, e.kids[1], dst)
+        let tried = emit(change l, i_tried, 0, 0, 0)
+        let over = emit(change l, i_jump, 0, 0, 0)
+        step_patch(change l, handler, step_here(l))
+        value_into(change l, w, e.kids[2], dst)
+        step_patch(change l, over, step_here(l))
+    else if not busy(e) and not has_quick(l, w, e) then
+        let tree = step_tree(change l, e)
+        let at = emit(change l, i_eval, tree, dst, 0)
+    else
+        -- What's left has something in it that needs instructions, or is quicker by them:
+        -- that's worked out first, into working places, and the tree made over to read those.
+        let tree = step_tree(change l, made_over(change l, w, e))
+        let at = emit(change l, i_eval, tree, dst, 0)
+    end
+end
+
+-- (A minus sign before a number written out that isn't beyond every number.)
+function minus_of_number(e: Made) returns truth
+    if e.kids[1].what is not m_number then
+        return false
+    end
+    return finite(e.kids[1].real)
+end
+
+function abs_of_number(l: Steps, w: Making, e: Made) returns truth
+    if count(e.kids) is not 1 then
+        return false
+    end
+    if e.kids[1].what is m_change then
+        return false
+    end
+    return value_kind(l, w, e.kids[1]) is kind_number
+end
+
+-- (Is the place one of the function's names, of a sort that takes no room of its own?)
+function name_is_plain(l: Steps, dst: whole) returns truth
+    if dst < l.locals and dst < count(l.sorts) then
+        return kind_plain(kind_of(l.sorts[dst + 1]))
+    end
+    return false
+end
+
+function count_of_name(e: Made) returns truth
+    if count(e.kids) is not 1 then
+        return false
+    end
+    return e.kids[1].what is m_local
+end
+
+function two_values(e: Made) returns truth
+    if count(e.kids) is not 2 then
+        return false
+    end
+    return e.kids[1].what is not m_change and e.kids[2].what is not m_change
+end
+
+function has_part_to_work(e: Made) returns truth
+    for each f in e.kids
+        if not made_of(f) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Two things joined (`a & b`), each in a place: an instruction. Several joined in a row,
+-- `a & b & c`: every piece into a place first, in the order written, so that whatever
+-- goes wrong in one goes wrong before anything is joined; then the first two joined into
+-- a working place and each of the rest onto that where it lies. And where the first is
+-- the very name the whole goes into and no other piece reads it, `s = s & line & "\n"`,
+-- each piece is joined onto the name's own value, which is never copied.
+function joined_into(change l: Steps, w: Making, e: Made, dst: whole)
+    var pieces: list of Made = [e.kids[2]]
+    var ats: list of whole = [e.line]
+    var first = e.kids[1]
+    while first.what is m_two and first.n is op_join
+        insert(change pieces, 1, first.kids[2])
+        insert(change ats, 1, first.line)
+        first = first.kids[1]
+    end
+    -- (Does anything after each hand something over to be changed? Then a name before it
+    -- is read now, not where it is later.)
+    var later: list of truth = [false]
+    for each piece in pieces
+        add(change later, false)
+    end
+    var k = count(pieces)
+    while k >= 1
+        later[k] = later[k + 1] or changes(pieces[k])
+        k = k - 1
+    end
+    var onto_itself = count(pieces) > 1 and dst < l.locals and first.what is m_local and first.n is dst
+    if onto_itself then
+        for each piece in pieces
+            if not apart(piece, dst) then
+                onto_itself = false
+            end
+        end
+    end
+    var x = dst
+    if not onto_itself then
+        x = operand(change l, w, first, later[1])
+    end
+    var places: list of whole = []
+    for n from 1 to count(pieces)
+        add(change places, operand(change l, w, pieces[n], later[n + 1]))
+    end
+    if count(places) is 1 then
+        step_at(change l, step_op(change l, i_binary, op_join, dst, x, places[1]), ats[1])
+    else if onto_itself then
+        for n from 1 to count(places)
+            step_at(change l, step_op(change l, i_binary, op_join, dst, dst, places[n]), ats[n])
+        end
+    else
+        let t = step_temps(change l, 1)
+        var onto = x
+        for n from 1 to count(places)
+            step_at(change l, step_op(change l, i_binary, op_join, t, onto, places[n]), ats[n])
+            onto = t
+        end
+        let taken = emit(change l, i_take, dst, t, 0)
+    end
+end
+
+-- A tree with what in it needs instructions (or is quicker by them) worked out first,
+-- into working places, made over to read those.
+function made_over(change l: Steps, w: Making, e: Made) returns Made
+    if e.what is m_two then
+        let both = leaves(change l, w, [e.kids[1], e.kids[2]])
+        return Made(what: m_two, n: e.n, kids: both, line: e.line)
+    else if e.what is m_minus then
+        return Made(
+            what: m_minus,
+            n: e.n,
+            kids: [leaf(change l, w, e.kids[1], false, false)],
+            line: e.line,
+        )
+    else if e.what is m_field then
+        return Made(what: m_field, n: e.n, kids: [leaf(change l, w, e.kids[1], false, false)])
+    else if e.what is m_item or e.what is m_entry then
+        -- (The item's number and the key are worked out before the list and the table, as
+        -- the tree does it.)
+        let both = leaves(change l, w, [e.kids[2], e.kids[1]])
+        return Made(what: e.what, kids: [both[2], both[1]], line: e.line)
+    else if e.what is m_own then
+        return Made(what: m_own, n: e.n, kids: handed_made(change l, w, e.kids), line: e.line)
+    else if e.what is m_kit then
+        return Made(what: m_kit, n: e.n, m: e.m, kids: leaves(change l, w, e.kids), line: e.line)
+    else if e.what is m_kept then
+        return Made(
+            what: m_kept,
+            kids: [leaf(change l, w, e.kids[1], false, false)],
+            line: e.line,
+            sort: e.sort,
+        )
+    else if e.what is m_record or e.what is m_case or e.what is m_list then
+        return Made(what: e.what, n: e.n, m: e.m, kids: leaves(change l, w, e.kids))
+    else if e.what is m_table then
+        var flat: list of Made = []
+        for each pair in e.kids
+            add(change flat, pair.kids[1])
+            add(change flat, pair.kids[2])
+        end
+        let worked = leaves(change l, w, flat)
+        var pairs: list of Made = []
+        for k from 1 to count(e.kids)
+            add(change pairs, Made(what: e.kids[k].what, kids: [worked[k * 2 - 1], worked[k * 2]]))
+        end
+        return Made(what: m_table, kids: pairs)
+    else if e.what is m_pieces then
+        var works: list of truth = []
+        var hands: list of truth = []
+        for each piece in e.kids
+            if piece.what is m_worked then
+                add(change works, busy(piece.kids[1]) or quick(l, w, piece.kids[1]))
+                add(change hands, changes(piece.kids[1]))
+            else
+                add(change works, false)
+                add(change hands, false)
+            end
+        end
+        var early = false
+        var changed = false
+        var earlies = works
+        var changeds = hands
+        var k = count(e.kids)
+        while k >= 1
+            earlies[k] = early
+            changeds[k] = changed
+            early = early or works[k]
+            changed = changed or hands[k]
+            k = k - 1
+        end
+        var out: list of Made = []
+        for n from 1 to count(e.kids)
+            let piece = e.kids[n]
+            if piece.what is m_worked then
+                add(
+                    change out,
+                    Made(
+                        what: m_worked,
+                        kids: [leaf(change l, w, piece.kids[1], earlies[n], changeds[n])],
+                    ),
+                )
+            else
+                add(change out, piece)
+            end
+        end
+        return Made(what: m_pieces, kids: out)
+    end
+    return e
+end
+
+-- ---- the plainest statements -------------------------------------------------------------
+
+-- A list emptied where it is, as a tree done for what it does.
+function emptied(change l: Steps, p: Made, e: Made, line: whole)
+    let tree = step_tree(
+        change l,
+        Made(what: m_own, n: own_empty, kids: [Made(what: m_change, kids: [p]), e], line: line),
+    )
+    let at = emit(change l, i_do, tree, 0, 0)
+end
+
+-- Is a statement one of the plainest (a name made, a place set, something given back,
+-- shown, a failure, a call by itself), with no question in it? Those are what this piece
+-- makes instructions for.
+function plainest_line(s: Made) returns truth
+    if not (s.what is m_let or s.what is m_assign or s.what is m_return or s.what is m_show or s.what is m_fail or s.what is m_line_call) then
+        return false
+    end
+    var size = 0
+    for each part in s.kids
+        if part.what is m_none then
+            skip
+        end
+        if part.what is m_at_local or part.what is m_at_field or part.what is m_at_item or part.what is m_at_entry then
+            if not inline_place(part, 0, change size) then
+                return false
+            end
+        else if not inline_value(part, 0, change size) then
+            return false
+        end
+    end
+    return true
+end
+
+-- One of the plainest statements, into instructions.
+function line_into(change l: Steps, w: Making, s: Made)
+    let line = s.line
+    if s.what is m_let then
+        if empty_list(s.kids[1]) then
+            emptied(change l, Made(what: m_at_local, n: s.n), s.kids[1], line)
+        else
+            value_into(change l, w, s.kids[1], s.n)
+        end
+    else if s.what is m_assign then
+        let p = s.kids[1]
+        let e = s.kids[2]
+        if empty_list(e) and (p.what is m_at_local or (p.what is m_at_field and p.kids[1].what is m_at_local)) then
+            emptied(change l, p, e, line)
+        else if p.what is m_at_local then
+            settled(change l, w, e, p.n)
+        else if p.what is m_at_field and p.kids[1].what is m_at_local then
+            -- A variable's own field, straight there.
+            let v = operand(change l, w, e, false)
+            let at = emit(change l, i_set_field, p.kids[1].n, p.n - 1, v)
+        else if p.what is m_at_item and p.kids[1].what is m_at_local and not changes(p.kids[2]) then
+            -- (The value first, then the item's number, as the tree does it.)
+            let later = busy(p.kids[2])
+            let v = operand(change l, w, e, later)
+            let i = operand(change l, w, p.kids[2], false)
+            step_at(change l, emit(change l, i_set_item, p.kids[1].n, i, v), p.line)
+        else if p.what is m_at_item and field_of_name(p.kids[1]) and not changes(p.kids[2]) then
+            -- An item of a variable's field's list: the item's number worked out into a
+            -- place first (after the value), so machine code can find the item.
+            let later = busy(p.kids[2])
+            let v = operand(change l, w, e, later)
+            let i = operand(change l, w, p.kids[2], false)
+            add(
+                change l.places,
+                Made(what: m_at_item, kids: [p.kids[1], read_of(l, i)], line: p.line),
+            )
+            let at = emit(change l, i_put, count(l.places) - 1, v, 0)
+        else
+            let v = step_temps(change l, 1)
+            value_into(change l, w, e, v)
+            let which = a_place(change l, w, p)
+            let at = emit(change l, i_put, which, v, 0)
+        end
+    else if s.what is m_return then
+        if s.kids[1].what is m_none then
+            let at = emit(change l, i_return_nothing, 0, 0, 0)
+        else
+            let v = operand(change l, w, s.kids[1], false)
+            let at = emit(change l, i_return, v, 0, 0)
+        end
+    else if s.what is m_show then
+        let v = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_show, v, 0, 0)
+    else if s.what is m_fail then
+        let v = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_fail, v, 0, 0)
+    else if s.what is m_line_call then
+        let e = s.kids[1]
+        if e.what is m_call then
+            call_into(change l, w, e, nowhere)
+        else if e.what is m_own and e.n is own_add and adds_to_name(e) then
+            -- (Something added to the end of one of the function's own lists: an
+            -- instruction of its own, the value worked out first.)
+            let v = operand(change l, w, e.kids[2], false)
+            let at = emit(change l, i_push, e.kids[1].kids[1].n, v, 0)
+        else if e.what is m_own and e.n is own_add and adds_to_field(e) then
+            -- (And to the end of a list that's a field of one of them.)
+            let v = operand(change l, w, e.kids[2], false)
+            let tree = step_tree(
+                change l,
+                Made(what: m_own, n: own_add, kids: [e.kids[1], read_of(l, v)], line: e.line),
+            )
+            let at = emit(change l, i_do, tree, 0, 0)
+        else if not busy(e) then
+            let tree = step_tree(change l, e)
+            let at = emit(change l, i_do, tree, 0, 0)
+        else
+            let t = step_temps(change l, 1)
+            value_into(change l, w, e, t)
+            let at = emit(change l, i_clear, t, 0, 0)
+        end
+    end
+end
+
+function field_of_name(p: Made) returns truth
+    if p.what is not m_at_field then
+        return false
+    end
+    return p.kids[1].what is m_at_local
+end
+
+function adds_to_name(e: Made) returns truth
+    if count(e.kids) is not 2 then
+        return false
+    end
+    if e.kids[1].what is not m_change or e.kids[2].what is m_change then
+        return false
+    end
+    return e.kids[1].kids[1].what is m_at_local
+end
+
+function adds_to_field(e: Made) returns truth
+    if count(e.kids) is not 2 then
+        return false
+    end
+    if e.kids[1].what is not m_change or e.kids[2].what is m_change then
+        return false
+    end
+    return field_of_name(e.kids[1].kids[1])
+end
+
+-- A function of the plainest statements only, into instructions (made to be stepped
+-- through: each line begins with `Line`).
+function plainest_steps(w: Making, f: FunctionMade) returns Steps
+    var l = Steps(sorts: f.sorts, locals: f.slots, temp: f.slots, most: f.slots, line: f.line)
+    for each s in f.body.kids
+        let mark = l.temp
+        l.line = s.line
+        let began = emit(change l, i_line, 0, 0, 0)
+        line_into(change l, w, s)
+        l.temp = mark
+    end
+    l.line = f.line
+    let ends = emit(change l, i_return_nothing, 0, 0, 0)
+    return l
+end
+
+-- What making instructions shares, for a checked program.
+function making_of(c: Checking, made: list of FunctionMade) returns Making
+    var constants: list of Sort = []
+    for each known in c.constants
+        add(change constants, known.sort)
+    end
+    var returns_kinds: list of whole = []
+    for each f in made
+        add(change returns_kinds, kind_of(f.gives))
+    end
+    return Making(c: c, constants: constants, gives: returns_kinds, pure: pure_functions(made))
+end

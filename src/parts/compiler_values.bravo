@@ -68,6 +68,9 @@ let m_at_local = 32
 let m_at_field = 33
 let m_at_item = 34
 let m_at_entry = 35
+-- A working place's value taken out of it (`n`: the place), which leaves the place
+-- holding nothing. The checker makes none: only the instruction maker does.
+let m_take = 36
 
 -- The two-sided sums and comparisons the checker settles on, as they're named.
 let sum_made = [
