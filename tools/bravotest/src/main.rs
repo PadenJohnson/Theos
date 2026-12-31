@@ -2689,6 +2689,10 @@ fn work(args: Vec<String>) -> i32 {
         }
         // Bravo's compiler in Bravo (30 December), by itself. (`COMPILER_ROUNDS`,
         // `COMPILER_PLAIN`, `COMPILER_LOUD`.)
+        Some("compiler") if args.get(1).map(String::as_str) == Some("kits") => {
+            print!("{}", compilercheck::kits_file());
+            0
+        }
         Some("compiler") if args.get(1).map(String::as_str) == Some("speed") => {
             compilercheck::speed();
             0
@@ -2698,9 +2702,14 @@ fn work(args: Vec<String>) -> i32 {
             let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
             six::part(&mut score, &folder, "compiler_words");
             six::part(&mut score, &folder, "compiler_tree");
+            six::part(&mut score, &folder, "compiler_form");
+            six::part(&mut score, &folder, "compiler_kits");
+            six::part(&mut score, &folder, "compiler_check");
             six::part(&mut score, &folder, "compiler");
             compilercheck::exact(&mut score);
             compilercheck::exact_tree(&mut score);
+            compilercheck::exact_form(&mut score);
+            compilercheck::exact_declared(&mut score);
             score.bad as i32
         }
         // Audio CDs (25 December), by themselves.
@@ -4620,9 +4629,14 @@ fn parts_exact(score: &mut Score) {
     seen::group(score, "compiler", |score| {
         six::part(score, &folder, "compiler_words");
         six::part(score, &folder, "compiler_tree");
+        six::part(score, &folder, "compiler_form");
+        six::part(score, &folder, "compiler_kits");
+        six::part(score, &folder, "compiler_check");
         six::part(score, &folder, "compiler");
         compilercheck::exact(score);
         compilercheck::exact_tree(score);
+        compilercheck::exact_form(score);
+        compilercheck::exact_declared(score);
     });
     seen::group(score, "pdfui", |score| {
         six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");

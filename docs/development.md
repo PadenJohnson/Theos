@@ -158,6 +158,8 @@ may point the other way now.)
 - [Music's gaps after it's opened, mended: a song looked into in three reads, not thirty-five (2026-12-30, night)](#musics-gaps-after-its-opened-mended-a-song-looked-into-in-three-reads-not-thirty-five-2026-12-30-night)
 - [Theos building itself: the goal, and the compiler in Bravo begun with a program's words (2026-12-30, late)](#theos-building-itself-the-goal-and-the-compiler-in-bravo-begun-with-a-programs-words-2026-12-30-late)
 - [Theos building itself: the compiler in Bravo reads a program into its tree (2026-12-30, last)](#theos-building-itself-the-compiler-in-bravo-reads-a-program-into-its-tree-2026-12-30-last)
+- [Theos building itself: the compiler in Bravo writes the standard form (2026-12-30, after the tree)](#theos-building-itself-the-compiler-in-bravo-writes-the-standard-form-2026-12-30-after-the-tree)
+- [Theos building itself: the checker begun, with what a program declares (2026-12-30, after the standard form)](#theos-building-itself-the-checker-begun-with-what-a-program-declares-2026-12-30-after-the-standard-form)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -9988,6 +9990,129 @@ them grown by one. Not looked into yet.
 The standard form (`fmt.rs`, 533 lines): the tree written out again, every file the same
 text from both. Then A3, the checker (2,943 lines), which is where a program's meaning
 begins: every name looked up, every type worked out, every mistake said.
+
+## Theos building itself: the compiler in Bravo writes the standard form (2026-12-30, after the tree)
+
+The third piece of the compiler's first stage: the formatter (`src/bravo/fmt.rs`, 533
+lines) is `src/parts/compiler_form.bravo`, 731 lines as it writes itself. It takes the
+tree the piece before makes (`compiler_tree.bravo`) and writes the program out in Bravo's
+one standard form: four spaces a level, a statement a line unless the line would be wider
+than a hundred letters or there are comments inside its brackets, when what's in the
+brackets goes one thing to a line. Accepted by the compiler in Rust the first time, and
+the same as it on the first run of the check, as the two pieces before were.
+
+It's the plainest check a compiler's front can have: **every file written out again must
+be the same text from both**, and a file already in the standard form the same text it
+was. And it's a piece Theos needs for itself: Bravo's editor tidies a program with it.
+
+### Held to the Rust
+
+`bravotest compiler` has both write the same text out and compares the two, letter for
+letter (or the sentences, where it can't be read):
+
+- **Every Bravo file in the repository** (294, with this one).
+- **The made-up programs the tree's check has** (67,000: every careful line, window
+  thing and item alone and in pairs, every shape at every depth), and **lines about as
+  wide as a line may be**: calls, lists, tables, records made and questions in brackets,
+  with one to fourteen things in them, at four levels in, so that each is tried a letter
+  short of being spread out, just wide enough, and wider; with letters of more than one
+  byte in them, since a line's width is in letters.
+- **4,000 files damaged** in one place: where the damage leaves a program that can still
+  be read, both write that program out the same.
+
+**150 mistakes planted.** A whole run of the check is two minutes now, so they were
+planted against one piece's check alone on every seventh made-up program
+(`COMPILER_ONLY=form COMPILER_FEWER=7`, fifteen seconds a run): 129 found. The 21 that
+weren't were then planted one at a time against the whole check, in every place on its
+line each could stand (24 plantings): 12 found, which the sample had missed; three more
+after what they showed was added (a window's `when` that's a call with a comment in it;
+a question in brackets, too wide for its line, over `a or b`; `into` followed by a call).
+The other nine change nothing a program read from text can show. Most are of one kind:
+the formatter puts brackets round a value that holds together less tightly than its
+place needs, but a tree that comes from text never has such a value there without the
+brackets the writer wrote, which the tree keeps. (A tree made some other way, by a tool
+that shows programs as blocks, could: nothing here tries that, in either compiler.)
+
+### What it costs
+
+Every Bravo file there is read and written out again (3 MB): 364 ms by the Rust, 2,007 ms
+by the part, 5.5 times; the largest file (230 KB) in 148 ms.
+
+### Next
+
+A3, the checker (`check.rs`, 2,943 lines, with the sub-languages' words it knows,
+`kit.rs`): every name looked up, every type worked out, every mistake said, and the
+program made into what the instructions are made from (`code.rs`). In four pieces, each
+held to the Rust: what a program declares (records, choices, what functions take and
+give, the sub-languages used); values; statements; and an app's state and window.
+
+## Theos building itself: the checker begun, with what a program declares (2026-12-30, after the standard form)
+
+The checker (`src/bravo/check.rs`, 2,943 lines) is where a program's meaning begins, and
+it's the largest piece of the compiler's first stage. It's being moved in four pieces
+(STATUS.md, "Theos building itself", A3). This is the first: **what a program declares**
+(the first 250 lines of the Rust's `program`, with `ty`, `say` and
+`no_holding_itself`), now `src/parts/compiler_check.bravo`.
+
+- The sub-languages each file uses (`use graphics`): known, not said twice, not both of
+  a game's worlds.
+- The records and choices: no two of a name; each record's fields and each choice's
+  cases, with their types; no case called as one of Theos's own functions or one of a
+  sub-language's words is; none holding itself but through a list (followed through
+  whatever it holds).
+- What each function takes and gives: its name free, no two parameters of a name, `any
+  T` said once and only among the parameters, sixteen of them at the most.
+- A written type made a `Sort` (the Rust's `Type`): a record, since a list's sort holds
+  its items' sort; `byte`, `int16` and `int32` only as a list's items; `Colour` and
+  `Thing` only with their sub-languages; a table's keys whole numbers or texts; `maybe
+  maybe` turned down.
+- `main` taking nothing and giving nothing.
+- Everything wrong said once a line, up to twenty-five, in the order of the lines.
+
+**The sub-languages' words** are a list in the compiler in Rust (`kit.rs`, thirteen
+sub-languages). The checker in Bravo needs the same list, and for now it's made from the
+Rust's: `bravotest compiler kits` writes `src/parts/compiler_kits.bravo` (each
+sub-language's name and its functions' and values' names), and the check fails if the
+file isn't what that command writes. What each word takes and gives joins it with the
+next piece. When the Rust is gone the file is the list.
+
+### Held to the Rust
+
+The checker in Rust says everything that's wrong with a program, declarations and
+lines alike, and gives what it made of the program only when nothing is. So this piece
+is held two ways:
+
+- **Programs that are declarations and nothing else**, made up: 15 `use` lines, and
+  records, choices and functions of 43 written types (right and wrong: `byte` alone,
+  `maybe maybe whole`, a table keyed by a record, `any T` in a record, a type that isn't
+  there), with 30 more for the rules about names and about holding itself; each alone,
+  each with each `use` line and each of those 30 before and after it, and 30,000 runs of
+  two to four picked by chance: 56,967 programs, 52,541 of them with something wrong.
+  Both say the same of every one, sentence for sentence, in 29 different sentences; and
+  list the same records, choices and functions for the rest.
+- **Every Bravo file in the repository that the Rust finds nothing wrong with by itself**
+  (217): the same records and fields, choices and cases, and functions' takings and
+  givings. (79 more need their program's other files, or are tests that must be turned
+  down for something in their lines: the next pieces'.)
+
+The same on the first run. **120 mistakes planted**: 105 found at first. Four of the rest
+showed what wasn't tried, and it is now (each found when planted again): a table's key
+that's a list, a table or an `any` type, which the sentence turning it down has to say in
+words; and a function with exactly seventeen `any` types, one past the most (eighteen
+said the same either way, since a sentence is said once a line). The other eleven can't
+show yet or can't be tried: five are about a program with more than sixty thousand
+records or cases, which would take either checker minutes (each new name is looked for
+among all those before it); two are fields' first values that are always given; two
+are the numbers of sorts that nothing tells apart until values are checked; two are
+about a program's second file, which comes with the pieces after.
+
+### Next
+
+Piece (b), values: every name looked up, every sum's and comparison's sorts, calls of
+the program's own functions (with `any` types learnt from what's handed over), Theos's
+own 48 words and the sub-languages' (about 1,400 lines of the Rust), with what each
+value is made into for stage B. That is where a listing of what the checker made of a
+whole program (`code.rs`) starts to be compared, not only what it declares.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

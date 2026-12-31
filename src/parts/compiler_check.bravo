@@ -1,0 +1,812 @@
+-- Bravo's compiler, written in Bravo: the checker, which makes sure a program means
+-- something. Its first piece: what a program declares. The sub-languages each file uses;
+-- the records and choices and what they hold (none holding itself but through a list);
+-- what each function takes and gives.
+--
+-- Everything wrong is said (up to a limit), each in a sentence with its line, in the
+-- order of their lines.
+--
+-- This is the first of `src/bravo/check.rs` moved, and held to it (`bravotest compiler`):
+-- for programs that are declarations and nothing else, every sentence the same; for every
+-- Bravo file there is, the same records, choices and functions.
+
+use machine
+use "compiler_tree"
+use "compiler_kits"
+
+-- What sort of thing a value is.
+let s_whole = 1
+let s_number = 2
+let s_truth = 3
+let s_text = 4
+-- A list (of `inside[1]`), a table (of `inside[1]` to `inside[2]`), a maybe (of `inside[1]`).
+let s_list = 5
+let s_table = 6
+let s_maybe = 7
+-- A record or a choice: `which` is its place among the program's.
+let s_record = 8
+let s_choice = 9
+-- A colour (the `graphics` sub-language's).
+let s_colour = 10
+-- A byte, and a 16-bit and a 32-bit whole number: only as a list's items.
+let s_byte = 11
+let s_int16 = 12
+let s_int32 = 13
+-- A thing in a game's world (the `game` sub-languages').
+let s_thing = 14
+-- Inside a function that takes `any T`: that type (`which`: which of the function's).
+let s_any = 15
+-- A function that gives nothing back.
+let s_unit = 16
+-- `nothing`, `[]` and `[:]` before what's round them says what they're of.
+let s_nothing_yet = 17
+let s_empty_list = 18
+let s_empty_table = 19
+-- Something already said to be wrong: fits anywhere, so one mistake is said once.
+let s_wrong = 20
+
+-- How many records, choices, or cases in a choice a program can have.
+let most_types = 60000
+
+-- Theos's own functions' names (a program can't have functions or cases of these names).
+let own_words = [
+    "count",
+    "bytes",
+    "int16s",
+    "int32s",
+    "add",
+    "insert",
+    "remove",
+    "clear",
+    "contains",
+    "find",
+    "sort",
+    "reverse",
+    "first",
+    "last",
+    "keys",
+    "values",
+    "has",
+    "join",
+    "split",
+    "upper",
+    "lower",
+    "trim",
+    "part",
+    "starts_with",
+    "ends_with",
+    "replace",
+    "number",
+    "whole",
+    "text",
+    "round",
+    "floor",
+    "ceiling",
+    "abs",
+    "min",
+    "max",
+    "sqrt",
+    "sin",
+    "cos",
+    "tan",
+    "asin",
+    "acos",
+    "atan2",
+    "power",
+    "truth",
+    "random",
+    "ask",
+    "copy",
+    "copied",
+]
+
+record Sort
+    what: whole
+    inside: list of Sort = []
+    which: whole = 0
+end
+
+-- Something wrong with the program.
+record Wrong
+    line: whole
+    col: whole
+    says: text
+end
+
+record RecordKnown
+    name: text
+    fields: list of text = []
+    sorts: list of Sort = []
+end
+
+record CaseKnown
+    name: text
+    fields: list of text = []
+    sorts: list of Sort = []
+end
+
+record ChoiceKnown
+    name: text
+    cases: list of CaseKnown = []
+end
+
+-- What a function takes (each thing's name, its sort, and whether it's changed) and gives.
+record FunctionKnown
+    name: text
+    takes: list of text = []
+    sorts: list of Sort = []
+    changes: list of truth = []
+    gives: Sort
+    can_fail: truth = false
+    anys: list of text = []
+    line: whole = 0
+end
+
+-- The sub-languages one file of the program uses (their places in `kit_names`).
+record FileUses
+    kits: list of whole = []
+end
+
+-- What the checker knows so far.
+record Checking
+    -- No more things wrong than this are said.
+    most: whole = 25
+    records: list of RecordKnown = []
+    choices: list of ChoiceKnown = []
+    functions: list of FunctionKnown = []
+    wrongs: list of Wrong = []
+    -- The sub-languages the file being looked at uses, and each of the program's files'.
+    uses: list of whole = []
+    file_uses: list of FileUses = []
+    -- The `any` types of the function being looked at, by name; and whether it's its
+    -- parameters that are being read (the one place `any` may be said).
+    anys: list of text = []
+    in_params: truth = false
+end
+
+function sort_of(what: whole) returns Sort
+    return Sort(what: what)
+end
+
+-- Something wrong, said once about a line.
+function check_wrong(change c: Checking, line: whole, col: whole, says: text)
+    if count(c.wrongs) >= c.most then
+        return
+    end
+    for each w in c.wrongs
+        if w.line is line and w.says is says then
+            return
+        end
+    end
+    add(change c.wrongs, Wrong(line: line, col: col, says: says))
+end
+
+-- Where a record or a choice of a name is among the program's (0: there's none).
+function record_called(c: Checking, name: text) returns whole
+    for k from 1 to count(c.records)
+        if c.records[k].name is name then
+            return k
+        end
+    end
+    return 0
+end
+
+function choice_called(c: Checking, name: text) returns whole
+    for k from 1 to count(c.choices)
+        if c.choices[k].name is name then
+            return k
+        end
+    end
+    return 0
+end
+
+-- Whether some choice has a case of this name.
+function case_called(c: Checking, name: text) returns truth
+    for each choice_known in c.choices
+        for each case_known in choice_known.cases
+            if case_known.name is name then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- A sort in Bravo's own words.
+function sort_said(c: Checking, t: Sort) returns text
+    if t.what is s_whole then
+        return "whole"
+    else if t.what is s_number then
+        return "number"
+    else if t.what is s_truth then
+        return "truth"
+    else if t.what is s_text then
+        return "text"
+    else if t.what is s_list then
+        return "list of {sort_said(c, t.inside[1])}"
+    else if t.what is s_table then
+        return "table of {sort_said(c, t.inside[1])} to {sort_said(c, t.inside[2])}"
+    else if t.what is s_maybe then
+        return "maybe {sort_said(c, t.inside[1])}"
+    else if t.what is s_record then
+        return c.records[t.which].name
+    else if t.what is s_choice then
+        return c.choices[t.which].name
+    else if t.what is s_colour then
+        return "Colour"
+    else if t.what is s_thing then
+        return "Thing"
+    else if t.what is s_byte then
+        return "byte"
+    else if t.what is s_int16 then
+        return "int16"
+    else if t.what is s_int32 then
+        return "int32"
+    else if t.what is s_any then
+        if t.which <= count(c.anys) then
+            return c.anys[t.which]
+        end
+        return "?"
+    else if t.what is s_unit then
+        return "nothing at all"
+    else if t.what is s_nothing_yet then
+        return "nothing"
+    else if t.what is s_empty_list then
+        return "an empty list"
+    else if t.what is s_empty_table then
+        return "an empty table"
+    end
+    return "?"
+end
+
+-- Whether the file being looked at uses a sub-language.
+function uses_kit(c: Checking, name: text) returns truth
+    for each k in c.uses
+        if kit_names[k] is name then
+            return true
+        end
+    end
+    return false
+end
+
+-- The sub-language in use that has this word as a function's name or a value's (0: none).
+function kit_with_word(c: Checking, word: text, functions: truth, values: truth) returns whole
+    for each k in c.uses
+        if functions and contains(kit_functions[k], word) then
+            return k
+        end
+        if values and contains(kit_values[k], word) then
+            return k
+        end
+    end
+    return 0
+end
+
+-- The file a line is in is the one being looked at now: its `use` lines count. (A line's
+-- number says which file it's in as well: every 4,194,304 is the next file.)
+function check_enter(change c: Checking, line: whole)
+    let file = line div 4194304 + 1
+    if file <= count(c.file_uses) then
+        c.uses = c.file_uses[file].kits
+    else
+        c.uses = []
+    end
+end
+
+-- The line a written type starts on.
+function type_line(t: Node) returns whole
+    if t.kind is k_type_name or t.kind is k_type_any then
+        return t.line
+    end
+    return type_line(t.kids[1])
+end
+
+-- A written type as a sort.
+function sort_read(change c: Checking, t: Node) returns Sort
+    if t.kind is k_type_name then
+        let n = t.says
+        if n is "whole" then
+            return sort_of(s_whole)
+        else if n is "number" then
+            return sort_of(s_number)
+        else if n is "truth" then
+            return sort_of(s_truth)
+        else if n is "text" then
+            return sort_of(s_text)
+        else if n is "byte" then
+            check_wrong(
+                change c,
+                t.line,
+                1,
+                "`byte` is for a list's items, `list of byte` (a byte each); a byte by itself is a whole number, `whole`",
+            )
+            return sort_of(s_wrong)
+        else if n is "int16" or n is "int32" then
+            var each_takes = "four bytes each"
+            if n is "int16" then
+                each_takes = "two bytes each"
+            end
+            check_wrong(
+                change c,
+                t.line,
+                1,
+                "`{n}` is for a list's items, `list of {n}` ({each_takes}); one by itself is a whole number, `whole`",
+            )
+            return sort_of(s_wrong)
+        else if n is "Colour" then
+            if uses_kit(c, "graphics") then
+                return sort_of(s_colour)
+            end
+            check_wrong(
+                change c,
+                t.line,
+                1,
+                "`Colour` is the `graphics` sub-language's: put `use graphics` at the top of the program",
+            )
+            return sort_of(s_wrong)
+        else if n is "Thing" and (uses_kit(c, "game") or uses_kit(c, "game3d")) then
+            return sort_of(s_thing)
+        else if n is "Thing" and record_called(c, "Thing") is 0 and choice_called(c, "Thing") is 0 then
+            check_wrong(
+                change c,
+                t.line,
+                1,
+                "`Thing` is the `game` sub-languages': put `use game` (or `use game3d`) at the top of the program",
+            )
+            return sort_of(s_wrong)
+        end
+        for k from 1 to count(c.anys)
+            if c.anys[k] is n then
+                return Sort(what: s_any, which: k)
+            end
+        end
+        let r = record_called(c, n)
+        if r > 0 then
+            return Sort(what: s_record, which: r)
+        end
+        let ch = choice_called(c, n)
+        if ch > 0 then
+            return Sort(what: s_choice, which: ch)
+        end
+        check_wrong(
+            change c,
+            t.line,
+            1,
+            "there's no type called `{n}` (the built-in ones are `whole`, `number`, `text` and `truth`)",
+        )
+        return sort_of(s_wrong)
+    else if t.kind is k_type_any then
+        let n = t.says
+        if not c.in_params then
+            check_wrong(
+                change c,
+                t.line,
+                1,
+                "`any {n}` goes in a function's parameters: what the function is handed says what `{n}` is",
+            )
+            return sort_of(s_wrong)
+        else if record_called(c, n) > 0 or choice_called(c, n) > 0 then
+            check_wrong(
+                change c,
+                t.line,
+                1,
+                "`{n}` is a type already: `any` wants a name of its own (`any T`)",
+            )
+            return sort_of(s_wrong)
+        end
+        for k from 1 to count(c.anys)
+            if c.anys[k] is n then
+                check_wrong(
+                    change c,
+                    t.line,
+                    1,
+                    "`any {n}` is said once, where `{n}` first comes; after that it's `{n}`",
+                )
+                return Sort(what: s_any, which: k)
+            end
+        end
+        if count(c.anys) >= 16 then
+            check_wrong(change c, t.line, 1, "a function can have sixteen `any` types at the most")
+            return sort_of(s_wrong)
+        end
+        add(change c.anys, n)
+        return Sort(what: s_any, which: count(c.anys))
+    else if t.kind is k_type_list then
+        let item = t.kids[1]
+        if item.kind is k_type_name and item.says is "byte" then
+            return Sort(what: s_list, inside: [sort_of(s_byte)])
+        else if item.kind is k_type_name and item.says is "int16" then
+            return Sort(what: s_list, inside: [sort_of(s_int16)])
+        else if item.kind is k_type_name and item.says is "int32" then
+            return Sort(what: s_list, inside: [sort_of(s_int32)])
+        end
+        return Sort(what: s_list, inside: [sort_read(change c, item)])
+    else if t.kind is k_type_table then
+        let line = type_line(t.kids[1])
+        let key = sort_read(change c, t.kids[1])
+        if key.what is not s_whole and key.what is not s_text and key.what is not s_wrong then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "a table's keys are `whole` or `text`, not `{sort_said(c, key)}`",
+            )
+        end
+        return Sort(what: s_table, inside: [key, sort_read(change c, t.kids[2])])
+    end
+    let inner = sort_read(change c, t.kids[1])
+    if inner.what is s_maybe then
+        check_wrong(
+            change c,
+            type_line(t.kids[1]),
+            1,
+            "`maybe maybe` says no more than `maybe`: write it once",
+        )
+        return inner
+    end
+    return Sort(what: s_maybe, inside: [inner])
+end
+
+-- The records and choices a sort holds directly, or as a maybe (not through a list or a
+-- table): each as its number among all of them, the records first and then the choices.
+function held_directly(t: Sort, records: whole, change out: list of whole)
+    if t.what is s_record then
+        add(change out, t.which)
+    else if t.what is s_choice then
+        add(change out, records + t.which)
+    else if t.what is s_maybe then
+        held_directly(t.inside[1], records, change out)
+    end
+end
+
+-- A record or choice that holds itself (directly, or through what it holds) would never
+-- end: said of each that does.
+function no_holding_itself(change c: Checking, top: Node)
+    let records = count(c.records)
+    let total = records + count(c.choices)
+    var holds: list of FileUses = []
+    for each r in c.records
+        var out: list of whole = []
+        for each s in r.sorts
+            held_directly(s, records, change out)
+        end
+        add(change holds, FileUses(kits: out))
+    end
+    for each ch in c.choices
+        var out: list of whole = []
+        for each case_known in ch.cases
+            for each s in case_known.sorts
+                held_directly(s, records, change out)
+            end
+        end
+        add(change holds, FileUses(kits: out))
+    end
+    for start from 1 to total
+        -- Can `start` be reached from what it holds?
+        var seen: list of truth = []
+        repeat total times
+            add(change seen, false)
+        end
+        var todo = holds[start].kits
+        var found = false
+        while count(todo) > 0
+            let t = todo[count(todo)]
+            remove(change todo, count(todo))
+            if t is start then
+                found = true
+                leave
+            end
+            if not seen[t] then
+                seen[t] = true
+                todo = todo & holds[t].kits
+            end
+        end
+        if found then
+            var name = ""
+            if start <= records then
+                name = c.records[start].name
+            else
+                name = c.choices[start - records].name
+            end
+            var line = 1
+            for each item in top.kids
+                if (item.kind is k_record or item.kind is k_choice) and item.says is name then
+                    line = item.line
+                    leave
+                end
+            end
+            check_wrong(
+                change c,
+                line,
+                1,
+                "`{name}` holds itself (directly, or through what it holds), which would never end: hold it in a list (`list of {name}`) instead",
+            )
+        end
+    end
+end
+
+-- What a program declares, made sure of.
+function check_declared(change c: Checking, top: Node)
+    -- The sub-languages asked for, file by file.
+    for each item in top.kids
+        if item.kind is not k_use then
+            skip
+        end
+        let name = item.says
+        let file = item.line div 4194304 + 1
+        while count(c.file_uses) < file
+            add(change c.file_uses, FileUses())
+        end
+        var k = 0
+        for n from 1 to count(kit_names)
+            if kit_names[n] is name then
+                k = n
+                leave
+            end
+        end
+        var other_world = false
+        if k > 0 and (name is "game" or name is "game3d") then
+            for each u in c.file_uses[file].kits
+                if u is not k and (kit_names[u] is "game" or kit_names[u] is "game3d") then
+                    other_world = true
+                end
+            end
+        end
+        if k > 0 and contains(c.file_uses[file].kits, k) then
+            check_wrong(change c, item.line, 1, "`use {name}` is said twice")
+        else if other_world then
+            -- (The two have the same words, with and without depth.)
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "a game's world is flat (`use game`) or in space (`use game3d`), not both",
+            )
+        else if k > 0 then
+            var uses = c.file_uses[file]
+            add(change uses.kits, k)
+            c.file_uses[file] = uses
+        else if contains(kits_planned, name) then
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "the `{name}` sub-language is planned, and isn't made yet",
+            )
+        else
+            var there = ""
+            for n from 1 to count(kit_names)
+                if n > 1 then
+                    there = there & " and "
+                end
+                there = there & "`{kit_names[n]}`"
+            end
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "there's no sub-language called `{name}` (there are {there})",
+            )
+        end
+    end
+    -- The types' names first, so they can hold each other.
+    for each item in top.kids
+        if item.kind is not k_record and item.kind is not k_choice then
+            skip
+        end
+        if record_called(c, item.says) > 0 or choice_called(c, item.says) > 0 then
+            check_wrong(change c, item.line, 1, "there's already a type called `{item.says}`")
+            skip
+        end
+        if item.kind is k_record then
+            add(change c.records, RecordKnown(name: item.says))
+        else
+            add(change c.choices, ChoiceKnown(name: item.says))
+        end
+    end
+    -- What they hold.
+    for each item in top.kids
+        check_enter(change c, item.line)
+        if item.kind is k_record then
+            let at = record_called(c, item.says)
+            if at is 0 or count(c.records[at].fields) > 0 then
+                skip
+            end
+            var fields: list of text = []
+            var sorts: list of Sort = []
+            for each f in item.kids
+                if contains(fields, f.says) then
+                    check_wrong(
+                        change c,
+                        f.line,
+                        1,
+                        "`{item.says}` already has a field called `{f.says}`",
+                    )
+                    skip
+                end
+                let t = sort_read(change c, f.kids[1])
+                add(change fields, f.says)
+                add(change sorts, t)
+            end
+            if count(fields) is 0 then
+                check_wrong(change c, item.line, 1, "the record `{item.says}` has no fields")
+            end
+            var known = c.records[at]
+            known.fields = fields
+            known.sorts = sorts
+            c.records[at] = known
+        else if item.kind is k_choice then
+            let at = choice_called(c, item.says)
+            if at is 0 or count(c.choices[at].cases) > 0 then
+                skip
+            end
+            var cases: list of CaseKnown = []
+            for each case_written in item.kids
+                if contains(own_words, case_written.says) then
+                    check_wrong(
+                        change c,
+                        case_written.line,
+                        1,
+                        "`{case_written.says}` is one of Theos's own functions: choose another name for the case",
+                    )
+                else
+                    let k = kit_with_word(c, case_written.says, true, true)
+                    if k > 0 then
+                        check_wrong(
+                            change c,
+                            case_written.line,
+                            1,
+                            "`{case_written.says}` is one of the `{kit_names[k]}` sub-language's words: choose another name for the case",
+                        )
+                    end
+                end
+                var taken = case_called(c, case_written.says)
+                for each known in cases
+                    if known.name is case_written.says then
+                        taken = true
+                    end
+                end
+                if taken then
+                    check_wrong(
+                        change c,
+                        case_written.line,
+                        1,
+                        "there's already a case called `{case_written.says}`",
+                    )
+                    skip
+                end
+                var fields: list of text = []
+                var sorts: list of Sort = []
+                for each held in case_written.kids
+                    let t = sort_read(change c, held.kids[1])
+                    add(change fields, held.says)
+                    add(change sorts, t)
+                end
+                add(change cases, CaseKnown(name: case_written.says, fields: fields, sorts: sorts))
+            end
+            if count(cases) is 0 then
+                check_wrong(change c, item.line, 1, "the choice `{item.says}` has no cases")
+            end
+            var known = c.choices[at]
+            known.cases = cases
+            c.choices[at] = known
+        end
+    end
+    no_holding_itself(change c, top)
+    -- (A value says which choice and which case it is in sixteen bits each.)
+    var too_many = count(c.records) > most_types or count(c.choices) > most_types
+    for each ch in c.choices
+        if count(ch.cases) > most_types then
+            too_many = true
+        end
+    end
+    if too_many then
+        check_wrong(
+            change c,
+            1,
+            1,
+            "a program can have {most_types} records, {most_types} choices and {most_types} cases in a choice at the most",
+        )
+    end
+    -- The functions' first lines.
+    for each item in top.kids
+        check_enter(change c, item.line)
+        if item.kind is not k_function then
+            skip
+        end
+        let name = item.says
+        var known_already = false
+        for each f in c.functions
+            if f.name is name then
+                known_already = true
+            end
+        end
+        if contains(own_words, name) then
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "`{name}` is one of Theos's own functions: choose another name",
+            )
+        else if kit_with_word(c, name, true, false) > 0 then
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "`{name}` is one of the `{kit_names[kit_with_word(c, name, true, false)]}` sub-language's words: choose another name",
+            )
+        else if known_already then
+            check_wrong(change c, item.line, 1, "there's already a function called `{name}`")
+        else if case_called(c, name) then
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "`{name}` is already a case of a choice: choose another name",
+            )
+        end
+        var takes: list of text = []
+        var sorts: list of Sort = []
+        var changes: list of truth = []
+        c.anys = []
+        c.in_params = true
+        for each p in item.kids[1].kids
+            if contains(takes, p.says) then
+                check_wrong(change c, p.line, 1, "`{name}` has two parameters called `{p.says}`")
+            end
+            let t = sort_read(change c, p.kids[1])
+            add(change takes, p.says)
+            add(change sorts, t)
+            add(change changes, p.flag)
+        end
+        c.in_params = false
+        var gives = sort_of(s_unit)
+        if item.kids[2].kind is not k_none then
+            gives = sort_read(change c, item.kids[2])
+        end
+        add(
+            change c.functions,
+            FunctionKnown(
+                name: name,
+                takes: takes,
+                sorts: sorts,
+                changes: changes,
+                gives: gives,
+                can_fail: item.flag,
+                anys: c.anys,
+                line: item.line,
+            ),
+        )
+        c.anys = []
+    end
+end
+
+-- `main` is where a program starts: it takes nothing and gives nothing back.
+function check_main(change c: Checking)
+    for each f in c.functions
+        if f.name is "main" then
+            if count(f.takes) > 0 or f.gives.what is not s_unit then
+                check_wrong(
+                    change c,
+                    f.line,
+                    1,
+                    "`main` is where a program starts: it takes nothing and gives nothing back",
+                )
+            end
+            return
+        end
+    end
+end
+
+-- What's wrong, in the order of the lines (and across a line), as it's said to a person.
+function wrongs_in_order(c: Checking) returns list of Wrong
+    var out: list of Wrong = []
+    for each w in c.wrongs
+        var at = count(out) + 1
+        while at > 1 and (out[at - 1].line > w.line or (out[at - 1].line is w.line and out[at - 1].col > w.col))
+            at = at - 1
+        end
+        insert(change out, at, w)
+    end
+    return out
+end

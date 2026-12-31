@@ -12,7 +12,10 @@
 //!
 //! `COMPILER_ROUNDS=N`: so many damaged stretches and made-up texts (4,000 of each as a
 //! rule). `COMPILER_PLAIN=1`: the part run as instructions, not machine code.
-//! `COMPILER_LOUD=1`: what stopped the tool, if something did.
+//! `COMPILER_LOUD=1`: what stopped the tool, if something did. `COMPILER_ONLY=words`,
+//! `tree` or `form`: that piece's check alone. `COMPILER_FEWER=N`: every Nth made-up
+//! program only (both for planting mistakes in one piece, a run in seconds; what such a
+//! run misses is then tried with all of them).
 
 use std::path::{Path, PathBuf};
 
@@ -215,11 +218,25 @@ fn same(rounds: usize) -> Result<Counts, String> {
     Ok((texts.len(), words, rounds, rounds + pairs, more, wrong, sentences.len()))
 }
 
+/// Whether a piece's check is to be run (`COMPILER_ONLY`).
+fn wanted(piece: &str) -> bool {
+    std::env::var("COMPILER_ONLY").map_or(true, |only| only == piece)
+}
+
+/// Every Nth of the made-up programs (`COMPILER_FEWER`; all of them as a rule).
+fn fewer(all: Vec<String>) -> Vec<String> {
+    let every = std::env::var("COMPILER_FEWER").ok().and_then(|n| n.parse().ok()).unwrap_or(1).max(1);
+    all.into_iter().step_by(every).collect()
+}
+
 pub fn exact(score: &mut Score) {
     if std::env::var_os("COMPILER_PLAIN").is_none() {
         crate::host_parts::with_machine_code(|code| {
             bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
         });
+    }
+    if !wanted("words") {
+        return;
     }
     let rounds = std::env::var("COMPILER_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(4000);
     let quiet = std::panic::take_hook();
@@ -286,6 +303,22 @@ pub fn speed() {
         }
         (items, best)
     };
+    // The standard form: every file written out, by each.
+    let form = |by_bravo: bool| -> (usize, f64, f64, String) {
+        let began = std::time::Instant::now();
+        let (mut letters, mut slowest, mut which) = (0, 0.0f64, String::new());
+        for (t, f) in texts.iter().zip(&files) {
+            let one = std::time::Instant::now();
+            letters += if by_bravo { bravo_form(t).map_or(0, |v| v.len()) } else { rust_form(t).len() };
+            if one.elapsed().as_secs_f64() > slowest {
+                slowest = one.elapsed().as_secs_f64();
+                which = format!("{} ({} KB)", f.file_name().unwrap_or_default().to_string_lossy(), t.len() / 1024);
+            }
+        }
+        (letters, began.elapsed().as_secs_f64(), slowest, which)
+    };
+    let (was_letters, was_form, _, _) = form(false);
+    let (is_letters, is_form, slowest, which) = form(true);
     let (was_items, was_tree) = tree(false);
     let (is_items, is_tree) = tree(true);
     let (was_words, was) = count(false);
@@ -296,6 +329,9 @@ pub fn speed() {
     println!("their trees (the words read first): {} things outside the functions ({} by the part)", was_items, is_items);
     println!("    the compiler in Rust:  {:.1} ms", was_tree * 1000.0);
     println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's", is_tree * 1000.0, is_tree / was_tree);
+    println!("written out in the standard form (read into trees first): {} KB ({} by the part)", was_letters / 1024, is_letters / 1024);
+    println!("    the compiler in Rust:  {:.1} ms", was_form * 1000.0);
+    println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_form * 1000.0, is_form / was_form, slowest * 1000.0, which);
 }
 
 // ---- the tree ----------------------------------------------------------------------------------
@@ -835,6 +871,12 @@ const LINES: &[&str] = &[
     "if a then\n    x = 1\n        -- further in\n-- about the else\nelse\nend", "if a then\n-- one\n\n        -- two\n-- three\nelse\nend", "when x\nis a\n        -- far\n-- near\nis b\nend",
     "when x\nis a\n        -- far\n\n-- near\nelse\nend", "let n = a < b <= c", "let n = a <= b > c", "let n = a > b >= c", "let n = a >= b is c", "let n = a is b < c", "let n = a + not b", "let n = -not a", "let n = a < not b",
     "let n = a & not not b", "pressed x, y does", "dragged a", "scrolled x",
+    // (What planting mistakes in the standard form showed wasn't tried: values that need
+    // brackets only in one place; comments inside brackets inside brackets; blank lines
+    // before a `when`'s first arm.)
+    "repeat a or else 3 times\nend", "for i from a or else 1 to b or else 9 step c or else 2\nend", "if have v = a or else b then\nend", "let n = [a or else b: 1, try f() else 2: 3]", "let n = (a < b) is c", "let n = a is (b < c)",
+    "let n = (a is b) is not (c is d)", "let n = [\n    -- one\n    [\n        -- two\n        1,\n        f(\n            -- three\n            2,\n        ),\n    ],\n]", "let n = f(g(\n    -- deep\n    1), [h(2, -- beside\n    3)])",
+    "when x\n\nis a\n\nis b\n\n-- last\n\nelse\n\nend", "when x\n\n-- before the first\n\nis a\nend", "let n = (from x in f(\n    -- why\n    a) where p or q sort by r or else s select t or u)", "let n = -(-a) - -b", "let n = (try f()).x + (try g())[1]",
     "var", "let n = \"a\" & \"b\" is \"ab\"", "x.y = try f(change x.y)", "let n = a.b.c.d.e(1)",
 ];
 
@@ -847,6 +889,7 @@ const THINGS: &[&str] = &[
     "canvas fills\npressed x, y does\npressed x, y does\nend", "canvas fills\nscrolled x, y does\nend", "canvas fills\npressed x does\nend", "canvas fills\npressed x, y\nend", "canvas fills\nlet pressed = 1\npressed = 2\nend",
     "every 2 seconds does\nlabel \"x\"\nend", "item \"Open\" does\nspace\nend", "typed key does\nlabel \"x\"\nend", "closing does\nspace\nend", "opened place does\nspace\nend", "column\npressed x, y does\nend",
     "canvas fills\nend\ncolumn\ndragged a, b does\nend", "column\nscrolled a\nend",
+    "slider \"S\" from 0 to 1 into f(1, 2)", "pick xs into f(1, 2)", "field \"N\" into g(1, 2) lines 2", "tick \"T\" into h(1, 2)", "slider \"S\" from f(1, 2) to g(3, 4) into h.x[1]", "slider \"S\" from a or else 1 to b or else 2 into c", "pick f(1, 2) into chosen[1].x", "field f(1, 2) into name.first lines 2", "tick g(1, 2) into done[2]",
     "typed key does\nshow key\nend", "typed does\nend", "opened place does\nend", "closing does\nend", "dialog \"Sure?\"\nbutton \"Yes\" does\nend\nend", "menu \"File\"\nitem \"Open\" does\nend\nitem \"Close\"\nend", "let x = 1", "together\nf()\nend",
 ];
 
@@ -857,8 +900,68 @@ const ITEMS: &[&str] = &[
     "record Point\nend -- note", "choice Shape\n    circle(radius: number)\n    box(wide: number, tall: number)\n    dot -- nothing in it\nend", "choice Shape\n    Circle\nend", "choice Shape\n    circle(radius)\nend", "choice Shape\n    circle(\nend",
     "function f(a: whole, change b: list of text) returns number can fail\nend", "function f(a: any T, b: list of any T) returns maybe T\nend", "function f() can\nend", "function f() returns\nend", "function f(a)\nend", "function f(a: whole,)\nend",
     "function F()\nend", "function f(\nend", "function f()", "function f()\nend end", "state\n    count: whole = 0\n    fresh name: text = \"\"\n    fresh: truth = false\nend", "state\n    count\nend", "state = 1", "state extra\nend",
+    "window \"W\" when shown(\n    -- why\n    1, 2)\n    label \"x\"\nend", "window \"W\" when showing(1, 2)\nend", "window \"W\" size 3 by 4 when shown.now[1]\nend", "choice Shape\n\n    -- first\n    circle\n\n    -- second\n    dot\n\n    -- after\n\nend", "record Point\n\n    -- first\n    x: number\n\n    -- second\n    y: number\n\nend",
+    "state\n\n    -- first\n    a: whole = 1\n\n    -- second\n    fresh b: text = \"\"\nend", "-- top\n\n\nlet a = 1\n\n\n-- about b\nlet b = 2\nuse graphics\nuse \"x\"\n\n\nuse data\n-- the end\n\n",
     "window \"Main\"\nlabel \"x\"\nend", "window \"Main\" size 300 by 200\nend", "window \"Other\" when showing\nend", "window \"Main\" size 300\nend", "window \"a{b}\"\nend", "window\nend",
 ];
+
+/// The made-up programs: every careful line by itself in a function, in one with no
+/// `end`, and every two one after the other; every thing of a window the same way in a
+/// window; every item alone and in pairs; and every shape at every depth round the most
+/// allowed.
+fn made_up_programs() -> Vec<String> {
+    let mut out = Vec::new();
+    // Every careful line by itself in a function, every thing by itself in a window, every
+    // item by itself; and every two lines, things and items one after the other.
+    for a in LINES {
+        out.push(format!("function f()\n{}\nend\n", a));
+        out.push(format!("function f()\n{}", a));
+        for b in LINES {
+            out.push(format!("function f()\n{}\n{}\nend\n", a, b));
+        }
+    }
+    for a in THINGS {
+        out.push(format!("window \"W\"\n{}\nend\n", a));
+        for b in THINGS {
+            out.push(format!("window \"W\"\n{}\n{}\nend\n", a, b));
+        }
+    }
+    for a in ITEMS {
+        out.push(String::from(*a));
+        out.push(format!("{}\n", a));
+        for b in ITEMS {
+            out.push(format!("{}\n{}\n", a, b));
+        }
+    }
+    // How deep things may be inside each other, tried at the edge: each shape so many
+    // deep, for every depth from well short of the most allowed to past it, so a count
+    // that's one out anywhere moves the depth at which the two say "too deeply".
+    for n in 30..=126usize {
+        for inner in ["a", "-a", "not a", "a.b", "a[1]", "f(a)", "[a]", "from x in xs", "try f()", "a + b", "a is b", "\"{a}\"", "T(a: 1)", "a or else b", "[1: a]", "from x in xs where a select b", "- - a", "not not a", "a < not b"] {
+            for (open, close) in [("(", ")"), ("[", "]"), ("f(", ")"), ("T(a: ", ")"), ("\"{", "}\""), ("[1: ", "]"), ("a[", "]"), ("(a + ", ")"), ("(-", ")"), ("(not ", ")"), ("(try f(", "))"), ("(from x in ", ")")] {
+                if open == "\"{" && n > 40 {
+                    continue;
+                }
+                out.push(format!("function f()\nlet n = {}{}{}\nend\n", open.repeat(n), inner, close.repeat(n)));
+            }
+        }
+        for start in ["a", "-a", "not a", "(a)", "f()", "a * a", "a.b", "- - a", "a is b", "try f()"] {
+            for more in [" + a", " and a", " or a", " & a", " * a", ".b", "[1]", " + -a", " and not a"] {
+                out.push(format!("function f()\nlet n = {}{}\nend\n", start, more.repeat(n)));
+            }
+        }
+        for one in ["-", "not ", "- not "] {
+            out.push(format!("function f()\nlet n = {}a\nend\n", one.repeat(n)));
+        }
+        for (open, close) in [("if a then\n", "end\n"), ("while a\n", "end\n"), ("when a\nis b\n", "end\n"), ("for each x in xs\n", "end\n"), ("if a then\nelse\n", "end\n")] {
+            out.push(format!("function f()\n{}{}end\n", open.repeat(n), close.repeat(n)));
+        }
+        for kind in ["list of ", "maybe ", "table of text to ", "table of "] {
+            out.push(format!("let n: {}whole = 1\n", kind.repeat(n)));
+        }
+    }
+    out
+}
 
 /// (files, the lines of their listings, damaged texts, made-up texts, how many of those
 /// couldn't be read, how many different sentences were said about them)
@@ -888,65 +991,9 @@ fn same_tree(rounds: usize) -> Result<TreeCounts, String> {
         }
         Ok(())
     };
-    // Every careful line by itself in a function, every thing by itself in a window, every
-    // item by itself; and every two lines, things and items one after the other.
-    for a in LINES {
-        tried(&format!("function f()\n{}\nend\n", a), "a made-up function")?;
-        tried(&format!("function f()\n{}", a), "a made-up function with no end")?;
-        made += 2;
-        for b in LINES {
-            tried(&format!("function f()\n{}\n{}\nend\n", a, b), "a made-up function")?;
-            made += 1;
-        }
-    }
-    for a in THINGS {
-        tried(&format!("window \"W\"\n{}\nend\n", a), "a made-up window")?;
+    for text in fewer(made_up_programs()) {
+        tried(&text, "a made-up program")?;
         made += 1;
-        for b in THINGS {
-            tried(&format!("window \"W\"\n{}\n{}\nend\n", a, b), "a made-up window")?;
-            made += 1;
-        }
-    }
-    for a in ITEMS {
-        tried(a, "a made-up item")?;
-        tried(&format!("{}\n", a), "a made-up item")?;
-        made += 2;
-        for b in ITEMS {
-            tried(&format!("{}\n{}\n", a, b), "two made-up items")?;
-            made += 1;
-        }
-    }
-    // How deep things may be inside each other, tried at the edge: each shape so many
-    // deep, for every depth from well short of the most allowed to past it, so a count
-    // that's one out anywhere moves the depth at which the two say "too deeply".
-    for n in 30..=126usize {
-        for inner in ["a", "-a", "not a", "a.b", "a[1]", "f(a)", "[a]", "from x in xs", "try f()", "a + b", "a is b", "\"{a}\"", "T(a: 1)", "a or else b", "[1: a]", "from x in xs where a select b", "- - a", "not not a", "a < not b"] {
-            for (open, close) in [("(", ")"), ("[", "]"), ("f(", ")"), ("T(a: ", ")"), ("\"{", "}\""), ("[1: ", "]"), ("a[", "]"), ("(a + ", ")"), ("(-", ")"), ("(not ", ")"), ("(try f(", "))"), ("(from x in ", ")")] {
-                if open == "\"{" && n > 40 {
-                    continue;
-                }
-                tried(&format!("function f()\nlet n = {}{}{}\nend\n", open.repeat(n), inner, close.repeat(n)), "a made-up function, deep")?;
-                made += 1;
-            }
-        }
-        for start in ["a", "-a", "not a", "(a)", "f()", "a * a", "a.b", "- - a", "a is b", "try f()"] {
-            for more in [" + a", " and a", " or a", " & a", " * a", ".b", "[1]", " + -a", " and not a"] {
-                tried(&format!("function f()\nlet n = {}{}\nend\n", start, more.repeat(n)), "a made-up function, a long row")?;
-                made += 1;
-            }
-        }
-        for one in ["-", "not ", "- not "] {
-            tried(&format!("function f()\nlet n = {}a\nend\n", one.repeat(n)), "a made-up function, deep")?;
-            made += 1;
-        }
-        for (open, close) in [("if a then\n", "end\n"), ("while a\n", "end\n"), ("when a\nis b\n", "end\n"), ("for each x in xs\n", "end\n"), ("if a then\nelse\n", "end\n")] {
-            tried(&format!("function f()\n{}{}end\n", open.repeat(n), close.repeat(n)), "a made-up function, blocks deep")?;
-            made += 1;
-        }
-        for kind in ["list of ", "maybe ", "table of text to ", "table of "] {
-            tried(&format!("let n: {}whole = 1\n", kind.repeat(n)), "a made-up type, deep")?;
-            made += 1;
-        }
     }
     let mut d = Dice(0x7ee5_0f_b4a70_0002);
     for round in 0..rounds {
@@ -962,6 +1009,9 @@ fn same_tree(rounds: usize) -> Result<TreeCounts, String> {
 }
 
 pub fn exact_tree(score: &mut Score) {
+    if !wanted("tree") {
+        return;
+    }
     let rounds = std::env::var("COMPILER_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(4000);
     let quiet = std::panic::take_hook();
     if std::env::var("COMPILER_LOUD").is_err() {
@@ -974,6 +1024,367 @@ pub fn exact_tree(score: &mut Score) {
         &format!(
             "the compiler in Bravo, a program's tree: {} Bravo files ({} lines of their trees' listings), {} of them damaged and {} made-up programs ({} that can't be read, in {} different sentences): each tree and each sentence the Rust's",
             files, lines, damaged, made, wrong, sentences
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
+// ---- the standard form -----------------------------------------------------------------------
+
+/// A program in the standard form as the compiler in Rust writes it; or what's wrong.
+fn rust_form(source: &str) -> String {
+    match bravotest::bravo::format(source) {
+        Ok(text) => text,
+        Err(p) => format!("problem {}:{}:{}\n", p.line, p.col, p.message),
+    }
+}
+
+/// The same from the compiler in Bravo.
+fn bravo_form(source: &str) -> Result<String, String> {
+    let v = crate::host_parts::run_with("compiler", "form_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
+    Ok(String::from(v.text()))
+}
+
+/// Both asked to write one text out. Whether it could be read; or where they differ.
+fn held_form(source: &str, what: &dyn Fn() -> String) -> Result<bool, String> {
+    let was = rust_form(source);
+    let is = bravo_form(source).map_err(|e| format!("{}: {}", what(), e))?;
+    if was != is {
+        let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+        let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+        return Err(format!("{}\n  line {} of what they wrote:\n    the Rust:  {}\n    the Bravo: {}", what(), k + 1, a.get(k).unwrap_or(&"(nothing more)"), b.get(k).unwrap_or(&"(nothing more)")));
+    }
+    Ok(!was.starts_with("problem "))
+}
+
+/// Programs whose lines are about as wide as a line may be, so that each is tried a
+/// letter short of being spread out at its brackets, just wide enough, and wider: calls,
+/// lists, tables, records made and questions in brackets, inside each other, at every
+/// level in, with letters that take more than one byte (a line's width is in letters).
+fn wide_programs() -> Vec<String> {
+    let mut out = Vec::new();
+    let inners = ["a", "\"\u{e9}t\u{e9} \u{4e00}\"", "g(b, c)", "[1, 2, 3]", "T(a: 1, b: 2)", "[\"k\": 1, \"m\": 2]", "(from x in xs where x > 1 select x * 2)", "h(change q)", "-x", "a + b * c", "try f(1) else 0", "x.y[2]"];
+    for level in 0..4usize {
+        let (open, close) = ("if a then\n".repeat(level), "end\n".repeat(level));
+        for (before, after) in [("let n = f(", ")"), ("let n = [", "]"), ("let n = T(a: ", ")"), ("n = g(1, [", "])"), ("return f(", ")"), ("show f(", ")"), ("f(", ")"), ("let n = (from x in xs where p(", ") select x)"), ("let n = [\"k\": ", "]"), ("try f(", ") else\nend")] {
+            for inner in inners {
+                for many in 1..=14usize {
+                    let list: Vec<&str> = std::iter::repeat(inner).take(many).collect();
+                    let line = format!("{}{}{}", before, list.join(", "), after);
+                    let wide = level * 4 + 4 + line.lines().next().unwrap_or("").chars().count();
+                    if (84..=118).contains(&wide) {
+                        out.push(format!("function f()\n{}{}\n{}end\n", open, line, close));
+                    }
+                }
+            }
+        }
+    }
+    // A question in brackets too wide for its line, a part to a line: with parts that hold
+    // together loosely, and a list with comments in it inside.
+    for many in 1..=12usize {
+        let list = vec!["some_name"; many].join(", ");
+        for level in 0..3usize {
+            let (open, close) = ("if a then\n".repeat(level), "end\n".repeat(level));
+            out.push(format!("function f()\n{}let n = (from x in f({}) where p(x) or q(x) sort by r(x) or else s(x) select t(x) or u(x))\n{}end\n", open, list, close));
+            out.push(format!("function f()\n{}let n = (from x in [\n-- why\n{}] where p(x) or q(x) select [\n-- what\nx])\n{}end\n", open, list, close));
+            out.push(format!("function f()\n{}let n = g(1, (from x in f({}) where p(x) select x), 2)\n{}end\n", open, list, close));
+            out.push(format!("function f()\n{}let n = (from x in f({}) or g(1) where p(x) select x)\n{}end\n", open, list, close));
+        }
+    }
+    // Window lines with something after the value, and things outside the functions.
+    for many in 1..=30usize {
+        let list = vec!["\"abc\""; many].join(", ");
+        out.push(format!("window \"W\"\nbutton pick_of({}) does\nend\nfield f({}) into name lines 3\nslider g({}) from 0 to 10 into speed\nend\n", list, list, list));
+        out.push(format!("let top = [{}]\nlet other: list of text = f({})\n", list, list));
+        out.push(format!("record R\n    a: list of text = [{}]\nend\nstate\n    fresh b: list of text = [{}]\nend\nwindow f({}) size 3 by 4 when shown\nend\n", list, list, list));
+    }
+    out
+}
+
+/// (files, files and made-up programs written out, damaged files, how many texts couldn't
+/// be read)
+type FormCounts = (usize, usize, usize, usize);
+
+fn same_form(rounds: usize) -> Result<FormCounts, String> {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
+        files_under(&root.join(inside), &mut files);
+    }
+    let mut texts = Vec::new();
+    let (mut written, mut wrong) = (0, 0);
+    for f in &files {
+        let Ok(text) = crate::seen::text(f) else { continue };
+        if held_form(&text, &|| format!("{}", f.strip_prefix(&root).unwrap_or(f).display()))? {
+            written += 1;
+        } else {
+            wrong += 1;
+        }
+        texts.push(text);
+    }
+    let mut made = made_up_programs();
+    made.extend(wide_programs());
+    for text in &fewer(made) {
+        if held_form(text, &|| format!("a made-up program:\n{}", text.chars().take(3000).collect::<String>()))? {
+            written += 1;
+        } else {
+            wrong += 1;
+        }
+    }
+    let mut d = Dice(0xf0_4d5_0f_b4a70_0003);
+    for round in 0..rounds {
+        let k = d.below(texts.len() as u64) as usize;
+        if texts[k].len() > 60_000 && round % 16 != 0 {
+            continue;
+        }
+        let text = damaged_whole(&mut d, &texts[k]);
+        if held_form(&text, &|| format!("a file damaged (round {}):\n{}", round, text.chars().take(3000).collect::<String>()))? {
+            written += 1;
+        } else {
+            wrong += 1;
+        }
+    }
+    Ok((texts.len(), written, rounds, wrong))
+}
+
+pub fn exact_form(score: &mut Score) {
+    if !wanted("form") {
+        return;
+    }
+    let rounds = std::env::var("COMPILER_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(4000);
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(|| same_form(rounds)).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (files, written, damaged, wrong) = *done.as_ref().unwrap_or(&(0, 0, 0, 0));
+    score.check(
+        &format!(
+            "the compiler in Bravo, the standard form: {} Bravo files, made-up programs and {} damaged files: {} written out the Rust's way, letter for letter ({} more can't be read, and the same is said of each)",
+            files, damaged, written, wrong
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
+// ---- the checker: what a program declares --------------------------------------------------------
+
+/// `src/parts/compiler_kits.bravo` as the compiler in Rust's own list of the sub-languages
+/// makes it (`kit::KITS`): their names, and each one's functions' and values' names. The
+/// file is this text while both are here (`bravotest compiler kits` writes it out).
+pub fn kits_file() -> String {
+    use bravotest::bravo::kit;
+    let quoted = |names: Vec<&str>| names.iter().map(|n| format!("\"{}\"", n)).collect::<Vec<_>>().join(", ");
+    let mut out = String::from(
+        "-- The sub-languages' words, as the checker in Bravo needs them (`compiler_check.bravo`):\n-- each one's name, and the names of its functions and of its values. Made from the\n-- compiler in Rust's own list (`src/bravo/kit.rs`) by `bravotest compiler kits`, and held\n-- to it: while both are here, this file is what that command writes.\n\n",
+    );
+    out += &format!("let kit_names = [{}]\n\n", quoted(kit::KITS.iter().map(|k| k.name).collect()));
+    out += "-- Sub-languages that are planned and not made: named here so that asking for one says so.\n";
+    out += &format!("let kits_planned: list of text = [{}]\n\n", quoted(kit::PLANNED.to_vec()));
+    out += "-- The names of each one's functions, in `kit_names`' order.\nlet kit_functions: list of list of text = [\n";
+    for k in kit::KITS {
+        out += &format!("    [{}],\n", quoted(k.functions.iter().map(|f| f.name).collect()));
+    }
+    out += "]\n\n-- And of each one's values (the colours).\nlet kit_values: list of list of text = [\n";
+    for k in kit::KITS {
+        out += &format!("    [{}],\n", quoted(k.values.iter().map(|v| v.0).collect()));
+    }
+    out += "]\n";
+    bravotest::bravo::format(&out).unwrap_or(out)
+}
+
+/// A sort as the listing of what a program declares says it.
+fn sort_text(code: &bravotest::bravo::code::Code, t: &bravotest::bravo::code::Type) -> String {
+    use bravotest::bravo::code::Type;
+    match t {
+        Type::Whole => String::from("whole"),
+        Type::Number => String::from("number"),
+        Type::Truth => String::from("truth"),
+        Type::Text => String::from("text"),
+        Type::List(t) => format!("list of {}", sort_text(code, t)),
+        Type::Table(k, v) => format!("table of {} to {}", sort_text(code, k), sort_text(code, v)),
+        Type::Maybe(t) => format!("maybe {}", sort_text(code, t)),
+        Type::Record(r) => code.records[*r].name.clone(),
+        Type::Choice(c) => code.choices[*c].name.clone(),
+        Type::Colour => String::from("Colour"),
+        Type::Thing => String::from("Thing"),
+        Type::Byte => String::from("byte"),
+        Type::Int16 => String::from("int16"),
+        Type::Int32 => String::from("int32"),
+        Type::Var(k) => format!("any#{}", k + 1),
+        Type::Unit => String::from("nothing at all"),
+        _ => String::from("?"),
+    }
+}
+
+/// What a program declares as the compiler in Rust has it (its records, choices and
+/// functions, listed); or everything it says is wrong, a line each. None if the text can
+/// be read but something's wrong and `only_listing` (a file whose other files aren't here).
+fn rust_declared(source: &str, only_listing: bool) -> Option<String> {
+    let p = match bravotest::bravo::read(source) {
+        Ok(p) => p,
+        Err(p) => return Some(format!("problem {}:{}:{}\n", p.line, p.col, p.message)),
+    };
+    match bravotest::bravo::check::check(&p) {
+        Err(_) if only_listing => None,
+        Err(problems) => Some(problems.iter().map(|p| format!("problem {}:{}:{}\n", p.line, p.col, p.message)).collect()),
+        Ok(code) => {
+            let mut out = String::new();
+            for r in &code.records {
+                out += &format!("record {}\n", r.name);
+                for (name, t) in &r.fields {
+                    out += &format!("  {}: {}\n", name, sort_text(&code, t));
+                }
+            }
+            for c in &code.choices {
+                out += &format!("choice {}\n", c.name);
+                for case in &c.cases {
+                    out += &format!("  case {}\n", case.name);
+                    for (name, t) in &case.fields {
+                        out += &format!("    {}: {}\n", name, sort_text(&code, t));
+                    }
+                }
+            }
+            for f in &code.functions {
+                out += &format!("function {}\n", f.name);
+                for (k, change) in f.params.iter().enumerate() {
+                    out += &format!("  takes {}{}\n", if *change { "change " } else { "" }, sort_text(&code, &f.types[k]));
+                }
+                out += &format!("  gives {}\n", sort_text(&code, &f.returns));
+            }
+            Some(out)
+        }
+    }
+}
+
+fn bravo_declared(source: &str) -> Result<String, String> {
+    let v = crate::host_parts::run_with("compiler", "declared_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
+    Ok(String::from(v.text()))
+}
+
+/// Programs that are declarations and nothing else, written right and written wrong:
+/// `use` lines, records, choices and functions' first lines, every one alone, in every
+/// pair, and in threes picked by chance.
+fn declaring_programs(d: &mut Dice) -> Vec<String> {
+    const TYPES: &[&str] = &[
+        "whole", "number", "truth", "text", "byte", "int16", "int32", "list of byte", "list of int16", "list of int32", "list of list of byte", "list of whole", "table of text to whole", "table of whole to list of text",
+        "table of number to whole", "table of truth to text", "table of P to whole", "table of maybe text to whole", "maybe whole", "maybe maybe whole", "maybe list of maybe text", "Colour", "Thing", "P", "Q", "Shape", "Missing",
+        "list of P", "maybe P", "list of maybe Shape", "table of text to Q", "any T", "list of any T", "table of text to any U", "maybe Missing", "list of Colour", "table of Colour to whole", "maybe Thing",
+        // (What planting mistakes showed wasn't tried: a table's key that's a list, a table
+        // or an `any` type, which the sentence about it has to say in words.)
+        "table of list of whole to text", "table of table of text to whole to whole", "table of any K to whole", "table of T to whole", "table of maybe list of P to text",
+    ];
+    let mut items: Vec<String> = Vec::new();
+    for name in ["graphics", "data", "store", "time", "sound", "game", "game3d", "machine", "maths", "firmware", "drive", "shade", "nets", "nothing_such", "robots"] {
+        items.push(format!("use {}", name));
+    }
+    for t in TYPES {
+        items.push(format!("record P\n    a: {}\nend", t));
+        items.push(format!("record Q\n    a: whole\n    b: {}\n    a: text\nend", t));
+        items.push(format!("choice Shape\n    dot\n    circle(r: {})\n    box(w: {}, h: whole)\nend", t, t));
+        items.push(format!("function f(a: {})\nend", t));
+        items.push(format!("function g(a: whole, change b: {}, a: text) returns {} can fail\n    fail \"no\"\nend", t, t));
+        items.push(format!("function h(a: any T, b: {}, c: any T, d: T) returns T can fail\n    fail \"no\"\nend", t));
+    }
+    for extra in [
+        "record P\nend", "choice Shape\nend", "record P\n    p: P\nend", "record P\n    p: maybe P\nend", "record P\n    p: list of P\nend", "record P\n    q: Q\nend\n\nrecord Q\n    p: maybe P\nend",
+        "record P\n    s: Shape\nend\n\nchoice Shape\n    one(p: P)\n    none\nend", "choice Shape\n    more(s: Shape)\nend", "choice Shape\n    more(s: table of text to Shape)\nend", "record Thing\n    a: whole\nend", "record Colour\n    a: whole\nend",
+        "choice Shape\n    count\n    ink\n    red\n    circle\n    circle\n    sum\nend", "choice Other\n    dot\n    circle\nend", "function count()\nend", "function circle()\nend", "function ink()\nend", "function red()\nend", "function sum()\nend",
+        "function dot()\nend", "function f()\nend", "function main()\nend", "function main(a: whole)\nend", "function main() returns whole can fail\n    fail \"no\"\nend", "function main() can fail\nend",
+        "function many(a: any A, b: any B, c: any C, d: any D, e: any E, f: any F, g: any G, h: any H, i: any I, j: any J, k: any K, l: any L, m: any M, n: any N, o: any O, p: any P2, q: any Q2, r: any R2)\nend",
+        "function sixteen(a: any A, b: any B, c: any C, d: any D, e: any E, f: any F, g: any G, h: any H, i: any I, j: any J, k: any K, l: any L, m: any M, n: any N, o: any O, p: any P2)\nend",
+        "function seventeen(a: any A, b: any B, c: any C, d: any D, e: any E, f: any F, g: any G, h: any H, i: any I, j: any J, k: any K, l: any L, m: any M, n: any N, o: any O, p: any P2, q: any Q2)\nend",
+        "function f(a: any P)\nend", "function f() returns any T can fail\n    fail \"no\"\nend", "record T\n    a: whole\nend\n\nfunction f(a: any T)\nend",
+    ] {
+        items.push(String::from(extra));
+    }
+    let mut out = Vec::new();
+    for a in &items {
+        out.push(format!("{}\n", a));
+    }
+    // (Every pair would be 100,000 programs: each with each `use` line and each of the
+    // extra ones, and the rest in pairs and threes picked by chance.)
+    for a in &items {
+        for b in items.iter().take(15).chain(items.iter().rev().take(29)) {
+            out.push(format!("{}\n\n{}\n", b, a));
+            out.push(format!("{}\n\n{}\n", a, b));
+        }
+    }
+    for _ in 0..30_000 {
+        let n = 2 + d.below(3);
+        let picked: Vec<&str> = (0..n).map(|_| d.pick(&items).as_str()).collect();
+        out.push(format!("{}\n", picked.join("\n\n")));
+    }
+    out
+}
+
+/// (programs that are declarations, how many of them have something wrong, how many
+/// different sentences, files whose declarations were compared, files left out)
+type DeclaredCounts = (usize, usize, usize, usize, usize);
+
+fn same_declared() -> Result<DeclaredCounts, String> {
+    let mut d = Dice(0xdec1_a4ed_0000_0004);
+    let (mut wrong, mut made) = (0, 0);
+    let mut sentences = std::collections::BTreeSet::new();
+    for text in fewer(declaring_programs(&mut d)) {
+        let was = rust_declared(&text, false).unwrap_or_default();
+        let is = bravo_declared(&text).map_err(|e| format!("a made-up program:\n{}\n{}", text, e))?;
+        if was != is {
+            return Err(format!("a made-up program:\n{}\n  the Rust says:\n{}\n  the Bravo says:\n{}", text, was, is));
+        }
+        made += 1;
+        if was.starts_with("problem ") {
+            wrong += 1;
+            for line in was.lines() {
+                sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split('`').step_by(2).collect::<Vec<_>>().join("`"));
+            }
+        }
+    }
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
+        files_under(&root.join(inside), &mut files);
+    }
+    let (mut compared, mut left_out) = (0, 0);
+    for f in &files {
+        let Ok(text) = crate::seen::text(f) else { continue };
+        // (A file that needs the program's other files, or that's meant to be turned down
+        // for something past its declarations: not this piece's to judge.)
+        let Some(was) = rust_declared(&text, true) else {
+            left_out += 1;
+            continue;
+        };
+        let is = bravo_declared(&text).map_err(|e| format!("{}: {}", f.display(), e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            return Err(format!("{}\n  line {} of what they declare:\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, a.get(k).unwrap_or(&"(nothing more)"), b.get(k).unwrap_or(&"(nothing more)")));
+        }
+        compared += 1;
+    }
+    Ok((made, wrong, sentences.len(), compared, left_out))
+}
+
+pub fn exact_declared(score: &mut Score) {
+    if !wanted("declared") {
+        return;
+    }
+    let kits = crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts/compiler_kits.bravo")).unwrap_or_default();
+    score.check("the compiler in Bravo: its list of the sub-languages' words is the Rust's (`bravotest compiler kits` writes it)", kits == kits_file(), || String::from("src/parts/compiler_kits.bravo isn't what `bravotest compiler kits` writes"));
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_declared).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (made, wrong, sentences, compared, left_out) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "the compiler in Bravo, what a program declares: {} made-up programs of declarations ({} with something wrong, in {} different sentences): every sentence the Rust's; and the records, choices and functions of {} Bravo files ({} more need their other files, or are wrong further in)",
+            made, wrong, sentences, compared, left_out
         ),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),

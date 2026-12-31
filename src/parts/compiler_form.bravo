@@ -1,0 +1,731 @@
+-- Bravo's compiler, written in Bravo: a program's tree written out again in Bravo's one
+-- standard form.
+--
+-- Four spaces a level, one space round two-sided signs, a blank line between functions,
+-- records and choices, never two blank lines running; comments stay where they were. A
+-- statement is one line, unless that line would be wider than a hundred letters or there
+-- are comments inside its brackets: then what's in the brackets goes one thing to a line.
+-- Since every program has exactly one such form, a tool that shows it as blocks can turn
+-- its blocks back into text and lose nothing.
+--
+-- This is `src/bravo/fmt.rs` moved, and held to it: every Bravo file there is written out
+-- the same, letter for letter (`bravotest compiler`).
+
+use machine
+use "compiler_tree"
+
+-- Lines up to this wide stay whole; a wider one is spread out at its brackets.
+let widest = 100
+
+-- The two-sided signs as they're written (in `k_two_sided`'s order).
+let two_sided_names = [
+    "+",
+    "-",
+    "*",
+    "/",
+    "div",
+    "mod",
+    "&",
+    "is",
+    "is not",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "and",
+    "or",
+]
+
+function form_type(t: Node) returns text
+    if t.kind is k_type_any then
+        return "any {t.says}"
+    else if t.kind is k_type_list then
+        return "list of {form_type(t.kids[1])}"
+    else if t.kind is k_type_table then
+        return "table of {form_type(t.kids[1])} to {form_type(t.kids[2])}"
+    else if t.kind is k_type_maybe then
+        return "maybe {form_type(t.kids[1])}"
+    end
+    return t.says
+end
+
+-- A text's letters as they're written between quotes.
+function form_quoted(t: text) returns text
+    return replace(
+        replace(
+            replace(
+                replace(replace(replace(t, "\\", "\\\\"), "\n", "\\n"), "\t", "\\t"),
+                "\r",
+                "\\r",
+            ),
+            "\"",
+            "\\\"",
+        ),
+        "\{",
+        "\\\{",
+    )
+end
+
+-- How tightly a value holds together (a two-sided thing's own strength; 9 for what needs
+-- no brackets anywhere).
+function form_strength(e: Node) returns whole
+    if e.kind is k_or_else or e.kind is k_question then
+        return 0
+    else if e.kind is k_try then
+        if e.kids[2].kind is k_none then
+            return 8
+        end
+        return 0
+    else if e.kind is k_two_sided then
+        return strength_of(e.value)
+    else if e.kind is k_one_sided then
+        if e.value is 1 then
+            return 3
+        end
+        return 8
+    else if e.kind is k_noted then
+        return form_strength(e.kids[1])
+    end
+    return 9
+end
+
+function form_pad(level: whole) returns text
+    var out = ""
+    repeat level times
+        out = out & "    "
+    end
+    return out
+end
+
+function form_comment(c: text) returns text
+    if c is "" then
+        return "--"
+    end
+    return "-- {c}"
+end
+
+-- Things in brackets: in a row on one line; or, if any has a comment beside it or `spread`
+-- says so, one to a line, a level in from `level`, each with a comma after it. Each thing
+-- is a label (what's written before it) and a value.
+function form_row(open: text, close: text, labels: list of text, values: list of Node, level: whole, spread: truth) returns text
+    var noted = false
+    for each v in values
+        if v.kind is k_noted then
+            noted = true
+        end
+    end
+    if count(values) is 0 or not (spread or noted) then
+        var out = open
+        for k from 1 to count(values)
+            if k > 1 then
+                out = out & ", "
+            end
+            out = out & labels[k] & form_flow(values[k], 0, level, false)
+        end
+        return out & close
+    end
+    let inner = form_pad(level + 1)
+    var out = "{open}\n"
+    for k from 1 to count(values)
+        var value = values[k]
+        var above: list of Note = []
+        var beside: maybe text = nothing
+        var below: list of Note = []
+        if value.kind is k_noted then
+            above = value.lead
+            beside = value.trail
+            below = value.tail
+            value = value.kids[1]
+        end
+        for each c in above
+            out = out & "{inner}{form_comment(c.words)}\n"
+        end
+        -- Something still too wide for its line is spread out in its turn.
+        var one = form_flow(value, 0, level + 1, false)
+        if not contains(one, "\n") and (level + 1) * 4 + count(labels[k]) + count(one) + 1 > widest then
+            one = form_flow(value, 0, level + 1, true)
+        end
+        out = out & "{inner}{labels[k]}{one},"
+        if have c = beside then
+            out = out & "  {form_comment(c)}"
+        end
+        out = out & "\n"
+        for each c in below
+            out = out & "{inner}{form_comment(c.words)}\n"
+        end
+    end
+    return out & form_pad(level) & close
+end
+
+-- A value written out, in brackets if it holds together less tightly than `least`.
+-- `level` is how far in the line it starts on is; `spread`: if it's something in
+-- brackets, one thing to a line.
+function form_flow(e: Node, least: whole, level: whole, spread: truth) returns text
+    let own = form_strength(e)
+    var s = ""
+    if e.kind is k_whole or e.kind is k_number or e.kind is k_named then
+        s = e.says
+    else if e.kind is k_truth then
+        s = "false"
+        if e.flag then
+            s = "true"
+        end
+    else if e.kind is k_nothing then
+        s = "nothing"
+    else if e.kind is k_text then
+        s = "\""
+        for each piece in e.kids
+            if piece.kind is k_plain then
+                s = s & form_quoted(piece.says)
+            else
+                s = s & "\{" & form_flow(piece, 0, level, false) & "}"
+            end
+        end
+        s = s & "\""
+    else if e.kind is k_call then
+        var labels: list of text = []
+        var values: list of Node = []
+        for each handed in e.kids
+            if handed.flag then
+                add(change labels, "change ")
+            else
+                add(change labels, "")
+            end
+            add(change values, handed.kids[1])
+        end
+        s = form_row("{e.says}(", ")", labels, values, level, spread)
+    else if e.kind is k_made then
+        var labels: list of text = []
+        var values: list of Node = []
+        for each given in e.kids
+            add(change labels, "{given.says}: ")
+            add(change values, given.kids[1])
+        end
+        s = form_row("{e.says}(", ")", labels, values, level, spread)
+    else if e.kind is k_field_of then
+        s = "{form_flow(e.kids[1], 9, level, false)}.{e.says}"
+    else if e.kind is k_item_of then
+        s = "{form_flow(e.kids[1], 9, level, false)}[{form_flow(e.kids[2], 0, level, false)}]"
+    else if e.kind is k_list then
+        var labels: list of text = []
+        for each item in e.kids
+            add(change labels, "")
+        end
+        s = form_row("[", "]", labels, e.kids, level, spread)
+    else if e.kind is k_table then
+        if count(e.kids) is 0 then
+            s = "[:]"
+        else
+            var labels: list of text = []
+            var values: list of Node = []
+            for each entry in e.kids
+                add(change labels, "{form_flow(entry.kids[1], 0, level, false)}: ")
+                add(change values, entry.kids[2])
+            end
+            s = form_row("[", "]", labels, values, level, spread)
+        end
+    else if e.kind is k_one_sided then
+        if e.value is 1 then
+            s = "not {form_flow(e.kids[1], 3, level, false)}"
+        else
+            -- (Two minus signs in a row would start a comment.)
+            let inner = form_flow(e.kids[1], 8, level, false)
+            if starts_with(inner, "-") then
+                s = "-({inner})"
+            else
+                s = "-{inner}"
+            end
+        end
+    else if e.kind is k_two_sided then
+        -- Comparisons don't chain, so both their sides are tighter than they are.
+        var left = own
+        if own is 4 then
+            left = own + 1
+        end
+        s = "{form_flow(e.kids[1], left, level, false)} {two_sided_names[e.value + 1]} {form_flow(e.kids[2], own + 1, level, false)}"
+    else if e.kind is k_or_else then
+        s = "{form_flow(e.kids[1], 1, level, false)} or else {form_flow(e.kids[2], 1, level, false)}"
+    else if e.kind is k_try then
+        if e.kids[2].kind is k_none then
+            s = "try {form_flow(e.kids[1], 9, level, spread)}"
+        else
+            s = "try {form_flow(e.kids[1], 9, level, false)} else {form_flow(e.kids[2], 0, level, false)}"
+        end
+    else if e.kind is k_question then
+        s = "from {e.says} in {form_flow(e.kids[1], 1, level, false)}"
+        let words = ["where", "sort by", "select"]
+        for k from 1 to 3
+            if e.kids[k + 1].kind is not k_none then
+                s = s & " {words[k]} {form_flow(e.kids[k + 1], 1, level, false)}"
+            end
+        end
+    else if e.kind is k_bracketed then
+        let inner = e.kids[1]
+        if spread and inner.kind is k_question then
+            -- A question in brackets that's too wide for its line: a part to a line.
+            let inside = form_pad(level + 1)
+            var out = "(\n{inside}from {inner.says} in {form_flow(inner.kids[1], 1, level + 1, false)}\n"
+            let words = ["where", "sort by", "select"]
+            for k from 1 to 3
+                if inner.kids[k + 1].kind is not k_none then
+                    out = out & "{inside}{words[k]} {form_flow(inner.kids[k + 1], 1, level + 1, false)}\n"
+                end
+            end
+            return out & form_pad(level) & ")"
+        end
+        return "({form_flow(inner, 0, level, false)})"
+    else if e.kind is k_noted then
+        -- (Its comments are written by the brackets it stands in.)
+        return form_flow(e.kids[1], least, level, spread)
+    end
+    if own < least then
+        return "({s})"
+    end
+    return s
+end
+
+-- A line: so far in, its words, and the comment at its end if it has one.
+function form_line(change out: text, level: whole, words: text, trail: maybe text)
+    out = out & form_pad(level) & words
+    if have c = trail then
+        out = out & "  " & form_comment(c)
+    end
+    out = out & "\n"
+end
+
+-- A line of `before`, a value and `after`: the value spread out at its brackets if the
+-- line would be too wide otherwise.
+function form_with(change out: text, level: whole, before: text, e: Node, after: text, trail: maybe text)
+    var words = form_flow(e, 0, level, false)
+    if not contains(words, "\n") and level * 4 + count(before) + count(words) + count(after) > widest then
+        words = form_flow(e, 0, level, true)
+    end
+    form_line(change out, level, "{before}{words}{after}", trail)
+end
+
+-- Comments and blank lines (the first `most` of them): never two blank lines running, and
+-- none where a block starts (`first`) or ends (whoever asks trims those).
+function form_notes(change out: text, notes: list of Note, most: whole, level: whole, first: truth)
+    var blank = first or out is "" or ends_with(out, "\n\n")
+    for k from 1 to most
+        let note = notes[k]
+        if note.blank then
+            if not blank then
+                out = out & "\n"
+                blank = true
+            end
+        else
+            out = out & form_pad(level) & form_comment(note.words) & "\n"
+            blank = false
+        end
+    end
+end
+
+-- What's left in a block after its last statement: comments, without the blank lines
+-- after the last of them.
+function form_tail(change out: text, notes: list of Note, level: whole, first: truth)
+    var last = 0
+    for k from 1 to count(notes)
+        if not notes[k].blank then
+            last = k
+        end
+    end
+    form_notes(change out, notes, last, level, first)
+end
+
+-- The fields of a record or of an app's state.
+function form_fields(change out: text, fields: list of Node, tail: list of Note)
+    for k from 1 to count(fields)
+        let f = fields[k]
+        form_notes(change out, f.lead, count(f.lead), 1, k is 1)
+        var before = "{f.says}: {form_type(f.kids[1])}"
+        if f.flag then
+            before = "fresh {before}"
+        end
+        if f.kids[2].kind is k_none then
+            form_line(change out, 1, before, f.trail)
+        else
+            form_with(change out, 1, "{before} = ", f.kids[2], "", f.trail)
+        end
+    end
+    form_tail(change out, tail, 1, count(fields) is 0)
+    out = out & "end\n"
+end
+
+function form_item(change out: text, item: Node)
+    if item.kind is k_use then
+        form_line(change out, 0, "use {item.says}", item.trail)
+    else if item.kind is k_use_file then
+        form_line(change out, 0, "use \"{form_quoted(item.says)}\"", item.trail)
+    else if item.kind is k_constant then
+        var kind = ""
+        if item.kids[1].kind is not k_none then
+            kind = ": {form_type(item.kids[1])}"
+        end
+        form_with(change out, 0, "let {item.says}{kind} = ", item.kids[2], "", item.trail)
+    else if item.kind is k_record then
+        form_line(change out, 0, "record {item.says}", item.trail)
+        form_fields(change out, item.kids, item.tail)
+    else if item.kind is k_choice then
+        form_line(change out, 0, "choice {item.says}", item.trail)
+        for k from 1 to count(item.kids)
+            let c = item.kids[k]
+            form_notes(change out, c.lead, count(c.lead), 1, k is 1)
+            var holds = ""
+            for n from 1 to count(c.kids)
+                if n > 1 then
+                    holds = holds & ", "
+                end
+                holds = holds & "{c.kids[n].says}: {form_type(c.kids[n].kids[1])}"
+            end
+            if count(c.kids) > 0 then
+                holds = "({holds})"
+            end
+            form_line(change out, 1, "{c.says}{holds}", c.trail)
+        end
+        form_tail(change out, item.tail, 1, count(item.kids) is 0)
+        out = out & "end\n"
+    else if item.kind is k_app then
+        form_line(change out, 0, "app \"{form_quoted(item.says)}\"", item.trail)
+    else if item.kind is k_state then
+        form_line(change out, 0, "state", item.trail)
+        form_fields(change out, item.kids, item.tail)
+    else if item.kind is k_window then
+        var after = ""
+        if item.kids[2].kind is not k_none then
+            after = " size {item.kids[2].kids[1].says} by {item.kids[2].kids[2].says}"
+        end
+        if item.kids[3].kind is not k_none then
+            after = after & " when {form_flow(item.kids[3], 0, 0, false)}"
+        end
+        form_with(change out, 0, "window ", item.kids[1], after, item.trail)
+        form_block(change out, item.kids[4], 1)
+        out = out & "end\n"
+    else if item.kind is k_function then
+        var handed = ""
+        let params = item.kids[1].kids
+        for k from 1 to count(params)
+            if k > 1 then
+                handed = handed & ", "
+            end
+            if params[k].flag then
+                handed = handed & "change "
+            end
+            handed = handed & "{params[k].says}: {form_type(params[k].kids[1])}"
+        end
+        var after = ""
+        if item.kids[2].kind is not k_none then
+            after = " returns {form_type(item.kids[2])}"
+        end
+        if item.flag then
+            after = after & " can fail"
+        end
+        form_line(change out, 0, "function {item.says}({handed}){after}", item.trail)
+        form_block(change out, item.kids[3], 1)
+        out = out & "end\n"
+    end
+end
+
+function form_block(change out: text, b: Node, level: whole)
+    for k from 1 to count(b.kids)
+        let st = b.kids[k]
+        form_notes(change out, st.lead, count(st.lead), level, k is 1)
+        form_statement(change out, st, level)
+    end
+    form_tail(change out, b.tail, level, count(b.kids) is 0)
+end
+
+-- A block's lines a level in, and the `end` after them.
+function form_inside(change out: text, b: Node, level: whole)
+    form_block(change out, b, level + 1)
+    form_line(change out, level, "end", nothing)
+end
+
+-- What an arm of a `when` is matched to.
+function form_match(m: Node) returns text
+    if m.kind is k_match_case then
+        if count(m.kids) is 0 then
+            return m.says
+        end
+        var holds = ""
+        for k from 1 to count(m.kids)
+            if k > 1 then
+                holds = holds & ", "
+            end
+            holds = holds & m.kids[k].says
+        end
+        return "{m.says}({holds})"
+    else if m.kind is k_match_text then
+        return "\"{form_quoted(m.says)}\""
+    else if m.kind is k_match_truth then
+        if m.flag then
+            return "true"
+        end
+        return "false"
+    end
+    return m.says
+end
+
+function form_statement(change out: text, st: Node, level: whole)
+    if st.kind is k_let then
+        var kind = ""
+        if st.kids[1].kind is not k_none then
+            kind = ": {form_type(st.kids[1])}"
+        end
+        var word = "let"
+        if st.flag then
+            word = "var"
+        end
+        form_with(change out, level, "{word} {st.says}{kind} = ", st.kids[2], "", st.trail)
+    else if st.kind is k_assign then
+        form_with(
+            change out,
+            level,
+            "{form_flow(st.kids[1], 9, level, false)} = ",
+            st.kids[2],
+            "",
+            st.trail,
+        )
+    else if st.kind is k_if then
+        let branches = count(st.kids) - 1
+        for k from 1 to branches
+            let asked = st.kids[k].kids[1]
+            var words = ""
+            if asked.kind is k_have then
+                words = "have {asked.says} = {form_flow(asked.kids[1], 0, level, false)}"
+            else
+                words = form_flow(asked, 0, level, false)
+            end
+            if k is 1 then
+                form_line(change out, level, "if {words} then", st.trail)
+            else
+                form_line(change out, level, "else if {words} then", nothing)
+            end
+            form_block(change out, st.kids[k].kids[2], level + 1)
+        end
+        if st.kids[branches + 1].kind is not k_none then
+            form_line(change out, level, "else", nothing)
+            form_block(change out, st.kids[branches + 1], level + 1)
+        end
+        form_line(change out, level, "end", nothing)
+    else if st.kind is k_while then
+        form_line(change out, level, "while {form_flow(st.kids[1], 0, level, false)}", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_repeat then
+        form_line(
+            change out,
+            level,
+            "repeat {form_flow(st.kids[1], 0, level, false)} times",
+            st.trail,
+        )
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_for_each then
+        var before = "for each "
+        if st.flag then
+            before = before & "change "
+        end
+        before = before & st.says
+        if st.more is not "" then
+            before = before & ", {st.more}"
+        end
+        form_with(change out, level, "{before} in ", st.kids[1], "", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_for_range then
+        var by = ""
+        if st.kids[3].kind is not k_none then
+            by = " step {form_flow(st.kids[3], 0, level, false)}"
+        end
+        form_line(
+            change out,
+            level,
+            "for {st.says} from {form_flow(st.kids[1], 0, level, false)} to {form_flow(st.kids[2], 0, level, false)}{by}",
+            st.trail,
+        )
+        form_inside(change out, st.kids[4], level)
+    else if st.kind is k_when then
+        form_line(change out, level, "when {form_flow(st.kids[1], 0, level, false)}", st.trail)
+        let last = count(st.kids)
+        for k from 2 to last - 1
+            let arm = st.kids[k]
+            form_notes(change out, arm.lead, count(arm.lead), level + 1, k is 2)
+            var matches = ""
+            let patterns = arm.kids[1].kids
+            for n from 1 to count(patterns)
+                if n > 1 then
+                    matches = matches & ", "
+                end
+                matches = matches & form_match(patterns[n])
+            end
+            form_line(change out, level + 1, "is {matches}", arm.trail)
+            form_block(change out, arm.kids[2], level + 2)
+        end
+        if st.kids[last].kind is not k_none then
+            form_line(change out, level + 1, "else", nothing)
+            form_block(change out, st.kids[last], level + 2)
+        end
+        form_line(change out, level, "end", nothing)
+    else if st.kind is k_return then
+        if st.kids[1].kind is k_none then
+            form_line(change out, level, "return", st.trail)
+        else
+            form_with(change out, level, "return ", st.kids[1], "", st.trail)
+        end
+    else if st.kind is k_leave then
+        form_line(change out, level, "leave", st.trail)
+    else if st.kind is k_skip then
+        form_line(change out, level, "skip", st.trail)
+    else if st.kind is k_show then
+        form_with(change out, level, "show ", st.kids[1], "", st.trail)
+    else if st.kind is k_fail then
+        form_with(change out, level, "fail ", st.kids[1], "", st.trail)
+    else if st.kind is k_call_line then
+        form_with(change out, level, "", st.kids[1], "", st.trail)
+    else if st.kind is k_try_lines then
+        form_with(change out, level, "try ", st.kids[1], " else", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_together then
+        form_line(change out, level, "together", st.trail)
+        form_inside(change out, st.kids[1], level)
+    else if st.kind is k_column then
+        form_line(change out, level, "column", st.trail)
+        form_inside(change out, st.kids[1], level)
+    else if st.kind is k_row then
+        form_line(change out, level, "row", st.trail)
+        form_inside(change out, st.kids[1], level)
+    else if st.kind is k_label then
+        form_with(change out, level, "label ", st.kids[1], "", st.trail)
+    else if st.kind is k_button then
+        form_with(change out, level, "button ", st.kids[1], " does", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_every then
+        form_with(change out, level, "every ", st.kids[1], " seconds does", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_pick then
+        form_with(
+            change out,
+            level,
+            "pick ",
+            st.kids[1],
+            " into {form_flow(st.kids[2], 9, level, false)}",
+            st.trail,
+        )
+    else if st.kind is k_typed then
+        form_line(change out, level, "typed {st.says} does", st.trail)
+        form_inside(change out, st.kids[1], level)
+    else if st.kind is k_closing then
+        form_line(change out, level, "closing does", st.trail)
+        form_inside(change out, st.kids[1], level)
+    else if st.kind is k_opened then
+        form_line(change out, level, "opened {st.says} does", st.trail)
+        form_inside(change out, st.kids[1], level)
+    else if st.kind is k_canvas then
+        if st.flag then
+            form_line(change out, level, "canvas fills", st.trail)
+        else
+            form_line(change out, level, "canvas {st.kids[1].says} by {st.kids[2].says}", st.trail)
+        end
+        form_block(change out, st.kids[3], level + 1)
+        for k from 1 to 4
+            let p = st.kids[k + 3]
+            if p.kind is not k_none then
+                var steps = ""
+                if p.kids[1].kind is not k_none then
+                    steps = ", {p.kids[1].says}"
+                end
+                form_line(
+                    change out,
+                    level,
+                    "{pointer_things[k]} {p.says}, {p.more}{steps} does",
+                    p.trail,
+                )
+                form_block(change out, p.kids[2], level + 1)
+            end
+        end
+        form_line(change out, level, "end", nothing)
+    else if st.kind is k_dialog then
+        form_with(change out, level, "dialog ", st.kids[1], "", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_menu then
+        form_with(change out, level, "menu ", st.kids[1], "", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_menu_item then
+        form_with(change out, level, "item ", st.kids[1], " does", st.trail)
+        form_inside(change out, st.kids[2], level)
+    else if st.kind is k_typing then
+        var lines = ""
+        if st.kids[3].kind is not k_none then
+            lines = " lines {st.kids[3].says}"
+        end
+        form_with(
+            change out,
+            level,
+            "field ",
+            st.kids[1],
+            " into {form_flow(st.kids[2], 9, level, false)}{lines}",
+            st.trail,
+        )
+    else if st.kind is k_slider then
+        form_with(
+            change out,
+            level,
+            "slider ",
+            st.kids[1],
+            " from {form_flow(st.kids[2], 0, level, false)} to {form_flow(st.kids[3], 0, level, false)} into {form_flow(st.kids[4], 9, level, false)}",
+            st.trail,
+        )
+    else if st.kind is k_tick then
+        form_with(
+            change out,
+            level,
+            "tick ",
+            st.kids[1],
+            " into {form_flow(st.kids[2], 9, level, false)}",
+            st.trail,
+        )
+    else if st.kind is k_space then
+        form_line(change out, level, "space", st.trail)
+    end
+end
+
+-- Whether a thing outside the functions is a `use` line.
+function form_uses(item: Node) returns truth
+    return item.kind is k_use or item.kind is k_use_file
+end
+
+-- A program's tree in the standard form.
+function form_of(top: Node) returns text
+    var out = ""
+    for k from 1 to count(top.kids)
+        let item = top.kids[k]
+        if k > 1 then
+            -- A blank line before everything but the first thing; two constants in a row
+            -- only if the writer left one. (Likewise two `use` lines.)
+            let before = top.kids[k - 1]
+            let alike = (item.kind is k_constant and before.kind is k_constant) or (form_uses(item) and form_uses(before))
+            var wrote_blank = false
+            for each note in item.lead
+                if note.blank then
+                    wrote_blank = true
+                end
+            end
+            if not alike or wrote_blank then
+                out = out & "\n"
+            end
+        end
+        form_notes(change out, item.lead, count(item.lead), 0, false)
+        form_item(change out, item)
+    end
+    var said = false
+    for each note in top.tail
+        if not note.blank then
+            said = true
+        end
+    end
+    if said then
+        if count(top.kids) > 0 then
+            out = out & "\n"
+        end
+        form_notes(change out, top.tail, count(top.tail), 0, false)
+    end
+    return out
+end

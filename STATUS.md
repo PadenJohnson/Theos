@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,520 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,529 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,26 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: the checker begun, with what a program declares** (30
+  December). The first of the checker's four pieces is `src/parts/compiler_check.bravo`:
+  the sub-languages a file uses, records and choices and what they hold (none holding
+  itself but through a list), what each function takes and gives, written types made
+  sorts, `main`. The sub-languages' words are a file made from the Rust's list and held to
+  it (`compiler_kits.bravo`). Held on 56,967 made-up programs of declarations (52,541
+  with something wrong: every sentence the Rust's, in 29 different sentences) and on the
+  declarations of the 217 Bravo files the Rust finds nothing wrong with by themselves;
+  the same on the first run. 120 mistakes planted: 109 found; the other eleven can't show
+  yet (a second file, sixty thousand records, sorts nothing tells apart until values are
+  checked). Next: values.
+- **Theos building itself: the compiler in Bravo writes the standard form** (30
+  December). The formatter (`fmt.rs`, 533 lines) is `src/parts/compiler_form.bravo`:
+  every one of the 294 Bravo files, 67,000 made-up programs, lines at the edge of a
+  line's width and 4,000 damaged files are written out the same by both compilers, letter
+  for letter, and were on the first run. 150 mistakes planted: 144 found (15 of them only
+  once planted one by one against the whole check, three after what they showed was
+  added); the rest change nothing a program read from text can show. 5.5 times the Rust's
+  time (all the Bravo there is read and written out in 2 seconds). The compiler's front
+  (words, tree, standard form: 2,246 lines of Rust) is in Bravo; the checker is next.
 - **Theos building itself: the compiler in Bravo reads a program into its tree** (30
   December, last). The parser (`parse.rs`, 1,295 lines, and the tree, `ast.rs`) is
   `src/parts/compiler_tree.bravo`: one kind of record for every thing in the tree, since a
@@ -1888,8 +1908,9 @@ possible or much cheaper. Sizes are the Rust that's replaced, in lines, on 30 De
 2026. The account of each finished step goes in [docs/development.md](docs/development.md)
 under "Theos building itself".
 
-**Where it stands: step 1, stage A; A1 (the words) and A2 (the tree) done 30 December
-2026; the standard form next, then A3 (the checker).**
+**Where it stands: step 1, stage A; the words, the tree, the standard form and the
+checker's first piece (what a program declares) done (30 December 2026); the checker's
+second piece, values, next.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -1909,9 +1930,26 @@ under "Theos building itself".
        of all 293 Bravo files, of 4,000 of them damaged and of 61,260 made-up programs the
        Rust's, node for node, and the same sentence where one can't be read; the same on
        the first run; 194 of 200 planted mistakes found, the other six no mistakes; 7.7
-       times the Rust's time). **Next: the standard form** (formatter,
-       `fmt.rs`, 533 lines): every file written out again the same by both.
-     - A3, the checker: every type worked out the same, every mistake said the same.
+       times the Rust's time).
+     - The standard form (formatter): **done 30 December 2026** (`compiler_form.bravo`;
+       all 294 Bravo files, 67,000 made-up programs, lines at the edge of a line's width
+       and 4,000 damaged files written out the same, letter for letter; the same on the
+       first run; 150 mistakes planted, 144 found, the other nine plantings no mistakes
+       for a program read from text; 5.5 times the Rust's time).
+     - A3, the checker (`check.rs`, 2,943 lines, and the sub-languages' words in
+       `kit.rs`): every type worked out the same, every mistake said the same, and the
+       program made into what stage B starts from (`code.rs`). In four pieces:
+       (a) what a program declares: records, choices, what functions take and give, the
+       sub-languages used: **done 30 December 2026** (`compiler_check.bravo`, with the
+       sub-languages' words in `compiler_kits.bravo`, made from the Rust's list; 56,967
+       made-up programs of declarations the same, sentence for sentence, and the
+       declarations of 217 Bravo files; the same on the first run; 109 of 120 planted
+       mistakes found, the other eleven not able to show yet); **next:** (b) values: names, sums, calls, Theos's
+       own words and the sub-languages'; (c) statements, the places names are kept in,
+       every way through a function giving back what it says; (d) an app's state and
+       window. *Held by:* for a program with something wrong, every sentence said (up to
+       25) the same; for one with nothing wrong, what the checker made of it listed and
+       compared.
    - **B. Instructions** (5,000 lines: `lower.rs` 3,193, `code.rs` 912, `image.rs` 848).
      *Done when:* a program's made-ready image is the same bytes from both compilers.
    - **C. Machine code** (7,800 lines: `native.rs` 5,647, `x64.rs` 1,193, `arm64.rs` 939).
