@@ -378,6 +378,17 @@ function fits(got: Sort, want: Sort) returns truth
 end
 
 -- Whether a sort is a list of `item`, or a maybe of one.
+-- The same for a sort with nothing inside it (a whole number, a byte), said by its kind
+-- alone: no sort made to ask it with.
+function is_list_of_plain(w: Sort, what: whole) returns truth
+    if w.what is s_list then
+        return w.inside[1].what is what
+    else if w.what is s_maybe and w.inside[1].what is s_list then
+        return w.inside[1].inside[1].what is what
+    end
+    return false
+end
+
 function is_list_of(w: Sort, item: Sort) returns truth
     if w.what is s_list then
         return w.inside[1] is item
@@ -404,15 +415,18 @@ function v_fit(change c: Checking, e: Node, made: Made, sort: Sort, want: Sort, 
     -- `[]` where a list of bytes is wanted is made one; a list of bytes where a list of
     -- whole numbers is wanted becomes one (copied); never the other way round. (And the
     -- same for lists of 16- and 32-bit numbers.)
-    for k from 1 to 3
-        let size = sort_of(sized_sorts[k])
-        if t.what is s_empty_list and is_list_of(want, size) then
-            m = Made(what: m_own, n: sized_makes[k], kids: [m], line: e.line)
-            t = list_of(size)
-        end
-        if is_list_of(t, size) and is_list_of(want, sort_of(s_whole)) then
-            m = Made(what: m_own, n: own_from_bytes, kids: [m], line: e.line)
-            t = list_of(sort_of(s_whole))
+    -- (Only an empty list, a list or a maybe can be any of these; nothing else is looked
+    -- at, and no sort is made to compare with: this is asked of every value there is.)
+    if t.what is s_empty_list or t.what is s_list or t.what is s_maybe then
+        for k from 1 to 3
+            if t.what is s_empty_list and is_list_of_plain(want, sized_sorts[k]) then
+                m = Made(what: m_own, n: sized_makes[k], kids: [m], line: e.line)
+                t = list_of(sort_of(sized_sorts[k]))
+            end
+            if is_list_of_plain(t, sized_sorts[k]) and is_list_of_plain(want, s_whole) then
+                m = Made(what: m_own, n: own_from_bytes, kids: [m], line: e.line)
+                t = list_of(sort_of(s_whole))
+            end
         end
     end
     if not fits(t, want) then

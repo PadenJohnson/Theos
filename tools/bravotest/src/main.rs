@@ -2710,6 +2710,7 @@ fn work(args: Vec<String>) -> i32 {
             six::part(&mut score, &folder, "compiler_lines");
             six::part(&mut score, &folder, "compiler_apps");
             six::part(&mut score, &folder, "compiler_image");
+            six::part(&mut score, &folder, "compiler_asked");
             six::part(&mut score, &folder, "compiler");
             compilercheck::exact(&mut score);
             compilercheck::exact_tree(&mut score);
@@ -2720,6 +2721,7 @@ fn work(args: Vec<String>) -> i32 {
             compilercheck::exact_lines(&mut score);
             compilercheck::exact_apps(&mut score);
             compilercheck::exact_image(&mut score);
+            compilercheck::exact_asked(&mut score);
             score.bad as i32
         }
         // Audio CDs (25 December), by themselves.
@@ -4647,6 +4649,7 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "compiler_lines");
         six::part(score, &folder, "compiler_apps");
         six::part(score, &folder, "compiler_image");
+        six::part(score, &folder, "compiler_asked");
         six::part(score, &folder, "compiler");
         compilercheck::exact(score);
         compilercheck::exact_tree(score);
@@ -4657,6 +4660,7 @@ fn parts_exact(score: &mut Score) {
         compilercheck::exact_lines(score);
         compilercheck::exact_apps(score);
         compilercheck::exact_image(score);
+        compilercheck::exact_asked(score);
     });
     seen::group(score, "pdfui", |score| {
         six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");

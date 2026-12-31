@@ -134,19 +134,24 @@ struct All {
 /// `change` ones, how many places its frame has, their types, and which of its names it
 /// changes (sets, or a part of, or hands over to be changed).
 #[derive(Clone)]
-struct Callee {
-    body: Block,
+pub struct Callee {
+    pub body: Block,
     /// How many statements and values it has.
-    size: usize,
-    params: Vec<bool>,
-    slots: u32,
-    types: Vec<Type>,
-    changed: Vec<u32>,
+    pub size: usize,
+    pub params: Vec<bool>,
+    pub slots: u32,
+    pub types: Vec<Type>,
+    pub changed: Vec<u32>,
 }
 
 /// The names a block changes: set, a part set, handed over to be changed, or given a
 /// value by a loop, a `have`, a `try` or a `when`.
-fn changed_names(b: &Block, out: &mut Vec<u32>) {
+///
+/// (This and the other questions asked of a function's lines and of a value before
+/// instructions are made, down to `plain_index`, can be asked from outside: the compiler
+/// in Bravo answers the same ones, `src/parts/compiler_asked.bravo`, and `tools/bravotest`
+/// holds its answers to these.)
+pub fn changed_names(b: &Block, out: &mut Vec<u32>) {
     fn root(p: &Place) -> u32 {
         match p {
             Place::Local(s) => *s,
@@ -296,7 +301,7 @@ const INLINE_TINY: usize = 12;
 /// `for each change` (whose items, out of the list while it goes round, a failure would
 /// leave out), a question (which has places of its own in a frame laid out as its
 /// function's), a window's parts, or a call of itself.
-fn inlinable(f: &Function, me: u32) -> Option<Callee> {
+pub fn inlinable(f: &Function, me: u32) -> Option<Callee> {
     let mut size = 0usize;
     if f.slots > INLINE_SLOTS || !plain_block(&f.body, me, &mut size) || size > INLINE_SIZE {
         return None;
@@ -366,7 +371,7 @@ fn plain_expr(x: &Expr, me: u32, size: &mut usize) -> bool {
 
 /// How many places of its own a function needs for what's written into it: each call of a
 /// function to be written in, its frame, and what's written into that in turn.
-fn inline_room(b: &Block, inline: &[Option<Callee>], deep: usize) -> u32 {
+pub fn inline_room(b: &Block, inline: &[Option<Callee>], deep: usize) -> u32 {
     if deep >= INLINE_DEEP {
         return 0;
     }
@@ -380,7 +385,7 @@ fn inline_room(b: &Block, inline: &[Option<Callee>], deep: usize) -> u32 {
 }
 
 /// Every call of one of the program's functions in a block, wherever it stands.
-fn each_call(b: &Block, f: &mut dyn FnMut(u32)) {
+pub fn each_call(b: &Block, f: &mut dyn FnMut(u32)) {
     fn expr(x: &Expr, f: &mut dyn FnMut(u32)) {
         match x {
             Expr::Call(g, a, _) => {
@@ -870,7 +875,7 @@ fn fields_held(cond: Expr, body: Block, held: &[(u32, u32, bool)], at: u32) -> (
 }
 
 /// The kind of value a type's values are, where machine code works on it directly.
-fn kind_of(t: &Type) -> Kind {
+pub fn kind_of(t: &Type) -> Kind {
     match t {
         // (A thing in a game's world is its number.)
         Type::Whole | Type::Thing => Kind::Whole,
@@ -885,7 +890,7 @@ fn kind_of(t: &Type) -> Kind {
 }
 
 /// The kind of what a sum or a comparison gives.
-fn op_kind(op: Op) -> Kind {
+pub fn op_kind(op: Op) -> Kind {
     match op {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 | Op::UnN | Op::BigN | Op::SiN | Op::SiBigN => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) | Op::AbsN | Op::NegN => Kind::Number,
@@ -900,7 +905,7 @@ fn op_kind(op: Op) -> Kind {
 /// The kind of value a tree works out, where its shape says (a number written out, a
 /// comparison, a sum, a name, a record's field, a minus sign before one of those). `Other`
 /// wherever it isn't plain: that's always safe to say.
-fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Type]) -> Kind {
+pub fn tree_kind(e: &Expr, locals: u32, types: &[Type], fields: &[Vec<Type>], constants: &[Type]) -> Kind {
     match e {
         Expr::Whole(_) => Kind::Whole,
         // (One of the program's own values, made as it starts; or, from after those, a list
@@ -1200,7 +1205,7 @@ struct Lower<'a> {
 
 /// Does working this out need instructions of its own: does it call one of the program's
 /// functions, wait for something, or catch a failure? (If not it can stay a tree.)
-fn busy(e: &Expr) -> bool {
+pub fn busy(e: &Expr) -> bool {
     let args = |a: &[Arg]| {
         a.iter().any(|a| match a {
             Arg::Value(e) => busy(e),
@@ -1222,13 +1227,13 @@ fn busy(e: &Expr) -> bool {
     }
 }
 
-fn busy_query(q: &Query) -> bool {
+pub fn busy_query(q: &Query) -> bool {
     busy(&q.over) || [&q.filter, &q.sort, &q.select].into_iter().flatten().any(busy)
 }
 
 /// An empty list written out: `[]`, or one where a list of bytes or of numbers of a size is
 /// wanted (`bytes([])`, as the checker writes it).
-fn empty_list(e: &Expr) -> bool {
+pub fn empty_list(e: &Expr) -> bool {
     let none = |e: &Expr| matches!(e, Expr::List(items) if items.is_empty());
     match e {
         Expr::Builtin(Builtin::ToBytes | Builtin::ToInt16 | Builtin::ToInt32, args, _) => matches!(args.as_slice(), [Arg::Value(e)] if none(e)),
@@ -1237,11 +1242,11 @@ fn empty_list(e: &Expr) -> bool {
 }
 
 /// Is it written out in full where it stands (so when it's read makes no difference)?
-fn simple(e: &Expr) -> bool {
+pub fn simple(e: &Expr) -> bool {
     matches!(e, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Constant(_) | Expr::Colour(_) | Expr::Take(_))
 }
 
-fn busy_place(p: &Place) -> bool {
+pub fn busy_place(p: &Place) -> bool {
     match p {
         Place::Local(_) => false,
         Place::Field(inner, _) => busy_place(inner),
@@ -1251,7 +1256,7 @@ fn busy_place(p: &Place) -> bool {
 
 /// Does working this out hand something over to be changed? (Then whatever's read before
 /// it has to be read before it, not after.)
-fn changes(e: &Expr) -> bool {
+pub fn changes(e: &Expr) -> bool {
     let args = |a: &[Arg]| {
         a.iter().any(|a| match a {
             Arg::Value(e) => changes(e),
@@ -1274,7 +1279,7 @@ fn changes(e: &Expr) -> bool {
 
 /// Is it sure not to read one of the function's names, nor to change anything? (Anything
 /// this doesn't know the inside of is taken to.)
-fn apart(e: &Expr, name: u32) -> bool {
+pub fn apart(e: &Expr, name: u32) -> bool {
     let all = |v: &[Expr]| v.iter().all(|x| apart(x, name));
     let values = |args: &[Arg]| args.iter().all(|a| matches!(a, Arg::Value(x) if apart(x, name)));
     match e {
@@ -1295,7 +1300,7 @@ fn apart(e: &Expr, name: u32) -> bool {
 
 /// Is its value sure to be a whole number, a number or a truth: something that takes no
 /// room of its own? (Such a value can be left lying in a working place.)
-fn plain(e: &Expr) -> bool {
+pub fn plain(e: &Expr) -> bool {
     match e {
         Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Not(_) | Expr::And(..) | Expr::Or(..) | Expr::Neg(..) => true,
         Expr::Binary(op, ..) => *op != Op::Join,
@@ -1305,25 +1310,25 @@ fn plain(e: &Expr) -> bool {
 
 /// Sums and comparisons of whole numbers and of numbers: the ones with an instruction of
 /// their own.
-fn sums(op: Op) -> bool {
+pub fn sums(op: Op) -> bool {
     !matches!(op, Op::Join | Op::Eq | Op::Ne | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC)
 }
 
 /// A comparison (its answer is a truth).
-fn compares(op: Op) -> bool {
+pub fn compares(op: Op) -> bool {
     matches!(op, Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU)
 }
 
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
-fn of_wholes(op: Op) -> bool {
+pub fn of_wholes(op: Op) -> bool {
     matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4)
 }
 
 /// A `machine` word that works bits out, as the operation it is; and, for a word of one
 /// value, what's written out for the other (`bits_not` is a `bits_xor` with every bit; the
 /// words a processor has an instruction for take nought, which means nothing to them).
-fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
+pub fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
     let kit = kit::KITS.get(k as usize)?;
     // (And `maths`'s words that make a number of one number or two: sums on numbers, which
     // Rust's own function for the word does, `Op::Maths`.)
@@ -1363,7 +1368,7 @@ fn bit_op(k: u16, f: u16) -> Option<(Op, Option<i64>)> {
 /// `machine`'s `unsigned`, `unsigned_big`, `signed` or `signed_big` of one of the
 /// function's own names, with how many bytes written out as 1, 2, 4 or 8: the operation
 /// that reads so many (`Op::read`). Anything else of those words is the word's own Rust's.
-fn read_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
+pub fn read_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
     let kit = kit::KITS.get(k as usize)?;
     if kit.name != "machine" || args.len() != 3 || !matches!(args[0], Expr::Local(_)) {
         return None;
@@ -1397,7 +1402,7 @@ fn read_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
 /// with a sign, which they have an operation for): the operation that reads as many as a
 /// place says (`Op::read_many`). Only where working out the place and how many changes
 /// nothing (they're worked out into two working places after the list is looked at).
-fn read_many_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
+pub fn read_many_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
     let kit = kit::KITS.get(k as usize)?;
     if kit.name != "machine" || args.len() != 3 || !matches!(args[0], Expr::Local(_)) || read_op(k, f, args).is_some() || changes(&args[1]) || changes(&args[2]) {
         return None;
@@ -1415,7 +1420,7 @@ fn read_many_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
 
 /// A field of a field ... of one of the function's names: what an instruction can reach
 /// by working the outer parts out into working places first.
-fn reachable(e: &Expr) -> bool {
+pub fn reachable(e: &Expr) -> bool {
     match e {
         Expr::Local(_) => true,
         Expr::Field(inner, _) => reachable(inner),
@@ -1427,11 +1432,11 @@ fn reachable(e: &Expr) -> bool {
 }
 
 /// How many there are in something reachable (`count(a.list)`): an instruction's work.
-fn counted(e: &Expr) -> bool {
+pub fn counted(e: &Expr) -> bool {
     matches!(e, Expr::Builtin(Builtin::Count, args, _) if args.len() == 1 && matches!(&args[0], Arg::Value(v) if reachable(v)))
 }
 
-fn small(e: &Expr) -> Option<i32> {
+pub fn small(e: &Expr) -> Option<i32> {
     match e {
         Expr::Whole(w) => i32::try_from(*w).ok(),
         // (A whole number written out with a minus sign: `-1`.)
@@ -1444,7 +1449,7 @@ fn small(e: &Expr) -> Option<i32> {
 }
 
 /// A number written out, if thirty-two bits hold it exactly (0.5 and 200 are; 0.1 isn't).
-fn short(e: &Expr) -> Option<f32> {
+pub fn short(e: &Expr) -> Option<f32> {
     match e {
         Expr::Number(n) if (*n as f32) as f64 == *n && n.is_finite() => Some(*n as f32),
         _ => None,
@@ -1454,12 +1459,12 @@ fn short(e: &Expr) -> Option<f32> {
 /// Can a record, a list or a case be made with this as a part as it stands (what Rust makes
 /// for machine code, `native::helps`): a value written out, a name's or a working place's,
 /// or a constant.
-fn made_of(e: &Expr) -> bool {
+pub fn made_of(e: &Expr) -> bool {
     matches!(e, Expr::Whole(_) | Expr::Number(_) | Expr::Truth(_) | Expr::Text(_) | Expr::Nothing | Expr::Local(_) | Expr::Take(_) | Expr::Constant(_))
 }
 
 /// Is it worked on numbers?
-fn of_numbers(op: Op) -> bool {
+pub fn of_numbers(op: Op) -> bool {
     matches!(op, Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::SingleN | Op::Maths(_) | Op::FiniteN | Op::AbsN | Op::NegN)
 }
 
@@ -3190,6 +3195,6 @@ fn written_type(items: &[Expr]) -> Type {
     Type::List(super::share::Counted::new(if items.iter().all(|e| one(e) == first) { first } else { Type::Unit }))
 }
 
-fn plain_index(e: &Expr) -> bool {
+pub fn plain_index(e: &Expr) -> bool {
     matches!(e, Expr::Local(_)) || plain(e)
 }

@@ -329,15 +329,34 @@ pub fn speed() {
             files.iter().filter(|o| o.parent() == Some(folder)).filter_map(|o| Some((o.file_stem()?.to_str()?.to_lowercase(), std::fs::read_to_string(o).ok()?))).collect()
         })
         .collect();
+    // (What's handed to the part, the names and the texts of the files beside each, made
+    // once for each folder and shared: copying them for every file was most of a second.)
+    let handed: Vec<(Value, Value)> = besides
+        .iter()
+        .map(|beside| {
+            let listed = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+            (listed(|f| &f.0), listed(|f| &f.1))
+        })
+        .collect();
+    // (And only read, with their other files: what of the checking is reading.)
+    let read_only = || -> f64 {
+        let began = std::time::Instant::now();
+        for ((f, given_files), t) in files.iter().zip(&handed).zip(&texts) {
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone()];
+            let _ = crate::host_parts::run_with("compiler", "program_counted", given, &mut Quiet);
+        }
+        began.elapsed().as_secs_f64()
+    };
+    let is_read = read_only();
     let checked = |by_bravo: bool| -> (i64, f64, f64, String) {
         let began = std::time::Instant::now();
         let (mut functions, mut slowest, mut which) = (0i64, 0.0f64, String::new());
-        for ((f, beside), t) in files.iter().zip(&besides).zip(&texts) {
+        for (((f, beside), given_files), t) in files.iter().zip(&besides).zip(&handed).zip(&texts) {
             let one = std::time::Instant::now();
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             let got = if by_bravo {
-                let listed = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), listed(|f| &f.0), listed(|f| &f.1)];
+                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone()];
                 crate::host_parts::run_with("compiler", "checked_counted", given, &mut Quiet).map_or(0, |v| v.whole())
             } else {
                 let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
@@ -371,6 +390,7 @@ pub fn speed() {
     println!("checked through (read into trees first, with the files beside each): {} functions in the files with nothing wrong ({} by the part)", was_functions, is_functions);
     println!("    the compiler in Rust:  {:.1} ms", was_checked * 1000.0);
     println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_checked * 1000.0, is_checked / was_checked, slowest_checked * 1000.0, which_checked);
+    println!("    (of the Bravo's, {:.1} ms is reading each with its other files, and {:.1} ms the checking itself)", is_read * 1000.0, (is_checked - is_read) * 1000.0);
 }
 
 // ---- the tree ----------------------------------------------------------------------------------
@@ -1239,18 +1259,23 @@ pub fn kits_file() -> String {
         out += &format!("    [{}],\n", k.values.iter().map(|v| v.1.to_string()).collect::<Vec<_>>().join(", "));
     }
     out += "]\n\n";
-    out += "-- What a function of a sub-language takes (each thing's name, for what's said of it, and\n-- its kind) and gives, and whether it only works a value out (so that a `let` outside\n-- the functions may call it). The kinds: 0 a whole number, 1 a number, 2 a truth, 3 a\n-- text, 4 a colour, 5 a list of numbers, 6 a list of texts, 7 a table of text to whole,\n-- 8 a text or nothing, 9 a list of whole numbers, 10 one or nothing, 11 a list of bytes,\n-- 12 one or nothing, 13 a whole number or nothing, 14 a thing, 15 a list of them, 16 one\n-- or nothing, 17 (taken) anything, 18 (given) a maybe of what's wanted where the call\n-- stands, 19 nothing.\nrecord KitWord\n    name: text\n    takes: list of text\n    kinds: list of whole\n    gives: whole\n    pure: truth\nend\n\n";
+    out += "-- What a function of a sub-language takes (each thing's name, for what's said of it, and\n-- its kind) and gives, whether it only works a value out (so that a `let` outside\n-- the functions may call it), and whether a program may have to wait for it (0 never, 1\n-- always, 2 sometimes). The kinds: 0 a whole number, 1 a number, 2 a truth, 3 a\n-- text, 4 a colour, 5 a list of numbers, 6 a list of texts, 7 a table of text to whole,\n-- 8 a text or nothing, 9 a list of whole numbers, 10 one or nothing, 11 a list of bytes,\n-- 12 one or nothing, 13 a whole number or nothing, 14 a thing, 15 a list of them, 16 one\n-- or nothing, 17 (taken) anything, 18 (given) a maybe of what's wanted where the call\n-- stands, 19 nothing.\nrecord KitWord\n    name: text\n    takes: list of text\n    kinds: list of whole\n    gives: whole\n    pure: truth\n    waits: whole\nend\n\n";
     out += "-- Each sub-language's functions, in `kit_names`' order (and each one's in the order of\n-- `kit_functions`).\nlet kit_words: list of list of KitWord = [\n";
     for k in kit::KITS {
         out += "    [\n";
         for f in k.functions {
             out += &format!(
-                "        KitWord(name: \"{}\", takes: [{}], kinds: [{}], gives: {}, pure: {}),\n",
+                "        KitWord(name: \"{}\", takes: [{}], kinds: [{}], gives: {}, pure: {}, waits: {}),\n",
                 f.name,
                 quoted(f.takes.iter().map(|t| t.0).collect()),
                 f.takes.iter().map(|t| (t.1 as u32).to_string()).collect::<Vec<_>>().join(", "),
                 f.gives as u32,
-                f.pure
+                f.pure,
+                match f.waits {
+                    kit::Waits::Never => 0,
+                    kit::Waits::Always => 1,
+                    kit::Waits::Maybe => 2,
+                }
             );
         }
         out += "    ],\n";
@@ -2047,6 +2072,7 @@ fn same_values() -> Result<ValuesCounts, String> {
             }
         } else {
             image_same(&text, "main", &[])?;
+            asked_same(&text, "main", &[])?;
         }
     }
     // Every Bravo file in the repository with the files beside it.
@@ -2131,7 +2157,7 @@ fn bravo_lines(source: &str, name: &str, beside: &[(String, String)]) -> Result<
 
 /// What the made-up programs of lines have after what the values' begin with: a function
 /// that gives something back, and one that changes what it's handed.
-const LINES_BEGIN: &str = "function h(a: whole) returns whole\n    return a\nend\n\nfunction ch(change a: list of whole)\nend\n\nfunction two(change a: list of whole, change b: list of whole)\nend\n\nfunction fill(change a: list of any T, b: T)\nend\n\n";
+const LINES_BEGIN: &str = "function h(a: whole) returns whole\n    return a\nend\n\nfunction ch(change a: list of whole)\nend\n\nfunction two(change a: list of whole, change b: list of whole)\nend\n\nfunction fill(change a: list of any T, b: T)\nend\n\nfunction took(change a: list of whole) returns whole\n    return count(a)\nend\n\nfunction mk(change a: list of whole) returns P\n    return P(a: count(a), b: \"b\")\nend\n\n";
 
 /// Statements a checker has to be careful about, right and wrong (in a function that
 /// takes `change p: list of whole` and `q: maybe whole`).
@@ -2181,6 +2207,29 @@ const STATEMENTS: &[&str] = &[
     "var a = [1]\nfill(change a, 2)", "var a = [1]\nfill(change a, \"x\")", "var a = 1\nfill(change a, 2)", "var a = [\"k\": [1]]\nfill(change a[\"k\"], 2)", "var a = [1]\nfill(a, 2)", "var a = [1]\nfill(change a, change a)",
     "var a = [1]\nfill(change a, 2,\n    missing)", "fill(change p, q)", "var a = [1.5]\nfill(change a, 2)", "var a: list of text = []\nfill(change a, 2)", "var a = [[1]]\nfill(change a[1], 2)", "var a = [[1]]\nfill(change a, [2])", "fill(change missing, 2)",
     "var a = v4\nfill(change a, 2)", "var a = [v4]\nfill(change a, v4)", "let a = [1]\nfill(change a, 2)", "fill(change p, 2)\nfill(change p,\n    2,\n    3,\n    missing)",
+    // (Questions asked of a list, with every kind of thing in their parts.)
+    "let a = from n in p where n > 1 select n * 2", "let a = from n in p sort by n", "let a = from n in p select \"{n}\"", "let a = from n in p where n > v2 and h(n) > 1 select [n, v2]", "let a = from n in p where has([\"k\": n + 1], \"k\") select P(a: n, b: \"x\")",
+    "let a = from n in v9 select n", "let a = from n in p select q", "let a = from n in p where f() > 1 select n", "let a = from n in p where n > 1 sort by -n select hoop(n * 1.5)", "let a = from n in p select from m in p where m > n select m + n",
+    "let a = from n in p where add(change p, 1)", "let a = from p in p select p", "for each x in from n in p where n > 1 select n\n    show x\nend", "let a = from n in missing select n", "let a = from n in p where n", "let a = from n in p sort by [n]",
+    "var total = 0\nlet a = from n in p where n > total select n + total", "let a = from n in v5 select n", "let a = count(from n in p where n mod 2 is 0)", "return first(from n in p sort by n) or else 0", "let a = from n in p where (try f() else 0) > n select n",
+    "var b = 2\nlet a = from n in p where n > b sort by n * b select [\"{n}\": b, \"x\": n]", "let a = from n in p select g(n)", "let a = from n in p where contains(p, n) and n is not v2 select [[n], [n, n]]", "let a = from n in [v4] where n.a > 0 sort by n.b select n.a",
+    "var b = [1]\nlet a = from n in p where n > b[1] select b[n]", "let a = from n in p where q is nothing select n or else 0", "let a = from n in p where n > 0 select P(a: n, b: \"{n} of {count(p)}\")",
+    // (What makes a function more than a working-out, in every place it can stand; and
+    // something of the function's own changed there, which doesn't.)
+    "for k from random(1, 2) to 3\n    let z = k\nend", "for k from 1 to random(3, 4)\n    let z = k\nend", "for k from 1 to 9 step random(1, 2)\n    let z = k\nend", "while random(1, 2) > 1\n    leave\nend", "if random(1, 2) > 1 then\n    let z = 1\nend",
+    "repeat random(1, 2) times\n    let z = 1\nend", "for each x in [random(1, 2)]\n    let z = x\nend", "when random(1, 2)\n    is 1\n        let z = 1\n    else\n        let z = 2\nend", "let a = [\"k\": 1, \"m\": v2]", "let a = [\"{random(1, 2)}\": 1]", "let a = [\"k\": random(1, 2)]",
+    "let a = \"{random(1, 2)}\"", "let a = P(a: random(1, 2), b: \"x\")", "let a = [1, random(1, 2)]", "let a = -random(1, 2)", "let a = v1[random(1, 3)]", "let a = v3 or else random(1, 2)", "let a = ask(\"q\")", "copy(\"x\")", "let a = copied()", "let a = kept(\"x\") or else 0",
+    "var l = [1]\nwhile took(change l) > 5\n    leave\nend", "var l = [1]\nif took(change l) > 5 then\n    let z = 1\nend", "var l = [1]\nlet b = took(change l)", "var l = [1]\nrepeat took(change l) times\n    let z = 1\nend", "var l = [1]\nfor k from took(change l) to 3\n    let z = k\nend",
+    "var l = [1]\nwhen took(change l)\n    is 1\n        let z = 1\n    else\n        let z = 2\nend", "var l = [1]\nfor each x in [took(change l)]\n    let z = x\nend", "var l = [[1], [2]]\nvar i = 1\nlet a = from n in p where took(change l[i]) > n select n",
+    "var l = [[1], [2]]\nvar i = 1\nlet a = from n in p where contains(l[i], n) select n + i", "var l = [1]\nlet b = mk(change l).a", "var l = [1]\nlet b = -took(change l)", "var l = [1]\nlet b = not (took(change l) > 1)", "var l = [1]\nlet b = [mk(change l).b: took(change l)]",
+    "var l = [1]\nvar r = [v4]\nr[took(change l)].a = 2", "var l = [1]\nlet b = \"{took(change l)}\"", "var l = [1]\nlet b = v3 or else took(change l)", "var l = [1]\nlet b = h(took(change l)) + count(l)", "var l = [1]\nl[took(change l)] = 3",
+    // (A place to be changed with something in it that's more than a working-out; the
+    // sub-languages' words that are sums, and that read numbers out of bytes.)
+    "var l = [[1]]\nl[random(1, 1)][1] = 3", "var r = [v4]\nr[random(1, 1)].a = 2", "var t9 = [\"k\": 1]\nt9[\"{random(1, 2)}\"] = 2", "var l = [[1]]\nfor each change x in l[random(1, 1)]\n    x = 2\nend", "var l = [[1]]\nch(change l[random(1, 1)])",
+    "let a = finite(1.5)", "let a = decimals(1.5, 2)", "let a = exp(1.0) + ln(2.0)", "let a = power32(2.0, 3.0)", "let a = atan2_32(1.0, 2.0) * erf(0.5)", "let a = sinh(v7) - log10(v2)", "let a = bits_and(v2, 255)", "let a = bits_not(v2)", "let a = shift_left(1, v2)",
+    "let a = add64(v2, 1)", "let a = below64(v2, 3)", "let a = count_ones(v2) + first_one(v2) + last_one(v2)", "let a = single(v7)", "let a = unsigned(v9, 1, 2)", "let d = v9\nlet a = unsigned(d, 1, 2)", "let d = v9\nlet a = unsigned(d, v2, 3)",
+    "let d = v9\nlet a = signed_big(d, 1, 4) + unsigned_big(d, 1, 8) + signed(d, 1, 1)", "let d = v9\nlet a = text_at(d, 1, v2)", "let d = v9\nlet a = unsigned(d, 1, took(change p))", "let d = v9\nlet a = signed(d, 1, 8) + signed_big(d, 1, 2) + unsigned_big(d, 2, 2)",
+    "let d = v9\nlet a = unsigned(d, 1, 5) + signed(d, count(p), v2 + 1)", "let d = v9\nlet a = low_bits(shift_right(sub64(mul64(v2, 3), 1), 2), 4) + shift_down(v2, 1) + bits_xor(v2, bits_or(1, 2))",
     // (Ways through that give nothing back, each in a different place among ways that do.)
     "if v2 > 1 then\n    let a = 1\nelse if v2 > 0 then\n    return 2\nelse\n    return 3\nend", "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    let a = 1\nelse\n    return 3\nend", "if v2 > 1 then\n    return 1\nelse\n    let a = 1\nend",
     "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    return 2\nelse if v2 > -1 then\n    show 1\nelse\n    return 3\nend", "when v2\n    is 1\n        let a = 1\n    is 2\n        return 2\n    else\n        return 3\nend",
@@ -2263,7 +2312,7 @@ fn same_lines() -> Result<ValuesCounts, String> {
     let (mut made, mut wrong) = (0, 0);
     let mut sentences = std::collections::BTreeSet::new();
     let mut programs: Vec<String> = Vec::new();
-    let with_uses = "use graphics\nuse data\nuse machine\n\n";
+    let with_uses = "use graphics\nuse data\nuse machine\nuse maths\n\n";
     for (i, a) in STATEMENTS.iter().enumerate() {
         for which in 0..3 {
             programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(a, which)));
@@ -2377,6 +2426,7 @@ fn same_lines() -> Result<ValuesCounts, String> {
             }
         } else {
             image_same(&text, "main", &[])?;
+            asked_same(&text, "main", &[])?;
         }
     }
     // Every Bravo file in the repository with the files beside it.
@@ -2609,6 +2659,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
             }
         } else {
             image_same(&text, "main", &[])?;
+            asked_same(&text, "main", &[])?;
         }
     }
     // Every Bravo file in the repository with the files beside it, right or wrong (and
@@ -2646,6 +2697,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
                 found_wrong += 1;
             } else {
                 image_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
+                asked_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
             }
         }
     }
@@ -2712,4 +2764,266 @@ pub fn exact_image(score: &mut Score) {
         return;
     }
     score.check(&format!("the compiler in Bravo, a program made ready: the image's bytes for what the checker made (no instructions yet) the same as `image.rs` writes, for each of the {} programs above with nothing wrong", images), true, String::new);
+}
+
+/// What the instruction maker in Rust asks of a program before it makes anything
+/// (`pure.rs`, and `lower.rs`'s questions), listed as the part's `asked_said` lists its own.
+mod asked {
+    use bravotest::bravo::code::{Arg, Block, Code, Cond, Expr, Kind, Op, Place, Stmt, TextPiece, Type};
+    use bravotest::bravo::{lower, pure};
+
+    fn place(p: &Place, f: &mut dyn FnMut(&Expr)) {
+        match p {
+            Place::Local(_) => {}
+            Place::Field(inner, _) => place(inner, f),
+            Place::Item(inner, e, _) | Place::Entry(inner, e) => {
+                place(inner, f);
+                expr(e, f);
+            }
+        }
+    }
+    /// Every value, a value before what's inside it.
+    fn expr(e: &Expr, f: &mut dyn FnMut(&Expr)) {
+        f(e);
+        match e {
+            Expr::Field(a, _) | Expr::Not(a) | Expr::Neg(a, ..) | Expr::Kept(a, ..) => expr(a, f),
+            Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Binary(_, a, b, _) | Expr::Try(a, b, _) => {
+                expr(a, f);
+                expr(b, f);
+            }
+            Expr::Call(_, args, _) | Expr::Builtin(_, args, _) => {
+                for a in args {
+                    match a {
+                        Arg::Value(e) => expr(e, f),
+                        Arg::Change(p) => place(p, f),
+                    }
+                }
+            }
+            Expr::Kit(_, _, v, _) | Expr::Record(_, v) | Expr::Case(_, _, v) | Expr::List(v) => v.iter().for_each(|e| expr(e, f)),
+            Expr::Table(pairs) => pairs.iter().for_each(|(k, v)| {
+                expr(k, f);
+                expr(v, f);
+            }),
+            Expr::Pieces(pieces) => pieces.iter().for_each(|p| {
+                if let TextPiece::Code(e) = p {
+                    expr(e, f);
+                }
+            }),
+            Expr::From(q) => {
+                expr(&q.over, f);
+                [&q.filter, &q.sort, &q.select].into_iter().flatten().for_each(|e| expr(e, f));
+            }
+            _ => {}
+        }
+    }
+    fn block(b: &Block, f: &mut dyn FnMut(&Expr)) {
+        for (_, s) in b {
+            match s {
+                Stmt::Let(_, e) | Stmt::Show(e) | Stmt::Fail(e) | Stmt::Expr(e) | Stmt::Label(e) | Stmt::Pick(e, _) | Stmt::Tick(e, _) | Stmt::Field(e, ..) | Stmt::Button(e, ..) | Stmt::Every(e, ..) => expr(e, f),
+                Stmt::Assign(p, e) => {
+                    place(p, f);
+                    expr(e, f);
+                }
+                Stmt::If(arms, otherwise) => {
+                    for (c, b) in arms {
+                        let (Cond::Expr(e) | Cond::Have(_, e)) = c;
+                        expr(e, f);
+                        block(b, f);
+                    }
+                    if let Some(b) = otherwise {
+                        block(b, f);
+                    }
+                }
+                Stmt::While(e, b) | Stmt::Repeat(e, b, _) | Stmt::ForEach(_, e, b) | Stmt::ForEachEntry(_, _, e, b) | Stmt::Try(e, _, b) | Stmt::Dialog(e, b) | Stmt::Window(e, _, _, b, ..) => {
+                    expr(e, f);
+                    block(b, f);
+                }
+                Stmt::ForEachChange(_, p, b) => {
+                    place(p, f);
+                    block(b, f);
+                }
+                Stmt::ForRange(_, a, z, step, b, _) => {
+                    expr(a, f);
+                    expr(z, f);
+                    if let Some(e) = step {
+                        expr(e, f);
+                    }
+                    block(b, f);
+                }
+                Stmt::When(e, arms, otherwise) => {
+                    expr(e, f);
+                    arms.iter().for_each(|(_, b)| block(b, f));
+                    if let Some(b) = otherwise {
+                        block(b, f);
+                    }
+                }
+                Stmt::Return(Some(e)) => expr(e, f),
+                Stmt::Together(started) => started.iter().for_each(|s| s.args.iter().for_each(|e| expr(e, f))),
+                Stmt::Column(b) | Stmt::Row(b) | Stmt::Canvas(_, _, b, _) => block(b, f),
+                Stmt::Slider(e, least, most, ..) => {
+                    expr(e, f);
+                    expr(least, f);
+                    expr(most, f);
+                }
+                Stmt::Menu(e, items) => {
+                    expr(e, f);
+                    items.iter().for_each(|(_, words, ..)| expr(words, f));
+                }
+                Stmt::Return(None) | Stmt::Leave | Stmt::Skip | Stmt::Space | Stmt::Typed(..) | Stmt::Opened(..) | Stmt::Closing(..) => {}
+            }
+        }
+    }
+
+    fn kind(k: Kind) -> u8 {
+        match k {
+            Kind::Other => 0,
+            Kind::Whole => 1,
+            Kind::Number => 2,
+            Kind::Truth => 3,
+            Kind::Counted => 4,
+            _ => 5,
+        }
+    }
+
+    /// What's asked of every value in a block, in a line.
+    fn values(code: &Code, b: &Block, locals: u32, types: &[Type], fields: &[Vec<Type>], known_pure: &[bool]) -> String {
+        let mut out: Vec<String> = Vec::new();
+        block(b, &mut |e| {
+            let mut t: String = [lower::busy(e), lower::changes(e), lower::plain(e), lower::simple(e), lower::empty_list(e), lower::reachable(e), lower::counted(e), lower::made_of(e), lower::apart(e, 0), lower::plain_index(e)].iter().map(|x| if *x { '1' } else { '0' }).collect();
+            t += &format!("k{}", kind(lower::tree_kind(e, locals, types, fields, &code.constant_types)));
+            if let Some(n) = lower::small(e) {
+                t += &format!("s{}", n);
+            }
+            if let Some(n) = lower::short(e) {
+                t += &format!("f{:08X}", n.to_bits());
+            }
+            match e {
+                Expr::Kit(k, f, args, _) => {
+                    if let Some((op, other)) = lower::bit_op(*k, *f) {
+                        t += &format!("o{:?}/{}", op, other.map_or(String::from("-"), |n| n.to_string()));
+                    }
+                    if let Some(op) = lower::read_op(*k, *f, args) {
+                        t += &format!("r{:?}", op);
+                    }
+                    if let Some(op) = lower::read_many_op(*k, *f, args) {
+                        t += &format!("R{:?}", op);
+                    }
+                    t += &format!("K{}", kind(lower::kit_kind(*k, *f)));
+                }
+                Expr::From(q) => t += &format!("q{}w{}[{}]", pure::question(q, known_pure) as u8, pure::weight(q), pure::reads(q).iter().map(|s| s.to_string()).collect::<Vec<_>>().join(",")),
+                _ => {}
+            }
+            out.push(t);
+        });
+        out.join(" ")
+    }
+
+    pub fn listed(code: &Code) -> String {
+        let fields: Vec<Vec<Type>> = code.records.iter().map(|r| r.fields.iter().map(|f| f.1.clone()).collect()).collect();
+        let known_pure = pure::functions(code);
+        let inline: Vec<Option<lower::Callee>> = code.functions.iter().enumerate().map(|(k, f)| lower::inlinable(f, k as u32)).collect();
+        let numbers = |v: &[u32]| v.iter().map(|n| n.to_string()).collect::<Vec<_>>().join(",");
+        let mut out = String::new();
+        for (k, f) in code.functions.iter().enumerate() {
+            let mut changed = Vec::new();
+            lower::changed_names(&f.body, &mut changed);
+            let mut calls = Vec::new();
+            lower::each_call(&f.body, &mut |g| calls.push(g));
+            out += &format!(
+                "f {} pure={} inline={} changed=[{}] room={} calls=[{}]\n",
+                f.name,
+                known_pure[k] as u8,
+                inline[k].as_ref().map_or(String::from("-"), |c| c.size.to_string()),
+                numbers(&changed),
+                lower::inline_room(&f.body, &inline, 0),
+                numbers(&calls)
+            );
+            out += &values(code, &f.body, f.slots, &f.types, &fields, &known_pure);
+            out.push('\n');
+        }
+        if let Some(app) = &code.app {
+            out += "a body\n";
+            out += &values(code, &app.body, app.slots, &app.types, &fields, &known_pure);
+            out.push('\n');
+            for (k, does) in app.does.iter().enumerate() {
+                out += &format!("a does {}\n", k);
+                out += &values(code, does, app.slots, &app.types, &fields, &known_pure);
+                out.push('\n');
+            }
+        }
+        out
+    }
+
+    /// Every sum and comparison there is, in the order the image numbers them, with what's
+    /// asked of each.
+    pub fn sums() -> String {
+        use Op::*;
+        let all = [
+            AddW, SubW, MulW, DivW, ModW, DivWN, AddN, SubN, MulN, DivN, Join, Eq, Ne, LtW, LeW, GtW, GeW, LtN, LeN, GtN, GeN, LtT, LeT, GtT, GeT, AndW, OrW, XorW, ShlW, ShrW, LowW, AddU, SubU, MulU, LtU, ShrU, OnesW, FirstW, LastW, Un1, Un2, Un4, Un8, Big2, Big4, Big8, SingleN,
+            Maths(0), FiniteN, EqC, NeC, LtC, LeC, GtC, GeC, AbsN, NegN, Si1, Si2, Si4, SiBig2, SiBig4, UnN, BigN, SiN, SiBigN, TextN,
+        ];
+        let mut out = String::new();
+        for op in all {
+            let flags: String = [lower::sums(op), lower::compares(op), lower::of_wholes(op), lower::of_numbers(op)].iter().map(|x| if *x { '1' } else { '0' }).collect();
+            let named = |o: Option<Op>| o.map_or(String::from("-"), |o| format!("{:?}", o));
+            out += &format!("op {:?} {:?} {} {} {}\n", op, lower::op_kind(op), flags, named(op.with_constant()), named(op.turned()));
+        }
+        out
+    }
+}
+
+/// How many programs have had what's asked of them compared.
+static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A program with nothing wrong: what the instruction maker asks of it before it makes
+/// anything, the Rust's answers and the part's, the same.
+fn asked_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    let Ok(code) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
+    let was = asked::listed(&code);
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
+    let is = String::from(crate::host_parts::run_with("compiler", "asked_said", given, &mut Quiet)?.text());
+    if was != is {
+        let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+        let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+        let (x, y) = (a.get(k).copied().unwrap_or("(nothing more)"), b.get(k).copied().unwrap_or("(nothing more)"));
+        // (Which value on the line, counted from 1, and the answers for it and its neighbours.)
+        let (xs, ys): (Vec<&str>, Vec<&str>) = (x.split(' ').collect(), y.split(' ').collect());
+        let at = xs.iter().zip(&ys).position(|(p, q)| p != q).unwrap_or(xs.len().min(ys.len()));
+        let near = |v: &[&str]| v.iter().skip(at.saturating_sub(3)).take(7).copied().collect::<Vec<_>>().join(" ");
+        let before = if k > 0 { a[k - 1] } else { "" };
+        return Err(format!(
+            "what's asked of a program differs at line {} of the listing (after `{}`), value {} of {} and {}:\n    the Rust:  {}\n    the Bravo: {}\n  the program ends:\n{}",
+            k + 1,
+            before.chars().take(160).collect::<String>(),
+            at + 1,
+            xs.len(),
+            ys.len(),
+            near(&xs),
+            near(&ys),
+            source.chars().rev().take(700).collect::<String>().chars().rev().collect::<String>()
+        ));
+    }
+    ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+pub fn exact_asked(score: &mut Score) {
+    let programs = ASKED.load(std::sync::atomic::Ordering::Relaxed);
+    if programs == 0 {
+        return;
+    }
+    let sums = crate::host_parts::run_with("compiler", "sums_said", Vec::new(), &mut Quiet).map(|v| String::from(v.text()));
+    let was = asked::sums();
+    score.check(&format!("the compiler in Bravo, what's asked of each of the {} sums and comparisons there are (the kind it gives, whether it has an instruction of its own, compares, is of whole numbers or of numbers, and what it is with a text written out or its sides changed over): the Rust's", was.lines().count()), sums.as_ref() == Ok(&was), || {
+        let is = sums.clone().unwrap_or_else(|e| e);
+        let k = was.lines().zip(is.lines()).position(|(a, b)| a != b).unwrap_or(0);
+        format!("the Rust:  {}\nthe Bravo: {}", was.lines().nth(k).unwrap_or(""), is.lines().nth(k).unwrap_or("(nothing)"))
+    });
+    score.check(
+        &format!("the compiler in Bravo, what's asked before instructions are made: of every function (does it only work values out, can it be written into its callers and how big is it, the names it changes, the room what's written into it takes, whom it calls) and of every value (ten answers, its kind, and more for a number, a sub-language's word and a question), the Rust's, for each of the {} programs above with nothing wrong", programs),
+        true,
+        String::new,
+    );
 }

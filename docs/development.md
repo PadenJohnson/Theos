@@ -163,6 +163,7 @@ may point the other way now.)
 - [Theos building itself: the compiler in Bravo made quicker, by what it makes (2026-12-30, after the checker's first piece)](#theos-building-itself-the-compiler-in-bravo-made-quicker-by-what-it-makes-2026-12-30-after-the-checkers-first-piece)
 - [Theos building itself: a program in several files (2026-12-30, after the speed)](#theos-building-itself-a-program-in-several-files-2026-12-30-after-the-speed)
 - [Theos building itself: the checker finished, and stage B begun (2026-12-31, small hours)](#theos-building-itself-the-checker-finished-and-stage-b-begun-2026-12-31-small-hours)
+- [Theos building itself: what's asked before instructions are made (2026-12-31, morning)](#theos-building-itself-whats-asked-before-instructions-are-made-2026-12-31-morning)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10440,6 +10441,124 @@ Rust already makes the plainest instructions there are when a program is made to
 stepped through (nothing put where it's called, nothing kept among the constants,
 nothing kept in places through a loop): pieces three to six are held to that, and the
 seventh adds what stepping turns off, one thing at a time.
+
+## Theos building itself: what's asked before instructions are made (2026-12-31, morning)
+
+Stage B's second piece (STATUS.md, "Theos building itself", B2): everything the
+instruction maker asks of a program before it makes an instruction. In Rust that's
+`pure.rs` (208 lines) and the questions scattered through `lower.rs` (some 550 lines:
+`changed_names`, `inlinable` and what it counts, `inline_room`, `each_call`, `kind_of`,
+`op_kind`, `tree_kind`, `kit_kind`, and `busy` down to `of_numbers`); in Bravo it's one
+file, `src/parts/compiler_asked.bravo` (1,553 lines).
+
+- **Of a function**: does it only work values out (it changes nothing it's handed, shows
+  nothing, asks nothing, keeps nothing, and calls only functions that are the same: found
+  by going round until nothing changes); which of its names does it change, in the order
+  they're come to; is it small and plain enough to be written into the functions that
+  call it (at most 160 statements and values, 40 places, no question, no `for each
+  change`, no call of itself) and how big is it; how many places does what's written into
+  it take, two deep; whom does it call.
+- **Of a value**: does working it out need instructions of its own (a call, a wait, a
+  failure caught); does it hand something over to be changed; is it sure to be a whole
+  number, a number or a truth; is it written out in full; an empty list; can an
+  instruction reach it where it lies (a field of a field of a name, an item by a plain
+  index); what kind is it sure to be, by its shape and the sorts of the frame's places;
+  a whole number that thirty-two bits hold; a number that four bytes hold exactly.
+- **Of a sub-language's word**: the kind it gives; whether it's a sum machine code has an
+  instruction for (`bits_and`, `shift_left`, `add64`, `single`, and every word of
+  `maths` that makes a number of one number or two); whether it reads a number out of
+  bytes with how many written out, or with how many in a place (`text_at` too).
+- **Of a question** (`from`): do its parts only work values out; how much is written in
+  them (which is what's gone by, before anything runs, for whether sharing it out over
+  the cores is worth it); which of the function's places they read.
+- **Of each of the 67 sums and comparisons**: the kind it gives, whether it has an
+  instruction of its own, compares, is of whole numbers or of numbers, what it is with
+  a text written out on one side and with its sides changed over. (The numbers are the
+  image's, which aren't the order `code.rs` says them in after the forty-fifth.)
+
+The sub-languages' file (`compiler_kits.bravo`, written from the Rust's list) says of each
+word whether a program may have to wait for it, which is what makes a call of it busy.
+The Rust's twenty-eight questions and `Callee` can be reached from outside now (`pub`),
+with a note saying why; nothing else about them changed.
+
+### Held to the Rust
+
+For every program with nothing wrong that the checks of values, lines and apps try, and
+every right program in the repository's files: a line for each function (does it only
+work values out, how big if it can be written in, the names it changes, the room, whom
+it calls) and, for every value in it and in an app's window and what its things do, in
+the order written, ten answers, its kind, and what more there is to say of a number, a
+sub-language's word and a question; the Rust's listing made by the tool from the Rust's
+own functions (`compilercheck.rs`, `mod asked`), the part's by the part, compared as
+text. And the table of sums. The same on the first run, for 24,831 programs.
+
+### Mistakes planted
+
+160 in the new part, tried three at a time on the Pi 5 from a copy (the other Pi would
+have taken over three hours at one a time): each first against a fortieth of the made-up
+functions and every file, then a tenth of the made-up apps, then the whole of the three
+checks. Four the checker turned down. Of 156: 135 found at first. The other 21 showed
+four things not tried, and eleven of them are found since those were added:
+
+- **a question in a function**: the made-up statements had none (`from` was only among
+  the values, where it's always wrong: a `let` outside the functions can't ask one).
+  Twenty-eight are there now, with every kind of thing in their parts, which the
+  checker's own check gains from too: six sentences it had never been made to say;
+- **something that's more than a working-out** (`random`, `ask`, `copy`, what's kept) in
+  every place of every kind of statement, and in a place to be changed (`l[random(1, 1)][1]
+  = 3`), in a function that would otherwise only work values out: every made-up function
+  that did had been one for some other reason too;
+- **something handed over to be changed** inside a field, a minus sign, a `not`, a text,
+  a table, by a function that gives something back;
+- **the sub-languages' words that are sums**, and that read numbers out of bytes, each
+  with how many written out and not (they were tried only as far as Theos's own parts
+  use them).
+
+Ten change nothing that can be seen: six guard against a number that's never out of its
+range (a function's number among the functions, a constant's among the constants), two
+are "none" written another way, one is asked of something no word of Bravo's can be (a
+word that changes what it's handed and gives a whole number, a text or a truth to look
+at with `when`), one holds a weight under four thousand million.
+
+So the lines' check stands at 177,574 made-up functions (392 statements), and what's
+asked is compared for 35,778 programs.
+
+### The checker's speed, looked into
+
+Counted first, as the front was (`bravotest`'s counting build, run on the other Pi): for
+the whole measure machine code asked Rust 29.8 million times. One function stood out,
+`v_fit` (does this value fit where it's wanted), with 6.8 million: it made three small
+records for every value there is, to compare with them, and nearly always for nothing.
+It asks by the sort's kind now, and only of a list. And every sort and every made thing
+with nothing inside it made an empty list of its own; they share one now (a field that
+starts as a `let` outside the functions: a list that's shared is copied before it's
+changed, so nothing can tell).
+
+Then the measure itself was taken apart, since it had said "seven times" of two things
+at once: for each file, **reading** it with its other files (the words and the tree,
+which were made quicker on the 30th) and **checking** it. All the Bravo there is (303
+files, 3.4 MB, 7,663 functions in those with nothing wrong), on the Pi 5 with nothing
+else running:
+
+| | The Rust | The Bravo | |
+|---|---|---|---|
+| Checked through, as first measured | 964 ms | 6,699 ms | 7.0 times |
+| Now | 1,052 ms | 6,062 ms | 5.8 times |
+| of which reading each with its other files | | 2,744 ms | |
+| of which the checking itself | | 3,319 ms | |
+
+(The files are more than they were: the compiler's own new parts are among them.) The
+reading is the front's work done over for every file a program uses, at the front's 3.7
+times; the checking itself is some eight times the Rust's. A profile of it is flat:
+memory asked for and let go of (a fifth), bytes copied, counts of who holds what going
+up and down, with no function of the checker's standing out now. That's what the code
+maker's list is about ("The kernel in Bravo", 1: records, texts and lists made by
+machine code where their parts are plain), not something to mend in the checker; so the
+next gain here is there, and it gains for every part.
+
+One thing found on the way that wasn't the compiler's: the measure copied the text of
+every file in a folder for every file in it before handing them over. They're made once
+for each folder now, and shared. `bravotest compiler speed` says the two halves.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

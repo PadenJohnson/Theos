@@ -102,9 +102,15 @@ let own_words = [
 
 record Sort
     what: whole
-    inside: list of Sort = []
+    inside: list of Sort = no_sorts
     which: whole = 0
 end
+
+-- (What a sort with nothing inside it, and a made thing with nothing inside it, start
+-- with: one empty list each for the whole program, where `[]` would be a list made every
+-- time. A list that's shared is copied before it's changed, so nothing can tell.)
+let no_sorts: list of Sort = []
+let no_mades: list of Made = []
 
 -- Something wrong with the program.
 record Wrong
@@ -154,7 +160,7 @@ record Made
     line: whole = 0
     real: number = 0.0
     says: text = ""
-    kids: list of Made = []
+    kids: list of Made = no_mades
     sort: maybe Sort = nothing
 end
 

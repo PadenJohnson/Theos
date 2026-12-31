@@ -7,6 +7,7 @@ use machine
 use "compiler_form"
 use "compiler_files"
 use "compiler_image"
+use "compiler_asked"
 
 -- A text with what would break a line of a listing written out.
 function on_a_line(t: text) returns text
@@ -662,6 +663,15 @@ function check_all(change c: Checking, top: Node, change made: list of FunctionM
     return app
 end
 
+-- A program read with its other files and not checked (for the clock: what checking it
+-- through costs is that much less): how many things it holds outside its functions.
+function program_counted(source: text, name: text, names: list of text, texts: list of text) returns whole
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs) else none()
+    return count(top.kids)
+end
+
 -- A program checked through with nothing listed (for the clock): how many functions it
 -- has, or, with something wrong, how many things below nought.
 function checked_counted(source: text, name: text, names: list of text, texts: list of text) returns whole
@@ -730,4 +740,270 @@ function image_said(source: text, name: text, names: list of text, texts: list o
         return nothing_made
     end
     return image_of(c, made, app, files, processor)
+end
+
+-- Every value in a place to be changed, a value and a block, in the order they're written
+-- (a value before what's inside it): for listing what's asked of each.
+function values_in_place(p: Made, change out: list of Made)
+    if p.what is m_at_field then
+        values_in_place(p.kids[1], change out)
+    else if p.what is m_at_item or p.what is m_at_entry then
+        values_in_place(p.kids[1], change out)
+        values_in(p.kids[2], change out)
+    end
+end
+
+function values_in(e: Made, change out: list of Made)
+    add(change out, e)
+    if e.what is m_field or e.what is m_not or e.what is m_minus or e.what is m_kept then
+        values_in(e.kids[1], change out)
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        values_in(e.kids[1], change out)
+        values_in(e.kids[2], change out)
+    else if e.what is m_call or e.what is m_own then
+        for each a in e.kids
+            if a.what is m_change then
+                values_in_place(a.kids[1], change out)
+            else
+                values_in(a, change out)
+            end
+        end
+    else if e.what is m_kit or e.what is m_record or e.what is m_case or e.what is m_list then
+        for each v in e.kids
+            values_in(v, change out)
+        end
+    else if e.what is m_table then
+        for each pair in e.kids
+            values_in(pair.kids[1], change out)
+            values_in(pair.kids[2], change out)
+        end
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                values_in(piece.kids[1], change out)
+            end
+        end
+    else if e.what is m_from then
+        for each part in e.kids
+            if part.what is not m_none then
+                values_in(part, change out)
+            end
+        end
+    end
+end
+
+function values_in_lines(b: Made, change out: list of Made)
+    for each s in b.kids
+        if s.what is m_let or s.what is m_show or s.what is m_fail or s.what is m_line_call or s.what is m_label or s.what is m_pick or s.what is m_tick or s.what is m_typing or s.what is m_button or s.what is m_every then
+            values_in(s.kids[1], change out)
+        else if s.what is m_assign then
+            values_in_place(s.kids[1], change out)
+            values_in(s.kids[2], change out)
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                var asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    asked = asked.kids[1]
+                end
+                values_in(asked, change out)
+                values_in_lines(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                values_in_lines(s.kids[last], change out)
+            end
+        else if s.what is m_while or s.what is m_repeat or s.what is m_for_each or s.what is m_for_entry or s.what is m_try_lines or s.what is m_dialog or s.what is m_window then
+            values_in(s.kids[1], change out)
+            values_in_lines(s.kids[2], change out)
+        else if s.what is m_for_change then
+            values_in_place(s.kids[1], change out)
+            values_in_lines(s.kids[2], change out)
+        else if s.what is m_for_range then
+            for k from 1 to 3
+                if s.kids[k].what is not m_none then
+                    values_in(s.kids[k], change out)
+                end
+            end
+            values_in_lines(s.kids[4], change out)
+        else if s.what is m_when then
+            values_in(s.kids[1], change out)
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                values_in_lines(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                values_in_lines(s.kids[last], change out)
+            end
+        else if s.what is m_return then
+            if s.kids[1].what is not m_none then
+                values_in(s.kids[1], change out)
+            end
+        else if s.what is m_together then
+            for each started in s.kids
+                for each v in started.kids
+                    values_in(v, change out)
+                end
+            end
+        else if s.what is m_column or s.what is m_row or s.what is m_canvas then
+            values_in_lines(s.kids[1], change out)
+        else if s.what is m_slider then
+            values_in(s.kids[1], change out)
+            values_in(s.kids[2], change out)
+            values_in(s.kids[3], change out)
+        else if s.what is m_menu then
+            values_in(s.kids[1], change out)
+            for k from 2 to count(s.kids)
+                values_in(s.kids[k].kids[1], change out)
+            end
+        end
+    end
+end
+
+function digit_of(t: truth) returns text
+    if t then
+        return "1"
+    end
+    return "0"
+end
+
+function op_listed(op: whole, which: whole) returns text
+    if op < 0 then
+        return "-"
+    else if op is op_maths then
+        return "Maths({which})"
+    end
+    return op_names[op + 1]
+end
+
+-- What's asked of every value in a block, listed in a line: for each, ten answers (does
+-- working it out need instructions of its own, does it hand something over to be
+-- changed, is it plain, written out in full, an empty list, reachable, a count of
+-- something reachable, something a record can be made of as it stands, apart from the
+-- frame's first name, a plain index), the kind it's sure to be, and what more there is
+-- to say of a number written out, a sub-language's word and a question.
+function asked_listed(c: Checking, b: Made, locals: whole, sorts: list of Sort, constants: list of Sort, pure: list of truth) returns text
+    var nodes: list of Made = []
+    values_in_lines(b, change nodes)
+    var out = ""
+    for each e in nodes
+        if out is not "" then
+            out = out & " "
+        end
+        out = out & digit_of(busy(e)) & digit_of(changes(e)) & digit_of(plain(e)) & digit_of(simple(e)) & digit_of(empty_list(e)) & digit_of(reachable(e)) & digit_of(counted(e)) & digit_of(made_of(e)) & digit_of(apart(e, 0)) & digit_of(plain_index(e))
+        out = out & "k{tree_kind(c, e, locals, sorts, constants)}"
+        let little = small(e)
+        if little.what is m_whole then
+            out = out & "s{little.n}"
+        end
+        if short(e) then
+            out = out & "f{hex_text(unsigned(float_bytes(e.real), 1, 4), 8)}"
+        end
+        if e.what is m_kit then
+            let sum = word_sum(e.n, e.m)
+            if sum.found then
+                out = out & "o{op_listed(sum.op, sum.which)}/"
+                if sum.alone then
+                    out = out & "{sum.other}"
+                else
+                    out = out & "-"
+                end
+            end
+            if read_op(e) >= 0 then
+                out = out & "r{op_listed(read_op(e), 0)}"
+            end
+            if read_many_op(e) >= 0 then
+                out = out & "R{op_listed(read_many_op(e), 0)}"
+            end
+            out = out & "K{kit_kind(e.n, e.m)}"
+        else if e.what is m_from then
+            var reads = ""
+            for each s in question_reads(e)
+                if reads is not "" then
+                    reads = reads & ","
+                end
+                reads = reads & "{s}"
+            end
+            out = out & "q{digit_of(question_pure(e, pure))}w{question_weight(e)}[{reads}]"
+        end
+    end
+    return out
+end
+
+function numbers_listed(numbers: list of whole, less: whole) returns text
+    var out = ""
+    for each n in numbers
+        if out is not "" then
+            out = out & ","
+        end
+        out = out & "{n - less}"
+    end
+    return out
+end
+
+function asked_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = "wrong\n"
+        return
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        out = "wrong\n"
+        return
+    end
+    var constants: list of Sort = []
+    for each known in c.constants
+        add(change constants, known.sort)
+    end
+    let pure = pure_functions(made)
+    var callees: list of Callee = []
+    for k from 1 to count(made)
+        add(change callees, inlinable(made[k], k))
+    end
+    for k from 1 to count(made)
+        let f = made[k]
+        var changed: list of whole = []
+        changed_names(f.body, change changed)
+        var calls: list of whole = []
+        calls_in(f.body, change calls)
+        var inline = "-"
+        if callees[k].found then
+            inline = "{callees[k].size}"
+        end
+        out = out & "f {f.name} pure={digit_of(pure[k])} inline={inline} changed=[{numbers_listed(changed, 0)}] room={inline_room(f.body, made, callees, 0)} calls=[{numbers_listed(calls, 1)}]\n"
+        out = out & asked_listed(c, f.body, f.slots, f.sorts, constants, pure) & "\n"
+    end
+    if app.found then
+        out = out & "a body\n" & asked_listed(c, app.body, app.slots, app.sorts, constants, pure) & "\n"
+        for k from 1 to count(app.does)
+            out = out & "a does {k - 1}\n" & asked_listed(c, app.does[k], app.slots, app.sorts, constants, pure) & "\n"
+        end
+    end
+end
+
+-- What's asked of a program before its instructions are made, listed: of each function
+-- (does it only work values out, how big it is if it can be written into its callers,
+-- the names it changes, the room what's written into it takes, the functions it calls)
+-- and of every value in it and in the app; "wrong" if something's wrong with the program.
+function asked_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try asked_said_into(change out, source, name, names, texts) else
+        return "wrong\n"
+    end
+    return out
+end
+
+-- What's asked of each sum and comparison there is, listed: the kind it gives, whether
+-- it has an instruction of its own, compares, is worked on whole numbers, on numbers, and
+-- what it is with a text written out on one side, and with its sides changed over.
+function sums_said() returns text
+    var out = ""
+    for op from 0 to count(op_names) - 1
+        out = out & "op {op_listed(op, 0)} {kind_names[op_kind(op) + 1]} {digit_of(op_sums(op))}{digit_of(op_compares(op))}{digit_of(op_of_wholes(op))}{digit_of(op_of_numbers(op))} {op_listed(op_with_constant(op), 0)} {op_listed(op_turned(op), 0)}\n"
+    end
+    return out
 end

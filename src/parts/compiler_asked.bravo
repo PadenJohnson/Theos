@@ -1,0 +1,1553 @@
+-- Bravo's compiler, written in Bravo: what's asked of a program before its instructions
+-- are made. The second piece of the second stage.
+--
+-- Of a function: does it only work values out (so that it makes no difference when it's
+-- called, how often, or on which core); which of its names does it change; is it small
+-- and plain enough to be written into the functions that call it, and how many places
+-- does that take. Of a value: does working it out need instructions of its own, does it
+-- hand something over to be changed, what kind of value is it sure to be, is it written
+-- out in full, can an instruction reach it where it lies. Of a sum: what kind it gives.
+--
+-- This is `src/bravo/pure.rs` and the questions of `src/bravo/lower.rs` (`changed_names`
+-- to `kit_kind`, `busy` to `of_numbers`), and held to them (`bravotest compiler`).
+
+use machine
+use maths
+use "compiler_apps"
+
+-- The kinds of value machine code tells apart, as the image numbers them.
+let kind_other = 0
+let kind_whole = 1
+let kind_number = 2
+let kind_truth = 3
+let kind_counted = 4
+let kind_names = ["Other", "Whole", "Number", "Truth", "Counted", "Nothing"]
+
+-- The sums and comparisons there are, by the number the image has for each (the first
+-- twenty-five are the checker's, in `sum_made`'s order; the rest only this stage makes).
+let op_names = [
+    "AddW",
+    "SubW",
+    "MulW",
+    "DivW",
+    "ModW",
+    "DivWN",
+    "AddN",
+    "SubN",
+    "MulN",
+    "DivN",
+    "Join",
+    "Eq",
+    "Ne",
+    "LtW",
+    "LeW",
+    "GtW",
+    "GeW",
+    "LtN",
+    "LeN",
+    "GtN",
+    "GeN",
+    "LtT",
+    "LeT",
+    "GtT",
+    "GeT",
+    "AndW",
+    "OrW",
+    "XorW",
+    "ShlW",
+    "ShrW",
+    "LowW",
+    "AddU",
+    "SubU",
+    "MulU",
+    "LtU",
+    "ShrU",
+    "OnesW",
+    "FirstW",
+    "LastW",
+    "Un1",
+    "Un2",
+    "Un4",
+    "Un8",
+    "Big2",
+    "Big4",
+    "Big8",
+    "SingleN",
+    "Maths",
+    "FiniteN",
+    "EqC",
+    "NeC",
+    "LtC",
+    "LeC",
+    "GtC",
+    "GeC",
+    "AbsN",
+    "NegN",
+    "Si1",
+    "Si2",
+    "Si4",
+    "SiBig2",
+    "SiBig4",
+    "UnN",
+    "BigN",
+    "SiN",
+    "SiBigN",
+    "TextN",
+]
+let op_join = 10
+let op_eq = 11
+let op_ne = 12
+let op_lt_t = 21
+let op_ge_t = 24
+let op_and_w = 25
+let op_or_w = 26
+let op_xor_w = 27
+let op_shl_w = 28
+let op_shr_w = 29
+let op_low_w = 30
+let op_add_u = 31
+let op_sub_u = 32
+let op_mul_u = 33
+let op_lt_u = 34
+let op_shr_u = 35
+let op_ones_w = 36
+let op_first_w = 37
+let op_last_w = 38
+let op_un1 = 39
+let op_un2 = 40
+let op_un4 = 41
+let op_un8 = 42
+let op_big2 = 43
+let op_big4 = 44
+let op_big8 = 45
+let op_single_n = 46
+let op_maths = 47
+let op_finite_n = 48
+let op_eq_c = 49
+let op_ge_c = 54
+let op_abs_n = 55
+let op_neg_n = 56
+let op_si1 = 57
+let op_si2 = 58
+let op_si4 = 59
+let op_si_big2 = 60
+let op_si_big4 = 61
+let op_un_n = 62
+let op_big_n = 63
+let op_si_n = 64
+let op_si_big_n = 65
+let op_text_n = 66
+
+-- Theos's own words the checker makes that are asked about by name here (their numbers
+-- as `own_made` has them).
+let own_to_bytes = 25
+let own_to_int16 = 27
+let own_to_int32 = 28
+
+-- At most this many statements and values in a function written into its callers; at
+-- most this many places in its frame; and written in at most this deep.
+let inline_size = 160
+let inline_slots = 40
+let inline_deep = 2
+
+-- A function as something to be written into its callers (`found`: it can be): how many
+-- statements and values it has, and which of its names it changes.
+record Callee
+    found: truth = false
+    size: whole = 0
+    changed: list of whole = []
+end
+
+-- One of `machine`'s or `maths`'s words as the sum it is (`found`): which sum, which of
+-- `maths`'s words if it's one, and what's written out for its other side where it has
+-- only one (`alone`).
+record WordSum
+    found: truth = false
+    op: whole = 0
+    which: whole = 0
+    alone: truth = false
+    other: whole = 0
+end
+
+-- ---- sums ------------------------------------------------------------------------------
+
+-- The kind of what a sum or a comparison gives.
+function op_kind(op: whole) returns whole
+    if op <= 4 or (op >= op_and_w and op <= op_mul_u) or (op >= op_shr_u and op <= op_big8) or (op >= op_si1 and op <= op_si_big_n) then
+        return kind_whole
+    else if (op >= 5 and op <= 9) or op is op_single_n or op is op_maths or op is op_abs_n or op is op_neg_n then
+        return kind_number
+    else if op is op_join or op is op_text_n then
+        return kind_other
+    end
+    return kind_truth
+end
+
+-- Sums and comparisons of whole numbers and of numbers: the ones with an instruction of
+-- their own.
+function op_sums(op: whole) returns truth
+    return not (op is op_join or op is op_eq or op is op_ne or (op >= op_lt_t and op <= op_ge_t) or (op >= op_eq_c and op <= op_ge_c))
+end
+
+-- A comparison (its answer is a truth).
+function op_compares(op: whole) returns truth
+    return (op >= op_eq and op <= op_ge_t) or op is op_lt_u
+end
+
+-- Is it worked on whole numbers (so its right-hand side can be written in the instruction)?
+function op_of_wholes(op: whole) returns truth
+    return op <= 5 or (op >= 13 and op <= 16) or (op >= op_and_w and op <= op_big8) or (op >= op_si1 and op <= op_si_big4)
+end
+
+-- Is it worked on numbers?
+function op_of_numbers(op: whole) returns truth
+    return (op >= 6 and op <= 9) or (op >= 17 and op <= 20) or (op >= op_single_n and op <= op_finite_n) or op is op_abs_n or op is op_neg_n
+end
+
+-- The comparison with a text written out that one of two values is, if it has one (-1: none).
+function op_with_constant(op: whole) returns whole
+    if op is op_eq or op is op_ne then
+        return op + 38
+    else if op >= op_lt_t and op <= op_ge_t then
+        return op + 30
+    end
+    return -1
+end
+
+-- A comparison of texts with its sides changed over (`a < b` is `b > a`); the same and
+-- not the same are themselves (-1: none).
+function op_turned(op: whole) returns whole
+    if op is op_eq or op is op_ne then
+        return op
+    else if op is 21 or op is 22 then
+        return op + 2
+    else if op is 23 or op is 24 then
+        return op - 2
+    end
+    return -1
+end
+
+-- ---- kinds -----------------------------------------------------------------------------
+
+-- The kind of value a sort's values are, where machine code works on it directly.
+function kind_of(t: Sort) returns whole
+    if t.what is s_whole or t.what is s_thing then
+        return kind_whole
+    else if t.what is s_number then
+        return kind_number
+    else if t.what is s_truth then
+        return kind_truth
+    else if t.what is s_text or t.what is s_list or t.what is s_table or t.what is s_record or t.what is s_choice then
+        return kind_counted
+    else if t.what is s_maybe then
+        if kind_of(t.inside[1]) is kind_counted then
+            return kind_counted
+        end
+    end
+    return kind_other
+end
+
+-- What a sub-language's word always gives.
+function kit_kind(kit: whole, word: whole) returns whole
+    if kit < 1 or kit > count(kit_words) then
+        return kind_other
+    end
+    if word < 1 or word > count(kit_words[kit]) then
+        return kind_other
+    end
+    let gives = kit_words[kit][word].gives
+    if gives <= 2 then
+        return gives + 1
+    else if gives is 3 or gives is 5 or gives is 6 or gives is 7 or gives is 9 or gives is 11 then
+        return kind_counted
+    end
+    return kind_other
+end
+
+-- A `machine` word that works bits out, or one of `maths`'s that makes a number of one
+-- number or two, as the sum it is.
+function word_sum(kit: whole, word: whole) returns WordSum
+    if kit < 1 or kit > count(kit_words) then
+        return WordSum()
+    end
+    if word < 1 or word > count(kit_words[kit]) then
+        return WordSum()
+    end
+    let known = kit_words[kit][word]
+    if kit_names[kit] is "maths" then
+        -- (`finite` is a sum of its own: machine code does it without a call.)
+        if known.name is "finite" then
+            return WordSum(found: true, op: op_finite_n, alone: true)
+        end
+        if word > 256 or known.gives is not 1 or count(known.kinds) < 1 or count(known.kinds) > 2 then
+            return WordSum()
+        end
+        for each k in known.kinds
+            if k is not 1 then
+                return WordSum()
+            end
+        end
+        return WordSum(found: true, op: op_maths, which: word - 1, alone: count(known.kinds) is 1)
+    end
+    if kit_names[kit] is not "machine" then
+        return WordSum()
+    end
+    let name = known.name
+    if name is "bits_and" then
+        return WordSum(found: true, op: op_and_w)
+    else if name is "bits_or" then
+        return WordSum(found: true, op: op_or_w)
+    else if name is "bits_xor" then
+        return WordSum(found: true, op: op_xor_w)
+    else if name is "bits_not" then
+        return WordSum(found: true, op: op_xor_w, alone: true, other: -1)
+    else if name is "shift_left" then
+        return WordSum(found: true, op: op_shl_w)
+    else if name is "shift_right" then
+        return WordSum(found: true, op: op_shr_w)
+    else if name is "low_bits" then
+        return WordSum(found: true, op: op_low_w)
+    else if name is "add64" then
+        return WordSum(found: true, op: op_add_u)
+    else if name is "sub64" then
+        return WordSum(found: true, op: op_sub_u)
+    else if name is "mul64" then
+        return WordSum(found: true, op: op_mul_u)
+    else if name is "below64" then
+        return WordSum(found: true, op: op_lt_u)
+    else if name is "shift_down" then
+        return WordSum(found: true, op: op_shr_u)
+    else if name is "count_ones" then
+        return WordSum(found: true, op: op_ones_w, alone: true)
+    else if name is "first_one" then
+        return WordSum(found: true, op: op_first_w, alone: true)
+    else if name is "last_one" then
+        return WordSum(found: true, op: op_last_w, alone: true)
+    else if name is "single" then
+        return WordSum(found: true, op: op_single_n, alone: true)
+    end
+    return WordSum()
+end
+
+-- Which of `machine`'s four words that read a number out of bytes a word is: 1 `unsigned`,
+-- 2 `unsigned_big`, 3 `signed`, 4 `signed_big`; 5 `text_at`; 0 none of them.
+function reading_word(m: Made) returns whole
+    if m.what is not m_kit or count(m.kids) is not 3 then
+        return 0
+    end
+    if kit_names[m.n] is not "machine" or m.kids[1].what is not m_local then
+        return 0
+    end
+    let name = kit_words[m.n][m.m].name
+    if name is "unsigned" then
+        return 1
+    else if name is "unsigned_big" then
+        return 2
+    else if name is "signed" then
+        return 3
+    else if name is "signed_big" then
+        return 4
+    else if name is "text_at" then
+        return 5
+    end
+    return 0
+end
+
+-- One of those four of one of the function's own names, with how many bytes written out
+-- as 1, 2, 4 or 8: the sum that reads so many (-1: it isn't).
+function read_op(m: Made) returns whole
+    let word = reading_word(m)
+    if word < 1 or word > 4 or m.kids[3].what is not m_whole then
+        return -1
+    end
+    let many = m.kids[3].n
+    let big = word is 2 or word is 4
+    let sign = word >= 3
+    -- (All eight bytes are the whole number, with a sign or without.)
+    if many is 8 then
+        if big then
+            return op_big8
+        end
+        return op_un8
+    else if many is 1 then
+        if sign then
+            return op_si1
+        end
+        return op_un1
+    else if many is 2 then
+        if big and sign then
+            return op_si_big2
+        else if big then
+            return op_big2
+        else if sign then
+            return op_si2
+        end
+        return op_un2
+    else if many is 4 then
+        if big and sign then
+            return op_si_big4
+        else if big then
+            return op_big4
+        else if sign then
+            return op_si4
+        end
+        return op_un4
+    end
+    return -1
+end
+
+-- The same four, and `text_at`, where how many bytes isn't written out so: the sum that
+-- reads as many as a place says (-1: it isn't one). Only where working out the place and
+-- how many changes nothing.
+function read_many_op(m: Made) returns whole
+    let word = reading_word(m)
+    if word is 0 then
+        return -1
+    end
+    if read_op(m) >= 0 or changes(m.kids[2]) or changes(m.kids[3]) then
+        return -1
+    end
+    if word is 5 then
+        return op_text_n
+    end
+    return op_un_n + word - 1
+end
+
+-- The kind of value a tree works out, where its shape says. `Other` wherever it isn't
+-- plain: that's always safe to say. `locals`: how many places of the frame are names;
+-- `sorts`: what each holds; `constants`: the sort of each of the program's own values.
+function tree_kind(c: Checking, e: Made, locals: whole, sorts: list of Sort, constants: list of Sort) returns whole
+    if e.what is m_whole then
+        return kind_whole
+    else if e.what is m_constant then
+        if e.n >= 1 and e.n <= count(constants) then
+            return kind_of(constants[e.n])
+        end
+        return kind_other
+    else if e.what is m_number then
+        return kind_number
+    else if e.what is m_truth or e.what is m_not or e.what is m_and or e.what is m_or then
+        return kind_truth
+    else if e.what is m_two then
+        return op_kind(e.n)
+    else if e.what is m_local then
+        if e.n < locals and e.n < count(sorts) then
+            return kind_of(sorts[e.n + 1])
+        end
+        return kind_other
+    else if e.what is m_field then
+        let inner = e.kids[1]
+        if inner.what is m_local and inner.n < locals and inner.n < count(sorts) then
+            let t = sorts[inner.n + 1]
+            if t.what is s_record and t.which <= count(c.records) then
+                if e.n <= count(c.records[t.which].sorts) then
+                    return kind_of(c.records[t.which].sorts[e.n])
+                end
+            end
+        end
+        return kind_other
+    else if e.what is m_minus then
+        -- (A minus sign gives what it was given: a whole number or a number.)
+        let inner = tree_kind(c, e.kids[1], locals, sorts, constants)
+        if inner is kind_whole or inner is kind_number then
+            return inner
+        end
+        return kind_other
+    else if e.what is m_text or e.what is m_list or e.what is m_record or e.what is m_case or e.what is m_pieces or e.what is m_table then
+        return kind_counted
+    else if e.what is m_own then
+        if e.n is own_whole_to_number or e.n is own_min_n or e.n is own_max_n or e.n is own_abs_n then
+            return kind_number
+        else if e.n is own_join then
+            return kind_counted
+        else if e.n is own_count or e.n is own_min_w or e.n is own_max_w or e.n is own_abs_w then
+            return kind_whole
+        else if e.n is own_has or e.n is own_contains or e.n is own_starts_with or e.n is own_ends_with then
+            return kind_truth
+        end
+        return kind_other
+    else if e.what is m_kit then
+        let sum = word_sum(e.n, e.m)
+        if sum.found then
+            return op_kind(sum.op)
+        end
+        return kit_kind(e.n, e.m)
+    else if e.what is m_or_else then
+        -- (`x or else y`: one or the other, and they're of one sort.)
+        return tree_kind(c, e.kids[2], locals, sorts, constants)
+    end
+    return kind_other
+end
+
+-- ---- what's asked of a value -----------------------------------------------------------
+
+-- Does working this out need instructions of its own: does it call one of the program's
+-- functions, wait for something, or catch a failure? (If not it can stay a tree.)
+function busy(e: Made) returns truth
+    if e.what is m_call or e.what is m_try then
+        return true
+    else if e.what is m_own then
+        if e.n is own_ask then
+            return true
+        end
+        for each a in e.kids
+            if a.what is m_change then
+                if busy_place(a.kids[1]) then
+                    return true
+                end
+            else if busy(a) then
+                return true
+            end
+        end
+        return false
+    else if e.what is m_kit then
+        if kit_words[e.n][e.m].waits is not 0 then
+            return true
+        end
+        return any_busy(e.kids)
+    else if e.what is m_kept or e.what is m_field or e.what is m_not or e.what is m_minus then
+        return busy(e.kids[1])
+    else if e.what is m_from then
+        return busy_question(e)
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two then
+        return busy(e.kids[1]) or busy(e.kids[2])
+    else if e.what is m_record or e.what is m_case or e.what is m_list then
+        return any_busy(e.kids)
+    else if e.what is m_table then
+        for each pair in e.kids
+            if busy(pair.kids[1]) or busy(pair.kids[2]) then
+                return true
+            end
+        end
+        return false
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                if busy(piece.kids[1]) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+function any_busy(kids: list of Made) returns truth
+    for each e in kids
+        if busy(e) then
+            return true
+        end
+    end
+    return false
+end
+
+-- (A question: what it's asked of, and each of its parts there is.)
+function busy_question(q: Made) returns truth
+    for each part in q.kids
+        if part.what is not m_none then
+            if busy(part) then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+function busy_place(p: Made) returns truth
+    if p.what is m_at_field then
+        return busy_place(p.kids[1])
+    else if p.what is m_at_item or p.what is m_at_entry then
+        return busy_place(p.kids[1]) or busy(p.kids[2])
+    end
+    return false
+end
+
+-- An empty list written out: `[]`, or one where a list of bytes or of numbers of a size
+-- is wanted (`bytes([])`, as the checker writes it).
+function empty_list(e: Made) returns truth
+    if e.what is m_own and (e.n is own_to_bytes or e.n is own_to_int16 or e.n is own_to_int32) then
+        if count(e.kids) is 1 then
+            return e.kids[1].what is m_list and count(e.kids[1].kids) is 0
+        end
+        return false
+    end
+    return e.what is m_list and count(e.kids) is 0
+end
+
+-- Is it written out in full where it stands (so when it's read makes no difference)?
+function simple(e: Made) returns truth
+    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_constant or e.what is m_colour
+end
+
+-- Does working this out hand something over to be changed? (Then whatever's read before
+-- it has to be read before it, not after.)
+function changes(e: Made) returns truth
+    if e.what is m_call or e.what is m_own then
+        for each a in e.kids
+            if a.what is m_change then
+                return true
+            else if changes(a) then
+                return true
+            end
+        end
+        return false
+    else if e.what is m_kit or e.what is m_record or e.what is m_case or e.what is m_list then
+        return any_changes(e.kids)
+    else if e.what is m_kept or e.what is m_field or e.what is m_not or e.what is m_minus then
+        return changes(e.kids[1])
+    else if e.what is m_from then
+        for each part in e.kids
+            if part.what is not m_none then
+                if changes(part) then
+                    return true
+                end
+            end
+        end
+        return false
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        return changes(e.kids[1]) or changes(e.kids[2])
+    else if e.what is m_table then
+        for each pair in e.kids
+            if changes(pair.kids[1]) or changes(pair.kids[2]) then
+                return true
+            end
+        end
+        return false
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                if changes(piece.kids[1]) then
+                    return true
+                end
+            end
+        end
+    end
+    return false
+end
+
+function any_changes(kids: list of Made) returns truth
+    for each e in kids
+        if changes(e) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Is it sure not to read one of the function's names, nor to change anything? (Anything
+-- this doesn't know the inside of is taken to.)
+function apart(e: Made, name: whole) returns truth
+    if e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_constant or e.what is m_colour then
+        return true
+    else if e.what is m_local then
+        return e.n is not name
+    else if e.what is m_field or e.what is m_not or e.what is m_minus then
+        return apart(e.kids[1], name)
+    else if e.what is m_item or e.what is m_entry or e.what is m_two or e.what is m_and or e.what is m_or or e.what is m_or_else then
+        return apart(e.kids[1], name) and apart(e.kids[2], name)
+    else if e.what is m_record or e.what is m_case or e.what is m_list or e.what is m_kit or e.what is m_own or e.what is m_call then
+        -- (What's handed over to be changed is no value: a call with one isn't apart.)
+        for each a in e.kids
+            if a.what is m_change then
+                return false
+            else if not apart(a, name) then
+                return false
+            end
+        end
+        return true
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                if not apart(piece.kids[1], name) then
+                    return false
+                end
+            end
+        end
+        return true
+    end
+    return false
+end
+
+-- Is its value sure to be a whole number, a number or a truth: something that takes no
+-- room of its own? (Such a value can be left lying in a working place.)
+function plain(e: Made) returns truth
+    if e.what is m_two then
+        return e.n is not op_join
+    end
+    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_not or e.what is m_and or e.what is m_or or e.what is m_minus
+end
+
+function plain_index(e: Made) returns truth
+    return e.what is m_local or plain(e)
+end
+
+-- A field of a field ... of one of the function's names: what an instruction can reach
+-- by working the outer parts out into working places first. (And an item of one by a
+-- plain index, `a.lists[k][j]`.)
+function reachable(e: Made) returns truth
+    if e.what is m_local then
+        return true
+    else if e.what is m_field then
+        return reachable(e.kids[1])
+    else if e.what is m_item then
+        return reachable(e.kids[1]) and (plain_index(e.kids[2]) or reachable(e.kids[2]) or counted(e.kids[2]))
+    end
+    return false
+end
+
+-- How many there are in something reachable (`count(a.list)`): an instruction's work.
+function counted(e: Made) returns truth
+    if e.what is m_own and e.n is own_count and count(e.kids) is 1 then
+        if e.kids[1].what is not m_change then
+            return reachable(e.kids[1])
+        end
+    end
+    return false
+end
+
+-- A whole number written out (with a minus sign or without) that thirty-two bits hold:
+-- `found` says so, and `n` is the number.
+function small(e: Made) returns Made
+    var n = 0
+    if e.what is m_whole then
+        n = e.n
+    else if e.what is m_minus then
+        if e.kids[1].what is not m_whole then
+            return Made(what: m_none)
+        end
+        if e.kids[1].n < -9223372036854775807 then
+            return Made(what: m_none)
+        end
+        n = 0 - e.kids[1].n
+    else
+        return Made(what: m_none)
+    end
+    if n < -2147483648 or n > 2147483647 then
+        return Made(what: m_none)
+    end
+    return Made(what: m_whole, n: n)
+end
+
+-- A number written out, if thirty-two bits hold it exactly (0.5 and 200 are; 0.1 isn't).
+function short(e: Made) returns truth
+    if e.what is not m_number then
+        return false
+    end
+    if not finite(e.real) then
+        return false
+    end
+    return single(e.real) is e.real
+end
+
+-- Can a record, a list or a case be made with this as a part as it stands: a value
+-- written out, a name's, or a constant.
+function made_of(e: Made) returns truth
+    return e.what is m_whole or e.what is m_number or e.what is m_truth or e.what is m_text or e.what is m_nothing or e.what is m_local or e.what is m_constant
+end
+
+-- ---- what's asked of a function's lines -------------------------------------------------
+
+-- The name a place is in.
+function place_root(p: Made) returns whole
+    var at = p
+    while at.what is not m_at_local
+        at = at.kids[1]
+    end
+    return at.n
+end
+
+function changed_in_place(p: Made, change out: list of whole)
+    if p.what is m_at_field then
+        changed_in_place(p.kids[1], change out)
+    else if p.what is m_at_item or p.what is m_at_entry then
+        changed_in_place(p.kids[1], change out)
+        changed_in_value(p.kids[2], change out)
+    end
+end
+
+function changed_in_value(x: Made, change out: list of whole)
+    if x.what is m_call or x.what is m_own then
+        for each a in x.kids
+            if a.what is m_change then
+                add(change out, place_root(a.kids[1]))
+                changed_in_place(a.kids[1], change out)
+            else
+                changed_in_value(a, change out)
+            end
+        end
+    else if x.what is m_kit or x.what is m_record or x.what is m_case or x.what is m_list then
+        for each v in x.kids
+            changed_in_value(v, change out)
+        end
+    else if x.what is m_table then
+        for each pair in x.kids
+            changed_in_value(pair.kids[1], change out)
+            changed_in_value(pair.kids[2], change out)
+        end
+    else if x.what is m_pieces then
+        for each piece in x.kids
+            if piece.what is m_worked then
+                changed_in_value(piece.kids[1], change out)
+            end
+        end
+    else if x.what is m_kept or x.what is m_field or x.what is m_minus or x.what is m_not then
+        changed_in_value(x.kids[1], change out)
+    else if x.what is m_try then
+        add(change out, x.n)
+        changed_in_value(x.kids[1], change out)
+        changed_in_value(x.kids[2], change out)
+    else if x.what is m_item or x.what is m_entry or x.what is m_two or x.what is m_and or x.what is m_or or x.what is m_or_else then
+        changed_in_value(x.kids[1], change out)
+        changed_in_value(x.kids[2], change out)
+    else if x.what is m_from then
+        add(change out, x.n)
+        for each part in x.kids
+            if part.what is not m_none then
+                changed_in_value(part, change out)
+            end
+        end
+    end
+end
+
+-- The names a block changes: set, a part set, handed over to be changed, or given a
+-- value by a loop, a `have`, a `try` or a `when`. (In the order they're come to, each as
+-- often as it is.)
+function changed_names(b: Made, change out: list of whole)
+    for each s in b.kids
+        if s.what is m_let then
+            add(change out, s.n)
+            changed_in_value(s.kids[1], change out)
+        else if s.what is m_assign then
+            add(change out, place_root(s.kids[1]))
+            changed_in_place(s.kids[1], change out)
+            changed_in_value(s.kids[2], change out)
+        else if s.what is m_show or s.what is m_fail or s.what is m_line_call or s.what is m_label then
+            changed_in_value(s.kids[1], change out)
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                let asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    add(change out, asked.n)
+                    changed_in_value(asked.kids[1], change out)
+                else
+                    changed_in_value(asked, change out)
+                end
+                changed_names(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                changed_names(s.kids[last], change out)
+            end
+        else if s.what is m_while or s.what is m_repeat then
+            changed_in_value(s.kids[1], change out)
+            changed_names(s.kids[2], change out)
+        else if s.what is m_for_each or s.what is m_try_lines then
+            add(change out, s.n)
+            changed_in_value(s.kids[1], change out)
+            changed_names(s.kids[2], change out)
+        else if s.what is m_for_entry then
+            add(change out, s.n)
+            add(change out, s.m)
+            changed_in_value(s.kids[1], change out)
+            changed_names(s.kids[2], change out)
+        else if s.what is m_for_change then
+            add(change out, s.n)
+            add(change out, place_root(s.kids[1]))
+            changed_in_place(s.kids[1], change out)
+            changed_names(s.kids[2], change out)
+        else if s.what is m_for_range then
+            add(change out, s.n)
+            changed_in_value(s.kids[1], change out)
+            changed_in_value(s.kids[2], change out)
+            if s.kids[3].what is not m_none then
+                changed_in_value(s.kids[3], change out)
+            end
+            changed_names(s.kids[4], change out)
+        else if s.what is m_when then
+            changed_in_value(s.kids[1], change out)
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                for each p in s.kids[k].kids[1].kids
+                    if p.what is m_is_case then
+                        for each held in p.kids
+                            add(change out, held.n)
+                        end
+                    end
+                end
+                changed_names(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                changed_names(s.kids[last], change out)
+            end
+        else if s.what is m_return then
+            if s.kids[1].what is not m_none then
+                changed_in_value(s.kids[1], change out)
+            end
+        end
+    end
+end
+
+-- Is a place only of what can be written into a caller (and how much is in it)?
+function inline_place(p: Made, me: whole, change size: whole) returns truth
+    if p.what is m_at_field then
+        return inline_place(p.kids[1], me, change size)
+    else if p.what is m_at_item or p.what is m_at_entry then
+        if not inline_place(p.kids[1], me, change size) then
+            return false
+        end
+        return inline_value(p.kids[2], me, change size)
+    end
+    return true
+end
+
+-- The same of a value: no question, and no call of the function itself (`me`).
+function inline_value(x: Made, me: whole, change size: whole) returns truth
+    size = size + 1
+    if x.what is m_from then
+        return false
+    else if x.what is m_call or x.what is m_own then
+        if x.what is m_call and x.n is me then
+            return false
+        end
+        for each a in x.kids
+            if a.what is m_change then
+                if not inline_place(a.kids[1], me, change size) then
+                    return false
+                end
+            else if not inline_value(a, me, change size) then
+                return false
+            end
+        end
+    else if x.what is m_kit or x.what is m_record or x.what is m_case or x.what is m_list then
+        for each v in x.kids
+            if not inline_value(v, me, change size) then
+                return false
+            end
+        end
+    else if x.what is m_table then
+        for each pair in x.kids
+            if not inline_value(pair.kids[1], me, change size) then
+                return false
+            end
+            if not inline_value(pair.kids[2], me, change size) then
+                return false
+            end
+        end
+    else if x.what is m_pieces then
+        for each piece in x.kids
+            if piece.what is m_worked then
+                if not inline_value(piece.kids[1], me, change size) then
+                    return false
+                end
+            end
+        end
+    else if x.what is m_kept or x.what is m_field or x.what is m_minus or x.what is m_not then
+        return inline_value(x.kids[1], me, change size)
+    else if x.what is m_item or x.what is m_entry or x.what is m_two or x.what is m_and or x.what is m_or or x.what is m_or_else or x.what is m_try then
+        if not inline_value(x.kids[1], me, change size) then
+            return false
+        end
+        return inline_value(x.kids[2], me, change size)
+    end
+    return true
+end
+
+-- The same of a block: not a `for each change` (whose items, out of the list while it
+-- goes round, a failure would leave out), a question, `together`, or a window's parts.
+function inline_lines(b: Made, me: whole, change size: whole) returns truth
+    for each s in b.kids
+        size = size + 1
+        if s.what is m_let or s.what is m_show or s.what is m_fail or s.what is m_line_call then
+            if not inline_value(s.kids[1], me, change size) then
+                return false
+            end
+        else if s.what is m_assign then
+            if not inline_place(s.kids[1], me, change size) then
+                return false
+            end
+            if not inline_value(s.kids[2], me, change size) then
+                return false
+            end
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                var asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    asked = asked.kids[1]
+                end
+                if not inline_value(asked, me, change size) then
+                    return false
+                end
+                if not inline_lines(s.kids[k].kids[2], me, change size) then
+                    return false
+                end
+            end
+            if s.kids[last].what is not m_none then
+                if not inline_lines(s.kids[last], me, change size) then
+                    return false
+                end
+            end
+        else if s.what is m_while or s.what is m_repeat or s.what is m_for_each or s.what is m_for_entry or s.what is m_try_lines then
+            if not inline_value(s.kids[1], me, change size) then
+                return false
+            end
+            if not inline_lines(s.kids[2], me, change size) then
+                return false
+            end
+        else if s.what is m_for_range then
+            for k from 1 to 3
+                if s.kids[k].what is not m_none then
+                    if not inline_value(s.kids[k], me, change size) then
+                        return false
+                    end
+                end
+            end
+            if not inline_lines(s.kids[4], me, change size) then
+                return false
+            end
+        else if s.what is m_when then
+            if not inline_value(s.kids[1], me, change size) then
+                return false
+            end
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                if not inline_lines(s.kids[k].kids[2], me, change size) then
+                    return false
+                end
+            end
+            if s.kids[last].what is not m_none then
+                if not inline_lines(s.kids[last], me, change size) then
+                    return false
+                end
+            end
+        else if s.what is m_return then
+            if s.kids[1].what is not m_none then
+                if not inline_value(s.kids[1], me, change size) then
+                    return false
+                end
+            end
+        else if s.what is not m_leave and s.what is not m_skip then
+            return false
+        end
+    end
+    return true
+end
+
+-- Can this function be written into its callers? Small, and only of what can be.
+-- (`me`: which function it is, as a call names it.)
+function inlinable(f: FunctionMade, me: whole) returns Callee
+    if f.slots > inline_slots then
+        return Callee()
+    end
+    var size = 0
+    if not inline_lines(f.body, me, change size) then
+        return Callee()
+    end
+    if size > inline_size then
+        return Callee()
+    end
+    var changed: list of whole = []
+    changed_names(f.body, change changed)
+    return Callee(found: true, size: size, changed: changed)
+end
+
+function calls_in_place(p: Made, change out: list of whole)
+    if p.what is m_at_field then
+        calls_in_place(p.kids[1], change out)
+    else if p.what is m_at_item or p.what is m_at_entry then
+        calls_in_place(p.kids[1], change out)
+        calls_in_value(p.kids[2], change out)
+    end
+end
+
+function calls_in_value(x: Made, change out: list of whole)
+    if x.what is m_call or x.what is m_own then
+        if x.what is m_call then
+            add(change out, x.n)
+        end
+        for each a in x.kids
+            if a.what is m_change then
+                calls_in_place(a.kids[1], change out)
+            else
+                calls_in_value(a, change out)
+            end
+        end
+    else if x.what is m_kit or x.what is m_record or x.what is m_case or x.what is m_list then
+        for each v in x.kids
+            calls_in_value(v, change out)
+        end
+    else if x.what is m_table then
+        for each pair in x.kids
+            calls_in_value(pair.kids[1], change out)
+            calls_in_value(pair.kids[2], change out)
+        end
+    else if x.what is m_pieces then
+        for each piece in x.kids
+            if piece.what is m_worked then
+                calls_in_value(piece.kids[1], change out)
+            end
+        end
+    else if x.what is m_kept or x.what is m_field or x.what is m_minus or x.what is m_not then
+        calls_in_value(x.kids[1], change out)
+    else if x.what is m_item or x.what is m_entry or x.what is m_two or x.what is m_and or x.what is m_or or x.what is m_or_else or x.what is m_try then
+        calls_in_value(x.kids[1], change out)
+        calls_in_value(x.kids[2], change out)
+    else if x.what is m_from then
+        for each part in x.kids
+            if part.what is not m_none then
+                calls_in_value(part, change out)
+            end
+        end
+    end
+end
+
+-- Every call of one of the program's functions in a block, wherever it stands: which
+-- function each calls, in the order they're come to.
+function calls_in(b: Made, change out: list of whole)
+    for each s in b.kids
+        if s.what is m_let or s.what is m_show or s.what is m_fail or s.what is m_line_call or s.what is m_label then
+            calls_in_value(s.kids[1], change out)
+        else if s.what is m_assign then
+            calls_in_place(s.kids[1], change out)
+            calls_in_value(s.kids[2], change out)
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                var asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    asked = asked.kids[1]
+                end
+                calls_in_value(asked, change out)
+                calls_in(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                calls_in(s.kids[last], change out)
+            end
+        else if s.what is m_while or s.what is m_repeat or s.what is m_for_each or s.what is m_for_entry or s.what is m_try_lines then
+            calls_in_value(s.kids[1], change out)
+            calls_in(s.kids[2], change out)
+        else if s.what is m_for_change then
+            calls_in_place(s.kids[1], change out)
+            calls_in(s.kids[2], change out)
+        else if s.what is m_for_range then
+            for k from 1 to 3
+                if s.kids[k].what is not m_none then
+                    calls_in_value(s.kids[k], change out)
+                end
+            end
+            calls_in(s.kids[4], change out)
+        else if s.what is m_when then
+            calls_in_value(s.kids[1], change out)
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                calls_in(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                calls_in(s.kids[last], change out)
+            end
+        else if s.what is m_return then
+            if s.kids[1].what is not m_none then
+                calls_in_value(s.kids[1], change out)
+            end
+        end
+    end
+end
+
+-- How many places of its own a function needs for what's written into it: each call of
+-- a function to be written in, its frame, and what's written into that in turn.
+function inline_room(b: Made, made: list of FunctionMade, callees: list of Callee, deep: whole) returns whole
+    if deep >= inline_deep then
+        return 0
+    end
+    var calls: list of whole = []
+    calls_in(b, change calls)
+    var room = 0
+    for each f in calls
+        if f >= 1 and f <= count(callees) then
+            if callees[f].found then
+                room = room + made[f].slots + inline_room(made[f].body, made, callees, deep + 1)
+            end
+        end
+    end
+    return room
+end
+
+-- ---- functions that only work values out ----------------------------------------------
+
+function pure_place(p: Made, change calls: list of whole, question: truth) returns truth
+    if p.what is m_at_field then
+        return pure_place(p.kids[1], change calls, question)
+    else if p.what is m_at_item or p.what is m_at_entry then
+        if not pure_place(p.kids[1], change calls, question) then
+            return false
+        end
+        return pure_value(p.kids[2], change calls, question)
+    end
+    return true
+end
+
+-- Does a value only work something out? `question`: inside a question's own parts, where
+-- nothing of the function's may be changed (elsewhere a function may change its own
+-- variables as it likes). The program's functions it calls are noted in `calls`.
+function pure_value(e: Made, change calls: list of whole, question: truth) returns truth
+    if e.what is m_call or e.what is m_own then
+        if e.what is m_call then
+            add(change calls, e.n)
+        else if e.n is own_ask or e.n is own_random or e.n is own_copy or e.n is own_copied then
+            return false
+        end
+        for each a in e.kids
+            if a.what is m_change then
+                if question then
+                    return false
+                end
+                if not pure_place(a.kids[1], change calls, question) then
+                    return false
+                end
+            else if not pure_value(a, change calls, question) then
+                return false
+            end
+        end
+    else if e.what is m_kit then
+        if not kit_words[e.n][e.m].pure then
+            return false
+        end
+        for each v in e.kids
+            if not pure_value(v, change calls, question) then
+                return false
+            end
+        end
+    else if e.what is m_kept then
+        return false
+    else if e.what is m_from then
+        for each part in e.kids
+            if part.what is not m_none then
+                if not pure_value(part, change calls, question) then
+                    return false
+                end
+            end
+        end
+    else if e.what is m_field or e.what is m_not or e.what is m_minus then
+        return pure_value(e.kids[1], change calls, question)
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        if not pure_value(e.kids[1], change calls, question) then
+            return false
+        end
+        return pure_value(e.kids[2], change calls, question)
+    else if e.what is m_record or e.what is m_case or e.what is m_list then
+        for each v in e.kids
+            if not pure_value(v, change calls, question) then
+                return false
+            end
+        end
+    else if e.what is m_table then
+        for each pair in e.kids
+            if not pure_value(pair.kids[1], change calls, question) then
+                return false
+            end
+            if not pure_value(pair.kids[2], change calls, question) then
+                return false
+            end
+        end
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                if not pure_value(piece.kids[1], change calls, question) then
+                    return false
+                end
+            end
+        end
+    end
+    return true
+end
+
+-- The same of a block. (Showing, starting tasks, and what's on a screen are all about the
+-- world.)
+function pure_lines(b: Made, change calls: list of whole) returns truth
+    for each s in b.kids
+        if s.what is m_let or s.what is m_line_call or s.what is m_fail then
+            if not pure_value(s.kids[1], change calls, false) then
+                return false
+            end
+        else if s.what is m_return then
+            if s.kids[1].what is not m_none then
+                if not pure_value(s.kids[1], change calls, false) then
+                    return false
+                end
+            end
+        else if s.what is m_assign then
+            if not pure_place(s.kids[1], change calls, false) then
+                return false
+            end
+            if not pure_value(s.kids[2], change calls, false) then
+                return false
+            end
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                var asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    asked = asked.kids[1]
+                end
+                if not pure_value(asked, change calls, false) then
+                    return false
+                end
+                if not pure_lines(s.kids[k].kids[2], change calls) then
+                    return false
+                end
+            end
+            if s.kids[last].what is not m_none then
+                if not pure_lines(s.kids[last], change calls) then
+                    return false
+                end
+            end
+        else if s.what is m_while or s.what is m_repeat or s.what is m_for_each or s.what is m_for_entry or s.what is m_try_lines then
+            if not pure_value(s.kids[1], change calls, false) then
+                return false
+            end
+            if not pure_lines(s.kids[2], change calls) then
+                return false
+            end
+        else if s.what is m_for_change then
+            if not pure_place(s.kids[1], change calls, false) then
+                return false
+            end
+            if not pure_lines(s.kids[2], change calls) then
+                return false
+            end
+        else if s.what is m_for_range then
+            for k from 1 to 3
+                if s.kids[k].what is not m_none then
+                    if not pure_value(s.kids[k], change calls, false) then
+                        return false
+                    end
+                end
+            end
+            if not pure_lines(s.kids[4], change calls) then
+                return false
+            end
+        else if s.what is m_when then
+            if not pure_value(s.kids[1], change calls, false) then
+                return false
+            end
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                if not pure_lines(s.kids[k].kids[2], change calls) then
+                    return false
+                end
+            end
+            if s.kids[last].what is not m_none then
+                if not pure_lines(s.kids[last], change calls) then
+                    return false
+                end
+            end
+        else if s.what is not m_leave and s.what is not m_skip then
+            return false
+        end
+    end
+    return true
+end
+
+-- For each function: does it only work values out? It changes nothing it's handed, shows
+-- nothing, asks nothing and keeps nothing, and calls only functions that are the same.
+function pure_functions(made: list of FunctionMade) returns list of truth
+    -- What each says for itself, and whom it calls.
+    var pure: list of truth = []
+    var calls: list of list of whole = []
+    for each f in made
+        var own = true
+        for each changed in f.changes
+            if changed then
+                own = false
+            end
+        end
+        var called: list of whole = []
+        if own then
+            own = pure_lines(f.body, change called)
+        end
+        add(change pure, own)
+        add(change calls, called)
+    end
+    -- One that calls one that isn't, isn't: round and round until nothing changes.
+    while true
+        var changed = false
+        for k from 1 to count(pure)
+            if pure[k] then
+                for each f in calls[k]
+                    var other = false
+                    if f >= 1 and f <= count(pure) then
+                        other = pure[f]
+                    end
+                    if not other then
+                        pure[k] = false
+                        changed = true
+                        leave
+                    end
+                end
+            end
+        end
+        if not changed then
+            return pure
+        end
+    end
+    return pure
+end
+
+-- A question's own parts (what's asked of each item): do they only work values out, given
+-- which functions do?
+function question_pure(q: Made, pure: list of truth) returns truth
+    var calls: list of whole = []
+    for k from 2 to 4
+        if q.kids[k].what is not m_none then
+            if not pure_value(q.kids[k], change calls, true) then
+                return false
+            end
+        end
+    end
+    for each f in calls
+        if f < 1 or f > count(pure) then
+            return false
+        end
+        if not pure[f] then
+            return false
+        end
+    end
+    return true
+end
+
+-- How much is written in a value: each thing to work out counts one, a call of the
+-- program's own functions a good many, since what's in them isn't seen from here.
+function value_weight(e: Made) returns whole
+    var n = 1
+    if e.what is m_call or e.what is m_own then
+        n = n + 4
+        if e.what is m_call then
+            n = n + 56
+        end
+        for each a in e.kids
+            if a.what is m_change then
+                n = n + 1
+            else
+                n = n + value_weight(a)
+            end
+        end
+    else if e.what is m_kit then
+        n = n + 20
+        for each v in e.kids
+            n = n + value_weight(v)
+        end
+    else if e.what is m_from then
+        n = n + 60 + question_weight(e)
+    else if e.what is m_field or e.what is m_not or e.what is m_minus or e.what is m_kept then
+        n = n + value_weight(e.kids[1])
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        n = n + value_weight(e.kids[1]) + value_weight(e.kids[2])
+    else if e.what is m_record or e.what is m_case or e.what is m_list then
+        n = n + 2
+        for each v in e.kids
+            n = n + value_weight(v)
+        end
+    else if e.what is m_table then
+        n = n + 4
+        for each pair in e.kids
+            n = n + value_weight(pair.kids[1]) + value_weight(pair.kids[2])
+        end
+    else if e.what is m_pieces then
+        n = n + 2
+        for each piece in e.kids
+            if piece.what is m_worked then
+                n = n + 2 + value_weight(piece.kids[1])
+            else
+                n = n + 1
+            end
+        end
+    end
+    return min(n, 4294967295)
+end
+
+-- How much is written in a question's parts: what there is to go on, before anything is
+-- run, for whether sharing it out over the cores is worth it.
+function question_weight(q: Made) returns whole
+    var n = 1
+    for k from 2 to 4
+        if q.kids[k].what is not m_none then
+            n = n + value_weight(q.kids[k])
+        end
+    end
+    return min(n, 4294967295)
+end
+
+function names_in_place(p: Made, change out: list of whole)
+    if p.what is m_at_local then
+        add(change out, p.n)
+    else if p.what is m_at_field then
+        names_in_place(p.kids[1], change out)
+    else
+        names_in_place(p.kids[1], change out)
+        names_in(p.kids[2], change out)
+    end
+end
+
+-- The function's places a value reads.
+function names_in(e: Made, change out: list of whole)
+    if e.what is m_local then
+        add(change out, e.n)
+    else if e.what is m_call or e.what is m_own then
+        for each a in e.kids
+            if a.what is m_change then
+                names_in_place(a.kids[1], change out)
+            else
+                names_in(a, change out)
+            end
+        end
+    else if e.what is m_kit or e.what is m_record or e.what is m_case or e.what is m_list then
+        for each v in e.kids
+            names_in(v, change out)
+        end
+    else if e.what is m_from then
+        for each part in e.kids
+            if part.what is not m_none then
+                names_in(part, change out)
+            end
+        end
+    else if e.what is m_field or e.what is m_not or e.what is m_minus or e.what is m_kept then
+        names_in(e.kids[1], change out)
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        names_in(e.kids[1], change out)
+        names_in(e.kids[2], change out)
+    else if e.what is m_table then
+        for each pair in e.kids
+            names_in(pair.kids[1], change out)
+            names_in(pair.kids[2], change out)
+        end
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                names_in(piece.kids[1], change out)
+            end
+        end
+    end
+end
+
+-- The function's places a question's parts read (each once, in order), apart from the
+-- item's own.
+function question_reads(q: Made) returns list of whole
+    var found: list of whole = []
+    for k from 2 to 4
+        if q.kids[k].what is not m_none then
+            names_in(q.kids[k], change found)
+        end
+    end
+    sort(change found)
+    var out: list of whole = []
+    for each s in found
+        if s is not q.n then
+            if count(out) is 0 then
+                add(change out, s)
+            else if out[count(out)] is not s then
+                add(change out, s)
+            end
+        end
+    end
+    return out
+end
