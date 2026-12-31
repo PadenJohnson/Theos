@@ -160,6 +160,8 @@ may point the other way now.)
 - [Theos building itself: the compiler in Bravo reads a program into its tree (2026-12-30, last)](#theos-building-itself-the-compiler-in-bravo-reads-a-program-into-its-tree-2026-12-30-last)
 - [Theos building itself: the compiler in Bravo writes the standard form (2026-12-30, after the tree)](#theos-building-itself-the-compiler-in-bravo-writes-the-standard-form-2026-12-30-after-the-tree)
 - [Theos building itself: the checker begun, with what a program declares (2026-12-30, after the standard form)](#theos-building-itself-the-checker-begun-with-what-a-program-declares-2026-12-30-after-the-standard-form)
+- [Theos building itself: the compiler in Bravo made quicker, by what it makes (2026-12-30, after the checker's first piece)](#theos-building-itself-the-compiler-in-bravo-made-quicker-by-what-it-makes-2026-12-30-after-the-checkers-first-piece)
+- [Theos building itself: a program in several files (2026-12-30, after the speed)](#theos-building-itself-a-program-in-several-files-2026-12-30-after-the-speed)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10113,6 +10115,153 @@ the program's own functions (with `any` types learnt from what's handed over), T
 own 48 words and the sub-languages' (about 1,400 lines of the Rust), with what each
 value is made into for stage B. That is where a listing of what the checker made of a
 whole program (`code.rs`) starts to be compared, not only what it declares.
+
+## Theos building itself: the compiler in Bravo made quicker, by what it makes (2026-12-30, after the checker's first piece)
+
+The compiler's front in Bravo took 5.5 to 7.7 times the Rust's time, "not looked into
+yet". Looked into now, and brought to 2.5 to 4.2 times, all of it by changing what the
+Bravo makes, none by changing what it's compiled by. What's left is named.
+
+### Where the time went
+
+`bravotest`'s counting build (`--features counted`) says what machine code asks of Rust:
+**41 million times** for the measure (`bravotest compiler speed`: every Bravo file's words
+five times, its tree three, its standard form once). 24 million of them were records and
+lists being made, 8 million were values left to the interpreter to work out (a text made
+of bytes, a table looked in), and a profile put two thirds of the time in Rust's memory:
+taking it, giving it back, counting who holds what. Five small programs timed what each
+thing costs on the Raspberry Pi 5:
+
+| | a time |
+| --- | --- |
+| a function called that changes a record it's handed (`step(change p)`) | 8 thousand-millionths of a second |
+| a field's item read through a function (`p.words[p.at].kind`) | 16 |
+| a record of five plain fields made | 147 |
+| a text made of some bytes and looked up in a table (`keys[text_at(d, i, n)]`) | 301 |
+| the same bytes read as one number and compared (`unsigned(d, i, n) is ...`) | 24 |
+| a number added to a list of numbers | about 10 |
+
+So calls and changes are cheap; what's dear is **every record and every list made**, each
+a call out of machine code to Rust's allocator (already as direct a call as there is:
+`native::help` builds the record straight from the frame, and making that call
+"straight" would gain little), and **every value the interpreter is asked for**. A record
+with a list in it that starts empty is two of the first: the list, then the record.
+
+### What was changed
+
+- **Words are rows of numbers, not a record each** (`compiler_words.bravo`, `Words`): a
+  row for the kinds, one for the numbers (a whole number's value, a key word's or sign's
+  number, where a text's pieces are), one for where what it says is kept, one each for
+  line and column. A word was a record of seven fields with a list in it: two calls a
+  word, 600,000 words. A row's item is added by an instruction. The parser reads them the
+  same way (`p.kinds[at]`), a word being its place in the rows.
+- **A key word is told by its bytes**, read as one number and held to the 36 key words'
+  numbers of that length (`key_at`): no text made, no table looked in.
+- **A whole number's value by sums** over its figures, where a text was made of them
+  without their `_`s and asked what number it was.
+- **A node's notes are maybes** (`lead`, `tail`: `maybe list of Note`), so a node with no
+  comments, which is nearly all of them, has no list of none. Every node shares one empty
+  list for "nothing inside" and one node for "nothing here", carried by the reader, where
+  each was made anew. A node made only to be replaced (`var left = none()`, then one of
+  two things) isn't made: the two things are a function of their own.
+- In the standard form, how wide a line is is asked before whether it has a line's end
+  in it (few lines are too wide, and the second is a call).
+
+Every one of these was checked as it went by `bravotest compiler`, which found two slips
+in an hour: an empty text (`""`) lost its one empty piece when the pieces of all texts
+became one list (the test "has this text any pieces yet" had become "has any"), and the
+largest whole number there is went past what a number holds, because `v * 10 + b - 48` is
+worked out left to right (`v * 10 + (b - 48)`).
+
+### What it is now
+
+All the Bravo there is (296 files, 3 MB), on the Raspberry Pi 5:
+
+| | the Rust | Bravo before | Bravo now |
+| --- | --- | --- | --- |
+| its words | 84 ms | 607 ms (7.3 times) | 208 ms (2.5) |
+| its trees (the words read first) | 211 ms | 1,568 ms (7.6) | 797 ms (3.8) |
+| written out in the standard form (trees first) | 284 ms | 2,007 ms (5.5) | 1,206 ms (4.2) |
+
+Asked of Rust for the measure: 9.6 million times, from 41.
+
+The words' and the tree's files having been rewritten for it, mistakes were planted in
+both again: 200 in the words', 190 found and the other ten changing nothing (one of them
+suggested a name of exactly eight bytes ending in a letter of two, which is tried now);
+150 in the tree's against every seventh made-up program, 139 found, and of the rest four
+planted again by themselves against the whole check are found once what they showed is
+tried (a type called plain `table`, `list` or `any`; `a and not b is c`, where `not`
+reaches over the comparison), the other seven changing nothing.
+
+### What's left, and whose it is
+
+Two things tried and taken back, since they gained nothing: Rust's throwing away of a
+finished tree made to move less, and a row's things joined once where they're joined on
+one at a time. One not tried, for the reason above: a straight call for a record made.
+What the count now says is left is the code maker's, not the compiler's source
+(STATUS.md, "The kernel in Bravo", 1):
+
+- **`text_at` called straight**: a name's text made of its bytes is the largest thing
+  left, 2 million of the 9.6 million, and the dearest kind (300 thousand-millionths of a
+  second, of which making the text is a small part). The file systems' parts make a
+  text for every name in a folder the same way. As `unsigned` with a count not written
+  out was given a straight call on 30 December: a fifth of the time.
+- **An empty list put where a list already is** (`out = []` in a loop, for a list of
+  records): the interpreter's, 700,000 times. The first `var out = []` of a call is
+  already made straight.
+- **Records and lists made by machine code itself**, from memory it's handed a piece of
+  at a time: the real answer to the 147, and what stage C of the compiler is where to do
+  it, since the makers of machine code are rewritten there.
+
+## Theos building itself: a program in several files (2026-12-30, after the speed)
+
+`use "shapes"` brings in another file of a program from beside it. The compiler in Rust
+does that between reading and checking (`compile_then` in `src/bravo/mod.rs`, 70 lines);
+it's `src/parts/compiler_files.bravo` now (`program_of`). Theos's own parts are programs
+in several files (the compiler in Bravo is seven), so this is what lets the pieces so far
+be held on all of them and not only on those that stand alone.
+
+What it does: each file used is found by its name without `.bravo` and whatever its
+capitals; brought in once however many files use it (two may use each other); its lines
+numbered so that each says which file it's in (every 4,194,304 is the next file), which
+is how what's wrong is said with the file's name; its `main` left behind; an app turned
+down as something to use. A name that can't be a file's is said to be one (nothing that
+means something in a folder's path, no more than sixty letters, not Theos's own file in
+an app's folder), as is a file that isn't there, and more than sixty files.
+
+The Rust is handed a function that finds a file's text. Bravo has no functions handed
+about, so `program_of` is handed the files there are beside the program, their names and
+their texts.
+
+### Held to the Rust
+
+- **24,190 made-up programs of declarations with files beside them** (up to eight picked
+  from twenty small files that use each other, rightly and wrongly: two that use each
+  other, one that's an app, parts of an app, one that can't be read, the same record
+  twice, `use graphics` in one file and a colour in another; then 76 names a file can't
+  or can just have, each by itself: every letter that means something in a path, the
+  edges of what's a letter to see, 59, 60 and 61 letters in one byte each and in two,
+  Theos's own file's name twelve ways; more than twenty-five things wrong; and 58 to 64
+  files each using the next): 23,453 with something wrong, and both say the same of
+  each, with the same file's name before the line.
+- **Every Bravo file in the repository with the files beside it**: what 263 of them
+  declare is the same (217 could be compared before, standing alone); 34 are tests that
+  must be turned down for something in their lines.
+
+**The check stopped the compiler in Rust**, on the first run with the new names: a name
+with a letter of two bytes six bytes from its end (`use "ééé...z"`) was cut in the middle
+of the letter, to see whether it ends in `.bravo`, and that stops whatever is compiling:
+Bravo's editor, with such a line typed into it. Mended in the Rust (`file_key`: the end
+is looked at, not cut off).
+
+**80 mistakes planted**: 45 found at first, which said how little of what a file's name
+may be had been tried; 62 with the names above. The 18 still missed were all in one
+place: working out whether a name has an ending of its own, which the Rust does to give
+`.txt` to one that hasn't before holding it to Theos's own file's name. Nothing can
+tell that working-out from a wrong one, because it only ever matters for two names (`as
+it was`, with and without `.txt`); so the part says that, in two lines, and 78 of 80
+planted in what's there now are found (the other two are what's done if a number isn't a
+number and if a file's place isn't among the files, which can't be).
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

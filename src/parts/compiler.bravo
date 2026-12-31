@@ -5,7 +5,7 @@
 
 use machine
 use "compiler_form"
-use "compiler_check"
+use "compiler_files"
 
 -- A text with what would break a line of a listing written out.
 function on_a_line(t: text) returns text
@@ -20,38 +20,40 @@ end
 -- line that says what's wrong with it. (What the compiler in Rust is asked for the same
 -- way, and the two compared.)
 function words_said(source: text) returns text
-    var words: list of Word = []
-    try words_into(change words, source, 1, 1) else
-        return "problem {problem}\n"
+    let w = try words_of(source, 1, 1) else Words(kinds: [], values: [], more: [], lines: [], cols: [], says: [], reals: [], pieces: [])
+    if count(w.kinds) is 0 then
+        return words_wrong(source)
     end
     var out = ""
-    for each w in words
-        out = out & "{w.line}:{w.col} "
-        if w.kind is a_name then
-            out = out & "name {w.says}\n"
-        else if w.kind is a_type then
-            out = out & "type {w.says}\n"
-        else if w.kind is a_whole then
-            out = out & "whole {w.value} {w.says}\n"
-        else if w.kind is a_number then
-            out = out & "number {hex_text(unsigned(double_bytes(w.real), 1, 8), 16)} {w.says}\n"
-        else if w.kind is a_text then
-            out = out & "text {count(w.pieces)}\n"
-            for each p in w.pieces
+    for k from 1 to count(w.kinds)
+        let kind = w.kinds[k]
+        out = out & "{w.lines[k]}:{w.cols[k]} "
+        if kind is a_name then
+            out = out & "name {w.says[w.more[k]]}\n"
+        else if kind is a_type then
+            out = out & "type {w.says[w.more[k]]}\n"
+        else if kind is a_whole then
+            out = out & "whole {w.values[k]} {w.says[w.more[k]]}\n"
+        else if kind is a_number then
+            out = out & "number {hex_text(unsigned(double_bytes(w.reals[w.values[k]]), 1, 8), 16)} {w.says[w.more[k]]}\n"
+        else if kind is a_text then
+            out = out & "text {w.more[k]}\n"
+            for n from w.values[k] to w.values[k] + w.more[k] - 1
+                let p = w.pieces[n]
                 if p.worked_out then
                     out = out & "    worked out at {p.line}:{p.col} {on_a_line(p.words)}\n"
                 else
                     out = out & "    plain {on_a_line(p.words)}\n"
                 end
             end
-        else if w.kind is a_key then
-            out = out & "key {w.value} {w.says}\n"
-        else if w.kind is a_sign then
-            out = out & "sign {w.value} {w.says}\n"
-        else if w.kind is a_line_end then
+        else if kind is a_key then
+            out = out & "key {w.values[k]} {key_names[w.values[k]]}\n"
+        else if kind is a_sign then
+            out = out & "sign {w.values[k]} {sign_names[w.values[k]]}\n"
+        else if kind is a_line_end then
             out = out & "line end\n"
-        else if w.kind is a_comment then
-            out = out & "comment {on_a_line(w.says)}\n"
+        else if kind is a_comment then
+            out = out & "comment {on_a_line(w.says[w.more[k]])}\n"
         else
             out = out & "end\n"
         end
@@ -59,13 +61,22 @@ function words_said(source: text) returns text
     return out
 end
 
+function words_tried(source: text) can fail
+    let w = try words_of(source, 1, 1)
+end
+
+-- The one line that says what's wrong with a program's words.
+function words_wrong(source: text) returns text
+    try words_tried(source) else
+        return "problem {problem}\n"
+    end
+    return ""
+end
+
 -- How many words a program has (0 if it can't be read): the reading by itself, for timing.
 function words_counted(source: text) returns whole
-    var words: list of Word = []
-    try words_into(change words, source, 1, 1) else
-        return 0
-    end
-    return count(words)
+    let w = try words_of(source, 1, 1) else Words(kinds: [], values: [], more: [], lines: [], cols: [], says: [], reals: [], pieces: [])
+    return count(w.kinds)
 end
 
 -- A tree as a listing, a line a node from the top down and each node's inside after it:
@@ -76,12 +87,12 @@ function tree_into(change out: text, n: Node)
     if n.flag then
         flag = 1
     end
-    out = out & "{n.kind} {n.line}:{n.col} {flag} {n.value} k{count(n.kids)} l{count(n.lead)} t{count(n.tail)} [{on_a_line(n.says)}] [{on_a_line(n.more)}]"
+    out = out & "{n.kind} {n.line}:{n.col} {flag} {n.value} k{count(n.kids)} l{count(lead_of(n))} t{count(tail_of(n))} [{on_a_line(n.says)}] [{on_a_line(n.more)}]"
     if n.kind is k_number then
         out = out & " r{hex_text(unsigned(double_bytes(n.real), 1, 8), 16)}"
     end
     out = out & "\n"
-    for each note in n.lead
+    for each note in lead_of(n)
         if note.blank then
             out = out & "  lead blank\n"
         else
@@ -91,7 +102,7 @@ function tree_into(change out: text, n: Node)
     if have words = n.trail then
         out = out & "  trail {on_a_line(words)}\n"
     end
-    for each note in n.tail
+    for each note in tail_of(n)
         if note.blank then
             out = out & "  tail blank\n"
         else
@@ -150,17 +161,8 @@ function sort_listed(c: Checking, t: Sort) returns text
     return sort_said(c, t)
 end
 
-function declared_said_into(change out: text, source: text) can fail
-    let top = try tree_of(source)
-    var c = Checking()
-    check_declared(change c, top)
-    check_main(change c)
-    if count(c.wrongs) > 0 then
-        for each w in wrongs_in_order(c)
-            out = out & "problem {w.line}:{w.col}:{w.says}\n"
-        end
-        return
-    end
+-- What the checker found a program to declare, listed.
+function declared_listed(change out: text, c: Checking)
     for each r in c.records
         out = out & "record {r.name}\n"
         for k from 1 to count(r.fields)
@@ -187,6 +189,47 @@ function declared_said_into(change out: text, source: text) can fail
         end
         out = out & "  gives {sort_listed(c, f.gives)}\n"
     end
+end
+
+function declared_said_into(change out: text, source: text) can fail
+    let top = try tree_of(source)
+    var c = Checking()
+    check_declared(change c, top)
+    check_main(change c)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, [""])
+        return
+    end
+    declared_listed(change out, c)
+end
+
+function program_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    check_declared(change c, top)
+    check_main(change c)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out, c)
+end
+
+-- What a program in several files declares (`names` and `texts`: the files beside it, each
+-- name without `.bravo` and in small letters); or everything that's wrong, a line each,
+-- with the file's name before the line where that isn't the program's own.
+function program_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try program_said_into(change out, source, name, names, texts) else
+        return "problem {problem}\n"
+    end
+    return out
 end
 
 -- What a program declares: its records, its choices and what its functions take and give,

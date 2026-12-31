@@ -1,0 +1,189 @@
+-- Bravo's compiler, written in Bravo: a program in several files. `use "shapes"` brings in
+-- another file of the program, from beside it: its records, choices, functions and `let`s
+-- become the program's, as if they were written in it; its `main`, if it has one for
+-- trying it out by itself, is left behind. A file is brought in once however many of the
+-- files use it, and files may use one another.
+--
+-- A line's number says which file it's in as well: every 4,194,304 is the next file (the
+-- program's own is the first), so that what's wrong is said with the file's name.
+--
+-- This is `compile_then` of `src/bravo/mod.rs` moved, up to where the checker begins.
+
+use machine
+use "compiler_check"
+
+-- The most files a program can use.
+let files_most = 60
+
+-- A file's name as a program says it, as files are told apart: without `.bravo`, and
+-- whatever its capitals.
+function file_key(name: text) returns text
+    let n = trim(name)
+    let d = bytes_of_text(n)
+    if count(d) > 6 and lower(text_at(d, count(d) - 5, 6)) is ".bravo" then
+        return lower(text_at(d, 1, count(d) - 6))
+    end
+    return lower(n)
+end
+
+-- Whether a name can be a file's: a program can't name its way out of its folder.
+function can_be_file(name: text) returns truth
+    if name is "" or count(name) > 60 or starts_with(name, ".") or starts_with(name, " ") or ends_with(name, ".") or ends_with(name, " ") then
+        return false
+    end
+    for each c in characters(name)
+        -- (Nothing that isn't a letter to see, and none of what means something in a
+        -- folder's path.)
+        if c < 32 or (c >= 127 and c <= 159) or c is 47 or c is 92 or c is 58 or c is 42 or c is 63 or c is 34 or c is 60 or c is 62 or c is 124 then
+            return false
+        end
+    end
+    -- (Theos's own file in every app's folder, what the app was like when it was last
+    -- used, is `As it was.txt`: no program keeps anything under its name, with the `.txt`
+    -- or without, since a name with no ending of its own is given one.)
+    let small = lower(name)
+    return small is not "as it was" and small is not "as it was.txt"
+end
+
+-- A program's tree with its other files' brought in. `names` and `texts` are the files
+-- there are beside it (each name as `file_key` gives it); `files` comes back as the
+-- program's files in the order they were brought in (its own first), and `wrongs` as
+-- what's wrong with how they're used or written. What can't be read in the program's own
+-- file is a failure, as ever.
+function program_of(source: text, name: text, names: list of text, texts: list of text, change files: list of text, change wrongs: list of Wrong) returns Node can fail
+    var top = try tree_of(source)
+    var items = top.kids
+    files = [file_key(name)]
+    var k = 1
+    while k <= count(items)
+        let item = items[k]
+        k = k + 1
+        if item.kind is not k_use_file then
+            skip
+        end
+        let wanted = item.says
+        let key = file_key(wanted)
+        if contains(files, key) then
+            skip
+        end
+        if not can_be_file(key) then
+            add(
+                change wrongs,
+                Wrong(
+                    line: item.line,
+                    col: 1,
+                    says: "\"{wanted}\" can't be a file's name (a program's other files are beside it, and are used by their names alone)",
+                ),
+            )
+            skip
+        end
+        if count(files) > files_most then
+            add(
+                change wrongs,
+                Wrong(
+                    line: item.line,
+                    col: 1,
+                    says: "a program can use {files_most} files at the most",
+                ),
+            )
+            leave
+        end
+        var at = 0
+        for n from 1 to count(names)
+            if names[n] is key then
+                at = n
+                leave
+            end
+        end
+        if at is 0 then
+            add(
+                change wrongs,
+                Wrong(
+                    line: item.line,
+                    col: 1,
+                    says: "`{trim(wanted)}` can't be used: there's no `{key}.bravo` beside the program",
+                ),
+            )
+            skip
+        end
+        let tag = count(files) * 4194304
+        add(change files, key)
+        var used = Node(kind: k_none)
+        var problem_said = ""
+        try used_into(change used, texts[at], tag + 1) else
+            problem_said = problem
+        end
+        if problem_said is not "" then
+            -- (What's wrong with a used file's writing: its line, its column, the sentence.)
+            let parts = split(problem_said, ":")
+            var sentence = ""
+            for n from 3 to count(parts)
+                if n > 3 then
+                    sentence = sentence & ":"
+                end
+                sentence = sentence & parts[n]
+            end
+            add(
+                change wrongs,
+                Wrong(
+                    line: whole(parts[1]) or else 0,
+                    col: whole(parts[2]) or else 0,
+                    says: sentence,
+                ),
+            )
+            skip
+        end
+        var said = false
+        for each thing in used.kids
+            if thing.kind is k_function and thing.says is "main" then
+                -- (Its own way of being tried out by itself.)
+                skip
+            else if thing.kind is k_app or thing.kind is k_state or thing.kind is k_window then
+                if not said then
+                    add(
+                        change wrongs,
+                        Wrong(
+                            line: thing.line,
+                            col: 1,
+                            says: "this file is an app, and an app can't be used by another program: put what's to be shared in a file of its own",
+                        ),
+                    )
+                    said = true
+                end
+                skip
+            end
+            add(change items, thing)
+        end
+    end
+    top.kids = items
+    return top
+end
+
+-- A used file's tree (its lines numbered from `first_line`).
+function used_into(change used: Node, source: text, first_line: whole) can fail
+    used = try tree_from(source, first_line)
+end
+
+-- What's wrong with a program, as it's said: in the order of the lines, twenty-five at
+-- the most, each with its file's name if that isn't the program's own and its line in
+-- that file.
+function wrongs_said(wrongs: list of Wrong, files: list of text) returns text
+    var c = Checking()
+    c.wrongs = wrongs
+    var out = ""
+    var many = 0
+    for each w in wrongs_in_order(c)
+        if many is 25 then
+            leave
+        end
+        many = many + 1
+        let file = w.line div 4194304
+        let line = w.line mod 4194304
+        if file > 0 and file < count(files) then
+            out = out & "problem {files[file + 1]}.bravo {line}:{w.col}:{w.says}\n"
+        else
+            out = out & "problem {line}:{w.col}:{w.says}\n"
+        end
+    end
+    return out
+end

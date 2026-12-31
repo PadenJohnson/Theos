@@ -56,64 +56,6 @@ let key_var = 34
 let key_when = 35
 let key_while = 36
 
-let key_names = [
-    "and",
-    "change",
-    "choice",
-    "div",
-    "each",
-    "else",
-    "end",
-    "fail",
-    "false",
-    "for",
-    "function",
-    "have",
-    "if",
-    "in",
-    "is",
-    "leave",
-    "let",
-    "maybe",
-    "mod",
-    "not",
-    "nothing",
-    "of",
-    "or",
-    "record",
-    "repeat",
-    "return",
-    "returns",
-    "show",
-    "skip",
-    "then",
-    "true",
-    "try",
-    "use",
-    "var",
-    "when",
-    "while",
-]
-let sign_names = [
-    "(",
-    ")",
-    "[",
-    "]",
-    ",",
-    ":",
-    ".",
-    "=",
-    "+",
-    "-",
-    "*",
-    "/",
-    "&",
-    "<",
-    "<=",
-    ">",
-    ">=",
-]
-
 -- The kinds of node. Nothing there:
 let k_none = 0
 -- A file: its items; `tail`, the comments after the last.
@@ -304,8 +246,10 @@ record Node
     real: number = 0.0
     flag: truth = false
     kids: list of Node = []
-    lead: list of Note = []
-    tail: list of Note = []
+    -- (The notes before it and after its last: most things have none, and then there's no
+    -- list of none either. A list made is a call out of machine code.)
+    lead: maybe list of Note = nothing
+    tail: maybe list of Note = nothing
     trail: maybe text = nothing
     line: whole = 0
     col: whole = 0
@@ -313,14 +257,28 @@ end
 
 -- Where the reading has got to.
 record Reader
-    words: list of Word
+    -- The words, a row for each thing about them (`compiler_words.bravo`).
+    kinds: list of whole
+    values: list of whole
+    more: list of whole
+    lines: list of whole
+    cols: list of whole
+    says: list of text
+    reals: list of number
+    pieces: list of Piece
+    -- One empty list for every node with nothing inside it, and one node of kind 0 for
+    -- every place where a thing is missing: handed on, not made again (each one made is a
+    -- call out of machine code, and most nodes are leaves).
+    no_kids: list of Node = []
+    blank: Node
+    -- Which word the reading has got to.
     at: whole = 1
     depth: whole = 0
     -- Inside a text's `{...}`, where there's no room for comments.
     in_text: truth = false
     -- How far in each of the comments last gathered by `notes_before` stood (0 for a blank
     -- line).
-    cols: list of whole = []
+    note_cols: list of whole = []
     -- Comments that stood just before an `is` or `else`, no further in than it: they're
     -- about what follows, and wait here for it.
     spare: list of Note = []
@@ -331,43 +289,81 @@ record Reader
     in_canvas: whole = 0
 end
 
+-- A reader at the first of some words.
+function reader_of(w: Words) returns Reader
+    return Reader(
+        kinds: w.kinds,
+        values: w.values,
+        more: w.more,
+        lines: w.lines,
+        cols: w.cols,
+        says: w.says,
+        reals: w.reals,
+        pieces: w.pieces,
+        blank: Node(kind: k_none),
+    )
+end
+
+-- What a word says: a name, a number as it was written, a comment's words, a key word, a
+-- sign.
+function says_at(p: Reader, at: whole) returns text
+    let kind = p.kinds[at]
+    if kind is a_key then
+        return key_names[p.values[at]]
+    else if kind is a_sign then
+        return sign_names[p.values[at]]
+    else if kind is a_text or p.more[at] is 0 then
+        return ""
+    end
+    return p.says[p.more[at]]
+end
+
+-- The notes before a thing, and after its last (none: an empty list).
+function lead_of(n: Node) returns list of Note
+    return n.lead or else []
+end
+
+function tail_of(n: Node) returns list of Note
+    return n.tail or else []
+end
+
 function none() returns Node
     return Node(kind: k_none)
 end
 
 function kind_here(p: Reader) returns whole
-    return p.words[p.at].kind
+    return p.kinds[p.at]
 end
 
 function kind_after(p: Reader) returns whole
-    if p.at < count(p.words) then
-        return p.words[p.at + 1].kind
+    if p.at < count(p.kinds) then
+        return p.kinds[p.at + 1]
     end
-    return p.words[p.at].kind
+    return p.kinds[p.at]
 end
 
 function is_key(p: Reader, k: whole) returns truth
-    let w = p.words[p.at]
-    return w.kind is a_key and w.value is k
+    let w = p.at
+    return p.kinds[w] is a_key and p.values[w] is k
 end
 
 function is_key_after(p: Reader, k: whole) returns truth
-    if p.at < count(p.words) then
-        let w = p.words[p.at + 1]
-        return w.kind is a_key and w.value is k
+    if p.at < count(p.kinds) then
+        let w = p.at + 1
+        return p.kinds[w] is a_key and p.values[w] is k
     end
     return is_key(p, k)
 end
 
 function is_sign(p: Reader, s: whole) returns truth
-    let w = p.words[p.at]
-    return w.kind is a_sign and w.value is s
+    let w = p.at
+    return p.kinds[w] is a_sign and p.values[w] is s
 end
 
 -- A word that only means something in this place (`from`, `step`, `times`, `can`...).
 function is_word(p: Reader, word: text) returns truth
-    let w = p.words[p.at]
-    return w.kind is a_name and w.says is word
+    let w = p.at
+    return p.kinds[w] is a_name and says_at(p, w) is word
 end
 
 -- Whether a line is over at a word of this kind: its end, a comment, or the program's end.
@@ -377,33 +373,33 @@ end
 
 -- On to the next word (the last is never left).
 function step(change p: Reader)
-    if p.at < count(p.words) then
+    if p.at < count(p.kinds) then
         p.at = p.at + 1
     end
 end
 
 -- What a word is called when it isn't what was expected.
-function said(w: Word) returns text
-    if w.kind is a_text then
+function said(p: Reader, w: whole) returns text
+    if p.kinds[w] is a_text then
         return "a text"
-    else if w.kind is a_line_end then
+    else if p.kinds[w] is a_line_end then
         return "the end of the line"
-    else if w.kind is a_comment then
+    else if p.kinds[w] is a_comment then
         return "a comment (which goes at a line's end, or on a line of its own between statements or between the things in brackets)"
-    else if w.kind is the_end then
+    else if p.kinds[w] is the_end then
         return "the end of the program"
     end
-    return "`{w.says}`"
+    return "`{says_at(p, w)}`"
 end
 
 -- A sentence about the word the reading has got to.
 function here_said(p: Reader, sentence: text) returns text
-    let w = p.words[p.at]
-    return "{w.line}:{w.col}:{sentence}"
+    let w = p.at
+    return "{p.lines[w]}:{p.cols[w]}:{sentence}"
 end
 
 function wanted(p: Reader, what: text) returns text
-    return here_said(p, "{what} was expected here, not {said(p.words[p.at])}")
+    return here_said(p, "{what} was expected here, not {said(p, p.at)}")
 end
 
 function eat_key(change p: Reader, k: whole) returns truth
@@ -442,28 +438,28 @@ function need_word(change p: Reader, word: text) can fail
 end
 
 function name_of(change p: Reader, what: text) returns text can fail
-    let w = p.words[p.at]
-    if w.kind is a_name then
+    let w = p.at
+    if p.kinds[w] is a_name then
         step(change p)
-        return w.says
-    else if w.kind is a_type then
+        return says_at(p, w)
+    else if p.kinds[w] is a_type then
         fail here_said(
             p,
-            "{what} starts with a small letter (`{w.says}` starts with a capital, as records' and choices' names do)",
+            "{what} starts with a small letter (`{says_at(p, w)}` starts with a capital, as records' and choices' names do)",
         )
-    else if w.kind is a_key then
-        fail here_said(p, "`{w.says}` is one of Bravo's own words and can't be {what}")
+    else if p.kinds[w] is a_key then
+        fail here_said(p, "`{says_at(p, w)}` is one of Bravo's own words and can't be {what}")
     end
     fail wanted(p, what)
 end
 
 function type_name_of(change p: Reader, what: text) returns text can fail
-    let w = p.words[p.at]
-    if w.kind is a_type then
+    let w = p.at
+    if p.kinds[w] is a_type then
         step(change p)
-        return w.says
-    else if w.kind is a_name then
-        fail here_said(p, "{what} starts with a capital letter (`{w.says}` doesn't)")
+        return says_at(p, w)
+    else if p.kinds[w] is a_name then
+        fail here_said(p, "{what} starts with a capital letter (`{says_at(p, w)}` doesn't)")
     end
     fail wanted(p, what)
 end
@@ -480,18 +476,18 @@ end
 -- The comments and blank lines before something.
 function notes_before(change p: Reader) returns list of Note can fail
     var out: list of Note = []
-    p.cols = []
+    p.note_cols = []
     while true
-        let w = p.words[p.at]
-        if w.kind is a_comment then
-            add(change p.cols, w.col)
+        let w = p.at
+        if p.kinds[w] is a_comment then
+            add(change p.note_cols, p.cols[w])
             step(change p)
-            add(change out, Note(blank: false, words: w.says))
+            add(change out, Note(blank: false, words: says_at(p, w)))
             if kind_here(p) is not the_end then
                 try line_ends(change p)
             end
-        else if w.kind is a_line_end then
-            add(change p.cols, 0)
+        else if p.kinds[w] is a_line_end then
+            add(change p.note_cols, 0)
             step(change p)
             add(change out, Note(blank: true))
         else
@@ -504,10 +500,10 @@ end
 -- The end of a line, with the comment on it if there is one.
 function line_end(change p: Reader) returns maybe text can fail
     var trail: maybe text = nothing
-    let w = p.words[p.at]
-    if w.kind is a_comment then
+    let w = p.at
+    if p.kinds[w] is a_comment then
         step(change p)
-        trail = w.says
+        trail = says_at(p, w)
     end
     try line_ends(change p)
     return trail
@@ -538,15 +534,16 @@ end
 
 -- A text with nothing worked out inside it: a name between quotes.
 function plain_text(change p: Reader, what: text) returns text can fail
-    let w = p.words[p.at]
-    if w.kind is not a_text then
+    let w = p.at
+    if p.kinds[w] is not a_text then
         fail wanted(p, "{what}, between quotes")
     end
     step(change p)
     var out = ""
-    for each piece in w.pieces
+    for k from p.values[w] to p.values[w] + p.more[w] - 1
+        let piece = p.pieces[k]
         if piece.worked_out then
-            fail "{w.line}:{w.col}:{what} is plain words between quotes, with no `\{...}` in them"
+            fail "{p.lines[w]}:{p.cols[w]}:{what} is plain words between quotes, with no `\{...}` in them"
         end
         out = out & piece.words
     end
@@ -555,12 +552,13 @@ end
 
 -- A whole number, written out.
 function numbered(change p: Reader, what: text) returns Node can fail
-    let w = p.words[p.at]
-    if w.kind is not a_whole then
+    let w = p.at
+    if p.kinds[w] is not a_whole then
         fail wanted(p, what)
     end
     step(change p)
-    return Node(kind: k_numbered, value: w.value, says: w.says)
+    let no_kids = p.no_kids
+    return Node(kind: k_numbered, value: p.values[w], says: says_at(p, w), kids: no_kids)
 end
 
 -- The fields of a record or of an app's state, down to its `end` (which is taken): added
@@ -571,7 +569,7 @@ function fields_into(change p: Reader, change fields: list of Node, state: truth
         if eat_key(change p, key_end) then
             return lead
         end
-        let line = p.words[p.at].line
+        let line = p.lines[p.at]
         -- (`fresh` before a name in a state: it means that only here, and only before a
         -- name, so something called `fresh` is still a name.)
         let fresh = state and is_word(p, "fresh") and kind_after(p) is a_name
@@ -585,7 +583,7 @@ function fields_into(change p: Reader, change fields: list of Node, state: truth
         let name = try name_of(change p, what)
         try need_sign(change p, sign_colon)
         let kind = try type_read(change p)
-        var first = none()
+        var first = p.blank
         if eat_sign(change p, sign_set) then
             first = try value_read(change p)
         end
@@ -608,8 +606,8 @@ end
 
 -- One of the things a file holds.
 function item_read(change p: Reader, lead: list of Note) returns Node can fail
-    let w = p.words[p.at]
-    let line = w.line
+    let w = p.at
+    let line = p.lines[w]
     if is_key(p, key_record) then
         step(change p)
         let name = try type_name_of(change p, "a record's name")
@@ -638,7 +636,7 @@ function item_read(change p: Reader, lead: list of Note) returns Node can fail
                 tail = before
                 leave
             end
-            let case_line = p.words[p.at].line
+            let case_line = p.lines[p.at]
             let case_name = try name_of(change p, "a case's name")
             var holds: list of Node = []
             if eat_sign(change p, sign_open) then
@@ -685,7 +683,7 @@ function item_read(change p: Reader, lead: list of Note) returns Node can fail
         var handed: list of Node = []
         if not is_sign(p, sign_close) then
             while true
-                let at_line = p.words[p.at].line
+                let at_line = p.lines[p.at]
                 let changes = eat_key(change p, key_change)
                 let handed_name = try name_of(change p, "a parameter's name")
                 try need_sign(change p, sign_colon)
@@ -705,7 +703,7 @@ function item_read(change p: Reader, lead: list of Note) returns Node can fail
             end
         end
         try need_sign(change p, sign_close)
-        var gives = none()
+        var gives = p.blank
         if eat_key(change p, key_returns) then
             gives = try type_read(change p)
         end
@@ -731,7 +729,7 @@ function item_read(change p: Reader, lead: list of Note) returns Node can fail
     else if is_key(p, key_let) then
         step(change p)
         let name = try name_of(change p, "a name")
-        var kind = none()
+        var kind = p.blank
         if eat_sign(change p, sign_colon) then
             kind = try type_read(change p)
         end
@@ -778,7 +776,7 @@ function item_read(change p: Reader, lead: list of Note) returns Node can fail
     else if is_word(p, "window") and kind_after(p) is a_text then
         step(change p)
         let title = try simple_read(change p)
-        var size = none()
+        var size = p.blank
         if is_word(p, "size") then
             step(change p)
             let wide = try numbered(change p, "how wide the window is, in dots")
@@ -789,7 +787,7 @@ function item_read(change p: Reader, lead: list of Note) returns Node can fail
             )
         end
         -- (An app's other windows: shown while one of the state's truths is true.)
-        var shown_when = none()
+        var shown_when = p.blank
         if is_key(p, key_when) then
             step(change p)
             shown_when = try chain_read(change p)
@@ -828,10 +826,10 @@ end
 
 -- Which of the pointer's words is here (1 to 4), or 0.
 function pointer_thing(p: Reader) returns whole
-    let w = p.words[p.at]
-    if w.kind is a_name then
+    let w = p.at
+    if p.kinds[w] is a_name then
         for k from 1 to 4
-            if pointer_things[k] is w.says then
+            if pointer_things[k] is says_at(p, w) then
                 return k
             end
         end
@@ -939,14 +937,14 @@ function thing_read(change p: Reader, word: text, change st: Node) can fail
         p.in_window = false
         p.in_canvas = p.in_canvas + 1
         let draws = try block_read(change p)
-        var held = [none(), none(), none(), none()]
+        var held = [p.blank, p.blank, p.blank, p.blank]
         var from = 0
         while true
             let k = pointer_thing(p)
             if k is 0 then
                 leave
             end
-            let w = p.words[p.at]
+            let w = p.at
             if k is from then
                 fail here_said(p, "a canvas says what `{pointer_things[k]}` does once")
             end
@@ -964,7 +962,7 @@ function thing_read(change p: Reader, word: text, change st: Node) can fail
             try need_sign(change p, sign_comma)
             let y = try name_of(change p, "a name for how far down the pointer is")
             -- (The wheel: a third name, for how many steps it turned.)
-            var steps = none()
+            var steps = p.blank
             var third = ""
             if k is 4 then
                 if not is_sign(p, sign_comma) then
@@ -997,7 +995,7 @@ function thing_read(change p: Reader, word: text, change st: Node) can fail
                 says: x,
                 more: y,
                 kids: [steps, does],
-                line: w.line,
+                line: p.lines[w],
                 trail: trail,
             )
             from = k
@@ -1034,7 +1032,7 @@ function thing_read(change p: Reader, word: text, change st: Node) can fail
         step(change p)
         let into = try chain_read(change p)
         -- (A field of several lines: a box to write in.)
-        var lines = none()
+        var lines = p.blank
         if word is "field" and is_word(p, "lines") then
             step(change p)
             lines = try numbered(
@@ -1077,39 +1075,43 @@ function thing_read(change p: Reader, word: text, change st: Node) can fail
     end
 end
 
-function type_read(change p: Reader) returns Node can fail
-    try deeper(change p)
-    let w = p.words[p.at]
-    var t = none()
+function type_inner(change p: Reader) returns Node can fail
+    let w = p.at
     if is_key(p, key_maybe) then
         step(change p)
-        t = Node(kind: k_type_maybe, kids: [try type_read(change p)])
+        return Node(kind: k_type_maybe, kids: [try type_read(change p)])
     else if is_word(p, "list") and is_key_after(p, key_of) then
         step(change p)
         step(change p)
-        t = Node(kind: k_type_list, kids: [try type_read(change p)])
+        return Node(kind: k_type_list, kids: [try type_read(change p)])
     else if is_word(p, "table") and is_key_after(p, key_of) then
         step(change p)
         step(change p)
         let k = try type_read(change p)
         try need_word(change p, "to")
-        t = Node(kind: k_type_table, kids: [k, try type_read(change p)])
+        return Node(kind: k_type_table, kids: [k, try type_read(change p)])
     else if is_word(p, "any") and kind_after(p) is a_type then
         step(change p)
-        t = Node(
+        return Node(
             kind: k_type_any,
             says: try type_name_of(change p, "a name for the type"),
-            line: w.line,
+            line: p.lines[w],
         )
-    else if w.kind is a_name or w.kind is a_type then
+    else if p.kinds[w] is a_name or p.kinds[w] is a_type then
         step(change p)
-        t = Node(kind: k_type_name, says: w.says, line: w.line)
+        let no_kids = p.no_kids
+        return Node(kind: k_type_name, says: says_at(p, w), kids: no_kids, line: p.lines[w])
     else
         fail wanted(
             p,
             "a type (`whole`, `number`, `text`, `truth`, `list of ...`, a record's name...)",
         )
     end
+end
+
+function type_read(change p: Reader) returns Node can fail
+    try deeper(change p)
+    let t = try type_inner(change p)
     p.depth = p.depth - 1
     return t
 end
@@ -1131,10 +1133,10 @@ function noted_first(change block: Node, before: list of Note, note: maybe text)
     end
     if count(block.kids) > 0 then
         var st = block.kids[1]
-        st.lead = first & st.lead
+        st.lead = first & lead_of(st)
         block.kids[1] = st
     else
-        block.tail = first & block.tail
+        block.tail = first & tail_of(block)
     end
 end
 
@@ -1146,7 +1148,7 @@ function block_read(change p: Reader) returns Node can fail
     var tail: list of Note = []
     while true
         let lead = try notes_before(change p)
-        let w = p.words[p.at]
+        let w = p.at
         if is_key(p, key_end) then
             tail = lead
             leave
@@ -1158,7 +1160,7 @@ function block_read(change p: Reader) returns Node can fail
             -- Comments standing no further in than the `is` or `else` after them are
             -- about that, not the last words of this block.
             var keep = count(lead)
-            while keep > 0 and keep <= count(p.cols) and p.cols[keep] <= w.col
+            while keep > 0 and keep <= count(p.note_cols) and p.note_cols[keep] <= p.cols[w]
                 keep = keep - 1
             end
             var spare: list of Note = []
@@ -1171,7 +1173,7 @@ function block_read(change p: Reader) returns Node can fail
             end
             p.spare = spare
             leave
-        else if w.kind is the_end then
+        else if p.kinds[w] is the_end then
             fail wanted(p, "`end`")
         end
         add(change lines, try line_read(change p, lead))
@@ -1192,15 +1194,16 @@ end
 
 -- One statement.
 function line_read(change p: Reader, lead: list of Note) returns Node can fail
-    let w = p.words[p.at]
-    var st = Node(kind: k_none, lead: lead, line: w.line)
+    let w = p.at
+    let no_kids = p.no_kids
+    var st = Node(kind: k_none, kids: no_kids, lead: lead, line: p.lines[w])
     -- `try call else` at a line's end has what to do about a failure under it, down to an
     -- `end`. (Any other line that starts with `try` is read as lines usually are.)
     if is_key(p, key_try) then
         let start = p.at
         let depth = p.depth
         step(change p)
-        let call = try chain_read(change p) else none()
+        let call = try chain_read(change p) else p.blank
         if call.kind is not k_none and is_key(p, key_else) and line_over(kind_after(p)) then
             step(change p)
             st.trail = try line_end(change p)
@@ -1225,32 +1228,32 @@ function line_read(change p: Reader, lead: list of Note) returns Node can fail
         try block_ends(change p, "together")
         st.kind = k_together
         st.kids = [body]
-    else if p.in_window and w.kind is a_name and screen_thing(w.says) then
-        try thing_read(change p, w.says, change st)
+    else if p.in_window and p.kinds[w] is a_name and screen_thing(says_at(p, w)) then
+        try thing_read(change p, says_at(p, w), change st)
     else if is_key(p, key_let) or is_key(p, key_var) then
         step(change p)
         let name = try name_of(change p, "a name")
-        var kind = none()
+        var kind = p.blank
         if eat_sign(change p, sign_colon) then
             kind = try type_read(change p)
         end
         if not is_sign(p, sign_set) then
-            fail "{w.line}:{w.col}:`{name}` needs a first value: `{w.says} {name} = ...`"
+            fail "{p.lines[w]}:{p.cols[w]}:`{name}` needs a first value: `{says_at(p, w)} {name} = ...`"
         end
         step(change p)
         let value = try value_read(change p)
         st.trail = try line_end(change p)
         st.kind = k_let
         st.says = name
-        st.flag = w.value is key_var
+        st.flag = p.values[w] is key_var
         st.kids = [kind, value]
     else if is_key(p, key_if) then
         step(change p)
         var kids: list of Node = []
-        var otherwise = none()
+        var otherwise = p.blank
         var spared: list of Note = []
         while true
-            var asked = none()
+            var asked = p.blank
             if eat_key(change p, key_have) then
                 let name = try name_of(change p, "a name for the value")
                 try need_sign(change p, sign_set)
@@ -1328,7 +1331,7 @@ function line_read(change p: Reader, lead: list of Note) returns Node can fail
             let from = try value_read(change p)
             try need_word(change p, "to")
             let to = try value_read(change p)
-            var by = none()
+            var by = p.blank
             if is_word(p, "step") then
                 step(change p)
                 by = try value_read(change p)
@@ -1345,12 +1348,12 @@ function line_read(change p: Reader, lead: list of Note) returns Node can fail
         let subject = try value_read(change p)
         st.trail = try line_end(change p)
         var kids = [subject]
-        var otherwise = none()
+        var otherwise = p.blank
         while true
             var before = p.spare
             p.spare = []
             before = before & try notes_before(change p)
-            let arm_line = p.words[p.at].line
+            let arm_line = p.lines[p.at]
             if eat_key(change p, key_is) then
                 var matches: list of Node = []
                 while true
@@ -1389,7 +1392,7 @@ function line_read(change p: Reader, lead: list of Note) returns Node can fail
         st.kids = kids
     else if is_key(p, key_return) then
         step(change p)
-        var value = none()
+        var value = p.blank
         if not line_over(kind_here(p)) then
             value = try value_read(change p)
         end
@@ -1417,7 +1420,7 @@ function line_read(change p: Reader, lead: list of Note) returns Node can fail
         st.kind = k_fail
         st.kids = [value]
     else if is_key(p, key_function) or is_key(p, key_record) or is_key(p, key_choice) then
-        fail "{w.line}:{w.col}:functions, records and choices are written outside other functions (is an `end` missing above?)"
+        fail "{p.lines[w]}:{p.cols[w]}:functions, records and choices are written outside other functions (is an `end` missing above?)"
     else
         let e = try value_read(change p)
         if eat_sign(change p, sign_set) then
@@ -1432,10 +1435,10 @@ function line_read(change p: Reader, lead: list of Note) returns Node can fail
             end
             -- (One of the things on a screen, where there's no screen.)
             if e.kind is k_named and screen_thing(e.says) and (kind_here(p) is a_text or line_over(kind_here(p))) then
-                fail "{w.line}:{w.col}:`{e.says}` is something on the screen: it goes in an app's window (between `window \"Title\"` and its `end`), and not in what a button does"
+                fail "{p.lines[w]}:{p.cols[w]}:`{e.says}` is something on the screen: it goes in an app's window (between `window \"Title\"` and its `end`), and not in what a button does"
             end
             if not calls then
-                fail "{w.line}:{w.col}:this line doesn't do anything: a statement sets something (`x = ...`), calls a function, or starts with a word such as `let`, `if`, `show`"
+                fail "{p.lines[w]}:{p.cols[w]}:this line doesn't do anything: a statement sets something (`x = ...`), calls a function, or starts with a word such as `let`, `if`, `show`"
             end
             st.trail = try line_end(change p)
             st.kind = k_call_line
@@ -1447,10 +1450,10 @@ end
 
 -- What an arm of a `when` is matched to.
 function match_read(change p: Reader) returns Node can fail
-    let w = p.words[p.at]
+    let w = p.at
     let start = p.at
     step(change p)
-    if w.kind is a_name then
+    if p.kinds[w] is a_name then
         var holds: list of Node = []
         if eat_sign(change p, sign_open) then
             while true
@@ -1467,24 +1470,24 @@ function match_read(change p: Reader) returns Node can fail
             end
             try need_sign(change p, sign_close)
         end
-        return Node(kind: k_match_case, says: w.says, kids: holds, line: w.line)
-    else if w.kind is a_whole then
-        return Node(kind: k_match_whole, value: w.value, says: w.says)
-    else if w.kind is a_sign and w.value is sign_minus then
-        let n = p.words[p.at]
+        return Node(kind: k_match_case, says: says_at(p, w), kids: holds, line: p.lines[w])
+    else if p.kinds[w] is a_whole then
+        return Node(kind: k_match_whole, value: p.values[w], says: says_at(p, w))
+    else if p.kinds[w] is a_sign and p.values[w] is sign_minus then
+        let n = p.at
         step(change p)
-        if n.kind is a_whole then
-            return Node(kind: k_match_whole, value: 0 - n.value, says: "-{n.says}")
+        if p.kinds[n] is a_whole then
+            return Node(kind: k_match_whole, value: 0 - p.values[n], says: "-{says_at(p, n)}")
         end
-        fail "{w.line}:1:after `-` here comes a whole number"
-    else if w.kind is a_text then
-        if count(w.pieces) is 1 and not w.pieces[1].worked_out then
-            return Node(kind: k_match_text, says: w.pieces[1].words)
+        fail "{p.lines[w]}:1:after `-` here comes a whole number"
+    else if p.kinds[w] is a_text then
+        if p.more[w] is 1 and not p.pieces[p.values[w]].worked_out then
+            return Node(kind: k_match_text, says: p.pieces[p.values[w]].words)
         end
-        fail "{w.line}:1:a text to match can't have `\{...}` in it"
-    else if w.kind is a_key and w.value is key_true then
+        fail "{p.lines[w]}:1:a text to match can't have `\{...}` in it"
+    else if p.kinds[w] is a_key and p.values[w] is key_true then
         return Node(kind: k_match_truth, flag: true)
-    else if w.kind is a_key and w.value is key_false then
+    else if p.kinds[w] is a_key and p.values[w] is key_false then
         return Node(kind: k_match_truth, flag: false)
     end
     p.at = start
@@ -1518,37 +1521,37 @@ end
 
 -- Which two-sided thing the word here is (from 0, as `k_two_sided` counts them), or -1.
 function two_sided_here(p: Reader) returns whole
-    let w = p.words[p.at]
-    if w.kind is a_key then
-        if w.value is key_or and not is_key_after(p, key_else) then
+    let w = p.at
+    if p.kinds[w] is a_key then
+        if p.values[w] is key_or and not is_key_after(p, key_else) then
             return 14
-        else if w.value is key_and then
+        else if p.values[w] is key_and then
             return 13
-        else if w.value is key_is then
+        else if p.values[w] is key_is then
             return 7
-        else if w.value is key_div then
+        else if p.values[w] is key_div then
             return 4
-        else if w.value is key_mod then
+        else if p.values[w] is key_mod then
             return 5
         end
-    else if w.kind is a_sign then
-        if w.value is sign_less then
+    else if p.kinds[w] is a_sign then
+        if p.values[w] is sign_less then
             return 9
-        else if w.value is sign_less_or_same then
+        else if p.values[w] is sign_less_or_same then
             return 10
-        else if w.value is sign_more then
+        else if p.values[w] is sign_more then
             return 11
-        else if w.value is sign_more_or_same then
+        else if p.values[w] is sign_more_or_same then
             return 12
-        else if w.value is sign_join then
+        else if p.values[w] is sign_join then
             return 6
-        else if w.value is sign_plus then
+        else if p.values[w] is sign_plus then
             return 0
-        else if w.value is sign_minus then
+        else if p.values[w] is sign_minus then
             return 1
-        else if w.value is sign_times then
+        else if p.values[w] is sign_times then
             return 2
-        else if w.value is sign_over then
+        else if p.values[w] is sign_over then
             return 3
         end
     end
@@ -1571,19 +1574,22 @@ function strength_of(which: whole) returns whole
     return 7
 end
 
-function row_read(change p: Reader, least: whole) returns Node can fail
-    var left = none()
+-- What a row of two-sided things starts with.
+function row_first(change p: Reader, least: whole) returns Node can fail
     if least <= 3 and is_key(p, key_not) then
         -- `not` reaches over a whole comparison: `not a is b`.
-        let w = p.words[p.at]
+        let w = p.at
         step(change p)
         try deeper(change p)
         let inner = try sums_read(change p, 3)
         p.depth = p.depth - 1
-        left = Node(kind: k_one_sided, value: 1, kids: [inner], line: w.line, col: w.col)
-    else
-        left = try one_sided_read(change p)
+        return Node(kind: k_one_sided, value: 1, kids: [inner], line: p.lines[w], col: p.cols[w])
     end
+    return try one_sided_read(change p)
+end
+
+function row_read(change p: Reader, least: whole) returns Node can fail
+    var left = try row_first(change p, least)
     while true
         var which = two_sided_here(p)
         if which < 0 then
@@ -1593,7 +1599,7 @@ function row_read(change p: Reader, least: whole) returns Node can fail
         if strength < least then
             return left
         end
-        let w = p.words[p.at]
+        let w = p.at
         step(change p)
         if which is 7 and eat_key(change p, key_not) then
             which = 8
@@ -1603,7 +1609,7 @@ function row_read(change p: Reader, least: whole) returns Node can fail
         let right = try sums_read(change p, strength + 1)
         p.depth = p.depth - 1
         if strength is 4 and (is_key(p, key_is) or is_sign(p, sign_less) or is_sign(p, sign_less_or_same) or is_sign(p, sign_more) or is_sign(p, sign_more_or_same)) then
-            fail "{w.line}:{w.col}:comparisons can't be chained: join two with `and`"
+            fail "{p.lines[w]}:{p.cols[w]}:comparisons can't be chained: join two with `and`"
         end
         left = Node(
             kind: k_two_sided,
@@ -1618,25 +1624,31 @@ function row_read(change p: Reader, least: whole) returns Node can fail
 end
 
 function one_sided_read(change p: Reader) returns Node can fail
-    let w = p.words[p.at]
+    let w = p.at
     if is_sign(p, sign_minus) or is_key(p, key_not) then
         step(change p)
         try deeper(change p)
         let inner = try one_sided_read(change p)
         p.depth = p.depth - 1
         var which = 0
-        if w.kind is a_key then
+        if p.kinds[w] is a_key then
             which = 1
         end
-        return Node(kind: k_one_sided, value: which, kids: [inner], line: w.line, col: w.col)
+        return Node(
+            kind: k_one_sided,
+            value: which,
+            kids: [inner],
+            line: p.lines[w],
+            col: p.cols[w],
+        )
     else if is_key(p, key_try) then
         step(change p)
         let inner = try chain_read(change p)
-        var fallback = none()
+        var fallback = p.blank
         if eat_key(change p, key_else) then
             fallback = try value_read(change p)
         end
-        return Node(kind: k_try, kids: [inner, fallback], line: w.line, col: w.col)
+        return Node(kind: k_try, kids: [inner, fallback], line: p.lines[w], col: p.cols[w])
     end
     return try chain_read(change p)
 end
@@ -1669,7 +1681,7 @@ function notes_here(change p: Reader) returns list of Note can fail
         if p.in_text then
             fail here_said(p, "a comment can't go inside a text's `\{...}`")
         end
-        add(change out, Note(blank: false, words: p.words[p.at].says))
+        add(change out, Note(blank: false, words: says_at(p, p.at)))
         step(change p)
     end
     return out
@@ -1678,7 +1690,7 @@ end
 -- Comments below a value in brackets, kept with it.
 function noted_below(change e: Node, notes: list of Note)
     if e.kind is k_noted then
-        e.tail = e.tail & notes
+        e.tail = tail_of(e) & notes
     else
         e = Node(kind: k_noted, kids: [e], tail: notes, line: e.line, col: e.col)
     end
@@ -1693,6 +1705,25 @@ function noted_below_last(change out: list of Node, notes: list of Note)
     out[count(out)] = holder
 end
 
+-- One of the things in brackets (`listed` says which kind).
+function listed_one(change p: Reader, what: whole, made: text, line: whole, col: whole) returns Node can fail
+    if what is 1 then
+        let changes = eat_key(change p, key_change)
+        return Node(kind: k_handed, flag: changes, kids: [try value_read(change p)])
+    else if what is 2 then
+        let field = try name_of(change p, "a field's name")
+        if not eat_sign(change p, sign_colon) then
+            fail "{line}:{col}:each value for a `{made}` is given with its field's name: `{field}: ...`"
+        end
+        return Node(kind: k_given, says: field, kids: [try value_read(change p)])
+    end
+    let first = try value_read(change p)
+    if eat_sign(change p, sign_colon) then
+        return Node(kind: k_entry, kids: [first, try value_read(change p)])
+    end
+    return Node(kind: k_entry, kids: [p.blank, first])
+end
+
 -- Things in brackets with commas between, up to the sign that closes them (which is taken
 -- too). A comma may follow the last. Comments on the lines above a thing, at the end of
 -- its line, and below the last one are kept with it. What the things are: 1, what a call
@@ -1703,44 +1734,27 @@ end
 function listed(change p: Reader, close: whole, what: whole, made: text, line: whole, col: whole) returns list of Node can fail
     var out: list of Node = []
     while true
-        let w = p.words[p.at]
+        let w = p.at
         let before = try notes_here(change p)
         if is_sign(p, close) then
             if count(before) > 0 then
                 if count(out) is 0 then
-                    fail "{w.line}:{w.col}:a comment can't be all there is inside brackets: put it on the line above"
+                    fail "{p.lines[w]}:{p.cols[w]}:a comment can't be all there is inside brackets: put it on the line above"
                 end
                 noted_below_last(change out, before)
             end
             leave
         end
-        var holder = none()
-        if what is 1 then
-            let changes = eat_key(change p, key_change)
-            holder = Node(kind: k_handed, flag: changes, kids: [try value_read(change p)])
-        else if what is 2 then
-            let field = try name_of(change p, "a field's name")
-            if not eat_sign(change p, sign_colon) then
-                fail "{line}:{col}:each value for a `{made}` is given with its field's name: `{field}: ...`"
-            end
-            holder = Node(kind: k_given, says: field, kids: [try value_read(change p)])
-        else
-            let first = try value_read(change p)
-            if eat_sign(change p, sign_colon) then
-                holder = Node(kind: k_entry, kids: [first, try value_read(change p)])
-            else
-                holder = Node(kind: k_entry, kids: [none(), first])
-            end
-        end
+        var holder = try listed_one(change p, what, made, line, col)
         let more = eat_sign(change p, sign_comma)
         -- A comment on the same line belongs to what was just read.
         var after: maybe text = nothing
-        let c = p.words[p.at]
-        if c.kind is a_comment and p.at > 1 and c.line is p.words[p.at - 1].line then
+        let c = p.at
+        if p.kinds[c] is a_comment and p.at > 1 and p.lines[c] is p.lines[p.at - 1] then
             if p.in_text then
                 fail here_said(p, "a comment can't go inside a text's `\{...}`")
             end
-            after = c.says
+            after = says_at(p, c)
             step(change p)
         end
         var noted = count(before) > 0
@@ -1773,9 +1787,9 @@ end
 
 -- What's in a text's `{...}`, as a value.
 function inside_text(words: text, line: whole, col: whole, depth: whole) returns Node can fail
-    var inside: list of Word = []
-    try words_into(change inside, words, line, col)
-    var p = Reader(words: inside, depth: depth, in_text: true)
+    var p = reader_of(try words_of(words, line, col))
+    p.depth = depth
+    p.in_text = true
     if kind_here(p) is the_end then
         fail "{line}:{col}:there's nothing between `\{` and `}` (for a `\{` itself write `\\\{`)"
     end
@@ -1790,7 +1804,7 @@ end
 -- it's here.
 function question_part(change p: Reader, word: text, second: text) returns Node can fail
     if not is_word(p, word) then
-        return none()
+        return p.blank
     end
     step(change p)
     if second is not "" then
@@ -1801,35 +1815,37 @@ end
 
 -- The simplest values: a number, a text, a name, a call, something in brackets.
 function simple_read(change p: Reader) returns Node can fail
-    let w = p.words[p.at]
+    let w = p.at
     let start = p.at
     step(change p)
-    var e = Node(kind: k_none, line: w.line, col: w.col)
-    if w.kind is a_whole then
+    let no_kids = p.no_kids
+    var e = Node(kind: k_none, kids: no_kids, line: p.lines[w], col: p.cols[w])
+    if p.kinds[w] is a_whole then
         e.kind = k_whole
-        e.value = w.value
-        e.says = w.says
-    else if w.kind is a_number then
+        e.value = p.values[w]
+        e.says = says_at(p, w)
+    else if p.kinds[w] is a_number then
         e.kind = k_number
-        e.real = w.real
-        e.says = w.says
-    else if w.kind is a_key and (w.value is key_true or w.value is key_false) then
+        e.real = p.reals[p.values[w]]
+        e.says = says_at(p, w)
+    else if p.kinds[w] is a_key and (p.values[w] is key_true or p.values[w] is key_false) then
         e.kind = k_truth
-        e.flag = w.value is key_true
-    else if w.kind is a_key and w.value is key_nothing then
+        e.flag = p.values[w] is key_true
+    else if p.kinds[w] is a_key and p.values[w] is key_nothing then
         e.kind = k_nothing
-    else if w.kind is a_text then
+    else if p.kinds[w] is a_text then
         var pieces: list of Node = []
-        for each piece in w.pieces
+        for k from p.values[w] to p.values[w] + p.more[w] - 1
+            let piece = p.pieces[k]
             if piece.worked_out then
                 add(change pieces, try inside_text(piece.words, piece.line, piece.col, p.depth))
             else
-                add(change pieces, Node(kind: k_plain, says: piece.words))
+                add(change pieces, Node(kind: k_plain, says: piece.words, kids: no_kids))
             end
         end
         e.kind = k_text
         e.kids = pieces
-    else if w.kind is a_name and w.says is "from" and kind_here(p) is a_name and is_key_after(p, key_in) then
+    else if p.kinds[w] is a_name and says_at(p, w) is "from" and kind_here(p) is a_name and is_key_after(p, key_in) then
         -- A question asked of a list. (`from` is a name like any other unless a name and
         -- `in` follow it.)
         try deeper(change p)
@@ -1852,28 +1868,28 @@ function simple_read(change p: Reader) returns Node can fail
         e.kind = k_question
         e.says = name
         e.kids = [over, filter, order, select]
-    else if w.kind is a_name then
+    else if p.kinds[w] is a_name then
         if eat_sign(change p, sign_open) then
             e.kind = k_call
-            e.says = w.says
+            e.says = says_at(p, w)
             e.kids = try listed(change p, sign_close, 1, "", 0, 0)
         else
             e.kind = k_named
-            e.says = w.says
+            e.says = says_at(p, w)
         end
-    else if w.kind is a_type then
+    else if p.kinds[w] is a_type then
         if not eat_sign(change p, sign_open) then
-            fail "{w.line}:{w.col}:`{w.says}` is a type: to make one write `{w.says}(field: value, ...)`"
+            fail "{p.lines[w]}:{p.cols[w]}:`{says_at(p, w)}` is a type: to make one write `{says_at(p, w)}(field: value, ...)`"
         end
         e.kind = k_made
-        e.says = w.says
-        e.kids = try listed(change p, sign_close, 2, w.says, w.line, w.col)
-    else if w.kind is a_sign and w.value is sign_open then
+        e.says = says_at(p, w)
+        e.kids = try listed(change p, sign_close, 2, says_at(p, w), p.lines[w], p.cols[w])
+    else if p.kinds[w] is a_sign and p.values[w] is sign_open then
         let inner = try value_read(change p)
         try need_sign(change p, sign_close)
         e.kind = k_bracketed
         e.kids = [inner]
-    else if w.kind is a_sign and w.value is sign_open_square then
+    else if p.kinds[w] is a_sign and p.values[w] is sign_open_square then
         if eat_sign(change p, sign_colon) then
             try need_sign(change p, sign_close_square)
             e.kind = k_table
@@ -1897,7 +1913,7 @@ function simple_read(change p: Reader) returns Node can fail
                 e.kind = k_table
                 e.kids = found
             else
-                fail "{w.line}:{w.col}:either everything in these brackets has a key (`key: value`, a table), or nothing has (a list)"
+                fail "{p.lines[w]}:{p.cols[w]}:either everything in these brackets has a key (`key: value`, a table), or nothing has (a list)"
             end
         end
     else
@@ -1909,9 +1925,13 @@ end
 
 -- A program's tree.
 function tree_of(source: text) returns Node can fail
-    var words: list of Word = []
-    try words_into(change words, source, 1, 1)
-    var p = Reader(words: words)
+    return try tree_from(source, 1)
+end
+
+-- A file's tree, its lines numbered from `first_line` (a program's other files' lines
+-- say which file they're in too).
+function tree_from(source: text, first_line: whole) returns Node can fail
+    var p = reader_of(try words_of(source, first_line, 1))
     var items: list of Node = []
     var tail: list of Note = []
     while true

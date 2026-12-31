@@ -106,7 +106,10 @@ pub fn compile(source: &str) -> Result<code::Code, Vec<Problem>> {
 /// whatever its capitals.
 fn file_key(name: &str) -> String {
     let name = name.trim();
-    let name = if name.len() > 6 && name[name.len() - 6..].eq_ignore_ascii_case(".bravo") { &name[..name.len() - 6] } else { name };
+    // (Looked at by `get`: six bytes from the end may be the middle of a letter, and to cut a
+    // name there stopped whatever was compiling. Found 30 December 2026 by the compiler in
+    // Bravo's check, with `use "ééé...z"`.)
+    let name = if name.len() > 6 && name.get(name.len() - 6..).is_some_and(|end| end.eq_ignore_ascii_case(".bravo")) { &name[..name.len() - 6] } else { name };
     name.to_lowercase()
 }
 

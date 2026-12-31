@@ -9,6 +9,12 @@
 -- This is `src/bravo/lex.rs` moved, and held to it: every word of every Bravo file there
 -- is, and what's said about one that can't be read, the same (`bravotest compiler`).
 -- What's wrong is said as a failure whose words are "line:column:the sentence".
+--
+-- The words are kept as rows of numbers, a row for each thing about a word, not as a
+-- record for each word: a row's item is added by one of the processor's instructions,
+-- where a record is made by a call out of machine code (two for a record with a list in
+-- it), and a program has a word every five letters. A key word is told by its bytes read
+-- as one number, not by making a text of it and looking that up.
 
 use machine
 use "characters"
@@ -25,45 +31,45 @@ let a_line_end = 8
 let a_comment = 9
 let the_end = 10
 
--- The words that are part of the language and can't be names, each with its number (their
--- order in the alphabet).
-let key_words: table of text to whole = [
-    "and": 1,
-    "change": 2,
-    "choice": 3,
-    "div": 4,
-    "each": 5,
-    "else": 6,
-    "end": 7,
-    "fail": 8,
-    "false": 9,
-    "for": 10,
-    "function": 11,
-    "have": 12,
-    "if": 13,
-    "in": 14,
-    "is": 15,
-    "leave": 16,
-    "let": 17,
-    "maybe": 18,
-    "mod": 19,
-    "not": 20,
-    "nothing": 21,
-    "of": 22,
-    "or": 23,
-    "record": 24,
-    "repeat": 25,
-    "return": 26,
-    "returns": 27,
-    "show": 28,
-    "skip": 29,
-    "then": 30,
-    "true": 31,
-    "try": 32,
-    "use": 33,
-    "var": 34,
-    "when": 35,
-    "while": 36,
+-- The words that are part of the language and can't be names, in the order of the
+-- alphabet: a key word's number is its place here.
+let key_names = [
+    "and",
+    "change",
+    "choice",
+    "div",
+    "each",
+    "else",
+    "end",
+    "fail",
+    "false",
+    "for",
+    "function",
+    "have",
+    "if",
+    "in",
+    "is",
+    "leave",
+    "let",
+    "maybe",
+    "mod",
+    "not",
+    "nothing",
+    "of",
+    "or",
+    "record",
+    "repeat",
+    "return",
+    "returns",
+    "show",
+    "skip",
+    "then",
+    "true",
+    "try",
+    "use",
+    "var",
+    "when",
+    "while",
 ]
 
 -- The signs' numbers.
@@ -85,6 +91,26 @@ let sign_less_or_same = 15
 let sign_more = 16
 let sign_more_or_same = 17
 
+let sign_names = [
+    "(",
+    ")",
+    "[",
+    "]",
+    ",",
+    ":",
+    ".",
+    "=",
+    "+",
+    "-",
+    "*",
+    "/",
+    "&",
+    "<",
+    "<=",
+    ">",
+    ">=",
+]
+
 -- A piece of a text in quotes: letters as they are, or `{...}`, something to work out and
 -- put there (its own text, and where it starts).
 record Piece
@@ -94,23 +120,35 @@ record Piece
     col: whole = 0
 end
 
--- A word of the program: which kind; what it says (a name, a number as it was written, a
--- comment's words, a key word, a sign); a whole number's value, or a key word's or a
--- sign's number; a number's value; a text's pieces; and where it stands.
-record Word
-    kind: whole
-    says: text = ""
-    value: whole = 0
-    real: number = 0.0
-    pieces: list of Piece = []
-    line: whole
-    col: whole
+-- A program's words, a row for each thing about them (word `k` is the `k`th of each row):
+-- which kind it is; its number (a whole number's value, a key word's or a sign's number,
+-- where a number's value is in `reals`, where a text's first piece is in `pieces`); what
+-- more there is (where what it says is in `says`: a name, a number as it was written, a
+-- comment's words; or how many pieces a text has); and where it stands.
+record Words
+    kinds: list of whole
+    values: list of whole
+    more: list of whole
+    lines: list of whole
+    cols: list of whole
+    says: list of text
+    reals: list of number
+    pieces: list of Piece
 end
 
 -- How much of the program something took: bytes, and letters (a column is a letter).
 record Taken
     bytes: whole
     letters: whole
+end
+
+-- A number as it's read: a whole number or one with a fraction, and how it was written.
+record Figure
+    whole_number: truth
+    value: whole = 0
+    real: number = 0.0
+    says: text
+    bytes: whole
 end
 
 -- The byte at a place, or 0 past the end.
@@ -164,9 +202,9 @@ function plain_figures(t: text) returns text
     return replace(t, "_", "")
 end
 
--- A number that starts at a place: the word (what it says is the number as written, so
--- how much it took is how long that is: figures are a byte each).
-function number_at(d: list of byte, i: whole, line: whole, col: whole) returns Word can fail
+-- A number that starts at a place (how much it took is how long it's written: figures are
+-- a byte each).
+function number_at(d: list of byte, i: whole, line: whole, col: whole) returns Figure can fail
     let ends = count(d)
     if d[i] is 48 and (byte_at(d, i + 1) is 120 or byte_at(d, i + 1) is 88) then
         var j = i + 2
@@ -194,7 +232,7 @@ function number_at(d: list of byte, i: whole, line: whole, col: whole) returns W
         if not any then
             fail "{line}:{col}:`0x` needs digits after it"
         end
-        return Word(kind: a_whole, says: words_at(d, i, j - i), value: v, line: line, col: col)
+        return Figure(whole_number: true, says: words_at(d, i, j - i), value: v, bytes: j - i)
     end
     var j = past_figures(d, i)
     var real = false
@@ -228,22 +266,32 @@ function number_at(d: list of byte, i: whole, line: whole, col: whole) returns W
         fail "{line}:{col + j - i}:a name can't start with a number"
     end
     let written = words_at(d, i, j - i)
-    let plain = plain_figures(written)
     if real then
         -- (Too big for a number to hold: it's held as past every number, as it always was.)
-        let v = number(plain) or else 1e308 * 10.0
-        return Word(kind: a_number, says: written, real: v, line: line, col: col)
+        let v = number(plain_figures(written)) or else 1e308 * 10.0
+        return Figure(whole_number: false, says: written, real: v, bytes: j - i)
     end
-    if have v = whole(plain) then
-        return Word(kind: a_whole, says: written, value: v, line: line, col: col)
+    -- (A whole number's value from its figures, by sums: making a text of them without
+    -- their `_`s and asking what number that is are two calls out of machine code.)
+    var v = 0
+    for k from i to j - 1
+        let b = d[k]
+        if b is not 95 then
+            if v > (9223372036854775807 - (b - 48)) div 10 then
+                fail "{line}:{col}:this whole number is too big (the most is 9,223,372,036,854,775,807)"
+            end
+            v = v * 10 + (b - 48)
+        end
     end
-    fail "{line}:{col}:this whole number is too big (the most is 9,223,372,036,854,775,807)"
+    return Figure(whole_number: true, says: written, value: v, bytes: j - i)
 end
 
 -- A text in quotes that starts at a place: its pieces put into `pieces`, and how much of
 -- the program it took.
 function text_at_quote(d: list of byte, i: whole, line: whole, col: whole, change pieces: list of Piece) returns Taken can fail
     let ends = count(d)
+    -- (`pieces` holds every text's so far: this one's are those added from here on.)
+    let before = count(pieces)
     var plain: list of byte = []
     -- (Places counted from the quote: `j` in bytes, `n` in letters.)
     var j = 1
@@ -330,7 +378,7 @@ function text_at_quote(d: list of byte, i: whole, line: whole, col: whole, chang
             n = n + 1
         end
     end
-    if count(plain) > 0 or count(pieces) is 0 then
+    if count(plain) > 0 or count(pieces) is before then
         add(change pieces, Piece(worked_out: false, words: words_at(plain, 1, count(plain))))
     end
     return Taken(bytes: j, letters: n)
@@ -348,12 +396,157 @@ function letter_bytes(first: whole) returns whole
     return 4
 end
 
--- A program's text as its words, added to `out`. `line` and `col` are where it starts
--- (1, 1 for a file; a `{...}` in a text is read from where it stands).
-function words_into(change out: list of Word, source: text, first_line: whole, first_col: whole) can fail
+-- Which key word so many bytes from a place spell (its number), or 0: the bytes read as
+-- one number, the first lowest, and held to each key word's of that length.
+function key_at(d: list of byte, i: whole, many: whole) returns whole
+    if many < 2 or many > 8 then
+        return 0
+    end
+    var packed = 0
+    if many is 8 then
+        packed = signed(d, i, 8)
+    else
+        packed = unsigned(d, i, many)
+    end
+    if many is 2 then
+        if packed is 26217 then
+            -- if
+            return 13
+        else if packed is 28265 then
+            -- in
+            return 14
+        else if packed is 29545 then
+            -- is
+            return 15
+        else if packed is 26223 then
+            -- of
+            return 22
+        else if packed is 29295 then
+            -- or
+            return 23
+        end
+    else if many is 3 then
+        if packed is 6581857 then
+            -- and
+            return 1
+        else if packed is 7760228 then
+            -- div
+            return 4
+        else if packed is 6581861 then
+            -- end
+            return 7
+        else if packed is 7499622 then
+            -- for
+            return 10
+        else if packed is 7628140 then
+            -- let
+            return 17
+        else if packed is 6582125 then
+            -- mod
+            return 19
+        else if packed is 7630702 then
+            -- not
+            return 20
+        else if packed is 7959156 then
+            -- try
+            return 32
+        else if packed is 6648693 then
+            -- use
+            return 33
+        else if packed is 7496054 then
+            -- var
+            return 34
+        end
+    else if many is 4 then
+        if packed is 1751343461 then
+            -- each
+            return 5
+        else if packed is 1702063205 then
+            -- else
+            return 6
+        else if packed is 1818845542 then
+            -- fail
+            return 8
+        else if packed is 1702257000 then
+            -- have
+            return 12
+        else if packed is 2003789939 then
+            -- show
+            return 28
+        else if packed is 1885956979 then
+            -- skip
+            return 29
+        else if packed is 1852139636 then
+            -- then
+            return 30
+        else if packed is 1702195828 then
+            -- true
+            return 31
+        else if packed is 1852139639 then
+            -- when
+            return 35
+        end
+    else if many is 5 then
+        if packed is 435728179558 then
+            -- false
+            return 9
+        else if packed is 435777791340 then
+            -- leave
+            return 16
+        else if packed is 435443818861 then
+            -- maybe
+            return 18
+        else if packed is 435610544247 then
+            -- while
+            return 36
+        end
+    else if many is 6 then
+        if packed is 111494907914339 then
+            -- change
+            return 2
+        else if packed is 111477645076579 then
+            -- choice
+            return 3
+        else if packed is 110442657834354 then
+            -- record
+            return 24
+        else if packed is 127961662514546 then
+            -- repeat
+            return 25
+        else if packed is 121437875889522 then
+            -- return
+            return 26
+        end
+    else if many is 7 then
+        if packed is 29113321604280174 then
+            -- nothing
+            return 21
+        else if packed is 32491060197614962 then
+            -- returns
+            return 27
+        end
+    else if many is 8 then
+        if packed is 7957695015192261990 then
+            -- function
+            return 11
+        end
+    end
+    return 0
+end
+
+-- A program's text as its words. `first_line` and `first_col` are where it starts (1, 1
+-- for a file; a `{...}` in a text is read from where it stands).
+function words_of(source: text, first_line: whole, first_col: whole) returns Words can fail
     let d = bytes_of_text(source)
     let ends = count(d)
-    let keys = key_words
+    var kinds: list of whole = []
+    var values: list of whole = []
+    var more: list of whole = []
+    var lines: list of whole = []
+    var cols: list of whole = []
+    var says: list of text = []
+    var reals: list of number = []
+    var pieces: list of Piece = []
     var i = 1
     var line = first_line
     var col = first_col
@@ -368,7 +561,11 @@ function words_into(change out: list of Word, source: text, first_line: whole, f
             col = col + 1
         else if b is 10 then
             if open is 0 and not carries then
-                add(change out, Word(kind: a_line_end, line: line, col: col))
+                add(change kinds, a_line_end)
+                add(change values, 0)
+                add(change more, 0)
+                add(change lines, line)
+                add(change cols, col)
             end
             i = i + 1
             line = line + 1
@@ -398,30 +595,42 @@ function words_into(change out: list of Word, source: text, first_line: whole, f
             if first <= last and d[first] is 32 then
                 first = first + 1
             end
-            add(
-                change out,
-                Word(
-                    kind: a_comment,
-                    says: words_at(d, first, last - first + 1),
-                    line: line,
-                    col: col,
-                ),
-            )
+            add(change says, words_at(d, first, last - first + 1))
+            add(change kinds, a_comment)
+            add(change values, 0)
+            add(change more, count(says))
+            add(change lines, line)
+            add(change cols, col)
             col = col + letters
             i = j
         else if b is 34 then
-            var pieces: list of Piece = []
+            let before = count(pieces)
             let took = try text_at_quote(d, i, line, col, change pieces)
-            add(change out, Word(kind: a_text, pieces: pieces, line: line, col: col))
+            add(change kinds, a_text)
+            add(change values, before + 1)
+            add(change more, count(pieces) - before)
+            add(change lines, line)
+            add(change cols, col)
             carries = false
             i = i + took.bytes
             col = col + took.letters
         else if is_figure(b) then
-            let word = try number_at(d, i, line, col)
-            add(change out, word)
+            let figure = try number_at(d, i, line, col)
+            add(change says, figure.says)
+            if figure.whole_number then
+                add(change kinds, a_whole)
+                add(change values, figure.value)
+            else
+                add(change reals, figure.real)
+                add(change kinds, a_number)
+                add(change values, count(reals))
+            end
+            add(change more, count(says))
+            add(change lines, line)
+            add(change cols, col)
             carries = false
-            i = i + count(word.says)
-            col = col + count(word.says)
+            i = i + figure.bytes
+            col = col + figure.bytes
         else
             let c = letter_at(d, i)
             if c is 95 or is_letter(c) then
@@ -435,79 +644,72 @@ function words_into(change out: list of Word, source: text, first_line: whole, f
                     j = j + letter_bytes(d[j])
                     letters = letters + 1
                 end
-                let word = text_at(d, i, j - i)
-                if have k = keys[word] then
-                    add(change out, Word(kind: a_key, says: word, value: k, line: line, col: col))
+                let k = key_at(d, i, j - i)
+                if k > 0 then
+                    add(change kinds, a_key)
+                    add(change values, k)
+                    add(change more, 0)
                     -- and, div, is, mod, not, or
                     carries = k is 1 or k is 4 or k is 15 or k is 19 or k is 20 or k is 23
-                else if is_capital(c) then
-                    add(change out, Word(kind: a_type, says: word, line: line, col: col))
-                    carries = false
                 else
-                    add(change out, Word(kind: a_name, says: word, line: line, col: col))
+                    add(change says, text_at(d, i, j - i))
+                    if is_capital(c) then
+                        add(change kinds, a_type)
+                    else
+                        add(change kinds, a_name)
+                    end
+                    add(change values, 0)
+                    add(change more, count(says))
                     carries = false
                 end
+                add(change lines, line)
+                add(change cols, col)
                 col = col + letters
                 i = j
             else
                 let two = byte_at(d, i + 1)
                 var sign = 0
-                var says = ""
+                var wide = 1
                 if b is 60 and two is 61 then
                     sign = sign_less_or_same
-                    says = "<="
+                    wide = 2
                 else if b is 62 and two is 61 then
                     sign = sign_more_or_same
-                    says = ">="
+                    wide = 2
                 else if b is 61 and two is 61 then
                     fail "{line}:{col}:to compare two things write `is`, not `==`"
                 else if b is 33 and two is 61 then
                     fail "{line}:{col}:to say two things differ write `is not`, not `!=`"
                 else if b is 40 then
                     sign = sign_open
-                    says = "("
                 else if b is 41 then
                     sign = sign_close
-                    says = ")"
                 else if b is 91 then
                     sign = sign_open_square
-                    says = "["
                 else if b is 93 then
                     sign = sign_close_square
-                    says = "]"
                 else if b is 44 then
                     sign = sign_comma
-                    says = ","
                 else if b is 58 then
                     sign = sign_colon
-                    says = ":"
                 else if b is 46 then
                     sign = sign_dot
-                    says = "."
                 else if b is 61 then
                     sign = sign_set
-                    says = "="
                 else if b is 43 then
                     sign = sign_plus
-                    says = "+"
                 else if b is 45 then
                     sign = sign_minus
-                    says = "-"
                 else if b is 42 then
                     sign = sign_times
-                    says = "*"
                 else if b is 47 then
                     sign = sign_over
-                    says = "/"
                 else if b is 38 then
                     sign = sign_join
-                    says = "&"
                 else if b is 60 then
                     sign = sign_less
-                    says = "<"
                 else if b is 62 then
                     sign = sign_more
-                    says = ">"
                 else
                     fail "{line}:{col}:`{text_at(d, i, letter_bytes(b))}` isn't something Bravo uses here"
                 end
@@ -516,12 +718,30 @@ function words_into(change out: list of Word, source: text, first_line: whole, f
                 else if (sign is sign_close or sign is sign_close_square) and open > 0 then
                     open = open - 1
                 end
-                add(change out, Word(kind: a_sign, says: says, value: sign, line: line, col: col))
+                add(change kinds, a_sign)
+                add(change values, sign)
+                add(change more, 0)
+                add(change lines, line)
+                add(change cols, col)
                 carries = sign is not sign_close and sign is not sign_close_square
-                i = i + count(says)
-                col = col + count(says)
+                i = i + wide
+                col = col + wide
             end
         end
     end
-    add(change out, Word(kind: the_end, line: line, col: col))
+    add(change kinds, the_end)
+    add(change values, 0)
+    add(change more, 0)
+    add(change lines, line)
+    add(change cols, col)
+    return Words(
+        kinds: kinds,
+        values: values,
+        more: more,
+        lines: lines,
+        cols: cols,
+        says: says,
+        reals: reals,
+        pieces: pieces,
+    )
 end

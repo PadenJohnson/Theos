@@ -146,7 +146,10 @@ fn damaged(d: &mut Dice, text: &str) -> String {
 }
 
 /// Pieces a lexer has to be careful about.
-const PIECES: [&str; 96] = [
+const PIECES: [&str; 100] = [
+    // (Names of exactly eight bytes with a letter of two bytes in them: a key word is told
+    // by its bytes read as one number, and eight bytes with the top one set is the edge.)
+    "abcdef\u{e9}", "\u{e9}abcdef", "functio\u{144}", "abc\u{e9}\u{e9}\u{e9}",
     "0x1g", "0xFG", "0xag1", "0x_g", "1.x", "1.\u{e9}", "1.\u{4e00}", "\"{f(\"a\\\"}b\")}\"", "\"{\"\\\\\"}\"", "\"{\"\\\u{e9}}\"}\"", "\u{800}x", "\u{10400}x", "x\u{10428}", "\u{1d400}", "\u{4e00}\u{9fff}", "\u{ff21}b",
     "-- \u{2003}\u{2028}", "--\u{800}\u{10400} ", "\u{2126}", "\u{fffd}",
     "0", "7", "42", "1_000_000", "0xff", "0XFF_ff", "0x", "0x_", "0x7fffffffffffffff", "0x8000000000000000", "0x00000000000000000ff", "9223372036854775807", "9223372036854775808", "1.5", "1.", "1.x", "1._a",
@@ -877,6 +880,9 @@ const LINES: &[&str] = &[
     "repeat a or else 3 times\nend", "for i from a or else 1 to b or else 9 step c or else 2\nend", "if have v = a or else b then\nend", "let n = [a or else b: 1, try f() else 2: 3]", "let n = (a < b) is c", "let n = a is (b < c)",
     "let n = (a is b) is not (c is d)", "let n = [\n    -- one\n    [\n        -- two\n        1,\n        f(\n            -- three\n            2,\n        ),\n    ],\n]", "let n = f(g(\n    -- deep\n    1), [h(2, -- beside\n    3)])",
     "when x\n\nis a\n\nis b\n\n-- last\n\nelse\n\nend", "when x\n\n-- before the first\n\nis a\nend", "let n = (from x in f(\n    -- why\n    a) where p or q sort by r or else s select t or u)", "let n = -(-a) - -b", "let n = (try f()).x + (try g())[1]",
+    // (What the second planting in the tree showed wasn't tried: a type called `table`,
+    // `list` or `any` with nothing after it that makes it more; `not` after `and`.)
+    "let n: table = 1", "let n: list = 1", "let n: any = 1", "let n: thing of whole = 1", "let n: any thing = 1", "let n: table to whole = 1", "let n = a and not b is c", "let n = a or not b < c and d", "let n = a and not not b is c",
     "var", "let n = \"a\" & \"b\" is \"ab\"", "x.y = try f(change x.y)", "let n = a.b.c.d.e(1)",
 ];
 
@@ -1384,6 +1390,217 @@ pub fn exact_declared(score: &mut Score) {
     score.check(
         &format!(
             "the compiler in Bravo, what a program declares: {} made-up programs of declarations ({} with something wrong, in {} different sentences): every sentence the Rust's; and the records, choices and functions of {} Bravo files ({} more need their other files, or are wrong further in)",
+            made, wrong, sentences, compared, left_out
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
+// ---- a program in several files ----------------------------------------------------------------
+
+/// A sort and a whole program's declarations, listed (as `rust_declared` lists them).
+fn code_listed(code: &bravotest::bravo::code::Code) -> String {
+    let mut out = String::new();
+    for r in &code.records {
+        out += &format!("record {}\n", r.name);
+        for (name, t) in &r.fields {
+            out += &format!("  {}: {}\n", name, sort_text(code, t));
+        }
+    }
+    for c in &code.choices {
+        out += &format!("choice {}\n", c.name);
+        for case in &c.cases {
+            out += &format!("  case {}\n", case.name);
+            for (name, t) in &case.fields {
+                out += &format!("    {}: {}\n", name, sort_text(code, t));
+            }
+        }
+    }
+    for f in &code.functions {
+        out += &format!("function {}\n", f.name);
+        for (k, change) in f.params.iter().enumerate() {
+            out += &format!("  takes {}{}\n", if *change { "change " } else { "" }, sort_text(code, &f.types[k]));
+        }
+        out += &format!("  gives {}\n", sort_text(code, &f.returns));
+    }
+    out
+}
+
+/// What a program in several files declares as the compiler in Rust has it, or everything
+/// it says is wrong (each with its file's name where that isn't the program's own). The
+/// files beside it are `beside` (name without `.bravo` in small letters, and text). None
+/// if something's wrong and `only_listing`.
+fn rust_program(source: &str, name: &str, beside: &[(String, String)], only_listing: bool) -> Option<String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    match bravotest::bravo::compile_with(source, name, &mut find) {
+        Ok(code) => Some(code_listed(&code)),
+        Err(_) if only_listing => None,
+        Err(problems) => Some(
+            problems
+                .iter()
+                .map(|p| match &p.file {
+                    Some(file) => format!("problem {} {}:{}:{}\n", file, p.line, p.col, p.message),
+                    None => format!("problem {}:{}:{}\n", p.line, p.col, p.message),
+                })
+                .collect(),
+        ),
+    }
+}
+
+fn bravo_program(source: &str, name: &str, beside: &[(String, String)]) -> Result<String, String> {
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
+    let v = crate::host_parts::run_with("compiler", "program_said", given, &mut Quiet)?;
+    Ok(String::from(v.text()))
+}
+
+/// (made-up programs in several files, how many of them have something wrong, how many
+/// different sentences; Bravo files compared with the files beside them, files left out)
+type FilesCounts = (usize, usize, usize, usize, usize);
+
+fn same_files() -> Result<FilesCounts, String> {
+    // Made-up folders: files of declarations that use each other, rightly and wrongly.
+    let bodies: &[&str] = &[
+        "record A\n    n: whole\nend\n",
+        "use \"b\"\n\nrecord A\n    b: list of B\nend\n",
+        "use \"a\"\n\nrecord B\n    a: maybe A\nend\n\nfunction main()\nend\n",
+        "use graphics\n\nrecord Paint\n    c: Colour\nend\n",
+        "record Paint\n    c: Colour\nend\n",
+        "choice Shape\n    dot\n    circle(r: number)\nend\n\nfunction area(s: Shape) returns number can fail\n    fail \"no\"\nend\n",
+        "app \"Thing\"\n\nstate\n    n: whole = 0\nend\n\nwindow \"W\"\nend\n",
+        "record A\n    n: whole\nend\n\nrecord A\n    m: whole\nend\n",
+        "record Broken\n    n whole\nend\n",
+        "function helper(a: any T) returns T can fail\n    fail \"no\"\nend\n\nfunction main(a: whole)\nend\n",
+        "use \"c\"\nuse \"d\"\nuse \"missing\"\n\nrecord E\n    a: A\nend\n",
+        "",
+        "-- only a note\n",
+        "use \"E\"\nuse \" f.BRAVO \"\n\nfunction f()\nend\n",
+        "function f()\nend\n\nfunction f()\nend\n\nrecord Text\n    t: text\nend\n",
+        "use game\nuse game3d\n\nrecord Mob\n    it: Thing\nend\n",
+        "app \"Only an app\"\n\nrecord A\n    n: whole\nend\n",
+        "state\n    n: whole = 0\nend\n\nrecord A\n    n: whole\nend\n",
+        "record A\n    n: whole\nend\n\nwindow \"W\"\nend\n",
+        "record A\n    n: whole\nend\n\nrecord Paint\n    n: whole\nend\n",
+    ];
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    // (What a program writes between the quotes of `use "..."`, as it's written there: a
+    // quote and a backslash with a backslash before them.)
+    let sixty = "abcdefghij".repeat(6);
+    let mut uses: Vec<String> = [
+        "a", "b", "c", "d", "e", "f", "g", "h", "A", "B.bravo", " c ", "D.BRAVO", "missing", "", " ", ".hidden", "x.", "a/b", "a:b", "what?", "As it was", "as it was.txt", "AS IT WAS.TXT", "as it was.bravo", "x.bravo.bravo", "\\{a}",
+        "\u{e9}t\u{e9}", "name with spaces", "a.b.c", "a.txt", "a*b", "a\\\"b", "a\\\\b", "a|b", "a<b", "a>b", "a\\tb", "a\u{1}b", "a\u{1f}b", "a\u{7f}b", "a\u{80}b", "a\u{9f}b", "a\u{a0}b", "a~b", "a)b", "a+b", "a#b", "a!b", "a]b", "a}b", "a{b",
+        "as it was.md", "as it was.toolongending", "as it was.12345678", "as it was.123456789", "as it was.t-t", "as it was.", "as it was.t.txt", "as it was.TXT", "as it wasx", "xas it was", "as it was.0", "as it was.z", "as it was.A", "as it was.Z", "as it was.9",
+        "as it was.a/", "as it was.a{", "as it was.a@", "as it was.a[", "as it was.a`", "as it was.a:", ".bravo", "a.bravo", "abcdef.bravo", "\u{e9}.bravo",
+    ]
+    .iter()
+    .map(|u| String::from(*u))
+    .collect();
+    for many in [59usize, 60, 61] {
+        uses.push(sixty[..many.min(60)].to_string() + if many == 61 { "x" } else { "" });
+        uses.push(format!("{}{}", "\u{e9}".repeat(many - 1), "z"));
+    }
+    let mut d = Dice(0xf11e_5_0f_a_0005);
+    let (mut made, mut wrong) = (0, 0);
+    let mut sentences = std::collections::BTreeSet::new();
+    let mut tried = |source: &str, beside: &[(String, String)]| -> Result<(), String> {
+        let was = rust_program(source, "main", beside, false).unwrap_or_default();
+        let is = bravo_program(source, "main", beside).map_err(|e| format!("a made-up program in several files:\n{}\n{}", source, e))?;
+        if was != is {
+            let folder: Vec<String> = beside.iter().map(|f| format!("--- {}.bravo\n{}", f.0, f.1)).collect();
+            return Err(format!("a made-up program in several files:\n{}\n{}\n  the Rust says:\n{}\n  the Bravo says:\n{}", source, folder.join("\n"), was, is));
+        }
+        made += 1;
+        if was.starts_with("problem ") {
+            wrong += 1;
+            for line in was.lines() {
+                sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`"));
+            }
+        }
+        Ok(())
+    };
+    for round in 0..fewer((0..24_000).map(|k| k.to_string()).collect()).len() {
+        let beside: Vec<(String, String)> = names.iter().take(1 + d.below(8) as usize).map(|n| (String::from(*n), String::from(*d.pick(bodies)))).collect();
+        let mut source = String::new();
+        for _ in 0..d.below(5) {
+            source += &format!("use \"{}\"\n", d.pick(&uses));
+        }
+        if round % 3 == 0 {
+            // (Not the last four: part of an app in the program's own file is for the
+            // checker's piece about apps to judge.)
+            source += d.pick(&bodies[..bodies.len() - 4]);
+        } else {
+            source += "\nrecord Mine\n    a: A\n    p: Paint\nend\n";
+        }
+        tried(&source, &beside)?;
+    }
+    // Every name by itself, with every file there; and more things wrong than are said at
+    // once (twenty-five), in the using and in the files used.
+    let all: Vec<(String, String)> = names.iter().map(|n| (String::from(*n), String::from("record A\n    n: whole\nend\n"))).collect();
+    for u in &uses {
+        tried(&format!("use \"{}\"\n", u), &all)?;
+        tried(&format!("use \"{}\"\nuse \"a\"\n\nrecord Mine\n    a: A\nend\n", u), &all)?;
+    }
+    for many in [24usize, 25, 26, 40] {
+        let missing: String = (0..many).map(|k| format!("use \"gone{}\"\n", k)).collect();
+        tried(&missing, &all)?;
+        let twice: String = (0..many).map(|k| format!("record R{}\n    n: whole\nend\n\nrecord R{}\n    m: whole\nend\n\n", k, k)).collect();
+        tried("use \"a\"\n", &[(String::from("a"), twice.clone())])?;
+        tried(&format!("use \"a\"\n\n{}", twice), &[(String::from("a"), twice.clone())])?;
+    }
+    // More files than a program can use: sixty-two, each using the next.
+    let chain: Vec<(String, String)> = (0..64).map(|k| (format!("f{}", k), format!("use \"f{}\"\n\nrecord R{}\n    n: whole\nend\n", k + 1, k))).collect();
+    for many in [58usize, 59, 60, 61, 62, 63, 64] {
+        tried("use \"f0\"\n", &chain[..many])?;
+        let all: String = (0..many).map(|k| format!("use \"f{}\"\n", k)).collect();
+        tried(&all, &chain[..many])?;
+    }
+    // Every Bravo file in the repository with the files beside it.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
+        files_under(&root.join(inside), &mut files);
+    }
+    let (mut compared, mut left_out) = (0, 0);
+    for f in &files {
+        let Ok(text) = crate::seen::text(f) else { continue };
+        let folder = f.parent().unwrap_or(Path::new("."));
+        let mut beside: Vec<(String, String)> = Vec::new();
+        for other in files.iter().filter(|o| o.parent() == Some(folder)) {
+            if let (Some(name), Ok(text)) = (other.file_stem().and_then(|n| n.to_str()), crate::seen::text(other)) {
+                beside.push((name.to_lowercase(), text));
+            }
+        }
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let Some(was) = rust_program(&text, name, &beside, true) else {
+            left_out += 1;
+            continue;
+        };
+        let is = bravo_program(&text, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            return Err(format!("{}\n  line {} of what they declare:\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, a.get(k).unwrap_or(&"(nothing more)"), b.get(k).unwrap_or(&"(nothing more)")));
+        }
+        compared += 1;
+    }
+    Ok((made, wrong, sentences.len(), compared, left_out))
+}
+
+pub fn exact_files(score: &mut Score) {
+    if !wanted("files") {
+        return;
+    }
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_files).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (made, wrong, sentences, compared, left_out) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "the compiler in Bravo, a program in several files: {} made-up programs of declarations with up to sixty-four files beside them ({} with something wrong, in {} different sentences): every sentence the Rust's, with its file's name; and what {} Bravo files declare with the files beside them brought in ({} more are wrong further in)",
             made, wrong, sentences, compared, left_out
         ),
         done.is_ok(),

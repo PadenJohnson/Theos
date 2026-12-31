@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,529 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,532 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,28 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: a program in several files** (30 December). `use "shapes"`
+  is `src/parts/compiler_files.bravo`: a program's other files brought in between reading
+  and checking, each once, their lines saying which file they're in. Held on 24,190
+  made-up programs with files beside them (file names at every edge of what one may be,
+  files that use each other, apps, more than sixty files) and on every Bravo file in the
+  repository with the files beside it: what 263 of them declare is the same (217 could
+  be compared standing alone). **The check stopped the compiler in Rust**: `use "ééé...z"`
+  was cut in the middle of a letter to look for `.bravo`, which would have stopped
+  Bravo's editor; mended there. 78 of 80 planted mistakes found.
+- **Theos building itself: the compiler in Bravo made quicker** (30 December). Its
+  front took 5.5 to 7.7 times the Rust's time; it takes 2.5 to 4.2 now (all the Bravo
+  there is: its words in 208 ms where they took 607, its trees in 797 where 1,568,
+  written out in 1,206 where 2,007), by changing what the Bravo makes. Counted first
+  (`bravotest`'s counting build): machine code asked Rust 41 million times for the
+  measure, 24 million of them to make a record or a list, at 147 thousand-millionths
+  of a second each, where a call that changes a record costs 8. So words are rows of
+  numbers now and not a record each, a key word is told by its bytes read as one number,
+  a whole number's value is worked out by sums, a tree's node has no lists of notes
+  unless it has notes, and every node with nothing in it shares one empty list: 9.6
+  million asks. The checks found two slips on the way. What's left is the code maker's:
+  `text_at` called straight, an empty list put where one is, records made by machine
+  code ("The kernel in Bravo", 1).
 - **Theos building itself: the checker begun, with what a program declares** (30
   December). The first of the checker's four pieces is `src/parts/compiler_check.bravo`:
   the sub-languages a file uses, records and choices and what they hold (none holding
@@ -1745,7 +1767,12 @@ Across everything below, in this order:
    sub-languages' words are still found by name; none of them is in a part's hot loop*); **(b)** a record's fields and a
    list's numbers kept in registers round a loop, as a list of bytes has been since 26
    December; **(c)** records, texts and lists made by machine code where their parts are
-   plain, not by a call to Rust; **(d)** the processor's wide registers, four and eight
+   plain, not by a call to Rust (measured 30 December on the compiler in Bravo: a record
+   made is 147 thousand-millionths of a second where a call that changes one is 8; and
+   two smaller things come first by what's still asked there: `text_at` called straight,
+   as `unsigned` with a count not written out is, 2 million asks of 9.6 million and the
+   dearest kind, which the file systems' listings pay for every name too; and an empty
+   list put where a list of records already is, which is still the interpreter's); **(d)** the processor's wide registers, four and eight
    numbers at once, chosen by what the computer has (Speed, 6), and the heavy sums' loops
    in the shape each processor is quickest at (on a Pi 4, measured in a small C program,
    the listening sums are at four fifths of what their loop allows, and two rows of a table
@@ -1925,17 +1952,17 @@ second piece, values, next.**
      - A1, the words (lexer): **done 30 December 2026** (`compiler_words.bravo`; every
        word of all 292 Bravo files and 26,528 damaged and made-up texts the Rust's, 145 of
        150 planted mistakes found and the other five no mistakes; 7.8 times the Rust's
-       time, not yet looked into).
+       time then; 2.5 since it was made quicker, the same day).
      - A2, the tree (parser): **done 30 December 2026** (`compiler_tree.bravo`; the tree
        of all 293 Bravo files, of 4,000 of them damaged and of 61,260 made-up programs the
        Rust's, node for node, and the same sentence where one can't be read; the same on
        the first run; 194 of 200 planted mistakes found, the other six no mistakes; 7.7
-       times the Rust's time).
+       times the Rust's time then, 3.8 since).
      - The standard form (formatter): **done 30 December 2026** (`compiler_form.bravo`;
        all 294 Bravo files, 67,000 made-up programs, lines at the edge of a line's width
        and 4,000 damaged files written out the same, letter for letter; the same on the
        first run; 150 mistakes planted, 144 found, the other nine plantings no mistakes
-       for a program read from text; 5.5 times the Rust's time).
+       for a program read from text; 5.5 times the Rust's time then, 4.2 since).
      - A3, the checker (`check.rs`, 2,943 lines, and the sub-languages' words in
        `kit.rs`): every type worked out the same, every mistake said the same, and the
        program made into what stage B starts from (`code.rs`). In four pieces:
@@ -1944,7 +1971,9 @@ second piece, values, next.**
        sub-languages' words in `compiler_kits.bravo`, made from the Rust's list; 56,967
        made-up programs of declarations the same, sentence for sentence, and the
        declarations of 217 Bravo files; the same on the first run; 109 of 120 planted
-       mistakes found, the other eleven not able to show yet); **next:** (b) values: names, sums, calls, Theos's
+       mistakes found, the other eleven not able to show yet). A program in several files
+       (`use "shapes"`, `compiler_files.bravo`): **done 30 December 2026**, so 263 files
+       are compared, with the files beside them; **next:** (b) values: names, sums, calls, Theos's
        own words and the sub-languages'; (c) statements, the places names are kept in,
        every way through a function giving back what it says; (d) an app's state and
        window. *Held by:* for a program with something wrong, every sentence said (up to

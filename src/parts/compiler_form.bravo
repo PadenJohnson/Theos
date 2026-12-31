@@ -132,17 +132,19 @@ function form_row(open: text, close: text, labels: list of text, values: list of
         var beside: maybe text = nothing
         var below: list of Note = []
         if value.kind is k_noted then
-            above = value.lead
+            above = lead_of(value)
             beside = value.trail
-            below = value.tail
+            below = tail_of(value)
             value = value.kids[1]
         end
         for each c in above
             out = out & "{inner}{form_comment(c.words)}\n"
         end
-        -- Something still too wide for its line is spread out in its turn.
+        -- Something still too wide for its line is spread out in its turn. (How wide it
+        -- is is asked first: whether it has a line's end in it is a call out of machine
+        -- code, and few things are too wide.)
         var one = form_flow(value, 0, level + 1, false)
-        if not contains(one, "\n") and (level + 1) * 4 + count(labels[k]) + count(one) + 1 > widest then
+        if (level + 1) * 4 + count(labels[k]) + count(one) + 1 > widest and not contains(one, "\n") then
             one = form_flow(value, 0, level + 1, true)
         end
         out = out & "{inner}{labels[k]}{one},"
@@ -297,7 +299,7 @@ end
 -- line would be too wide otherwise.
 function form_with(change out: text, level: whole, before: text, e: Node, after: text, trail: maybe text)
     var words = form_flow(e, 0, level, false)
-    if not contains(words, "\n") and level * 4 + count(before) + count(words) + count(after) > widest then
+    if level * 4 + count(before) + count(words) + count(after) > widest and not contains(words, "\n") then
         words = form_flow(e, 0, level, true)
     end
     form_line(change out, level, "{before}{words}{after}", trail)
@@ -321,6 +323,13 @@ function form_notes(change out: text, notes: list of Note, most: whole, level: w
     end
 end
 
+-- The notes before a thing, if it has any.
+function form_lead(change out: text, n: Node, level: whole, first: truth)
+    if have notes = n.lead then
+        form_notes(change out, notes, count(notes), level, first)
+    end
+end
+
 -- What's left in a block after its last statement: comments, without the blank lines
 -- after the last of them.
 function form_tail(change out: text, notes: list of Note, level: whole, first: truth)
@@ -337,7 +346,7 @@ end
 function form_fields(change out: text, fields: list of Node, tail: list of Note)
     for k from 1 to count(fields)
         let f = fields[k]
-        form_notes(change out, f.lead, count(f.lead), 1, k is 1)
+        form_lead(change out, f, 1, k is 1)
         var before = "{f.says}: {form_type(f.kids[1])}"
         if f.flag then
             before = "fresh {before}"
@@ -365,12 +374,12 @@ function form_item(change out: text, item: Node)
         form_with(change out, 0, "let {item.says}{kind} = ", item.kids[2], "", item.trail)
     else if item.kind is k_record then
         form_line(change out, 0, "record {item.says}", item.trail)
-        form_fields(change out, item.kids, item.tail)
+        form_fields(change out, item.kids, tail_of(item))
     else if item.kind is k_choice then
         form_line(change out, 0, "choice {item.says}", item.trail)
         for k from 1 to count(item.kids)
             let c = item.kids[k]
-            form_notes(change out, c.lead, count(c.lead), 1, k is 1)
+            form_lead(change out, c, 1, k is 1)
             var holds = ""
             for n from 1 to count(c.kids)
                 if n > 1 then
@@ -383,13 +392,13 @@ function form_item(change out: text, item: Node)
             end
             form_line(change out, 1, "{c.says}{holds}", c.trail)
         end
-        form_tail(change out, item.tail, 1, count(item.kids) is 0)
+        form_tail(change out, tail_of(item), 1, count(item.kids) is 0)
         out = out & "end\n"
     else if item.kind is k_app then
         form_line(change out, 0, "app \"{form_quoted(item.says)}\"", item.trail)
     else if item.kind is k_state then
         form_line(change out, 0, "state", item.trail)
-        form_fields(change out, item.kids, item.tail)
+        form_fields(change out, item.kids, tail_of(item))
     else if item.kind is k_window then
         var after = ""
         if item.kids[2].kind is not k_none then
@@ -429,10 +438,10 @@ end
 function form_block(change out: text, b: Node, level: whole)
     for k from 1 to count(b.kids)
         let st = b.kids[k]
-        form_notes(change out, st.lead, count(st.lead), level, k is 1)
+        form_lead(change out, st, level, k is 1)
         form_statement(change out, st, level)
     end
-    form_tail(change out, b.tail, level, count(b.kids) is 0)
+    form_tail(change out, tail_of(b), level, count(b.kids) is 0)
 end
 
 -- A block's lines a level in, and the `end` after them.
@@ -547,7 +556,7 @@ function form_statement(change out: text, st: Node, level: whole)
         let last = count(st.kids)
         for k from 2 to last - 1
             let arm = st.kids[k]
-            form_notes(change out, arm.lead, count(arm.lead), level + 1, k is 2)
+            form_lead(change out, arm, level + 1, k is 2)
             var matches = ""
             let patterns = arm.kids[1].kids
             for n from 1 to count(patterns)
@@ -703,7 +712,7 @@ function form_of(top: Node) returns text
             let before = top.kids[k - 1]
             let alike = (item.kind is k_constant and before.kind is k_constant) or (form_uses(item) and form_uses(before))
             var wrote_blank = false
-            for each note in item.lead
+            for each note in lead_of(item)
                 if note.blank then
                     wrote_blank = true
                 end
@@ -712,11 +721,11 @@ function form_of(top: Node) returns text
                 out = out & "\n"
             end
         end
-        form_notes(change out, item.lead, count(item.lead), 0, false)
+        form_lead(change out, item, 0, false)
         form_item(change out, item)
     end
     var said = false
-    for each note in top.tail
+    for each note in tail_of(top)
         if not note.blank then
             said = true
         end
@@ -725,7 +734,7 @@ function form_of(top: Node) returns text
         if count(top.kids) > 0 then
             out = out & "\n"
         end
-        form_notes(change out, top.tail, count(top.tail), 0, false)
+        form_notes(change out, tail_of(top), count(tail_of(top)), 0, false)
     end
     return out
 end
