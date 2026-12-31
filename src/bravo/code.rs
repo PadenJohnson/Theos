@@ -280,6 +280,14 @@ pub enum Op {
     BigN,
     SiN,
     SiBigN,
+    /// `machine`'s `text_at`: a text made of some of a list's bytes, laid out as those
+    /// four are (the list on the first side; on the second the first of two working
+    /// places in a row, which hold the place and how many). The interpreter has the
+    /// word's own Rust do it, as it does for the word called any other way; machine code
+    /// has it called straight (`native::straight`), where until 30 December 2026 it left
+    /// the instruction to the interpreter, the dearest thing a program reading text byte
+    /// by byte did.
+    TextN,
     /// `machine`'s `single`: a number as the nearest that four bytes can keep (the other
     /// side of the sum is written out as nought and means nothing). A processor rounds so
     /// in two instructions; sums that must come out the bits a 32-bit sum gives (a PDF's

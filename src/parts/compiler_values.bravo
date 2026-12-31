@@ -1,0 +1,2766 @@
+-- Bravo's compiler, written in Bravo: the checker's second piece, values. Every name
+-- looked up; every sum's and comparison's sorts; what's handed to a call held to what
+-- the function takes; Theos's own words and the sub-languages'; something that might be
+-- nothing looked at before it's used; and each value made into what the instructions are
+-- made from (`Made`).
+--
+-- This is the second of `src/bravo/check.rs` moved (`expr`, `fit`, `binary`, `call`,
+-- `builtin` and the rest), and held to it (`bravotest compiler`).
+
+use machine
+use "compiler_check"
+
+-- The kinds of `Made`. Nothing there (where a thing may be missing):
+let m_none = 0
+-- A whole number (`n`), a number (`real`), a truth (`n`: 1 for true), a text (`says`),
+-- nothing.
+let m_whole = 1
+let m_number = 2
+let m_truth = 3
+let m_text = 4
+let m_nothing = 5
+-- One of the frame's places (`n`); a `let` outside the functions (`n`).
+let m_local = 6
+let m_constant = 7
+-- A record's field (`n`: which; the record inside), a list's item (the list and the
+-- number inside; its line), a table's entry (the table and the key).
+let m_field = 8
+let m_item = 9
+let m_entry = 10
+-- A call of one of the program's functions (`n`; what's handed over inside; its line), of
+-- one of Theos's own (`n`: which, as `own_made` names them), of a sub-language's (`n` the
+-- sub-language, `m` the word).
+let m_call = 11
+let m_own = 12
+let m_kit = 13
+-- What was kept read back (the name inside; `sort` what it's read as; its line).
+let m_kept = 14
+-- A question asked of a list (`n`: the place each item has in turn; inside: the list,
+-- then `where`, `sort by` and `select`, each or none; its line).
+let m_from = 15
+-- A colour (`n`), a record made (`n`: which; its fields' values inside), a case (`n` the
+-- choice, `m` the case; what it holds inside), a list, a table (inside: `m_pair`s of key
+-- and value).
+let m_colour = 16
+let m_record = 17
+let m_case = 18
+let m_list = 19
+let m_table = 20
+let m_pair = 21
+-- `-x` (`n`: 1 if it's a number; its line), `not x`, a two-sided sum or comparison (`n`:
+-- which, as `sum_made` names them; its line), `and`, `or`.
+let m_minus = 22
+let m_not = 23
+let m_two = 24
+let m_and = 25
+let m_or = 26
+-- A text of pieces (inside: `m_text`s as they are, and values under an `m_worked`).
+let m_pieces = 27
+let m_worked = 28
+-- `x or else y`; `try call else value` (`n`: the place `problem` has).
+let m_or_else = 29
+let m_try = 30
+-- What's handed to a call to be changed (the place inside); and places: one of the
+-- frame's (`n`), a field of a place (`n`), an item of one (the number inside; its line), a
+-- table's entry in one (the key inside).
+let m_change = 31
+let m_at_local = 32
+let m_at_field = 33
+let m_at_item = 34
+let m_at_entry = 35
+
+-- The two-sided sums and comparisons the checker settles on, as they're named.
+let sum_made = [
+    "AddW",
+    "SubW",
+    "MulW",
+    "DivW",
+    "ModW",
+    "DivWN",
+    "AddN",
+    "SubN",
+    "MulN",
+    "DivN",
+    "Join",
+    "Eq",
+    "Ne",
+    "LtW",
+    "LeW",
+    "GtW",
+    "GeW",
+    "LtN",
+    "LeN",
+    "GtN",
+    "GeN",
+    "LtT",
+    "LeT",
+    "GtT",
+    "GeT",
+]
+let sum_add_w = 0
+let sum_sub_w = 1
+let sum_mul_w = 2
+let sum_div_w = 3
+let sum_mod_w = 4
+let sum_div_wn = 5
+let sum_add_n = 6
+let sum_sub_n = 7
+let sum_mul_n = 8
+let sum_div_n = 9
+let sum_join = 10
+let sum_eq = 11
+let sum_ne = 12
+let sum_lt_w = 13
+let sum_lt_n = 17
+let sum_lt_t = 21
+
+-- Theos's own words as instructions, as they're named.
+let own_made = [
+    "Count",
+    "Add",
+    "Insert",
+    "RemoveItem",
+    "RemoveKey",
+    "Clear",
+    "Contains",
+    "Find",
+    "Sort",
+    "Reverse",
+    "First",
+    "Last",
+    "Keys",
+    "Values",
+    "Has",
+    "Join",
+    "Split",
+    "Upper",
+    "Lower",
+    "Trim",
+    "Part",
+    "StartsWith",
+    "EndsWith",
+    "Replace",
+    "WholeToNumber",
+    "ToBytes",
+    "FromBytes",
+    "ToInt16",
+    "ToInt32",
+    "TextToNumber",
+    "TextToWhole",
+    "ToText",
+    "Round",
+    "Floor",
+    "Ceiling",
+    "AbsW",
+    "AbsN",
+    "MinW",
+    "MinN",
+    "MaxW",
+    "MaxN",
+    "Random",
+    "Ask",
+    "Copy",
+    "Copied",
+    "Sqrt",
+    "Sin",
+    "Cos",
+    "Tan",
+    "Atan2",
+    "Power",
+    "Asin",
+    "Acos",
+    "Empty",
+]
+let own_count = 0
+let own_add = 1
+let own_insert = 2
+let own_remove_item = 3
+let own_remove_key = 4
+let own_clear = 5
+let own_contains = 6
+let own_find = 7
+let own_sort = 8
+let own_reverse = 9
+let own_first = 10
+let own_last = 11
+let own_keys = 12
+let own_values = 13
+let own_has = 14
+let own_join = 15
+let own_split = 16
+let own_upper = 17
+let own_lower = 18
+let own_trim = 19
+let own_part = 20
+let own_starts_with = 21
+let own_ends_with = 22
+let own_replace = 23
+let own_whole_to_number = 24
+let own_from_bytes = 26
+let own_text_to_number = 29
+let own_text_to_whole = 30
+let own_to_text = 31
+let own_round = 32
+let own_floor = 33
+let own_ceiling = 34
+let own_abs_w = 35
+let own_abs_n = 36
+let own_min_w = 37
+let own_min_n = 38
+let own_max_w = 39
+let own_max_n = 40
+let own_random = 41
+let own_ask = 42
+let own_copy = 43
+let own_copied = 44
+let own_sqrt = 45
+let own_sin = 46
+let own_cos = 47
+let own_tan = 48
+let own_atan2 = 49
+let own_power = 50
+let own_asin = 51
+let own_acos = 52
+
+-- How a name in sight came to be: `let`, `var`, a parameter, one to be changed, a `for
+-- each` loop's item (a copy), what a counting loop counts with, what an `if have`, a
+-- `when` or a `try ... else` named (a copy), `for each change x` (changed in its place),
+-- something an app remembers.
+let n_let = 1
+let n_var = 2
+let n_param = 3
+let n_change_param = 4
+let n_item = 5
+let n_count = 6
+let n_held = 7
+let n_change_item = 8
+let n_state = 9
+
+-- The numbers of a size a list's items can be: the sort, the word that makes a list of
+-- whole numbers one of them and its instruction, what one is in words, and the least and
+-- most it can be.
+let sized_sorts = [11, 12, 13]
+let sized_words = ["bytes", "int16s", "int32s"]
+let sized_makes = [25, 27, 28]
+let sized_said = [
+    "a byte is a whole number from 0 to 255",
+    "an int16 is a whole number from -32768 to 32767",
+    "an int32 is a whole number from -2147483648 to 2147483647",
+]
+let sized_least = [0, -32768, -2147483648]
+let sized_most = [255, 32767, 2147483647]
+
+-- The largest whole number there is.
+let whole_most = 9223372036854775807
+
+-- Two values checked that stand either side of a sign.
+record Pair
+    left: Made
+    left_sort: Sort
+    right: Made
+    right_sort: Sort
+end
+
+-- The steps of a way from a name to a place inside it (`way_of`).
+record Paths
+    steps: list of text
+end
+
+-- A place to be changed, checked: whether it's one; what it's made into; its sort; and
+-- the name it's inside.
+record PlaceGot
+    found: truth
+    made: Made
+    sort: Sort
+    root: text = ""
+end
+
+function list_of(item: Sort) returns Sort
+    return Sort(what: s_list, inside: [item])
+end
+
+function maybe_of(inner: Sort) returns Sort
+    return Sort(what: s_maybe, inside: [inner])
+end
+
+function made_whole(v: whole) returns Made
+    return Made(what: m_whole, n: v)
+end
+
+function made_nothing() returns Made
+    return Made(what: m_nothing)
+end
+
+-- Something wrong with a value: said of where it stands.
+function v_at(change c: Checking, e: Node, says: text)
+    check_wrong(change c, e.line, e.col, says)
+end
+
+-- The same, and what the value is taken as from then on: nothing, of a sort that fits
+-- anywhere (so one mistake is said once).
+function v_wrong(change c: Checking, e: Node, says: text) returns Got
+    check_wrong(change c, e.line, e.col, says)
+    return Got(made: made_nothing(), sort: sort_of(s_wrong))
+end
+
+function got_wrong() returns Got
+    return Got(made: made_nothing(), sort: sort_of(s_wrong))
+end
+
+-- "nothing", "1 thing", "3 things".
+function things_said(n: whole) returns text
+    if n is 0 then
+        return "nothing"
+    else if n is 1 then
+        return "1 thing"
+    end
+    return "{n} things"
+end
+
+-- "none is given", "1 is given", "3 are given".
+function given_said(n: whole) returns text
+    if n is 0 then
+        return "none is given"
+    else if n is 1 then
+        return "1 is given"
+    end
+    return "{n} are given"
+end
+
+-- A list's item as it's read: a byte, or a 16- or 32-bit number, as a whole number,
+-- anything else as it is.
+function read_as(item: Sort) returns Sort
+    if item.what is s_byte or item.what is s_int16 or item.what is s_int32 then
+        return sort_of(s_whole)
+    end
+    return item
+end
+
+-- Which of the sized numbers a sort is (1 to 3), or 0.
+function sized_at(t: Sort) returns whole
+    for k from 1 to 3
+        if t.what is sized_sorts[k] then
+            return k
+        end
+    end
+    return 0
+end
+
+-- A whole number where a number is wanted, as a number.
+function widened(m: Made, line: whole) returns Made
+    if m.what is m_whole then
+        return Made(what: m_number, real: m.n)
+    end
+    return Made(what: m_own, n: own_whole_to_number, kids: [m], line: line)
+end
+
+-- Can a value of sort `got` go where `want` is needed?
+function fits(got: Sort, want: Sort) returns truth
+    if got is want or got.what is s_wrong or want.what is s_wrong then
+        return true
+    end
+    let sized_have = got.what is s_byte or got.what is s_int16 or got.what is s_int32
+    let sized_want = want.what is s_byte or want.what is s_int16 or want.what is s_int32
+    -- (A whole number can go where a byte is wanted: whether it's one is seen when it's
+    -- put in a list of bytes. Likewise a 16- or 32-bit number.)
+    if (got.what is s_whole and sized_want) or (sized_have and want.what is s_whole) then
+        return true
+    else if got.what is s_nothing_yet and want.what is s_maybe then
+        return true
+    else if got.what is s_empty_list and want.what is s_list then
+        return true
+    else if got.what is s_empty_table and want.what is s_table then
+        return true
+    else if want.what is s_maybe then
+        return fits(got, want.inside[1])
+    end
+    return false
+end
+
+-- Whether a sort is a list of `item`, or a maybe of one.
+function is_list_of(w: Sort, item: Sort) returns truth
+    if w.what is s_list then
+        return w.inside[1] is item
+    else if w.what is s_maybe and w.inside[1].what is s_list then
+        return w.inside[1].inside[1] is item
+    end
+    return false
+end
+
+-- A value already checked (it came to `m`, of sort `t`), made to fit `want`, or said not
+-- to.
+function v_fit(change c: Checking, e: Node, made: Made, sort: Sort, want: Sort, what: text) returns Made
+    var m = made
+    var t = sort
+    -- A whole number where a number is wanted becomes one (never the other way round).
+    var number_wanted = want.what is s_number
+    if want.what is s_maybe then
+        number_wanted = want.inside[1].what is s_number
+    end
+    if t.what is s_whole and number_wanted then
+        m = widened(m, e.line)
+        t = sort_of(s_number)
+    end
+    -- `[]` where a list of bytes is wanted is made one; a list of bytes where a list of
+    -- whole numbers is wanted becomes one (copied); never the other way round. (And the
+    -- same for lists of 16- and 32-bit numbers.)
+    for k from 1 to 3
+        let size = sort_of(sized_sorts[k])
+        if t.what is s_empty_list and is_list_of(want, size) then
+            m = Made(what: m_own, n: sized_makes[k], kids: [m], line: e.line)
+            t = list_of(size)
+        end
+        if is_list_of(t, size) and is_list_of(want, sort_of(s_whole)) then
+            m = Made(what: m_own, n: own_from_bytes, kids: [m], line: e.line)
+            t = list_of(sort_of(s_whole))
+        end
+    end
+    if not fits(t, want) then
+        var hint = ""
+        var size = 0
+        if t.what is s_list and want.what is s_list and t.inside[1].what is s_whole then
+            size = sized_at(want.inside[1])
+        end
+        if size > 0 then
+            hint = " (`{sized_words[size]}(...)` makes a list of whole numbers a list of {sort_said(c, want.inside[1])}s, each from {sized_least[size]} to {sized_most[size]})"
+        else if t.what is s_number and want.what is s_whole then
+            hint = " (`round(...)`, `floor(...)` or `ceiling(...)` turn a number into a whole number)"
+        else if t.what is s_maybe and t.inside[1] is want then
+            hint = " (it might be nothing: look with `if have`, or give a fallback with `or else`)"
+        else if want.what is s_text then
+            hint = " (`text(...)` turns it into text, or put it in a text as `\{...}`)"
+        end
+        v_at(
+            change c,
+            e,
+            "{what} needs `{sort_said(c, want)}`, but this is `{sort_said(c, t)}`{hint}",
+        )
+    end
+    return m
+end
+
+-- A value that must fit `want`; `what` names the place, for what's said.
+function v_need(change c: Checking, e: Node, want: Sort, what: text) returns Made
+    let got = v_expr(change c, e, want)
+    return v_fit(change c, e, got.made, got.sort, want, what)
+end
+
+-- A sort that isn't plain yet (`nothing`, `[]`) needs saying.
+function v_settled(change c: Checking, e: Node, t: Sort)
+    if t.what is s_nothing_yet then
+        v_at(change c, e, "say what this might be: for instance `var x: maybe whole = nothing`")
+    else if t.what is s_empty_list then
+        v_at(change c, e, "say what this is a list of: for instance `var x: list of whole = []`")
+    else if t.what is s_empty_table then
+        v_at(
+            change c,
+            e,
+            "say what this is a table of: for instance `var x: table of text to whole = [:]`",
+        )
+    end
+end
+
+-- A value for a new name: with the sort asked for, or one that's plain from the value
+-- itself.
+function v_value(change c: Checking, e: Node, want: maybe Sort, what: text) returns Got
+    if have w = want then
+        return Got(made: v_need(change c, e, w, what), sort: w)
+    end
+    let got = v_expr(change c, e, nothing)
+    v_settled(change c, e, got.sort)
+    if got.sort.what is s_unit then
+        v_at(change c, e, "this gives nothing back, so there's nothing to name")
+        return Got(made: got.made, sort: sort_of(s_wrong))
+    end
+    return got
+end
+
+-- Two sides of a sign: a whole number on one side becomes a number if the other side is
+-- one.
+function v_pair(change c: Checking, l: Node, r: Node, hint: maybe Sort) returns Pair
+    let left = v_expr(change c, l, hint)
+    let right = v_expr(change c, r, left.sort)
+    var p = Pair(left: left.made, left_sort: left.sort, right: right.made, right_sort: right.sort)
+    if left.sort.what is s_whole and right.sort.what is s_number then
+        p.left = widened(left.made, l.line)
+        p.left_sort = sort_of(s_number)
+    else if left.sort.what is s_number and right.sort.what is s_whole then
+        p.right = widened(right.made, r.line)
+        p.right_sort = sort_of(s_number)
+    end
+    return p
+end
+
+-- A value: what it's made into and its sort. `want`: the sort its place wants, if that's
+-- known (a whole number written where a number is wanted is one; `[]` is a list of what's
+-- wanted).
+function v_expr(change c: Checking, e: Node, want: maybe Sort) returns Got
+    -- What's wanted, looked through a `maybe` (a value fits where a maybe is wanted).
+    var inner_want = want
+    if have w = want then
+        if w.what is s_maybe then
+            inner_want = w.inside[1]
+        end
+    end
+    var inner_what = 0
+    if have w = inner_want then
+        inner_what = w.what
+    end
+    if e.kind is k_whole then
+        if inner_what is s_number then
+            return Got(made: Made(what: m_number, real: e.value), sort: sort_of(s_number))
+        end
+        return Got(made: made_whole(e.value), sort: sort_of(s_whole))
+    else if e.kind is k_number then
+        return Got(made: Made(what: m_number, real: e.real), sort: sort_of(s_number))
+    else if e.kind is k_truth then
+        var n = 0
+        if e.flag then
+            n = 1
+        end
+        return Got(made: Made(what: m_truth, n: n), sort: sort_of(s_truth))
+    else if e.kind is k_nothing then
+        if have w = want then
+            if w.what is s_maybe then
+                return Got(made: made_nothing(), sort: w)
+            end
+        end
+        return Got(made: made_nothing(), sort: sort_of(s_nothing_yet))
+    else if e.kind is k_text then
+        var out: list of Made = []
+        for each piece in e.kids
+            if piece.kind is k_plain then
+                add(change out, Made(what: m_text, says: piece.says))
+            else
+                let got = v_expr(change c, piece, nothing)
+                if got.sort.what is s_unit then
+                    v_at(
+                        change c,
+                        piece,
+                        "this gives nothing back, so there's nothing to put in the text",
+                    )
+                end
+                add(change out, Made(what: m_worked, kids: [got.made]))
+            end
+        end
+        if count(out) is 1 and out[1].what is m_text then
+            return Got(made: out[1], sort: sort_of(s_text))
+        end
+        return Got(made: Made(what: m_pieces, kids: out), sort: sort_of(s_text))
+    else if e.kind is k_bracketed or e.kind is k_noted then
+        return v_expr(change c, e.kids[1], want)
+    else if e.kind is k_named then
+        return v_name(change c, e, e.says)
+    else if e.kind is k_call then
+        return v_call(change c, e, want)
+    else if e.kind is k_made then
+        return v_construct(change c, e)
+    else if e.kind is k_field_of then
+        let got = v_expr(change c, e.kids[1], nothing)
+        let t = got.sort
+        if t.what is s_record then
+            let known = c.records[t.which]
+            for k from 1 to count(known.fields)
+                if known.fields[k] is e.says then
+                    return Got(
+                        made: Made(what: m_field, n: k, kids: [got.made]),
+                        sort: known.sorts[k],
+                    )
+                end
+            end
+            return v_wrong(change c, e, "`{known.name}` has no field called `{e.says}`")
+        else if t.what is s_wrong then
+            return got_wrong()
+        else if t.what is s_maybe then
+            return v_wrong(
+                change c,
+                e,
+                "this might be nothing: look with `if have` before asking for its `{e.says}`",
+            )
+        end
+        return v_wrong(change c, e, "only a record has fields, and this is `{sort_said(c, t)}`")
+    else if e.kind is k_item_of then
+        let got = v_expr(change c, e.kids[1], nothing)
+        let t = got.sort
+        if t.what is s_list then
+            let i = v_need(change c, e.kids[2], sort_of(s_whole), "an item's number")
+            return Got(
+                made: Made(what: m_item, kids: [got.made, i], line: e.line),
+                sort: read_as(t.inside[1]),
+            )
+        else if t.what is s_table then
+            let key = v_need(change c, e.kids[2], t.inside[1], "the key")
+            return Got(
+                made: Made(what: m_entry, kids: [got.made, key]),
+                sort: maybe_of(t.inside[2]),
+            )
+        else if t.what is s_wrong then
+            return got_wrong()
+        else if t.what is s_text then
+            return v_wrong(change c, e, "to take letters out of a text use `part(text, from, to)`")
+        else if t.what is s_maybe then
+            return v_wrong(change c, e, "this might be nothing: look with `if have` first")
+        end
+        return v_wrong(
+            change c,
+            e,
+            "only lists and tables have `[...]`, and this is `{sort_said(c, t)}`",
+        )
+    else if e.kind is k_list then
+        return v_list(change c, e, inner_want)
+    else if e.kind is k_table then
+        return v_table(change c, e, inner_want)
+    else if e.kind is k_one_sided and e.value is 0 then
+        let got = v_expr(change c, e.kids[1], inner_want)
+        if got.sort.what is s_whole then
+            return Got(
+                made: Made(what: m_minus, n: 0, kids: [got.made], line: e.line),
+                sort: got.sort,
+            )
+        else if got.sort.what is s_number then
+            return Got(
+                made: Made(what: m_minus, n: 1, kids: [got.made], line: e.line),
+                sort: got.sort,
+            )
+        else if got.sort.what is s_wrong then
+            return got
+        end
+        return v_wrong(
+            change c,
+            e,
+            "`-` needs a whole number or a number, but this is `{sort_said(c, got.sort)}`",
+        )
+    else if e.kind is k_one_sided then
+        let m = v_need(change c, e.kids[1], sort_of(s_truth), "`not`")
+        return Got(made: Made(what: m_not, kids: [m]), sort: sort_of(s_truth))
+    else if e.kind is k_two_sided then
+        return v_two_sided(change c, e, inner_want)
+    else if e.kind is k_or_else then
+        let l = e.kids[1]
+        let r = e.kids[2]
+        -- (What's wanted of the whole is wanted of the left side, as a maybe: it's what
+        -- tells `kept(...)` what it's to give.)
+        var hint: maybe Sort = nothing
+        if l.kind is not k_nothing then
+            if have w = want then
+                if w.what is s_maybe then
+                    hint = w
+                else
+                    hint = maybe_of(w)
+                end
+            end
+        end
+        let left = v_expr(change c, l, hint)
+        if left.sort.what is s_maybe then
+            let inner = left.sort.inside[1]
+            let right = v_need(change c, r, inner, "the fallback")
+            return Got(made: Made(what: m_or_else, kids: [left.made, right]), sort: inner)
+        end
+        let passed = v_expr(change c, r, nothing)
+        if left.sort.what is s_wrong then
+            return got_wrong()
+        else if left.sort.what is s_nothing_yet then
+            return v_wrong(
+                change c,
+                l,
+                "this is always nothing, so `or else` would always give the fallback: write the fallback alone",
+            )
+        end
+        return v_wrong(
+            change c,
+            l,
+            "`or else` gives a fallback for something that might be nothing, but this always has a value (`{sort_said(c, left.sort)}`)",
+        )
+    else if e.kind is k_try then
+        return v_try(change c, e, want)
+    end
+    return v_question(change c, e)
+end
+
+-- A list written out.
+function v_list(change c: Checking, e: Node, inner_want: maybe Sort) returns Got
+    var item_want: maybe Sort = nothing
+    if have w = inner_want then
+        if w.what is s_list then
+            item_want = w.inside[1]
+        end
+    end
+    if count(e.kids) is 0 then
+        if have t = item_want then
+            let size = sized_at(t)
+            if size > 0 then
+                return Got(
+                    made: Made(
+                        what: m_own,
+                        n: sized_makes[size],
+                        kids: [Made(what: m_list)],
+                        line: e.line,
+                    ),
+                    sort: list_of(t),
+                )
+            end
+            return Got(made: Made(what: m_list), sort: list_of(t))
+        end
+        return Got(made: Made(what: m_list), sort: sort_of(s_empty_list))
+    end
+    -- Each item with the sort asked for; or, if none was, with the first item's (whole
+    -- numbers among numbers are numbers).
+    var mades: list of Made = []
+    var sorts: list of Sort = []
+    for each item in e.kids
+        var hint = item_want
+        if count(sorts) > 0 then
+            hint = item_want or else sorts[1]
+        end
+        let got = v_expr(change c, item, hint)
+        add(change mades, got.made)
+        add(change sorts, got.sort)
+    end
+    var item_sort = sorts[1]
+    if have t = item_want then
+        item_sort = t
+    else
+        v_settled(change c, e.kids[1], sorts[1])
+        var all_numbers = true
+        var any_number = false
+        for each t in sorts
+            if t.what is not s_whole and t.what is not s_number then
+                all_numbers = false
+            end
+            if t.what is s_number then
+                any_number = true
+            end
+        end
+        if all_numbers and any_number then
+            item_sort = sort_of(s_number)
+        end
+    end
+    var out: list of Made = []
+    for k from 1 to count(e.kids)
+        add(
+            change out,
+            v_fit(change c, e.kids[k], mades[k], sorts[k], item_sort, "an item of this list"),
+        )
+    end
+    -- (A list of bytes: made as whole numbers, then as bytes, each checked; one written
+    -- out that isn't a byte is said now. Likewise 16- and 32-bit numbers.)
+    let size = sized_at(item_sort)
+    if size > 0 then
+        for k from 1 to count(out)
+            let m = out[k]
+            var written = false
+            var v = 0
+            if m.what is m_whole then
+                written = true
+                v = m.n
+            else if m.what is m_minus and m.kids[1].what is m_whole then
+                written = true
+                -- (The least whole number there is has no minus of its own: it stays.)
+                v = m.kids[1].n
+                if v > 0 - whole_most - 1 then
+                    v = 0 - v
+                end
+            end
+            if written and (v < sized_least[size] or v > sized_most[size]) then
+                v_at(change c, e.kids[k], "{sized_said[size]}, and this is {v}")
+            end
+        end
+        return Got(
+            made: Made(
+                what: m_own,
+                n: sized_makes[size],
+                kids: [Made(what: m_list, kids: out)],
+                line: e.line,
+            ),
+            sort: list_of(item_sort),
+        )
+    end
+    return Got(made: Made(what: m_list, kids: out), sort: list_of(item_sort))
+end
+
+-- A table written out.
+function v_table(change c: Checking, e: Node, inner_want: maybe Sort) returns Got
+    var key_sort: maybe Sort = nothing
+    var value_sort: maybe Sort = nothing
+    if have w = inner_want then
+        if w.what is s_table then
+            key_sort = w.inside[1]
+            value_sort = w.inside[2]
+        end
+    end
+    if count(e.kids) is 0 then
+        if have k = key_sort then
+            if have v = value_sort then
+                return Got(made: Made(what: m_table), sort: Sort(what: s_table, inside: [k, v]))
+            end
+        end
+        return Got(made: Made(what: m_table), sort: sort_of(s_empty_table))
+    end
+    var out: list of Made = []
+    for each entry in e.kids
+        var key = made_nothing()
+        if have t = key_sort then
+            key = v_need(change c, entry.kids[1], t, "a key of this table")
+        else
+            let got = v_expr(change c, entry.kids[1], nothing)
+            if got.sort.what is not s_whole and got.sort.what is not s_text and got.sort.what is not s_wrong then
+                v_at(
+                    change c,
+                    entry.kids[1],
+                    "a table's keys are `whole` or `text`, not `{sort_said(c, got.sort)}`",
+                )
+            end
+            key_sort = got.sort
+            key = got.made
+        end
+        var value = made_nothing()
+        if have t = value_sort then
+            value = v_need(change c, entry.kids[2], t, "a value of this table")
+        else
+            let got = v_expr(change c, entry.kids[2], nothing)
+            v_settled(change c, entry.kids[2], got.sort)
+            value_sort = got.sort
+            value = got.made
+        end
+        add(change out, Made(what: m_pair, kids: [key, value]))
+    end
+    return Got(
+        made: Made(what: m_table, kids: out),
+        sort: Sort(
+            what: s_table,
+            inside: [key_sort or else sort_of(s_wrong), value_sort or else sort_of(s_wrong)],
+        ),
+    )
+end
+
+-- ---- names and their places --------------------------------------------------------------
+
+-- Which choice has a case of a name, and which of its cases that is: the choice's place
+-- times 100,000 and the case's; 0 if none has.
+function case_at(c: Checking, name: text) returns whole
+    for k from 1 to count(c.choices)
+        let cases = c.choices[k].cases
+        for n from 1 to count(cases)
+            if cases[n].name is name then
+                return k * 100000 + n
+            end
+        end
+    end
+    return 0
+end
+
+-- The sub-language one of whose words this is (the first that has it), used or not; 0 if
+-- none.
+function kit_owner(word: text) returns whole
+    for k from 1 to count(kit_names)
+        if contains(kit_functions[k], word) or contains(kit_values[k], word) then
+            return k
+        end
+    end
+    return 0
+end
+
+-- Where a name is among those in sight (the last made of that name), or 0.
+function local_at(c: Checking, name: text) returns whole
+    var k = count(c.locals)
+    while k > 0
+        if c.locals[k].name is name then
+            return k
+        end
+        k = k - 1
+    end
+    return 0
+end
+
+-- Can names of this sort share a place? Those held in memory whatever happens: texts,
+-- lists, tables, records and choices.
+function shareable(t: Sort) returns truth
+    return t.what is s_text or t.what is s_list or t.what is s_table or t.what is s_record or t.what is s_choice
+end
+
+-- A place for a new name of a sort: one a name of the same sort had until it went out of
+-- sight, or a new one.
+function place_for(change c: Checking, t: Sort) returns whole
+    if c.share_places and shareable(t) then
+        var k = count(c.free_places)
+        while k > 0
+            if c.free_places[k].sort is t then
+                let slot = c.free_places[k].slot
+                remove(change c.free_places, k)
+                return slot
+            end
+            k = k - 1
+        end
+    end
+    let slot = c.slots
+    c.slots = c.slots + 1
+    add(change c.slot_sorts, t)
+    return slot
+end
+
+-- A new name in sight: its place in the frame.
+function declare(change c: Checking, name: text, t: Sort, kind: whole, line: whole) returns whole
+    var constant = false
+    for each known in c.constants
+        if known.name is name then
+            constant = true
+        end
+    end
+    if local_at(c, name) > 0 then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "there's already something called `{name}` here: choose another name",
+        )
+    else if constant then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "`{name}` is already the name of a `let` outside the functions: choose another name",
+        )
+    else if case_at(c, name) > 0 then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "`{name}` is already a case of a choice: choose another name",
+        )
+    else if kit_with_word(c, name, false, true) > 0 then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "`{name}` is one of the `{kit_names[kit_with_word(c, name, false, true)]}` sub-language's words: choose another name",
+        )
+    end
+    let slot = place_for(change c, t)
+    add(change c.locals, NameKnown(name: name, slot: slot, sort: t, kind: kind, line: line))
+    return slot
+end
+
+-- `problem`, for what answers a failure: the one name that may hide an earlier one of the
+-- same name (a failure answered inside the answer to another).
+function declare_problem(change c: Checking) returns whole
+    let slot = place_for(change c, sort_of(s_text))
+    add(
+        change c.locals,
+        NameKnown(
+            name: "problem",
+            slot: slot,
+            sort: sort_of(s_text),
+            kind: n_held,
+            line: c.at_line,
+        ),
+    )
+    return slot
+end
+
+function scope_opens(change c: Checking)
+    add(change c.scopes, count(c.locals))
+end
+
+-- A block is over: the names made in it go out of sight (each noted with the lines it was
+-- in sight for).
+function scope_closes(change c: Checking)
+    var n = 0
+    if count(c.scopes) > 0 then
+        n = c.scopes[count(c.scopes)]
+        remove(change c.scopes, count(c.scopes))
+    end
+    var kept: list of NameKnown = []
+    for k from 1 to count(c.locals)
+        let l = c.locals[k]
+        if k <= n then
+            add(change kept, l)
+        else
+            if c.share_places and shareable(l.sort) then
+                add(change c.free_places, PlaceFree(sort: l.sort, slot: l.slot))
+            end
+            add(
+                change c.names,
+                NameNoted(name: l.name, slot: l.slot, from: l.line, to: max(c.at_line, l.line)),
+            )
+        end
+    end
+    c.locals = kept
+end
+
+-- A name by itself.
+function v_name(change c: Checking, e: Node, n: text) returns Got
+    let at = local_at(c, n)
+    if at > 0 then
+        let l = c.locals[at]
+        if l.locked then
+            v_at(
+                change c,
+                e,
+                "`{n}` is being gone through by a `for each change` loop, and can't be used inside it",
+            )
+        end
+        return Got(made: Made(what: m_local, n: l.slot), sort: l.sort)
+    end
+    for k from 1 to count(c.constants)
+        let known = c.constants[k]
+        if known.name is n then
+            if k > c.ready and not c.in_function then
+                return v_wrong(
+                    change c,
+                    e,
+                    "`{n}` isn't worked out yet here: it comes further down",
+                )
+            end
+            return Got(made: known.plain or else Made(what: m_constant, n: k), sort: known.sort)
+        end
+    end
+    let found = case_at(c, n)
+    if found > 0 then
+        let choice_at = found div 100000
+        let which = found mod 100000
+        if count(c.choices[choice_at].cases[which].fields) > 0 then
+            return v_wrong(change c, e, "the case `{n}` holds something: write `{n}(...)`")
+        end
+        return Got(
+            made: Made(what: m_case, n: choice_at, m: which),
+            sort: Sort(what: s_choice, which: choice_at),
+        )
+    end
+    -- (One of the state's names, in a function: only the window and its buttons see
+    -- those.)
+    if c.within is 0 and contains(c.state_names, n) then
+        return v_wrong(
+            change c,
+            e,
+            "`{n}` is part of the app's state, which a function doesn't see: hand it over when the function is called (`change` it, to have it changed)",
+        )
+    end
+    if n is "pi" then
+        return Got(made: Made(what: m_number, real: pi), sort: sort_of(s_number))
+    end
+    -- A sub-language's value (a colour's name).
+    let kit = kit_with_word(c, n, false, true)
+    if kit > 0 then
+        for k from 1 to count(kit_values[kit])
+            if kit_values[kit][k] is n then
+                return Got(
+                    made: Made(what: m_colour, n: kit_value_numbers[kit][k]),
+                    sort: sort_of(s_colour),
+                )
+            end
+        end
+    end
+    var function_known = contains(own_words, n) or kit_with_word(c, n, true, false) > 0
+    for each f in c.functions
+        if f.name is n then
+            function_known = true
+        end
+    end
+    if function_known then
+        return v_wrong(change c, e, "`{n}` is a function: to use it write `{n}(...)`")
+    end
+    -- (One of a sub-language's words, without its `use` line.)
+    let owner = kit_owner(n)
+    if owner > 0 then
+        return v_wrong(
+            change c,
+            e,
+            "there's no `{n}` here (it's one of the `{kit_names[owner]}` sub-language's words: `use {kit_names[owner]}` at the top of the program brings them in)",
+        )
+    end
+    if contains(c.starting, n) then
+        return v_wrong(
+            change c,
+            e,
+            "`{n}` is what another line under this `together` gives back: it's there once they're all done, after the `end`",
+        )
+    end
+    return v_wrong(change c, e, "there's no `{n}` here")
+end
+
+-- A question asked of a list: `from x in list where ... sort by ... select ...`.
+function v_question(change c: Checking, e: Node) returns Got
+    let over = e.kids[1]
+    let got = v_expr(change c, over, nothing)
+    let t = got.sort
+    var item = sort_of(s_wrong)
+    if t.what is s_list then
+        item = read_as(t.inside[1])
+    else if t.what is s_wrong then
+        item = sort_of(s_wrong)
+    else if t.what is s_empty_list then
+        v_at(change c, over, "this list is always empty, so there's nothing to ask of it")
+    else if t.what is s_table then
+        v_at(
+            change c,
+            over,
+            "`from` goes through a list, and this is a table: `keys(...)` and `values(...)` are lists of what's in it",
+        )
+    else
+        v_at(change c, over, "`from` goes through a list, and this is `{sort_said(c, t)}`")
+    end
+    -- (Each item needs a place while it's looked at: a function's frame has them.)
+    if not c.in_function then
+        return v_wrong(
+            change c,
+            e,
+            "a `let` outside the functions can't ask a question of a list: that's done inside a function",
+        )
+    end
+    scope_opens(change c)
+    let slot = declare(change c, e.says, item, n_item, e.line)
+    var filter = Made(what: m_none)
+    if e.kids[2].kind is not k_none then
+        filter = v_need(change c, e.kids[2], sort_of(s_truth), "`where`")
+    end
+    var order = Made(what: m_none)
+    if e.kids[3].kind is not k_none then
+        let by = v_expr(change c, e.kids[3], nothing)
+        if by.sort.what is not s_whole and by.sort.what is not s_number and by.sort.what is not s_text and by.sort.what is not s_wrong then
+            v_at(
+                change c,
+                e.kids[3],
+                "things are put in order by a whole number, a number or a text, and this is `{sort_said(c, by.sort)}`",
+            )
+        end
+        order = by.made
+    end
+    var gives = item
+    var select = Made(what: m_none)
+    if e.kids[4].kind is not k_none then
+        let chosen = v_expr(change c, e.kids[4], nothing)
+        v_settled(change c, e.kids[4], chosen.sort)
+        if chosen.sort.what is s_unit then
+            v_at(change c, e.kids[4], "this gives nothing back, so there's nothing to select")
+        end
+        gives = chosen.sort
+        select = chosen.made
+    end
+    scope_closes(change c)
+    let made = Made(what: m_from, n: slot, kids: [got.made, filter, order, select], line: e.line)
+    if gives.what is s_wrong then
+        return Got(made: made, sort: gives)
+    end
+    return Got(made: made, sort: list_of(gives))
+end
+
+-- A record made: `Point(x: 1.5)`.
+function v_construct(change c: Checking, e: Node) returns Got
+    let r = record_called(c, e.says)
+    if r is 0 then
+        for each given in e.kids
+            let passed = v_expr(change c, given.kids[1], nothing)
+        end
+        if choice_called(c, e.says) > 0 then
+            return v_wrong(
+                change c,
+                e,
+                "`{e.says}` is a choice: make one by writing one of its cases",
+            )
+        end
+        return v_wrong(change c, e, "there's no record called `{e.says}`")
+    end
+    let known = c.records[r]
+    var out: list of Made = []
+    for each name in known.fields
+        add(change out, Made(what: m_none))
+    end
+    for each given in e.kids
+        let value = given.kids[1]
+        var k = 0
+        for n from 1 to count(known.fields)
+            if known.fields[n] is given.says then
+                k = n
+                leave
+            end
+        end
+        if k is 0 then
+            let passed = v_expr(change c, value, nothing)
+            v_at(change c, value, "`{e.says}` has no field called `{given.says}`")
+        else if out[k].what is not m_none then
+            v_at(change c, value, "`{given.says}` is given twice")
+        else
+            out[k] = v_need(change c, value, known.sorts[k], "`{given.says}`")
+        end
+    end
+    var values: list of Made = []
+    for k from 1 to count(out)
+        var v = out[k]
+        if v.what is m_none and r <= count(c.firsts) and k <= count(c.firsts[r].values) then
+            v = c.firsts[r].values[k]
+        end
+        if v.what is m_none then
+            -- (A record's own first values are worked out after the `let`s: one made
+            -- inside a `let` can't lean on them.)
+            v_at(change c, e, "a `{e.says}` needs its `{known.fields[k]}`")
+            v = made_nothing()
+        end
+        add(change values, v)
+    end
+    return Got(made: Made(what: m_record, n: r, kids: values), sort: Sort(what: s_record, which: r))
+end
+
+-- A two-sided sum or comparison.
+function v_two_sided(change c: Checking, e: Node, want: maybe Sort) returns Got
+    let l = e.kids[1]
+    let r = e.kids[2]
+    let which = e.value
+    let sign = two_sided_names[which + 1]
+    if which is 13 or which is 14 then
+        let left = v_need(change c, l, sort_of(s_truth), "`{sign}`")
+        let right = v_need(change c, r, sort_of(s_truth), "`{sign}`")
+        if which is 13 then
+            return Got(made: Made(what: m_and, kids: [left, right]), sort: sort_of(s_truth))
+        end
+        return Got(made: Made(what: m_or, kids: [left, right]), sort: sort_of(s_truth))
+    else if which is 6 then
+        -- Two texts made one; or two lists of the same kind of thing, the second's items
+        -- after the first's.
+        var hint: maybe Sort = sort_of(s_text)
+        if have w = want then
+            if w.what is s_list then
+                hint = w
+            end
+        end
+        let left = v_expr(change c, l, hint)
+        if left.sort.what is s_list then
+            let right = v_need(change c, r, left.sort, "`&` (which here joins two lists)")
+            return Got(
+                made: Made(what: m_two, n: sum_join, kids: [left.made, right], line: e.line),
+                sort: left.sort,
+            )
+        end
+        let first = v_fit(
+            change c,
+            l,
+            left.made,
+            left.sort,
+            sort_of(s_text),
+            "`&` (which joins two texts, or two lists)",
+        )
+        let second = v_need(
+            change c,
+            r,
+            sort_of(s_text),
+            "`&` (which joins two texts, or two lists)",
+        )
+        return Got(
+            made: Made(what: m_two, n: sum_join, kids: [first, second], line: e.line),
+            sort: sort_of(s_text),
+        )
+    else if which <= 5 then
+        var hint: maybe Sort = nothing
+        if have w = want then
+            if w.what is s_number and which is not 4 and which is not 5 then
+                hint = w
+            end
+        end
+        let p = v_pair(change c, l, r, hint)
+        let tl = p.left_sort.what
+        let tr = p.right_sort.what
+        if tl is s_wrong or tr is s_wrong then
+            return got_wrong()
+        end
+        var found = -1
+        var gives = s_whole
+        if tl is s_whole and tr is s_whole then
+            if which is 0 then
+                found = sum_add_w
+            else if which is 1 then
+                found = sum_sub_w
+            else if which is 2 then
+                found = sum_mul_w
+            else if which is 3 then
+                found = sum_div_wn
+                gives = s_number
+            else if which is 4 then
+                found = sum_div_w
+            else
+                found = sum_mod_w
+            end
+        else if tl is s_number and tr is s_number and which <= 3 then
+            gives = s_number
+            if which is 0 then
+                found = sum_add_n
+            else if which is 1 then
+                found = sum_sub_n
+            else if which is 2 then
+                found = sum_mul_n
+            else
+                found = sum_div_n
+            end
+        end
+        if found >= 0 then
+            return Got(
+                made: Made(what: m_two, n: found, kids: [p.left, p.right], line: e.line),
+                sort: sort_of(gives),
+            )
+        end
+        var hint_said = ""
+        if tl is s_maybe or tr is s_maybe then
+            hint_said = ": what might be nothing is looked at first with `if have`, or given a fallback with `or else`"
+        else if (tl is s_text or tr is s_text) and which is 0 then
+            hint_said = ": texts are joined with `&`, or put together as \"\{a}\{b}\""
+        else if tl is s_number or tr is s_number then
+            hint_said = ": `div` and `mod` are for whole numbers"
+        end
+        return v_wrong(
+            change c,
+            e,
+            "`{sign}` can't work on `{sort_said(c, p.left_sort)}` and `{sort_said(c, p.right_sort)}`{hint_said}",
+        )
+    else if which is 7 or which is 8 then
+        let p = v_pair(change c, l, r, nothing)
+        if not fits(p.right_sort, p.left_sort) and not fits(p.left_sort, p.right_sort) then
+            v_at(
+                change c,
+                e,
+                "these can't be compared: one is `{sort_said(c, p.left_sort)}`, the other `{sort_said(c, p.right_sort)}`",
+            )
+        end
+        var sum = sum_eq
+        if which is 8 then
+            sum = sum_ne
+        end
+        return Got(
+            made: Made(what: m_two, n: sum, kids: [p.left, p.right], line: e.line),
+            sort: sort_of(s_truth),
+        )
+    end
+    let p = v_pair(change c, l, r, nothing)
+    let tl = p.left_sort.what
+    let tr = p.right_sort.what
+    if tl is s_wrong or tr is s_wrong then
+        return Got(made: made_nothing(), sort: sort_of(s_truth))
+    end
+    var first = -1
+    if tl is s_whole and tr is s_whole then
+        first = sum_lt_w
+    else if tl is s_number and tr is s_number then
+        first = sum_lt_n
+    else if tl is s_text and tr is s_text then
+        first = sum_lt_t
+    end
+    if first < 0 then
+        var hint_said = ""
+        if tl is s_maybe or tr is s_maybe then
+            hint_said = ": what might be nothing is looked at first with `if have`, or given a fallback with `or else`"
+        end
+        v_at(
+            change c,
+            e,
+            "`{sign}` compares two whole numbers, two numbers or two texts, not `{sort_said(c, p.left_sort)}` and `{sort_said(c, p.right_sort)}`{hint_said}",
+        )
+        return Got(made: made_nothing(), sort: sort_of(s_truth))
+    end
+    return Got(
+        made: Made(what: m_two, n: first + which - 9, kids: [p.left, p.right], line: e.line),
+        sort: sort_of(s_truth),
+    )
+end
+
+-- `try call`, with or without what's used instead if it fails.
+function v_try(change c: Checking, e: Node, want: maybe Sort) returns Got
+    -- What's tried is a call of a function that can fail.
+    var call = e.kids[1]
+    while call.kind is k_bracketed or call.kind is k_noted
+        call = call.kids[1]
+    end
+    var fails = false
+    if call.kind is k_call then
+        for each f in c.functions
+            if f.name is call.says and f.can_fail then
+                fails = true
+            end
+        end
+    end
+    if not fails then
+        v_at(
+            change c,
+            e,
+            "`try` goes before a call of a function that says `can fail`; nothing here can fail",
+        )
+    end
+    c.tried = fails
+    let got = v_expr(change c, e.kids[1], want)
+    c.tried = false
+    let fallback = e.kids[2]
+    if fallback.kind is k_none then
+        if fails and (not c.can_fail or not c.in_function) then
+            v_at(
+                change c,
+                e,
+                "`try` alone passes a failure on to whoever called this function, so the function must say `can fail`; or give a fallback: `try ... else ...`",
+            )
+        end
+        return got
+    end
+    -- The fallback can use `problem`: the reason, in words.
+    scope_opens(change c)
+    let slot = declare_problem(change c)
+    var instead = made_nothing()
+    if got.sort.what is s_unit then
+        let other = v_expr(change c, fallback, nothing)
+        if other.sort.what is not s_unit and other.sort.what is not s_nothing_yet and other.sort.what is not s_wrong then
+            v_at(
+                change c,
+                fallback,
+                "what's tried gives nothing back, so the fallback is `nothing` or a call that gives nothing back",
+            )
+        end
+        instead = other.made
+    else
+        instead = v_need(change c, fallback, got.sort, "the fallback")
+    end
+    scope_closes(change c)
+    return Got(made: Made(what: m_try, n: slot, kids: [got.made, instead]), sort: got.sort)
+end
+
+-- ---- calls ---------------------------------------------------------------------------------
+
+-- The way from a name to a place inside it, as far as it's known before the program
+-- runs: the name, then for each step a field's name, or "" for an item (whose number
+-- isn't known yet). No steps and no name: it isn't such a way.
+function way_of(e: Node, change steps: list of text) returns text
+    var at = e
+    var back: list of text = []
+    while true
+        if at.kind is k_bracketed or at.kind is k_noted then
+            at = at.kids[1]
+        else if at.kind is k_field_of then
+            add(change back, at.says)
+            at = at.kids[1]
+        else if at.kind is k_item_of then
+            add(change back, "")
+            at = at.kids[1]
+        else if at.kind is k_named then
+            var k = count(back)
+            while k > 0
+                add(change steps, back[k])
+                k = k - 1
+            end
+            return at.says
+        else
+            return ""
+        end
+    end
+    return ""
+end
+
+-- Does a sort have one of a function's `any` types in it?
+function has_any(t: Sort) returns truth
+    if t.what is s_any then
+        return true
+    else if t.what is s_list or t.what is s_maybe then
+        return has_any(t.inside[1])
+    else if t.what is s_table then
+        return has_any(t.inside[1]) or has_any(t.inside[2])
+    end
+    return false
+end
+
+-- What a call's `any` types are, learnt from what's handed over: a parameter's sort (with
+-- the function's `any` types in it) set against the sort of what's given for it. (`bound`:
+-- each one's sort, of kind 0 until something says.)
+function learn(param: Sort, given: Sort, change bound: list of Sort)
+    if param.what is s_any then
+        let g = given.what
+        if g is s_wrong or g is s_nothing_yet or g is s_empty_list or g is s_empty_table or g is s_unit then
+            return
+        end
+        -- (The first thing that says what it is settles it; the rest must fit.)
+        if bound[param.which].what is 0 then
+            bound[param.which] = given
+        end
+    else if param.what is s_list and given.what is s_list then
+        learn(param.inside[1], given.inside[1], change bound)
+    else if param.what is s_table and given.what is s_table then
+        learn(param.inside[1], given.inside[1], change bound)
+        learn(param.inside[2], given.inside[2], change bound)
+    else if param.what is s_maybe and given.what is s_maybe then
+        learn(param.inside[1], given.inside[1], change bound)
+    else if param.what is s_maybe then
+        learn(param.inside[1], given, change bound)
+    end
+end
+
+-- A function's sort with what its `any` types are in this call put in (wrong for one
+-- nothing said anything about).
+function put_in(t: Sort, bound: list of Sort) returns Sort
+    if t.what is s_any then
+        if bound[t.which].what is 0 then
+            return sort_of(s_wrong)
+        end
+        return bound[t.which]
+    else if t.what is s_list then
+        return list_of(put_in(t.inside[1], bound))
+    else if t.what is s_table then
+        return Sort(what: s_table, inside: [put_in(t.inside[1], bound), put_in(t.inside[2], bound)])
+    else if t.what is s_maybe then
+        -- (A maybe of what's already a maybe says no more than the one.)
+        let inner = put_in(t.inside[1], bound)
+        if inner.what is s_maybe then
+            return inner
+        end
+        return maybe_of(inner)
+    end
+    return t
+end
+
+-- A place to be changed: one of the function's names, or a field or an item inside one
+-- (`entry`: or a table's entry, where something is put in).
+function v_place(change c: Checking, e: Node, entry: truth) returns PlaceGot
+    let no = PlaceGot(found: false, made: Made(what: m_none), sort: sort_of(s_wrong))
+    if e.kind is k_bracketed or e.kind is k_noted then
+        return v_place(change c, e.kids[1], entry)
+    else if e.kind is k_named then
+        let n = e.says
+        let at = local_at(c, n)
+        if at is 0 then
+            var constant = false
+            for each known in c.constants
+                if known.name is n then
+                    constant = true
+                end
+            end
+            if constant then
+                v_at(change c, e, "`{n}` was made with `let` and stays as it is")
+            else if c.within is 0 and contains(c.state_names, n) then
+                v_at(
+                    change c,
+                    e,
+                    "`{n}` is part of the app's state, which a function doesn't see: have it handed over to be changed (a `change` parameter)",
+                )
+            else
+                v_at(change c, e, "there's no `{n}` here to change")
+            end
+            return no
+        end
+        let l = c.locals[at]
+        if l.locked then
+            v_at(
+                change c,
+                e,
+                "`{n}` is being gone through by a `for each change` loop, and can't be touched inside it",
+            )
+        end
+        let place = PlaceGot(
+            found: true,
+            made: Made(what: m_at_local, n: l.slot),
+            sort: l.sort,
+            root: n,
+        )
+        -- (In what a button does: what the window's description named is there to look
+        -- at, as it was when the button was put on the screen.)
+        if c.within is 3 and l.kind is not n_state and l.slot < c.floor then
+            v_at(
+                change c,
+                e,
+                "`{n}` belongs to the window's description, and a button can't change it (it can change what's in the `state`)",
+            )
+            return place
+        end
+        if l.kind is n_state then
+            if c.within is not 3 then
+                v_at(
+                    change c,
+                    e,
+                    "the window's description only shows `{n}`: what changes it goes in a button's `does`",
+                )
+            end
+        else if l.kind is n_let then
+            v_at(
+                change c,
+                e,
+                "`{n}` was made with `let` and stays as it is (make it with `var` to change it)",
+            )
+        else if l.kind is n_param then
+            v_at(
+                change c,
+                e,
+                "`{n}` was handed to this function to look at; to change the caller's, mark the parameter `change`",
+            )
+        else if l.kind is n_item then
+            v_at(
+                change c,
+                e,
+                "`{n}` is a copy of the item it stands for, and changing it would change nothing (`for each change {n} in ...` changes the items in place)",
+            )
+        else if l.kind is n_count then
+            v_at(
+                change c,
+                e,
+                "`{n}` counts the loop's rounds and can't be set (a `while` loop can step as it likes)",
+            )
+        else if l.kind is n_held then
+            v_at(
+                change c,
+                e,
+                "`{n}` is a copy of what was found, and changing it would change nothing: change the thing itself",
+            )
+        end
+        return place
+    else if e.kind is k_field_of then
+        let inner = v_place(change c, e.kids[1], false)
+        if not inner.found then
+            return no
+        end
+        let t = inner.sort
+        if t.what is s_record then
+            let known = c.records[t.which]
+            for k from 1 to count(known.fields)
+                if known.fields[k] is e.says then
+                    return PlaceGot(
+                        found: true,
+                        made: Made(what: m_at_field, n: k, kids: [inner.made]),
+                        sort: known.sorts[k],
+                        root: inner.root,
+                    )
+                end
+            end
+            v_at(change c, e, "`{known.name}` has no field called `{e.says}`")
+        else if t.what is s_maybe then
+            v_at(
+                change c,
+                e,
+                "this might be nothing: take it out with `if have`, change it, and put it back",
+            )
+        else if t.what is not s_wrong then
+            v_at(change c, e, "only a record has fields, and this is `{sort_said(c, t)}`")
+        end
+        return no
+    else if e.kind is k_item_of then
+        let inner = v_place(change c, e.kids[1], false)
+        if not inner.found then
+            return no
+        end
+        let t = inner.sort
+        if t.what is s_list then
+            let i = v_need(change c, e.kids[2], sort_of(s_whole), "an item's number")
+            return PlaceGot(
+                found: true,
+                made: Made(what: m_at_item, kids: [inner.made, i], line: e.line),
+                sort: read_as(t.inside[1]),
+                root: inner.root,
+            )
+        else if t.what is s_table and entry then
+            let key = v_need(change c, e.kids[2], t.inside[1], "the key")
+            return PlaceGot(
+                found: true,
+                made: Made(what: m_at_entry, kids: [inner.made, key]),
+                sort: t.inside[2],
+                root: inner.root,
+            )
+        else if t.what is s_table then
+            v_at(
+                change c,
+                e,
+                "a table's entry can't be changed in place: take it out, change it, and put it back",
+            )
+        else if t.what is not s_wrong then
+            v_at(change c, e, "only lists and tables have `[...]`, and this is `{sort_said(c, t)}`")
+        end
+        return no
+    end
+    v_at(change c, e, "this isn't something that can be changed")
+    return no
+end
+
+-- One thing handed to a function: a value, or (for a `change` parameter) a place.
+function v_handed(change c: Checking, a: Node, want: Sort, changes: truth, what: text) returns Made
+    let value = a.kids[1]
+    if changes then
+        if not a.flag then
+            v_at(
+                change c,
+                value,
+                "{what} is changed by this function: write `change` before it, so that's plain here too",
+            )
+        end
+        let place = v_place(change c, value, false)
+        if not place.found then
+            return made_nothing()
+        end
+        if place.sort is not want and place.sort.what is not s_wrong and want.what is not s_wrong then
+            v_at(
+                change c,
+                value,
+                "{what} needs `{sort_said(c, want)}` to change, but this is `{sort_said(c, place.sort)}`",
+            )
+        end
+        return Made(what: m_change, kids: [place.made])
+    end
+    if a.flag then
+        v_at(change c, value, "{what} isn't changed by this function: leave out `change`")
+    end
+    return v_need(change c, value, want, what)
+end
+
+-- A call of a function with `any` types: what each of them is in this call is learnt
+-- from what's handed over, and then everything handed over must fit.
+function v_call_any(change c: Checking, e: Node, f: whole) returns Got
+    let known = c.functions[f]
+    let args = e.kids
+    var bound: list of Sort = []
+    for each name in known.anys
+        add(change bound, sort_of(0))
+    end
+    -- What's given for each parameter: a value (what it's made into, and its sort), or a
+    -- place (found or not).
+    var mades: list of Made = []
+    var sorts: list of Sort = []
+    var places: list of truth = []
+    let both = min(count(args), count(known.takes))
+    for k from 1 to both
+        let a = args[k]
+        let value = a.kids[1]
+        let what = "`{known.takes[k]}`"
+        if known.changes[k] then
+            if not a.flag then
+                v_at(
+                    change c,
+                    value,
+                    "{what} is changed by this function: write `change` before it, so that's plain here too",
+                )
+            end
+            let place = v_place(change c, value, false)
+            if place.found then
+                learn(known.sorts[k], place.sort, change bound)
+            end
+            add(change mades, place.made)
+            add(change sorts, place.sort)
+            add(change places, true)
+        else
+            if a.flag then
+                v_at(change c, value, "{what} isn't changed by this function: leave out `change`")
+            end
+            -- (A parameter with no `any` in it says what it wants, as in any call.)
+            var hint: maybe Sort = known.sorts[k]
+            if has_any(known.sorts[k]) then
+                hint = nothing
+            end
+            let got = v_expr(change c, value, hint)
+            learn(known.sorts[k], got.sort, change bound)
+            add(change mades, got.made)
+            add(change sorts, got.sort)
+            add(change places, false)
+        end
+    end
+    for k from both + 1 to count(args)
+        let passed = v_expr(change c, args[k].kids[1], nothing)
+    end
+    -- (One that nothing handed over says anything about: an empty list for `list of any
+    -- T`, and no other `T` in sight.)
+    if count(args) >= count(known.takes) then
+        for k from 1 to count(known.anys)
+            if bound[k].what is 0 then
+                v_at(
+                    change c,
+                    e,
+                    "nothing handed over here says what `{known.anys[k]}` is (an empty list or `nothing` doesn't): name what's handed over first, with its type",
+                )
+            end
+        end
+    end
+    var out: list of Made = []
+    for k from 1 to both
+        let value = args[k].kids[1]
+        let want = put_in(known.sorts[k], bound)
+        let what = "`{known.takes[k]}`"
+        if not places[k] then
+            add(change out, v_fit(change c, value, mades[k], sorts[k], want, what))
+        else if mades[k].what is m_none then
+            add(change out, made_nothing())
+        else
+            if sorts[k] is not want and sorts[k].what is not s_wrong and want.what is not s_wrong then
+                v_at(
+                    change c,
+                    value,
+                    "{what} needs `{sort_said(c, want)}` to change, but this is `{sort_said(c, sorts[k])}`",
+                )
+            end
+            add(change out, Made(what: m_change, kids: [mades[k]]))
+        end
+    end
+    return Got(
+        made: Made(what: m_call, n: f, kids: out, line: e.line),
+        sort: put_in(known.gives, bound),
+    )
+end
+
+-- A sub-language's kind of thing as a sort (wrong for what's settled where it's used:
+-- anything taken, and what's wanted where the call stands).
+function kit_sort(kind: whole) returns Sort
+    if kind is 0 then
+        return sort_of(s_whole)
+    else if kind is 1 then
+        return sort_of(s_number)
+    else if kind is 2 then
+        return sort_of(s_truth)
+    else if kind is 3 then
+        return sort_of(s_text)
+    else if kind is 4 then
+        return sort_of(s_colour)
+    else if kind is 5 then
+        return list_of(sort_of(s_number))
+    else if kind is 6 then
+        return list_of(sort_of(s_text))
+    else if kind is 7 then
+        return Sort(what: s_table, inside: [sort_of(s_text), sort_of(s_whole)])
+    else if kind is 8 then
+        return maybe_of(sort_of(s_text))
+    else if kind is 9 then
+        return list_of(sort_of(s_whole))
+    else if kind is 10 then
+        return maybe_of(list_of(sort_of(s_whole)))
+    else if kind is 11 then
+        return list_of(sort_of(s_byte))
+    else if kind is 12 then
+        return maybe_of(list_of(sort_of(s_byte)))
+    else if kind is 13 then
+        return maybe_of(sort_of(s_whole))
+    else if kind is 14 then
+        return sort_of(s_thing)
+    else if kind is 15 then
+        return list_of(sort_of(s_thing))
+    else if kind is 16 then
+        return maybe_of(sort_of(s_thing))
+    else if kind is 19 then
+        return sort_of(s_unit)
+    end
+    return sort_of(s_wrong)
+end
+
+-- A call of one of a sub-language's functions, if the name is one (of a sub-language the
+-- file uses): `found` says whether it was.
+function v_kit_call(change c: Checking, e: Node, want: maybe Sort, change found: truth) returns Got
+    let name = e.says
+    let args = e.kids
+    var kit = 0
+    var f = 0
+    for each k in c.uses
+        for n from 1 to count(kit_functions[k])
+            if kit_functions[k][n] is name then
+                kit = k
+                f = n
+                leave
+            end
+        end
+        if kit > 0 then
+            leave
+        end
+    end
+    found = kit > 0
+    if kit is 0 then
+        return got_wrong()
+    end
+    let word = kit_words[kit][f]
+    if not c.in_function and not word.pure then
+        v_at(
+            change c,
+            e,
+            "a `let` outside the functions can't call `{name}` (only what just works a value out, as `colour` does, can be called there)",
+        )
+    end
+    if count(args) is not count(word.takes) then
+        v_at(
+            change c,
+            e,
+            "`{name}` takes {things_said(count(word.takes))}, but {given_said(count(args))}",
+        )
+    end
+    var out: list of Made = []
+    let both = min(count(args), count(word.takes))
+    for k from 1 to both
+        let a = args[k]
+        let value = a.kids[1]
+        let kind = word.kinds[k]
+        if a.flag then
+            v_at(change c, value, "`{name}` doesn't change this: leave out `change`")
+        end
+        let wanted = kit_sort(kind)
+        if kind is 17 then
+            let got = v_expr(change c, value, nothing)
+            v_settled(change c, value, got.sort)
+            if got.sort.what is s_unit then
+                v_at(change c, value, "this gives nothing back, so there's nothing to keep")
+            end
+            var of_things = false
+            if got.sort.what is s_list or got.sort.what is s_maybe then
+                of_things = got.sort.inside[1].what is s_thing
+            end
+            if got.sort.what is s_thing or of_things then
+                v_at(
+                    change c,
+                    value,
+                    "a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are",
+                )
+            end
+            add(change out, got.made)
+        else if kind is 11 or kind is 5 then
+            -- (Whole numbers will do: each has to be a byte, which is seen as it's read;
+            -- or they're taken as numbers.)
+            let got = v_expr(change c, value, wanted)
+            var whole_ones = false
+            if got.sort.what is s_list then
+                whole_ones = got.sort.inside[1].what is s_whole
+            end
+            if not whole_ones and not fits(got.sort, wanted) then
+                if kind is 11 then
+                    v_at(
+                        change c,
+                        value,
+                        "`{word.takes[k]}` needs a list of bytes, but this is `{sort_said(c, got.sort)}`",
+                    )
+                else
+                    v_at(
+                        change c,
+                        value,
+                        "`{word.takes[k]}` needs a list of numbers, but this is `{sort_said(c, got.sort)}`",
+                    )
+                end
+            end
+            add(change out, got.made)
+        else
+            add(change out, v_need(change c, value, wanted, "`{word.takes[k]}`"))
+        end
+    end
+    for k from both + 1 to count(args)
+        let passed = v_expr(change c, args[k].kids[1], nothing)
+    end
+    if word.gives is 18 then
+        -- What it gives is a maybe of what's wanted where it stands.
+        var gives = sort_of(s_wrong)
+        var said = false
+        if have w = want then
+            if w.what is s_maybe then
+                gives = w.inside[1]
+                said = true
+            else if w.what is s_wrong then
+                said = true
+            else if w.what is not s_unit and w.what is not s_nothing_yet and w.what is not s_empty_list and w.what is not s_empty_table then
+                gives = w
+                said = true
+            end
+        end
+        if not said then
+            v_at(
+                change c,
+                e,
+                "say what `{name}` is to give, since it could be anything: `let x: list of whole = {name}(...) or else []`",
+            )
+        end
+        if gives.what is s_thing or gives is list_of(sort_of(s_thing)) then
+            v_at(
+                change c,
+                e,
+                "a thing is in the world of one run, and can't be kept for the next: keep the scene (`scene()`), or where things are",
+            )
+            return got_wrong()
+        else if has_any(gives) then
+            v_at(
+                change c,
+                e,
+                "what's kept can't be read back as `{sort_said(c, gives)}`, which is another type each time the function is called: read it where the type is known, and hand it over",
+            )
+            gives = sort_of(s_wrong)
+        end
+        if count(out) is 0 then
+            return got_wrong()
+        end
+        return Got(
+            made: Made(what: m_kept, kids: [out[1]], sort: gives, line: e.line),
+            sort: maybe_of(gives),
+        )
+    end
+    return Got(
+        made: Made(what: m_kit, n: kit, m: f, kids: out, line: e.line),
+        sort: kit_sort(word.gives),
+    )
+end
+
+-- A call: of one of the program's functions, of a case that holds something, of one of
+-- Theos's own words, or of a sub-language's.
+function v_call(change c: Checking, e: Node, want: maybe Sort) returns Got
+    let name = e.says
+    let args = e.kids
+    let tried = c.tried
+    c.tried = false
+    -- Two things handed over to be changed in one call mustn't be the same thing, or one
+    -- inside the other. Fields are told apart here; item numbers only once the program
+    -- runs, where the same check is made on the numbers themselves.
+    var roots: list of text = []
+    var steps_of: list of Paths = []
+    var which: list of whole = []
+    for k from 1 to count(args)
+        if args[k].flag then
+            var steps: list of text = []
+            let root = way_of(args[k].kids[1], change steps)
+            if root is not "" then
+                add(change roots, root)
+                add(change steps_of, Paths(steps: steps))
+                add(change which, k)
+            end
+        end
+    end
+    for n from 1 to count(roots)
+        for o from n + 1 to count(roots)
+            if roots[n] is not roots[o] then
+                skip
+            end
+            var apart = false
+            let a = steps_of[n].steps
+            let b = steps_of[o].steps
+            for k from 1 to min(count(a), count(b))
+                if a[k] is "" or b[k] is "" or a[k] is not b[k] then
+                    apart = true
+                end
+            end
+            if not apart then
+                v_at(
+                    change c,
+                    args[which[o]].kids[1],
+                    "`{roots[n]}` is handed over twice in the same call to be changed (or one of the two is inside the other)",
+                )
+            end
+        end
+    end
+    var f = 0
+    for k from 1 to count(c.functions)
+        if c.functions[k].name is name then
+            f = k
+            leave
+        end
+    end
+    if f > 0 then
+        -- (Only across files: in one file the checker lets no function have such a name.)
+        let kit = kit_with_word(c, name, true, false)
+        if kit > 0 then
+            v_at(
+                change c,
+                e,
+                "`{name}` is one of the `{kit_names[kit]}` sub-language's words in this file, and a function in another of the program's files: one of the two needs another name",
+            )
+        end
+        let known = c.functions[f]
+        if known.can_fail and not tried then
+            v_at(
+                change c,
+                e,
+                "`{name}` can fail: write `try {name}(...)` (with `else ...` to give a fallback)",
+            )
+        end
+        if not c.in_function then
+            v_at(
+                change c,
+                e,
+                "a `let` outside the functions can't call the program's own functions",
+            )
+        end
+        if count(args) is not count(known.takes) then
+            v_at(
+                change c,
+                e,
+                "`{name}` takes {things_said(count(known.takes))}, but {given_said(count(args))}",
+            )
+        end
+        if count(known.anys) > 0 then
+            return v_call_any(change c, e, f)
+        end
+        var out: list of Made = []
+        let both = min(count(args), count(known.takes))
+        for k from 1 to both
+            add(
+                change out,
+                v_handed(change c, args[k], known.sorts[k], known.changes[k], "`{known.takes[k]}`"),
+            )
+        end
+        for k from both + 1 to count(args)
+            let passed = v_expr(change c, args[k].kids[1], nothing)
+        end
+        return Got(made: Made(what: m_call, n: f, kids: out, line: e.line), sort: known.gives)
+    end
+    let found = case_at(c, name)
+    if found > 0 then
+        let choice_at = found div 100000
+        let which_case = found mod 100000
+        let held = c.choices[choice_at].cases[which_case]
+        if count(args) is not count(held.fields) then
+            v_at(
+                change c,
+                e,
+                "the case `{name}` holds {things_said(count(held.fields))}, but {given_said(count(args))}",
+            )
+        end
+        var out: list of Made = []
+        for k from 1 to min(count(args), count(held.fields))
+            if args[k].flag then
+                v_at(change c, args[k].kids[1], "a case holds values: leave out `change`")
+            end
+            add(change out, v_need(change c, args[k].kids[1], held.sorts[k], "`{held.fields[k]}`"))
+        end
+        return Got(
+            made: Made(what: m_case, n: choice_at, m: which_case, kids: out),
+            sort: Sort(what: s_choice, which: choice_at),
+        )
+    end
+    if contains(own_words, name) then
+        return v_own(change c, e, want)
+    end
+    var was_kit = false
+    let from_kit = v_kit_call(change c, e, want, change was_kit)
+    if was_kit then
+        return from_kit
+    end
+    for each a in args
+        let passed = v_expr(change c, a.kids[1], nothing)
+    end
+    -- (One of a sub-language's words, without its `use` line.)
+    for k from 1 to count(kit_names)
+        if contains(kit_functions[k], name) or contains(kit_values[k], name) then
+            if contains(kit_functions[k], name) then
+                return v_wrong(
+                    change c,
+                    e,
+                    "there's no function called `{name}` (it's one of the `{kit_names[k]}` sub-language's words: `use {kit_names[k]}` at the top of the program brings them in)",
+                )
+            end
+            leave
+        end
+    end
+    return v_wrong(change c, e, "there's no function called `{name}`")
+end
+
+-- ---- Theos's own words ---------------------------------------------------------------------
+
+-- Whether a word is handed as many things as it takes; if not, that's said, and what it
+-- was handed is looked over for what else is wrong.
+function own_takes(change c: Checking, e: Node, many: whole) returns truth
+    if count(e.kids) is many then
+        return true
+    end
+    v_at(change c, e, "`{e.says}` takes {things_said(many)}, but {given_said(count(e.kids))}")
+    for each a in e.kids
+        let passed = v_expr(change c, a.kids[1], nothing)
+    end
+    return false
+end
+
+-- A plain value handed to one of Theos's words, of any sort.
+function own_any(change c: Checking, e: Node, k: whole) returns Got
+    if e.kids[k].flag then
+        v_at(change c, e.kids[k].kids[1], "`{e.says}` doesn't change this: leave out `change`")
+    end
+    return v_expr(change c, e.kids[k].kids[1], nothing)
+end
+
+-- A list or table handed to one of Theos's words to be changed.
+function own_changed(change c: Checking, e: Node, k: whole) returns PlaceGot
+    if not e.kids[k].flag then
+        v_at(
+            change c,
+            e.kids[k].kids[1],
+            "`{e.says}` changes this: write `change` before it, so that's plain here too",
+        )
+    end
+    return v_place(change c, e.kids[k].kids[1], false)
+end
+
+function own_made_of(which: whole, kids: list of Made, line: whole, gives: Sort) returns Got
+    return Got(made: Made(what: m_own, n: which, kids: kids, line: line), sort: gives)
+end
+
+-- One of Theos's own functions.
+function v_own(change c: Checking, e: Node, want: maybe Sort) returns Got
+    let name = e.says
+    let args = e.kids
+    let line = e.line
+    let whole_sort = sort_of(s_whole)
+    let number_sort = sort_of(s_number)
+    let text_sort = sort_of(s_text)
+    let truth_sort = sort_of(s_truth)
+    let unit_sort = sort_of(s_unit)
+    if name is "count" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let got = own_any(change c, e, 1)
+        let t = got.sort.what
+        if t is not s_list and t is not s_table and t is not s_text and t is not s_empty_list and t is not s_empty_table and t is not s_wrong then
+            v_at(
+                change c,
+                args[1].kids[1],
+                "`count` counts a list's items, a table's entries or a text's letters, not `{sort_said(c, got.sort)}`",
+            )
+        end
+        return own_made_of(own_count, [got.made], line, whole_sort)
+    else if name is "bytes" or name is "int16s" or name is "int32s" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        var size = 1
+        if name is "int16s" then
+            size = 2
+        else if name is "int32s" then
+            size = 3
+        end
+        let sized = sort_of(sized_sorts[size])
+        let got = own_any(change c, e, 1)
+        var ok = got.sort.what is s_empty_list or got.sort.what is s_wrong
+        if got.sort.what is s_list then
+            ok = got.sort.inside[1].what is s_whole or got.sort.inside[1] is sized
+        end
+        if not ok then
+            v_at(
+                change c,
+                args[1].kids[1],
+                "`{name}` makes a list of whole numbers a list of {sort_said(c, sized)}s, and this is `{sort_said(c, got.sort)}`",
+            )
+        end
+        return own_made_of(sized_makes[size], [got.made], line, list_of(sized))
+    else if name is "add" or name is "insert" then
+        var many = 3
+        if name is "add" then
+            many = 2
+        end
+        if not own_takes(change c, e, many) then
+            return got_wrong()
+        end
+        let place = own_changed(change c, e, 1)
+        if not place.found then
+            return got_wrong()
+        end
+        if place.sort.what is not s_list then
+            if place.sort.what is not s_wrong then
+                v_at(
+                    change c,
+                    args[1].kids[1],
+                    "`{name}` puts something in a list, and this is `{sort_said(c, place.sort)}`",
+                )
+            end
+            return got_wrong()
+        end
+        var out = [Made(what: m_change, kids: [place.made])]
+        if name is "insert" then
+            add(change out, v_handed(change c, args[2], whole_sort, false, "where it goes"))
+        end
+        add(
+            change out,
+            v_handed(change c, args[many], place.sort.inside[1], false, "what's put in"),
+        )
+        if name is "add" then
+            return own_made_of(own_add, out, line, unit_sort)
+        end
+        return own_made_of(own_insert, out, line, unit_sort)
+    else if name is "remove" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        let place = own_changed(change c, e, 1)
+        if not place.found then
+            return got_wrong()
+        end
+        let changed = Made(what: m_change, kids: [place.made])
+        if place.sort.what is s_list then
+            let at = v_handed(change c, args[2], whole_sort, false, "which item")
+            return own_made_of(own_remove_item, [changed, at], line, read_as(place.sort.inside[1]))
+        else if place.sort.what is s_table then
+            let key = v_handed(change c, args[2], place.sort.inside[1], false, "the key")
+            return own_made_of(own_remove_key, [changed, key], line, unit_sort)
+        else if place.sort.what is not s_wrong then
+            v_at(
+                change c,
+                args[1].kids[1],
+                "`remove` takes something out of a list or a table, and this is `{sort_said(c, place.sort)}`",
+            )
+        end
+        return got_wrong()
+    else if name is "clear" or name is "sort" or name is "reverse" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let place = own_changed(change c, e, 1)
+        if not place.found then
+            return got_wrong()
+        end
+        let t = place.sort
+        var ok = t.what is s_wrong
+        var needs = "a list"
+        var which = own_reverse
+        if name is "clear" then
+            ok = ok or t.what is s_list or t.what is s_table
+            needs = "a list or a table"
+            which = own_clear
+        else if name is "reverse" then
+            ok = ok or t.what is s_list
+        else
+            needs = "a list of whole numbers, numbers or texts"
+            which = own_sort
+            if t.what is s_list then
+                let item = t.inside[1].what
+                ok = item is s_whole or item is s_byte or item is s_int16 or item is s_int32 or item is s_number or item is s_text or item is s_wrong
+            end
+        end
+        if not ok then
+            v_at(
+                change c,
+                args[1].kids[1],
+                "`{name}` works on {needs}, and this is `{sort_said(c, t)}`",
+            )
+        end
+        return own_made_of(which, [Made(what: m_change, kids: [place.made])], line, unit_sort)
+    else if name is "contains" or name is "find" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        let got = own_any(change c, e, 1)
+        var second = made_nothing()
+        if got.sort.what is s_list then
+            second = v_handed(change c, args[2], got.sort.inside[1], false, "what's looked for")
+        else if got.sort.what is s_text then
+            second = v_handed(change c, args[2], text_sort, false, "what's looked for")
+        else
+            if got.sort.what is not s_empty_list and got.sort.what is not s_wrong then
+                v_at(
+                    change c,
+                    args[1].kids[1],
+                    "`{name}` looks in a list or a text, and this is `{sort_said(c, got.sort)}`",
+                )
+            end
+            let other = v_expr(change c, args[2].kids[1], nothing)
+            second = other.made
+        end
+        if name is "contains" then
+            return own_made_of(own_contains, [got.made, second], line, truth_sort)
+        end
+        return own_made_of(own_find, [got.made, second], line, maybe_of(whole_sort))
+    else if name is "first" or name is "last" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let got = own_any(change c, e, 1)
+        var item = sort_of(s_wrong)
+        if got.sort.what is s_list then
+            item = read_as(got.sort.inside[1])
+        else if got.sort.what is not s_wrong then
+            v_at(
+                change c,
+                args[1].kids[1],
+                "`{name}` gives a list's {name} item, and this is `{sort_said(c, got.sort)}`",
+            )
+        end
+        if item.what is not s_maybe then
+            item = maybe_of(item)
+        end
+        if name is "first" then
+            return own_made_of(own_first, [got.made], line, item)
+        end
+        return own_made_of(own_last, [got.made], line, item)
+    else if name is "keys" or name is "values" or name is "has" then
+        var many = 1
+        if name is "has" then
+            many = 2
+        end
+        if not own_takes(change c, e, many) then
+            return got_wrong()
+        end
+        let got = own_any(change c, e, 1)
+        var key_sort = sort_of(s_wrong)
+        var value_sort = sort_of(s_wrong)
+        if got.sort.what is s_table then
+            key_sort = got.sort.inside[1]
+            value_sort = got.sort.inside[2]
+        else if got.sort.what is not s_wrong then
+            v_at(
+                change c,
+                args[1].kids[1],
+                "`{name}` is for a table, and this is `{sort_said(c, got.sort)}`",
+            )
+        end
+        if name is "keys" then
+            return own_made_of(own_keys, [got.made], line, list_of(key_sort))
+        else if name is "values" then
+            return own_made_of(own_values, [got.made], line, list_of(value_sort))
+        end
+        let key = v_handed(change c, args[2], key_sort, false, "the key")
+        return own_made_of(own_has, [got.made, key], line, truth_sort)
+    else if name is "join" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        let list = v_handed(change c, args[1], list_of(text_sort), false, "what's joined")
+        let between = v_handed(change c, args[2], text_sort, false, "what goes between")
+        return own_made_of(own_join, [list, between], line, text_sort)
+    else if name is "split" or name is "starts_with" or name is "ends_with" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        let a = v_handed(change c, args[1], text_sort, false, "the text")
+        let b = v_handed(change c, args[2], text_sort, false, "what `{name}` looks for")
+        if name is "split" then
+            return own_made_of(own_split, [a, b], line, list_of(text_sort))
+        else if name is "starts_with" then
+            return own_made_of(own_starts_with, [a, b], line, truth_sort)
+        end
+        return own_made_of(own_ends_with, [a, b], line, truth_sort)
+    else if name is "upper" or name is "lower" or name is "trim" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let a = v_handed(change c, args[1], text_sort, false, "the text")
+        if name is "upper" then
+            return own_made_of(own_upper, [a], line, text_sort)
+        else if name is "lower" then
+            return own_made_of(own_lower, [a], line, text_sort)
+        end
+        return own_made_of(own_trim, [a], line, text_sort)
+    else if name is "part" then
+        if not own_takes(change c, e, 3) then
+            return got_wrong()
+        end
+        let a = v_handed(change c, args[1], text_sort, false, "the text")
+        let from = v_handed(change c, args[2], whole_sort, false, "the first letter's number")
+        let to = v_handed(change c, args[3], whole_sort, false, "the last letter's number")
+        return own_made_of(own_part, [a, from, to], line, text_sort)
+    else if name is "replace" then
+        if not own_takes(change c, e, 3) then
+            return got_wrong()
+        end
+        let a = v_handed(change c, args[1], text_sort, false, "the text")
+        let from = v_handed(change c, args[2], text_sort, false, "what's replaced")
+        let to = v_handed(change c, args[3], text_sort, false, "what replaces it")
+        return own_made_of(own_replace, [a, from, to], line, text_sort)
+    else if name is "number" or name is "whole" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let got = own_any(change c, e, 1)
+        let t = got.sort.what
+        if name is "number" and t is s_whole then
+            return own_made_of(own_whole_to_number, [got.made], line, number_sort)
+        else if (name is "number" and t is s_number) or (name is "whole" and t is s_whole) then
+            return got
+        else if name is "number" and t is s_text then
+            return own_made_of(own_text_to_number, [got.made], line, maybe_of(number_sort))
+        else if name is "whole" and t is s_text then
+            return own_made_of(own_text_to_whole, [got.made], line, maybe_of(whole_sort))
+        else if name is "whole" and t is s_number then
+            v_at(
+                change c,
+                e,
+                "a number becomes a whole number by `round(...)`, `floor(...)` or `ceiling(...)`: say which",
+            )
+        else if t is not s_wrong then
+            v_at(change c, e, "`{name}` can't be made from `{sort_said(c, got.sort)}`")
+        end
+        return got_wrong()
+    else if name is "text" or name is "truth" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let got = own_any(change c, e, 1)
+        if name is "truth" then
+            v_at(
+                change c,
+                e,
+                "`truth` is a type; `true` and `false` come from comparing (`is`, `<`...)",
+            )
+            return got_wrong()
+        end
+        v_settled(change c, args[1].kids[1], got.sort)
+        return own_made_of(own_to_text, [got.made], line, text_sort)
+    else if name is "round" or name is "floor" or name is "ceiling" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let a = v_handed(change c, args[1], number_sort, false, "`{name}`")
+        if name is "round" then
+            return own_made_of(own_round, [a], line, whole_sort)
+        else if name is "floor" then
+            return own_made_of(own_floor, [a], line, whole_sort)
+        end
+        return own_made_of(own_ceiling, [a], line, whole_sort)
+    else if name is "abs" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        if args[1].flag then
+            v_at(change c, args[1].kids[1], "`abs` doesn't change this: leave out `change`")
+        end
+        var hint: maybe Sort = nothing
+        if have w = want then
+            if w.what is s_number then
+                hint = w
+            end
+        end
+        let got = v_expr(change c, args[1].kids[1], hint)
+        if got.sort.what is s_whole then
+            return own_made_of(own_abs_w, [got.made], line, whole_sort)
+        else if got.sort.what is s_number then
+            return own_made_of(own_abs_n, [got.made], line, number_sort)
+        else if got.sort.what is not s_wrong then
+            v_at(
+                change c,
+                e,
+                "`abs` needs a whole number or a number, and this is `{sort_said(c, got.sort)}`",
+            )
+        end
+        return got_wrong()
+    else if name is "min" or name is "max" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        var hint: maybe Sort = nothing
+        if have w = want then
+            if w.what is s_number then
+                hint = w
+            end
+        end
+        let p = v_pair(change c, args[1].kids[1], args[2].kids[1], hint)
+        let tl = p.left_sort.what
+        let tr = p.right_sort.what
+        if tl is s_whole and tr is s_whole then
+            if name is "min" then
+                return own_made_of(own_min_w, [p.left, p.right], line, whole_sort)
+            end
+            return own_made_of(own_max_w, [p.left, p.right], line, whole_sort)
+        else if tl is s_number and tr is s_number then
+            if name is "min" then
+                return own_made_of(own_min_n, [p.left, p.right], line, number_sort)
+            end
+            return own_made_of(own_max_n, [p.left, p.right], line, number_sort)
+        end
+        if tl is not s_wrong and tr is not s_wrong then
+            v_at(
+                change c,
+                e,
+                "`{name}` needs two whole numbers or two numbers, not `{sort_said(c, p.left_sort)}` and `{sort_said(c, p.right_sort)}`",
+            )
+        end
+        return got_wrong()
+    else if name is "ask" then
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        if not c.in_function then
+            v_at(
+                change c,
+                e,
+                "a `let` outside the functions can't `ask`: asking is done inside functions",
+            )
+        else if c.within is 1 or c.within is 2 then
+            v_at(
+                change c,
+                e,
+                "an app asks from what a button does, not while its window is being described or its state made",
+            )
+        end
+        let question = v_handed(change c, args[1], text_sort, false, "the question")
+        return own_made_of(own_ask, [question], line, text_sort)
+    else if name is "copy" then
+        -- What Copy and Paste keep, for a program's own use: a text put there, and the
+        -- text that's there.
+        if not own_takes(change c, e, 1) then
+            return got_wrong()
+        end
+        let words = v_handed(change c, args[1], text_sort, false, "what's copied")
+        return own_made_of(own_copy, [words], line, unit_sort)
+    else if name is "copied" then
+        if not own_takes(change c, e, 0) then
+            return got_wrong()
+        end
+        return own_made_of(own_copied, [], line, text_sort)
+    else if name is "random" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        let low = v_handed(change c, args[1], whole_sort, false, "the least it may be")
+        let high = v_handed(change c, args[2], whole_sort, false, "the most it may be")
+        return own_made_of(own_random, [low, high], line, whole_sort)
+    else if name is "atan2" or name is "power" then
+        if not own_takes(change c, e, 2) then
+            return got_wrong()
+        end
+        let a = v_handed(change c, args[1], number_sort, false, "`{name}`")
+        let b = v_handed(change c, args[2], number_sort, false, "`{name}`")
+        if name is "atan2" then
+            return own_made_of(own_atan2, [a, b], line, number_sort)
+        end
+        return own_made_of(own_power, [a, b], line, number_sort)
+    end
+    -- What makes a number of a number: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`.
+    var which = own_sqrt
+    if name is "sin" then
+        which = own_sin
+    else if name is "cos" then
+        which = own_cos
+    else if name is "tan" then
+        which = own_tan
+    else if name is "asin" then
+        which = own_asin
+    else if name is "acos" then
+        which = own_acos
+    end
+    if not own_takes(change c, e, 1) then
+        return got_wrong()
+    end
+    let a = v_handed(change c, args[1], number_sort, false, "`{name}`")
+    return own_made_of(which, [a], line, number_sort)
+end
+
+-- ---- what's plain to see -------------------------------------------------------------------
+
+-- A whole number, a number or a truth plain to see: written out, with a minus sign before
+-- it, or whole numbers so added, taken away or multiplied (`1024 * 1024`), as far as they
+-- go (a sum past what a whole number holds isn't plain: it's left to be worked out, and
+-- said, when the program runs).
+function plain_value(m: Made) returns maybe Made
+    let least = 0 - whole_most - 1
+    if m.what is m_whole or m.what is m_number or m.what is m_truth then
+        return m
+    else if m.what is m_minus then
+        if have inner = plain_value(m.kids[1]) then
+            if inner.what is m_whole then
+                if inner.n is least then
+                    return nothing
+                end
+                return made_whole(0 - inner.n)
+            else if inner.what is m_number then
+                -- (Times minus one, and not taken from nought: nought with a minus before
+                -- it is minus nought, which a number can be.)
+                return Made(what: m_number, real: inner.real * -1.0)
+            end
+        end
+        return nothing
+    else if m.what is m_two then
+        if have left = plain_value(m.kids[1]) then
+            if have right = plain_value(m.kids[2]) then
+                if left.what is not m_whole or right.what is not m_whole then
+                    return nothing
+                end
+                let a = left.n
+                let b = right.n
+                if m.n is sum_add_w then
+                    if (b > 0 and a > whole_most - b) or (b < 0 and a < least - b) then
+                        return nothing
+                    end
+                    return made_whole(a + b)
+                else if m.n is sum_sub_w then
+                    if (b < 0 and a > whole_most + b) or (b > 0 and a < least + b) then
+                        return nothing
+                    end
+                    return made_whole(a - b)
+                else if m.n is sum_mul_w then
+                    return times_plain(a, b)
+                end
+            end
+        end
+    end
+    return nothing
+end
+
+-- Two whole numbers multiplied, if what comes of it is one a whole number holds.
+function times_plain(a: whole, b: whole) returns maybe Made
+    let least = 0 - whole_most - 1
+    if a is 0 or b is 0 then
+        return made_whole(0)
+    else if a is 1 then
+        return made_whole(b)
+    else if b is 1 then
+        return made_whole(a)
+    else if a is least or b is least then
+        return nothing
+    end
+    -- (Neither is the least there is now, so each has its size as a whole number.)
+    let size_a = abs(a)
+    let size_b = abs(b)
+    let same_signs = (a > 0) is (b > 0)
+    if size_a <= whole_most div size_b then
+        if same_signs then
+            return made_whole(size_a * size_b)
+        end
+        return made_whole(0 - size_a * size_b)
+    end
+    -- (One more than the most there is, with a minus before it, is the least there is.)
+    if not same_signs and whole_most div size_b is size_a - 1 and whole_most mod size_b is size_b - 1 then
+        return made_whole(least)
+    end
+    return nothing
+end
+
+-- ---- a program's `let`s and its records' first values --------------------------------------
+
+-- The `let`s outside the functions, in order; then what each record's fields start as.
+function check_constants(change c: Checking, top: Node)
+    for each item in top.kids
+        check_enter(change c, item.line)
+        if item.kind is not k_constant then
+            skip
+        end
+        let name = item.says
+        var known = false
+        for each constant in c.constants
+            if constant.name is name then
+                known = true
+            end
+        end
+        if known then
+            check_wrong(change c, item.line, 1, "there's already a `{name}`")
+        else if kit_with_word(c, name, false, true) > 0 then
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "`{name}` is one of the `{kit_names[kit_with_word(c, name, false, true)]}` sub-language's words: choose another name",
+            )
+        else if case_at(c, name) > 0 then
+            check_wrong(
+                change c,
+                item.line,
+                1,
+                "`{name}` is already a case of a choice: choose another name",
+            )
+        end
+        var want: maybe Sort = nothing
+        if item.kids[1].kind is not k_none then
+            want = sort_read(change c, item.kids[1])
+        end
+        let got = v_value(change c, item.kids[2], want, "this")
+        add(
+            change c.constants,
+            ConstantKnown(name: name, sort: want or else got.sort, plain: plain_value(got.made)),
+        )
+        add(change c.constant_lines, item.line)
+        add(change c.constant_values, got.made)
+        c.ready = count(c.constants)
+    end
+    for each known in c.records
+        add(change c.firsts, FirstValues())
+    end
+    for each item in top.kids
+        check_enter(change c, item.line)
+        if item.kind is not k_record then
+            skip
+        end
+        let at = record_called(c, item.says)
+        if at is 0 or c.firsts[at].done then
+            skip
+        end
+        let known = c.records[at]
+        var values: list of Made = []
+        for k from 1 to count(known.fields)
+            var value = Made(what: m_none)
+            for each f in item.kids
+                if f.says is known.fields[k] then
+                    if f.kids[2].kind is not k_none then
+                        let got = v_value(change c, f.kids[2], known.sorts[k], "this field")
+                        value = got.made
+                    end
+                    leave
+                end
+            end
+            add(change values, value)
+        end
+        c.firsts[at] = FirstValues(values: values, done: count(values) > 0)
+    end
+end

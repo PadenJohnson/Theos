@@ -142,6 +142,69 @@ record FunctionKnown
     line: whole = 0
 end
 
+-- What the checker makes of a value, for the instructions to be made from: which kind of
+-- thing (the kinds are named in `compiler_values.bravo`), up to two numbers (a place, a
+-- function's number, a field's), the line it's on where what goes wrong there is said
+-- with it, a number with a fraction, words, and what's inside it. `sort`: only for what's
+-- read back of what was kept, which carries the sort it's read as.
+record Made
+    what: whole
+    n: whole = 0
+    m: whole = 0
+    line: whole = 0
+    real: number = 0.0
+    says: text = ""
+    kids: list of Made = []
+    sort: maybe Sort = nothing
+end
+
+-- A value checked: what it's made into, and its sort.
+record Got
+    made: Made
+    sort: Sort
+end
+
+-- A `let` outside the functions: its name, its sort, and its value where that's a whole
+-- number, a number or a truth plain to see (used as if written out where the name is).
+record ConstantKnown
+    name: text
+    sort: Sort
+    plain: maybe Made = nothing
+end
+
+-- One of the names in sight in the function being checked: its place in the frame, its
+-- sort, how it came to be (`n_let` and the rest), whether a `for each change` loop is
+-- going through it, and the line it's made on.
+record NameKnown
+    name: text
+    slot: whole
+    sort: Sort
+    kind: whole
+    locked: truth = false
+    line: whole
+end
+
+-- A place of the frame whose name has gone out of sight, for a later name of its sort.
+record PlaceFree
+    sort: Sort
+    slot: whole
+end
+
+-- A name that has gone out of sight, with the lines it was in sight for.
+record NameNoted
+    name: text
+    slot: whole
+    from: whole
+    to: whole
+end
+
+-- What a record's fields start as, where the record says (a `Made` of kind 0 where it
+-- doesn't); `done`: worked out yet.
+record FirstValues
+    values: list of Made = []
+    done: truth = false
+end
+
 -- The sub-languages one file of the program uses (their places in `kit_names`).
 record FileUses
     kits: list of whole = []
@@ -162,6 +225,56 @@ record Checking
     -- parameters that are being read (the one place `any` may be said).
     anys: list of text = []
     in_params: truth = false
+    -- The `let`s outside the functions, and how many of them can be used yet (one being
+    -- worked out can't use itself or a later one); what each is made into, with its line.
+    constants: list of ConstantKnown = []
+    ready: whole = 0
+    constant_lines: list of whole = []
+    constant_values: list of Made = []
+    -- What each record's fields start as.
+    firsts: list of FirstValues = []
+    -- The function being checked: its names in sight, where each block's begin, how many
+    -- places its frame has and the sort of each, the places free for a new name, and the
+    -- names gone out of sight.
+    locals: list of NameKnown = []
+    scopes: list of whole = []
+    slots: whole = 0
+    slot_sorts: list of Sort = []
+    free_places: list of PlaceFree = []
+    share_places: truth = false
+    names: list of NameNoted = []
+    at_line: whole = 0
+    in_function: truth = false
+    can_fail: truth = false
+    -- What the function being checked gives back, and how many loops deep the line being
+    -- checked is.
+    gives: Sort = Sort(what: 16)
+    loops: whole = 0
+    -- In an app: what the things on the screen do (each a block of lines), the first of
+    -- the places for where a canvas was pressed, and what the window being described has
+    -- had so far (whether it's a dialog, one of the app's other windows, and whether a
+    -- canvas that fills it, what a key does, what opening and what closing does have been
+    -- said).
+    does: list of Made = []
+    pressed_at: whole = 0
+    in_dialog: truth = false
+    in_other: truth = false
+    fills_seen: truth = false
+    typed_seen: truth = false
+    opened_seen: truth = false
+    closing_seen: truth = false
+    -- The call about to be checked stands right after `try`.
+    tried: truth = false
+    -- Under a `together`: what its earlier lines name.
+    starting: list of text = []
+    -- Which part of an app is being checked (0: not in an app's parts at all; 1: what
+    -- something in the state starts as; 2: the window's description; 3: what a button
+    -- does), and how many of the frame's places the description had named when it came to
+    -- the button.
+    within: whole = 0
+    floor: whole = 0
+    -- The names in the app's state.
+    state_names: list of text = []
 end
 
 function sort_of(what: whole) returns Sort
@@ -527,6 +640,14 @@ end
 
 -- What a program declares, made sure of.
 function check_declared(change c: Checking, top: Node)
+    -- (What an app remembers, by name: a function can't see it, and is told so.)
+    for each item in top.kids
+        if item.kind is k_state then
+            for each f in item.kids
+                add(change c.state_names, f.says)
+            end
+        end
+    end
     -- The sub-languages asked for, file by file.
     for each item in top.kids
         if item.kind is not k_use then

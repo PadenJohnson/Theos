@@ -240,6 +240,12 @@ pub fn added_to_field(e: &Expr) -> Option<(u32, u32, u32, bool)> {
 /// own for it). 1: done; 2: not done, and nothing touched (it isn't a list of bytes, or the
 /// bytes aren't there, or it isn't from 1 to 8 of them).
 ///
+/// 18: a text made of the bytes of the list in the first place, from the place the second
+/// holds, as many as the place after the second holds (`text_at`), written into the third
+/// place and counted by what's made. 1: done; 2: not done, and nothing touched (it isn't a
+/// list of bytes, or the bytes aren't there, or it's more than the program may make
+/// without whoever runs it being asked).
+///
 /// On 2, machine code goes back to the interpreter for the instruction, which does it or
 /// says what's wrong.
 ///
@@ -318,6 +324,25 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
             unsafe { *frame.add(third) = Value::Whole(read) };
             1
         }
+        STRAIGHT_TEXT => {
+            // SAFETY: places of the frame (the place after the second is one too).
+            let (list, place, many) = unsafe { (&*frame.add(first), &*frame.add(second), &*frame.add(second + 1)) };
+            let (Value::Bytes(bytes), Value::Whole(place), Value::Whole(many)) = (list, place, many) else { return 2 };
+            let (place, many) = (*place, *many);
+            if !(1..=1 << 24).contains(&many) || place < 1 || place as u64 + many as u64 - 1 > bytes.0.len() as u64 {
+                return 2;
+            }
+            // (Counted by what's made: the text's bytes and its head.)
+            let room = many as u64 + super::run::HEAD as u64;
+            if ctx.bytes + room > ctx.budget {
+                return 2;
+            }
+            ctx.bytes += room;
+            let made = Value::Text(Counted::new(alloc::string::String::from_utf8_lossy(&bytes.0[place as usize - 1..(place + many) as usize - 1]).into_owned()));
+            // SAFETY: a place of the frame; what was there is let go of as it's written over.
+            unsafe { *frame.add(third) = made };
+            1
+        }
         _ => 2,
     }
 }
@@ -330,6 +355,8 @@ const STRAIGHT_EMPTY: u64 = 13;
 /// for a number with a sign.
 const STRAIGHT_READ: u64 = 14;
 const STRAIGHT_READ_LAST: u64 = 17;
+/// A text made of some of a list's bytes.
+const STRAIGHT_TEXT: u64 = 18;
 
 /// A build that counts (`counted`, the host tools' only: `tools/bravotest`'s Cargo.toml):
 /// how many times each instruction was asked of Rust, and what it is, so that a person can
@@ -1429,7 +1456,7 @@ fn uses(chunk: &Chunk, ins: Ins, r: &mut Vec<u32>, w: &mut Vec<u32>) -> bool {
         }
         // (A number read out of bytes with how many in a place of its own: the place and
         // how many are in two working places in a row.)
-        Ins::Binary(op, d, x, y) if op.read_many().is_some() => {
+        Ins::Binary(op, d, x, y) if op.read_many().is_some() || op == Op::TextN => {
             r.extend([x, y, y + 1]);
             w.push(d);
         }
@@ -3475,6 +3502,32 @@ impl<A: Asm> Maker<'_, A> {
         true
     }
 
+    /// A text made of some of a list's bytes (`Op::TextN`: the list in `x`, the place and
+    /// how many in `y` and the place after it), by `straight`, which writes it where it
+    /// goes: back to the interpreter for the instruction if it says it didn't (it isn't a
+    /// list of bytes, or the bytes aren't there, or whoever runs the program is to be asked
+    /// about the room first), which does it or says what's wrong.
+    fn text_many(&mut self, pc: usize, d: u32, x: u32, y: u32) -> bool {
+        if [x, y, y + 1, d].iter().any(|s| *s >= 0x1_0000) {
+            return false;
+        }
+        let out = self.out(pc);
+        for slot in [x, y, y + 1, d] {
+            if let Some(k) = self.kept_of(slot) {
+                self.write_back(k);
+            }
+        }
+        // (One fewer holder of something, perhaps: what was where the text goes.)
+        self.fields_of = self.fields_of.map(|(s, _)| (s, false));
+        self.a.frame_plus(0, 0);
+        self.a.number(1, x as i64 | (y as i64) << 16 | (d as i64) << 32);
+        self.a.number(2, STRAIGHT_TEXT as i64);
+        self.a.straight();
+        self.a.if_cmp_k(Cond::Ne, 0, 1, out);
+        self.release(d);
+        true
+    }
+
     /// How an instruction's two things are compared, if machine code can: the `Cond`, and
     /// the kind both are. (With no second place the second is written out: a whole number
     /// for whole comparisons and `is`, a number for numbers'.)
@@ -3832,6 +3885,7 @@ impl<A: Asm> Maker<'_, A> {
             // wrong with those).
             Ins::Binary(Op::Join, d, x, y) if !self.kind(x).plain() && !self.kind(y).plain() => self.join(pc, d, x, y),
             Ins::Binary(op, d, x, y) if op.read_many().is_some() => return self.read_many(pc, op, d, x, y),
+            Ins::Binary(Op::TextN, d, x, y) => return self.text_many(pc, d, x, y),
             Ins::Binary(op, d, x, y) => return self.binary(pc, op, d, x, Some(y), 0, 0.0),
             Ins::BinaryK(op, d, x, v) => return self.binary(pc, op, d, x, None, v as i64, 0.0),
             Ins::BinaryF(op, d, x, v) => return self.binary(pc, op, d, x, None, 0, v as f64),

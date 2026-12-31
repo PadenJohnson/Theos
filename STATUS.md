@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 50 checks; the other 1,532 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,551 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,30 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: the checker finished, and stage B begun** (31 December,
+  small hours). The compiler's first stage is all in Bravo: the checker's other three
+  pieces, values (`compiler_values.bravo`, 2,766 lines), a function's lines
+  (`compiler_lines.bravo`, 837) and an app's state and windows (`compiler_apps.bravo`,
+  697), which with what was done on the 30th is the whole of `check.rs` (2,943 lines).
+  Each agreed with the Rust on the first run of its check; they stand now at 56,634
+  made-up programs of values, 111,116 made-up functions, 46,998 made-up apps, and
+  **every one of the 420 programs in the repository's Bravo files, the 150 that must
+  be turned down among them, said to be right or wrong in the same sentences about the
+  same lines by both compilers**. 610 mistakes planted in the three: all found but
+  those that change nothing a program can show, once what the misses showed was tried
+  (nine things in all, from a function that gives nothing back by its first way
+  through to the state's first name). **One was a real slip**: `- 0.0` is minus nought
+  to the Rust and was plain nought to the Bravo, seen only once a made-up program
+  named such a `let` in another. Seven times the Rust's time, not looked into yet. **`text_at` called straight**: a text made of a list's bytes is
+  an instruction of its own (`Op::TextN`), which machine code has Rust do directly
+  where it went back to the interpreter: three million of them in 0.42 seconds where
+  they took 0.78; a program's words 2.4 times the Rust's where 2.5 (a kept program
+  says format 19). **Stage B (instructions) read through and laid out** in seven
+  pieces under "Theos building itself", **and its first done**: the image's bytes for
+  what the checker made (`compiler_image.bravo`, 387 lines), the same from both
+  compilers for every right program there is to try (24,830 programs; 97 of 120 planted mistakes found, 21 not able to show before instructions are written). The
+  mistake-planting ran on whichever Pi was free (`theos-plant-on-pi4`), and the whole
+  suite on both.
 - **Theos building itself: a program in several files** (30 December). `use "shapes"`
   is `src/parts/compiler_files.bravo`: a program's other files brought in between reading
   and checking, each once, their lines saying which file they're in. Held on 24,190
@@ -1709,8 +1733,14 @@ Newest first; each has its account, with figures, in
 ## What I'd do next
 
 **First, since 30 December 2026: the road to Theos building itself** ("To do: Theos
-building itself", which says where it stands). In hand: step 1, the compiler in Bravo,
-stage A (reading and checking).
+building itself", which says where it stands). In hand: step 1, the compiler in Bravo.
+Stage A (reading and checking) was finished on 31 December; stage B (instructions) is
+laid out in seven pieces there, and its first was done the same night (the image's
+bytes for what the checker made). Next: B2, what's asked of a function before its
+instructions are made (whether it changes anything, whether it's small enough to be
+put where it's called, the kind of what each value gives). After that, the order of
+"Theos building itself" holds; and the checker's speed (seven times the Rust's) wants
+the look the front's got.
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
@@ -1769,10 +1799,11 @@ Across everything below, in this order:
    December; **(c)** records, texts and lists made by machine code where their parts are
    plain, not by a call to Rust (measured 30 December on the compiler in Bravo: a record
    made is 147 thousand-millionths of a second where a call that changes one is 8; and
-   two smaller things come first by what's still asked there: `text_at` called straight,
-   as `unsigned` with a count not written out is, 2 million asks of 9.6 million and the
-   dearest kind, which the file systems' listings pay for every name too; and an empty
-   list put where a list of records already is, which is still the interpreter's); **(d)** the processor's wide registers, four and eight
+   two smaller things came first by what's still asked there: `text_at` called straight,
+   as `unsigned` with a count not written out is (*done 31 December: 0.14 millionths of
+   a second each where 0.26; the file systems' listings pay for it at every name too*);
+   and an empty list put where a list of records already is, which is still the
+   interpreter's); **(d)** the processor's wide registers, four and eight
    numbers at once, chosen by what the computer has (Speed, 6), and the heavy sums' loops
    in the shape each processor is quickest at (on a Pi 4, measured in a small C program,
    the listening sums are at four fifths of what their loop allows, and two rows of a table
@@ -1935,9 +1966,12 @@ possible or much cheaper. Sizes are the Rust that's replaced, in lines, on 30 De
 2026. The account of each finished step goes in [docs/development.md](docs/development.md)
 under "Theos building itself".
 
-**Where it stands: step 1, stage A; the words, the tree, the standard form and the
-checker's first piece (what a program declares) done (30 December 2026); the checker's
-second piece, values, next.**
+**Where it stands: step 1; stage A (reading and checking) done on 31 December 2026: the
+words, the tree, the standard form and the whole checker, held to the Rust on every
+program in the repository, right and wrong. Stage B (instructions) is laid out in seven
+pieces, and the first is done the same night: the image's bytes for what the checker
+made. Its second, what's asked of a function before its instructions are made, is
+next.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -1973,14 +2007,75 @@ second piece, values, next.**
        declarations of 217 Bravo files; the same on the first run; 109 of 120 planted
        mistakes found, the other eleven not able to show yet). A program in several files
        (`use "shapes"`, `compiler_files.bravo`): **done 30 December 2026**, so 263 files
-       are compared, with the files beside them; **next:** (b) values: names, sums, calls, Theos's
-       own words and the sub-languages'; (c) statements, the places names are kept in,
-       every way through a function giving back what it says; (d) an app's state and
-       window. *Held by:* for a program with something wrong, every sentence said (up to
-       25) the same; for one with nothing wrong, what the checker made of it listed and
-       compared.
-   - **B. Instructions** (5,000 lines: `lower.rs` 3,193, `code.rs` 912, `image.rs` 848).
-     *Done when:* a program's made-ready image is the same bytes from both compilers.
+       are compared, with the files beside them.
+       (b) values: names, sums, calls, Theos's own words and the sub-languages':
+       **done 31 December 2026** (`compiler_values.bravo`; 56,634 made-up programs of
+       `let`s and first values, and those of every file with nothing wrong; the same on
+       the first run; 250 mistakes planted, 172 found by a fifth of the values' check
+       alone, and of the 98 places the other 78 could have stood all but twelve found
+       by the three checks whole, once six things they showed were tried; the twelve
+       no mistakes. One of the six was a slip: minus nought).
+       (c) statements, the places names are kept in, every way through a function giving
+       back what it says: **done 31 December 2026** (`compiler_lines.bravo`; 111,116
+       made-up functions and every function of 268 files; the same on the first run; 180
+       of 200 planted mistakes found at first, five more once what they showed was
+       tried, three by the app's check, the other twelve no mistakes).
+       (d) an app's state and window: **done 31 December 2026** (`compiler_apps.bravo`;
+       46,998 made-up apps, and **all 420 programs in the repository's Bravo files, right
+       and wrong, the same from both compilers**; the same on the first run;
+       146 of 160 planted mistakes found at first, three more once what they showed was
+       tried, the other eleven no mistakes).
+       *Held by:* for a program with something wrong, every sentence said (up to 25) the
+       same; for one with nothing wrong, what the checker made of it listed and compared.
+       Seven times the Rust's time for the whole checker, not looked into yet.
+   - **B. Instructions** (5,200 lines: `lower.rs` 3,195, `code.rs` 920, `image.rs` 849,
+     `pure.rs` 208). *Done when:* a program's made-ready image is the same bytes from both
+     compilers. Laid out on 30 December 2026 from a reading of the four files, in seven
+     pieces, each held before the next is begun:
+     - B1, the image's bytes without instructions (`image.rs`'s writer, 450 lines): what
+       the checker made, written as the image writes it: records, choices, functions,
+       `let`s, the app, the files. *Held by:* the bytes of `image::to_bytes` of what
+       `bravo::check_with` gives, the same from both, on every program. It settles every
+       table of numbers the image has (sorts, sums, Theos's own words, values, places,
+       instructions), which the later pieces all write with. **Done 31 December 2026**
+       (`compiler_image.bravo`, 387 lines; the same bytes on the first run; 24,830
+       programs: every made-up program of values, lines and apps with nothing wrong
+       and all 270 right programs in the repository; 120 mistakes planted, 97 found by the three
+       checks, 21 in what writes places to change, questions and tries, which nothing
+       in this piece's image can hold yet, two no mistakes).
+     - B2, what's asked of a function before its instructions are made (750 lines:
+       `pure.rs`; in `lower.rs`, what a function changes, whether it's small enough to be
+       put where it's called and how much room that needs, the kind of what a value
+       gives, whether working a value out does anything). *Held by:* a listing, a line a
+       function and a line a value. (The Rust's are private: a small way in for the tool.
+       The sub-languages' file needs each word's `waits` added.) **Next.**
+     - B3, values into instructions, for a program made to be stepped through (850
+       lines). *Held by:* a new listing of a function's instructions with their lines,
+       trees and places, on functions with no loops or branches. (Made for stepping, a
+       program has no function put where it's called, no text or list kept among the
+       constants, no record's fields kept in places through a loop: the plainest
+       instructions there are, and the Rust makes them already.)
+     - B4, statements, the same way (450 lines). *Held by:* the same listing on every
+       function without a question (`from`).
+     - B5, questions, `together`, an app's state, window and what its things do (350
+       lines). *Held by:* the same listing with what's shared and the app's numbers: every
+       program there is, made for stepping.
+     - B6, the tables beside the instructions (the kind each leaves, what each reads) and
+       the instructions' bytes (200 lines). *Held by:* whole images, made for stepping,
+       the same bytes.
+     - B7, what stepping turns off (650 lines), one at a time: texts and lists kept among
+       the constants, a record's fields kept in places through a loop, small functions
+       put where they're called (lowered once to see how much room, then again). *Held
+       by:* whole images as Theos is built with, the same bytes, which is this stage done.
+     What to watch, found in the reading: the image's thirteenth byte says which
+     processor made it (handed in, not found out); nothing is sorted or hashed, but four
+     lists are in the order things were first met and must stay so; a function is lowered
+     twice where it has others put into it, and the second time has less room, so the
+     answer can differ; the image's numbers for sums aren't in the order `code.rs` says
+     them after the forty-fifth; the checker in Bravo numbers its sorts one above the
+     image's and its values differently, and has no "taken" value, which only this stage
+     makes. The image's reader (150 lines) isn't needed until a program made on Theos is
+     started there (step 2).
    - **C. Machine code** (7,800 lines: `native.rs` 5,647, `x64.rs` 1,193, `arm64.rs` 939).
      *Done when:* the same bytes for a PC and for ARM; and **the compiler compiles itself**:
      the Bravo compiler, compiled by the Rust one, compiles its own source into the same
@@ -2808,7 +2903,12 @@ log, which may come later. In the order I'd take it:
    kind), sizing by the corners, Undo; a game reaching a level the studio kept without
    copying it first; the panel as a column beside the level (things side by side with a
    canvas that fills the window); and a way to say part of the state follows a thing.
-5. **Later**: charts in `data`; a place for files many programs share; searching the guide;
+5. **A record's field that starts as a record with only some of its fields said**
+   (`title: Made = Made(what: 0)`) is turned down ("a `Made` needs its `n`"), though the
+   same in a function's line is taken with the rest as they start. Both compilers say
+   the same of it; found writing the compiler's app piece on 31 December. Either let it
+   be, or say why not in the sentence.
+6. **Later**: charts in `data`; a place for files many programs share; searching the guide;
    a written definition of the language, with a version 1 programs can rely on; the visual
    builder (screens laid out by dragging, then blocks for code).
 

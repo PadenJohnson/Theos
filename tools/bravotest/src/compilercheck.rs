@@ -223,7 +223,7 @@ fn same(rounds: usize) -> Result<Counts, String> {
 
 /// Whether a piece's check is to be run (`COMPILER_ONLY`).
 fn wanted(piece: &str) -> bool {
-    std::env::var("COMPILER_ONLY").map_or(true, |only| only == piece)
+    std::env::var("COMPILER_ONLY").map_or(true, |only| only.split(',').any(|one| one == piece))
 }
 
 /// Every Nth of the made-up programs (`COMPILER_FEWER`; all of them as a rule).
@@ -320,6 +320,39 @@ pub fn speed() {
         }
         (letters, began.elapsed().as_secs_f64(), slowest, which)
     };
+    // The checker: every file checked through with the files beside it, by each (what
+    // comes before it, the words and the tree, read each time too).
+    let besides: Vec<Vec<(String, String)>> = files
+        .iter()
+        .map(|f| {
+            let folder = f.parent().unwrap_or(Path::new("."));
+            files.iter().filter(|o| o.parent() == Some(folder)).filter_map(|o| Some((o.file_stem()?.to_str()?.to_lowercase(), std::fs::read_to_string(o).ok()?))).collect()
+        })
+        .collect();
+    let checked = |by_bravo: bool| -> (i64, f64, f64, String) {
+        let began = std::time::Instant::now();
+        let (mut functions, mut slowest, mut which) = (0i64, 0.0f64, String::new());
+        for ((f, beside), t) in files.iter().zip(&besides).zip(&texts) {
+            let one = std::time::Instant::now();
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            let got = if by_bravo {
+                let listed = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), listed(|f| &f.0), listed(|f| &f.1)];
+                crate::host_parts::run_with("compiler", "checked_counted", given, &mut Quiet).map_or(0, |v| v.whole())
+            } else {
+                let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
+                bravotest::bravo::check_with(t, name, &mut find).map_or(0, |code| code.functions.len() as i64)
+            };
+            functions += got.max(0);
+            if one.elapsed().as_secs_f64() > slowest {
+                slowest = one.elapsed().as_secs_f64();
+                which = format!("{} ({} KB)", name, t.len() / 1024);
+            }
+        }
+        (functions, began.elapsed().as_secs_f64(), slowest, which)
+    };
+    let (was_functions, was_checked, _, _) = checked(false);
+    let (is_functions, is_checked, slowest_checked, which_checked) = checked(true);
     let (was_letters, was_form, _, _) = form(false);
     let (is_letters, is_form, slowest, which) = form(true);
     let (was_items, was_tree) = tree(false);
@@ -335,6 +368,9 @@ pub fn speed() {
     println!("written out in the standard form (read into trees first): {} KB ({} by the part)", was_letters / 1024, is_letters / 1024);
     println!("    the compiler in Rust:  {:.1} ms", was_form * 1000.0);
     println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_form * 1000.0, is_form / was_form, slowest * 1000.0, which);
+    println!("checked through (read into trees first, with the files beside each): {} functions in the files with nothing wrong ({} by the part)", was_functions, is_functions);
+    println!("    the compiler in Rust:  {:.1} ms", was_checked * 1000.0);
+    println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_checked * 1000.0, is_checked / was_checked, slowest_checked * 1000.0, which_checked);
 }
 
 // ---- the tree ----------------------------------------------------------------------------------
@@ -1194,9 +1230,30 @@ pub fn kits_file() -> String {
     for k in kit::KITS {
         out += &format!("    [{}],\n", quoted(k.functions.iter().map(|f| f.name).collect()));
     }
-    out += "]\n\n-- And of each one's values (the colours).\nlet kit_values: list of list of text = [\n";
+    out += "]\n\n-- And of each one's values (the colours), and the number each stands for.\nlet kit_values: list of list of text = [\n";
     for k in kit::KITS {
         out += &format!("    [{}],\n", quoted(k.values.iter().map(|v| v.0).collect()));
+    }
+    out += "]\n\nlet kit_value_numbers: list of list of whole = [\n";
+    for k in kit::KITS {
+        out += &format!("    [{}],\n", k.values.iter().map(|v| v.1.to_string()).collect::<Vec<_>>().join(", "));
+    }
+    out += "]\n\n";
+    out += "-- What a function of a sub-language takes (each thing's name, for what's said of it, and\n-- its kind) and gives, and whether it only works a value out (so that a `let` outside\n-- the functions may call it). The kinds: 0 a whole number, 1 a number, 2 a truth, 3 a\n-- text, 4 a colour, 5 a list of numbers, 6 a list of texts, 7 a table of text to whole,\n-- 8 a text or nothing, 9 a list of whole numbers, 10 one or nothing, 11 a list of bytes,\n-- 12 one or nothing, 13 a whole number or nothing, 14 a thing, 15 a list of them, 16 one\n-- or nothing, 17 (taken) anything, 18 (given) a maybe of what's wanted where the call\n-- stands, 19 nothing.\nrecord KitWord\n    name: text\n    takes: list of text\n    kinds: list of whole\n    gives: whole\n    pure: truth\nend\n\n";
+    out += "-- Each sub-language's functions, in `kit_names`' order (and each one's in the order of\n-- `kit_functions`).\nlet kit_words: list of list of KitWord = [\n";
+    for k in kit::KITS {
+        out += "    [\n";
+        for f in k.functions {
+            out += &format!(
+                "        KitWord(name: \"{}\", takes: [{}], kinds: [{}], gives: {}, pure: {}),\n",
+                f.name,
+                quoted(f.takes.iter().map(|t| t.0).collect()),
+                f.takes.iter().map(|t| (t.1 as u32).to_string()).collect::<Vec<_>>().join(", "),
+                f.gives as u32,
+                f.pure
+            );
+        }
+        out += "    ],\n";
     }
     out += "]\n";
     bravotest::bravo::format(&out).unwrap_or(out)
@@ -1606,4 +1663,1053 @@ pub fn exact_files(score: &mut Score) {
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),
     );
+}
+
+// ---- the checker: values -------------------------------------------------------------------------
+
+/// What the checker in Rust made of a value, listed as the part's `made_listed` lists its
+/// own: each thing by its name with what's inside it in brackets, numbers with a fraction
+/// by their bits.
+mod made {
+    use bravotest::bravo::code::{Arg, Block, Code, Cond, Expr, Pattern, Place, Stmt, TextPiece};
+
+    fn row(code: &Code, of: &[Expr]) -> String {
+        of.iter().map(|e| expr(code, e)).collect::<Vec<_>>().join(", ")
+    }
+    fn handed(code: &Code, of: &[Arg]) -> String {
+        of.iter()
+            .map(|a| match a {
+                Arg::Value(e) => format!("Value({})", expr(code, e)),
+                Arg::Change(p) => format!("Change({})", place(code, p)),
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+    pub fn place(code: &Code, p: &Place) -> String {
+        match p {
+            Place::Local(n) => format!("Local({})", n),
+            Place::Field(p, k) => format!("Field({}, {})", place(code, p), k),
+            Place::Item(p, i, line) => format!("Item({}, {}, {})", place(code, p), expr(code, i), line),
+            Place::Entry(p, k) => format!("Entry({}, {})", place(code, p), expr(code, k)),
+        }
+    }
+    fn maybe(code: &Code, e: &Option<Expr>) -> String {
+        e.as_ref().map_or(String::from("-"), |e| expr(code, e))
+    }
+    pub fn expr(code: &Code, e: &Expr) -> String {
+        match e {
+            Expr::Whole(v) => format!("Whole({})", v),
+            Expr::Number(v) => format!("Number({:016X})", v.to_bits()),
+            Expr::Truth(b) => format!("Truth({})", b),
+            Expr::Text(t) => format!("Text(\"{}\")", super::on_a_line(t)),
+            Expr::Nothing => String::from("Nothing"),
+            Expr::Local(n) => format!("Local({})", n),
+            Expr::Take(n) => format!("Take({})", n),
+            Expr::Constant(n) => format!("Constant({})", n),
+            Expr::Field(e, k) => format!("Field({}, {})", expr(code, e), k),
+            Expr::Item(e, i, line) => format!("Item({}, {}, {})", expr(code, e), expr(code, i), line),
+            Expr::Entry(e, k) => format!("Entry({}, {})", expr(code, e), expr(code, k)),
+            Expr::Call(f, args, line) => format!("Call({}, [{}], {})", f, handed(code, args), line),
+            Expr::Builtin(b, args, line) => format!("Builtin({:?}, [{}], {})", b, handed(code, args), line),
+            Expr::Kit(k, f, args, line) => format!("Kit({}, {}, [{}], {})", k, f, row(code, args), line),
+            Expr::Kept(e, t, line) => format!("Kept({}, {}, {})", expr(code, e), super::sort_text(code, t), line),
+            Expr::From(q) => format!("From({}, {}, {}, {}, {}, {})", q.slot, expr(code, &q.over), maybe(code, &q.filter), maybe(code, &q.sort), maybe(code, &q.select), q.line),
+            Expr::Colour(n) => format!("Colour({})", n),
+            Expr::Record(r, fields) => format!("Record({}, [{}])", r, row(code, fields)),
+            Expr::Case(c, k, held) => format!("Case({}, {}, [{}])", c, k, row(code, held)),
+            Expr::List(items) => format!("List([{}])", row(code, items)),
+            Expr::Table(pairs) => format!("Table([{}])", pairs.iter().map(|(k, v)| format!("({}, {})", expr(code, k), expr(code, v))).collect::<Vec<_>>().join(", ")),
+            Expr::Neg(e, number, line) => format!("Neg({}, {}, {})", expr(code, e), number, line),
+            Expr::Not(e) => format!("Not({})", expr(code, e)),
+            Expr::Binary(op, l, r, line) => format!("Binary({:?}, {}, {}, {})", op, expr(code, l), expr(code, r), line),
+            Expr::And(l, r) => format!("And({}, {})", expr(code, l), expr(code, r)),
+            Expr::Or(l, r) => format!("Or({}, {})", expr(code, l), expr(code, r)),
+            Expr::Pieces(pieces) => format!(
+                "Pieces([{}])",
+                pieces
+                    .iter()
+                    .map(|p| match p {
+                        TextPiece::Lit(t) => format!("Lit(\"{}\")", super::on_a_line(t)),
+                        TextPiece::Code(e) => format!("Code({})", expr(code, e)),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+            Expr::OrElse(l, r) => format!("OrElse({}, {})", expr(code, l), expr(code, r)),
+            Expr::Try(c, f, slot) => format!("Try({}, {}, {})", expr(code, c), expr(code, f), slot),
+        }
+    }
+
+    /// A block of lines, each with its line.
+    pub fn block(code: &Code, b: &Block) -> String {
+        format!("[{}]", b.iter().map(|(line, s)| format!("({}, {})", line, stmt(code, s))).collect::<Vec<_>>().join(", "))
+    }
+    fn maybe_block(code: &Code, b: &Option<Block>) -> String {
+        b.as_ref().map_or(String::from("-"), |b| block(code, b))
+    }
+    fn stmt(code: &Code, s: &Stmt) -> String {
+        match s {
+            Stmt::Let(slot, e) => format!("Let({}, {})", slot, expr(code, e)),
+            Stmt::Assign(p, e) => format!("Assign({}, {})", place(code, p), expr(code, e)),
+            Stmt::If(branches, otherwise) => format!(
+                "If([{}], {})",
+                branches
+                    .iter()
+                    .map(|(c, b)| match c {
+                        Cond::Expr(e) => format!("(Expr({}), {})", expr(code, e), block(code, b)),
+                        Cond::Have(slot, e) => format!("(Have({}, {}), {})", slot, expr(code, e), block(code, b)),
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                maybe_block(code, otherwise)
+            ),
+            Stmt::While(e, b) => format!("While({}, {})", expr(code, e), block(code, b)),
+            Stmt::Repeat(e, b, line) => format!("Repeat({}, {}, {})", expr(code, e), block(code, b), line),
+            Stmt::ForEach(slot, e, b) => format!("ForEach({}, {}, {})", slot, expr(code, e), block(code, b)),
+            Stmt::ForEachEntry(k, v, e, b) => format!("ForEachEntry({}, {}, {}, {})", k, v, expr(code, e), block(code, b)),
+            Stmt::ForEachChange(slot, p, b) => format!("ForEachChange({}, {}, {})", slot, place(code, p), block(code, b)),
+            Stmt::ForRange(slot, f, t, st, b, line) => format!("ForRange({}, {}, {}, {}, {}, {})", slot, expr(code, f), expr(code, t), maybe(code, st), block(code, b), line),
+            Stmt::When(e, arms, otherwise) => format!(
+                "When({}, [{}], {})",
+                expr(code, e),
+                arms.iter()
+                    .map(|(patterns, b)| {
+                        let matches = patterns
+                            .iter()
+                            .map(|p| match p {
+                                Pattern::Case(k, slots) => format!("Case({}, [{}])", k, slots.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(", ")),
+                                Pattern::Whole(v) => format!("Whole({})", v),
+                                Pattern::Text(t) => format!("Text(\"{}\")", super::on_a_line(t)),
+                                Pattern::Truth(b) => format!("Truth({})", b),
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        format!("([{}], {})", matches, block(code, b))
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", "),
+                maybe_block(code, otherwise)
+            ),
+            Stmt::Return(e) => format!("Return({})", maybe(code, e)),
+            Stmt::Leave => String::from("Leave"),
+            Stmt::Skip => String::from("Skip"),
+            Stmt::Show(e) => format!("Show({})", expr(code, e)),
+            Stmt::Fail(e) => format!("Fail({})", expr(code, e)),
+            Stmt::Expr(e) => format!("Expr({})", expr(code, e)),
+            Stmt::Try(e, slot, b) => format!("Try({}, {}, {})", expr(code, e), slot, block(code, b)),
+            Stmt::Together(started) => format!(
+                "Together([{}])",
+                started.iter().map(|s| format!("Started({}, [{}], {}, {})", s.function, row(code, &s.args), s.into.map_or(String::from("-"), |n| n.to_string()), s.line)).collect::<Vec<_>>().join(", ")
+            ),
+            // What's on a window's screen.
+            Stmt::Column(b) => format!("Column({})", block(code, b)),
+            Stmt::Row(b) => format!("Row({})", block(code, b)),
+            Stmt::Label(e) => format!("Label({})", expr(code, e)),
+            Stmt::Button(e, does, floor) => format!("Button({}, {}, {})", expr(code, e), does, floor),
+            Stmt::Field(e, slot, tall) => format!("Field({}, {}, {})", expr(code, e), slot, tall),
+            Stmt::Tick(e, slot) => format!("Tick({}, {})", expr(code, e), slot),
+            Stmt::Slider(e, least, most, slot, whole) => format!("Slider({}, {}, {}, {}, {})", expr(code, e), expr(code, least), expr(code, most), slot, whole),
+            Stmt::Space => String::from("Space"),
+            Stmt::Every(e, does, floor) => format!("Every({}, {}, {})", expr(code, e), does, floor),
+            Stmt::Pick(e, slot) => format!("Pick({}, {})", expr(code, e), slot),
+            Stmt::Canvas(wide, tall, drawn, held) => format!(
+                "Canvas({}, {}, {}, [{}])",
+                wide,
+                tall,
+                block(code, drawn),
+                held.iter().map(|h| h.map_or(String::from("-"), |(does, floor, at)| format!("({}, {}, {})", does, floor, at))).collect::<Vec<_>>().join(", ")
+            ),
+            Stmt::Typed(does, floor, at) => format!("Typed({}, {}, {})", does, floor, at),
+            Stmt::Opened(does, floor, at) => format!("Opened({}, {}, {})", does, floor, at),
+            Stmt::Closing(does, floor) => format!("Closing({}, {})", does, floor),
+            Stmt::Window(e, wide, tall, inside, slot, which) => format!("Window({}, {}, {}, {}, {}, {})", expr(code, e), wide, tall, block(code, inside), slot, which),
+            Stmt::Dialog(e, inside) => format!("Dialog({}, {})", expr(code, e), block(code, inside)),
+            Stmt::Menu(e, items) => format!("Menu({}, [{}])", expr(code, e), items.iter().map(|(line, words, does, floor)| format!("({}, {}, {}, {})", line, expr(code, words), does, floor)).collect::<Vec<_>>().join(", ")),
+        }
+    }
+
+    /// An app as the checker made it: what its state starts as, its window, what the
+    /// things on its screen do, and its frame's places and names.
+    pub fn app(code: &Code) -> String {
+        let Some(app) = &code.app else { return String::new() };
+        let mut out = format!(
+            "app \"{}\" {} size {} {} slots {} [{}]\n  title {}\n",
+            super::on_a_line(&app.name),
+            app.line,
+            app.size.0,
+            app.size.1,
+            app.slots,
+            app.types.iter().map(|t| super::sort_text(code, t)).collect::<Vec<_>>().join(", "),
+            expr(code, &app.title)
+        );
+        for (k, (line, e)) in app.state.iter().enumerate() {
+            out += &format!("  state {} {} {}\n", line, if app.fresh[k] { "fresh" } else { "kept" }, expr(code, e));
+        }
+        for n in &app.names {
+            out += &format!("  name {} {} {} {}\n", n.name, n.slot, n.from, n.to);
+        }
+        out += &format!("  body {}\n", block(code, &app.body));
+        for (k, does) in app.does.iter().enumerate() {
+            out += &format!("  does {} {}\n", k, block(code, does));
+        }
+        out
+    }
+
+    /// The functions as the checker made them: each with its frame's places and their
+    /// sorts, its names and the lines each is in sight for, and its lines.
+    pub fn functions(code: &Code) -> String {
+        let mut out = String::new();
+        for f in &code.functions {
+            out += &format!(
+                "made {} {} ({}) slots {} [{}] returns {}\n",
+                f.name,
+                f.line,
+                f.params.iter().map(|c| c.to_string()).collect::<Vec<_>>().join(", "),
+                f.slots,
+                f.types.iter().map(|t| super::sort_text(code, t)).collect::<Vec<_>>().join(", "),
+                super::sort_text(code, &f.returns)
+            );
+            for n in &f.names {
+                out += &format!("  name {} {} {} {}\n", n.name, n.slot, n.from, n.to);
+            }
+            out += &format!("  body {}\n", block(code, &f.body));
+        }
+        out
+    }
+}
+
+/// A program's declarations, the values of its `let`s outside the functions and what its
+/// records' fields start as, as the checker in Rust made them, listed; or everything it
+/// says is wrong. None if something's wrong and `only_listing`.
+fn rust_values(source: &str, name: &str, beside: &[(String, String)], only_listing: bool) -> Option<String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    match bravotest::bravo::check_with(source, name, &mut find) {
+        Ok(code) => {
+            let mut out = code_listed(&code);
+            for (k, (line, e)) in code.constants.iter().enumerate() {
+                out += &format!("let {}: {} = {}\n", line, sort_text(&code, &code.constant_types[k]), made::expr(&code, e));
+            }
+            for r in &code.records {
+                for (k, first) in r.defaults.iter().enumerate() {
+                    if let Some(e) = first {
+                        out += &format!("first {}.{} = {}\n", r.name, r.fields[k].0, made::expr(&code, e));
+                    }
+                }
+            }
+            Some(out)
+        }
+        Err(_) if only_listing => None,
+        Err(problems) => Some(
+            problems
+                .iter()
+                .map(|p| match &p.file {
+                    Some(file) => format!("problem {} {}:{}:{}\n", file, p.line, p.col, p.message),
+                    None => format!("problem {}:{}:{}\n", p.line, p.col, p.message),
+                })
+                .collect(),
+        ),
+    }
+}
+
+fn bravo_values(source: &str, name: &str, beside: &[(String, String)]) -> Result<String, String> {
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
+    let v = crate::host_parts::run_with("compiler", "values_said", given, &mut Quiet)?;
+    Ok(String::from(v.text()))
+}
+
+/// What the made-up programs of values begin with: records, a choice, functions, and
+/// `let`s of every kind to be named by the values after them. With the sub-languages'
+/// `use` lines, and without.
+const VALUES_BEGIN: &str = "record P\n    a: whole\n    b: text = \"b\"\nend\n\nrecord Q\n    a: whole\n    b: list of whole\n    p: maybe P = nothing\nend\n\nchoice Shape\n    spot\n    hoop(r: number)\n    crate(w: number, h: number)\nend\n\nfunction f() returns whole can fail\n    fail \"no\"\nend\n\nfunction g(a: whole)\nend\n\nfunction helper(a: list of any T) returns maybe T can fail\n    fail \"no\"\nend\n\nfunction pick_one(t: table of text to any T, d: T) returns T\n    return d\nend\n\nfunction or_this(m: maybe any T, d: T) returns T\n    return d\nend\n\nfunction keyed(t: table of whole to any V, m: maybe V) returns list of V\n    return values(t)\nend\n\nlet v1 = [1, 2, 3]\nlet v2 = 5\nlet v3: maybe whole = nothing\nlet v4 = P(a: 1, b: \"b\")\nlet v5 = [\"k\": 1]\nlet v6 = \"words\"\nlet v7 = 2.5\nlet v8 = hoop(1.5)\nlet v9: list of byte = [1, 2]\nlet v10: maybe P = nothing\n";
+
+/// Values a checker has to be careful about, right and wrong.
+const VALUES: &[&str] = &[
+    "1", "-1", "1.5", "-2.5", "true", "false", "nothing", "\"a\"", "\"a{1}b\"", "\"{v2}\"", "\"{g(1)}\"", "\"{missing}\"", "\"\"", "[]", "[:]", "[1, 2]", "[1, 2.5]", "[1.5, 2]", "[\"a\", 1]", "[[1], [2]]", "[[1], []]", "[nothing]", "[nothing, 1]", "[1, nothing]",
+    "[\"k\": 1]", "[1: \"a\", 2: \"b\"]", "[\"a\": 1, 2: 3]", "[1.5: 2]", "[\"k\": nothing]", "[\"k\": []]", "[\"k\": 1, \"m\": 2.5]", "[v4: 1]", "[255, 256]", "[-1]", "[-32769, 40000]", "[1, -2147483649]", "[v2]", "[v2, 300]", "[- - 5]",
+    "v1", "v2", "v3", "v4", "v5", "v6", "v7", "v8", "v9", "v10", "later", "missing", "pi", "red", "count", "spot", "hoop", "dot", "ring", "P", "sum", "ink", "f", "helper", "problem", "x",
+    "1 + 2", "1 + 2.5", "1.5 + 2", "\"a\" + \"b\"", "1 - \"a\"", "2 * 3", "7 / 2", "7 div 2", "7 mod 2", "7.5 div 2", "7 mod 2.5", "1 & 2", "\"a\" & \"b\"", "\"a\" & 1", "[1] & [2]", "[1] & [\"a\"]", "[1] & 2", "[] & [1]", "[1] & []", "v9 & v9", "v1 & v9",
+    "1 is 1", "1 is 1.5", "\"a\" is 1", "nothing is nothing", "v3 is nothing", "v3 is 1", "v4 is v4", "v4 is v8", "1 is not 2", "1 < 2", "1.5 < 2", "1 <= 2.5", "\"a\" < \"b\"", "true < false", "1 < \"a\"", "v3 > 1", "v3 + 1", "v3 & \"a\"", "not true", "not 1",
+    "true and false", "1 and true", "true or 1", "true and (1 < 2)", "-true", "-\"a\"", "- -1", "-v2", "-v7", "-v3", "1024 * 1024", "9223372036854775807 + 1", "-9223372036854775807 - 1", "4611686018427387904 * 2", "4611686018427387904 * -2", "-4611686018427387904 * 2",
+    "3037000500 * 3037000500", "3037000499 * 3037000499", "-(-9223372036854775807 - 1)", "9223372036854775807 - -1", "-9223372036854775807 + -2", "0 * (-9223372036854775807 - 1)", "(-9223372036854775807 - 1) * -1", "(-9223372036854775807 - 1) * 1", "2 * 3 + 4 * 5", "1.5 * 2",
+    "-1.5 * 2", "- 0.0", "1 + 2 - 3 * 4", "(1 + 2) * 3", "7 / 2 + 1", "7 div 2 + 1.5",
+    "nothing or else 1", "v2 or else 2", "v3 or else 2", "v3 or else 2.5", "v3 or else \"a\"", "v10 or else v4", "find(v1, 1) or else 0", "first([\"a\"]) or else \"b\"", "whole(\"1\") or else 0", "number(\"1.5\") or else 0", "number(\"1\") or else 1", "missing or else 1",
+    "v3 or else missing", "(v3 or else 1) + 1", "v3 or else v3", "try 1", "try f()", "try f() else 0", "try g(1) else nothing", "try missing() else 1", "f()", "g(1)", "g()", "g(1, 2)", "g(\"a\")", "g(change v2)", "helper([1])", "helper([])", "missing(1)", "missing(missing)",
+    "P(a: 1)", "P(a: \"x\")", "P()", "P(a: 1, a: 2)", "P(b: \"c\")", "P(a: 1, b: \"c\")", "P(a: 1, zz: 2)", "P(a: 1.5)", "Q(a: 1, b: [1])", "Q(a: 1, b: [])", "Q(a: 1, b: [1.5])", "Q(a: 1, b: [1], p: v4)", "Q(a: 1, b: [1], p: nothing)", "Q(a: 1)", "Missing(a: 1)", "Shape(1)",
+    "hoop(1.5)", "hoop(1)", "hoop(\"a\")", "hoop()", "hoop(1, 2)", "crate(2, 3)", "crate(2)", "hoop(change v7)", "spot()", "spot(1)", "P(a: 1).a", "P(a: 1).b", "P(a: 1).zz", "v4.a", "v4.b & \"x\"", "v2.a", "v3.a", "v10.a", "missing.a", "v1[1]", "v1[\"a\"]", "v1[1.5]", "v5[\"k\"]", "v5[1]",
+    "v5[\"k\"] or else 0", "v6[1]", "v3[1]", "v2[1]", "v9[1]", "v9[1] + 1", "missing[1]", "[1, 2][1]", "[\"k\": 1][\"k\"]", "(v10 or else v4).a", "v4.a.a", "[v4][1].a", "[[1, 2], [3]][1][2]",
+    "count([1, 2])", "count(\"abc\")", "count(v5)", "count(1)", "count()", "count([1], [2])", "count([])", "count([:])", "count(change v1)", "count(v3)", "bytes([1, 2])", "bytes([256])", "bytes([1.5])", "bytes(\"a\")", "bytes(v9)", "bytes([])", "bytes(v1)", "int16s([40000])",
+    "int16s([1])", "int32s([-1])", "int32s(v9)", "upper(\"a\")", "upper(1)", "lower(\"A\")", "trim(\" a \")", "trim()", "part(\"abc\", 1, 2)", "part(\"abc\", 1.5, 2)", "part(\"abc\", 1)", "split(\"a,b\", \",\")", "split(\"a\", 1)", "join([\"a\"], \",\")", "join([1], \",\")", "join([], \",\")",
+    "join(v1, \",\")", "starts_with(\"a\", \"b\")", "ends_with(\"a\", 1)", "replace(\"a\", \"b\", \"c\")", "replace(\"a\", \"b\")", "number(1)", "number(1.5)", "number(\"1\")", "number(true)", "number(v3)", "whole(1)", "whole(1.5)", "whole(\"1\")", "whole(nothing)", "whole(missing)",
+    "text(1)", "text([])", "text(nothing)", "text([1])", "text(v4)", "text(g(1))", "truth(1)", "round(1.5)", "round(1)", "round(\"a\")", "floor(2.5)", "ceiling(2)", "abs(-1)", "abs(-1.5)", "abs(\"a\")", "abs(change v2)", "abs(missing)", "min(1, 2)", "min(1, 2.5)", "min(\"a\", 1)",
+    "min(missing, 1)", "max(1.5, 2.5)", "max(1)", "sqrt(2)", "sqrt(4.0)", "sqrt(\"a\")", "sqrt()", "sin(1)", "cos(0)", "tan(1)", "asin(1)", "acos(1)", "atan2(1, 2)", "atan2(1)", "power(2, 10)", "power(2.5, \"a\")", "random(1, 6)", "random(1.5, 6)", "ask(\"q\")", "ask(1)",
+    "copy(\"a\")", "copied()", "copied(1)", "contains([1, 2], 1)", "contains(\"abc\", \"b\")", "contains(1, 2)", "contains([], 1)", "contains([1, 2], \"a\")", "contains(missing, 1)", "contains(v9, 1)", "find([\"a\"], \"a\")", "find(\"abc\", 1)", "first([1])", "last([\"a\"])",
+    "first(1)", "first([])", "first([v3])", "first(v9)", "last(missing)", "keys([\"k\": 1])", "values([\"k\": 1])", "has([\"k\": 1], \"k\")", "has([\"k\": 1], 1)", "keys([1])", "values(missing)", "has(v5)", "add(change v1, 1)", "remove(change v1, 1)", "clear(change v1)",
+    "sort(change v1)", "reverse(change v1)", "insert(change v1, 1, 2)", "add(v1, 1)", "add([1], 2)", "add(change v2, 1)", "add(change missing, 1)", "add(change v4.a, 1)", "remove(change v5, \"k\")", "remove(change v5, 1)", "remove(change v2, 1)", "clear(change v5)",
+    "clear(change v6)", "sort(change v5)", "sort(change [v4])", "reverse(change v6)", "clear(v1)",
+    "colour(1, 2, 3)", "colour(1.5, 2, 3)", "colour(1, 2)", "colour(change v2, 2, 3)", "ink(red)", "ink(1)", "red", "sum([1, 2])", "sum([1.5])", "sum(v1)", "sum(v9)", "sum([\"a\"])", "sum([])", "mean([\"a\"])", "tally([\"a\"])", "tally([1])", "words_in(\"a b\")",
+    "sorted([2, 1])", "largest(v1)", "bits_and(1, 2)", "bits_and(1.5, 2)", "shift_left(1, 2)", "unsigned([1, 2], 1, 2)", "unsigned(bytes([1, 2]), 1, 2)", "unsigned(v9, 1, 2)", "unsigned(v1, 1, 2)", "unsigned([1.5], 1, 2)", "unsigned(\"a\", 1, 2)", "text_at([65], 1, 1)",
+    "bytes_of_text(\"a\")", "bytes_at(v9, 1, 1)", "sha256_of(bytes([1]))", "sha256_of(v1)", "hex_text(255, 2)", "cores()", "cores(1)", "memory()", "battery()", "battery() or else 0", "read_bytes(\"f\")", "read_bytes(\"f\") or else []", "kept(\"x\")", "kept(\"x\") or else 0",
+    "kept(\"x\") or else []", "kept(\"x\") or else v4", "kept()", "kept(1)", "keep(\"x\", 1)", "keep(\"x\", [])", "keep(\"x\", g(1))", "wait(1)", "circle(1, 2, 3)", "line(1, 2, 3, 4)", "double_at(v9, 1)", "single(1.5)", "single(1)", "float_bytes(1.5)", "count_ones(7)",
+    "crc32_over(v9, 1, 2, 0)", "crc32_over(v1, 1, 2, 0)", "low_bits(v2, 8)", "bits_not(v7)",
+    // (Sums plain to see that come to exactly the most or the least a whole number holds, and
+    // to one past it: seen in a `let` that names the first, which is the number itself or not.)
+    "-9223372036854775807 + -1", "9223372036854775806 + 1", "9223372036854775807 + 0", "0 + 9223372036854775807", "9223372036854775806 - -1", "-9223372036854775806 - 2", "-9223372036854775807 - 2", "9223372036854775807 - 0", "0 - 9223372036854775807",
+    "4611686018427387904 * -3", "-3037000500 * 3037000500", "3074457345618258603 * -3", "-3074457345618258603 * 3", "3074457345618258602 * -3", "1537228672809129302 * -6", "2 * -4611686018427387904", "-2 * 4611686018427387904", "-2 * -4611686018427387904",
+    "1 * 9223372036854775807", "-1 * 9223372036854775807", "9223372036854775807 * -1", "3 * 3074457345618258602", "0 * 0", "1 + 2 * 3", "true and false", "1.5 + 2.5", "- 5", "- -5", "-(1 + 2)", "2 - 3 - 4",
+    // (What an `any` sort is learnt to be, through a table and through a maybe.)
+    "pick_one(v5, 2)", "pick_one(v5, \"a\")", "pick_one([:], 1)", "pick_one([\"k\": 1.5], 2)", "pick_one(v1, 1)", "pick_one([1: 2], 3)", "or_this(v3, 1)", "or_this(v3, \"a\")", "or_this(1, 2)", "or_this(nothing, 2)", "or_this(v10, v4)", "or_this(1.5, 2)",
+    "or_this(v3, 2.5)", "or_this(\"a\", 1)", "keyed(v5, 1)", "keyed([1: \"a\"], \"b\")", "keyed([1: \"a\"], nothing)", "keyed([1: \"a\"], 2)", "keyed([:], 1)", "keyed(v1, 1)", "keyed([1: [1]], [2])", "keyed([1: 1.5], v3)", "keyed([1: 2], v3)", "keyed([1: v3], 2)", "pick_one([\"k\": v3], 1)", "or_this(v3, v3)",
+    // (An `any` sort handed what says nothing of what it is; more handed than is taken,
+    // with something wrong in what's over; the least there is, and one taken from it.)
+    "or_this([], 1)", "or_this([:], 1)", "or_this(g(1), 1)", "or_this([], [1])", "or_this([:], [\"k\": 1])", "pick_one([\"k\": []], [1])", "pick_one([\"k\": [:]], 1)", "or_this(missing, 1)", "g(1, missing)", "g(1, 2, missing)", "g(1, missing, also)", "f(missing)", "h2(1, 2, 3, missing)",
+    "(-9223372036854775807 - 1) - 1", "-9223372036854775807 - 1 - 1", "(-9223372036854775807 - 1) + -1", "9223372036854775807 + 1 - 1", "(-9223372036854775807 - 1) - 0", "(-9223372036854775807 - 1) + 0", "(-9223372036854775807 - 1) - -1",
+    // (More handed over than is taken, the one too many on a line of its own with something
+    // wrong in it: what's wrong is said once a line, so only there does it show.)
+    "g(\n    1,\n    missing,\n)", "hoop(\n    1.5,\n    missing,\n)", "circle(\n    1,\n    2,\n    3,\n    missing,\n)", "count(\n    [1],\n    missing,\n)", "helper(\n    [1],\n    missing,\n)", "g(\n    1,\n    2,\n    missing,\n)",
+    "P(\n    a: 1,\n    b: \"c\",\n    zz: missing,\n)", "or_this(\n    v3,\n    1,\n    missing,\n)", "spot(\n    missing,\n)",
+    // (Questions asked of a list, and `or`, right ones too: in a `let` they're in the image.)
+    "from n in v1 where n > 1 select n * 2", "from n in v1 sort by n", "from n in v1 select \"{n}\"", "from n in v1 where n > 1", "from n in v1 where n sort by n", "from n in v5 select n", "from p in [v4] where p.a > 0 sort by p.b select p.a",
+    "from n in missing select n", "from v2 in v1 select v2", "from n in v1 where n > 1 sort by -n select n + 0.5", "from n in v9 select n", "from n in v1 select missing", "true or false", "v2 > 1 or v3 is nothing", "false or (1 < 2)", "(1 < 2) or (v6 is \"a\") and not (v7 > 1)",
+];
+
+/// Sorts a `let` or a field can be said to be, right and wrong for the values above.
+const VALUE_SORTS: &[&str] = &[
+    "whole", "number", "text", "truth", "list of whole", "list of number", "list of byte", "list of int16", "list of int32", "list of text", "list of P", "maybe whole", "maybe number", "maybe P", "maybe list of byte", "maybe list of whole", "table of text to whole",
+    "table of whole to text", "table of text to number", "P", "Shape", "Colour", "list of maybe whole", "table of text to list of whole", "maybe text", "list of list of whole", "maybe Shape", "list of Shape",
+];
+
+/// (made-up programs of values, how many have something wrong, how many different
+/// sentences; Bravo files compared, files left out)
+type ValuesCounts = (usize, usize, usize, usize, usize);
+
+fn same_values() -> Result<ValuesCounts, String> {
+    let mut d = Dice(0x7a1_0e5_0f_a_1e7_0006);
+    let (mut made, mut wrong) = (0, 0);
+    let mut sentences = std::collections::BTreeSet::new();
+    let mut programs: Vec<String> = Vec::new();
+    for uses in ["use graphics\nuse data\nuse machine\nuse store\nuse time\n\n", ""] {
+        for v in VALUES {
+            programs.push(format!("{}{}let x = {}\nlet later = 1\nlet after = x\n", uses, VALUES_BEGIN, v));
+            for t in VALUE_SORTS {
+                programs.push(format!("{}{}let x: {} = {}\nlet later = 1\nlet after = [x]\n", uses, VALUES_BEGIN, t, v));
+                if uses.is_empty() {
+                    continue;
+                }
+                programs.push(format!("{}{}record D\n    a: whole\n    d: {} = {}\nend\n\nlet made = D(a: 1)\n", uses, VALUES_BEGIN, t, v));
+            }
+        }
+    }
+    // Several of them one after another, each named for the next to use; and two-sided
+    // things and calls made of two of them.
+    for _ in 0..12_000 {
+        let mut program = format!("use graphics\nuse data\nuse machine\n\n{}", VALUES_BEGIN);
+        for k in 0..1 + d.below(4) {
+            let (a, b) = (d.pick(VALUES), d.pick(VALUES));
+            let value = match d.below(12) {
+                0 => format!("{} + {}", a, b),
+                1 => format!("{} is {}", a, b),
+                2 => format!("{} & {}", a, b),
+                3 => format!("{} or else {}", a, b),
+                4 => format!("[{}, {}]", a, b),
+                5 => format!("[{}: {}]", a, b),
+                6 => format!("min({}, {})", a, b),
+                7 => format!("Q(a: {}, b: {})", a, b),
+                8 => format!("contains({}, {})", a, b),
+                9 => format!("\"{{{}}} and {{{}}}\"", a.replace('"', "'"), b.replace('"', "'")),
+                10 => format!("{} < {}", a, b),
+                _ => String::from(*a),
+            };
+            if d.below(3) == 0 {
+                program += &format!("let w{}: {} = {}\n", k, d.pick(VALUE_SORTS), value);
+            } else {
+                program += &format!("let w{} = {}\n", k, value);
+            }
+            if d.below(4) == 0 {
+                program += &format!("let u{} = w{}\n", k, k);
+            }
+        }
+        programs.push(program);
+    }
+    for text in fewer(programs) {
+        let was = rust_values(&text, "main", &[], false).unwrap_or_default();
+        let is = bravo_values(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            return Err(format!("a made-up program, which ends:\n{}\n  line {} of what they say:\n    the Rust:  {}\n    the Bravo: {}", &text[text.len().saturating_sub(300)..], k + 1, a.get(k).unwrap_or(&"(nothing more)"), b.get(k).unwrap_or(&"(nothing more)")));
+        }
+        made += 1;
+        if was.starts_with("problem ") {
+            wrong += 1;
+            for line in was.lines() {
+                sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`").chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
+            }
+        } else {
+            image_same(&text, "main", &[])?;
+        }
+    }
+    // Every Bravo file in the repository with the files beside it.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
+        files_under(&root.join(inside), &mut files);
+    }
+    let (mut compared, mut left_out) = (0, 0);
+    for f in &files {
+        let Ok(text) = crate::seen::text(f) else { continue };
+        let folder = f.parent().unwrap_or(Path::new("."));
+        let mut beside: Vec<(String, String)> = Vec::new();
+        for other in files.iter().filter(|o| o.parent() == Some(folder)) {
+            if let (Some(name), Ok(text)) = (other.file_stem().and_then(|n| n.to_str()), crate::seen::text(other)) {
+                beside.push((name.to_lowercase(), text));
+            }
+        }
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let Some(was) = rust_values(&text, name, &beside, true) else {
+            left_out += 1;
+            continue;
+        };
+        let is = bravo_values(&text, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            let cut = |l: Option<&&str>| l.map_or(String::from("(nothing more)"), |l| l.chars().take(900).collect::<String>());
+            return Err(format!("{}\n  line {} of what they say:\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, cut(a.get(k)), cut(b.get(k))));
+        }
+        compared += 1;
+    }
+    Ok((made, wrong, sentences.len(), compared, left_out))
+}
+
+pub fn exact_values(score: &mut Score) {
+    if !wanted("values") {
+        return;
+    }
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_values).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (made, wrong, sentences, compared, left_out) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "the compiler in Bravo, values: {} made-up programs of `let`s and records' first values ({} with something wrong, in {} different sentences): every sentence, and what every value is made into, the Rust's; and the same for the `let`s and first values of {} Bravo files ({} more are wrong further in)",
+            made, wrong, sentences, compared, left_out
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
+/// A program's declarations and every function's lines as the checker in Rust made them,
+/// listed; or everything it says is wrong. None if something's wrong and `only_listing`.
+fn rust_lines(source: &str, name: &str, beside: &[(String, String)], only_listing: bool) -> Option<String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    match bravotest::bravo::check_with(source, name, &mut find) {
+        Ok(code) => Some(code_listed(&code) + &made::functions(&code) + &made::app(&code)),
+        Err(_) if only_listing => None,
+        Err(problems) => Some(
+            problems
+                .iter()
+                .map(|p| match &p.file {
+                    Some(file) => format!("problem {} {}:{}:{}\n", file, p.line, p.col, p.message),
+                    None => format!("problem {}:{}:{}\n", p.line, p.col, p.message),
+                })
+                .collect(),
+        ),
+    }
+}
+
+fn bravo_lines(source: &str, name: &str, beside: &[(String, String)]) -> Result<String, String> {
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
+    let v = crate::host_parts::run_with("compiler", "lines_said", given, &mut Quiet)?;
+    Ok(String::from(v.text()))
+}
+
+/// What the made-up programs of lines have after what the values' begin with: a function
+/// that gives something back, and one that changes what it's handed.
+const LINES_BEGIN: &str = "function h(a: whole) returns whole\n    return a\nend\n\nfunction ch(change a: list of whole)\nend\n\nfunction two(change a: list of whole, change b: list of whole)\nend\n\nfunction fill(change a: list of any T, b: T)\nend\n\n";
+
+/// Statements a checker has to be careful about, right and wrong (in a function that
+/// takes `change p: list of whole` and `q: maybe whole`).
+const STATEMENTS: &[&str] = &[
+    "let a = 1", "var a = 1", "let a: number = 1", "let a: whole = 1.5", "let a = missing", "let p = 1", "let v2 = 1", "let spot = 1", "let count = 1", "let circle = 1", "let a = []", "let a: list of whole = []", "let a = nothing", "let a: maybe whole = nothing",
+    "var a = v1\nadd(change a, 1)", "let a = v1\nadd(change a, 1)", "let a = g(1)", "let a = h(1)", "let a = f()", "let a = try f()", "let a = try f() else 0", "let a = try h(1) else 0", "let a: text = try f() else 0", "var a: list of byte = [1, 2]\nadd(change a, 300)",
+    "let a = 1\nlet a = 2", "let a = 1\nlet b = a + 1\nlet c = b * a", "let problem = 1", "let h = 1", "let t = 1", "let P = 1", "var a: maybe P = nothing\na = v4", "var a = v10\nlet b = a.a",
+    "var a = 1\na = 2", "let a = 1\na = 2", "var a = 1\na = \"x\"", "p[1] = 2", "p[1] = \"a\"", "p[\"a\"] = 1", "q = 1", "q = nothing", "q = 1.5", "v2 = 3", "missing = 1", "var r = v4\nr.a = 2", "var r = v4\nr.zz = 2", "var r = v4\nr.b = 1", "let r = v4\nr.a = 2",
+    "var t5 = v5\nt5[\"k\"] = 2", "var t5 = v5\nt5[1] = 2", "var t5 = v5\nt5[\"k\"] = nothing", "var a = 1\na[1] = 2", "var a = 1.5\na = 2", "var r = [v4]\nr[1].a = 5", "var r = [v4]\nr[1].a.a = 5", "v1[1] = 2", "v4.a = 2", "p = []", "p = [1.5]", "p = v9", "var a = []\na = [1]",
+    "var a = v8\na = spot", "var a = v8\na = hoop(2)", "var a = v8\na = 1", "var a = [[1]]\na[1][1] = 2", "var a = [\"k\": [1]]\na[\"k\"][1] = 2", "var a = \"x\"\na[1] = \"y\"", "var a = v10\na.a = 1",
+    "if true then\n    let a = 1\nend", "if 1 then\nend", "if v2 > 1 then\n    return 1\nelse\n    return 2\nend", "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    return 2\nend", "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    return 2\nelse\n    fail \"x\"\nend",
+    "if have x = q then\n    return x\nend", "if have x = v2 then\nend", "if have x = nothing then\nend", "if have x = missing then\n    let y = x\nend", "if have x = v3 then\n    let y = x + 1\nelse\n    let y = 2\nend", "if have p = q then\nend", "if have x = q then\nend\nlet x = 1",
+    "if have x = first(p) then\n    return x\nend", "if have x = v10 then\n    return x.a\nend", "if have x = q then\n    x = 2\nend", "if true then\n    let a = 1\nelse\n    let a = 2\nend\nlet a = 3", "if have x = q then\n    return x\nelse if have x = v3 then\n    return x\nend",
+    "if q is nothing then\n    return 0\nend", "if not true then\n    leave\nend", "if g(1) then\nend", "if true then\n    if true then\n        return 1\n    else\n        return 2\n    end\nelse\n    return 3\nend",
+    "while true\n    leave\nend", "while 1\nend", "while v2 > 0\n    skip\nend", "while true\n    return 1\nend", "repeat 3 times\n    let a = 1\nend", "repeat 1.5 times\nend", "repeat v2 times\n    leave\nend", "leave", "skip", "repeat count(p) times\n    while true\n        leave\n    end\n    skip\nend",
+    "for each x in p\n    let y = x + 1\nend", "for each x in v5\nend", "for each k, v in v5\n    let y = v + 1\nend", "for each k, v in p\nend", "for each x in []\nend", "for each x in [:]\nend", "for each x in 5\nend", "for each x in missing\n    let y = x\nend",
+    "for each x in v9\n    let y = x + 1\nend", "for each change x in p\n    x = x + 1\nend", "for each change x in p\n    add(change p, 1)\nend", "for each change x in v1\nend", "for each change x in v2\nend", "for each change x, y in p\nend", "for each x in p\n    x = 1\nend",
+    "for each change x in p\n    p[1] = 2\nend", "var l = [v4]\nfor each change r in l\n    r.a = 2\nend", "for each x in [1, 2]\n    skip\nend", "for each x in p\nend\nfor each x in p\nend", "for each x in p\n    let x = 1\nend", "for each k, k in v5\nend", "for each q in p\nend",
+    "for each change x in missing\nend", "for each change x in p\n    for each change y in p\n    end\nend", "var l = [[1]]\nfor each change x in l\n    for each change y in x\n        y = 2\n    end\n    add(change x, 1)\nend", "for each change x in p\n    clear(change p)\nend\nclear(change p)",
+    "for each x in p\n    add(change p, x)\nend", "for each x in \"abc\"\nend", "for each x in q\nend", "for each change x in h(1)\nend", "var l = [\"k\": [1]]\nfor each change x in l[\"k\"]\n    x = 2\nend", "for each k, v in v5\n    v = 2\nend",
+    "for k from 1 to 3\n    let a = k\nend", "for k from 1.5 to 3\nend", "for k from 1 to \"a\"\nend", "for k from 1 to 10 step 2\nend", "for k from 10 to 1 step -1\nend", "for k from 1 to 3 step 1.5\nend", "for k from 1 to 3\n    k = 2\nend", "for p from 1 to 3\nend",
+    "for k from 1 to count(p)\n    for j from k to 3\n        skip\n    end\n    leave\nend", "for k from 1 to 3\nend\nlet k = 1", "for k from missing to 3 step missing\nend",
+    "when v8\n    is spot\n        return 1\n    is hoop(r)\n        return 2\n    is crate(w, h)\n        return 3\nend", "when v8\n    is spot\n        return 1\n    else\n        return 2\nend", "when v8\n    is spot\n        return 1\nend", "when v8\n    is spot\n        return 1\n    is hoop\n        return 2\nend",
+    "when v8\n    is spot, hoop\n        return 1\n    is crate(w)\n        return 2\nend", "when v8\n    is spot, hoop(r)\n        return 1\n    else\n        skip\nend", "when v8\n    is spot\n        return 1\n    is spot\n        return 2\n    else\n        return 3\nend",
+    "when v8\n    is square\n        return 1\n    else\n        return 3\nend", "when v8\n    is 1\n        return 1\n    else\n        return 3\nend", "when v8\n    is hoop(p)\n        return 1\n    else\n        return 3\nend",
+    "when v8\n    is hoop(r)\n        let a = r + 1\n    is crate(r, h)\n        let a = r + h\n    else\n        let a = 1\nend", "when v2\n    is 1\n        return 1\n    is 2, 3\n        return 2\n    else\n        return 3\nend", "when v2\n    is 1\n        return 1\nend",
+    "when v2\n    is 1\n        return 1\n    is 1\n        return 1\n    else\n        return 3\nend", "when v2\n    is -1\n        return 1\n    is \"a\"\n        return 2\n    else\n        return 3\nend", "when v6\n    is \"a\"\n        return 1\n    is \"b\", \"a\"\n        return 2\n    else\n        return 3\nend",
+    "when v6\n    is \"a\"\n        return 1\nend", "when true\n    is true\n        return 1\n    is false\n        return 2\nend", "when v2 > 1\n    is true\n        return 1\nend", "when v2 > 1\n    is true\n        return 1\n    is true\n        return 1\n    else\n        return 2\nend",
+    "when v7\n    is 1\n        return 1\n    else\n        return 2\nend", "when v7\n    is 1\n        return 1\nend", "when missing\n    is 1\n        return 1\nend", "when v4\n    else\n        return 2\nend", "when v8\n    is hoop(r)\n        return 1\n    is crate(r, r)\n        return 2\n    is spot\n        return 3\nend",
+    "when q\n    is 1\n        return 1\n    else\n        return 2\nend", "when v8\n    is spot\n        when v2\n            is 1\n                return 1\n            else\n                return 2\n        end\n    else\n        return 3\nend",
+    "return 1", "return", "return \"a\"", "return 1.5", "return q", "return q or else 0", "return f()", "return try f()", "return h(1)", "return g(1)", "return missing", "show 1", "show g(1)", "show []", "show nothing", "show missing", "show \"{v2} of {q or else 0}\"", "show p", "show v8",
+    "fail \"no\"", "fail 1", "fail \"{v2}\"", "fail missing", "g(1)", "f()", "h(1)", "try f()", "1", "v2", "missing(1)", "add(change p, 1)", "add(change q, 1)", "add(p, 1)", "ch(change p)", "ch(p)", "ch(change v1)", "ch(change q)", "remove(change p, 1)", "clear(change p)",
+    "try f() else\n    show problem\nend", "try g(1) else\n    show problem\nend", "try f() else\n    try f() else\n        show problem\n    end\n    show problem\nend", "try f() else\n    let problem = 1\nend", "try f() else\n    return 0\nend\nshow problem", "try (f()) else\nend",
+    "try helper(p) else\n    fail problem\nend", "try h(f()) else\nend", "try f() else\n    problem = \"x\"\nend", "try missing() else\nend", "try count(p) else\nend",
+    "together\n    g(1)\n    g(2)\nend", "together\n    let a = h(1)\n    let b = h(2)\nend\nreturn a + b", "together\nend", "together\n    var a = h(1)\nend", "together\n    let a = 1\nend", "together\n    f()\nend", "together\n    let a = h(1)\n    let b = h(a)\nend",
+    "together\n    return 1\nend", "together\n    add(change p, 1)\nend", "together\n    ch(change p)\nend", "together\n    let a: number = h(1)\nend\nlet z = a", "together\n    let a = (h(1))\nend\nlet z = a + 1", "together\n    let a = g(1)\nend", "together\n    let p = h(1)\nend",
+    "together\n    count(p)\nend", "together\n    let a = h(1)\n    let a = h(2)\nend", "together\n    let a = try f() else 0\nend", "together\n    let a = try f()\nend", "together\n    h(1)\n    let a: text = h(2)\n    g(h(3))\nend", "together\n    let a = h(1)\nend\nlet a = 2",
+    "together\n    let a = missing(1)\nend", "together\n    g(\"a\")\n    h()\nend", "while true\n    together\n        g(1)\n    end\n    leave\nend",
+    // (Something handed over to be changed that's the wrong sort for it, or just the right.)
+    "var a = 1\nch(change a)", "var a = [1.5]\nch(change a)", "var a = v9\nch(change a)", "var a: list of whole = []\nch(change a)", "var a = [v4]\nch(change a[1].b)", "var a = [[1]]\nch(change a[1])", "var a = [\"k\": [1]]\nch(change a[\"k\"])", "var a = v4\nch(change a.a)",
+    "var a = missing\nch(change a)", "var a = \"x\"\nadd(change a, 1)", "var a = [1]\nadd(change a, \"x\")", "var a = [1]\ninsert(change a, \"x\", 2)",
+    // (Two things handed over to be changed that are, or may be, or can't be the same.)
+    "var a = [[1], [2]]\ntwo(change a[1], change a[2])", "var a = [1]\nvar b = [2]\ntwo(change a, change b)", "two(change p, change p)", "var a = [[1]]\ntwo(change a[1], change p)", "var r = Q(a: 1, b: [1])\ntwo(change r.b, change r.b)",
+    "var r = Q(a: 1, b: [1])\nvar s = r\ntwo(change r.b, change s.b)", "var a = [[1], [2]]\ntwo(change a[1], change a)", "var r = [Q(a: 1, b: [1])]\ntwo(change r[1].b, change p)", "var r = [Q(a: 1, b: [1])]\ntwo(change r[1].b, change r[2].b)",
+    "var a = [\"k\": [1]]\ntwo(change a[\"k\"], change p)", "var a = [[1]]\ntwo(change (a[1]), change a[1])", "var r = Q(a: 1, b: [1])\nvar l = [[1]]\ntwo(change r.b, change l[r.a])", "two(change p)", "two(change p, change p, change p)",
+    // (A function with an `any` sort handed something to change.)
+    "var a = [1]\nfill(change a, 2)", "var a = [1]\nfill(change a, \"x\")", "var a = 1\nfill(change a, 2)", "var a = [\"k\": [1]]\nfill(change a[\"k\"], 2)", "var a = [1]\nfill(a, 2)", "var a = [1]\nfill(change a, change a)",
+    "var a = [1]\nfill(change a, 2,\n    missing)", "fill(change p, q)", "var a = [1.5]\nfill(change a, 2)", "var a: list of text = []\nfill(change a, 2)", "var a = [[1]]\nfill(change a[1], 2)", "var a = [[1]]\nfill(change a, [2])", "fill(change missing, 2)",
+    "var a = v4\nfill(change a, 2)", "var a = [v4]\nfill(change a, v4)", "let a = [1]\nfill(change a, 2)", "fill(change p, 2)\nfill(change p,\n    2,\n    3,\n    missing)",
+    // (Ways through that give nothing back, each in a different place among ways that do.)
+    "if v2 > 1 then\n    let a = 1\nelse if v2 > 0 then\n    return 2\nelse\n    return 3\nend", "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    let a = 1\nelse\n    return 3\nend", "if v2 > 1 then\n    return 1\nelse\n    let a = 1\nend",
+    "if v2 > 1 then\n    return 1\nelse if v2 > 0 then\n    return 2\nelse if v2 > -1 then\n    show 1\nelse\n    return 3\nend", "when v2\n    is 1\n        let a = 1\n    is 2\n        return 2\n    else\n        return 3\nend",
+    "when v2\n    is 1\n        return 1\n    is 2\n        let a = 1\n    else\n        return 3\nend", "when v2\n    is 1\n        return 1\n    is 2\n        return 2\n    else\n        let a = 1\nend",
+    "when v8\n    is spot\n        return 1\n    is hoop(r)\n        let a = 1\n    is crate(w, h)\n        return 3\nend", "when v8\n    is spot\n        let a = 1\n    is hoop(r)\n        return 2\n    is crate(w, h)\n        return 3\nend",
+    "when v8\n    is spot\n        return 1\n    is hoop(r)\n        return 2\n    is crate(w, h)\n        show w\nend", "when v2 > 1\n    is true\n        return 1\n    is false\n        fail \"x\"\nend", "when v2 > 1\n    is true\n        show 1\n    is false\n        return 2\nend",
+    "while true\n    return 1\nend\nif true then\n    fail \"x\"\nend", "if true then\n    when v2\n        is 1\n            return 1\n        else\n            fail \"x\"\n    end\nelse\n    return 2\nend",
+];
+
+/// What a statement can stand inside (`{}`: where), for the made-up programs.
+const AROUND: &[&str] = &[
+    "while v2 > 0\n{}\nend", "for each x9 in p\n{}\nend", "if have x9 = q then\n{}\nelse\n{}\nend", "repeat 2 times\n{}\nend", "for each change x9 in p\n{}\nend", "try f() else\n{}\nend", "when v8\n    is spot\n{}\n    is hoop(x9)\n{}\n    else\n{}\nend",
+    "for x9 from 1 to 3\n{}\nend", "if v2 > 1 then\n{}\nend", "for each x8, x9 in v5\n{}\nend", "when v2\n    is 1\n{}\n    else\n{}\nend",
+];
+
+fn pushed_in(text: &str, by: usize) -> String {
+    text.lines().map(|l| format!("{}{}", " ".repeat(by), l)).collect::<Vec<_>>().join("\n")
+}
+
+/// A statement inside one of the things it can stand inside (in each of its places).
+fn inside(around: &str, statement: &str) -> String {
+    let mut out = Vec::new();
+    for line in around.lines() {
+        if line == "{}" {
+            // (As far in as the line before it, and four more.)
+            let before = out.last().map_or(0, |l: &String| l.len() - l.trim_start().len());
+            out.push(pushed_in(statement, before + 4));
+        } else {
+            out.push(String::from(line));
+        }
+    }
+    out.join("\n")
+}
+
+/// A statement with the short names it makes called something else (`a`: `a2`).
+fn other_names(statement: &str) -> String {
+    names_with(statement, "2")
+}
+
+fn names_with(statement: &str, after_them: &str) -> String {
+    let letters: Vec<char> = statement.chars().collect();
+    let mut out = String::new();
+    let mut k = 0;
+    while k < letters.len() {
+        let c = letters[k];
+        if c.is_ascii_alphanumeric() || c == '_' {
+            let from = k;
+            while k < letters.len() && (letters[k].is_ascii_alphanumeric() || letters[k] == '_') {
+                k += 1;
+            }
+            let word: String = letters[from..k].iter().collect();
+            let before = if from == 0 { ' ' } else { letters[from - 1] };
+            let after = letters.get(k).copied().unwrap_or(' ');
+            out += &word;
+            if ["a", "b", "c", "x", "y", "r", "k", "v", "w", "l", "z", "j", "t5"].contains(&word.as_str()) && before != '.' && before != '"' && after != '"' && after != ':' {
+                out += after_them;
+            }
+        } else {
+            out.push(c);
+            k += 1;
+        }
+    }
+    out
+}
+
+/// The functions the made-up statements stand in: one that gives a whole number back and
+/// can fail (with a `return` after them, and without), and one that does neither.
+fn in_function(body: &str, which: usize) -> String {
+    match which % 3 {
+        0 => format!("function t(change p: list of whole, q: maybe whole) returns whole can fail\n{}\n    return 0\nend\n", pushed_in(body, 4)),
+        1 => format!("function t(change p: list of whole, q: maybe whole) returns whole can fail\n{}\nend\n", pushed_in(body, 4)),
+        _ => format!("function t(p: list of whole, q: maybe whole)\n{}\nend\n", pushed_in(body, 4)),
+    }
+}
+
+/// (made-up programs of lines, how many have something wrong, how many different
+/// sentences; Bravo files compared, files left out)
+fn same_lines() -> Result<ValuesCounts, String> {
+    let mut d = Dice(0x11e5_0f_a_f0_1c7_10e);
+    let (mut made, mut wrong) = (0, 0);
+    let mut sentences = std::collections::BTreeSet::new();
+    let mut programs: Vec<String> = Vec::new();
+    let with_uses = "use graphics\nuse data\nuse machine\n\n";
+    for (i, a) in STATEMENTS.iter().enumerate() {
+        for which in 0..3 {
+            programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(a, which)));
+            programs.push(format!("{}{}{}{}", with_uses, VALUES_BEGIN, LINES_BEGIN, in_function(a, which)));
+        }
+        for (j, around) in AROUND.iter().enumerate() {
+            programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(&inside(around, a), i + j)));
+        }
+        for (j, b) in STATEMENTS.iter().enumerate() {
+            // (Every third pair as written; the others with the second's names changed, so
+            // that two right statements are a right function more often than not.)
+            let second = if (i + j) % 3 == 0 { String::from(*b) } else { other_names(b) };
+            programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(&format!("{}\n{}", a, second), i + j)));
+        }
+    }
+    // Several of them, some inside others inside others.
+    for n in 0..8_000 {
+        let mut body = Vec::new();
+        for _ in 0..1 + d.below(5) {
+            let mut one = String::from(*d.pick(STATEMENTS));
+            for _ in 0..d.below(4) {
+                one = inside(d.pick(AROUND), &one).replace("x9", &format!("x{}", d.below(4))).replace("x8", &format!("y{}", d.below(3)));
+            }
+            body.push(one);
+        }
+        let uses = if d.below(3) == 0 { with_uses } else { "" };
+        programs.push(format!("{}{}{}{}", uses, VALUES_BEGIN, LINES_BEGIN, in_function(&body.join("\n"), n)));
+    }
+    // The same of statements that are right by themselves, each with names of its own: a
+    // right function more often than not, with its names in and out of sight.
+    let right: Vec<&str> = STATEMENTS.iter().copied().filter(|a| rust_lines(&format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(a, 0)), "main", &[], true).is_some()).collect();
+    for n in 0..9_000 {
+        let mut body = Vec::new();
+        let mut names = 0;
+        for k in 0..1 + d.below(7) {
+            let mut one = names_with(d.pick(&right), &format!("{}", k + 2));
+            for _ in 0..d.below(5) {
+                names += 1;
+                one = inside(d.pick(AROUND), &one).replace("x9", &format!("i{}", names)).replace("x8", &format!("j{}", names));
+            }
+            body.push(one);
+        }
+        programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(&body.join("\n"), if n % 4 == 0 { 1 } else { 0 })));
+    }
+    // Functions with about as many names as places may be before names never in sight
+    // together share them (150): names of every sort, in blocks and out of them.
+    let sorts = ["1", "\"t\"", "[1]", "v4", "v8", "1.5", "true", "v5", "v3", "[\"a\"]"];
+    for names in [100usize, 140, 146, 147, 148, 149, 150, 151, 152, 160, 200, 260] {
+        for shape in 0..10 {
+            let mut body = String::new();
+            let mut k = 0;
+            while k < names {
+                let value = if shape == 0 { "1" } else if shape == 1 { "\"t\"" } else { sorts[d.below(sorts.len() as u64) as usize] };
+                match if shape < 2 { shape as u64 } else { d.below(6) } {
+                    0 => body += &format!("let n{} = {}\n", k, value),
+                    1 | 2 => body += &format!("if true then\n    let n{} = {}\n    let m{} = n{}\nend\n", k, value, k, k),
+                    3 => body += &format!("for each i{} in p\n    let n{} = {}\n    if have j{} = q then\n        let m{} = \"{{i{}}}\"\n    end\nend\n", k, k, value, k, k, k),
+                    4 => body += &format!("try f() else\n    let n{} = {}\nend\n", k, value),
+                    _ => body += &format!("when v8\n    is hoop(n{})\n        let m{} = {}\n    else\n        let m{} = [n{}]\nend\n", k, k, value, k, k.saturating_sub(1)),
+                }
+                k += 1;
+            }
+            programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(body.trim_end(), 0)));
+        }
+    }
+    // A program in two files, where a function of one is called like a sub-language's
+    // word that the other uses (and the other way about).
+    let beside = [(String::from("other"), String::from("function circle(a: whole) returns whole\n    return a\nend\n\nfunction plain(a: whole) returns whole\n    return a\nend\n\nfunction sum(a: list of whole) returns whole\n    return 0\nend\n"))];
+    for (uses, body) in [("use graphics\n", "show circle(1)"), ("", "show circle(1)\nshow plain(2)"), ("use graphics\n", "circle(1, 2, 3)\nshow plain(2)"), ("use graphics\nuse data\n", "show plain(circle(1))\nshow sum([1])"), ("use data\n", "show sum([1, 2])\nshow circle(2)"), ("use machine\n", "show plain(1) + circle(2) + sum([3])")] {
+        let text = format!("{}use \"other\"\n\nfunction main()\n{}\nend\n", uses, pushed_in(body, 4));
+        let was = rust_lines(&text, "main", &beside, false).unwrap_or_default();
+        let is = bravo_lines(&text, "main", &beside).map_err(|e| format!("a made-up program in two files:\n{}\n{}", text, e))?;
+        if was != is {
+            return Err(format!("a made-up program in two files:\n{}\n    the Rust:  {}\n    the Bravo: {}", text, was.chars().take(900).collect::<String>(), is.chars().take(900).collect::<String>()));
+        }
+        made += 1;
+        if was.starts_with("problem ") {
+            wrong += 1;
+        }
+    }
+    // And with exactly so many places, some of them shared if any are: blocks of two
+    // names that could share (each block's the last block's places), and names that
+    // can't, to make up the number.
+    for places in [148usize, 149, 150, 151, 152, 153] {
+        for blocks in 6..26 {
+            let mut body = String::new();
+            for k in 0..places - 2 - 2 * blocks {
+                body += &format!("let n{} = {}\n", k, k);
+            }
+            for k in 0..blocks {
+                body += &format!("if true then\n    let t{} = \"t\"\n    let l{} = [t{}]\nend\n", k, k, k);
+            }
+            programs.push(format!("{}{}{}", VALUES_BEGIN, LINES_BEGIN, in_function(body.trim_end(), 0)));
+        }
+    }
+    for text in fewer(programs) {
+        let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
+        let is = bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            let cut = |l: Option<&&str>| l.map_or(String::from("(nothing more)"), |l| l.chars().take(1200).collect::<String>());
+            let from = text.find("function t(").unwrap_or(text.len().saturating_sub(300));
+            return Err(format!("a made-up program, which ends:\n{}\n  line {} of what they say:\n    the Rust:  {}\n    the Bravo: {}", text[from..].chars().take(1500).collect::<String>(), k + 1, cut(a.get(k)), cut(b.get(k))));
+        }
+        made += 1;
+        if was.starts_with("problem ") {
+            wrong += 1;
+            for line in was.lines() {
+                sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`").chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
+            }
+        } else {
+            image_same(&text, "main", &[])?;
+        }
+    }
+    // Every Bravo file in the repository with the files beside it.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
+        files_under(&root.join(inside), &mut files);
+    }
+    let (mut compared, mut left_out) = (0, 0);
+    for f in &files {
+        let Ok(text) = crate::seen::text(f) else { continue };
+        let folder = f.parent().unwrap_or(Path::new("."));
+        let mut beside: Vec<(String, String)> = Vec::new();
+        for other in files.iter().filter(|o| o.parent() == Some(folder)) {
+            if let (Some(name), Ok(text)) = (other.file_stem().and_then(|n| n.to_str()), crate::seen::text(other)) {
+                beside.push((name.to_lowercase(), text));
+            }
+        }
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let Some(was) = rust_lines(&text, name, &beside, true) else {
+            left_out += 1;
+            continue;
+        };
+        let is = bravo_lines(&text, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            // (From where the two lines first differ.)
+            let (x, y) = (a.get(k).copied().unwrap_or("(nothing more)"), b.get(k).copied().unwrap_or("(nothing more)"));
+            let same = x.chars().zip(y.chars()).take_while(|(p, q)| p == q).count().saturating_sub(200);
+            let cut = |l: &str| l.chars().skip(same).take(700).collect::<String>();
+            return Err(format!("{}\n  line {} of what they say (from letter {}):\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, same, cut(x), cut(y)));
+        }
+        compared += 1;
+    }
+    Ok((made, wrong, sentences.len(), compared, left_out))
+}
+
+pub fn exact_lines(score: &mut Score) {
+    if !wanted("lines") {
+        return;
+    }
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_lines).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (made, wrong, sentences, compared, left_out) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "the compiler in Bravo, lines: {} made-up functions ({} with something wrong, in {} different sentences): every sentence, and what every line is made into with its names and their places, the Rust's; and the same for every function of {} Bravo files ({} more are wrong further in)",
+            made, wrong, sentences, compared, left_out
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
+/// What an app's state is in the made-up apps.
+const APP_STATE: &str = "state\n    name: text = \"\"\n    n: whole = 0\n    speed: number = 5\n    done: truth = false\n    showing: truth = false\n    words: list of text = [\"a\", \"b\"]\n    fresh seen: whole = 0\n    held: maybe P = nothing\nend\n";
+
+/// Things on a window's screen a checker has to be careful about, right and wrong.
+const SCREEN_THINGS: &[&str] = &[
+    "label \"a\"", "label 1", "label \"{n} of {speed}\"", "label name", "label missing", "label words",
+    "button \"Add\" does\n    n = n + 1\nend", "button 1 does\nend", "button \"X\" does\n    name = \"x\"\n    done = not done\nend", "button \"X\" does\n    let z = n\n    n = z + 1\nend", "button \"X\" does\n    return\nend", "button \"X\" does\n    return 1\nend",
+    "button \"X\" does\n    leave\nend", "button \"X\" does\n    fail \"no\"\nend", "button \"X\" does\n    let a = try f() else 0\n    n = a\nend", "button \"X\" does\n    try f() else\n        name = problem\n    end\nend", "button \"X\" does\n    together\n        g(1)\n    end\nend",
+    "button \"X\" does\n    for each w in words\n        name = name & w\n    end\nend", "button \"X\" does\n    add(change words, \"c\")\n    words[1] = \"z\"\nend", "button \"X\" does\n    held = v4\nend", "button \"X\" does\n    seen = seen + 1\nend", "button \"X\" does\n    let a = f()\nend",
+    "button \"X\" does\n    while n > 0\n        n = n - 1\n        skip\n    end\nend", "button \"X\" does\n    let name = 1\nend", "button \"X\" does\n    if have p = held then\n        n = p.a\n    end\nend", "button name does\n    button \"Y\" does\n    end\nend",
+    "let a = n + 1\nlabel \"{a}\"", "let a = n\nbutton \"X\" does\n    n = a\nend", "let a = n\nbutton \"X\" does\n    a = 2\nend", "var a = n\na = 2", "var a = n\nbutton \"X\" does\n    a = 2\nend", "n = 2", "name = \"x\"", "add(change words, \"x\")", "g(1)", "show n", "return", "let a = f()",
+    "let a = try f() else 0", "var l = words\nbutton \"X\" does\n    add(change l, \"x\")\nend", "var l = words\nadd(change l, \"x\")\nlabel \"{count(l)}\"", "let n = 1", "let a = 1\nlet a = 2", "held = nothing", "fail \"x\"",
+    "if done then\n    label \"yes\"\nelse\n    label \"no\"\nend", "if n then\n    label \"x\"\nend", "for each w in words\n    label w\nend", "for each w in words\n    button w does\n        name = w\n    end\nend", "for k from 1 to n\n    label \"{k}\"\nend",
+    "for k from 1 to 3\n    button \"{k}\" does\n        n = k\n    end\nend", "while n > 0\n    label \"x\"\n    leave\nend", "for each change w in words\n    label w\nend", "repeat 2 times\n    space\nend", "when n\n    is 1\n        label \"one\"\n    else\n        space\nend",
+    "if have p = held then\n    label p.b\nend", "if have p = held then\n    button \"X\" does\n        n = p.a\n    end\nend", "together\n    g(1)\nend", "for each w in words\n    button \"X\" does\n        leave\n    end\nend", "while true\n    every 1 seconds does\n        skip\n    end\n    leave\nend",
+    "for each w in words\n    button \"X\" does\n        w = \"x\"\n    end\nend", "for k from 1 to 3\n    every k seconds does\n        n = k\n        k = 2\n    end\nend", "leave", "for each w in words\n    skip\nend",
+    "column\n    label \"a\"\n    label \"b\"\nend", "row\n    label \"a\"\n    space\n    button \"B\" does\n        n = 0\n    end\nend", "column\nend", "row\n    column\n        row\n            label \"deep\"\n        end\n    end\nend", "column\n    let a = 1\nend\nlabel \"{a}\"",
+    "field \"Name\" into name", "field \"Name\" into n", "field \"Name\" into name lines 8", "field \"Name\" into name lines 1", "field \"Name\" into name lines 2", "field \"Name\" into name lines 40", "field \"Name\" into name lines 41", "field \"Name\" into n lines 99",
+    "field \"Name\" into missing", "field \"Name\" into held.b", "field 5 into name", "field \"Name\" into v6", "field \"Name\" into words[1]", "let a = \"x\"\nfield \"N\" into a", "field \"{n}\" into name", "field missing into missing lines 0",
+    "tick \"Done\" into done", "tick \"Done\" into name", "tick \"Done\" into missing", "tick 1 into done", "tick \"D\" into showing", "tick \"D\" into (done)", "tick \"D\" into not done",
+    "slider \"Speed\" from 0 to 10 into speed", "slider \"Speed\" from 0 to 10 into n", "slider \"Speed\" from 0.5 to 9.5 into speed", "slider \"Speed\" from \"a\" to 10 into speed", "slider \"Speed\" from 0 to done into speed", "slider \"Speed\" from 0 to 10 into name",
+    "slider \"Speed\" from 0 to 10 into missing", "slider 5 from n to n + 1 into n", "slider \"S\" from v7 to v2 into speed", "slider \"S\" from 0 to 10 into held.a", "slider \"S\" from missing to 10 into missing", "slider \"S\" from -5 to v3 into seen", "let a = 1.5\nslider \"S\" from a to 10 into a",
+    "space", "every 2 seconds does\n    n = n + 1\nend", "every 0.5 seconds does\nend", "every \"a\" seconds does\nend", "every n seconds does\n    leave\nend", "every speed seconds does\n    let z = 1\n    n = z\nend", "every missing seconds does\nend", "every v3 seconds does\nend",
+    "every 1 seconds does\n    every 2 seconds does\n    end\nend", "every 2 seconds does\n    return\nend",
+    "pick words into n", "pick words into name", "pick [1, 2] into n", "pick [\"a\"] into n", "pick words into missing", "pick [] into n", "pick v1 into n", "pick words into held.a", "pick missing into n", "pick words into seen", "pick \"abc\" into n",
+    "typed key does\n    name = key\nend", "typed key does\n    n = key\nend", "typed key does\nend\ntyped key does\nend", "typed n does\nend", "typed key does\n    when key\n        is \"a\"\n            n = 1\n        else\n            n = 2\n    end\nend", "let key = 1\ntyped key does\nend",
+    "closing does\n    n = 0\nend", "closing does\nend\nclosing does\nend", "opened place does\n    n = place\nend", "opened place does\n    name = place\nend", "opened place does\nend\nopened place does\nend", "opened n does\nend", "closing does\n    leave\nend",
+    "canvas 300 by 200\n    circle(10, 10, n)\nend", "canvas fills\n    circle(10, 10, 5)\nend", "canvas fills\nend\ncanvas fills\nend", "canvas 15 by 16\nend", "canvas 16 by 16\nend", "canvas 2000 by 2001\nend", "canvas 2000 by 2000\nend", "canvas 300 by 200\n    n = 1\nend",
+    "canvas 300 by 200\n    let z = n\n    circle(z, z, z)\nend", "canvas 300 by 200\n    circle(1, 2, 3)\npressed x, y does\n    speed = x + y\nend", "canvas 300 by 200\npressed x, y does\n    n = x\nend",
+    "canvas 300 by 200\npressed x, y does\n    speed = x\ndragged x, y does\n    speed = y\nreleased a, b does\n    speed = a - b\nscrolled x, y, steps does\n    n = n + steps\nend", "canvas 300 by 200\nscrolled x, y, steps does\n    speed = steps\nend",
+    "canvas 300 by 200\npressed n, y does\nend", "canvas 300 by 200\npressed x, x does\nend", "canvas fills\n    leave\nend", "for each w in words\n    canvas 100 by 100\n        leave\n    pressed x, y does\n        leave\n    end\nend", "canvas 100 by 100\n    label \"x\"\nend",
+    "canvas 100 by 100\n    button \"X\" does\n    end\nend", "let a = 1\ncanvas 100 by 100\n    circle(a, a, a)\npressed x, y does\n    n = a\nend\nlet b = 2", "canvas 100 by 100\n    let q = 1\npressed x, y does\n    let q = 2\nend", "canvas 0 by 0\nend",
+    "canvas 100 by 100\ndragged x, y does\n    speed = x\nreleased x, y does\n    speed = y\nend", "canvas 100 by 100\n    circle(missing, 1, 2)\nreleased x, y does\n    missing = x\nend", "canvas 100 by 100\nscrolled x, y, x does\nend",
+    "dialog \"Sure?\"\n    label \"x\"\n    button \"OK\" does\n        done = true\n    end\nend", "dialog 5\nend", "dialog \"A\"\n    dialog \"B\"\n    end\nend", "dialog \"A\"\nend\ndialog \"B\"\nend", "dialog \"A\"\n    canvas fills\n    end\nend",
+    "dialog \"A\"\n    closing does\n    end\n    opened p does\n    end\n    typed k does\n    end\nend", "dialog \"A\"\n    dialog \"B\"\n    end\n    dialog \"C\"\n    end\nend", "if done then\n    dialog \"A\"\n        label name\n    end\nend",
+    "dialog \"A\"\n    dialog \"B\"\n    end\n    canvas fills\n    end\n    closing does\n    end\nend",
+    "menu \"File\"\n    item \"Open\" does\n        n = 1\n    end\n    item \"Close\" does\n        n = 2\n    end\nend", "menu \"File\"\nend", "menu \"File\"\n    label \"x\"\nend", "menu 5\n    item 6 does\n    end\nend", "item \"Loose\" does\nend",
+    "menu \"File\"\n    item \"A\" does\n        leave\n    end\n    let a = missing\nend", "menu \"{n}\"\n    item name does\n        name = \"\"\n    end\nend", "menu \"M\"\n    item \"A\" does\n        let z = 1\n    end\n    item \"B\" does\n        let z = 2\n        n = z\n    end\nend",
+];
+
+/// Where a thing on the screen can stand (`{}`).
+const WHERE: &[&str] = &["column\n{}\nend", "dialog \"D\"\n{}\nend", "if done then\n{}\nend", "for each w9 in words\n{}\nend", "row\n{}\n{}\nend", "if have p9 = held then\n{}\nelse\n{}\nend", "repeat 2 times\n{}\nend"];
+
+/// An app: its `use` lines, what's before its window, and its windows (each its first
+/// line and what's in it).
+fn app_made_up(uses: &str, before: &str, windows: &[(&str, &str)]) -> String {
+    let mut out = format!("{}{}{}{}", uses, VALUES_BEGIN, LINES_BEGIN, before);
+    for (first, body) in windows {
+        out += &format!("\n{}\n{}\nend\n", first, pushed_in(body, 4));
+    }
+    out
+}
+
+fn same_apps() -> Result<ValuesCounts, String> {
+    let mut d = Dice(0xa99_0f_a_5c_4ee_17);
+    let (mut made, mut wrong) = (0, 0);
+    let mut sentences = std::collections::BTreeSet::new();
+    let mut programs: Vec<String> = Vec::new();
+    let graphics = "use graphics\n\n";
+    let usual = format!("app \"Test\"\n\n{}", APP_STATE);
+    let first = "window \"Title\" size 400 by 300";
+    let other = "window \"Help\" when showing";
+    for (i, a) in SCREEN_THINGS.iter().enumerate() {
+        programs.push(app_made_up(graphics, &usual, &[(first, a)]));
+        programs.push(app_made_up("", &usual, &[(first, a)]));
+        programs.push(app_made_up(graphics, &usual, &[(first, "label \"a\""), (other, a)]));
+        programs.push(app_made_up(graphics, &usual, &[(first, a), (other, a), ("window \"More\" size 200 by 100 when done", a)]));
+        // (The same names in another order: each of the state's first three the first, so
+        // that the place a window, a tick or a pick goes by is the frame's very first.)
+        for state in [
+            "state\n    showing: truth = false\n    n: whole = 0\n    done: truth = false\n    name: text = \"\"\n    speed: number = 5\n    words: list of text = [\"a\", \"b\"]\n    fresh seen: whole = 0\n    held: maybe P = nothing\nend\n",
+            "state\n    n: whole = 0\n    done: truth = false\n    showing: truth = false\n    speed: number = 5\n    name: text = \"\"\n    words: list of text = [\"a\", \"b\"]\n    fresh seen: whole = 0\n    held: maybe P = nothing\nend\n",
+            "state\n    done: truth = false\n    speed: number = 5\n    showing: truth = false\n    n: whole = 0\n    name: text = \"\"\n    words: list of text = [\"a\", \"b\"]\n    fresh seen: whole = 0\n    held: maybe P = nothing\nend\n",
+        ] {
+            programs.push(app_made_up(graphics, &format!("app \"Test\"\n\n{}", state), &[(first, a), (other, a), ("window \"More\" when done", "space")]));
+        }
+        for around in WHERE {
+            programs.push(app_made_up(graphics, &usual, &[(first, &inside(around, a))]));
+            programs.push(app_made_up(graphics, &usual, &[(first, "space"), (other, &inside(around, a))]));
+        }
+        for (j, b) in SCREEN_THINGS.iter().enumerate() {
+            let second = if (i + j) % 3 == 0 { String::from(*b) } else { other_names(b) };
+            programs.push(app_made_up(graphics, &usual, &[(first, &format!("{}\n{}", a, second))]));
+        }
+    }
+    // An app's parts, right and wrong: its name, its state, its windows.
+    let names = ["app \"Test\"\n\n", "app \"\"\n\n", "app \"  \"\n\n", "app \"A\"\n\napp \"B\"\n\n", "", "app \"\u{a0}\"\n\n", "app \"Test\"\n\nfunction main()\nend\n\n", "function main()\nend\n\n", "app \"T\"\n\nfunction main(a: whole) returns whole\n    return a\nend\n\n"];
+    let states = [
+        APP_STATE,
+        "",
+        "state\nend\n",
+        "state\n    n: whole = 0\nend\n\nstate\n    done: truth = false\nend\n",
+        "state\n    n: whole\n    done: truth = false\n    showing: truth = false\n    name: text\nend\n",
+        "state\n    n: whole = \"a\"\n    done: truth = 1\n    showing: truth = false\nend\n",
+        "state\n    n: whole = 0\n    m: whole = n\n    done: truth = false\n    showing: truth = done\nend\n",
+        "state\n    n: whole = h(1)\n    m: whole = f()\n    k: whole = try f() else 0\n    done: truth = false\n    showing: truth = false\nend\n",
+        "state\n    v2: whole = 0\n    n: whole = 0\n    n: whole = 1\n    spot: whole = 0\n    done: truth = false\n    showing: truth = false\nend\n",
+        "state\n    fresh n: whole = 0\n    fresh done: truth = false\n    showing: truth = false\n    fresh: whole = 0\nend\n",
+        "state\n    n: missing = 0\n    problem: text = \"\"\n    done: maybe truth = nothing\n    showing: truth = false\n    circle: whole = 1\nend\n",
+        "state\n    n: whole = v2\n    name: text = \"{v2}\"\n    done: truth = v2 > 1\n    showing: truth = false\n    words: list of text = []\n    held: P = v4\n    shape: Shape = hoop(1)\n    t: table of text to whole = [:]\nend\n",
+    ];
+    let firsts = [
+        "window \"Title\"", "window \"Title\" size 120 by 80", "window \"Title\" size 119 by 80", "window \"Title\" size 120 by 79", "window \"Title\" size 2000 by 2000", "window \"Title\" size 2001 by 2000", "window \"Title\" size 2000 by 2001", "window \"Title\" size 0 by 0",
+        "window \"Title\" size 99999999999 by 5", "window \"T{n}\"", "window \"T{missing}\"", "window \"Title\" when showing", "window \"Title\" size 300 by 300 when missing",
+    ];
+    let others = [
+        "window \"Help\" when showing", "window \"Help\"", "window \"Help\" when n", "window \"Help\" when missing", "window \"Help\" when not showing", "window \"Help\" when (showing)", "window \"Help\" size 119 by 80 when showing", "window \"Help\" size 2000 by 2000 when showing",
+        "window \"Help {n}\" when done", "window \"Help\" when v2", "window \"Help\" size 2001 by 79", "window \"Help\" when showing and done",
+    ];
+    let few = ["label \"a\"", "button \"Add\" does\n    n = n + 1\nend", "tick \"Done\" into done", "canvas fills\n    circle(1, 2, 3)\nend", "closing does\nend", "let a = n\nlabel \"{a}\"", "dialog \"D\"\n    typed key does\n    end\nend"];
+    for (i, name) in names.iter().enumerate() {
+        for (j, state) in states.iter().enumerate() {
+            for (k, thing) in few.iter().enumerate() {
+                let before = format!("{}{}", name, state);
+                programs.push(app_made_up(graphics, &before, &[(firsts[(i + j + k) % firsts.len()], thing)]));
+                programs.push(app_made_up(graphics, &before, &[(first, thing), (others[(i + j + k) % others.len()], few[(k + 1) % few.len()])]));
+                programs.push(app_made_up(if k % 2 == 0 { graphics } else { "" }, &before, &[]));
+            }
+        }
+    }
+    for a in firsts {
+        for b in others {
+            for (k, thing) in few.iter().enumerate() {
+                programs.push(app_made_up(graphics, &usual, &[(a, thing), (b, few[(k + 2) % few.len()])]));
+            }
+        }
+        programs.push(app_made_up(graphics, &usual, &[(a, "space")]));
+    }
+    // One window more and more, up to ten (eight is the most).
+    for many in 2..=10 {
+        for (k, thing) in few.iter().enumerate() {
+            let mut windows = vec![(first, *thing)];
+            for n in 1..many {
+                windows.push((others[if k % 2 == 0 { 0 } else { (n + k) % others.len() }], few[(n + k) % few.len()]));
+            }
+            programs.push(app_made_up(graphics, &usual, &windows));
+        }
+    }
+    // Several things, some inside others, in several windows.
+    for n in 0..7_000 {
+        let mut windows: Vec<(&str, String)> = Vec::new();
+        for w in 0..1 + d.below(3) {
+            let mut body = Vec::new();
+            for k in 0..1 + d.below(4) {
+                let mut one = if n % 2 == 0 { names_with(d.pick(SCREEN_THINGS), &format!("{}", k + 2)) } else { String::from(*d.pick(SCREEN_THINGS)) };
+                for _ in 0..d.below(3) {
+                    one = inside(d.pick(WHERE), &one).replace("w9", &format!("w{}", d.below(5))).replace("p9", &format!("p{}", d.below(5)));
+                }
+                body.push(one);
+            }
+            windows.push((if w == 0 { *d.pick(&firsts) } else { *d.pick(&others) }, body.join("\n")));
+        }
+        let borrowed: Vec<(&str, &str)> = windows.iter().map(|(a, b)| (*a, b.as_str())).collect();
+        programs.push(app_made_up(if d.below(5) == 0 { "" } else { graphics }, &usual, &borrowed));
+    }
+    for text in fewer(programs) {
+        let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
+        let is = bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up app:\n{}\n{}", &text[text.len().saturating_sub(600)..], e))?;
+        if was != is {
+            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+            let cut = |l: Option<&&str>| l.map_or(String::from("(nothing more)"), |l| l.chars().take(1200).collect::<String>());
+            let from = text.find("\napp ").or(text.find("\nstate")).or(text.find("\nwindow")).unwrap_or(text.len().saturating_sub(300));
+            return Err(format!("a made-up app, which ends:\n{}\n  line {} of what they say:\n    the Rust:  {}\n    the Bravo: {}", text[from..].chars().take(1800).collect::<String>(), k + 1, cut(a.get(k)), cut(b.get(k))));
+        }
+        made += 1;
+        if was.starts_with("problem ") {
+            wrong += 1;
+            for line in was.lines() {
+                sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`").chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
+            }
+        } else {
+            image_same(&text, "main", &[])?;
+        }
+    }
+    // Every Bravo file in the repository with the files beside it, right or wrong (and
+    // every program of the files of wrong ones, which hold several): the whole checker.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let mut files = Vec::new();
+    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
+        files_under(&root.join(inside), &mut files);
+    }
+    let (mut compared, mut found_wrong) = (0, 0);
+    for f in &files {
+        let Ok(text) = crate::seen::text(f) else { continue };
+        let folder = f.parent().unwrap_or(Path::new("."));
+        let mut beside: Vec<(String, String)> = Vec::new();
+        for other in files.iter().filter(|o| o.parent() == Some(folder)) {
+            if let (Some(name), Ok(text)) = (other.file_stem().and_then(|n| n.to_str()), crate::seen::text(other)) {
+                beside.push((name.to_lowercase(), text));
+            }
+        }
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let several = text.lines().any(|l| l.trim() == "---");
+        for (k, program) in if several { crate::parts(&text) } else { vec![text.clone()] }.iter().enumerate() {
+            let was = rust_lines(program, name, &beside, false).unwrap_or_default();
+            let is = bravo_lines(program, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
+            if was != is {
+                let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+                let k2 = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+                let (x, y) = (a.get(k2).copied().unwrap_or("(nothing more)"), b.get(k2).copied().unwrap_or("(nothing more)"));
+                let same = x.chars().zip(y.chars()).take_while(|(p, q)| p == q).count().saturating_sub(200);
+                let cut = |l: &str| l.chars().skip(same).take(700).collect::<String>();
+                return Err(format!("{} (program {})\n  line {} of what they say (from letter {}):\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, k2 + 1, same, cut(x), cut(y)));
+            }
+            compared += 1;
+            if was.starts_with("problem ") {
+                found_wrong += 1;
+            } else {
+                image_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
+            }
+        }
+    }
+    Ok((made, wrong, sentences.len(), compared, found_wrong))
+}
+
+pub fn exact_apps(score: &mut Score) {
+    if !wanted("apps") {
+        return;
+    }
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_apps).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (made, wrong, sentences, compared, found_wrong) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    score.check(
+        &format!(
+            "the compiler in Bravo, apps and the whole checker: {} made-up apps ({} with something wrong, in {} different sentences): every sentence, and what the state, the windows and everything on them are made into, the Rust's; and the same for all {} programs in the repository's Bravo files, right ({}) and wrong ({})",
+            made,
+            wrong,
+            sentences,
+            compared,
+            compared - found_wrong,
+            found_wrong
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
+/// How many programs' images have been compared (by the checks of values, of lines and of
+/// apps, for each program with nothing wrong).
+static IMAGES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A program with nothing wrong, made ready as far as the checker takes it: the bytes
+/// `image.rs` writes of what the checker in Rust made, and the bytes the part writes of
+/// what the checker in Bravo made, the same.
+fn image_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    let Ok(code) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
+    let was = bravotest::bravo::image::to_bytes(&code, None);
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Whole(was[12] as i64)];
+    let is: Vec<u8> = match crate::host_parts::run_with("compiler", "image_said", given, &mut Quiet)? {
+        Value::Bytes(b) => b.0.clone(),
+        Value::List(items) => items.0.iter().map(|v| v.whole() as u8).collect(),
+        _ => Vec::new(),
+    };
+    if was != is {
+        let at = was.iter().zip(&is).position(|(a, b)| a != b).unwrap_or(was.len().min(is.len()));
+        let from = at.saturating_sub(24);
+        let shown = |b: &[u8]| b.iter().skip(from).take(48).map(|x| format!("{:02X}", x)).collect::<Vec<_>>().join(" ");
+        return Err(format!("the image's bytes differ at byte {} (of {} and {}); from byte {}:\n    the Rust:  {}\n    the Bravo: {}\n  the program ends:\n{}", at, was.len(), is.len(), from, shown(&was), shown(&is), source.chars().rev().take(500).collect::<String>().chars().rev().collect::<String>()));
+    }
+    IMAGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
+}
+
+pub fn exact_image(score: &mut Score) {
+    let images = IMAGES.load(std::sync::atomic::Ordering::Relaxed);
+    if images == 0 {
+        return;
+    }
+    score.check(&format!("the compiler in Bravo, a program made ready: the image's bytes for what the checker made (no instructions yet) the same as `image.rs` writes, for each of the {} programs above with nothing wrong", images), true, String::new);
 }

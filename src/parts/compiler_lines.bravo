@@ -1,0 +1,837 @@
+-- Bravo's compiler, written in Bravo: the checker's third piece, a function's lines.
+-- Every statement held to what it needs (a truth after `if`, a list after `for each`,
+-- something that can be changed left of `=`); every name given its place in the frame
+-- and its lines in sight; a `when` covering every case; a function that says it gives
+-- something back doing so whichever way it runs; what can fail tried.
+--
+-- This is the third of `src/bravo/check.rs` moved (`function`, `stmt`, `when`,
+-- `together`), and held to it (`bravotest compiler`).
+
+use machine
+use "compiler_values"
+use "compiler_apps"
+
+-- The kinds of `Made` that are statements (each with the line it's on).
+-- `let` or `var` (`n`: the place; the value inside); a place set (the place and the value).
+let m_let = 40
+let m_assign = 41
+-- `if`: inside, `m_branch`es (what's asked, its lines), then what's done otherwise (lines,
+-- or none). What's asked is a value, or `m_have` (`n`: the place; the value inside).
+let m_if = 42
+let m_branch = 43
+let m_have = 44
+-- Lines of statements.
+let m_lines = 45
+let m_while = 46
+let m_repeat = 47
+-- `for each` over a list (`n`: the item's place; the list, the lines), over a table (`n`,
+-- `m`: the key's and the value's places), changing a list's items (`n`; the place of the
+-- list, the lines); `for x from a to b` (`n`; from, to, the step or none, the lines).
+let m_for_each = 48
+let m_for_entry = 49
+let m_for_change = 50
+let m_for_range = 51
+-- `when`: what's looked at, then `m_arm`s (an `m_matches` of what it's matched to, its
+-- lines), then what's done otherwise (lines, or none). What's matched: a case (`n`: which;
+-- an `m_local` for each thing it holds), a whole number (`n`), a text (`says`), a truth
+-- (`n`).
+let m_when = 52
+let m_arm = 53
+let m_matches = 54
+let m_is_case = 55
+let m_is_whole = 56
+let m_is_text = 57
+let m_is_truth = 58
+-- `return` (the value, or none), `leave`, `skip`, `show`, `fail`, a call by itself.
+let m_return = 59
+let m_leave = 60
+let m_skip = 61
+let m_show = 62
+let m_fail = 63
+let m_line_call = 64
+-- `try call else` with lines under it (`n`: the place `problem` has; the call, the
+-- lines).
+let m_try_lines = 65
+-- `together`: inside, `m_started`s (`n`: which function; `m`: the place what it gives
+-- goes to, or -1; its line; what it's handed).
+let m_together = 66
+let m_started = 67
+
+-- The number that stands for "every line" in a name's lines in sight.
+let every_line = 4294967295
+
+-- More of a function's own names than this, and those never in sight together share
+-- places.
+let share_above = 150
+
+-- A function as the checker made it: its name, which of its parameters are changed, how
+-- many places its frame has and the sort of each, its lines, the line it starts on, its
+-- names with the lines each is in sight for, and the sort of what it gives back.
+record FunctionMade
+    name: text
+    changes: list of truth
+    slots: whole
+    sorts: list of Sort
+    body: Made
+    line: whole
+    names: list of NameNoted
+    gives: Sort
+end
+
+-- "none is given", "1 name is given", "3 names are given".
+function given_named(n: whole, what: text) returns text
+    if n is 0 then
+        return "none is given"
+    else if n is 1 then
+        return "1 {what} is given"
+    end
+    return "{n} {what}s are given"
+end
+
+-- Does every way through the block end in `return` or `fail`?
+function always_returns(b: Node) returns truth
+    for each st in b.kids
+        if st.kind is k_return or st.kind is k_fail then
+            return true
+        else if st.kind is k_if then
+            let last = count(st.kids)
+            if st.kids[last].kind is not k_none then
+                var all = always_returns(st.kids[last])
+                for k from 1 to last - 1
+                    if not always_returns(st.kids[k].kids[2]) then
+                        all = false
+                    end
+                end
+                if all then
+                    return true
+                end
+            end
+        else if st.kind is k_when then
+            let last = count(st.kids)
+            var all = true
+            for k from 2 to last - 1
+                if not always_returns(st.kids[k].kids[2]) then
+                    all = false
+                end
+            end
+            if st.kids[last].kind is not k_none and not always_returns(st.kids[last]) then
+                all = false
+            end
+            if all then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- The name a `for each change` loop is going through is locked, or let go: how it was.
+function lock_name(change c: Checking, root: text, on: truth) returns truth
+    for k from 1 to count(c.locals)
+        if c.locals[k].name is root then
+            var l = c.locals[k]
+            let was = l.locked
+            l.locked = on
+            c.locals[k] = l
+            return was
+        end
+    end
+    return false
+end
+
+-- A block's lines, checked (with no new block of names opened for them).
+function lines_checked(change c: Checking, b: Node) returns Made
+    var out: list of Made = []
+    for each st in b.kids
+        let made = line_checked(change c, st)
+        if made.what is not m_none then
+            add(change out, made)
+        end
+    end
+    return Made(what: m_lines, kids: out)
+end
+
+-- A block: its lines, with the names made in them going out of sight at its end.
+function block_checked(change c: Checking, b: Node) returns Made
+    scope_opens(change c)
+    let out = lines_checked(change c, b)
+    scope_closes(change c)
+    return out
+end
+
+-- Whether a name is one of the program's functions that can fail.
+function can_fail_called(c: Checking, e: Node) returns truth
+    var inner = e
+    while inner.kind is k_bracketed or inner.kind is k_noted
+        inner = inner.kids[1]
+    end
+    if inner.kind is k_call then
+        for each f in c.functions
+            if f.name is inner.says and f.can_fail then
+                return true
+            end
+        end
+    end
+    return false
+end
+
+-- One statement, checked: what it's made into (of kind 0 if it comes to nothing).
+function line_checked(change c: Checking, st: Node) returns Made
+    let line = st.line
+    c.at_line = max(c.at_line, line)
+    let no = Made(what: m_none)
+    if st.kind is k_let then
+        var want: maybe Sort = nothing
+        if st.kids[1].kind is not k_none then
+            want = sort_read(change c, st.kids[1])
+        end
+        let got = v_value(change c, st.kids[2], want, "`{st.says}`")
+        var kind = n_let
+        if st.flag then
+            kind = n_var
+        end
+        let slot = declare(change c, st.says, want or else got.sort, kind, line)
+        return Made(what: m_let, n: slot, kids: [got.made], line: line)
+    else if st.kind is k_assign then
+        let place = v_place(change c, st.kids[1], true)
+        if not place.found then
+            return no
+        end
+        let value = v_need(change c, st.kids[2], place.sort, "what's put here")
+        return Made(what: m_assign, kids: [place.made, value], line: line)
+    else if st.kind is k_if then
+        var out: list of Made = []
+        let last = count(st.kids)
+        for k from 1 to last - 1
+            let asked = st.kids[k].kids[1]
+            let body = st.kids[k].kids[2]
+            if asked.kind is k_have then
+                let got = v_expr(change c, asked.kids[1], nothing)
+                var inner = got.sort
+                if got.sort.what is s_maybe then
+                    inner = got.sort.inside[1]
+                else if got.sort.what is s_nothing_yet then
+                    v_at(change c, asked.kids[1], "this is always nothing")
+                    inner = sort_of(s_wrong)
+                else if got.sort.what is not s_wrong then
+                    v_at(
+                        change c,
+                        asked.kids[1],
+                        "`if have` is for something that might be nothing, but this always has a value (`{sort_said(c, got.sort)}`)",
+                    )
+                end
+                scope_opens(change c)
+                let slot = declare(change c, asked.says, inner, n_held, line)
+                let lines = lines_checked(change c, body)
+                scope_closes(change c)
+                add(
+                    change out,
+                    Made(
+                        what: m_branch,
+                        kids: [Made(what: m_have, n: slot, kids: [got.made]), lines],
+                    ),
+                )
+            else
+                let truth = v_need(change c, asked, sort_of(s_truth), "`if`")
+                add(change out, Made(what: m_branch, kids: [truth, block_checked(change c, body)]))
+            end
+        end
+        if st.kids[last].kind is not k_none then
+            add(change out, block_checked(change c, st.kids[last]))
+        else
+            add(change out, no)
+        end
+        return Made(what: m_if, kids: out, line: line)
+    else if st.kind is k_while then
+        let truth = v_need(change c, st.kids[1], sort_of(s_truth), "`while`")
+        c.loops = c.loops + 1
+        let body = block_checked(change c, st.kids[2])
+        c.loops = c.loops - 1
+        return Made(what: m_while, kids: [truth, body], line: line)
+    else if st.kind is k_repeat then
+        let times = v_need(change c, st.kids[1], sort_of(s_whole), "`repeat`")
+        c.loops = c.loops + 1
+        let body = block_checked(change c, st.kids[2])
+        c.loops = c.loops - 1
+        return Made(what: m_repeat, kids: [times, body], line: line)
+    else if st.kind is k_for_each and not st.flag then
+        let over = st.kids[1]
+        let got = v_expr(change c, over, nothing)
+        let t = got.sort
+        scope_opens(change c)
+        c.loops = c.loops + 1
+        var out = Made(what: m_skip, line: line)
+        if t.what is s_list and st.more is "" then
+            let slot = declare(change c, st.says, read_as(t.inside[1]), n_item, line)
+            out = Made(
+                what: m_for_each,
+                n: slot,
+                kids: [got.made, lines_checked(change c, st.kids[2])],
+                line: line,
+            )
+        else if t.what is s_table and st.more is not "" then
+            let key_slot = declare(change c, st.says, t.inside[1], n_item, line)
+            let value_slot = declare(change c, st.more, t.inside[2], n_item, line)
+            out = Made(
+                what: m_for_entry,
+                n: key_slot,
+                m: value_slot,
+                kids: [got.made, lines_checked(change c, st.kids[2])],
+                line: line,
+            )
+        else
+            if t.what is s_list then
+                v_at(change c, over, "a list gives one thing at a time: `for each item in ...`")
+            else if t.what is s_table then
+                v_at(
+                    change c,
+                    over,
+                    "a table gives a key and a value at a time: `for each key, value in ...`",
+                )
+            else if t.what is s_empty_list or t.what is s_empty_table then
+                v_at(change c, over, "there's nothing in this to go through")
+            else if t.what is not s_wrong then
+                v_at(
+                    change c,
+                    over,
+                    "`for each` goes through a list or a table, but this is `{sort_said(c, t)}`",
+                )
+            end
+            let first = declare(change c, st.says, sort_of(s_wrong), n_item, line)
+            if st.more is not "" then
+                let second = declare(change c, st.more, sort_of(s_wrong), n_item, line)
+            end
+            let passed = lines_checked(change c, st.kids[2])
+        end
+        c.loops = c.loops - 1
+        scope_closes(change c)
+        return out
+    else if st.kind is k_for_each then
+        let over = st.kids[1]
+        if st.more is not "" then
+            v_at(change c, over, "`for each change` goes through a list, one item at a time")
+        end
+        let place = v_place(change c, over, false)
+        if not place.found then
+            return no
+        end
+        var item = sort_of(s_wrong)
+        if place.sort.what is s_list then
+            item = read_as(place.sort.inside[1])
+        else if place.sort.what is not s_wrong then
+            v_at(
+                change c,
+                over,
+                "`for each change` goes through a list, but this is `{sort_said(c, place.sort)}`",
+            )
+        end
+        -- While its items are being changed the list itself isn't to be touched.
+        let was = lock_name(change c, place.root, true)
+        scope_opens(change c)
+        c.loops = c.loops + 1
+        let slot = declare(change c, st.says, item, n_change_item, line)
+        let body = lines_checked(change c, st.kids[2])
+        c.loops = c.loops - 1
+        scope_closes(change c)
+        let unlocked = lock_name(change c, place.root, was)
+        return Made(what: m_for_change, n: slot, kids: [place.made, body], line: line)
+    else if st.kind is k_for_range then
+        let from = v_need(change c, st.kids[1], sort_of(s_whole), "where the count starts")
+        let to = v_need(change c, st.kids[2], sort_of(s_whole), "where the count ends")
+        var by = no
+        if st.kids[3].kind is not k_none then
+            by = v_need(change c, st.kids[3], sort_of(s_whole), "the step")
+        end
+        scope_opens(change c)
+        c.loops = c.loops + 1
+        let slot = declare(change c, st.says, sort_of(s_whole), n_count, line)
+        let body = lines_checked(change c, st.kids[4])
+        c.loops = c.loops - 1
+        scope_closes(change c)
+        return Made(what: m_for_range, n: slot, kids: [from, to, by, body], line: line)
+    else if st.kind is k_when then
+        return when_checked(change c, st)
+    else if st.kind is k_return then
+        if not c.in_function then
+            return no
+        end
+        let value = st.kids[1]
+        if value.kind is k_none then
+            if c.gives.what is not s_unit then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "this function returns `{sort_said(c, c.gives)}`: say what after `return`",
+                )
+            end
+            return Made(what: m_return, kids: [no], line: line)
+        else if c.gives.what is s_unit then
+            v_at(
+                change c,
+                value,
+                "this function doesn't say it returns anything (`returns ...` on its first line)",
+            )
+            return Made(what: m_return, kids: [no], line: line)
+        end
+        return Made(
+            what: m_return,
+            kids: [v_need(change c, value, c.gives, "what's returned")],
+            line: line,
+        )
+    else if st.kind is k_leave or st.kind is k_skip then
+        if c.loops is 0 then
+            check_wrong(change c, line, 1, "`leave` and `skip` only mean something inside a loop")
+        end
+        if st.kind is k_leave then
+            return Made(what: m_leave, line: line)
+        end
+        return Made(what: m_skip, line: line)
+    else if st.kind is k_show then
+        let got = v_expr(change c, st.kids[1], nothing)
+        v_settled(change c, st.kids[1], got.sort)
+        if got.sort.what is s_unit then
+            v_at(change c, st.kids[1], "this gives nothing back, so there's nothing to show")
+        end
+        return Made(what: m_show, kids: [got.made], line: line)
+    else if st.kind is k_fail then
+        if not c.can_fail then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "only a function that says `can fail` on its first line may `fail`",
+            )
+        end
+        return Made(
+            what: m_fail,
+            kids: [v_need(change c, st.kids[1], sort_of(s_text), "`fail` (the reason, in words)")],
+            line: line,
+        )
+    else if st.kind is k_call_line then
+        let got = v_expr(change c, st.kids[1], nothing)
+        return Made(what: m_line_call, kids: [got.made], line: line)
+    else if st.kind is k_try_lines then
+        let call = st.kids[1]
+        let fails = can_fail_called(c, call)
+        if not fails then
+            v_at(
+                change c,
+                call,
+                "`try` goes before a call of a function that says `can fail`; nothing here can fail",
+            )
+        end
+        c.tried = fails
+        let got = v_expr(change c, call, nothing)
+        c.tried = false
+        -- What's under it can use `problem`: the reason, in words.
+        scope_opens(change c)
+        let slot = declare_problem(change c)
+        let body = lines_checked(change c, st.kids[2])
+        scope_closes(change c)
+        return Made(what: m_try_lines, n: slot, kids: [got.made, body], line: line)
+    else if st.kind is k_together then
+        return together_checked(change c, st)
+    end
+    -- What's on the screen (the reader only finds these in a window's description).
+    return screen_checked(change c, st)
+end
+
+-- `when`: every arm held to what's looked at, and every case covered.
+function when_checked(change c: Checking, st: Node) returns Made
+    let line = st.line
+    let got = v_expr(change c, st.kids[1], nothing)
+    let t = got.sort
+    var out = [got.made]
+    -- Which cases (or true and false) are dealt with.
+    var covered: list of whole = []
+    var wholes: list of whole = []
+    var texts: list of text = []
+    let last = count(st.kids)
+    for k from 2 to last - 1
+        let arm = st.kids[k]
+        var matches: list of Made = []
+        scope_opens(change c)
+        for each p in arm.kids[1].kids
+            if p.kind is k_match_case and t.what is s_choice then
+                let cases = c.choices[t.which].cases
+                var which = 0
+                for n from 1 to count(cases)
+                    if cases[n].name is p.says then
+                        which = n
+                        leave
+                    end
+                end
+                if which is 0 then
+                    check_wrong(
+                        change c,
+                        p.line,
+                        1,
+                        "`{p.says}` isn't one of `{c.choices[t.which].name}`'s cases",
+                    )
+                    skip
+                end
+                if contains(covered, which - 1) then
+                    check_wrong(change c, p.line, 1, "`{p.says}` is already dealt with above")
+                end
+                add(change covered, which - 1)
+                var slots: list of Made = []
+                if count(p.kids) > 0 then
+                    if count(arm.kids[1].kids) > 1 then
+                        check_wrong(
+                            change c,
+                            p.line,
+                            1,
+                            "several cases on one line can't name what they hold: give each its own `is`",
+                        )
+                    end
+                    if count(p.kids) is not count(cases[which].fields) then
+                        check_wrong(
+                            change c,
+                            p.line,
+                            1,
+                            "`{p.says}` holds {things_said(count(cases[which].fields))}, but {given_named(count(p.kids), "name")}",
+                        )
+                    end
+                    for n from 1 to min(count(p.kids), count(cases[which].fields))
+                        add(
+                            change slots,
+                            Made(
+                                what: m_local,
+                                n: declare(
+                                    change c,
+                                    p.kids[n].says,
+                                    cases[which].sorts[n],
+                                    n_held,
+                                    p.line,
+                                ),
+                            ),
+                        )
+                    end
+                end
+                add(change matches, Made(what: m_is_case, n: which, kids: slots))
+            else if p.kind is k_match_whole and t.what is s_whole then
+                if contains(wholes, p.value) then
+                    check_wrong(change c, arm.line, 1, "`{p.value}` is already dealt with above")
+                end
+                add(change wholes, p.value)
+                add(change matches, Made(what: m_is_whole, n: p.value))
+            else if p.kind is k_match_text and t.what is s_text then
+                if contains(texts, p.says) then
+                    check_wrong(change c, arm.line, 1, "\"{p.says}\" is already dealt with above")
+                end
+                add(change texts, p.says)
+                add(change matches, Made(what: m_is_text, says: p.says))
+            else if p.kind is k_match_truth and t.what is s_truth then
+                var n = 0
+                var said = "false"
+                if p.flag then
+                    n = 1
+                    said = "true"
+                end
+                if contains(covered, n) then
+                    check_wrong(change c, arm.line, 1, "`{said}` is already dealt with above")
+                end
+                add(change covered, n)
+                add(change matches, Made(what: m_is_truth, n: n))
+            else if t.what is not s_wrong then
+                check_wrong(change c, arm.line, 1, "this can't match a `{sort_said(c, t)}`")
+            end
+        end
+        let body = lines_checked(change c, arm.kids[2])
+        scope_closes(change c)
+        add(change out, Made(what: m_arm, kids: [Made(what: m_matches, kids: matches), body]))
+    end
+    if st.kids[last].kind is not k_none then
+        add(change out, block_checked(change c, st.kids[last]))
+    else
+        add(change out, Made(what: m_none))
+        if t.what is s_choice then
+            var missing = ""
+            var many = 0
+            let cases = c.choices[t.which].cases
+            for n from 1 to count(cases)
+                if not contains(covered, n - 1) then
+                    if many > 0 then
+                        missing = missing & ", "
+                    end
+                    missing = missing & "`{cases[n].name}`"
+                    many = many + 1
+                end
+            end
+            if many is 1 then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "this `when` doesn't deal with {missing} (add it, or an `else`)",
+                )
+            else if many > 1 then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "this `when` doesn't deal with {missing} (add them, or an `else`)",
+                )
+            end
+        else if t.what is s_truth and contains(covered, 0) and contains(covered, 1) then
+            -- (Both are there.)
+            many_passed()
+        else if t.what is s_whole or t.what is s_text or t.what is s_truth then
+            check_wrong(change c, line, 1, "this `when` needs an `else` for everything not listed")
+        else if t.what is not s_wrong then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "`when` looks at a choice, a whole number, a text or a truth, not at `{sort_said(c, t)}`",
+            )
+        end
+    end
+    return Made(what: m_when, kids: out, line: line)
+end
+
+-- (Nothing to do.)
+function many_passed()
+end
+
+-- `together`: each line under it a call of one of the program's functions, started; what
+-- a line names (`let a = f()`) is there once they're all done.
+function together_checked(change c: Checking, st: Node) returns Made
+    let line = st.line
+    let body = st.kids[1]
+    if c.within is 1 or c.within is 2 then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "a window's description only says what's on the screen: things are started `together` in what a button does, or in a function",
+        )
+    end
+    if count(body.kids) is 0 then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "nothing is started under this `together`: each line under it is a call, `name(...)`",
+        )
+    end
+    var started: list of Made = []
+    -- What the lines name: each with its sort, its line, and which of the started it is (0
+    -- if its call wasn't one).
+    var names: list of text = []
+    var sorts: list of Sort = []
+    var lines: list of whole = []
+    var which: list of whole = []
+    for each s in body.kids
+        var call = s
+        var name = ""
+        var named = false
+        if s.kind is k_call_line then
+            call = s.kids[1]
+        else if s.kind is k_let and not s.flag then
+            call = s.kids[2]
+            name = s.says
+            named = true
+        else if s.kind is k_let then
+            check_wrong(
+                change c,
+                s.line,
+                1,
+                "what a call under `together` gives back is named with `let`: `let {s.says} = ...`",
+            )
+            skip
+        else
+            check_wrong(
+                change c,
+                s.line,
+                1,
+                "each line under `together` starts one of the program's functions: `name(...)`, or `let answer = name(...)` to keep what it gives back",
+            )
+            skip
+        end
+        var inner = call
+        while inner.kind is k_bracketed or inner.kind is k_noted
+            inner = inner.kids[1]
+        end
+        var f = 0
+        if inner.kind is k_call then
+            for k from 1 to count(c.functions)
+                if c.functions[k].name is inner.says then
+                    f = k
+                    leave
+                end
+            end
+        end
+        if f is 0 then
+            v_at(
+                change c,
+                call,
+                "each line under `together` starts one of the program's own functions: `name(...)`, or `let answer = name(...)` to keep what it gives back",
+            )
+        else if c.functions[f].can_fail then
+            v_at(
+                change c,
+                call,
+                "`{c.functions[f].name}` can fail, and a function that can fail can't be started under `together` yet: start one that deals with the failure itself",
+            )
+            -- (Said once.)
+            c.tried = true
+        end
+        var made = Made(what: m_none)
+        if named then
+            var want: maybe Sort = nothing
+            if s.kids[1].kind is not k_none then
+                want = sort_read(change c, s.kids[1])
+            end
+            let got = v_value(change c, call, want, "`{name}`")
+            add(change names, name)
+            add(change sorts, want or else got.sort)
+            add(change lines, s.line)
+            add(change which, 0)
+            add(change c.starting, name)
+            made = got.made
+        else
+            let got = v_expr(change c, call, nothing)
+            made = got.made
+        end
+        c.tried = false
+        if f is 0 or made.what is not m_call then
+            skip
+        end
+        var values: list of Made = []
+        var changes = false
+        for each a in made.kids
+            if a.what is m_change then
+                changes = true
+            else
+                add(change values, a)
+            end
+        end
+        if changes then
+            v_at(
+                change c,
+                call,
+                "what's started under `together` can't be handed something to change yet (two of them might want the same thing): hand it values, and name what it gives back",
+            )
+            skip
+        end
+        if named then
+            which[count(which)] = count(started) + 1
+        end
+        add(change started, Made(what: m_started, n: made.n, m: -1, kids: values, line: made.line))
+    end
+    -- What the lines named is there from here on (no line could use another's).
+    c.starting = []
+    for k from 1 to count(names)
+        let slot = declare(change c, names[k], sorts[k], n_let, lines[k])
+        if which[k] > 0 then
+            var one = started[which[k]]
+            one.m = slot
+            started[which[k]] = one
+        end
+    end
+    return Made(what: m_together, kids: started, line: line)
+end
+
+-- The names noted for the function (or app) just checked: those still in sight are in
+-- sight on every line of it; all of them in the order of their places.
+function names_taken(change c: Checking) returns list of NameNoted
+    var names = c.names
+    for each l in c.locals
+        add(change names, NameNoted(name: l.name, slot: l.slot, from: l.line, to: every_line))
+    end
+    c.locals = []
+    c.names = []
+    var ordered: list of NameNoted = []
+    for each n in names
+        var at = count(ordered) + 1
+        while at > 1 and ordered[at - 1].slot > n.slot
+            at = at - 1
+        end
+        insert(change ordered, at, n)
+    end
+    return ordered
+end
+
+-- A function, checked with its names sharing places or not.
+function function_sharing(change c: Checking, item: Node, k: whole, share: truth) returns FunctionMade
+    let line = item.line
+    c.locals = []
+    c.names = []
+    c.at_line = line
+    c.scopes = []
+    c.slots = 0
+    c.slot_sorts = []
+    c.free_places = []
+    c.share_places = share
+    c.loops = 0
+    c.in_function = true
+    let known = c.functions[min(k, count(c.functions))]
+    c.anys = known.anys
+    c.gives = known.gives
+    c.can_fail = known.can_fail
+    for n from 1 to count(known.takes)
+        -- (Two parameters of one name have been said already.)
+        if local_at(c, known.takes[n]) is 0 then
+            var kind = n_param
+            if known.changes[n] then
+                kind = n_change_param
+            end
+            let slot = declare(change c, known.takes[n], known.sorts[n], kind, line)
+        else
+            c.slots = c.slots + 1
+            add(change c.slot_sorts, sort_of(s_wrong))
+        end
+    end
+    let body = block_checked(change c, item.kids[3])
+    if c.gives.what is not s_unit and not always_returns(item.kids[3]) then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "`{item.says}` says it returns `{sort_said(c, c.gives)}`, but can reach its `end` without returning anything",
+        )
+    end
+    c.in_function = false
+    c.share_places = false
+    c.free_places = []
+    c.anys = []
+    let ordered = names_taken(change c)
+    let sorts = c.slot_sorts
+    c.slot_sorts = []
+    return FunctionMade(
+        name: item.says,
+        changes: known.changes,
+        slots: c.slots,
+        sorts: sorts,
+        body: body,
+        line: line,
+        names: ordered,
+        gives: c.gives,
+    )
+end
+
+-- The functions themselves, in order.
+function check_functions(change c: Checking, top: Node) returns list of FunctionMade
+    var out: list of FunctionMade = []
+    var k = 0
+    for each item in top.kids
+        check_enter(change c, item.line)
+        if item.kind is not k_function then
+            skip
+        end
+        k = k + 1
+        -- (A function with more names than machine code can reach in its frame is checked
+        -- again with names never in sight together sharing places; only then, as a shared
+        -- place is one machine code keeps less well.)
+        let wrongs = c.wrongs
+        var made = function_sharing(change c, item, k, false)
+        if made.slots > share_above then
+            c.wrongs = wrongs
+            made = function_sharing(change c, item, k, true)
+        end
+        add(change out, made)
+    end
+    return out
+end

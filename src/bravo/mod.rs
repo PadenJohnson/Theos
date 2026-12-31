@@ -133,6 +133,13 @@ pub fn compile_for(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Resul
     compile_then(source, name, find, stepping, &mut |_| Ok(()))
 }
 
+/// The same as far as the checker goes: the program as the checker made it, before its
+/// instructions are made (for holding another checker to this one: `tools/bravotest`'s
+/// `compiler`, which has the compiler in Bravo do the same).
+pub fn check_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>) -> Result<code::Code, Vec<Problem>> {
+    compile_as(source, name, find, false, &mut |_| Ok(()), false)
+}
+
 /// A shader: a program whose `corner` and `colour` are made into the instructions a
 /// graphics chip's driver is handed (`shade.rs`), besides being a program like any other,
 /// which is given back too (so a shader can be run, stepped through and tried as one).
@@ -151,6 +158,11 @@ pub fn shader(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<Str
 /// (`checked`: asked with the program once it has passed the checker, while its functions
 /// still have their lines; what it says is wrong is a problem like the checker's.)
 fn compile_then(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool, checked: &mut dyn FnMut(&code::Code) -> Result<(), Problem>) -> Result<code::Code, Vec<Problem>> {
+    compile_as(source, name, find, stepping, checked, true)
+}
+
+/// (`lowered`: with its instructions made.)
+fn compile_as(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool, checked: &mut dyn FnMut(&code::Code) -> Result<(), Problem>, lowered: bool) -> Result<code::Code, Vec<Problem>> {
     use ast::ItemKind;
     let mut tree = read(source).map_err(|p| alloc::vec![p])?;
     let mut files: Vec<String> = alloc::vec![file_key(name)];
@@ -228,7 +240,9 @@ fn compile_then(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<S
             if let Err(problem) = checked(&code) {
                 return Err(apart(alloc::vec![problem], &code.files));
             }
-            lower::lower(&mut code);
+            if lowered {
+                lower::lower(&mut code);
+            }
             Ok(code)
         }
         Err(problems) => Err(apart(problems, &files)),

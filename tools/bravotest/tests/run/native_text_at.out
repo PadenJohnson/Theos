@@ -1,0 +1,16 @@
+1 bytes: 87 75977581
+2 bytes: 164 279421661
+3 bytes: 236 181421027
+4 bytes: 306 276512363
+5 bytes: 374 641629431
+6 bytes: 440 581411305
+7 bytes: 504 385500016
+8 bytes: 568 415985251
+9 bytes: 630 885825890
+g. Ç, 10613446
+The q|uick |brown| fox |jumps| over| the |lazy |dog. |
+T/ q/k b/ fox/s ove/lazy d
+ok. . true
+ok
+k.
+(stopped at line 46: bytes 87 to 88 were asked for, but there are 87)

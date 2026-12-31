@@ -1,0 +1,387 @@
+-- Bravo's compiler, written in Bravo: a program made ready, as bytes.
+-- The first piece of the second stage (instructions): what the checker made of a program
+-- (its records and choices, its functions' names and places, its `let`s, its app, its
+-- files) written as Theos keeps a program made ready, with no instructions in it yet.
+-- Every number the later pieces write with is settled here: a sort's, a sum's, a word's
+-- of Theos's own, a value's, a place's.
+--
+-- This is the writer of `src/bravo/image.rs`, as far as what the checker makes, and held
+-- to it byte for byte (`bravotest compiler`).
+
+use machine
+use "compiler_apps"
+
+-- The format's number (`image.rs`'s `FORMAT`: changed there whenever what's written is).
+let image_format = 19
+-- How many bytes say how values are laid out for machine code (noughts where there's none).
+let image_layout_bytes = 40
+
+-- A number in as few bytes as it takes: seven bits a byte, the top bit saying another
+-- follows. (Its 64 bits as they are, a number below nought too: what's moved down is
+-- cleared of the sign's copies.)
+function put_number(change out: list of byte, n: whole)
+    var v = n
+    while true
+        let low = bits_and(v, 127)
+        v = bits_and(shift_right(v, 7), 144115188075855871)
+        if v is 0 then
+            add(change out, low)
+            return
+        end
+        add(change out, low + 128)
+    end
+end
+
+-- A whole number that may be below nought: its sign in the lowest bit.
+function put_signed(change out: list of byte, n: whole)
+    put_number(change out, bits_xor(shift_left(n, 1), shift_right(n, 63)))
+end
+
+function put_truth(change out: list of byte, t: truth)
+    if t then
+        add(change out, 1)
+    else
+        add(change out, 0)
+    end
+end
+
+-- A text: how many bytes, and its bytes.
+function put_text(change out: list of byte, t: text)
+    let b = bytes_of_text(t)
+    put_number(change out, count(b))
+    for each x in b
+        add(change out, x)
+    end
+end
+
+-- A sort: its number (one less than the checker's here), then what it's of.
+function put_sort(change out: list of byte, t: Sort)
+    add(change out, t.what - 1)
+    if t.what is s_list or t.what is s_maybe then
+        put_sort(change out, t.inside[1])
+    else if t.what is s_table then
+        put_sort(change out, t.inside[1])
+        put_sort(change out, t.inside[2])
+    else if t.what is s_record or t.what is s_choice or t.what is s_any then
+        put_number(change out, t.which - 1)
+    end
+end
+
+function put_sorts(change out: list of byte, sorts: list of Sort)
+    put_number(change out, count(sorts))
+    for each t in sorts
+        put_sort(change out, t)
+    end
+end
+
+-- A name with its place and the lines it's in sight for.
+function put_names(change out: list of byte, names: list of NameNoted)
+    put_number(change out, count(names))
+    for each n in names
+        put_text(change out, n.name)
+        put_number(change out, n.slot)
+        put_number(change out, n.from)
+        put_number(change out, n.to)
+    end
+end
+
+-- A place to be changed.
+function put_place(change out: list of byte, m: Made)
+    if m.what is m_at_local then
+        add(change out, 0)
+        put_number(change out, m.n)
+    else if m.what is m_at_field then
+        add(change out, 1)
+        put_place(change out, m.kids[1])
+        put_number(change out, m.n - 1)
+    else if m.what is m_at_item then
+        add(change out, 2)
+        put_place(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+        put_number(change out, m.line)
+    else
+        add(change out, 3)
+        put_place(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+    end
+end
+
+-- Values, one after another: how many, then each.
+function put_values(change out: list of byte, kids: list of Made)
+    put_number(change out, count(kids))
+    for each m in kids
+        put_value(change out, m)
+    end
+end
+
+-- What a call is handed: how many, then each as a value (0) or a place to change (1).
+function put_handed(change out: list of byte, kids: list of Made)
+    put_number(change out, count(kids))
+    for each m in kids
+        if m.what is m_change then
+            add(change out, 1)
+            put_place(change out, m.kids[1])
+        else
+            add(change out, 0)
+            put_value(change out, m)
+        end
+    end
+end
+
+-- A value that may be missing: 0, or 1 and the value.
+function put_maybe(change out: list of byte, m: Made)
+    if m.what is m_none then
+        add(change out, 0)
+    else
+        add(change out, 1)
+        put_value(change out, m)
+    end
+end
+
+-- A value as the checker made it: its kind's number in the image, then what it holds.
+function put_value(change out: list of byte, m: Made)
+    if m.what is m_whole then
+        add(change out, 0)
+        put_signed(change out, m.n)
+    else if m.what is m_number then
+        add(change out, 1)
+        for each b in double_bytes(m.real)
+            add(change out, b)
+        end
+    else if m.what is m_truth then
+        add(change out, 2)
+        add(change out, m.n)
+    else if m.what is m_text then
+        add(change out, 3)
+        put_text(change out, m.says)
+    else if m.what is m_nothing then
+        add(change out, 4)
+    else if m.what is m_local then
+        add(change out, 5)
+        put_number(change out, m.n)
+    else if m.what is m_constant then
+        add(change out, 7)
+        put_number(change out, m.n - 1)
+    else if m.what is m_field then
+        add(change out, 8)
+        put_value(change out, m.kids[1])
+        put_number(change out, m.n - 1)
+    else if m.what is m_item then
+        add(change out, 9)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+        put_number(change out, m.line)
+    else if m.what is m_entry then
+        add(change out, 10)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+    else if m.what is m_call then
+        add(change out, 11)
+        put_number(change out, m.n - 1)
+        put_handed(change out, m.kids)
+        put_number(change out, m.line)
+    else if m.what is m_own then
+        add(change out, 12)
+        add(change out, m.n)
+        put_handed(change out, m.kids)
+        put_number(change out, m.line)
+    else if m.what is m_kit then
+        add(change out, 13)
+        put_number(change out, m.n - 1)
+        put_number(change out, m.m - 1)
+        put_values(change out, m.kids)
+        put_number(change out, m.line)
+    else if m.what is m_kept then
+        add(change out, 14)
+        put_value(change out, m.kids[1])
+        if have t = m.sort then
+            put_sort(change out, t)
+        end
+        put_number(change out, m.line)
+    else if m.what is m_from then
+        add(change out, 15)
+        put_number(change out, m.n)
+        put_value(change out, m.kids[1])
+        put_maybe(change out, m.kids[2])
+        put_maybe(change out, m.kids[3])
+        put_maybe(change out, m.kids[4])
+        put_number(change out, m.line)
+    else if m.what is m_colour then
+        add(change out, 16)
+        put_number(change out, m.n)
+    else if m.what is m_record then
+        add(change out, 17)
+        put_number(change out, m.n - 1)
+        put_values(change out, m.kids)
+    else if m.what is m_case then
+        add(change out, 18)
+        put_number(change out, m.n - 1)
+        put_number(change out, m.m - 1)
+        put_values(change out, m.kids)
+    else if m.what is m_list then
+        add(change out, 19)
+        put_values(change out, m.kids)
+    else if m.what is m_table then
+        add(change out, 20)
+        put_number(change out, count(m.kids))
+        for each pair in m.kids
+            put_value(change out, pair.kids[1])
+            put_value(change out, pair.kids[2])
+        end
+    else if m.what is m_minus then
+        add(change out, 21)
+        put_value(change out, m.kids[1])
+        add(change out, m.n)
+        put_number(change out, m.line)
+    else if m.what is m_not then
+        add(change out, 22)
+        put_value(change out, m.kids[1])
+    else if m.what is m_two then
+        add(change out, 23)
+        add(change out, m.n)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+        put_number(change out, m.line)
+    else if m.what is m_and then
+        add(change out, 24)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+    else if m.what is m_or then
+        add(change out, 25)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+    else if m.what is m_pieces then
+        add(change out, 26)
+        put_number(change out, count(m.kids))
+        for each piece in m.kids
+            if piece.what is m_worked then
+                add(change out, 1)
+                put_value(change out, piece.kids[1])
+            else
+                add(change out, 0)
+                put_text(change out, piece.says)
+            end
+        end
+    else if m.what is m_or_else then
+        add(change out, 27)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+    else if m.what is m_try then
+        add(change out, 28)
+        put_value(change out, m.kids[1])
+        put_value(change out, m.kids[2])
+        put_number(change out, m.n)
+    end
+end
+
+-- A program as the checker made it, written as Theos keeps one made ready, with no
+-- instructions and no machine code: the header (for which processor is handed in, as
+-- the Rust finds it out from what it's built for), then the records, the choices, the
+-- functions (not their lines), the `let`s, where it starts, its app, and its files.
+function image_of(c: Checking, made: list of FunctionMade, app: AppMade, files: list of text, processor: whole) returns list of byte
+    var out = bytes_of_text("BRAVO-MADE")
+    add(change out, image_format mod 256)
+    add(change out, image_format div 256)
+    add(change out, processor)
+    add(change out, 0)
+    repeat image_layout_bytes times
+        add(change out, 0)
+    end
+    put_number(change out, count(c.records))
+    for r from 1 to count(c.records)
+        let known = c.records[r]
+        put_text(change out, known.name)
+        put_number(change out, count(known.fields))
+        for k from 1 to count(known.fields)
+            put_text(change out, known.fields[k])
+            put_sort(change out, known.sorts[k])
+        end
+        put_number(change out, count(c.firsts[r].values))
+        for each first in c.firsts[r].values
+            put_maybe(change out, first)
+        end
+    end
+    put_number(change out, count(c.choices))
+    for each known in c.choices
+        put_text(change out, known.name)
+        put_number(change out, count(known.cases))
+        for each one in known.cases
+            put_text(change out, one.name)
+            put_number(change out, count(one.fields))
+            for k from 1 to count(one.fields)
+                put_text(change out, one.fields[k])
+                put_sort(change out, one.sorts[k])
+            end
+        end
+    end
+    put_number(change out, count(made))
+    for each f in made
+        put_text(change out, f.name)
+        put_number(change out, count(f.changes))
+        for each changed in f.changes
+            put_truth(change out, changed)
+        end
+        put_number(change out, f.slots)
+        put_number(change out, f.line)
+        put_sorts(change out, f.sorts)
+        put_names(change out, f.names)
+        put_sort(change out, f.gives)
+    end
+    put_number(change out, count(c.constant_values))
+    for k from 1 to count(c.constant_values)
+        put_number(change out, c.constant_lines[k])
+        put_value(change out, c.constant_values[k])
+    end
+    -- Where it starts: which function is `main`, and whether that can fail.
+    var main = 0
+    for k from 1 to count(c.functions)
+        if c.functions[k].name is "main" then
+            main = k
+            leave
+        end
+    end
+    if main is 0 then
+        add(change out, 0)
+    else
+        add(change out, 1)
+        put_number(change out, main - 1)
+        put_truth(change out, c.functions[main].can_fail)
+    end
+    if app.found then
+        add(change out, 1)
+        put_text(change out, app.name)
+        put_number(change out, count(app.state))
+        for k from 1 to count(app.state)
+            put_number(change out, app.state_lines[k])
+            put_value(change out, app.state[k])
+        end
+        put_value(change out, app.title)
+        put_number(change out, app.wide)
+        put_number(change out, app.tall)
+        put_number(change out, app.slots)
+        put_number(change out, app.line)
+        -- (Where its instructions are, how big its frame is and how much it remembers:
+        -- nought until its instructions are made.)
+        repeat 5 times
+            add(change out, 0)
+        end
+        put_number(change out, count(app.fresh))
+        for each fresh in app.fresh
+            put_truth(change out, fresh)
+        end
+        put_sorts(change out, app.sorts)
+        put_names(change out, app.names)
+    else
+        add(change out, 0)
+    end
+    put_number(change out, count(files))
+    for each file in files
+        put_text(change out, file)
+    end
+    -- No instructions yet, no function known to change nothing, not made for stepping,
+    -- no machine code.
+    repeat 4 times
+        add(change out, 0)
+    end
+    return out
+end

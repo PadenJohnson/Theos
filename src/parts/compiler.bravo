@@ -6,6 +6,7 @@
 use machine
 use "compiler_form"
 use "compiler_files"
+use "compiler_image"
 
 -- A text with what would break a line of a listing written out.
 function on_a_line(t: text) returns text
@@ -241,4 +242,492 @@ function declared_said(source: text) returns text
         return "problem {problem}\n"
     end
     return out
+end
+
+-- What a call is handed, listed: values, and places to be changed.
+function handed_listed(c: Checking, kids: list of Made, wrapped: truth) returns text
+    var out = ""
+    for k from 1 to count(kids)
+        if k > 1 then
+            out = out & ", "
+        end
+        let m = kids[k]
+        if m.what is m_change then
+            out = out & "Change({place_listed(c, m.kids[1])})"
+        else if wrapped then
+            out = out & "Value({made_listed(c, m)})"
+        else
+            out = out & made_listed(c, m)
+        end
+    end
+    return out
+end
+
+-- A place to be changed, listed.
+function place_listed(c: Checking, m: Made) returns text
+    if m.what is m_at_local then
+        return "Local({m.n})"
+    else if m.what is m_at_field then
+        return "Field({place_listed(c, m.kids[1])}, {m.n - 1})"
+    else if m.what is m_at_item then
+        return "Item({place_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+    end
+    return "Entry({place_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+end
+
+-- What the checker made of a value, listed (as the compiler in Rust's is listed, to be held
+-- to it): each thing by its name, with what's inside it in brackets.
+function made_listed(c: Checking, m: Made) returns text
+    if m.what is m_none then
+        return "-"
+    else if m.what is m_whole then
+        return "Whole({m.n})"
+    else if m.what is m_number then
+        return "Number({hex_text(unsigned(double_bytes(m.real), 1, 8), 16)})"
+    else if m.what is m_truth then
+        if m.n is 1 then
+            return "Truth(true)"
+        end
+        return "Truth(false)"
+    else if m.what is m_text then
+        return "Text(\"{on_a_line(m.says)}\")"
+    else if m.what is m_nothing then
+        return "Nothing"
+    else if m.what is m_local then
+        return "Local({m.n})"
+    else if m.what is m_constant then
+        return "Constant({m.n - 1})"
+    else if m.what is m_field then
+        return "Field({made_listed(c, m.kids[1])}, {m.n - 1})"
+    else if m.what is m_item then
+        return "Item({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+    else if m.what is m_entry then
+        return "Entry({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_call then
+        return "Call({m.n - 1}, [{handed_listed(c, m.kids, true)}], {m.line})"
+    else if m.what is m_own then
+        return "Builtin({own_made[m.n + 1]}, [{handed_listed(c, m.kids, true)}], {m.line})"
+    else if m.what is m_kit then
+        return "Kit({m.n - 1}, {m.m - 1}, [{handed_listed(c, m.kids, false)}], {m.line})"
+    else if m.what is m_kept then
+        var sort = "?"
+        if have t = m.sort then
+            sort = sort_listed(c, t)
+        end
+        return "Kept({made_listed(c, m.kids[1])}, {sort}, {m.line})"
+    else if m.what is m_from then
+        return "From({m.n}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {made_listed(c, m.kids[3])}, {made_listed(c, m.kids[4])}, {m.line})"
+    else if m.what is m_colour then
+        return "Colour({m.n})"
+    else if m.what is m_record then
+        return "Record({m.n - 1}, [{handed_listed(c, m.kids, false)}])"
+    else if m.what is m_case then
+        return "Case({m.n - 1}, {m.m - 1}, [{handed_listed(c, m.kids, false)}])"
+    else if m.what is m_list then
+        return "List([{handed_listed(c, m.kids, false)}])"
+    else if m.what is m_table then
+        var out = ""
+        for k from 1 to count(m.kids)
+            if k > 1 then
+                out = out & ", "
+            end
+            out = out & "({made_listed(c, m.kids[k].kids[1])}, {made_listed(c, m.kids[k].kids[2])})"
+        end
+        return "Table([{out}])"
+    else if m.what is m_minus then
+        if m.n is 1 then
+            return "Neg({made_listed(c, m.kids[1])}, true, {m.line})"
+        end
+        return "Neg({made_listed(c, m.kids[1])}, false, {m.line})"
+    else if m.what is m_not then
+        return "Not({made_listed(c, m.kids[1])})"
+    else if m.what is m_two then
+        return "Binary({sum_made[m.n + 1]}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+    else if m.what is m_and then
+        return "And({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_or then
+        return "Or({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_pieces then
+        var out = ""
+        for k from 1 to count(m.kids)
+            if k > 1 then
+                out = out & ", "
+            end
+            let piece = m.kids[k]
+            if piece.what is m_worked then
+                out = out & "Code({made_listed(c, piece.kids[1])})"
+            else
+                out = out & "Lit(\"{on_a_line(piece.says)}\")"
+            end
+        end
+        return "Pieces([{out}])"
+    else if m.what is m_or_else then
+        return "OrElse({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_try then
+        return "Try({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.n})"
+    end
+    return "?"
+end
+
+function values_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    check_declared(change c, top)
+    check_constants(change c, top)
+    check_main(change c)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out, c)
+    for k from 1 to count(c.constants)
+        out = out & "let {c.constant_lines[k]}: {sort_listed(c, c.constants[k].sort)} = {made_listed(c, c.constant_values[k])}\n"
+    end
+    for r from 1 to count(c.records)
+        for k from 1 to count(c.firsts[r].values)
+            let first = c.firsts[r].values[k]
+            if first.what is not m_none then
+                out = out & "first {c.records[r].name}.{c.records[r].fields[k]} = {made_listed(c, first)}\n"
+            end
+        end
+    end
+end
+
+-- What a program declares, the value of each of its `let`s outside the functions and what
+-- each record's fields start as, as the checker made them, listed; or everything that's
+-- wrong, a line each.
+function values_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try values_said_into(change out, source, name, names, texts) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- A block of lines as the checker made it, listed: each with its line.
+function lines_listed(c: Checking, m: Made) returns text
+    if m.what is m_none then
+        return "-"
+    end
+    var out = "["
+    for k from 1 to count(m.kids)
+        if k > 1 then
+            out = out & ", "
+        end
+        out = out & "({m.kids[k].line}, {line_listed(c, m.kids[k])})"
+    end
+    return out & "]"
+end
+
+-- One statement as the checker made it, listed.
+function line_listed(c: Checking, m: Made) returns text
+    if m.what is m_let then
+        return "Let({m.n}, {made_listed(c, m.kids[1])})"
+    else if m.what is m_assign then
+        return "Assign({place_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_if then
+        var out = ""
+        let last = count(m.kids)
+        for k from 1 to last - 1
+            if k > 1 then
+                out = out & ", "
+            end
+            let asked = m.kids[k].kids[1]
+            if asked.what is m_have then
+                out = out & "(Have({asked.n}, {made_listed(c, asked.kids[1])}), "
+            else
+                out = out & "(Expr({made_listed(c, asked)}), "
+            end
+            out = out & lines_listed(c, m.kids[k].kids[2]) & ")"
+        end
+        return "If([{out}], {lines_listed(c, m.kids[last])})"
+    else if m.what is m_while then
+        return "While({made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_repeat then
+        return "Repeat({made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])}, {m.line})"
+    else if m.what is m_for_each then
+        return "ForEach({m.n}, {made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_for_entry then
+        return "ForEachEntry({m.n}, {m.m}, {made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_for_change then
+        return "ForEachChange({m.n}, {place_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_for_range then
+        return "ForRange({m.n}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {made_listed(c, m.kids[3])}, {lines_listed(c, m.kids[4])}, {m.line})"
+    else if m.what is m_when then
+        var out = ""
+        let last = count(m.kids)
+        for k from 2 to last - 1
+            if k > 2 then
+                out = out & ", "
+            end
+            var matches = ""
+            for each p in m.kids[k].kids[1].kids
+                if matches is not "" then
+                    matches = matches & ", "
+                end
+                if p.what is m_is_case then
+                    var slots = ""
+                    for each s in p.kids
+                        if slots is not "" then
+                            slots = slots & ", "
+                        end
+                        slots = slots & "{s.n}"
+                    end
+                    matches = matches & "Case({p.n - 1}, [{slots}])"
+                else if p.what is m_is_whole then
+                    matches = matches & "Whole({p.n})"
+                else if p.what is m_is_text then
+                    matches = matches & "Text(\"{on_a_line(p.says)}\")"
+                else if p.n is 1 then
+                    matches = matches & "Truth(true)"
+                else
+                    matches = matches & "Truth(false)"
+                end
+            end
+            out = out & "([{matches}], {lines_listed(c, m.kids[k].kids[2])})"
+        end
+        return "When({made_listed(c, m.kids[1])}, [{out}], {lines_listed(c, m.kids[last])})"
+    else if m.what is m_return then
+        return "Return({made_listed(c, m.kids[1])})"
+    else if m.what is m_leave then
+        return "Leave"
+    else if m.what is m_skip then
+        return "Skip"
+    else if m.what is m_show then
+        return "Show({made_listed(c, m.kids[1])})"
+    else if m.what is m_fail then
+        return "Fail({made_listed(c, m.kids[1])})"
+    else if m.what is m_line_call then
+        return "Expr({made_listed(c, m.kids[1])})"
+    else if m.what is m_try_lines then
+        return "Try({made_listed(c, m.kids[1])}, {m.n}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_together then
+        var out = ""
+        for each s in m.kids
+            if out is not "" then
+                out = out & ", "
+            end
+            var into = "-"
+            if s.m >= 0 then
+                into = "{s.m}"
+            end
+            out = out & "Started({s.n - 1}, [{handed_listed(c, s.kids, false)}], {into}, {s.line})"
+        end
+        return "Together([{out}])"
+    else if m.what is m_column then
+        return "Column({lines_listed(c, m.kids[1])})"
+    else if m.what is m_row then
+        return "Row({lines_listed(c, m.kids[1])})"
+    else if m.what is m_label then
+        return "Label({made_listed(c, m.kids[1])})"
+    else if m.what is m_button then
+        return "Button({made_listed(c, m.kids[1])}, {m.n}, {m.m})"
+    else if m.what is m_typing then
+        return "Field({made_listed(c, m.kids[1])}, {m.n}, {m.m})"
+    else if m.what is m_tick then
+        return "Tick({made_listed(c, m.kids[1])}, {m.n})"
+    else if m.what is m_slider then
+        var whole = "false"
+        if m.m is 1 then
+            whole = "true"
+        end
+        return "Slider({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {made_listed(c, m.kids[3])}, {m.n}, {whole})"
+    else if m.what is m_space then
+        return "Space"
+    else if m.what is m_every then
+        return "Every({made_listed(c, m.kids[1])}, {m.n}, {m.m})"
+    else if m.what is m_pick then
+        return "Pick({made_listed(c, m.kids[1])}, {m.n})"
+    else if m.what is m_canvas then
+        var held = ""
+        for k from 2 to 5
+            if k > 2 then
+                held = held & ", "
+            end
+            let h = m.kids[k]
+            if h.what is m_none then
+                held = held & "-"
+            else
+                held = held & "({h.n}, {h.m}, {h.kids[1].n})"
+            end
+        end
+        return "Canvas({m.n}, {m.m}, {lines_listed(c, m.kids[1])}, [{held}])"
+    else if m.what is m_typed then
+        return "Typed({m.n}, {m.m}, {m.kids[1].n})"
+    else if m.what is m_opened then
+        return "Opened({m.n}, {m.m}, {m.kids[1].n})"
+    else if m.what is m_closing then
+        return "Closing({m.n}, {m.m})"
+    else if m.what is m_window then
+        return "Window({made_listed(c, m.kids[1])}, {m.kids[3].n}, {m.kids[4].n}, {lines_listed(c, m.kids[2])}, {m.n}, {m.m})"
+    else if m.what is m_dialog then
+        return "Dialog({made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_menu then
+        var items = ""
+        for k from 2 to count(m.kids)
+            if k > 2 then
+                items = items & ", "
+            end
+            let item = m.kids[k]
+            items = items & "({item.line}, {made_listed(c, item.kids[1])}, {item.n}, {item.m})"
+        end
+        return "Menu({made_listed(c, m.kids[1])}, [{items}])"
+    end
+    return "?"
+end
+
+-- An app as the checker made it, listed: what its state starts as, its window, what the
+-- things on its screen do, and its frame's places and names.
+function app_listed(change out: text, c: Checking, app: AppMade)
+    if not app.found then
+        return
+    end
+    var sorts = ""
+    for each t in app.sorts
+        if sorts is not "" then
+            sorts = sorts & ", "
+        end
+        sorts = sorts & sort_listed(c, t)
+    end
+    out = out & "app \"{on_a_line(app.name)}\" {app.line} size {app.wide} {app.tall} slots {app.slots} [{sorts}]\n"
+    out = out & "  title {made_listed(c, app.title)}\n"
+    for k from 1 to count(app.state)
+        var fresh = "kept"
+        if app.fresh[k] then
+            fresh = "fresh"
+        end
+        out = out & "  state {app.state_lines[k]} {fresh} {made_listed(c, app.state[k])}\n"
+    end
+    for each n in app.names
+        out = out & "  name {n.name} {n.slot} {n.from} {n.to}\n"
+    end
+    out = out & "  body {lines_listed(c, app.body)}\n"
+    for k from 1 to count(app.does)
+        out = out & "  does {k - 1} {lines_listed(c, app.does[k])}\n"
+    end
+end
+
+-- The functions as the checker made them, listed: each with its frame's places and their
+-- sorts, its names and the lines each is in sight for, and its lines.
+function functions_listed(change out: text, c: Checking, made: list of FunctionMade)
+    for each f in made
+        var changes = ""
+        for each changed in f.changes
+            if changes is not "" then
+                changes = changes & ", "
+            end
+            if changed then
+                changes = changes & "true"
+            else
+                changes = changes & "false"
+            end
+        end
+        var sorts = ""
+        for each t in f.sorts
+            if sorts is not "" then
+                sorts = sorts & ", "
+            end
+            sorts = sorts & sort_listed(c, t)
+        end
+        out = out & "made {f.name} {f.line} ({changes}) slots {f.slots} [{sorts}] returns {sort_listed(c, f.gives)}\n"
+        for each n in f.names
+            out = out & "  name {n.name} {n.slot} {n.from} {n.to}\n"
+        end
+        out = out & "  body {lines_listed(c, f.body)}\n"
+    end
+end
+
+-- A program's tree checked through: what it declares, its `let`s, its functions and its
+-- app. What's wrong is left in `c.wrongs`.
+function check_all(change c: Checking, top: Node, change made: list of FunctionMade) returns AppMade
+    check_declared(change c, top)
+    check_constants(change c, top)
+    made = check_functions(change c, top)
+    check_main(change c)
+    let app = check_app(change c, top)
+    if app.found then
+        for each f in c.functions
+            if f.name is "main" then
+                check_wrong(change c, f.line, 1, "an app starts with its window, and has no `main`")
+                leave
+            end
+        end
+    end
+    return app
+end
+
+-- A program checked through with nothing listed (for the clock): how many functions it
+-- has, or, with something wrong, how many things below nought.
+function checked_counted(source: text, name: text, names: list of text, texts: list of text) returns whole
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs) else none()
+    if top.kind is k_none then
+        return -1
+    else if count(wrongs) > 0 then
+        return 0 - count(wrongs)
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        return 0 - count(c.wrongs)
+    end
+    return count(made)
+end
+
+function lines_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out, c)
+    functions_listed(change out, c, made)
+    app_listed(change out, c, app)
+end
+
+-- What a program declares, every function's lines and its app (if it's one) as the
+-- checker made them, listed; or everything that's wrong, a line each.
+function lines_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try lines_said_into(change out, source, name, names, texts) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- A program made ready as far as the checker takes it, as the bytes Theos keeps one in
+-- (no instructions yet); no bytes at all if something's wrong with it. `processor`: the
+-- number of the processor it's for, as the image has it.
+function image_said(source: text, name: text, names: list of text, texts: list of text, processor: whole) returns list of byte
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    var nothing_made: list of byte = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs) else none()
+    if top.kind is k_none or count(wrongs) > 0 then
+        return nothing_made
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        return nothing_made
+    end
+    return image_of(c, made, app, files, processor)
 end

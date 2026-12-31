@@ -206,6 +206,25 @@ let k_question = 101
 -- one at its line's end, `tail` the ones below it; the value.
 let k_noted = 102
 
+-- The two-sided signs as they're written (in `k_two_sided`'s order).
+let two_sided_names = [
+    "+",
+    "-",
+    "*",
+    "/",
+    "div",
+    "mod",
+    "&",
+    "is",
+    "is not",
+    "<",
+    "<=",
+    ">",
+    ">=",
+    "and",
+    "or",
+]
+
 -- How deep values and blocks may be inside each other.
 let deepest = 120
 

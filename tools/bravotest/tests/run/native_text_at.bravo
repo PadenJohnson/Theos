@@ -1,0 +1,48 @@
+-- Texts made of some of a list's bytes in loops that are machine code: `text_at`, which
+-- machine code has Rust's own called straight for (bytes that are part of a letter cut in
+-- two come out as the mark for what can't be read). What's shown was worked out apart
+-- from Bravo.
+
+use machine
+
+function main()
+    let d = bytes_of_text("The quick brown fox jumps over the lazy dog. Çà et là, naïve façade: 日本語 ok.")
+    -- Every stretch of one to nine bytes: how many letters, and a sum of what they say.
+    for n from 1 to 9
+        var letters = 0
+        var sum = 0
+        for p from 1 to count(d) - n + 1
+            let t = text_at(d, p, n)
+            letters = letters + count(t)
+            let back = bytes_of_text(t)
+            sum = (sum * 31 + count(back) * 7 + unsigned(back, count(back), 1)) mod 1000000007
+        end
+        show "{n} bytes: {letters} {sum}"
+    end
+    -- The place and how many, each a sum; the text put where another was.
+    var word = "nothing yet"
+    var lengths = 0
+    for p from 0 to 14
+        word = text_at(d, p * 3 + 1, p mod 5 + 1)
+        lengths = lengths * 3 + count(word)
+    end
+    show "{word}, {lengths}"
+    -- Joined as they're made.
+    var all = ""
+    for p from 0 to 8
+        all = all & text_at(d, p * 5 + 1, 5) & "|"
+    end
+    show all
+    -- A list of them.
+    var pieces: list of text = []
+    for p from 1 to 6
+        add(change pieces, text_at(d, p * p, p))
+    end
+    show join(pieces, "/")
+    -- The last bytes there are, and then some that aren't.
+    let last = count(d)
+    show "{text_at(d, last - 2, 3)} {text_at(d, last, 1)} {text_at(d, 1, last) is text_at(d, 1, count(d))}"
+    for p from last - 2 to last + 1
+        show text_at(d, p, 2)
+    end
+end

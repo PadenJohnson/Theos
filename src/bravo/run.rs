@@ -2996,6 +2996,15 @@ impl<'a> Machine<'a> {
                     }
                     // (A number read out of bytes, with how many in a place of its own: the
                     // place and how many are in two working places in a row.)
+                    // (A text made of a list's bytes, laid out the same: the word's own
+                    // Rust, as for the word called any other way.)
+                    Ins::Binary(Op::TextN, dst, a, b) => {
+                        let line = chunk.lines[pc - 1];
+                        let mut given: [Value; 8] = core::array::from_fn(|_| Value::Nothing);
+                        (given[0], given[1], given[2]) = (at!(a).clone(), at!(b).clone(), at!(b + 1).clone());
+                        let v = tri!(self.kit_given(super::kit::MACHINE_AT as u16, super::kit::TEXT_AT as u16, given, 3, line, None));
+                        at!(dst) = v.unwrap_or(Value::Nothing);
+                    }
                     Ins::Binary(op, dst, a, b) if op.read_many().is_some() => {
                         let v = tri!(read_many(op, &[at!(a).clone(), at!(b).clone(), at!(b + 1).clone()], chunk.lines[pc - 1]));
                         at!(dst) = v;

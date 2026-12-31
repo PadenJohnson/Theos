@@ -1,0 +1,697 @@
+-- Bravo's compiler, written in Bravo: the checker's fourth piece, an app.
+-- What an app remembers (`state`), its window and its other windows: everything on the
+-- screen held to what it needs (a label's words a text, a slider's place one of the
+-- state's numbers), what a button does checked as a function's lines are, with the
+-- state its to change and the description's own names only to look at.
+--
+-- This is the last of `src/bravo/check.rs` moved (`app`, `does`, `into`, and the window's
+-- things in `stmt`), and held to it (`bravotest compiler`).
+
+use machine
+use "compiler_lines"
+
+-- The kinds of `Made` that are things on a window's screen (each with its line).
+-- What's in it under one another, or beside (the lines).
+let m_column = 70
+let m_row = 71
+-- A label (its words). A button (`n`: which of the app's `does`; `m`: how many of the
+-- frame's places were in use; its words).
+let m_label = 72
+let m_button = 73
+-- A line to type on (`n`: the state's place; `m`: how many lines tall; the words), a box
+-- to tick (`n`; the words), a slider (`n`; `m`: 1 if the place is a whole number's; the
+-- words, the least, the most), a gap.
+let m_typing = 74
+let m_tick = 75
+let m_slider = 76
+let m_space = 77
+-- Something done by the clock (`n`, `m` as a button's; every how many seconds). A list to
+-- pick from (`n`: the state's place; the words).
+let m_every = 78
+let m_pick = 79
+-- A canvas (`n`, `m`: how wide and tall; what draws it, then what a press does, the
+-- pointer moving on, the button let go and the wheel turned: each an `m_held`, or none).
+-- An `m_held`: `n`, `m` as a button's; the first of the places for where.
+let m_canvas = 80
+let m_held = 81
+-- What a key does, and opening the app at one of its things (`n`, `m`; the place the
+-- key's name, or the thing's number, goes). What closing the window does (`n`, `m`).
+let m_typed = 82
+let m_opened = 83
+let m_closing = 84
+-- Another window of the app's (`n`: the state's truth it's shown by; `m`: which of the
+-- other windows, from 1; its title, what's in it, how wide, how tall).
+let m_window = 85
+-- A dialog (its title, what's in it). A menu (its name, then its items: each an
+-- `m_menu_item` with `n`, `m` as a button's, its line and its words).
+let m_dialog = 86
+let m_menu = 87
+let m_menu_item = 88
+-- What `does_checked` gives back: `n`, which of the app's `does`; `m`, the places in use.
+let m_does = 89
+
+-- An app as the checker made it (`found`: the program is one).
+record AppMade
+    found: truth = false
+    name: text = ""
+    -- What each thing in the state starts as, its line, and whether it's `fresh`.
+    state: list of Made = []
+    state_lines: list of whole = []
+    fresh: list of truth = []
+    title: Made
+    wide: whole = 0
+    tall: whole = 0
+    slots: whole = 0
+    body: Made
+    does: list of Made = []
+    line: whole = 0
+    sorts: list of Sort = []
+    names: list of NameNoted = []
+end
+
+-- Which of the names in sight is the state's of this name (0: none).
+function state_at(c: Checking, name: text) returns whole
+    for k from 1 to count(c.locals)
+        if c.locals[k].name is name and c.locals[k].kind is n_state then
+            return k
+        end
+    end
+    return 0
+end
+
+-- A number where one is wanted (a whole number will do).
+function as_number(change c: Checking, e: Node, what: text) returns Made
+    let got = v_expr(change c, e, nothing)
+    if got.sort.what is s_whole then
+        return Made(what: m_own, n: own_whole_to_number, kids: [got.made], line: e.line)
+    else if got.sort.what is not s_number and got.sort.what is not s_wrong then
+        v_at(change c, e, "{what} is a number, and this is `{sort_said(c, got.sort)}`")
+    end
+    return got.made
+end
+
+-- The name after `into`: one of the state's, of the sort the thing on the screen keeps.
+-- Its place, or -1.
+function into_checked(change c: Checking, into: Node, want: Sort, word: text) returns whole
+    var example = "done: truth = false"
+    if want.what is s_text then
+        example = "name: text = \"\""
+    else if want.what is s_whole then
+        example = "chosen: whole = 0"
+    end
+    var at = 0
+    if into.kind is k_named then
+        at = state_at(c, into.says)
+    end
+    if at > 0 then
+        if c.locals[at].sort is want then
+            return c.locals[at].slot
+        end
+        v_at(
+            change c,
+            into,
+            "a `{word}` keeps `{sort_said(c, want)}`, and this is `{sort_said(c, c.locals[at].sort)}`",
+        )
+    else if into.kind is not k_named then
+        v_at(
+            change c,
+            into,
+            "a `{word}` goes into one of the state's names by itself (`into name`), not into a part of one",
+        )
+    else
+        v_at(
+            change c,
+            into,
+            "what a `{word}` is given goes into one of the names in the app's `state` (there, `{example}`)",
+        )
+    end
+    return -1
+end
+
+-- What something on the screen does when it's used (a button pressed, a clock's time
+-- coming round, a menu's item, a press on a canvas): ordinary lines, which may change the
+-- state, and can look at what the description has named so far. `names`: a press's names
+-- for where and the like (the first one's place is left in `pressed_at`).
+function does_checked(change c: Checking, does: Node, names: list of text, sorts: list of Sort, line: whole) returns Made
+    let was = c.within
+    let floor = c.floor
+    let loops = c.loops
+    c.within = 3
+    c.floor = c.slots
+    c.loops = 0
+    scope_opens(change c)
+    for k from 1 to count(names)
+        let at = declare(change c, names[k], sorts[k], n_let, line)
+        if k is 1 then
+            c.pressed_at = at
+        end
+    end
+    let body = lines_checked(change c, does)
+    scope_closes(change c)
+    add(change c.does, body)
+    let made = Made(what: m_does, n: count(c.does) - 1, m: c.floor)
+    c.within = was
+    c.floor = floor
+    c.loops = loops
+    return made
+end
+
+-- A window's size as it's asked for, held to what a window can be: how wide (`n`) and
+-- how tall (`m`).
+function window_size(change c: Checking, size: Node, line: whole, wide: whole, tall: whole) returns Made
+    if size.kind is k_none then
+        return Made(what: m_none, n: wide, m: tall)
+    end
+    let w = size.kids[1].value
+    let h = size.kids[2].value
+    if w < 120 or w > 2000 or h < 80 or h > 2000 then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "a window {w} by {h} is asked for (it can be from 120 by 80 to 2,000 by 2,000 dots)",
+        )
+    end
+    return Made(what: m_none, n: min(max(w, 120), 2000), m: min(max(h, 80), 2000))
+end
+
+-- One of the things on a window's screen, checked (of kind 0 if it comes to nothing).
+function screen_checked(change c: Checking, st: Node) returns Made
+    let line = st.line
+    let no = Made(what: m_none)
+    let words = sort_of(s_text)
+    if st.kind is k_column then
+        return Made(what: m_column, kids: [block_checked(change c, st.kids[1])], line: line)
+    else if st.kind is k_row then
+        return Made(what: m_row, kids: [block_checked(change c, st.kids[1])], line: line)
+    else if st.kind is k_label then
+        return Made(
+            what: m_label,
+            kids: [v_need(change c, st.kids[1], words, "a label")],
+            line: line,
+        )
+    else if st.kind is k_button then
+        let label = v_need(change c, st.kids[1], words, "a button")
+        -- What it does is ordinary lines, which may change the state; what the description
+        -- has named so far it can look at.
+        let does = does_checked(change c, st.kids[2], [], [], line)
+        return Made(what: m_button, n: does.n, m: does.m, kids: [label], line: line)
+    else if st.kind is k_typing then
+        let label = v_need(change c, st.kids[1], words, "a field")
+        var tall = 1
+        if st.kids[3].kind is not k_none then
+            tall = st.kids[3].value
+            if tall < 2 or tall > 40 then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "a field of {tall} lines is asked for (it can have from 2 to 40; without `lines` it has one)",
+                )
+                tall = 2
+            end
+        end
+        let slot = into_checked(change c, st.kids[2], words, "field")
+        if slot < 0 then
+            return no
+        end
+        return Made(what: m_typing, n: slot, m: tall, kids: [label], line: line)
+    else if st.kind is k_slider then
+        let label = v_need(change c, st.kids[1], words, "a slider")
+        let least = as_number(change c, st.kids[2], "the least a slider can be")
+        let most = as_number(change c, st.kids[3], "the most a slider can be")
+        -- What follows it: one of the state's numbers, or whole numbers (where it then
+        -- stops only at whole numbers).
+        let into = st.kids[4]
+        var at = 0
+        if into.kind is k_named then
+            at = state_at(c, into.says)
+        end
+        if at is 0 then
+            v_at(
+                change c,
+                into,
+                "where a `slider` is put goes into one of the names in the app's `state` (there, `speed: number = 5`)",
+            )
+            return no
+        end
+        let kept = c.locals[at].sort
+        var whole = 0
+        if kept.what is s_whole then
+            whole = 1
+        else if kept.what is not s_number then
+            v_at(
+                change c,
+                into,
+                "a `slider` keeps a `number` or a `whole`, and this is `{sort_said(c, kept)}`",
+            )
+            return no
+        end
+        return Made(
+            what: m_slider,
+            n: c.locals[at].slot,
+            m: whole,
+            kids: [label, least, most],
+            line: line,
+        )
+    else if st.kind is k_tick then
+        let label = v_need(change c, st.kids[1], words, "a tick")
+        let slot = into_checked(change c, st.kids[2], sort_of(s_truth), "tick")
+        if slot < 0 then
+            return no
+        end
+        return Made(what: m_tick, n: slot, kids: [label], line: line)
+    else if st.kind is k_space then
+        return Made(what: m_space, line: line)
+    else if st.kind is k_every then
+        -- (Every so many seconds: a whole number will do.)
+        let got = v_expr(change c, st.kids[1], nothing)
+        var every = got.made
+        if got.sort.what is s_whole then
+            every = Made(what: m_own, n: own_whole_to_number, kids: [got.made], line: line)
+        else if got.sort.what is not s_number and got.sort.what is not s_wrong then
+            v_at(
+                change c,
+                st.kids[1],
+                "`every` wants how many seconds (a number), and this is `{sort_said(c, got.sort)}`",
+            )
+        end
+        let does = does_checked(change c, st.kids[2], [], [], line)
+        return Made(what: m_every, n: does.n, m: does.m, kids: [every], line: line)
+    else if st.kind is k_pick then
+        let items = v_need(change c, st.kids[1], list_of(words), "what's picked from")
+        let slot = into_checked(change c, st.kids[2], sort_of(s_whole), "pick")
+        if slot < 0 then
+            return no
+        end
+        return Made(what: m_pick, n: slot, kids: [items], line: line)
+    else if st.kind is k_typed then
+        if c.typed_seen then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "a window says what a key does once (`typed key does`, with a `when key` inside for the keys it listens for)",
+            )
+        end
+        c.typed_seen = true
+        let does = does_checked(change c, st.kids[1], [st.says], [words], line)
+        return Made(
+            what: m_typed,
+            n: does.n,
+            m: does.m,
+            kids: [Made(what: m_local, n: c.pressed_at)],
+            line: line,
+        )
+    else if st.kind is k_closing then
+        if c.in_other or c.in_dialog then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "what closing the app's window does belongs in its first window, and not in a dialog",
+            )
+        else
+            if c.closing_seen then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "a window says what closing it does once (`closing does`)",
+                )
+            end
+            c.closing_seen = true
+        end
+        let does = does_checked(change c, st.kids[1], [], [], line)
+        return Made(what: m_closing, n: does.n, m: does.m, line: line)
+    else if st.kind is k_opened then
+        if c.in_other or c.in_dialog then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "what opening the app at one of its things does belongs in its first window, and not in a dialog",
+            )
+        else
+            if c.opened_seen then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "a window says what opening the app at one of its things does once (`opened place does`)",
+                )
+            end
+            c.opened_seen = true
+        end
+        let does = does_checked(change c, st.kids[1], [st.says], [sort_of(s_whole)], line)
+        return Made(
+            what: m_opened,
+            n: does.n,
+            m: does.m,
+            kids: [Made(what: m_local, n: c.pressed_at)],
+            line: line,
+        )
+    else if st.kind is k_canvas then
+        var wide = st.kids[1].value
+        var tall = st.kids[2].value
+        if st.flag then
+            if c.in_other or c.in_dialog then
+                check_wrong(
+                    change c,
+                    line,
+                    1,
+                    "a canvas that fills its window belongs in an app's first window, and not in a dialog (elsewhere a canvas says how big it is: `canvas 300 by 200`)",
+                )
+            else
+                if c.fills_seen then
+                    check_wrong(
+                        change c,
+                        line,
+                        1,
+                        "a window has room for one canvas that fills it (the others say how big they are: `canvas 300 by 200`)",
+                    )
+                end
+                c.fills_seen = true
+            end
+        else if wide < 16 or wide > 2000 or tall < 16 or tall > 2000 then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "a canvas {wide} by {tall} is asked for (it can be from 16 by 16 to 2,000 by 2,000 dots)",
+            )
+        end
+        if not uses_kit(c, "graphics") then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "a canvas is drawn with the `graphics` sub-language's words: `use graphics` at the top of the program brings them in",
+            )
+        end
+        -- What draws it is part of describing the window: it changes nothing.
+        let loops = c.loops
+        c.loops = 0
+        var out = [block_checked(change c, st.kids[3])]
+        c.loops = loops
+        for k from 4 to 7
+            let p = st.kids[k]
+            if p.kind is k_none then
+                add(change out, no)
+                skip
+            end
+            var names = [p.says, p.more]
+            var sorts = [sort_of(s_number), sort_of(s_number)]
+            if p.kids[1].kind is not k_none then
+                add(change names, p.kids[1].says)
+                add(change sorts, sort_of(s_whole))
+            end
+            let does = does_checked(change c, p.kids[2], names, sorts, p.line)
+            add(
+                change out,
+                Made(
+                    what: m_held,
+                    n: does.n,
+                    m: does.m,
+                    kids: [Made(what: m_local, n: c.pressed_at)],
+                ),
+            )
+        end
+        -- (Nothing by nothing: one that fills.)
+        if st.flag then
+            wide = 0
+            tall = 0
+        else
+            wide = min(max(wide, 16), 2000)
+            tall = min(max(tall, 16), 2000)
+        end
+        return Made(what: m_canvas, n: wide, m: tall, kids: out, line: line)
+    else if st.kind is k_dialog then
+        let title = v_need(change c, st.kids[1], words, "a dialog's title")
+        if c.in_dialog then
+            check_wrong(change c, line, 1, "a dialog can't have another dialog in it")
+        end
+        c.in_dialog = true
+        let inside = block_checked(change c, st.kids[2])
+        c.in_dialog = false
+        return Made(what: m_dialog, kids: [title, inside], line: line)
+    else if st.kind is k_menu then
+        var out = [v_need(change c, st.kids[1], words, "a menu's name")]
+        for each s in st.kids[2].kids
+            if s.kind is k_menu_item then
+                let label = v_need(change c, s.kids[1], words, "a menu's item")
+                let does = does_checked(change c, s.kids[2], [], [], line)
+                add(
+                    change out,
+                    Made(what: m_menu_item, n: does.n, m: does.m, kids: [label], line: s.line),
+                )
+            else
+                check_wrong(
+                    change c,
+                    s.line,
+                    1,
+                    "a menu holds items and nothing else: `item \"Words\" does`, the lines of what it does, `end`",
+                )
+            end
+        end
+        if count(out) is 1 then
+            check_wrong(
+                change c,
+                line,
+                1,
+                "a menu needs at least one item: `item \"Words\" does`, the lines of what it does, `end`",
+            )
+        end
+        return Made(what: m_menu, kids: out, line: line)
+    else if st.kind is k_menu_item then
+        check_wrong(
+            change c,
+            line,
+            1,
+            "an `item` belongs in a menu: `menu \"Name\"`, its items, `end`",
+        )
+    end
+    return no
+end
+
+-- An app's parts: `app "Name"`, what it remembers (`state`), and its windows.
+function check_app(change c: Checking, top: Node) returns AppMade
+    -- Where in the file each of them is.
+    var apps: list of whole = []
+    var states: list of whole = []
+    var windows: list of whole = []
+    for k from 1 to count(top.kids)
+        if top.kids[k].kind is k_app then
+            add(change apps, k)
+        else if top.kids[k].kind is k_state then
+            add(change states, k)
+        else if top.kids[k].kind is k_window then
+            add(change windows, k)
+        end
+    end
+    for k from 2 to count(apps)
+        check_wrong(
+            change c,
+            top.kids[apps[k]].line,
+            1,
+            "a program is one app: `app` is said twice",
+        )
+    end
+    for k from 2 to count(states)
+        check_wrong(
+            change c,
+            top.kids[states[k]].line,
+            1,
+            "an app has one `state`: everything it remembers goes in it",
+        )
+    end
+    if count(windows) > 8 then
+        check_wrong(
+            change c,
+            top.kids[windows[9]].line,
+            1,
+            "an app can have eight windows at the most",
+        )
+    end
+    if count(apps) is 0 then
+        for each k in states & windows
+            check_wrong(
+                change c,
+                top.kids[k].line,
+                1,
+                "a program with a `state` or a `window` is an app: its first line says so, `app \"Its name\"`",
+            )
+        end
+        return AppMade(title: Made(what: m_none), body: Made(what: m_none))
+    end
+    let first = top.kids[apps[1]]
+    check_enter(change c, first.line)
+    if trim(first.says) is "" then
+        check_wrong(change c, first.line, 1, "an app's name has letters in it")
+    end
+    if count(windows) is 0 then
+        check_wrong(
+            change c,
+            first.line,
+            1,
+            "an app needs its window: `window \"Title\"`, what's in it, and `end`",
+        )
+        return AppMade(title: Made(what: m_none), body: Made(what: m_none))
+    end
+    let window = top.kids[windows[1]]
+    if window.kids[3].kind is not k_none then
+        v_at(
+            change c,
+            window.kids[3],
+            "an app's first window is there for as long as the app is: only its other windows say `when`",
+        )
+    end
+    -- A frame of its own, as a function has.
+    c.locals = []
+    c.names = []
+    c.at_line = first.line
+    c.scopes = []
+    c.slots = 0
+    c.slot_sorts = []
+    c.loops = 0
+    c.gives = sort_of(s_unit)
+    c.can_fail = false
+    c.in_function = true
+    var app = AppMade(
+        found: true,
+        name: first.says,
+        line: window.line,
+        title: Made(what: m_none),
+        body: Made(what: m_none),
+    )
+    -- What the state starts as: each worked out by itself (none can use another).
+    c.within = 1
+    if count(states) > 0 then
+        let fields = top.kids[states[1]].kids
+        var sorts: list of Sort = []
+        for each f in fields
+            add(change app.fresh, f.flag)
+            let t = sort_read(change c, f.kids[1])
+            var start = Made(what: m_nothing)
+            if f.kids[2].kind is not k_none then
+                start = v_need(change c, f.kids[2], t, "`{f.says}`")
+            else
+                check_wrong(
+                    change c,
+                    f.line,
+                    1,
+                    "`{f.says}` needs something to start as: `{f.says}: {sort_said(c, t)} = ...`",
+                )
+            end
+            add(change app.state, start)
+            add(change app.state_lines, f.line)
+            add(change sorts, t)
+        end
+        for k from 1 to count(fields)
+            let slot = declare(change c, fields[k].says, sorts[k], n_state, fields[k].line)
+        end
+    end
+    -- The window.
+    c.within = 2
+    app.title = v_need(change c, window.kids[1], sort_of(s_text), "a window's title")
+    let size = window_size(change c, window.kids[2], window.line, 480, 360)
+    app.wide = size.n
+    app.tall = size.m
+    c.in_other = false
+    c.fills_seen = false
+    c.typed_seen = false
+    c.opened_seen = false
+    c.closing_seen = false
+    var body = block_checked(change c, window.kids[4])
+    -- Its other windows: each described after the first, and only while the truth of the
+    -- state it names is true.
+    for which from 1 to min(7, count(windows) - 1)
+        let other = top.kids[windows[which + 1]]
+        check_enter(change c, other.line)
+        let shown_when = other.kids[3]
+        var shown = -1
+        if shown_when.kind is k_none then
+            check_wrong(
+                change c,
+                other.line,
+                1,
+                "an app's other windows say when they're shown, by one of the state's truths: `window \"Help\" when showing_help` (closing the window makes it false)",
+            )
+        else if shown_when.kind is k_named then
+            let n = shown_when.says
+            let at = state_at(c, n)
+            if at is 0 then
+                v_at(
+                    change c,
+                    shown_when,
+                    "`{n}` isn't one of the names in the app's `state` (there, `{n}: truth = false`)",
+                )
+            else if c.locals[at].sort.what is s_truth then
+                shown = c.locals[at].slot
+            else
+                v_at(
+                    change c,
+                    shown_when,
+                    "a window is shown by a `truth`, and `{n}` is `{sort_said(c, c.locals[at].sort)}`",
+                )
+            end
+        else
+            v_at(
+                change c,
+                shown_when,
+                "a window is shown by one of the state's truths by itself (`when showing_help`), which closing it can make false",
+            )
+        end
+        let title = v_need(change c, other.kids[1], sort_of(s_text), "a window's title")
+        let other_size = window_size(change c, other.kids[2], other.line, 360, 260)
+        let was = c.in_dialog
+        c.in_dialog = false
+        c.in_other = true
+        c.fills_seen = false
+        c.typed_seen = false
+        let inside = block_checked(change c, other.kids[4])
+        c.in_other = false
+        c.in_dialog = was
+        if shown >= 0 then
+            let made = Made(
+                what: m_window,
+                n: shown,
+                m: which,
+                kids: [
+                    title,
+                    inside,
+                    Made(what: m_whole, n: other_size.n),
+                    Made(what: m_whole, n: other_size.m),
+                ],
+                line: other.line,
+            )
+            add(
+                change body.kids,
+                Made(
+                    what: m_if,
+                    kids: [
+                        Made(
+                            what: m_branch,
+                            kids: [
+                                Made(what: m_local, n: shown),
+                                Made(what: m_lines, kids: [made]),
+                            ],
+                        ),
+                        Made(what: m_none),
+                    ],
+                    line: other.line,
+                ),
+            )
+        end
+    end
+    c.within = 0
+    c.in_function = false
+    app.names = names_taken(change c)
+    app.slots = c.slots
+    app.body = body
+    app.does = c.does
+    c.does = []
+    app.sorts = c.slot_sorts
+    c.slot_sorts = []
+    return app
+end

@@ -1198,6 +1198,9 @@ pub fn number_of(b: &[u8], big: bool, sign: bool) -> i64 {
     }
 }
 
+/// Where `text_at` is among `machine`'s words (the interpreter's `Op::TextN` asks for it by this).
+pub const TEXT_AT: usize = word::TEXT_AT;
+
 /// `machine`'s place among the sub-languages, and which of its words are worked out here
 /// (`here`), by their places.
 pub const MACHINE_AT: usize = {

@@ -889,7 +889,7 @@ fn op_kind(op: Op) -> Kind {
     match op {
         Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 | Op::UnN | Op::BigN | Op::SiN | Op::SiBigN => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) | Op::AbsN | Op::NegN => Kind::Number,
-        Op::Join => Kind::Other,
+        Op::Join | Op::TextN => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC => Kind::Truth,
     }
 }
@@ -1407,6 +1407,8 @@ fn read_many_op(k: u16, f: u16, args: &[Expr]) -> Option<Op> {
         "unsigned_big" => Op::BigN,
         "signed" => Op::SiN,
         "signed_big" => Op::SiBigN,
+        // (A text made of bytes: laid out the same, though what it gives is no number.)
+        "text_at" => Op::TextN,
         _ => return None,
     })
 }
@@ -1590,7 +1592,7 @@ impl<'a> Lower<'a> {
         match e {
             Expr::Binary(op, a, b, _) => matches!(op_kind(*op), Kind::Whole | Kind::Number) && part(a) && part(b),
             Expr::Kit(k, f, args, _) if read_op(*k, *f, args).is_some() => part(&args[1]),
-            Expr::Kit(k, f, args, _) if read_many_op(*k, *f, args).is_some() => part(&args[1]) && part(&args[2]),
+            Expr::Kit(k, f, args, _) if read_many_op(*k, *f, args).is_some_and(|op| op != Op::TextN) => part(&args[1]) && part(&args[2]),
             Expr::Kit(k, f, args, _) => bit_op(*k, *f).is_some() && args.iter().all(part),
             Expr::Field(inner, _) => reachable(inner) && self.kind(e).plain(),
             Expr::Item(list, index, _) => (reachable(list) || matches!(**list, Expr::Constant(_))) && part(index) && self.kind(e).plain(),

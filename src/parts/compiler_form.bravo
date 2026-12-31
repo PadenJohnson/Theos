@@ -17,25 +17,6 @@ use "compiler_tree"
 -- Lines up to this wide stay whole; a wider one is spread out at its brackets.
 let widest = 100
 
--- The two-sided signs as they're written (in `k_two_sided`'s order).
-let two_sided_names = [
-    "+",
-    "-",
-    "*",
-    "/",
-    "div",
-    "mod",
-    "&",
-    "is",
-    "is not",
-    "<",
-    "<=",
-    ">",
-    ">=",
-    "and",
-    "or",
-]
-
 function form_type(t: Node) returns text
     if t.kind is k_type_any then
         return "any {t.says}"

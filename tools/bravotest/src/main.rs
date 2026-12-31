@@ -2706,12 +2706,20 @@ fn work(args: Vec<String>) -> i32 {
             six::part(&mut score, &folder, "compiler_kits");
             six::part(&mut score, &folder, "compiler_check");
             six::part(&mut score, &folder, "compiler_files");
+            six::part(&mut score, &folder, "compiler_values");
+            six::part(&mut score, &folder, "compiler_lines");
+            six::part(&mut score, &folder, "compiler_apps");
+            six::part(&mut score, &folder, "compiler_image");
             six::part(&mut score, &folder, "compiler");
             compilercheck::exact(&mut score);
             compilercheck::exact_tree(&mut score);
             compilercheck::exact_form(&mut score);
             compilercheck::exact_declared(&mut score);
             compilercheck::exact_files(&mut score);
+            compilercheck::exact_values(&mut score);
+            compilercheck::exact_lines(&mut score);
+            compilercheck::exact_apps(&mut score);
+            compilercheck::exact_image(&mut score);
             score.bad as i32
         }
         // Audio CDs (25 December), by themselves.
@@ -4635,12 +4643,20 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "compiler_kits");
         six::part(score, &folder, "compiler_check");
         six::part(score, &folder, "compiler_files");
+        six::part(score, &folder, "compiler_values");
+        six::part(score, &folder, "compiler_lines");
+        six::part(score, &folder, "compiler_apps");
+        six::part(score, &folder, "compiler_image");
         six::part(score, &folder, "compiler");
         compilercheck::exact(score);
         compilercheck::exact_tree(score);
         compilercheck::exact_form(score);
         compilercheck::exact_declared(score);
         compilercheck::exact_files(score);
+        compilercheck::exact_values(score);
+        compilercheck::exact_lines(score);
+        compilercheck::exact_apps(score);
+        compilercheck::exact_image(score);
     });
     seen::group(score, "pdfui", |score| {
         six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");

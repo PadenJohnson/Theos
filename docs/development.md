@@ -162,6 +162,7 @@ may point the other way now.)
 - [Theos building itself: the checker begun, with what a program declares (2026-12-30, after the standard form)](#theos-building-itself-the-checker-begun-with-what-a-program-declares-2026-12-30-after-the-standard-form)
 - [Theos building itself: the compiler in Bravo made quicker, by what it makes (2026-12-30, after the checker's first piece)](#theos-building-itself-the-compiler-in-bravo-made-quicker-by-what-it-makes-2026-12-30-after-the-checkers-first-piece)
 - [Theos building itself: a program in several files (2026-12-30, after the speed)](#theos-building-itself-a-program-in-several-files-2026-12-30-after-the-speed)
+- [Theos building itself: the checker finished, and stage B begun (2026-12-31, small hours)](#theos-building-itself-the-checker-finished-and-stage-b-begun-2026-12-31-small-hours)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10262,6 +10263,183 @@ tell that working-out from a wrong one, because it only ever matters for two nam
 it was`, with and without `.txt`); so the part says that, in two lines, and 78 of 80
 planted in what's there now are found (the other two are what's done if a number isn't a
 number and if a file's place isn't among the files, which can't be).
+
+## Theos building itself: the checker finished, and stage B begun (2026-12-31, small hours)
+
+The compiler's first stage, reading and checking, is all in Bravo now. The checker's
+other three pieces were written one after another on the night of 30 December, with the
+mistake-planting for each run on whichever Raspberry Pi was free (`theos-plant-on-pi4`,
+a script on the Pi 5 that copies the working tree to the other and plants there; the
+statements' and the app's were planted on the Pi 5 from a copy of the tool and the
+parts, so that work could go on beside them).
+
+| Piece | The Rust (`check.rs`) | In Bravo | Lines |
+|---|---|---|---|
+| (b) values | `expr`, `value`, `need`, `place`, calls, Theos's 54 own words, the sub-languages' words, `from`, what's plain to see in a `let` | `compiler_values.bravo` | 2,766 |
+| (c) a function's lines | `function`, `stmt`, `when`, `together`, `always_returns`, the names' places and lines in sight | `compiler_lines.bravo` | 837 |
+| (d) an app | `app`, `does`, `into`, `as_number` and the seventeen things on a window's screen | `compiler_apps.bravo` | 697 |
+
+With what a program declares and its other files (done earlier the same day) that's the
+whole of `check.rs`, 2,943 lines, as 5,400 of Bravo and the 1,204 of the sub-languages'
+words that the tool writes from the Rust's own list.
+
+### How the Bravo differs
+
+A value the checker has made is one kind of record, `Made` (its kind a number, two
+numbers, a line, a text, what's inside it, a sort where it has one), where the Rust has
+`Expr`, `Place`, `Stmt`, `Cond`, `Pattern` and `Arg` holding each other: a record in
+Bravo holds itself only through a list. Statements and the things on a screen are `Made`
+too, from kind 40 and from kind 70. The sub-languages' words carry what each takes and
+gives (`compiler_kits.bravo` is written from `kit::KITS` by `bravotest compiler kits`,
+and the check fails if the file isn't what that writes).
+
+The Rust has a new way in for the tool, `bravo::check_with`: a program as the checker
+made it, before its instructions are made (after them the trees are gone). It changes
+nothing for anything else.
+
+A record's field can't start as a record made with only some of its fields said (`title:
+Made = Made(what: 0)` is turned down: "a `Made` needs its `n`"), though the same in a
+function's line is taken. The app piece says the whole record where it makes one
+instead. Noted under Bravo's to-dos: both compilers say the same of it, so it's the
+language's rule today, and an odd one.
+
+### Held to the Rust
+
+Each piece's check lists what the Bravo made and what the Rust made (`compilercheck.rs`'s
+`mod made` lists the Rust's the same way), or the sentences where something's wrong, and
+compares them as text.
+
+- **Values**: 56,634 made-up programs of `let`s and records' first values (519 values a
+  checker has to be careful about, right and wrong, each by itself, said to be each of
+  28 sorts, as a field's first value, and in twos joined eleven ways; 54,565 with
+  something wrong, in 133 different sentences), and the `let`s and first values of
+  every Bravo file with nothing wrong. The same on the first run (of the 47,948 there
+  were then).
+- **A function's lines**: 111,116 made-up functions (298 statements right and wrong, each
+  in three functions (one that gives a whole number back and can fail, the same without
+  a `return` after it, one that does neither), inside each of eleven things a statement
+  can stand in, in every pair, and in thousands of nests picked by chance; functions
+  with about as many names as the 150 places a frame has before names never in sight
+  together share them, and with exactly 148 to 153; six programs in two files; 96,826
+  with something wrong, in 91 sentences), and every function of 268 Bravo files: each
+  line, each name's place and the lines it's in sight for. The same on the first run.
+- **An app, and the whole checker**: 46,998 made-up apps (181 things on a screen right
+  and wrong, each in an app's first window and its others, inside seven things, in every
+  pair, and with the state's names in four orders; nine `app` lines, twelve states, thirteen first windows and twelve others, one
+  to ten windows; 38,795 with something wrong, in 71 sentences); and **all 420 programs
+  in the repository's Bravo files, right (270) and wrong (150)**: the tests that must be
+  turned down are files of several programs each, and every one is said to be wrong in
+  the same sentences about the same lines by both compilers. The same on the first run.
+
+That last is stage A's "done when": the same words, the same tree, the same standard
+form and the same sentence about the same line for what's wrong.
+
+**The planting found a slip the first runs hadn't**: minus nought. `let x = - 0.0` is
+minus nought to the Rust, and the Bravo took it from nought, which is plain nought;
+nothing showed it until a made-up program named the `let` in another (what's plain to
+see in a `let` is put where its name is used, and only there can it be seen). The
+Bravo multiplies by minus one now.
+
+### Mistakes planted
+
+- **A function's lines**: 200 planted, 180 found at first. Of the twenty: five showed
+  what wasn't tried, and are found since it was added (a way through a function that
+  gives nothing back when it's the first of an `if`'s, the first of a `when`'s or not
+  the last, where every made-up one had been the last; and functions with exactly 150
+  and 151 places, where the made-up ones had jumped from under to well over); three are
+  found by the app's check and not this one (what's said of `together` in a window's
+  description); seven are a kind's number changed, which nothing shows as long as no
+  two kinds have the same; five change what can't be reached or can't be seen (a
+  function with two parameters of one name is turned down whatever its places are
+  counted as; nothing in what a state starts as can be a statement).
+- **Values**: 250 planted on the other Raspberry Pi, against every fifth made-up program
+  of values and nothing else: 172 found. The other 78 were tried again on the Pi 5 one
+  at a time, in each of the 98 places on its line each could have stood, against all
+  three checks whole. 62 were found as things stood, 49 of them by the lines' check and
+  7 by the app's: most of what the values' own check missed can only be reached from a
+  function's lines (places to be changed, names in blocks, `from`). The rest showed six
+  things not tried, and every one is found since they were added: a `let` named by
+  another `let` (what's plain to see in a number shows only where its name is used:
+  sums that come to exactly the most or the least a whole number holds, nought times
+  anything, and the minus nought above); an `any` sort learnt through a table or a
+  maybe, or handed an empty list; a function with an `any` sort handed something to
+  change; a sub-language's word that's a function in another of the program's files;
+  more handed over than is taken, with the one too many on a line of its own (what's
+  wrong is said once a line, so only there does it show); and the same place handed
+  over twice to be changed. Twelve places are no mistakes: three names the part never
+  used (taken out since) and a kind's number; a number below one where nought was meant
+  and nothing between can be; what a block's names go back to if no block was opened,
+  a place freed for sharing when nothing is shared, and five more that nothing reaches.
+- **An app**: 160 planted, 146 found at first. Of the fourteen: three were one thing not
+  tried, the frame's very first place as what a window is shown by or a tick or a pick
+  goes into (every made-up app's state began with the same name), found since each
+  thing is also tried with the state in three other orders; four are a kind's number
+  changed; seven change what can't be seen (a window's size held to 2,000 dots after
+  it has been turned down for being more; what's set and then set again before it's
+  read; two ways of writing "none").
+
+### How quick
+
+All the Bravo there is, each file checked through with the files beside it (7,173
+functions in those with nothing wrong): 6.7 seconds where the Rust takes 0.96, seven
+times. Not looked into yet; the front's three pieces were 5.5 to 7.8 times when first
+written and are 2.4 to 4.7 since they were. `bravotest compiler speed` says it now.
+
+### `text_at` called straight
+
+The dearest thing the front still asked of Rust the slow way (noted when it was made
+quicker): a text made of some of a list's bytes. Machine code left the whole instruction
+to the interpreter, which looks the word up among `machine`'s, counts what it's given
+and looks at what comes back. It's an instruction of its own now (`Op::TextN`, laid out
+as the numbers read out of bytes with how many in a place are), and machine code has
+Rust make the text straight (`native::straight`, 18), back to the interpreter only if
+something's wrong, which then says so in the word's own sentence. A loop of three
+million of them: 0.78 seconds the old way and 0.42 the new (the old way is still what a
+list that's a record's field gets, `text_at(r.d, ...)`, so both can be timed in one
+build). A program's words, all the Bravo there is: 2.4 times the Rust's where it was
+2.5; less than hoped, because what's left of each is making the text itself. A program
+made ready and kept says format 19. Held by a new program in the language's tests
+(`native_text_at`: every stretch of one to nine bytes of a text with letters of two and
+three bytes, what's shown worked out in Python; bytes that aren't there said the same
+with machine code as without) and by the Terminal's `selftest` on a PC.
+
+### Stage B's first piece: the image's bytes
+
+Begun the same night, since it was small: `compiler_image.bravo` (387 lines) writes what
+the checker made as Theos keeps a program made ready (`image.rs`'s writer, as far as
+there's anything to write before instructions): the header, the records with what
+their fields start as, the choices, each function's name, places, sorts and names, the
+`let`s' values, where it starts, the app, the files. Numbers in as few bytes as they
+take, seven bits a byte; a number that may be below nought with its sign in its lowest
+bit; a number with a fraction as its eight bytes. Which processor it's for is handed
+in (the Rust knows what it was built for).
+
+Held by the three checks above: for every program with nothing wrong, the bytes
+`image::to_bytes` writes of what `check_with` gave, and the part's, the same.
+The same on the first run; it stands at 24,830 programs (every made-up program of
+values, lines and apps with nothing wrong, and the 270 right programs in the
+repository's files).
+
+120 mistakes planted (on the other Pi, against every fifth made-up app): 79 found. The
+other 41 tried again one at a time against all three checks whole: 15 found by the
+values' check, which has the most kinds of value in its `let`s; three more once right
+`or`s were among the made-up values (every `or` there had something wrong with it).
+Twenty-one can't be shown yet: they're in what writes a place to be changed, a question
+(`from`) and a `try`, and none of those can stand in a `let`, a field's first value or
+an app's state, which are all the values this piece's image holds. They're written
+because the instructions of the next pieces carry such values, and will be held then.
+Two are no mistakes (the format's number as two bytes, while it's under 256).
+
+### Stage B, laid out
+
+Read through for the split (`lower.rs`, `code.rs`, `image.rs` and `pure.rs`, 5,200
+lines): seven pieces, written into STATUS.md under "Theos building itself", B. The first
+is the image's bytes for what the checker made, with no instructions yet, which settles
+every table of numbers the rest write with. What made the split possible is that the
+Rust already makes the plainest instructions there are when a program is made to be
+stepped through (nothing put where it's called, nothing kept among the constants,
+nothing kept in places through a loop): pieces three to six are held to that, and the
+seventh adds what stepping turns off, one thing at a time.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 
