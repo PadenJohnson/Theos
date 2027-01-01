@@ -1,0 +1,557 @@
+-- Deflate packed (RFC 1951) in zlib's wrapping (RFC 1950). The same way as Theos's own in Rust
+-- (`src/flate.rs`), and so the same bytes: the longest match among the places that began with the
+-- same three bytes, put off a byte if the next place has a longer one; then a block's literals
+-- and matches written with codes made for it, with the fixed ones, or as the bytes themselves,
+-- whichever is shortest. What unpacks is in `unpacking.bravo`.
+
+use machine
+
+-- How many bytes back a match may be, how long it may be, and how many literals and matches
+-- a block has before it's closed.
+let pack_window = 32768
+let pack_longest = 258
+let pack_block = 32768
+
+-- The order a block's description says its small codes' lengths in.
+let pack_order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
+
+-- The packed bytes so far, and those bits that aren't a whole byte yet.
+record PackedOut
+    out: list of byte
+    buf: whole
+    n: whole
+end
+
+-- Where each three bytes were last seen (by a hash of them), and for each place the one
+-- before it with the same hash (by place within the window). Places count from 1; 0: none.
+record PlacesSeen
+    head: list of int32
+    before: list of int32
+end
+
+-- A match: how long and how far back (long 0: none).
+record PackMatch
+    long: whole
+    back: whole
+end
+
+-- Bytes packed, in zlib's wrapping.
+function packed(d: list of byte) returns list of byte
+    var w = PackedOut(out: [120, 156], buf: 0, n: 0)
+    pack(change w, d)
+    last_bits(change w)
+    return w.out & bytes_of_big(pack_sum(d), 4)
+end
+
+-- The sum zlib's wrapping ends with.
+function pack_sum(d: list of byte) returns whole
+    var a = 1
+    var b = 0
+    var i = 1
+    while i <= count(d)
+        for j from i to min(i + 5551, count(d))
+            a = a + d[j]
+            b = b + a
+        end
+        a = a mod 65521
+        b = b mod 65521
+        i = i + 5552
+    end
+    return b * 65536 + a
+end
+
+-- So many bits (32 at the most), lowest first.
+function put_bits(change w: PackedOut, value: whole, k: whole)
+    w.buf = bits_or(w.buf, shift_left(value, w.n))
+    w.n = w.n + k
+    while w.n >= 8
+        add(change w.out, low_bits(w.buf, 8))
+        w.buf = shift_right(w.buf, 8)
+        w.n = w.n - 8
+    end
+end
+
+function last_bits(change w: PackedOut)
+    if w.n > 0 then
+        add(change w.out, low_bits(w.buf, 8))
+        w.buf = 0
+        w.n = 0
+    end
+end
+
+function so_many(how_many: whole) returns list of int32
+    var l = int32s([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+    while count(l) < how_many
+        l = l & l
+    end
+    return l
+end
+
+function hash_of(d: list of byte, i: whole) returns whole
+    return shift_right(low_bits((d[i] * 65536 + d[i + 1] * 256 + d[i + 2]) * 2654435761, 32), 17) + 1
+end
+
+function note_place(change seen: PlacesSeen, d: list of byte, i: whole)
+    if i + 2 <= count(d) then
+        let h = hash_of(d, i)
+        seen.before[low_bits(i, 15) + 1] = seen.head[h]
+        seen.head[h] = i
+    end
+end
+
+-- The longest match for what begins at `i`, longer than `better_than`.
+function longest_match(seen: PlacesSeen, d: list of byte, i: whole, better_than: whole) returns PackMatch
+    let most = min(pack_longest, count(d) - i + 1)
+    var best = max(better_than, 2)
+    if most < 3 or best >= most then
+        return PackMatch(long: 0, back: 0)
+    end
+    var long = 0
+    var back = 0
+    -- (With a good one in hand already, fewer places are tried.)
+    var tries = 128
+    if better_than >= 8 then
+        tries = 32
+    end
+    let first = d[i]
+    var at = seen.head[hash_of(d, i)]
+    while at > 0 and tries > 0
+        if at >= i or i - at > pack_window then
+            leave
+        end
+        -- (Only worth counting if it's longer than the best so far: its byte there first.)
+        if d[at + best] is d[i + best] and d[at] is first then
+            var l = 0
+            while l < most and d[at + l] is d[i + l]
+                l = l + 1
+            end
+            if l > best then
+                best = l
+                long = l
+                back = i - at
+                if l >= min(128, most) then
+                    leave
+                end
+            end
+        end
+        at = seen.before[low_bits(at, 15) + 1]
+        tries = tries - 1
+    end
+    -- (Three bytes from far back cost more to say than they are.)
+    if long is 3 and back > 4096 then
+        return PackMatch(long: 0, back: 0)
+    end
+    return PackMatch(long: long, back: back)
+end
+
+function pack(change w: PackedOut, d: list of byte)
+    var seen = PlacesSeen(head: so_many(32768), before: so_many(32768))
+    -- (A literal is its byte; a match is its length plus 512 times how far back.)
+    var tokens = int32s([])
+    var block_start = 1
+    var i = 1
+    -- A match found at the place before, waiting to see whether this place has a longer one.
+    var waiting = PackMatch(long: 0, back: 0)
+    while i <= count(d)
+        var here = PackMatch(long: 0, back: 0)
+        if waiting.long < 16 then
+            here = longest_match(seen, d, i, waiting.long)
+        end
+        note_place(change seen, d, i)
+        if waiting.long >= 3 then
+            if here.long > waiting.long then
+                add(change tokens, d[i - 1])
+                waiting = here
+                i = i + 1
+            else
+                add(change tokens, waiting.back * 512 + waiting.long)
+                let past = i - 1 + waiting.long
+                for j from i + 1 to past - 1
+                    note_place(change seen, d, j)
+                end
+                i = past
+                waiting = PackMatch(long: 0, back: 0)
+            end
+        else if here.long >= 3 then
+            waiting = here
+            i = i + 1
+        else
+            add(change tokens, d[i])
+            i = i + 1
+        end
+        -- (A block is closed between a match and what follows, never while one waits.)
+        if count(tokens) >= pack_block and waiting.long < 3 then
+            put_block(change w, tokens, d, block_start, i - 1, false)
+            tokens = int32s([])
+            block_start = i
+        end
+    end
+    if waiting.long >= 3 then
+        add(change tokens, waiting.back * 512 + waiting.long)
+    end
+    put_block(change w, tokens, d, block_start, count(d), true)
+end
+
+-- Which symbol says a match's length, and how many bits follow it; the same for how far back.
+function length_symbol(long: whole) returns whole
+    if long is 258 then
+        return 28
+    end
+    let k = long - 3
+    if k < 8 then
+        return k
+    end
+    let top = last_one(k)
+    return 4 * top - 4 + bits_and(shift_right(k, top - 2), 3)
+end
+
+function length_more(symbol: whole) returns whole
+    if symbol < 8 or symbol is 28 then
+        return 0
+    end
+    return symbol div 4 - 1
+end
+
+function back_symbol(back: whole) returns whole
+    let k = back - 1
+    if k < 4 then
+        return k
+    end
+    let top = last_one(k)
+    return 2 * top + bits_and(shift_right(k, top - 1), 1)
+end
+
+function back_more(symbol: whole) returns whole
+    if symbol < 4 then
+        return 0
+    end
+    return symbol div 2 - 1
+end
+
+-- How long a code each symbol gets that comes so many times (0: none), none longer than
+-- `limit` bits: the two rarest joined, over and over, and then, if that made codes too long,
+-- the longest shortened and others lengthened until they fit.
+function code_lengths(often: list of int32, limit: whole) returns list of int32
+    var lens = so_many(count(often))
+    -- (How often, and which symbol, in one number: sorted together.)
+    var used: list of whole = []
+    for s from 1 to count(often)
+        if often[s] > 0 then
+            add(change used, often[s] * 1024 + s - 1)
+        end
+    end
+    -- (Every decoder is happy with at least two codes, and some with nothing less.)
+    var spare = 0
+    while count(used) < 2
+        if count(used) is 0 or used[1] mod 1024 is not spare then
+            add(change used, 1024 + spare)
+        end
+        spare = spare + 1
+    end
+    sort(change used)
+    let n = count(used)
+    -- Joining: the leaves in order of how rare they are, and the joined ones, which come out
+    -- in order too, so the two rarest are always at the front of one line or the other.
+    var weight: list of whole = []
+    for each u in used
+        add(change weight, u div 1024)
+    end
+    var parent = so_many(2 * n)
+    var leaf = 1
+    var joined = n + 1
+    for made from n + 1 to 2 * n - 1
+        var both = 0
+        repeat 2 times
+            var one = joined
+            if leaf <= n and (joined >= made or weight[leaf] <= weight[joined]) then
+                one = leaf
+                leaf = leaf + 1
+            else
+                joined = joined + 1
+            end
+            both = both + weight[one]
+            parent[one] = made
+        end
+        add(change weight, both)
+    end
+    -- How deep each leaf is; how many codes of each length that makes.
+    var depth = so_many(2 * n)
+    var how_many = so_many(600)
+    for k from 1 to 2 * n - 2
+        let node = 2 * n - 1 - k
+        depth[node] = depth[parent[node]] + 1
+        if node <= n then
+            how_many[depth[node]] = how_many[depth[node]] + 1
+        end
+    end
+    -- Too long: everything past the limit is called the limit, which is more codes of that
+    -- length than there's room for; then, until they fit, one of the longest gives up its
+    -- place and a shorter one is split in two.
+    var over = 0
+    for l from limit + 1 to 600
+        over = over + how_many[l]
+    end
+    if over > 0 then
+        how_many[limit] = how_many[limit] + over
+        for l from limit + 1 to 600
+            how_many[l] = 0
+        end
+        var total = 0
+        for l from 1 to limit
+            total = total + shift_left(how_many[l], limit - l)
+        end
+        while total > shift_left(1, limit)
+            how_many[limit] = how_many[limit] - 1
+            var l = limit - 1
+            while l >= 1
+                if how_many[l] > 0 then
+                    how_many[l] = how_many[l] - 1
+                    how_many[l + 1] = how_many[l + 1] + 2
+                    leave
+                end
+                l = l - 1
+            end
+            total = total - 1
+        end
+    end
+    -- The rarest symbols get the longest codes.
+    var at = 1
+    for k from 0 to limit - 1
+        let l = limit - k
+        repeat how_many[l] times
+            lens[used[at] mod 1024 + 1] = l
+            at = at + 1
+        end
+    end
+    return lens
+end
+
+-- The codes themselves, from their lengths, each turned round for writing lowest bit first.
+function codes_for(lens: list of int32) returns list of int32
+    var how_many = so_many(17)
+    for each l in lens
+        if l > 0 then
+            how_many[l + 1] = how_many[l + 1] + 1
+        end
+    end
+    var next_code = so_many(17)
+    var code = 0
+    for l from 1 to 15
+        code = (code + how_many[l]) * 2
+        next_code[l + 1] = code
+    end
+    var codes = so_many(count(lens))
+    for s from 1 to count(lens)
+        let l = lens[s]
+        if l > 0 then
+            var turned = 0
+            var c = next_code[l + 1]
+            repeat l times
+                turned = turned * 2 + c mod 2
+                c = c div 2
+            end
+            codes[s] = turned
+            next_code[l + 1] = next_code[l + 1] + 1
+        end
+    end
+    return codes
+end
+
+-- How many of the lengths there are to say: up to the last that isn't 0, and so many at least.
+function to_say(lens: list of int32, most: whole, least: whole) returns whole
+    var k = most
+    while k > least and lens[k] is 0
+        k = k - 1
+    end
+    return k
+end
+
+function fixed_lengths() returns list of int32
+    var l = so_many(288)
+    for s from 1 to 288
+        if s <= 144 then
+            l[s] = 8
+        else if s <= 256 then
+            l[s] = 9
+        else if s <= 280 then
+            l[s] = 7
+        else
+            l[s] = 8
+        end
+    end
+    return l
+end
+
+-- How many bits a block's symbols come to with codes of these lengths.
+function bits_with(often: list of int32, lens: list of int32, most: whole) returns whole
+    var bits = 0
+    for s from 1 to most
+        bits = bits + often[s] * lens[s]
+    end
+    return bits
+end
+
+-- One block: its literals and matches, which are the bytes from `from` to `to`.
+function put_block(change w: PackedOut, tokens: list of int32, d: list of byte, from: whole, to: whole, is_last: truth)
+    -- How often each symbol comes.
+    var literal_often = so_many(286)
+    var back_often = so_many(30)
+    var more_bits = 0
+    for each t in tokens
+        if t < 512 then
+            literal_often[t + 1] = literal_often[t + 1] + 1
+        else
+            let ls = length_symbol(t mod 512)
+            let bs = back_symbol(t div 512)
+            literal_often[258 + ls] = literal_often[258 + ls] + 1
+            back_often[bs + 1] = back_often[bs + 1] + 1
+            more_bits = more_bits + length_more(ls) + back_more(bs)
+        end
+    end
+    literal_often[257] = 1
+    -- Codes made for this block, and how to say them: the two sets of lengths in a row, runs
+    -- of the same told as runs, and that written with a third set of codes.
+    let literal_lens = code_lengths(literal_often, 15)
+    let back_lens = code_lengths(back_often, 15)
+    let literals = to_say(literal_lens, 286, 257)
+    let backs = to_say(back_lens, 30, 1)
+    var all: list of whole = []
+    for s from 1 to literals
+        add(change all, literal_lens[s])
+    end
+    for s from 1 to backs
+        add(change all, back_lens[s])
+    end
+    -- (Three numbers each: the symbol, what its more bits say, and how many those are.)
+    let told = runs_told(all)
+    var small_often = so_many(19)
+    var small_bits = 0
+    for k from 0 to count(told) div 3 - 1
+        small_often[told[3 * k + 1] + 1] = small_often[told[3 * k + 1] + 1] + 1
+        small_bits = small_bits + told[3 * k + 3]
+    end
+    let small_lens = code_lengths(small_often, 7)
+    var small = 19
+    while small > 4 and small_lens[pack_order[small] + 1] is 0
+        small = small - 1
+    end
+    -- What each way would come to, in bits.
+    let own = 17 + 3 * small + small_bits + bits_with(small_often, small_lens, 19) + bits_with(literal_often, literal_lens, 286) + bits_with(back_often, back_lens, 30) + more_bits
+    let fixed_literal = fixed_lengths()
+    var fixed_back = so_many(30)
+    for s from 1 to count(fixed_back)
+        fixed_back[s] = 5
+    end
+    let fixed = 3 + bits_with(literal_often, fixed_literal, 286) + bits_with(back_often, fixed_back, 30) + more_bits
+    -- (As they are: up to 65,535 bytes a block, each with five bytes before it, after going on
+    -- to a whole byte.)
+    let long = to - from + 1
+    let plain = (long + 5 * max((long + 65534) div 65535, 1)) * 8 + 7
+    if plain < own and plain < fixed then
+        put_plain(change w, d, from, to, is_last)
+        return
+    end
+    var ending = 0
+    if is_last then
+        ending = 1
+    end
+    if fixed <= own then
+        put_bits(change w, ending + 2, 3)
+        put_tokens(change w, tokens, fixed_literal, fixed_back)
+        return
+    end
+    put_bits(change w, ending + 4, 3)
+    put_bits(change w, literals - 257, 5)
+    put_bits(change w, backs - 1, 5)
+    put_bits(change w, small - 4, 4)
+    for k from 1 to small
+        put_bits(change w, small_lens[pack_order[k] + 1], 3)
+    end
+    let small_codes = codes_for(small_lens)
+    for k from 0 to count(told) div 3 - 1
+        let s = told[3 * k + 1] + 1
+        put_bits(change w, small_codes[s], small_lens[s])
+        put_bits(change w, told[3 * k + 2], told[3 * k + 3])
+    end
+    put_tokens(change w, tokens, literal_lens, back_lens)
+end
+
+-- A row of code lengths as a block's description says them: runs as runs.
+function runs_told(all: list of whole) returns list of whole
+    var told: list of whole = []
+    var i = 1
+    while i <= count(all)
+        let what = all[i]
+        var run = 1
+        while i + run <= count(all) and all[i + min(run, count(all) - i)] is what
+            run = run + 1
+        end
+        var left = run
+        if what is 0 then
+            while left >= 11
+                let now = min(left, 138)
+                told = told & [18, now - 11, 7]
+                left = left - now
+            end
+            if left >= 3 then
+                told = told & [17, left - 3, 3]
+                left = 0
+            end
+        else
+            told = told & [what, 0, 0]
+            left = left - 1
+            while left >= 3
+                let now = min(left, 6)
+                told = told & [16, now - 3, 2]
+                left = left - now
+            end
+        end
+        repeat left times
+            told = told & [what, 0, 0]
+        end
+        i = i + run
+    end
+    return told
+end
+
+-- The bytes as they are, in pieces of 65,535 at the most.
+function put_plain(change w: PackedOut, d: list of byte, from: whole, to: whole, is_last: truth)
+    var at = from
+    while true
+        let long = min(to - at + 1, 65535)
+        var ending = 0
+        if is_last and at + long > to then
+            ending = 1
+        end
+        put_bits(change w, ending, 3)
+        last_bits(change w)
+        w.out = w.out & bytes_of(long, 2) & bytes_of(65535 - long, 2) & bytes_at(d, at, long)
+        at = at + long
+        if at > to then
+            return
+        end
+    end
+end
+
+-- Literals and matches written with codes of these lengths, and the end mark.
+function put_tokens(change w: PackedOut, tokens: list of int32, literal_lens: list of int32, back_lens: list of int32)
+    let literal_codes = codes_for(literal_lens)
+    let back_codes = codes_for(back_lens)
+    for each t in tokens
+        if t < 512 then
+            put_bits(change w, literal_codes[t + 1], literal_lens[t + 1])
+        else
+            let long = t mod 512
+            let ls = length_symbol(long)
+            put_bits(change w, literal_codes[258 + ls], literal_lens[258 + ls])
+            let lm = length_more(ls)
+            put_bits(change w, low_bits(long - 3, lm), lm)
+            let back = t div 512
+            let bs = back_symbol(back)
+            put_bits(change w, back_codes[bs + 1], back_lens[bs + 1])
+            let bm = back_more(bs)
+            put_bits(change w, low_bits(back - 1, bm), bm)
+        end
+    end
+    put_bits(change w, literal_codes[257], literal_lens[257])
+end

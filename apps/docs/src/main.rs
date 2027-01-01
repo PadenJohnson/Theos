@@ -25,6 +25,7 @@ mod bravoedit;
 mod bravoguide;
 mod bravoseen;
 mod build;
+mod history;
 #[allow(dead_code, unused_imports)]
 #[path = "../../../src/g3d/mod.rs"]
 pub mod g3d;

@@ -1,0 +1,1342 @@
+-- The history of Theos's sources as they're changed on Theos itself: the Terminal's `history`
+-- (`apps/docs/src/history.rs` asks it, and reads and writes the files).
+--
+-- What's kept is one file, `history.bundle`, in the folder Theos source: a bundle of git's
+-- (`history_store.bravo`), which goes on from the state of Theos's own repository that the
+-- running Theos was built from. So it can be carried to another computer with Theos on a stick,
+-- and `git fetch` takes it in where the repository is; and a bundle that git made there is
+-- taken in here.
+--
+-- Everything is worked out from what's handed over: what Theos says of the state it was built
+-- from (`base`, made by the build: tools/bravotest/src/historybase.rs) and the sources it
+-- carries; what's kept; and the folder's files. What comes back is what to say and what to
+-- write. Nothing is done here but that.
+
+use machine
+use "history_store"
+use "history_lines"
+
+-- Where Theos's sources in Bravo are in its repository. In the folder they're all together, so
+-- no two have the same name; a new one is one of the kernel's parts.
+let source_folders = ["src/parts", "src/pdf", "src/media", "apps/docs/src"]
+
+-- Who the states made here are by, as git wants to know: nobody's name or address.
+let maker = "Theos <theos@localhost>"
+
+-- Lines of a difference shown at a time.
+let most_shown = 400
+
+-- The first line of a file (one that's in no list) that says which list of files is that of a
+-- state that isn't in the bundle itself.
+let noted_first = "Theos's history: the files of the states it goes on from"
+
+record World
+    held: Held
+    -- (Theos's own: its lists and sources, as `base` says they're called.)
+    known: Held
+    base: text
+    -- The states before that one, newest first, with their places, and itself (1).
+    before: table of text to whole
+    earlier: list of text
+    -- A file's name to its way in the repository, and to its name among things.
+    ways: table of text to text
+    ids: table of text to text
+    -- A state that isn't held to its list of files.
+    tops: table of text to text
+    now: whole
+    zone: text
+    -- Whether the folder was filled by this Theos.
+    fresh: truth
+    names: list of text
+    texts: list of text
+    lines: list of text
+    wrong: text
+end
+
+-- What's asked for: lines to say; what's wrong ("": nothing; nothing's to be written then);
+-- the history's new bytes (none: it's as it was); files to write in the folder, and to take out
+-- of it; and whether it's filled with this Theos's sources now.
+record Answer
+    lines: list of text
+    wrong: text
+    store: list of byte
+    names: list of text
+    texts: list of text
+    gone: list of text
+    filled: truth
+end
+
+-- The sources in a state: each one's way and what it's called; and whether all of the lists
+-- it takes to know are here.
+record Sources
+    at: table of text to text
+    good: truth
+end
+
+-- ---- what's handed over ------------------------------------------------------------------------------
+
+function world_of(base: text, carried: list of text, carried_texts: list of text, store: list of byte, names: list of text, texts: list of text, fresh: truth) returns World
+    var w = World(
+        held: nothing_held(),
+        known: nothing_held(),
+        base: "",
+        before: [:],
+        earlier: [],
+        ways: [:],
+        ids: [:],
+        tops: [:],
+        now: 0,
+        zone: "+0000",
+        fresh: fresh,
+        names: names,
+        texts: texts,
+        lines: [],
+        wrong: "",
+    )
+    var own: table of text to whole = [:]
+    for k from 1 to count(carried)
+        own[carried[k]] = k
+    end
+    var entries: list of Entry = []
+    var list_id = ""
+    for each line in split(base, "\n") & ["end"]
+        if starts_with(line, " ") then
+            let tab = find(line, "\t") or else 0
+            let bits = split(part(line, 2, tab - 1), " ")
+            if count(bits) is 3 then
+                add(
+                    change entries,
+                    Entry(mark: bits[1], name: part(line, tab + 1, count(line)), id: bits[3]),
+                )
+            end
+        else
+            if list_id is not "" then
+                put_held(change w.known, a_list, list_id, list_bytes(entries), [])
+                list_id = ""
+            end
+            entries = []
+            let bits = split(line, " ")
+            if count(bits) >= 2 then
+                when bits[1]
+                    is "now"
+                        w.now = whole(bits[2]) or else 0
+                        w.zone = bits[count(bits)]
+                    is "commit"
+                        w.base = bits[2]
+                        note_before(change w, bits[2])
+                    is "before"
+                        note_before(change w, bits[2])
+                    is "tree"
+                        list_id = bits[2]
+                        if line is "tree {bits[2]} ." then
+                            w.tops[w.base] = bits[2]
+                        end
+                    is "file"
+                        if count(bits) is 4 then
+                            if have k = own[bits[2]] then
+                                put_held(
+                                    change w.known,
+                                    a_file,
+                                    bits[3],
+                                    bytes_of_text(carried_texts[k]),
+                                    [],
+                                )
+                                w.ids[bits[2]] = bits[3]
+                                w.ways[bits[2]] = bits[4]
+                            end
+                        end
+                    else
+                end
+            end
+        end
+    end
+    if count(store) > 0 then
+        w.held = bundle_read(store, w.known)
+        note_tops(change w, w.held)
+    end
+    return w
+end
+
+function note_before(change w: World, id: text)
+    add(change w.earlier, id)
+    w.before[id] = count(w.earlier)
+end
+
+function note_tops(change w: World, h: Held)
+    for k from 1 to count(h.ids)
+        if h.kinds[k] is a_file then
+            let b = h.things[k]
+            if count(b) > count(noted_first) and words_at(b, 1, count(noted_first)) is noted_first then
+                for each line in split(words_at(b, 1, count(b)), "\n")
+                    let bits = split(line, " ")
+                    if count(bits) is 2 and is_name(bits[1]) and is_name(bits[count(bits)]) then
+                        w.tops[bits[1]] = bits[2]
+                    end
+                end
+            end
+        end
+    end
+end
+
+function look_up(w: World, id: text) returns maybe list of byte
+    if have b = bytes_held(w.held, id) then
+        return b
+    end
+    return bytes_held(w.known, id)
+end
+
+-- A file's lines, by what it's called; nothing: it isn't here.
+function lines_of(w: World, id: text) returns maybe list of text
+    if id is "" then
+        return []
+    end
+    if have b = look_up(w, id) then
+        return split(words_at(b, 1, count(b)), "\n")
+    end
+    return nothing
+end
+
+-- ---- what's in a state ------------------------------------------------------------------------------
+
+function state_held(w: World, id: text) returns maybe State
+    if have k = w.held.places[id] then
+        if w.held.kinds[k] is a_state then
+            return state_from(id, w.held.things[k])
+        end
+    end
+    return nothing
+end
+
+-- A state's list of files ("": it isn't known).
+function top_of(w: World, id: text) returns text
+    if have s = state_held(w, id) then
+        return s.files
+    end
+    return w.tops[id] or else ""
+end
+
+-- A list in a list, by its way: "" where there's none, "?" where it can't be known.
+function list_at(w: World, top: text, way: text) returns text
+    var id = top
+    for each step in split(way, "/")
+        var next_id = ""
+        if have b = look_up(w, id) then
+            for each e in entries_in(b)
+                if e.name is step and e.mark is "40000" then
+                    next_id = e.id
+                end
+            end
+        else
+            return "?"
+        end
+        if next_id is "" then
+            return ""
+        end
+        id = next_id
+    end
+    return id
+end
+
+function sources_of(w: World, top: text) returns Sources
+    var out = Sources(at: [:], good: true)
+    for each folder in source_folders
+        let id = list_at(w, top, folder)
+        if have b = look_up(w, id) then
+            for each e in entries_in(b)
+                if ends_with(e.name, ".bravo") and e.mark is not "40000" then
+                    out.at["{folder}/{e.name}"] = e.id
+                end
+            end
+        else if id is not "" then
+            out.good = false
+        end
+    end
+    return out
+end
+
+-- A text's lines as they're counted and shown: what comes after the last line's end is no line,
+-- and a last line without an end says so.
+function lines_shown(l: list of text) returns list of text
+    if count(l) is 0 then
+        return l
+    end
+    var out = l
+    let last = l[count(l)]
+    remove(change out, count(out))
+    if last is not "" then
+        add(change out, "{last}  (no line end after it)")
+    end
+    return out
+end
+
+-- "src/parts/menuui.bravo" -> "menuui".
+function short_name(way: text) returns text
+    let bits = split(way, "/")
+    let name = bits[count(bits)]
+    if ends_with(name, ".bravo") then
+        return part(name, 1, count(name) - 6)
+    end
+    return name
+end
+
+-- The folder's files as they'd be in a state that goes on from one with the sources `was`, and
+-- the texts of those that are new. One of Theos's own that isn't in the folder stands as it was;
+-- one that isn't Theos's is gone.
+function folder_now(change w: World, was: Sources) returns Sources
+    var out = Sources(at: [:], good: true)
+    var ways: table of text to text = [:]
+    for each way, id in was.at
+        ways[short_name(way)] = way
+        if has(w.ways, short_name(way)) then
+            out.at[way] = id
+        end
+    end
+    for k from 1 to count(w.names)
+        let name = w.names[k]
+        let usual = w.ways[name] or else "src/parts/{name}.bravo"
+        let way = ways[name] or else usual
+        let b = bytes_of_text(w.texts[k])
+        var id = ""
+        if have own = w.ids[name] then
+            if have theirs = bytes_held(w.known, own) then
+                if theirs is b then
+                    id = own
+                end
+            end
+        end
+        if id is "" then
+            id = name_of(a_file, b)
+        end
+        -- (Known from here on; kept only if it's saved.)
+        put_held(change w.known, a_file, id, b, [])
+        out.at[way] = id
+    end
+    return out
+end
+
+-- The ways of what's otherwise in one than in the other, in their order.
+function unlike(a: Sources, b: Sources) returns list of text
+    var out: list of text = []
+    for each way, id in a.at
+        if (b.at[way] or else "") is not id then
+            add(change out, way)
+        end
+    end
+    for each way, id in b.at
+        if not has(a.at, way) then
+            add(change out, way)
+        end
+    end
+    sort(change out)
+    return out
+end
+
+-- ---- which state comes before which --------------------------------------------------------------------
+
+-- A state and all before it: those held, or that held ones name; and of the states before the
+-- one this Theos was built from, those from a place on (`from`; 0: none of them).
+record Line
+    states: table of text to truth
+    from: whole
+end
+
+function line_of(w: World, id: text) returns Line
+    var out = Line(states: [:], from: 0)
+    var todo = [id]
+    while count(todo) > 0
+        let one = todo[count(todo)]
+        remove(change todo, count(todo))
+        if have place = w.before[one] then
+            if out.from is 0 or place < out.from then
+                out.from = place
+            end
+        end
+        if one is not "" and not has(out.states, one) then
+            out.states[one] = true
+            if have s = state_held(w, one) then
+                todo = todo & s.after
+            end
+        end
+    end
+    return out
+end
+
+function in_line(w: World, l: Line, id: text) returns truth
+    if has(l.states, id) then
+        return true
+    end
+    if have place = w.before[id] then
+        return l.from > 0 and place >= l.from
+    end
+    return false
+end
+
+-- The newest state that two have before them both ("": none).
+function shared_by(w: World, a: text, b: text) returns text
+    let one = line_of(w, a)
+    let two = line_of(w, b)
+    var all: list of text = []
+    for each id, yes in one.states
+        if in_line(w, two, id) then
+            add(change all, id)
+        end
+    end
+    for each id, yes in two.states
+        if in_line(w, one, id) and not contains(all, id) then
+            add(change all, id)
+        end
+    end
+    if one.from > 0 and two.from > 0 then
+        let id = w.earlier[max(one.from, two.from)]
+        if not contains(all, id) then
+            add(change all, id)
+        end
+    end
+    for each id in all
+        var newest = true
+        for each other in all
+            if other is not id and in_line(w, line_of(w, other), id) then
+                newest = false
+            end
+        end
+        if newest then
+            return id
+        end
+    end
+    return ""
+end
+
+-- The states from one back, each before those it came after, the newest first.
+function newest_first(w: World, id: text) returns list of State
+    var all: list of State = []
+    let line = line_of(w, id)
+    for each one, yes in line.states
+        if have s = state_held(w, one) then
+            add(change all, s)
+        end
+    end
+    -- (How many of those not yet put in order came after each.)
+    var waiting: table of text to whole = [:]
+    for each s in all
+        for each p in s.after
+            waiting[p] = (waiting[p] or else 0) + 1
+        end
+    end
+    var out: list of State = []
+    var done: table of text to truth = [:]
+    while count(out) < count(all)
+        var best = 0
+        for k from 1 to count(all)
+            if not has(done, all[k].id) and (waiting[all[k].id] or else 0) is 0 then
+                if best is 0 or all[k].seconds > all[max(best, 1)].seconds then
+                    best = k
+                end
+            end
+        end
+        if best is 0 then
+            return out
+        end
+        done[all[best].id] = true
+        add(change out, all[best])
+        for each p in all[best].after
+            waiting[p] = (waiting[p] or else 1) - 1
+        end
+    end
+    return out
+end
+
+-- ---- a state made --------------------------------------------------------------------------------------
+
+-- A list with some files otherwise (`now`: a way to what the file's called; "": it's gone), and
+-- the lists in it that they're in: what the new one's called.
+function with_files(change w: World, list_id: text, before: text, now: table of text to text) returns text
+    var out: list of Entry = []
+    var there: table of text to truth = [:]
+    let old = look_up(w, list_id) or else []
+    for each e in entries_in(old)
+        let way = "{before}{e.name}"
+        there[e.name] = true
+        if e.mark is "40000" and any_in(now, "{way}/") then
+            add(
+                change out,
+                Entry(mark: e.mark, name: e.name, id: with_files(change w, e.id, "{way}/", now)),
+            )
+        else if have id = now[way] then
+            if id is not "" then
+                add(change out, Entry(mark: e.mark, name: e.name, id: id))
+            end
+        else
+            add(change out, e)
+        end
+    end
+    for each way, id in now
+        if starts_with(way, before) and id is not "" then
+            let rest = split(part(way, count(before) + 1, count(way)), "/")
+            if not has(there, rest[1]) then
+                there[rest[1]] = true
+                if count(rest) is 1 then
+                    add(change out, Entry(mark: "100644", name: rest[1], id: id))
+                else
+                    add(
+                        change out,
+                        Entry(
+                            mark: "40000",
+                            name: rest[1],
+                            id: with_files(change w, "", "{before}{rest[1]}/", now),
+                        ),
+                    )
+                end
+            end
+        end
+    end
+    return hold(change w.held, a_list, list_bytes(out))
+end
+
+function any_in(now: table of text to text, folder: text) returns truth
+    for each way, id in now
+        if starts_with(way, folder) then
+            return true
+        end
+    end
+    return false
+end
+
+-- Something of Theos's own kept with the history, for when Theos is a newer one and hasn't it.
+function keep(change w: World, id: text)
+    if id is not "" and not has_thing(w.held, id) then
+        if have k = w.known.places[id] then
+            put_held(change w.held, w.known.kinds[k], id, w.known.things[k], [])
+        end
+    end
+end
+
+-- A state the history goes on from, whose own things are somewhere else: what its files are
+-- called is kept, its lists, and every one of its sources. Those can be had nowhere else once
+-- Theos is a newer one, and it takes them to say what was changed and to put changes together.
+function keep_outside(change w: World, id: text)
+    if not contains(w.held.outside, id) then
+        add(change w.held.outside, id)
+    end
+    let top = top_of(w, id)
+    if top is not "" and state_held(w, id) is nothing then
+        hold(change w.held, a_file, bytes_of_text("{noted_first}\n{id} {top}\n"))
+        keep(change w, top)
+        for each folder in ["src", "apps", "apps/docs"] & source_folders
+            keep(change w, list_at(w, top, folder))
+        end
+    end
+    for each way, source in sources_of(w, top).at
+        keep(change w, source)
+    end
+end
+
+-- (Those that come before others of them needn't be said.)
+function fewer_outside(change w: World)
+    var out: list of text = []
+    for each id in w.held.outside
+        var needed = true
+        for each other in w.held.outside
+            if other is not id and in_line(w, line_of(w, other), id) then
+                needed = false
+            end
+        end
+        if needed then
+            add(change out, id)
+        end
+    end
+    w.held.outside = out
+end
+
+-- What a state made now goes on from, and the list of files it's told as different from. With
+-- a newer Theos whose sources are in the folder, it goes on from that as well.
+record Ground
+    after: list of text
+    top: text
+end
+
+function ground_of(w: World) returns Ground
+    let tip = w.held.newest
+    if tip is "" then
+        return Ground(after: [w.base], top: top_of(w, w.base))
+    end
+    if w.fresh and w.base is not "" and not in_line(w, line_of(w, tip), w.base) then
+        return Ground(after: [tip, w.base], top: top_of(w, w.base))
+    end
+    return Ground(after: [tip], top: top_of(w, tip))
+end
+
+function add_state(change w: World, top: text, after: list of text, words: text)
+    for each id in after
+        if state_held(w, id) is nothing then
+            keep_outside(change w, id)
+        end
+    end
+    let s = State(
+        id: "",
+        files: top,
+        after: after,
+        who: maker,
+        seconds: w.now,
+        zone: w.zone,
+        words: words,
+    )
+    w.held.newest = hold(change w.held, a_state, state_bytes(s))
+    fewer_outside(change w)
+end
+
+-- What's in the folder saved as a state: whether there was anything to save.
+function save_folder(change w: World, words: text) returns truth
+    let ground = ground_of(w)
+    let was = sources_of(w, ground.top)
+    let now = folder_now(change w, was)
+    let ways = unlike(was, now)
+    if count(ways) is 0 then
+        return false
+    end
+    var changed: table of text to text = [:]
+    for each way in ways
+        let id = now.at[way] or else ""
+        changed[way] = id
+        keep(change w, id)
+    end
+    let top = with_files(change w, ground.top, "", changed)
+    add_state(change w, top, ground.after, words)
+    return true
+end
+
+-- Is the folder as it was in some state that's kept?
+function folder_kept(w: World) returns truth
+    var trial = w
+    if not save_folder(change trial, "") then
+        return true
+    end
+    let top = top_of(trial, trial.held.newest)
+    for each s in newest_first(w, w.held.newest)
+        if s.files is top then
+            return true
+        end
+    end
+    return false
+end
+
+-- ---- two states put together -------------------------------------------------------------------------
+
+record Joined
+    id: text
+    clashes: list of text
+    wrong: text
+end
+
+function entry_in(entries: list of Entry, name: text) returns Entry
+    for each e in entries
+        if e.name is name then
+            return e
+        end
+    end
+    return Entry(mark: "", name: name, id: "")
+end
+
+-- Two lists that came from one (`from_id`), each with its own changes, as one. (`j`: what it's
+-- called, and what of it was changed in both otherwise.)
+function join_lists(change w: World, change j: Joined, from_id: text, a: text, b: text, before: text, mine: text, yours: text) returns text
+    if a is b or b is from_id then
+        return a
+    else if a is from_id then
+        return b
+    end
+    let in_a = entries_of(w, change j, a)
+    let in_b = entries_of(w, change j, b)
+    let old = entries_of(w, change j, from_id)
+    var names: list of text = []
+    for each e in in_a & in_b
+        if not contains(names, e.name) then
+            add(change names, e.name)
+        end
+    end
+    var out: list of Entry = []
+    for each name in names
+        let o = entry_in(old, name)
+        let x = entry_in(in_a, name)
+        let y = entry_in(in_b, name)
+        let way = "{before}{name}"
+        var made = x
+        if x.id is y.id or y.id is o.id then
+            made = x
+        else if x.id is o.id then
+            made = y
+        else if (x.mark is "40000" or x.id is "") and (y.mark is "40000" or y.id is "") and (o.mark is "40000" or o.id is "") then
+            -- (A folder that's gone in one is one with nothing in it: what was changed in the
+            -- other stays, the rest goes.)
+            made.mark = "40000"
+            made.id = join_lists(change w, change j, o.id, x.id, y.id, "{way}/", mine, yours)
+        else if not ends_with(name, ".bravo") then
+            j.wrong = "{way} was changed in both, and it isn't one of the sources Theos carries: the two have to be put together with git, where the repository is"
+        else if x.id is "" or y.id is "" then
+            -- (Taken out in one and changed in the other: it stays.)
+            if x.id is "" then
+                made = y
+            end
+            add(
+                change w.lines,
+                "{short_name(name)} was taken out in one and changed in the other: it stays",
+            )
+        else
+            made.id = join_files(change w, change j, o.id, x.id, y.id, way, mine, yours)
+        end
+        if made.id is not "" then
+            add(change out, made)
+        end
+    end
+    if count(out) is 0 then
+        return ""
+    end
+    return hold(change w.held, a_list, list_bytes(out))
+end
+
+function entries_of(w: World, change j: Joined, id: text) returns list of Entry
+    if id is "" then
+        return []
+    end
+    if have b = look_up(w, id) then
+        return entries_in(b)
+    end
+    j.wrong = "a list of files it takes to put the two together isn't here"
+    return []
+end
+
+function join_files(change w: World, change j: Joined, from_id: text, a: text, b: text, way: text, mine: text, yours: text) returns text
+    let old = lines_of(w, from_id) or else ["?"]
+    let x = lines_of(w, a) or else ["?"]
+    let y = lines_of(w, b) or else ["?"]
+    if old is ["?"] or x is ["?"] or y is ["?"] then
+        j.wrong = "{short_name(way)} was changed in both, and what it was before isn't here"
+        return a
+    end
+    let t = together(old, x, y, mine, yours)
+    if t.clashes > 0 then
+        add(change j.clashes, short_name(way))
+    end
+    return hold(change w.held, a_file, bytes_of_text(join(t.lines, "\n")))
+end
+
+-- ---- what's asked ----------------------------------------------------------------------------------------
+
+function refused(why: text) returns Answer
+    return Answer(lines: [], wrong: why, store: [], names: [], texts: [], gone: [], filled: false)
+end
+
+-- What there is to say, with the history's bytes if there's a new state.
+function answered(change w: World, was: text) returns Answer
+    if w.wrong is not "" then
+        return refused(w.wrong)
+    end
+    var out = refused("")
+    out.lines = w.lines
+    if w.held.newest is not was then
+        out.store = bundle_of(change w.held)
+    end
+    return out
+end
+
+-- The folder's files made those of a list of files, as far as they aren't.
+function put_in_folder(change w: World, change out: Answer, want: Sources, only: text)
+    var now = folder_now(change w, want)
+    -- (One of Theos's own that isn't in the folder is put there.)
+    for each way, id in want.at
+        if not contains(w.names, short_name(way)) then
+            remove(change now.at, way)
+        end
+    end
+    for each way in unlike(now, want)
+        if only is "" or short_name(way) is only then
+            let id = want.at[way] or else ""
+            if id is "" then
+                add(change out.gone, short_name(way))
+            else if have b = look_up(w, id) then
+                add(change out.names, short_name(way))
+                add(change out.texts, words_at(b, 1, count(b)))
+            else
+                out.wrong = "the text of {short_name(way)} isn't here"
+            end
+        end
+    end
+end
+
+-- What isn't here of what it takes to put a state in the folder ("": it's all here).
+function missing(w: World, top: text) returns text
+    let s = sources_of(w, top)
+    if top is "" or not s.good then
+        return "the list of its files"
+    end
+    for each way, id in s.at
+        if look_up(w, id) is nothing then
+            return "{short_name(way)}.bravo"
+        end
+    end
+    return ""
+end
+
+function plural(n: whole, one: text, more: text) returns text
+    if n is 1 then
+        return "1 {one}"
+    end
+    return "{n} {more}"
+end
+
+-- `history save WORDS`.
+function save(change w: World, words: text) returns Answer
+    let was = w.held.newest
+    if trim(words) is "" then
+        return refused(
+            "say in a few words what you changed: `history save the menu's rows are wider`",
+        )
+    end
+    if was is "" and not w.fresh then
+        return refused("the folder is as an older Theos filled it: `build sources` first")
+    end
+    if not save_folder(change w, trim(words)) then
+        if was is "" then
+            add(change w.lines, "nothing is changed: the folder has Theos's own sources")
+        else
+            add(change w.lines, "nothing has changed since the last state")
+        end
+        return answered(change w, was)
+    end
+    let s = state_held(w, w.held.newest) or else state_from("", [])
+    add(change w.lines, "saved: {first_line(s.words)}")
+    for each line in files_said(change w, s)
+        add(change w.lines, line)
+    end
+    return answered(change w, was)
+end
+
+function first_line(words: text) returns text
+    return trim(part(words, 1, (find(words, "\n") or else count(words) + 1) - 1))
+end
+
+-- Two lots of sources: each file that's otherwise, with how many lines came and went.
+function counted(w: World, was: Sources, now: Sources) returns list of text
+    var out: list of text = []
+    for each way in unlike(was, now)
+        let a = was.at[way] or else ""
+        let b = now.at[way] or else ""
+        var said = short_name(way)
+        if b is "" then
+            said = "{said} (taken out)"
+        else if have x = lines_of(w, a) then
+            if have y = lines_of(w, b) then
+                let n = how_much(lines_shown(x), lines_shown(y))
+                if a is "" then
+                    said = "{said} (new, {plural(n[2], "line", "lines")})"
+                else
+                    said = "{said} +{n[2]} -{n[1]}"
+                end
+            end
+        end
+        add(change out, said)
+    end
+    return out
+end
+
+-- What a state changed, by the state it came after.
+function files_said(change w: World, s: State) returns list of text
+    if count(s.after) is 0 then
+        return []
+    end
+    -- (One that goes on from a newer Theos too is told as different from that.)
+    var before = top_of(w, s.after[1])
+    if count(s.after) > 1 and state_held(w, s.after[count(s.after)]) is nothing then
+        before = top_of(w, s.after[count(s.after)])
+    end
+    let was = sources_of(w, before)
+    let now = sources_of(w, s.files)
+    if before is "" or not was.good or not now.good then
+        return []
+    end
+    let all = counted(w, was, now)
+    if count(all) is 0 then
+        return []
+    end
+    return ["     {join(all, ", ")}"]
+end
+
+-- `history`: the states, newest first, and what isn't saved.
+function listed(change w: World) returns Answer
+    let tip = w.held.newest
+    if tip is "" then
+        add(
+            change w.lines,
+            "nothing is saved yet (`history save WORDS` saves the folder as it is now)",
+        )
+    else
+        let all = newest_first(w, tip)
+        for k from 1 to min(count(all), 30)
+            let s = all[k]
+            var who = ""
+            if s.who is not maker then
+                who = " ({trim(part(s.who, 1, (find(s.who, "<") or else count(s.who) + 1) - 1))})"
+            end
+            add(change w.lines, "{k}  {day_said(s.seconds, s.zone)}  {first_line(s.words)}{who}")
+            w.lines = w.lines & files_said(change w, s)
+        end
+        if count(all) > 30 then
+            add(change w.lines, "... and {count(all) - 30} before those")
+        end
+    end
+    let ground = ground_of(w)
+    let was = sources_of(w, ground.top)
+    if tip is not "" or w.fresh then
+        -- (First what's in the folder, which notes its texts; then what's to be said of them.)
+        let now = folder_now(change w, was)
+        let all = counted(w, was, now)
+        if count(all) > 0 then
+            add(change w.lines, "not saved: {join(all, ", ")}")
+        end
+    end
+    if tip is not "" and w.base is not "" and not in_line(w, line_of(w, tip), w.base) then
+        add(
+            change w.lines,
+            "this Theos has newer sources than the history (`history update` puts them together)",
+        )
+    end
+    return answered(change w, tip)
+end
+
+-- `history changes [N [M]] [FILE]`: what's in the folder and not saved; what state N changed;
+-- or what's different from N to M.
+function differences(change w: World, words: list of text) returns Answer
+    let tip = w.held.newest
+    var only = ""
+    var numbers: list of whole = []
+    for each word in words
+        if have n = whole(word) then
+            add(change numbers, n)
+        else
+            only = short_name(word)
+        end
+    end
+    var a = ground_of(w).top
+    var b = ""
+    let all = newest_first(w, tip)
+    for each n in numbers
+        if n < 1 or n > count(all) then
+            return refused("there's no state {n} (`history` lists them)")
+        end
+    end
+    if count(numbers) > 0 then
+        let s = all[numbers[1]]
+        b = s.files
+        a = ""
+        if count(numbers) > 1 then
+            a = s.files
+            b = all[numbers[2]].files
+        else if count(s.after) > 0 then
+            a = top_of(w, s.after[1])
+        end
+        if a is "" then
+            return refused("what state {numbers[1]} came after isn't here")
+        end
+    end
+    let was = sources_of(w, a)
+    var now = was
+    if b is "" then
+        now = folder_now(change w, was)
+    else
+        now = sources_of(w, b)
+    end
+    var left = 0
+    var files = 0
+    for each way in unlike(was, now)
+        if only is "" or short_name(way) is only then
+            files = files + 1
+            let old = lines_of(w, was.at[way] or else "")
+            let new = lines_of(w, now.at[way] or else "")
+            if old is nothing or new is nothing then
+                add(
+                    change w.lines,
+                    "{short_name(way)}.bravo: changed, but one of the two texts isn't here",
+                )
+            else
+                let x = lines_shown(old or else [])
+                let y = lines_shown(new or else [])
+                let n = how_much(x, y)
+                add(
+                    change w.lines,
+                    "{short_name(way)}.bravo: {plural(n[2], "line", "lines")} in, {n[1]} out",
+                )
+                for each line in changes_shown(x, y, 2)
+                    if count(w.lines) < most_shown then
+                        add(change w.lines, line)
+                    else
+                        left = left + 1
+                    end
+                end
+            end
+        end
+    end
+    if left > 0 then
+        add(change w.lines, "... and {plural(left, "line", "lines")} more")
+        if files > 1 then
+            add(change w.lines, "(`history changes` with a file's name shows that one alone)")
+        end
+    end
+    if count(w.lines) is 0 then
+        add(change w.lines, "nothing is different")
+    end
+    return answered(change w, tip)
+end
+
+-- `history back N [FILE]`: the folder as it was in a state. What's in it now is saved first.
+function back(change w: World, words: list of text) returns Answer
+    let was = w.held.newest
+    let all = newest_first(w, was)
+    var n = 0
+    var only = ""
+    for each word in words
+        if have k = whole(word) then
+            n = k
+        else
+            only = short_name(word)
+        end
+    end
+    if n < 1 or n > count(all) then
+        return refused("back to which state? (`history` lists them: `history back 2`)")
+    end
+    let s = all[n]
+    let without = missing(w, s.files)
+    if without is not "" then
+        return refused("not everything of state {n} is here: {without} isn't")
+    end
+    let want = sources_of(w, s.files)
+    if only is not "" then
+        var found = false
+        for each way, id in want.at
+            if short_name(way) is only then
+                found = true
+            end
+        end
+        if not found then
+            return refused("there's no {only} in state {n}")
+        end
+    end
+    if not folder_kept(w) then
+        if save_folder(change w, "As it was before going back to: {first_line(s.words)}") then
+            add(change w.lines, "what wasn't saved is saved now, as the newest state")
+        end
+    end
+    var files = refused("")
+    put_in_folder(change w, change files, want, only)
+    if files.wrong is not "" then
+        return refused(files.wrong)
+    end
+    var which = "the folder"
+    if only is not "" then
+        which = only
+    end
+    add(
+        change w.lines,
+        "{which} is as it was on {day_said(s.seconds, s.zone)}: {first_line(s.words)}",
+    )
+    let many = count(files.names) + count(files.gone)
+    if many > 0 then
+        add(
+            change w.lines,
+            "({plural(many, "file", "files")} put back; `build` uses what's in the folder now, and `history save` keeps it as the newest state)",
+        )
+    else
+        add(change w.lines, "(it was so already)")
+    end
+    var out = answered(change w, was)
+    out.names = files.names
+    out.texts = files.texts
+    out.gone = files.gone
+    return out
+end
+
+-- What's in a bundle that the history has a use for: every state, the lists on the way to
+-- Theos's sources, and the sources. How many things there were besides.
+function take_things(change w: World, theirs: Held) returns whole
+    var all = w
+    all.held = theirs
+    all.tops = [:]
+    note_tops(change all, theirs)
+    var wanted: table of text to truth = [:]
+    var tops: list of text = []
+    for k from 1 to count(theirs.ids)
+        if theirs.kinds[k] is a_state then
+            wanted[theirs.ids[k]] = true
+            add(change tops, state_from(theirs.ids[k], theirs.things[k]).files)
+        end
+    end
+    for each id, top in all.tops
+        wanted[name_of(a_file, bytes_of_text("{noted_first}\n{id} {top}\n"))] = true
+        add(change tops, top)
+        if not has(w.tops, id) then
+            w.tops[id] = top
+        end
+    end
+    for each top in tops
+        wanted[top] = true
+        for each folder in ["src", "apps", "apps/docs"] & source_folders
+            wanted[list_at(all, top, folder)] = true
+        end
+        for each way, id in sources_of(all, top).at
+            wanted[id] = true
+        end
+    end
+    var left = theirs.lost
+    for k from 1 to count(theirs.ids)
+        if has(wanted, theirs.ids[k]) then
+            put_held(
+                change w.held,
+                theirs.kinds[k],
+                theirs.ids[k],
+                theirs.things[k],
+                theirs.packs[k],
+            )
+        else
+            left = left + 1
+        end
+    end
+    return left
+end
+
+-- `history take FILE`: another computer's states, or the repository's, put with these.
+function taken(change w: World, file: list of byte) returns Answer
+    let was = w.held.newest
+    var known = w.known
+    for k from 1 to count(w.held.ids)
+        put_held(change known, w.held.kinds[k], w.held.ids[k], w.held.things[k], [])
+    end
+    let theirs = bundle_read(file, known)
+    if theirs.wrong is not "" then
+        return refused("that can't be taken in: {theirs.wrong}")
+    end
+    if was is "" and not w.fresh then
+        return refused("the folder is as an older Theos filled it: `build sources` first")
+    end
+    -- (What's here is saved before anything else is done.)
+    let saved = save_folder(change w, "As it was before taking in what came from elsewhere")
+    let mine = w.held.newest
+    var here = mine
+    if here is "" then
+        here = w.base
+    end
+    let left = take_things(change w, theirs)
+    let theirs_newest = theirs.newest
+    let without = missing(w, top_of(w, theirs_newest))
+    if without is not "" then
+        return refused(
+            "not all of it is in that file, and the rest isn't here either ({without}). {how_made(w)}",
+        )
+    end
+    let in_mine = line_of(w, here)
+    let in_theirs = line_of(w, theirs_newest)
+    if in_line(w, in_mine, theirs_newest) then
+        -- (Nothing of it is kept but what there was.)
+        add(change w.lines, "there's nothing in it that isn't here already")
+        if saved then
+            add(change w.lines, "(what wasn't saved is saved now)")
+        end
+        return answered(change w, was)
+    end
+    -- What the history goes on from: what that did; or its newest state, if there was more to it
+    -- than Theos's sources.
+    if left > 0 then
+        keep_outside(change w, theirs_newest)
+    else
+        for each o in theirs.outside
+            keep_outside(change w, o)
+        end
+    end
+    fewer_outside(change w)
+    var new_ones = 0
+    for each id, yes in in_theirs.states
+        if not in_line(w, in_mine, id) and state_held(w, id) is not nothing then
+            new_ones = new_ones + 1
+        end
+    end
+    add(change w.lines, "{plural(new_ones, "state", "states")} taken in")
+    if in_line(w, in_theirs, here) then
+        w.held.newest = theirs_newest
+    else
+        join_states(
+            change w,
+            here,
+            theirs_newest,
+            "here",
+            "there",
+            "What came from elsewhere put together with what's here",
+        )
+    end
+    if w.wrong is not "" then
+        return refused(w.wrong)
+    end
+    return with_folder(change w, was, false)
+end
+
+-- How a file is made, where the repository is, that this Theos can take in.
+function how_made(w: World) returns text
+    return "(Where the repository is, `git bundle create history.bundle {part(w.base, 1, 10)}..main` makes one that goes on from this Theos.)"
+end
+
+-- Two states put together as a new one.
+function join_states(change w: World, a: text, b: text, mine: text, yours: text, words: text)
+    let old = shared_by(w, a, b)
+    if old is "" then
+        w.wrong = "that goes on from a Theos that this one doesn't know: a newer one, or one built from something else. Update Theos here first. {how_made(w)}"
+        return
+    end
+    let from_top = top_of(w, old)
+    if from_top is "" then
+        w.wrong = "the files as they were before the two went apart aren't here"
+        return
+    end
+    var j = Joined(id: "", clashes: [], wrong: "")
+    let top = join_lists(change w, change j, from_top, top_of(w, a), top_of(w, b), "", mine, yours)
+    if j.wrong is not "" then
+        w.wrong = j.wrong
+        return
+    end
+    add_state(change w, top, [a, b], words)
+    add(change w.lines, "put together with what was changed here")
+    if count(j.clashes) > 0 then
+        add(change w.lines, "changed in both, each in its own way: {join(j.clashes, ", ")}")
+        add(
+            change w.lines,
+            "(each such place has both, between lines of <<<<<<< and >>>>>>>: make one of the two, and `history save`; `build` refuses it until then)",
+        )
+    end
+end
+
+-- The newest state's files put in the folder, and what's to be said of it.
+function with_folder(change w: World, was: text, filled: truth) returns Answer
+    var files = refused("")
+    put_in_folder(change w, change files, sources_of(w, top_of(w, w.held.newest)), "")
+    if files.wrong is not "" then
+        return refused(files.wrong)
+    end
+    let n = count(files.names) + count(files.gone)
+    if n > 0 then
+        add(
+            change w.lines,
+            "written in the folder: {join(files.names & (from g in files.gone select "{g} (taken out)"), ", ")}",
+        )
+    end
+    var out = answered(change w, was)
+    out.names = files.names
+    out.texts = files.texts
+    out.gone = files.gone
+    out.filled = filled
+    return out
+end
+
+-- `history update`: this Theos's own sources, newer than those the history goes on from, put
+-- together with what was changed here.
+function update(change w: World) returns Answer
+    let was = w.held.newest
+    if was is "" then
+        return refused("nothing is saved yet: `build sources` fetches this Theos's own")
+    end
+    if in_line(w, line_of(w, was), w.base) then
+        -- (What's in the folder came from there, so it's as this Theos's own and more.)
+        add(change w.lines, "the history has this Theos's sources already")
+        var out = answered(change w, was)
+        out.filled = true
+        return out
+    end
+    if save_folder(change w, "As it was before Theos's newer sources") then
+        add(change w.lines, "what wasn't saved is saved now")
+    end
+    if not in_line(w, line_of(w, w.held.newest), w.base) then
+        join_states(
+            change w,
+            w.held.newest,
+            w.base,
+            "yours",
+            "Theos's own",
+            "Theos's newer sources put together with what's here",
+        )
+    end
+    if w.wrong is not "" then
+        return refused(w.wrong)
+    end
+    return with_folder(change w, was, true)
+end
+
+-- The Terminal's `history`, whatever follows it. `file`: what `take` is given.
+function history(base: text, carried: list of text, carried_texts: list of text, store: list of byte, names: list of text, texts: list of text, fresh: truth, what: text, words: list of text, file: list of byte) returns Answer
+    var w = world_of(base, carried, carried_texts, store, names, texts, fresh)
+    if w.base is "" then
+        return refused(
+            "this Theos doesn't say which state of its sources it was built from, so there's nothing for a history to go on from",
+        )
+    end
+    if w.held.wrong is not "" then
+        return refused(
+            "history.bundle can't be read: {w.held.wrong}. (Nothing was changed. Moved somewhere else, a new history can be begun; or `history take` has a copy of it from another computer.)",
+        )
+    end
+    when what
+        is ""
+            return listed(change w)
+        is "save"
+            return save(change w, join(words, " "))
+        is "changes"
+            return differences(change w, words)
+        is "back"
+            return back(change w, words)
+        is "take"
+            return taken(change w, file)
+        is "update"
+            return update(change w)
+        else
+            return refused("`history {what}` isn't anything (`history help`)")
+    end
+end
+
+-- ---- days ---------------------------------------------------------------------------------------------
+
+-- A time as it was on the clock where it was: "1 Jan 2027 14:49".
+function day_said(seconds: whole, zone: text) returns text
+    let figures = whole(part(zone, 2, count(zone))) or else 0
+    var off = (figures div 100 * 60 + figures mod 100) * 60
+    if starts_with(zone, "-") then
+        off = -off
+    end
+    let t = max(seconds + off, 0)
+    let minutes = t div 60 mod 1440
+    -- (Days counted from 1 March of the year 0, so that a leap day is a year's last.)
+    let days = t div 86400 + 719468
+    let era = days div 146097
+    let in_era = days mod 146097
+    let year = (in_era - in_era div 1460 + in_era div 36524 - in_era div 146096) div 365
+    let day = in_era - (365 * year + year div 4 - year div 100)
+    let month = (5 * day + 2) div 153
+    let months = [
+        "Mar",
+        "Apr",
+        "May",
+        "Jun",
+        "Jul",
+        "Aug",
+        "Sep",
+        "Oct",
+        "Nov",
+        "Dec",
+        "Jan",
+        "Feb",
+    ]
+    var y = year + era * 400
+    if month >= 10 then
+        y = y + 1
+    end
+    return "{day - (153 * month + 2) div 5 + 1} {months[month + 1]} {y} {two_figures(minutes div 60)}:{two_figures(minutes mod 60)}"
+end
+
+function two_figures(n: whole) returns text
+    if n < 10 then
+        return "0{n}"
+    end
+    return "{n}"
+end

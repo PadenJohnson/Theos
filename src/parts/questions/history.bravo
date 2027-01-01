@@ -1,0 +1,512 @@
+-- What `history` is asked to see that it still does what it did (src/questions.rs), and
+-- history.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use machine
+use "history"
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function question_1()
+    let given_1: text = "now 1798100061 -0500\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = []
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = told_2()
+    let given_7: truth = true
+    let given_8: text = ""
+    let given_9: list of text = []
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: text = told_3()
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = []
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = told_2()
+    let given_7: truth = true
+    let given_8: text = ""
+    let given_9: list of text = []
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: text = "now 1798100793 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = []
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = told_4()
+    let given_7: truth = true
+    let given_8: text = "changes"
+    let given_9: list of text = ["menuui.bravo"]
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: text = "now 1798100915 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = []
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = told_4()
+    let given_7: truth = true
+    let given_8: text = "save"
+    let given_9: list of text = ["a", "line", "of", "the", "menu"]
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: text = told_3()
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = asked_hex(
+        "23207632206769742062756e646c650a6e6f7468696e67206f6620746865206b696e64",
+    )
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = told_2()
+    let given_7: truth = true
+    let given_8: text = ""
+    let given_9: list of text = []
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: text = "now 1798101098 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_5()
+    let given_5: list of text = [
+        "dates",
+        "keys",
+        "media",
+        "menuui",
+        "mine",
+        "other",
+        "pdfui",
+        "unpack",
+    ]
+    let given_6: list of text = told_6()
+    let given_7: truth = true
+    let given_8: text = ""
+    let given_9: list of text = []
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: text = "now 1798101159 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_5()
+    let given_5: list of text = [
+        "dates",
+        "keys",
+        "media",
+        "menuui",
+        "mine",
+        "other",
+        "pdfui",
+        "unpack",
+    ]
+    let given_6: list of text = told_6()
+    let given_7: truth = true
+    let given_8: text = "changes"
+    let given_9: list of text = []
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: text = "now 1798102074 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_7()
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "other", "pdfui", "unpack"]
+    let given_6: list of text = told_8()
+    let given_7: truth = true
+    let given_8: text = ""
+    let given_9: list of text = []
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: text = "now 1798102379 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_7()
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "other", "pdfui", "unpack"]
+    let given_6: list of text = [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media one\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui three\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 7\nmenuui 8\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmenuui 20\n",
+        "other 1\nother 2\nother 3\nother 4\n",
+        "pdfui 1\npdfui 2",
+        "unpack one\nunpack 2\n",
+    ]
+    let given_7: truth = true
+    let given_8: text = "back"
+    let given_9: list of text = ["3"]
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: text = "now 1798102257 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_7()
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "other", "pdfui", "unpack"]
+    let given_6: list of text = told_8()
+    let given_7: truth = true
+    let given_8: text = "back"
+    let given_9: list of text = ["2", "menuui"]
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: text = "now 1798101708 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_7()
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "other", "pdfui", "unpack"]
+    let given_6: list of text = told_8()
+    let given_7: truth = true
+    let given_8: text = "changes"
+    let given_9: list of text = ["1", "3", "menuui"]
+    let given_10: list of byte = []
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: text = "now 1798200061 +0530\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = []
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates five\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media 1\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui 3\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 7\nmenuui 8\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmenuui 20\n",
+        "pdfui 1\npdfui 2\n",
+        "unpack 1\nunpack 2\n",
+    ]
+    let given_7: truth = true
+    let given_8: text = "take"
+    let given_9: list of text = []
+    let given_10: list of byte = told_9()
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: text = "now 1798300061 +0000\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = []
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "pdfui", "unpack"]
+    let given_6: list of text = told_2()
+    let given_7: truth = true
+    let given_8: text = "take"
+    let given_9: list of text = []
+    let given_10: list of byte = asked_hex(
+        "23207632206769742062756e646c650a2d37386536613730633839616433393636336265643164666436656661616139616135356130623966205468652066697273740a6534626333363234326430323236366331643564323163613233323931613261333663626534633720726566732f68656164732f6d61696e0a0a5041434b000000020000003c970f789c9d8d3b0ec23010057b9f627b24b48e7f1b092128380127b0bd6b25528291630a6e4f0a0a6aa69b919e5e6f22c08178f4644dd0ce8c64518b0f624d8a8341149610b28846f58c4d1e1d22b126378c44e45d611a3c264cda8ab1c5f9121c3b9719ad8aaf3ed506f7ba4aaafc86dbb2099cb6af5e969ae332d5ad9fc16ab33f2321c2017754aeeb3af72effadd5b5ffc45d1f0c6b6d02b5c0dc8fea0335d4486e970f789c9dcb3b0a02311080e13ea7985e903c262f10d1c21378826432cb2e6c8c6463e1ed55b0b0b6fc7ef847670657a433c55987acd1fb1c391a6dc807369333c425900aacadb8a7ceb701ca534a92a437562ae32267cf98a39c22a644e43eb7552189f41873eb706d95732b4fb8ac1bc361fbf2b4364aebdcb67104545223a28f11760aa514d46a5dc6e0ff6e711e3ff1cd5b81da3a439b60197bf102a7de4911970f789c9d8b410ec2201000efbc62ef2686d2054a628c1e7c812f60d9256d52c4503cf87b7bf0e0d9b9cd24d39b08e49c064e3a0fc63946671127a2ec88d9b1e711bd618ac605f58c4d1e1dd89a244214123a31a3a1c9ba2006ad0d96a6e83926a4ac938aaf3ed706f75a842abfe1b66e02a7edab97b5a6b8ce75eb67c0417b8b06b58683de51a996b2f42effddeada7fe2ae0f86529b40cdb0f4a3fa00f3254a82970f789c9d8c3b0ec23010057b9f627b24646ffc95108282137082b5bd51222518394bc1ed494141cd7433d27bd299a166ca111d79e31033a65847cdae3a8dc89643458bd19498d5933a3f0432db4ca6982114cf41073732151f2346e4927d4a03d64aec15bd646a1dee6de5dcea1b6ecbc670dabe7a595aa1656a9b9cc19afdc6e290121cf48e2a6d5d6711fe6fadaef213777d54585b676823cc72541f75064a17970f789c9d8c390ec23010007bbf623f00f23a3e2584a0e005bcc0c75a8914b3c83105bf27050535e58c34333a11289d25694768b40a39d9ac83f3930f28d14ad4bac6a914945e3c63a7c780a4a5aad6a2317b62bd3139551fd1064adebba88c54c5d95c447c8d993bdcb951e2f286dbba119cb62f5e56ce719d791b674017bcdb8f21c04186498accad2d63d07fb5b88e1fb9e3a340e34ec0159671141f11d04892940f789c9d8d410ac2301045f739c5ec0549d2a69980882e3c81274832135a681c49e3c2dbdb85e0deb77b0f3ebf3766d06e0c83f579b2346289c19634a2b33113c5408429269f07edd533367e74d0689c43c292d1a1262a464f0315a7b94c6ced60b4cbc51ba3e2abcfd2e02e9593d01b6eebc670dabe7a5925c77596ad9f2178dc0f4c0870d03b2a4bad4beffcd7585dfbafedf620a8d218a4c0d28fea0352754918940f789c9d8ec10a02211445f77ec5db07a1a3f35488a8455fd017a8efc90c8c198e2dfafb5c04edbbbb73e15c6e6fcca01ca241e4ccc9a93891f5394796524744adb44f9890c805f10c8d1f1d664e34919b74d053248dd95ac93e5bad8c49382694ca148d15e1d597dae05e0bc74a6fb86d3bc369ffe265ab296c4bddfb19fc3c4e3827251ce48848b594b577fe4b16d7feeb063d084a6d0c35c3da8fe203793e493b940f789c9d8b3d0a02311046fb9c627a4192cd3f8868e1093c413299b00b1b47b2b1f0f66e21d8fb8a0fde076f74222805c9472ade1932d920658d6e5f17b4c31abc9121e9493af14c9d1e03269529584512bdd7de970965a15aa7ec4cad2a955cb545699548af3173873b37ca5cde705b3782d3f6d5cbca98d699b77186685570c1c70807b923905b5bc6a0bf62711dbf6fb74781c69d802b2ce3283e3c804a53940f789c9d8b4b0ac2301040f739c5ec05e9e4631b10d18527f00493c90c2db48da471e1eded4270efdbbd07af5511d0deba809c31783a6197108375c499b245e59e541d2249324faab23640e6d027b1832a461f2979ab1c3a7612061d42765e3acd9e0dbdda582a3cca22a9e437dce74de0bc7df53a17a6792c5bbb400cd80fd6c508876ec7705996a935f96b36b7f66bbbad199652058ac2d48ee603fb1d4a15940f789c9d8b410ac2301045f739c5ec05494c9b3420a20b4fe0092699092d341d49e3c2db5ba1e0debff8f01ebc569921f83478d3d94498728e987c3eb9c8197d749d31d1216967ac514facbc34f0033bf43a0d01c906e76c643294c96d096240ec7bd4316485af364a8587148e426fb8cf2bc379ddf13a4bc27994b55dc0e87d70f8be4a52cad41aff15ab5bfbb98d1682229541324ceda83e88904a58ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94cce07fc3e2d513c7fd3f2a7b4564ea592ec92b5e579e070063ca15dfa208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898c1f5dc411ef6e28a73496d42d758ce889bb3d8a9689a80cd002b6138fde37b6422e7e469b33e1d7e1e52bcfea04ae0fa1550f9943486521d9b9dad476fb79d709b7dad72e707f3e0804fa70136fe349835789cd3d757b0e40200028800c2a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c254a5693bc7ce135a6b7c7686e10afb45b30457a63d5585aaca4dcd2b2dcd84aab3b85e25353bc58cefdfebad376d1ae553930b387f0100d9982ca2bd03789ccb4ead5430e4ca06924660d2184c9a80495330690626cdc1a40598b4049386065c0016fb10bdad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94cc10df70383532f9f8d51bbfa445dfee3bf7db2c83b30f006c111761a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898619ea186b4a1b2ec71dba0d8bcfad5de2ec66576ad266033c04a181e581b785f525a7fc3f0c8db4816af0ce6333df5ffa1f229690ca53a363b5b8fde6e3be136fb5ae5ce0fe6c1019f4e0300b413324035789cd3d757b0e00200028600c1a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c254bddb14da34d5667d76bdc581cf66dcfedf82940afda1aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f0016082d8464816c789cb3359b60060002f0013aad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94cce0a1bed6f9f5fba7dc0bf5f855e7587624368408240100534f1487a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898e1fdaf93ba9b7d0a53ad3b993b73367d693a58f5eb8d09d80cb0128659e977cd386ed6d4a90b58267c9c9ca1f374c22b29a87c4a1a43a98ecdced6a3b7db4eb8cdbe56b9f3837970c0a7d300057136a535789cd3d75730e70200028400c0a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c25485f073f74edc5c1ffb3a412e64f6ef2526c7aaf6734055e5a6e695966642d5595caf929a9d62c6f7eff5d69b368df2a9c9059cbf00f9d02d4bb003789ccb4ead5430e4ca06924660d2184c9a80495330690626cdc1a40517004ebf0d3dad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94ccb0f2d89cd630f15d1e552c4cb26f620f159df97e9d1b0059b81615a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898a1ab3cfbb855a1c4bef0b4f694d2a02f9f5e96da659a80cd002b61a8f9fe6c3acb2c11a6597395ee5fe7965edff370960f543e258da154c76667ebd1db6d27dc665fabdcf9c13c38e0d36900a679358535789cd3d75730e30200028200bfa507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c254cdbca87196bd64bb97c3df3f67ca227deff00529324055e5a6e695966642d5595caf929a9d62c6f7eff5d69b368df2a9c9059cbf000e462d57ba02789ccb4ead5430e4ca06924660d2184c9a80495330690626cdb900021a0b92ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94cca0d2dcb6bb7e79f6df99bfa5af9ffe51e7f44bf0c859006f281872a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898a1f9d2e6c8baa8654befcd979aa0296419b0cd2adacb046c065809c38744c3d9255f966deae5baeae3c9a55af7c3e9650a543e258da154c76667ebd1db6d27dc665fabdcf9c13c38e0d3690077c834b235789cd3d75730e50200028000bea507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c254ad97e7a82bf0f4568c52fa7a6b878998cf97d3fb7e4055e5a6e695966642d5595caf929a9d62c6f7eff5d69b368df2a9c9059cbf00faa72d85b402789ccb4ead5430e4ca06924660d2184c9a8049533069c60500bf6409e8ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94cc90beb427a04154d03ef3f0adafafa7b3ba3f3874c20f0059d716a5a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898a1b2bee54a83d2ecb74a2bdbfb9733f3acfa2110166c023603ac8461b361a4fd06d5ddf52e2b13afcd0bd7dadcf9efe479a87c4a1a43a98ecdced6a3b7db4eb8cdbe56b9f3837970c0a7d30094df35a835789cd3d75730e10200027e00bda507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c254493baef537b465d8bd72c6d2d5796522f377ff2ecd84aaca4dcd2b2dcd84aab3b85e25353bc58cefdfebad376d1ae553930b387f0100f1372d3bbe01789ccb4ead5430e4ca06924660d2184c9a8049532e0086b5083fad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94ccc09cb2a3e7d3ecec95c21f6f769b4d8929ecfc7e360b0064461759a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861d9ceda69f68a7bd51e9e3af9a6d727fd548c87c74a13b01960250cff1fb7696c3e72ce6da2876c4889de91e78b4daa9ca0f229690ca53a363b5b8fde6e3be136fb5ae5ce0fe6c1019f4e0300f6ce369535789cd3d75730e60200027c00bca507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c2541d1767ba9fbb2a7bc12aa6dbf7d6f526b66d76e0990955959b9a575a9a09556771bd4a6a768a19dfbfd75b6fda34caa7261770fe020024b82dfeb801789ccb4ead5430e4ca06924660d2184c9a70010057f80697ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94cc90b53eee80b0beb24d9ded3fb5c22f1a539f66053f05004fb715b7a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898e1c00ac3e6c2f4aa97cbe744e4b74668fb31dc4a9961023603ac848137649be3ee6b11776ed7be79ef7049406c5370c411a87c4a1a43a98ecdced6a3b7db4eb8cdbe56b9f3837970c0a7d300aacb35d235789cd3d75730e20200027a00bba507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c2544d9b91ccb12d658ea26af14e99e68a394ceb22d69e84aaca4dcd2b2dcd84aab3b85e25353bc58cefdfebad376d1ae553930b387f0100ea762cf0b201789ccb4ead5430e4ca06924660d2980b00332704f0ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94ccf0d078463cd7d79d1c4a5f859a8aec72e499e74afc040052af14b9a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898616ef29da7f681eb4fb2ad98bfc171adc18d6387b6b09880cd002b61283db67aa19cdebc530a3b431ec984a45d8b130bd386caa7a43194ead8ec6c3d7abbed84dbec6b953b3f9807077c3a0d00d243358335789cd3d75730e40200027800baa507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c25485e6f86b15b2be5dc59717be25e1f6e45d118b844ba0aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f00e3772cd53c789ccb4ead5430e4ca0692465c00183c034aad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d8cf042c5d5c94ccb0f648c64fefe39f3d763077b0453efd366bd2999e2000715e17c9a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa898a177a27a5b8df0b72313a5145f073ef0dcb3d84ed0c8046c06580983d6614573df9409ec226c1f16ac7f1c7a425ef65b27543e258da154c76667ebd1db6d27dc665fabdcf9c13c38e0d369002f72336235789cd3d75730e00200027600b9a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae61b429465a756c25435462ee06565e6f0ac7df439cee1dea172fbd5529ba0aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f00d4072c9b36789ccb4ead5430e40200073101a50107e0dc200c0200c771d9356355033ab38d35e1",
+    )
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: text = "now 1798102745 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+    let given_2: list of text = ["dates", "keys", "menuui", "unpack", "media", "pdfui"]
+    let given_3: list of text = told_1()
+    let given_4: list of byte = told_9()
+    let given_5: list of text = ["dates", "keys", "media", "menuui", "other", "pdfui", "unpack"]
+    let given_6: list of text = [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media one\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui three\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui a dozen\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmore\nand more\nmenuui 20\n",
+        "other 1\nother 2\nother 3\nother 4\n",
+        "pdfui 1\npdfui 2",
+        "unpack one\nunpack 2\n",
+    ]
+    let given_7: truth = true
+    let given_8: text = "take"
+    let given_9: list of text = []
+    let given_10: list of byte = asked_hex(
+        "23207632206769742062756e646c650a2d37386536613730633839616433393636336265643164666436656661616139616135356130623966200a6262626536303439303362646532643762326439366462623432363965336137633535383965626620726566732f68656164732f6d61696e0a0a5041434b000000020000003fb303789c4b492c492d5630e482d04650da184a9b40e9b4ccb25428d38c0b00a6c1100da507789c3334303033315148492c492dd64b2a4a2ccb6758f6eeee9b799e270e7f7e913ca14cd38c3bc9b5b205aa2c3bb512a68aaf64cbf936631ebea33a6b654ea9d7b69a6c703f0055959b9a575a9a09556771bd4a6a768a19dfbfd75b6fda34caa7261770fe020078002e2ba208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a18b44aa39574f44def46dc9ae59ef962a792a7ec8336a87c4a1a43a98ecdced6a3b7db4eb8cdbe56b9f3837970c0a7d3001f2b36a7ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc50be4668f7ad17693fc53fdfb9b9c37fafdecaa81f9300765b18a6bb08789c1dc8391242210c00d0fe9f229d2d3bc47378814012614665e643e3ed5dcaf76e5de6ba2ce863ed79beafb0bb808e872c98fac7dab4bf1a1beef3b72fd0733e8f5c245136ad20b1c7947c15b6ac9c4489088962245351414270561583a2af918bc98a45ad3ace589a48703ed466ddf101b6b02b9cad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc10ca59725e527dc351e6e7694c5cb7bbc2f7aeba7611004b7615d3a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a1884bfceb1ebbc50fd28ac21607df1a7582f913302fc50f9943486521d9b9dad476fb79d709b7dad72e707f3e0804fa701567f378baf01789c333100028594fce4628642bba2379a135f7acc5d31df57f795fb0b23df097300af7b0cd8ae01789c3331000285e2a26486bfd265cbfe17cd378dcfdcb2a3c5ef48d9a715abe60200b1e60df7a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f00d1292c6ea802789c3334303033315128cd2b484cced64b2a4a2ccb679098a7f1f896b6c7db8b92a5aa7316fa9f99f4203c06001a0b1016a702789c33343030333151c84d4dc94cd44b2a4a2ccb67f0ff7efadfacb20e7651fe821e114d2fab35737ffb020009070eb8a702789c333430303331512848492bcdd44b2a4a2ccb6760383f59e1c6bd831bbee832baf2e6145d7099fdf536000ed9102ab001789c2b48492bcd5430e482d0465c002e5c04e8b001789ccb4d4dc94c5430e482d0465c002caa04b8b003789c4b492c492d5630e482d04650da184a9b406953286dc6050071fd0e98b501789ccb4ead2c5630e402534610ca980b004ac50649bf0b789c3dcda901803000c550df2918a129f7400804b8ee5fd31ff754f23d7fefef429968c11a6cc11e1cc1195cc11d50956d8c631df3d8c7011e70818f56cb0058cf3cfbb201789c2bcd2b484cce5630e482328cb8003c6d05bc960f789c95cb4d4ec5201486e139ab387327fc145a1263740f6ee0001fd2d81603c774fb7a977047efe47d6400c408d1fa8557cd8b35ba5ae796ec2d6a0e71313114eb5d4a15ea87072ea17543f89ff316b9b818824b28a6d412509939327bcf3ac5aaf8575a1ff4d9d027bdca23ef47cf7cb43ee58dcc1a37abb50e865eb4775ae57e9ebb089e20ea63d22e74f3a484da0748f87bbfbe68bfe86e2c94f904d5d14fc23171370ca83ff8a54cb5b30c789c3dcdb911c0201403d19c2a5c02c277417fc60eec8081fe49d0664f89f68bbff777519a28467b6a84c766ecc6619cc665dc8632e25f04b422eec5bf088882488846c96900b9f13ee0a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea6227d91bf208e89a5f555738ebe275fbd586f9368a00b6822ac1a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a180e5f8bb6e0775b67ebda19f9ea87c56d630dc55557a1f229690ca53a363b5b8fde6e3be136fb5ae5ce0fe6c1019f4e03004cd73796ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc106eea35f1d4042ece637dfeb3b76dfcbcb942933b040054051576950d789c958bdb0d83300c00ff338517a86417f2b054551da20b38892390805460f62f1da15ff77177b6ab02c790c7ac582ab5269e4abd878834b48463c9fe92f59e6964f7915d3783983448c49258eac0210c592bd5568336116111ef05333727a74d7d87f7a4fd8087fdf05a7a9165ea873d8122274264f270438fe84a5fd7d94cff589cc0326f0abdc115c3aadbe9be262540ebbf0b789c3dcecb0980301084e1fb56911232be2d4770410f4608a67f43c8cceddbcbbff3782ae50eb08e81f8aeecce6322666221760251520dca619414836a500eabb449f5c79bdd8e7486066e8df603a5313dc43c789c2b2d4e55c84d4ccec8cc4be502001db6044db002789ccb2fc9482d5230e482d04650da184a9b700100ae4009fba20c789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1eafeb5cd5d92ea925c641cb2f9c74a16d936273ba15d30759979a95055f9f61793b6743c7d2611b5d950daabca6343c4b450a8aafc928cd422a8b2694c1915520b8b2fa47a3cfb9d93e4f561f2ffda35005b284b23a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a18a69f6bcf4b78987ef91757d09dc98145ff9c59be6f83caa7a43194ead8ec6c3d7abbed84dbec6b953b3f9807077c3a0d0099213962ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc2012f9863fd22a46b122e90793bac3dbc0333793940043bd1471960d789c95cb4b0ac2400c00d0fd9c2217109276be20e221bc4066ccd042db481b29de5e3c82abb77ab68b0087401e3b33752e63418f4ca38490992565a9b177ee6960f7e25d36034fb1526569de576ca1c796ebb334c958b946f23912260ee2f86d93eef098440fb8da8ffba28d97490fbb01a592096918102e18105dd3759dcde48fe2ec54e8f322076887f5037a6eee0b500941353f789c2b48492bcd5430e482d04600297404deb201789ccb4d4dc94c54c8cf4be582b08cb8003ce205c9b401789c2bcd2b484cce56c8cf4be582328db8004eba06cda702789c333430303331512848492bcdd44b2a4a2ccb67c86dfa7fa5edfe33b3952267b75eea3f6b5796a0c009002746109dae01789c3331000285e2a26486ea49d38b0dd69477ffd2da149936b1ed6fba94f87e00a6840c52af01789c333100028594fce46206d7e5fd17553a553f6e5febfda9f1859faffee2573f01b6da0e27a702789c33343030333151c84d4dc94cd44b2a4a2ccb67c83f6eb09aa7ac2373bae0e6291b9ecc90345cfa3e0700061b0f81ac09789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1eafeb5cd5d92ea925c641cb2f9c74a16d936273ba15d5075f92519a9455065d398322aa416165f48f578f63b27c9ebc3e4ffb56b00998c3c8ba802789c3334303033315128cd2b484cced64b2a4a2ccb67d03b34df497ba5cfac1bef5a163e95fffbf74b33db3900270011d9a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84a13d4fad5553ff67dec93d2e1b7ecc99bdc5be658a27543e258da16bc5e36c59d56f61db4d992457cee92af1d298530800f47d3714ad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26406d6a5cfd37737077db46d5d2db324699d754866950900bee81839930d789c958bc10dc2300c00ff99c20b2039899d100921866001e33814a96d501bf6a78cc0eb74d2ddd8cc40936f059b148a89b4725021cbc221d6f4a899c827e3c4e8deb2d93ac02adb030325cd5a221a67d3aae4ab4a8ec424168bb5464e3e63ea1bdc27eb3b5cc60fb7b9abcc53dfc7157c2e678f3e52801332a2d3be2caf31ec8fc5f5d5a03738ca059e87b82f39eb3fa1ac09789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea6227d91bf208e89a5f555738ebe275fbd586f9368a5075f92519a9455065d398322aa416165f48f578f63b27c9ebc3e4ffb56b0044f03b41a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84e1e86c7bfbbb791c6e56ff2eb6e887a41daf4ab8eb00954f4963e85af1385b56f55bd8765326c99573ba4abc34e6140200dce53664ad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26486c42041154b2eff5bda851de932af4eee79d053ce0600a0791730950f789c95ccdb4dc4301046e17757f13780e4cb24b61142d0030d8c93f12622c9a06456b4cf52c23e9da7efd82982104b160aa1d128b9d71c47a181859929f61a53994ba216a2fbe1530e03792ea551614a6dec3de48952e621853979693cf78797549be3bb2d7ae26b11bdf066fff9d874e26dd1cbde11722dc1c7942b5efce0bd9b74df57337982b8cf0babe1972f34e97a0a6eba1e37349ebe61fa0ac6b61e02ed78ccb0cb71777f00fd4a98910d789c958bc10dc2300c00ff9dc20b2039899dd612420cc1024ee2d28ab6416dd89f3202afbbc75ddbcd2047370a8e2a1422e5c23e2b59afec4389a9f4442e1a47c6eeadbb6d0d028ba079b240c1bc9e9287e22421592a3c2aa27090b3d74f9bea0e8fc9ea01d7f6c37da95997a91eed06ae97c1a18f03c10519b1cb755de7d6ec8fa5d3ad40d2fc027deabc755f1f3d3dc2ac09789c3334303033315148492c492dd64b2a4a2ccb6758f6eeee9b799e270e7f7e913ca14cd38c3bc9b5b205aa2c3bb512a68aaf64cbf936631ebea33a6b654ea9d7b69a6c703f0055959b9a575a9a0955f7af6dee925497e422e390cd3f56b2c8b639d909ed82aacb2fc9482d822a9bc6945121b5b0f842aac7b3df39495e1f26ffaf5d0300842e3e48a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84a1b0e3e1bea4d83b9f82363f17b3cbede6aad8bcdb152a9f92c6d0b5e271b6aceab7b0eda64c922be774957869cc2904000970374bad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26486fbc7af5eb1e93e692eaeb87f6377a25a4f81ce0d7700cc1618f49912789c958e3b4e04311044739fa2330212b73f6d5b4288432011fbd3c62bcde095a757737d66030e405441bd2a3d59cc501386544df0b1f6c241b33385d098629226df2359ddbd23abee79f18f40c9a6dbec88626e09c9a656312222991e6a733111fa185bfee3c9b22de47d63d6b193a95c43b084689dc348cd94de4aeb55e5878cb9e073f03ce04d9ef1b1cd9ab7310f7987cb321aad3521bc6a6fb5aa73df6f22fc8f89fa1a59a0e69da1afb9036f079f8317c3fd2120f39baf8f05e74d069c17fa72c0b355bf48ed5a48b503789c4b492c492d56c8cf4be582b08ca0b431943681d26999653025665c00dc6e111eac09789c3334303033315148492c492dd64b2a4a2ccb67e87c65f8e4df31b6a767122c57c547e4ac9935e17c2f5459766a254c155fc996f36dc63c7c4775d6ca9c52af6d35d9e07e00aa2a3735afb43413aaee5fdbdc25a92ec945c6219b7fac64916d73b213da0555975f92915a0455368d29a3426a61f185548f67bf7392bc3e4cfe5fbb0600b03b3ec2a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84a12380edfcbf576b5fad94fdf2c8f350fa4b7dc7df4d50f9943486ae158fb36555bf856d3765925c39a7abc44b634e21003e5d38c9ad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26486d495ad0dfd7aa22a05650bde7a6b6f3cd0eb64cd0500b2d21754960f789c958f416ec4200c00efbcc2f75e0c1842a4aa6affd00f38604ad42454e02adfeff6097b9ad348333a44a07ab2455c48e4892a6d8e63c46575beb82c9836b6a5b0d8687e78c8a590530cd957aa76cb3e218735922c01cb5a1315eb29450cd565c3bfdafa80cf267dc2abfee3fde8998fd6a7be815dd6e4106df2f082c1a3c9fd3c77557942311f1376859b276c52fb1050fedeaf2fd82fb81b3f62f97c1c8e7e821c53ee2643cc1f2bfd4b6eb90c789c3dcecb0980301084e17baa480959df962338a0a01142a2ed1bc499dbb7977fe7442c65f7e67e3444de12c0a3237a622066c282a45a7e70dca82d24b5ac959435754d611ba549aadfae9a5ae2ea3f7075702fa30e4230ac09789c3334303033315148492c492dd64b2a4a2ccb67e87c65f8e4df31b6a767122c57c547e4ac9935e17c2f5459766a254c155fc996f36dc63c7c4775d6ca9c52af6d35d9e07e00aa2a3735afb43413aaaedda6da47b5bdf4c5295bf598e2ab7cbfba27fa5940d5e59764a41641954d63caa8905a587c21d5e3d9ef9c24af0f93ffd7ae0100a2f53ec0a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84212cab6cd9fa775f238a3cfdd62cbe609cb4e2b7d454a87c4a1a43d78ac7d9b2aadfc2b69b3249ae9cd355e2a531a710000d1a378ead03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a264860e8108a7053bccda7ebe0c7938e1e4d5eba29ffbbb00c3f21a60990c789c95cbcd0dc2300c40e17ba6c89d4b7e6ce2480831040b38aea322b504b506d60746e0f42eefb34dd523e4dc940a344ed4928a60d50a3d459c629544d4b00b4feec19bdecd174464969eebf70e798200a4476e5a348624401585b967c74f9bc7e6afb38edd9fec97cb32849779ec76f6b1544a2124007f08988393b1ae3733fd83387bebf252f701d82d3c6fa9feef9d267bf268827d8652f1d8740a5bac2b7f",
+    )
+    let said_here = history(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+    )
+    show "{said_here}"
+end
+
+function told_7() returns list of byte
+    return asked_hex(
+        "23207632206769742062756e646c650a2d37386536613730633839616433393636336265643164666436656661616139616135356130623966200a3430613838623438613433623666663137633433376135333164333065626164663665346533396220726566732f68656164732f6d61696e0a0a5041434b0000000200000027b30c789c3dcdb911c0201403d19c2a5c02c277417fc60eec8081fe49d0664f89f68bbff777519a28467b6a84c766ecc6619cc665dc8632e25f04b422eec5bf088882488846c96900b9f13ee0a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea6227d91bf208e89a5f555738ebe275fbd586f9368a00b6822ac1a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a180e5f8bb6e0775b67ebda19f9ea87c56d630dc55557a1f229690ca53a363b5b8fde6e3be136fb5ae5ce0fe6c1019f4e03004cd73796ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc106eea35f1d4042ece637dfeb3b76dfcbcb942933b040054051576bb08789c1dc8391242210c00d0fe9f229d2d3bc47378814012614665e643e3ed5dcaf76e5de6ba2ce863ed79beafb0bb808e872c98fac7dab4bf1a1beef3b72fd0733e8f5c245136ad20b1c7947c15b6ac9c4489088962245351414270561583a2af918bc98a45ad3ace589a48703ed466ddf101b6b02b9cad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc10ca59725e527dc351e6e7694c5cb7bbc2f7aeba7611004b7615d3a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a1884bfceb1ebbc50fd28ac21607df1a7582f913302fc50f9943486521d9b9dad476fb79d709b7dad72e707f3e0804fa701567f378baf01789c333100028594fce4628642bba2379a135f7acc5d31df57f795fb0b23df097300af7b0cd8ae01789c3331000285e2a26486bfd265cbfe17cd378dcfdcb2a3c5ef48d9a715abe60200b1e60df7a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f00d1292c6ea802789c3334303033315128cd2b484cced64b2a4a2ccb679098a7f1f896b6c7db8b92a5aa7316fa9f99f4203c06001a0b1016a702789c33343030333151c84d4dc94cd44b2a4a2ccb67f0ff7efadfacb20e7651fe821e114d2fab35737ffb020009070eb8a702789c333430303331512848492bcdd44b2a4a2ccb6760383f59e1c6bd831bbee832baf2e6145d7099fdf536000ed9102ab001789c2b48492bcd5430e482d0465c002e5c04e8b001789ccb4d4dc94c5430e482d0465c002caa04b8b003789c4b492c492d5630e482d04650da184a9b406953286dc6050071fd0e98b501789ccb4ead2c5630e402534610ca980b004ac50649bf0b789c3dcda901803000c550df2918a129f7400804b8ee5fd31ff754f23d7fefef429968c11a6cc11e1cc1195cc11d50956d8c631df3d8c7011e70818f56cb0058cf3cfbb201789c2bcd2b484cce5630e482328cb8003c6d05bc950d789c958bdb0d83300c00ff338517a86417f2b054551da20b38892390805460f62f1da15ff77177b6ab02c790c7ac582ab5269e4abd878834b48463c9fe92f59e6964f7915d3783983448c49258eac0210c592bd5568336116111ef05333727a74d7d87f7a4fd8087fdf05a7a9165ea873d8122274264f270438fe84a5fd7d94cff589cc0326f0abdc115c3aadbe9be262540ebbf0b789c3dcecb0980301084e1fb56911232be2d4770410f4608a67f43c8cceddbcbbff3782ae50eb08e81f8aeecce6322666221760251520dca619414836a500eabb449f5c79bdd8e7486066e8df603a5313dc43c789c2b2d4e55c84d4ccec8cc4be502001db6044db002789ccb2fc9482d5230e482d04650da184a9b700100ae4009fba20c789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1eafeb5cd5d92ea925c641cb2f9c74a16d936273ba15d30759979a95055f9f61793b6743c7d2611b5d950daabca6343c4b450a8aafc928cd422a8b2694c1915520b8b2fa47a3cfb9d93e4f561f2ffda35005b284b23a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a18a69f6bcf4b78987ef91757d09dc98145ff9c59be6f83caa7a43194ead8ec6c3d7abbed84dbec6b953b3f9807077c3a0d0099213962ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc2012f9863fd22a46b122e90793bac3dbc0333793940043bd1471960d789c95cb4b0ac2400c00d0fd9c2217109276be20e221bc4066ccd042db481b29de5e3c82abb77ab68b0087401e3b33752e63418f4ca38490992565a9b177ee6960f7e25d36034fb1526569de576ca1c796ebb334c958b946f23912260ee2f86d93eef098440fb8da8ffba28d97490fbb01a592096918102e18105dd3759dcde48fe2ec54e8f322076887f5037a6eee0b500941353f789c2b48492bcd5430e482d04600297404deb201789ccb4d4dc94c54c8cf4be582b08cb8003ce205c9b401789c2bcd2b484cce56c8cf4be582328db8004eba06cda702789c333430303331512848492bcdd44b2a4a2ccb67c86dfa7fa5edfe33b3952267b75eea3f6b5796a0c009002746109dae01789c3331000285e2a26486ea49d38b0dd69477ffd2da149936b1ed6fba94f87e00a6840c52af01789c333100028594fce46206d7e5fd17553a553f6e5febfda9f1859faffee2573f01b6da0e27a702789c33343030333151c84d4dc94cd44b2a4a2ccb67c83f6eb09aa7ac2373bae0e6291b9ecc90345cfa3e0700061b0f81ac09789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1eafeb5cd5d92ea925c641cb2f9c74a16d936273ba15d5075f92519a9455065d398322aa416165f48f578f63b27c9ebc3e4ffb56b00998c3c8ba802789c3334303033315128cd2b484cced64b2a4a2ccb67d03b34df497ba5cfac1bef5a163e95fffbf74b33db3900270011d9a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84a13d4fad5553ff67dec93d2e1b7ecc99bdc5be658a27543e258da16bc5e36c59d56f61db4d992457cee92af1d298530800f47d3714ad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26406d6a5cfd37737077db46d5d2db324699d754866950900bee81839930d789c958bc10dc2300c00ff99c20b2039899d100921866001e33814a96d501bf6a78cc0eb74d2ddd8cc40936f059b148a89b4725021cbc221d6f4a899c827e3c4e8deb2d93ac02adb030325cd5a221a67d3aae4ab4a8ec424168bb5464e3e63ea1bdc27eb3b5cc60fb7b9abcc53dfc7157c2e678f3e52801332a2d3be2caf31ec8fc5f5d5a03738ca059e87b82f39eb3fa1dc340c6eed1d723a2e0b15befc3f20c09d3661bc",
+    )
+end
+
+function told_5() returns list of byte
+    return asked_hex(
+        "23207632206769742062756e646c650a2d37386536613730633839616433393636336265643164666436656661616139616135356130623966200a3431366231626165633434623063356636633862643963653830626162363134383631303761356520726566732f68656164732f6d61696e0a0a5041434b0000000200000014b30c789c3dcdb911c0201403d19c2a5c02c277417fc60eec8081fe49d0664f89f68bbff777519a28467b6a84c766ecc6619cc665dc8632e25f04b422eec5bf088882488846c96900b9f13ee0a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea6227d91bf208e89a5f555738ebe275fbd586f9368a00b6822ac1a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a180e5f8bb6e0775b67ebda19f9ea87c56d630dc55557a1f229690ca53a363b5b8fde6e3be136fb5ae5ce0fe6c1019f4e03004cd73796ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc106eea35f1d4042ece637dfeb3b76dfcbcb942933b040054051576bb08789c1dc8391242210c00d0fe9f229d2d3bc47378814012614665e643e3ed5dcaf76e5de6ba2ce863ed79beafb0bb808e872c98fac7dab4bf1a1beef3b72fd0733e8f5c245136ad20b1c7947c15b6ac9c4489088962245351414270561583a2af918bc98a45ad3ace589a48703ed466ddf101b6b02b9cad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc10ca59725e527dc351e6e7694c5cb7bbc2f7aeba7611004b7615d3a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a1884bfceb1ebbc50fd28ac21607df1a7582f913302fc50f9943486521d9b9dad476fb79d709b7dad72e707f3e0804fa701567f378baf01789c333100028594fce4628642bba2379a135f7acc5d31df57f795fb0b23df097300af7b0cd8ae01789c3331000285e2a26486bfd265cbfe17cd378dcfdcb2a3c5ef48d9a715abe60200b1e60df7a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f00d1292c6ea802789c3334303033315128cd2b484cced64b2a4a2ccb679098a7f1f896b6c7db8b92a5aa7316fa9f99f4203c06001a0b1016a702789c33343030333151c84d4dc94cd44b2a4a2ccb67f0ff7efadfacb20e7651fe821e114d2fab35737ffb020009070eb8a702789c333430303331512848492bcdd44b2a4a2ccb6760383f59e1c6bd831bbee832baf2e6145d7099fdf536000ed9102ab001789c2b48492bcd5430e482d0465c002e5c04e8b001789ccb4d4dc94c5430e482d0465c002caa04b8b003789c4b492c492d5630e482d04650da184a9b406953286dc6050071fd0e98b501789ccb4ead2c5630e402534610ca980b004ac50649bf0b789c3dcda901803000c550df2918a129f7400804b8ee5fd31ff754f23d7fefef429968c11a6cc11e1cc1195cc11d50956d8c631df3d8c7011e70818f56cb0058cf3cfbb201789c2bcd2b484cce5630e482328cb8003c6d05bc950d789c958bdb0d83300c00ff338517a86417f2b054551da20b38892390805460f62f1da15ff77177b6ab02c790c7ac582ab5269e4abd878834b48463c9fe92f59e6964f7915d3783983448c49258eac0210c592bd5568336116111ef05333727a74d7d87f7a4fd8087fdf05a7a9165ea873d8122274264f270438fe84a5fd7d94cff589cc0326f0abdc115c3aadbe9be262540ebfbc8b0669a03626a40423cddfe7a83bf32088315",
+    )
+end
+
+function told_9() returns list of byte
+    return asked_hex(
+        "23207632206769742062756e646c650a2d37386536613730633839616433393636336265643164666436656661616139616135356130623966200a3633653362363535646565303866363263656337373336313133343431383664326266646264666320726566732f68656164732f6d61696e0a0a5041434b000000020000002cb30c789c3dcdb911c0201403d19c2a5c02c277417fc60eec8081fe49d0664f89f68bbff777519a28467b6a84c766ecc6619cc665dc8632e25f04b422eec5bf088882488846c96900b9f13ee0a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea6227d91bf208e89a5f555738ebe275fbd586f9368a00b6822ac1a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a180e5f8bb6e0775b67ebda19f9ea87c56d630dc55557a1f229690ca53a363b5b8fde6e3be136fb5ae5ce0fe6c1019f4e03004cd73796ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc106eea35f1d4042ece637dfeb3b76dfcbcb942933b040054051576bb08789c1dc8391242210c00d0fe9f229d2d3bc47378814012614665e643e3ed5dcaf76e5de6ba2ce863ed79beafb0bb808e872c98fac7dab4bf1a1beef3b72fd0733e8f5c245136ad20b1c7947c15b6ac9c4489088962245351414270561583a2af918bc98a45ad3ace589a48703ed466ddf101b6b02b9cad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc10ca59725e527dc351e6e7694c5cb7bbc2f7aeba7611004b7615d3a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a1884bfceb1ebbc50fd28ac21607df1a7582f913302fc50f9943486521d9b9dad476fb79d709b7dad72e707f3e0804fa701567f378baf01789c333100028594fce4628642bba2379a135f7acc5d31df57f795fb0b23df097300af7b0cd8ae01789c3331000285e2a26486bfd265cbfe17cd378dcfdcb2a3c5ef48d9a715abe60200b1e60df7a507789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea2cae5749cd4e31e3fbf77aeb4d9b46f9d4e402ce5f00d1292c6ea802789c3334303033315128cd2b484cced64b2a4a2ccb679098a7f1f896b6c7db8b92a5aa7316fa9f99f4203c06001a0b1016a702789c33343030333151c84d4dc94cd44b2a4a2ccb67f0ff7efadfacb20e7651fe821e114d2fab35737ffb020009070eb8a702789c333430303331512848492bcdd44b2a4a2ccb6760383f59e1c6bd831bbee832baf2e6145d7099fdf536000ed9102ab001789c2b48492bcd5430e482d0465c002e5c04e8b001789ccb4d4dc94c5430e482d0465c002caa04b8b003789c4b492c492d5630e482d04650da184a9b406953286dc6050071fd0e98b501789ccb4ead2c5630e402534610ca980b004ac50649bf0b789c3dcda901803000c550df2918a129f7400804b8ee5fd31ff754f23d7fefef429968c11a6cc11e1cc1195cc11d50956d8c631df3d8c7011e70818f56cb0058cf3cfbb201789c2bcd2b484cce5630e482328cb8003c6d05bc950d789c958bdb0d83300c00ff338517a86417f2b054551da20b38892390805460f62f1da15ff77177b6ab02c790c7ac582ab5269e4abd878834b48463c9fe92f59e6964f7915d3783983448c49258eac0210c592bd5568336116111ef05333727a74d7d87f7a4fd8087fdf05a7a9165ea873d8122274264f270438fe84a5fd7d94cff589cc0326f0abdc115c3aadbe9be262540ebbf0b789c3dcecb0980301084e1fb56911232be2d4770410f4608a67f43c8cceddbcbbff3782ae50eb08e81f8aeecce6322666221760251520dca619414836a500eabb449f5c79bdd8e7486066e8df603a5313dc43c789c2b2d4e55c84d4ccec8cc4be502001db6044db002789ccb2fc9482d5230e482d04650da184a9b700100ae4009fba20c789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1eafeb5cd5d92ea925c641cb2f9c74a16d936273ba15d30759979a95055f9f61793b6743c7d2611b5d950daabca6343c4b450a8aafc928cd422a8b2694c1915520b8b2fa47a3cfb9d93e4f561f2ffda35005b284b23a208789c3331000285dcd494cc440663bb6051a7e51b7a6e2edfa3137fa7a3a0db2ed0d9d0c0c0ccc444a120b1a8a458afa89861ff6df3b65b8f3af67ea97728dbf1676aa7d1a798251033c04a18a69f6bcf4b78987ef91757d09dc98145ff9c59be6f83caa7a43194ead8ec6c3d7abbed84dbec6b953b3f9807077c3a0d0099213962ad03789c3331000285c4828262862c4e5185053abbb6899bef6f9138cd1066f059d80f225d5c94cc2012f9863fd22a46b122e90793bac3dbc0333793940043bd1471960d789c95cb4b0ac2400c00d0fd9c2217109276be20e221bc4066ccd042db481b29de5e3c82abb77ab68b0087401e3b33752e63418f4ca38490992565a9b177ee6960f7e25d36034fb1526569de576ca1c796ebb334c958b946f23912260ee2f86d93eef098440fb8da8ffba28d97490fbb01a592096918102e18105dd3759dcde48fe2ec54e8f322076887f5037a6eee0b500941353f789c2b48492bcd5430e482d04600297404deb201789ccb4d4dc94c54c8cf4be582b08cb8003ce205c9b401789c2bcd2b484cce56c8cf4be582328db8004eba06cda702789c333430303331512848492bcdd44b2a4a2ccb67c86dfa7fa5edfe33b3952267b75eea3f6b5796a0c009002746109dae01789c3331000285e2a26486ea49d38b0dd69477ffd2da149936b1ed6fba94f87e00a6840c52af01789c333100028594fce46206d7e5fd17553a553f6e5febfda9f1859faffee2573f01b6da0e27a702789c33343030333151c84d4dc94cd44b2a4a2ccb67c83f6eb09aa7ac2373bae0e6291b9ecc90345cfa3e0700061b0f81ac09789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1eafeb5cd5d92ea925c641cb2f9c74a16d936273ba15d5075f92519a9455065d398322aa416165f48f578f63b27c9ebc3e4ffb56b00998c3c8ba802789c3334303033315128cd2b484cced64b2a4a2ccb67d03b34df497ba5cfac1bef5a163e95fffbf74b33db3900270011d9a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84a13d4fad5553ff67dec93d2e1b7ecc99bdc5be658a27543e258da16bc5e36c59d56f61db4d992457cee92af1d298530800f47d3714ad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26406d6a5cfd37737077db46d5d2db324699d754866950900bee81839930d789c958bc10dc2300c00ff99c20b2039899d100921866001e33814a96d501bf6a78cc0eb74d2ddd8cc40936f059b148a89b4725021cbc221d6f4a899c827e3c4e8deb2d93ac02adb030325cd5a221a67d3aae4ab4a8ec424168bb5464e3e63ea1bdc27eb3b5cc60fb7b9abcc53dfc7157c2e678f3e52801332a2d3be2caf31ec8fc5f5d5a03738ca059e87b82f39eb3fa1ac09789c3334303033315148492c492dd64b2a4a2ccb6778ee5aa398f5eca0f72743952396776e88b3e7fae6439565a756c254f1956c39df66ccc3775467adcc29f5da56930dee07a0aa7253f34a4b33a1ea6227d91bf208e89a5f555738ebe275fbd586f9368a5075f92519a9455065d398322aa416165f48f578f63b27c9ebc3e4ffb56b0044f03b41a208789c3331000285dcd494cc4486554f4e7cb20b71db62affa6a8adb75d6baa54753250d0d0ccc4c4c140a128b4a8af58a8a19f6df366fbbf5a863ef977a87b21d7fa6761a7d8a59023103ac84e1e86c7bfbbb791c6e56ff2eb6e887a41daf4ab8eb00954f4963e85af1385b56f55bd8765326c99573ba4abc34e6140200dce53664ad03789c3331000285c482826286175758047e75f009ea991ecae7e6bfb0ade4fa9b3b10e9e2a26486c42041154b2eff5bda851de932af4eee79d053ce0600a0791730950f789c95ccdb4dc4301046e17757f13780e4cb24b61142d0030d8c93f12622c9a06456b4cf52c23e9da7efd82982104b160aa1d128b9d71c47a181859929f61a53994ba216a2fbe1530e03792ea551614a6dec3de48952e621853979693cf78797549be3bb2d7ae26b11bdf066fff9d874e26dd1cbde11722dc1c7942b5efce0bd9b74df57337982b8cf0babe1972f34e97a0a6eba1e37349ebe61fa0ac6b61e02ed78ccb0cb71777f00fd4a98910d789c958bc10dc2300c00ff9dc20b2039899dd612420cc1024ee2d28ab6416dd89f3202afbbc75ddbcd2047370a8e2a1422e5c23e2b59afec4389a9f4442e1a47c6eeadbb6d0d028ba079b240c1bc9e9287e22421592a3c2aa27090b3d74f9bea0e8fc9ea01d7f6c37da95997a91eed06ae97c1a18f03c10519b1cb755de7d6ec8fa5d3ad40d2fc027deabc755f1f3d3dc23ace2e05406d938edbebfbb69770117e00249293",
+    )
+end
+
+function told_2() returns list of text
+    return [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media 1\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui 3\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 7\nmenuui 8\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmenuui 20\n",
+        "pdfui 1\npdfui 2\n",
+        "unpack 1\nunpack 2\n",
+    ]
+end
+
+function told_4() returns list of text
+    return [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media 1\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui three\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 7\nmenuui 8\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmenuui 20\n",
+        "pdfui 1\npdfui 2\n",
+        "unpack 1\nunpack 2\n",
+    ]
+end
+
+function told_6() returns list of text
+    return [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media 1\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui three\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmore\nand more\nmenuui 20\n",
+        "use machine\n",
+        "other 1\nother 2\nother 3\nother 4\n",
+        "pdfui 1\npdfui 2\n",
+        "unpack 1\nunpack 2\n",
+    ]
+end
+
+function told_8() returns list of text
+    return [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "media one\nmedia 2\n",
+        "menuui 1\nmenuui 2\nmenuui three\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmore\nand more\nmenuui 20\n",
+        "other 1\nother 2\nother 3\nother 4\n",
+        "pdfui 1\npdfui 2",
+        "unpack one\nunpack 2\n",
+    ]
+end
+
+function told_1() returns list of text
+    return [
+        "dates 1\ndates 2\ndates 3\ndates 4\ndates 5\ndates 6\n",
+        "keys 1\nkeys 2\nkeys 3\n",
+        "menuui 1\nmenuui 2\nmenuui 3\nmenuui 4\nmenuui 5\nmenuui 6\nmenuui 7\nmenuui 8\nmenuui 9\nmenuui 10\nmenuui 11\nmenuui 12\nmenuui 13\nmenuui 14\nmenuui 15\nmenuui 16\nmenuui 17\nmenuui 18\nmenuui 19\nmenuui 20\n",
+        "unpack 1\nunpack 2\n",
+        "media 1\nmedia 2\n",
+        "pdfui 1\npdfui 2\n",
+    ]
+end
+
+function told_3() returns text
+    return "now 1798100061 -0500\ncommit 78e6a70c89ad39663bed1dfd6efaaa9aa55a0b9f\nwhen 1798000000 -0500\ntree e4421ff94f93b5d807f98f1f2d798cee4234bc12 .\n 40000 tree 6a091520a02cbab61737bf8418cb005630f3134e\tapps\n 40000 tree 550974cf1927b0c503e766020adb8a57bdaad6d1\tsrc\ntree 550974cf1927b0c503e766020adb8a57bdaad6d1 src\n 40000 tree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143\tmedia\n 100644 blob bfdb3786dae288bdf47f4076b8fc958932f25ca4\tparts.rs\n 40000 tree 13f59c3e89d07be2568050af73f25d4a14cc100f\tparts\n 40000 tree 752c3cb985c5db86c8469bd679b9f0375350f2cb\tpdf\ntree 13f59c3e89d07be2568050af73f25d4a14cc100f src/parts\n 100644 blob e7457c216ae6c14bf23124c439dcd817076d4d6f\tdates.bravo\n 100644 blob 0e74b4cf86330c0ec52cad1cca277d8534b047c0\tkeys.bravo\n 100644 blob 38d77a1a9b64360efeebb5d93c811f65637009fa\tmenuui.bravo\ntree 752c3cb985c5db86c8469bd679b9f0375350f2cb src/pdf\n 100644 blob 189e28e3da2b48edd11975259ca14fcc92e0575c\tunpack.bravo\ntree 333e531542a7b08cd9a7bc2c5fdc88708b3e5143 src/media\n 100644 blob 4ff7cbfe9a768807150f708c14294a3aac9dfb4d\tmedia.bravo\ntree 6a091520a02cbab61737bf8418cb005630f3134e apps\n 40000 tree 713e72ec2991e9489da89f4d2dea47e8324d909c\tdocs\ntree 713e72ec2991e9489da89f4d2dea47e8324d909c apps/docs\n 40000 tree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d\tsrc\ntree fd1b76a6ff729f355f69b4b8844ec476f2a8aa9d apps/docs/src\n 100644 blob 00cf9320d8dec1b0f42d01450d6c72d0449bf5db\tpdfui.bravo\nfile dates e7457c216ae6c14bf23124c439dcd817076d4d6f src/parts/dates.bravo\nfile keys 0e74b4cf86330c0ec52cad1cca277d8534b047c0 src/parts/keys.bravo\nfile menuui 38d77a1a9b64360efeebb5d93c811f65637009fa src/parts/menuui.bravo\nfile unpack 189e28e3da2b48edd11975259ca14fcc92e0575c src/pdf/unpack.bravo\nfile media 4ff7cbfe9a768807150f708c14294a3aac9dfb4d src/media/media.bravo\nfile pdfui 00cf9320d8dec1b0f42d01450d6c72d0449bf5db apps/docs/src/pdfui.bravo\n"
+end

@@ -78,6 +78,8 @@ enum Job {
     /// `build sources`; and `build`, made once its words have been drawn.
     Fetch(crate::build::Fetch),
     Build(crate::build::Build, u8),
+    /// `history`, likewise.
+    History(crate::history::Asked, u8),
     /// `test`: which of the tests it's on, that test's program running, the most stack so
     /// far; the tests still to come, and how many lines of `ok` and of `FAIL` so far.
     Test { at: usize, runner: Option<Runner>, worst: usize, todo: alloc::collections::VecDeque<usize>, good: u32, bad: u32 },
@@ -175,7 +177,7 @@ const TESTS_FINDER: [(&str, &str); 1] = [("terminal_tests", include_str!("../../
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
 /// it, and what it does.
-const COMMANDS: [(&[&str], &str, &str); 28] = [
+const COMMANDS: [(&[&str], &str, &str); 29] = [
     (&["help", "?"], "", "this list"),
     (&["list", "dir", "ls"], "[folder]", "what's in this folder, or in another"),
     (&["go", "cd"], "folder", "into a folder (`go ..` back out, `go /` to the drive's top)"),
@@ -203,6 +205,7 @@ const COMMANDS: [(&[&str], &str, &str); 28] = [
     (&["tests"], "[group or words]", "the tests Theos runs on itself, in groups (`tests find words`)"),
     (&["test"], "what", "run tests: `test all`, a group, a number, or words in their names"),
     (&["build"], "[sources, check, test...]", "parts of Theos itself, changed and built here (`build help`)"),
+    (&["history"], "[save, changes, back...]", "what you've changed in Theos's sources, kept state by state (`history help`)"),
     (&["clear", "cls"], "", "wipe the screen"),
 ];
 
@@ -782,6 +785,7 @@ impl Terminal {
                 self.say(&format!("{} {} {}, {:02}:{:02}", d, MONTHS[(m as usize).clamp(1, 12) - 1], y, h, min), INK);
             }
             "build" => self.build(one(rest).to_lowercase().as_str(), io)?,
+            "history" => self.sources_history(rest, io)?,
             "clear" => {
                 self.lines.clear();
                 self.scroll = 0;
@@ -841,6 +845,75 @@ impl Terminal {
             _ => return Err(format!("`build {}` isn't anything (`build help`)", what)),
         }
         Ok(())
+    }
+
+    /// `history` and what follows it (`history.rs`).
+    fn sources_history(&mut self, rest: &str, io: &mut Io) -> Result<(), String> {
+        let rest = rest.trim();
+        let (what, after) = rest.split_once(' ').unwrap_or((rest, ""));
+        let what = what.to_lowercase();
+        let mut given: Vec<String> = words(after);
+        let mut file = Vec::new();
+        let doing = match what.as_str() {
+            "help" => {
+                self.say(&format!("The states of Theos's sources in the folder {}, kept as you change them:", crate::build::FOLDER), INK);
+                self.say("  history                 the states that are saved, newest first, and what isn't saved", INK);
+                self.say("  history save WORDS      saves the folder as it is, with a few words on what you changed", INK);
+                self.say("  history changes         what isn't saved, line by line; `history changes 2`: what state 2", INK);
+                self.say("                          changed; `history changes 5 2`: what's different from 5 to 2", INK);
+                self.say("  history back 3          the folder as it was in state 3 (with a file's name: that file alone)", INK);
+                self.say("  history take FILE       another computer's history, put together with this one's", INK);
+                self.say("  history update          a newer Theos's own sources, put together with what you changed", INK);
+                self.say(&format!("It's all in one file there, {}. Copy it onto a USB stick with Files, and `history take`", crate::history::KEPT), DIM);
+                self.say("on another computer with Theos finds it there. Git reads it too: `git fetch FILE main:theos`.", DIM);
+                return Ok(());
+            }
+            "" => "reading the history ...",
+            "save" => {
+                // (The words as they were typed.)
+                given = vec![String::from(after.trim().trim_matches('"'))];
+                "saving ..."
+            }
+            "changes" => "looking for what's different ...",
+            "back" => "putting the folder back ...",
+            "update" => "putting Theos's newer sources together with yours ...",
+            "take" => {
+                let (from, f) = if after.trim().is_empty() { self.carried_history(io)? } else { self.file(io, &one(after), "history take").map(|(found, f)| (found.drive, f))? };
+                if f.size > crate::history::LARGEST {
+                    return Err(format!("`{}` is too big to be a history", f.name));
+                }
+                file = read_part(io, &from, &f, 0, f.size as usize)?;
+                self.say(&format!("{} on {}", f.name, from.name()), DIM);
+                "taking it in ..."
+            }
+            _ => return Err(format!("`history {}` isn't anything (`history help`)", what)),
+        };
+        self.say(doing, DIM);
+        self.job = Some(Job::History(crate::history::Asked::new(&what, given, file), 2));
+        Ok(())
+    }
+
+    /// The history on a drive that's plugged in: at its top, or in its folder Theos source (a
+    /// stick with a Theos of its own on it).
+    fn carried_history(&self, io: &mut Io) -> Result<(Drive, DirEntry), String> {
+        let named = |l: Vec<DirEntry>, name: &str, folder: bool| l.into_iter().find(|e| e.is_dir == folder && e.name.eq_ignore_ascii_case(name));
+        let mut found = Vec::new();
+        for s in io.usb.sources().iter() {
+            let d = Drive::Usb { drive: s.drive, vol: s.vol, label: s.label.clone() };
+            let Ok(top) = top_of(io, &d) else { continue };
+            let Ok(inside) = list_in(io, &d, &top, true) else { continue };
+            if let Some(f) = named(inside.clone(), crate::history::KEPT, false) {
+                found.push((d.clone(), f));
+            }
+            if let Some(f) = named(inside, crate::build::FOLDER, true).and_then(|dir| list_in(io, &d, &dir, false).ok()).and_then(|l| named(l, crate::history::KEPT, false)) {
+                found.push((d, f));
+            }
+        }
+        match found.len() {
+            0 => Err(format!("there's no {} on a USB drive that's plugged in (`history take FILE` takes any file)", crate::history::KEPT)),
+            1 => Ok(found.remove(0)),
+            _ => Err(format!("there's more than one {} on the drives that are plugged in: say which (`drive`, then `history take FILE`)", crate::history::KEPT)),
+        }
     }
 
     /// A Bravo program by its path (`.bravo` may be left off).
@@ -1123,6 +1196,24 @@ impl Terminal {
                     }
                 }
             }
+            Job::History(asked, wait) => {
+                if *wait > 0 {
+                    *wait -= 1;
+                } else {
+                    let done = asked.done(io);
+                    self.lines.pop();
+                    match done {
+                        Ok(said) => {
+                            for l in &said {
+                                let colour = if l.starts_with("+ ") { GOOD } else if l.starts_with("- ") { BAD } else { INK };
+                                self.say(if l.is_empty() { " " } else { l }, colour);
+                            }
+                        }
+                        Err(why) => self.say(&why, BAD),
+                    }
+                    keep = false;
+                }
+            }
             Job::Test { at, runner, worst, todo, good, bad } => {
                 let (was, said) = (*at, self.lines.len());
                 keep = self.selftest_step(at, runner, worst);
@@ -1335,7 +1426,7 @@ impl Terminal {
                 self.lines.pop();
                 self.say("stopped: nothing was changed", BAD);
             }
-            Some(Job::Find { .. }) | Some(Job::Test { .. }) | Some(Job::Fetch(_)) => self.say("stopped", BAD),
+            Some(Job::Find { .. }) | Some(Job::Test { .. }) | Some(Job::Fetch(_)) | Some(Job::History(..)) => self.say("stopped", BAD),
             None => {}
         }
     }
@@ -1575,6 +1666,7 @@ impl Terminal {
             Some(Job::Find { .. }) => "looking (Esc stops it)".chars().collect(),
             Some(Job::Test { .. }) => "testing (Esc stops it)".chars().collect(),
             Some(Job::Fetch(_)) => "fetching (Esc stops it)".chars().collect(),
+            Some(Job::History(..)) => "a moment".chars().collect(),
             Some(Job::Build(b, _)) => if b.check { "checking (Esc stops it)" } else { "building (Esc stops it)" }.chars().collect(),
         };
         let cursor = prompt.chars().count() + self.cur;

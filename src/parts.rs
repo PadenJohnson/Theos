@@ -413,6 +413,14 @@ pub fn towns() -> Option<(Vec<crate::places::Place>, Vec<String>, Vec<u8>)> {
     Some((places, region_names, countries.into_iter().map(|c| c as u8).collect()))
 }
 
+/// A town's clock's minutes from UTC on a date (`sky.bravo`; 0 for no town).
+pub fn clock_offset(place: u16, y: u16, m: u8, d: u8) -> i64 {
+    match call(&SKY, "offset", vec![whole(place as i64), whole(y as i64), whole(m as i64), whole(d as i64)]) {
+        Some(Value::Whole(n)) => n.clamp(-1439, 1439),
+        _ => 0,
+    }
+}
+
 /// The sun and the moon over a town on a date (`sky.bravo`).
 pub fn sky(place: u16, y: u16, m: u8, d: u8) -> Option<crate::places::SunToday> {
     let Value::Record(_, f) = call(&SKY, "sky", vec![whole(place as i64), whole(y as i64), whole(m as i64), whole(d as i64)])? else { return None };

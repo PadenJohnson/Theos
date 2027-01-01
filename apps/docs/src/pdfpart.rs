@@ -1,6 +1,7 @@
 //! The PDF reader's program in Bravo (`src/pdf/pdf.bravo`), carried ready made in this program's
 //! own code, and how `src/pdf/file.rs` asks it. And the PDF window's own (`pdfui.bravo`: the
-//! window's frame, and what a press lands on), asked by `pdfui.rs`.
+//! window's frame, and what a press lands on), asked by `pdfui.rs`; and the history of Theos's
+//! sources, asked by `history.rs`.
 
 use alloc::vec::Vec;
 
@@ -11,6 +12,22 @@ use crate::partrun::{part, twice, with};
 
 part!(PDF, "pdf", theos_part_pdf, theos_part_pdf_end);
 part!(PDFUI, "pdfui", theos_part_pdfui, theos_part_pdfui_end);
+part!(HISTORY, "history", theos_part_history, theos_part_history_end);
+
+/// The history of Theos's sources (`src/parts/history.bravo`), for the Terminal's `history`.
+pub fn ask_history(args: Vec<Value>) -> Option<Value> {
+    twice(&HISTORY, args, &mut |args| {
+        with(&HISTORY, |code, kept| {
+            let said = run::call_keeping(code, "history", args, &mut Log, Limits { share: false, ..Limits::default() }, kept);
+            if let Err(s) = &said {
+                kprintln!("history: stopped at line {}: {}", s.line, s.message);
+                crate::partrun::stopped(&HISTORY, &s.message);
+            }
+            said.ok()
+        })
+        .flatten()
+    })
+}
 
 /// One of the window's part's functions asked, with values as a kernel's part is handed
 /// them, and with someone answering what it asks itself (how wide words are).

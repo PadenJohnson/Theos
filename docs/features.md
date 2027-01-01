@@ -1605,6 +1605,18 @@ Kids mode.
     - **`build test`** tries everything in use in the same way, on the computer it runs on:
       every part is asked its questions, and the language's tests are made and run. It changes
       nothing and needs no permission.
+    - **A history of what you change** (new, 1 January 2027). `history save` and a few words
+      keep the folder Theos source as it is; `history` lists the states you've saved and what
+      isn't saved yet, `history changes` shows what's different line by line, and `history back
+      2` puts the folder, or one file of it, back as it was (what wasn't saved is saved first, so
+      nothing is lost).
+      - **Carried between computers**: it's all in one file there, `history.bundle`. Copy it onto
+        a USB stick with Files, and `history take` on another computer with Theos finds it and
+        puts its changes together with that computer's own, line by line. Where both changed the
+        same lines, the file has both, marked, for you to choose from; `build` refuses it until then.
+      - **Git reads it too, and writes it**: `git fetch history.bundle main:from-theos` where
+        Theos's repository is, and a bundle made there is taken in the same way.
+      - **A newer Theos**: `history update` puts its own sources together with your changes.
     - **With Secure Boot on** (new, 1 January 2027), what you build is kept sealed with a key that
       only this computer has, in the firmware's own memory, out of reach of every program:
       parts that somebody else put on the stick aren't used, nor parts from another computer.

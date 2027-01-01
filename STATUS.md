@@ -40,13 +40,13 @@ has to be carried back by hand. So the goal is measured from that side too:
    on Theos with `build`, 5 milliseconds and up.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
    found in words. (Today: the Terminal's `selftest`, 51 checks, and since 1 January 2027
-   `build test`: some 3,900 questions to 48 parts and 257 programs of the language's tests.
+   `build test`: some 3,900 questions to 49 parts and 257 programs of the language's tests.
    1,711 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
    wherever it's built, so a build can be trusted without trusting the builder. (Since 1
-   January 2027 `build check` shows it on Theos for 48 parts in Bravo and the compiler.)
+   January 2027 `build check` shows it on Theos for 49 parts in Bravo and the compiler.)
 
 (That this is what the sentence about AI means is my reading; the goal itself is as asked.)
 
@@ -243,6 +243,17 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: the history of its sources, kept and carried on Theos** (1 January
+  2027). Step 4 of the road. The Terminal's `history` keeps each state of the folder Theos
+  source that's saved (`history save WORDS`), shows what's different line by line, goes back
+  to any state, and puts together what was changed on two computers, or on Theos and in its
+  repository. What it keeps is one file, `history.bundle`, which git reads as it is, and one
+  that git makes is taken in on Theos: so a change goes from Theos to Theos, or to the
+  repository and back, on a stick, with its history. What's in the folder is never lost:
+  it's saved before anything is put in its place. A part in Bravo does all of it, held to git
+  itself. Walked through in the test machine; not yet on a real computer. For now it's the
+  sources Theos carries, its parts in Bravo. (`src/parts/history*.bravo`, `packing.bravo`,
+  `unpacking.bravo`, `apps/docs/src/history.rs`, `tools/bravotest/src/historycheck.rs`.)
 - **Theos building itself: what's built is sealed, a switch in Settings, and the apps'
   parts** (1 January 2027). What was left of step 2 of the road. With Secure Boot on, what
   `build` keeps is sealed with a key that only this computer has: made by the boot loader, kept
@@ -1886,8 +1897,8 @@ from here:
 4. *Done 1 January 2027:* what was left of step 2: the parts the apps carry, a seal for Secure
    Boot's sake, a switch in Settings. Left: the seal tried on a real computer (it needs the new
    boot loader on the stick), and the programs Theos ships.
-5. **Step 4: the sources kept, compared and carried on Theos.** What's changed there has no
-   history and no way to another computer yet but copying the folder.
+5. *Done 1 January 2027:* **step 4, the sources kept, compared and carried on Theos**: the
+   Terminal's `history`. Left: trying it on a real computer, and the sources that aren't Bravo.
 6. **Step 5a: every instruction as machine code**, the first piece of Bravo with no Rust under
    it, and the 1.2 million above with it.
 
@@ -2115,13 +2126,13 @@ possible or much cheaper. Sizes are the Rust that's replaced, in lines, on 30 De
 2026. The account of each finished step goes in [docs/development.md](docs/development.md)
 under "Theos building itself".
 
-**Where it stands: steps 1 and 2 done (31 December 2026 and 1 January 2027) and step 3 begun.
+**Where it stands: steps 1, 2 and 4 done (31 December 2026 and 1 January 2027) and step 3 begun.
 The compiler in Bravo takes a program from its text to its machine code, for ARM's
 processors and for a PC's, and what it makes is the same bytes as the Rust's, for every
 program in the repository (itself among them: it compiles itself) and for some 64,000 made
-up. Any of 48 parts of Theos, the compiler among them, can be changed on the computer Theos
-runs on, built there by that compiler, tried, and used. Next: step 4, and the first piece of
-step 5.**
+up. Any of 49 parts of Theos, the compiler among them, can be changed on the computer Theos
+runs on, built there by that compiler, tried, and used; and what was changed is kept state by
+state, and carried to other computers and to the repository. Next: the first piece of step 5.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -2317,7 +2328,11 @@ step 5.**
    there's none) takes in. No network is needed for it ("Offline, on purpose" stands).
    *Done when:* a change made on one Theos computer arrives on another by stick with its
    history, and the laptop's stick can be brought up to date from the repository the same
-   way.
+   way. *Held by:* `bravotest history`. **Done 1 January 2027** in the test machine, for the
+   sources Theos carries, its parts in Bravo (`src/parts/history*.bravo`, the Terminal's
+   `history`; "the history of its sources" in docs/development.md): what's kept is a bundle
+   of git's, so `git` on another system reads it, and one made there is taken in on Theos. The
+   rest of the sources come as they can be built on Theos.
 5. **Bravo with no Rust under it.** A Bravo program today rests on Rust: memory handed out
    and counted, lists, texts and tables made and grown, the words of every sub-language,
    and an interpreter for what machine code doesn't cover. For the kernel to be Bravo,

@@ -308,6 +308,9 @@ pub mod call {
 /// in hundredths and what was made last, and `GO` asks again; then what was done or what's
 /// wrong, a line each. `STOP`: it isn't wanted any more. `STATE`: how things stand, a line
 /// each. `ASK`: Theos asks the person whether parts built here may be used on this computer. `OFF`: they may not any more.
+/// `BASE`: which state of Theos's sources this Theos was built from, for their history to go on
+/// from (`history.bravo`; as tools/bravotest/src/historybase.rs writes it, after a line `now`,
+/// the seconds since 1970 in UTC and how far the town's clock is from that, as git has it).
 pub mod own {
     pub const LIST: u8 = 1;
     pub const SOURCE: u8 = 2;
@@ -320,6 +323,7 @@ pub mod own {
     pub const STOP: u8 = 9;
     pub const ANYWAY: u8 = 10;
     pub const TEST: u8 = 11;
+    pub const BASE: u8 = 12;
 
     /// A sum of a text's bytes (FNV-1a, 64 bits): to tell one from another.
     pub fn sum(b: &[u8]) -> u64 {

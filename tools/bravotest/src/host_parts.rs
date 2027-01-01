@@ -104,7 +104,14 @@ fn source_of(path: &Path) -> std::io::Result<String> {
 
 /// A program made ready from its source, the files it uses read from a folder.
 fn made(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str, source: &str, folder: &Path) -> usize {
-    let read = |name: &str| source_of(&folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
+    // (Beside it, or among the kernel's parts, which the docs program's may use too: `unpacking`.
+    // In a copy with a mistake planted in it there may be only one of the two folders.)
+    let copy = std::env::var_os("BRAVO_PARTS").map(std::path::PathBuf::from);
+    let folders: Vec<std::path::PathBuf> = [Some(folder.to_path_buf()), copy, Some(home().join("../../src/parts")), Some(home().join("../../src/pdf"))].into_iter().flatten().collect();
+    let read = |name: &str| {
+        let file = format!("{}.bravo", name);
+        source_of(&folders.iter().map(|f| f.join(&file)).find(|f| f.exists()).unwrap_or_else(|| folder.join(&file))).map_err(|e| e.to_string())
+    };
     let mut code = bravotest::bravo::compile_for(source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("{}.bravo doesn't pass the checker: {:?}", part, p));
     if let Some(make) = MACHINE.with(|m| m.get()) {
         make(&mut code);

@@ -18,7 +18,7 @@ use theos_app::abi::{own as op, wire};
 /// The folder at the top of Theos storage, and the file in it that says what Theos carried
 /// when it was filled.
 pub const FOLDER: &str = "Theos source";
-const NOTED: &str = "from.txt";
+pub const NOTED: &str = "from.txt";
 
 /// What's to be done about each file (kept with the language's own tests, where
 /// `run/terminal_build.bravo` holds it to what it should say).
@@ -26,12 +26,12 @@ const PLAN: [(&str, &str); 1] = [("terminal_build", include_str!("../../../tools
 
 const NOT_HERE: &str = "this Theos doesn't build parts of itself";
 
-fn message(e: crate::fs::FsError) -> String {
+pub fn message(e: crate::fs::FsError) -> String {
     String::from(e.message())
 }
 
 /// Theos asked something: what it said, or why it wasn't done.
-fn ask(w: &mut wire::W) -> Result<String, String> {
+pub fn ask(w: &mut wire::W) -> Result<String, String> {
     match theos_app::own(&w.0) {
         Some((0, why)) => Err(why),
         Some((_, said)) => Ok(said),
@@ -40,7 +40,7 @@ fn ask(w: &mut wire::W) -> Result<String, String> {
 }
 
 /// The sources Theos carries: a line each, its name and a sum of its bytes.
-fn theos_has() -> Result<Vec<String>, String> {
+pub fn theos_has() -> Result<Vec<String>, String> {
     Ok(ask(wire::W::new().u8(op::LIST))?.lines().map(String::from).collect())
 }
 
@@ -57,18 +57,18 @@ pub fn off() -> Result<String, String> {
 }
 
 /// The folder, what's in it, and its files as `PLAN` is given them.
-struct Folder {
-    dir: DirEntry,
-    inside: Vec<DirEntry>,
-    noted: Vec<String>,
-    here: Vec<String>,
+pub struct Folder {
+    pub dir: DirEntry,
+    pub inside: Vec<DirEntry>,
+    pub noted: Vec<String>,
+    pub here: Vec<String>,
 }
 
-fn stem(e: &DirEntry) -> Option<&str> {
+pub fn stem(e: &DirEntry) -> Option<&str> {
     e.name.strip_suffix(".bravo").filter(|s| !e.is_dir && !s.is_empty() && !s.contains(' '))
 }
 
-fn folder(io: &mut Io, make: bool) -> Result<Folder, String> {
+pub fn folder(io: &mut Io, make: bool) -> Result<Folder, String> {
     let top = io.storage.root(io.usb).map_err(|_| String::from("Theos storage isn't set up on this computer yet (Files sets it up)"))?;
     let found = io.storage.list(io.usb, &top).map_err(message)?.into_iter().find(|e| e.is_dir && e.name.eq_ignore_ascii_case(FOLDER));
     let dir = match found {
@@ -138,6 +138,10 @@ impl Fetch {
     pub fn new(io: &mut Io) -> Result<Fetch, String> {
         let theos = theos_has()?;
         let folder = folder(io, true)?;
+        // (With a history the two can be put together, line by line, where both changed a file.)
+        if !folder.noted.is_empty() && folder.noted != theos && folder.inside.iter().any(|e| e.name == crate::history::KEPT) {
+            return Err(String::from("this Theos's sources are newer than the folder's, and there's a history of what you changed: `history update` puts the two together"));
+        }
         let todo = plan("to_fetch", &theos, &folder)?;
         Ok(Fetch { folder, theos, todo, done: 0, wrote: 0, kept: Vec::new(), beside: Vec::new() })
     }
@@ -221,7 +225,7 @@ impl Build {
             }
         }
         if !clash.is_empty() {
-            return Err(format!("{}: changed here, and newer in this Theos as well. `build sources` puts Theos's own beside yours, to settle which it's to be", clash.join(", ")));
+            return Err(format!("{}: changed here, and newer in this Theos as well. `build sources` puts Theos's own beside yours, to settle which it's to be; or, if you've saved a `history`, `history update` puts the two together", clash.join(", ")));
         }
         let mut request = wire::W::new();
         request.u8(if anyway { op::ANYWAY } else { op::BUILD }).u32(names.len() as u32);

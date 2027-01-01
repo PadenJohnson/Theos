@@ -173,6 +173,7 @@ may point the other way now.)
 - [Calls that change a record's field, in machine code, and a check that read the wrong constant (2027-01-01)](#calls-that-change-a-records-field-in-machine-code-and-a-check-that-read-the-wrong-constant-2027-01-01)
 - [Theos building itself: a part tried on Theos before it's used, and the language's tests run there (2027-01-01)](#theos-building-itself-a-part-tried-on-theos-before-its-used-and-the-languages-tests-run-there-2027-01-01)
 - [Theos building itself: what's built is sealed, a switch in Settings, and the apps' parts (2027-01-01)](#theos-building-itself-whats-built-is-sealed-a-switch-in-settings-and-the-apps-parts-2027-01-01)
+- [Theos building itself: the history of its sources, kept and carried on Theos (2027-01-01)](#theos-building-itself-the-history-of-its-sources-kept-and-carried-on-theos-2027-01-01)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -11344,6 +11345,130 @@ program didn't mean counts now.
 - The programs Theos ships (the games and the samples in Bravo) aren't built by `build`.
 - The Bravo app, the Terminal's `run` and `check`, and the formulas in Documents still carry the
   Rust compiler.
+
+## Theos building itself: the history of its sources, kept and carried on Theos (2027-01-01)
+
+Step 4 of the road (STATUS.md, "Theos building itself"). Since 31 December Theos's parts in
+Bravo can be changed on the computer Theos runs on. What a change was, when it was made and the
+way back were nowhere: whoever changed a file had the file. Now the Terminal's `history` keeps
+each state that's saved, shows what's different, goes back, and puts together what was changed on
+two computers, or on Theos and where its repository is.
+
+| What's typed | What it does |
+| --- | --- |
+| `history` | The states that are saved, newest first, with the files each changed and how many lines; and what isn't saved |
+| `history save WORDS` | The folder Theos source as it is, saved with a few words |
+| `history changes [N [M]] [FILE]` | Line by line: what isn't saved, what state N changed, or what's different from N to M |
+| `history back N [FILE]` | The folder, or one file, as it was in state N; what wasn't saved is saved first |
+| `history take [FILE]` | Another computer's history, or one git made, put together with this one's. With no name: the one on a USB drive that's plugged in |
+| `history update` | After Theos itself is a newer one: its own sources put together with what was changed here |
+
+### A file that git reads
+
+It's kept in one file, `history.bundle`, in the folder itself, and that file is a *bundle* of
+git's: the states (commits), the lists of files (trees) and the files, each called by the SHA-1
+of its bytes, packed, with a line saying which state it goes on from. That state is the one of
+Theos's own repository that the running Theos was built from. So nothing has to be turned into
+anything else on the way:
+
+- To another Theos: `history.bundle` is copied onto a stick (Files does that; the Terminal
+  doesn't write to USB drives) and `history take` there finds it. A stick with a Theos of its own
+  on it has it in its Theos storage already.
+- To the repository: `git fetch history.bundle main:from-theos`, and it's a branch like any other,
+  with its history.
+- From the repository: `git bundle create history.bundle STATE..main`, STATE being the one the
+  Theos was built from (`history take` says it when a file can't be used), and `history take`.
+
+For this the kernel carries, beside the sources, what git calls the state they're from, the
+lists of files on the way to them, and which states came before (`base.txt`, 100 KB, made by the
+build: `tools/bravotest/src/historybase.rs`; asked for with `own::BASE`). Nobody's name or address
+is in it, and the states made on Theos are by "Theos". Their times are right in git too if a town
+is chosen in Settings, which is how Theos knows the clock's zone.
+
+### How it's made
+
+A part in Bravo does all of it (`src/parts/history.bravo`, asked by the Terminal, so it's the
+49th that `build` can make, and one of them: the history of the history's own program is kept by
+it). It's handed everything, and gives back what to say and what to write; `apps/docs/src/history.rs`
+reads and writes the files, the history first.
+
+- `history_store.bravo`: SHA-1, git's lists and states, packs read and written. Packs that git
+  writes tell most things as what's different from another; those are put together again, from
+  things in the bundle, in the history or in the sources Theos carries.
+- `packing.bravo`: deflate's packer, which was only there in Rust (`src/flate.rs`).
+- `unpacking.bravo`: the unpacker, which was the PDF reader's own, and now is both's.
+- `history_lines.bravo`: what's different between two texts (Myers' way, as git's: the fewest
+  lines) and two people's changes put together by lines.
+
+What's in the folder is never lost: `back`, `take` and `update` save it first as a state of its
+own. Where both changed the same lines otherwise, the file has both, between lines of `<<<<<<<`
+and `>>>>>>>`, which `build` turns down until one is chosen. Files of Theos's that aren't Bravo
+are in the repository's states and not on Theos. Their names and sums are kept, so a state made
+on Theos is whole for git; a change to one of them in both can't be settled on Theos, and that's
+said.
+
+Every source of the state it goes on from is kept in the bundle too (0.7 MB). That's for the day
+when Theos is a newer one and no longer carries them: a check showed that a file changed but not saved, which the
+newer Theos had changed as well, couldn't be put together with anything.
+
+### Held by
+
+`bravotest history` (also a part of `bravotest parts`):
+
+- what's packed, to the bytes the Rust packs it to: 2,548 pieces, 41 MB, the same from the first run;
+- git's names for things; git's bundles of made-up histories read, whole, as what came after a
+  state, and damaged; what's written here fetched by git and looked through with `git fsck`;
+- bundles damaged *and their sum put right again*, so that what's wrong has to be found inside:
+  `git index-pack` takes or refuses each, and the part has to do the same (588 of them: 40
+  taken, 548 refused);
+- what's different between two texts: right, and the fewest lines there can be (20,000 pairs);
+  two people's changes put together as `git merge-file` does it. Where a line is there twice
+  there can be two right places for what's put in, and 25 of 20,000 clashed in one and not the
+  other;
+- two computers with Theos and a repository, each changing the same sources, for 150 rounds of 14
+  things done by chance: saved, taken from each other, back, taken from the repository, merged
+  there, Theos made newer. After each, git has nothing to say against what's kept, the newest
+  state's files are the folder's, nothing that was in the folder is in no state, and each state
+  put together on Theos is the one `git merge-tree` makes, to its name. (Two that have several
+  newest states in common are put together from one of them, where git puts those together first.)
+- a story: two computers, a repository, and some that are older, damaged or know nothing of each
+  other go through everything `history` can be asked, and every line it says is held to
+  `tests/history/said.txt` (1,507 lines), which was read through, and its times to git's.
+  `HISTORY_BLESS=1` writes it anew when the words are changed on purpose.
+
+They found what was wrong at first. The computers: a file new in a newer Theos wasn't put in the
+folder; the folder wasn't noted as up to date when the history had the newer sources already; and
+the sources that were nowhere, above. The sums put right: a bundle that said it held more things
+than it did was taken. And reading the story: unsaved files had no count of lines, a folder gone
+from a newer Theos made the whole of it refused, going back saved the same folder twice over, and
+a dozen sentences that said less than they should.
+
+Mistakes planted in the five files: of 680, 563 were found (`history.bravo` 181 of 220,
+`history_store` 116 of 140, `history_lines` 107 of 120, `packing` 116 of 140, `unpacking` 43 of
+60). Those looked at of the rest change nothing that can be seen, such as how much room is made
+at first, or are guards against a file nobody can make.
+
+**Walked through in the test machine**, on ARM, each step read from its picture:
+
+1. On one computer the menu's part was changed and saved, the dates' part changed and not
+   saved, and the folder taken back to the first: what wasn't saved was a state of its own by then.
+2. Its disk was plugged into a second computer as a USB drive, where the calendar's part had been
+   changed. `history take` put the two together, and then a bundle made by git from a clone of the
+   repository, with a change to the keyboards' part and one to a file in Rust. `build` made the
+   five parts, asked them their questions and used them.
+3. That computer was started with a newer Theos, whose compiler had changed in nine files.
+   `history update` wrote those nine and kept all four changes made before; `build` made them
+   again, and they were kept for the next start.
+
+`build check` there: 49 parts and the compiler made again from 94,454 lines, every byte the same.
+
+### What isn't there yet
+
+- Only the sources Theos carries, the parts in Bravo. The Rust, the documents and the checks
+  come when they can be built or run on Theos.
+- No window for it; the Terminal alone.
+- The whole history is read and written each time. It took 0.2 to 0.8 seconds on the Pi 5 with a few states;
+  each state saved adds what its changed files pack to, some 10 KB each. With thousands of states that will want thought.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

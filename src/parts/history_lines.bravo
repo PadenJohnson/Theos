@@ -1,0 +1,395 @@
+-- Two texts held against each other by lines, and two people's changes to the same text put
+-- together: for the history of Theos's sources (`history.bravo`). A file of functions.
+--
+-- What's different is found as git finds it (Myers, 1986: the fewest lines taken out and put
+-- in), going from both ends at once and then over each half, so it takes no more room than the
+-- lines themselves.
+
+-- So many lines from `at` on are gone, and so many from `here` on have come in their place.
+-- (`at` and `here` are where they'd be, when there are none.)
+record Change
+    at: whole
+    gone: whole
+    here: whole
+    come: whole
+end
+
+-- Which lines are gone from the first and have come in the second, and how far each slanting
+-- way through the two has been followed, from the front and from the back.
+record Marks
+    gone: list of byte
+    come: list of byte
+    ahead: list of int32
+    behind: list of int32
+    middle: whole
+end
+
+record Place
+    x: whole
+    y: whole
+end
+
+-- After this many steps from both ends the best way so far is taken: two texts with nothing in
+-- common would take too long otherwise.
+let most_steps = 2500
+
+function numbered(change names: table of text to whole, lines: list of text) returns list of int32
+    var out: list of int32 = []
+    for each line in lines
+        if have n = names[line] then
+            add(change out, n)
+        else
+            names[line] = count(names) + 1
+            add(change out, count(names))
+        end
+    end
+    return out
+end
+
+function zeros(n: whole) returns list of byte
+    var out: list of byte = []
+    repeat n times
+        add(change out, 0)
+    end
+    return out
+end
+
+-- What's different between two texts' lines, from the top down.
+function changes_of(a: list of text, b: list of text) returns list of Change
+    var names: table of text to whole = [:]
+    let x = numbered(change names, a)
+    let y = numbered(change names, b)
+    var ways: list of int32 = []
+    repeat count(a) + count(b) + 5 times
+        add(change ways, 0)
+    end
+    var m = Marks(
+        gone: zeros(count(a)),
+        come: zeros(count(b)),
+        ahead: ways,
+        behind: ways,
+        middle: count(b) + 3,
+    )
+    look(change m, x, y, 0, count(a), 0, count(b))
+    return put_low(told_apart(m), x, y)
+end
+
+-- The lines after `a1` up to `a2` of one held against those after `b1` up to `b2` of the other.
+function look(change m: Marks, a: list of int32, b: list of int32, a1: whole, a2: whole, b1: whole, b2: whole)
+    var top = a1
+    var low = a2
+    var left = b1
+    var right = b2
+    while top < low and left < right and a[min(top + 1, count(a))] is b[min(left + 1, count(b))]
+        top = top + 1
+        left = left + 1
+    end
+    while top < low and left < right and a[max(low, 1)] is b[max(right, 1)]
+        low = low - 1
+        right = right - 1
+    end
+    if top is low then
+        for k from left + 1 to right
+            m.come[k] = 1
+        end
+    else if left is right then
+        for k from top + 1 to low
+            m.gone[k] = 1
+        end
+    else
+        let p = meeting(change m, a, b, top, low, left, right)
+        look(change m, a, b, top, p.x, left, p.y)
+        look(change m, a, b, p.x, low, p.y, right)
+    end
+end
+
+-- Where the ways from the front and from the back meet: a place on a shortest way.
+function meeting(change m: Marks, a: list of int32, b: list of int32, a1: whole, a2: whole, b1: whole, b2: whole) returns Place
+    let o = m.middle
+    let least = a1 - b2
+    let most = a2 - b1
+    let front = a1 - b1
+    let back = a2 - b2
+    let odd = (front - back) mod 2 is not 0
+    var f1 = front
+    var f2 = front
+    var k1 = back
+    var k2 = back
+    m.ahead[o + front] = a1
+    m.behind[o + back] = a2
+    var best = Place(x: a1, y: b1)
+    var steps = 0
+    while true
+        steps = steps + 1
+        if f1 > least then
+            f1 = f1 - 1
+            m.ahead[o + f1 - 1] = -1
+        else
+            f1 = f1 + 1
+        end
+        if f2 < most then
+            f2 = f2 + 1
+            m.ahead[o + f2 + 1] = -1
+        else
+            f2 = f2 - 1
+        end
+        var d = f2
+        while d >= f1
+            var x = m.ahead[o + d + 1]
+            if m.ahead[o + d - 1] >= x then
+                x = m.ahead[o + d - 1] + 1
+            end
+            var y = x - d
+            while x < a2 and y < b2 and a[min(x + 1, count(a))] is b[min(y + 1, count(b))]
+                x = x + 1
+                y = y + 1
+            end
+            m.ahead[o + d] = x
+            if odd and k1 <= d and d <= k2 and m.behind[o + d] <= x then
+                return Place(x: x, y: y)
+            end
+            if x <= a2 and y <= b2 and x + y > best.x + best.y then
+                best = Place(x: x, y: y)
+            end
+            d = d - 2
+        end
+        if steps > most_steps then
+            return best
+        end
+        if k1 > least then
+            k1 = k1 - 1
+            m.behind[o + k1 - 1] = 1_000_000_000
+        else
+            k1 = k1 + 1
+        end
+        if k2 < most then
+            k2 = k2 + 1
+            m.behind[o + k2 + 1] = 1_000_000_000
+        else
+            k2 = k2 - 1
+        end
+        d = k2
+        while d >= k1
+            var x = m.behind[o + d + 1] - 1
+            if m.behind[o + d - 1] <= x then
+                x = m.behind[o + d - 1]
+            end
+            var y = x - d
+            while x > a1 and y > b1 and a[max(x, 1)] is b[max(y, 1)]
+                x = x - 1
+                y = y - 1
+            end
+            m.behind[o + d] = x
+            if not odd and f1 <= d and d <= f2 and x <= m.ahead[o + d] then
+                return Place(x: x, y: y)
+            end
+            d = d - 2
+        end
+    end
+    return best
+end
+
+function told_apart(m: Marks) returns list of Change
+    var out: list of Change = []
+    let n = count(m.gone)
+    let k = count(m.come)
+    var x = 1
+    var y = 1
+    while x <= n or y <= k
+        var c = Change(at: x, gone: 0, here: y, come: 0)
+        while x <= n and m.gone[min(x, n)] is 1
+            x = x + 1
+        end
+        while y <= k and m.come[min(y, k)] is 1
+            y = y + 1
+        end
+        c.gone = x - c.at
+        c.come = y - c.here
+        if c.gone > 0 or c.come > 0 then
+            add(change out, c)
+        end
+        x = x + 1
+        y = y + 1
+    end
+    return out
+end
+
+-- Lines that have only come, or only gone, could as well be said a line later where the first of
+-- them is the same as the one after them. They're put as low as they go: a function put between
+-- two others is shown from its first line to the empty one after it.
+function put_low(all: list of Change, a: list of int32, b: list of int32) returns list of Change
+    -- (From the last to the first: one that comes as low as the next is one with it.)
+    var out: list of Change = []
+    var k = count(all)
+    while k > 0
+        var c = all[k]
+        k = k - 1
+        var lower = true
+        while lower
+            lower = false
+            if count(out) > 0 then
+                let next_one = out[count(out)]
+                if c.here + c.come is next_one.here then
+                    c.gone = c.gone + next_one.gone
+                    c.come = c.come + next_one.come
+                    remove(change out, count(out))
+                end
+            end
+            if c.gone is 0 and c.here + c.come <= count(b) then
+                lower = b[c.here] is b[c.here + c.come]
+            else if c.come is 0 and c.at + c.gone <= count(a) then
+                lower = a[c.at] is a[c.at + c.gone]
+            end
+            if lower then
+                c.at = c.at + 1
+                c.here = c.here + 1
+            end
+        end
+        add(change out, c)
+    end
+    reverse(change out)
+    return out
+end
+
+-- ---- two people's changes -------------------------------------------------------------------------
+
+-- The lines in the end, and how many places both had changed otherwise: those have what each
+-- made of them, one after the other, between lines that no program can have.
+record Together
+    lines: list of text
+    clashes: whole
+end
+
+function some_lines(l: list of text, at: whole, n: whole) returns list of text
+    var out: list of text = []
+    for k from at to at + n - 1
+        add(change out, l[k])
+    end
+    return out
+end
+
+-- Both made lines of `base` anew. (`mine` and `yours` are what each is called where they clash.)
+function together(base: list of text, a: list of text, b: list of text, mine: text, yours: text) returns Together
+    let one = changes_of(base, a)
+    let two = changes_of(base, b)
+    var out = Together(lines: [], clashes: 0)
+    var i = 1
+    var j = 1
+    var at = 1
+    while i <= count(one) or j <= count(two)
+        -- The next place that's changed, and whatever of both touches it.
+        var from = count(base) + 1
+        if i <= count(one) then
+            from = one[i].at
+        end
+        if j <= count(two) then
+            from = min(from, two[j].at)
+        end
+        let i1 = i
+        let j1 = j
+        var to = from
+        var more = true
+        while more
+            more = false
+            if i <= count(one) then
+                if one[i].at <= to then
+                    to = max(to, one[i].at + one[i].gone)
+                    i = i + 1
+                    more = true
+                end
+            end
+            if j <= count(two) then
+                if two[j].at <= to then
+                    to = max(to, two[j].at + two[j].gone)
+                    j = j + 1
+                    more = true
+                end
+            end
+        end
+        out.lines = out.lines & some_lines(base, at, from - at)
+        at = to
+        let was = some_lines(base, from, to - from)
+        let here = as_made(base, a, one, i1, i - 1, from, to)
+        let there = as_made(base, b, two, j1, j - 1, from, to)
+        if here is there or there is was then
+            out.lines = out.lines & here
+        else if here is was then
+            out.lines = out.lines & there
+        else
+            clash(change out, here, there, mine, yours)
+        end
+    end
+    out.lines = out.lines & some_lines(base, at, count(base) + 1 - at)
+    return out
+end
+
+-- What one made of the lines from `from` to before `to`, by changes `first` to `last` of theirs.
+function as_made(base: list of text, now: list of text, all: list of Change, first: whole, last: whole, from: whole, to: whole) returns list of text
+    if last < first then
+        return some_lines(base, from, to - from)
+    end
+    let start = all[first].here - (all[first].at - from)
+    let ending = all[last].here + all[last].come + (to - all[last].at - all[last].gone)
+    return some_lines(now, start, ending - start)
+end
+
+-- (Lines that are the same at the beginning of both, and at the end, aren't what clashes.)
+function clash(change out: Together, a: list of text, b: list of text, mine: text, yours: text)
+    var head = 0
+    while head < count(a) and head < count(b) and a[min(head + 1, count(a))] is b[min(head + 1, count(b))]
+        head = head + 1
+    end
+    var tail = 0
+    while head + tail < count(a) and head + tail < count(b) and a[max(count(a) - tail, 1)] is b[max(count(b) - tail, 1)]
+        tail = tail + 1
+    end
+    out.clashes = out.clashes + 1
+    out.lines = out.lines & some_lines(a, 1, head) & ["<<<<<<< {mine}"] & some_lines(a, head + 1, count(a) - head - tail) & ["======="] & some_lines(b, head + 1, count(b) - head - tail) & [">>>>>>> {yours}"] & some_lines(a, count(a) - tail + 1, tail)
+end
+
+-- ---- to be read -------------------------------------------------------------------------------------
+
+-- What's different, in lines to show: `-` what's gone, `+` what's come, and so many lines round
+-- it as they are in both; over each place where it is in the newer one.
+function changes_shown(a: list of text, b: list of text, round: whole) returns list of text
+    var out: list of text = []
+    let all = changes_of(a, b)
+    var at = 0
+    for k from 1 to count(all)
+        let c = all[k]
+        let from = max(max(c.here - round, 1), at)
+        if k is 1 or from > at or at is 0 then
+            add(change out, "line {from}:")
+        end
+        for n from from to c.here - 1
+            add(change out, "  {b[n]}")
+        end
+        for n from c.at to c.at + c.gone - 1
+            add(change out, "- {a[n]}")
+        end
+        for n from c.here to c.here + c.come - 1
+            add(change out, "+ {b[n]}")
+        end
+        at = c.here + c.come
+        var stop = min(at + round - 1, count(b))
+        if k < count(all) then
+            stop = min(stop, all[k + 1].here - 1)
+        end
+        for n from at to stop
+            add(change out, "  {b[n]}")
+        end
+        at = stop + 1
+    end
+    return out
+end
+
+-- How many lines have gone and how many have come.
+function how_much(a: list of text, b: list of text) returns list of whole
+    var gone = 0
+    var come = 0
+    for each c in changes_of(a, b)
+        gone = gone + c.gone
+        come = come + c.come
+    end
+    return [gone, come]
+end

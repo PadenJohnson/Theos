@@ -1218,14 +1218,22 @@ fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::co
     compiled_as(source, &NAMED.get().cloned().unwrap_or_default(), folder, stepping)
 }
 
+/// A file a program uses: the one beside it; or, for one of Theos's own programs that isn't a
+/// part of the kernel, among the kernel's parts, which Theos carries for them as well: the
+/// Clock uses `alarms`, the PDF reader `unpacking`.
+fn beside(folder: &Path, name: &str) -> std::io::Result<String> {
+    let file = format!("{}.bravo", name);
+    crate::seen::text(folder.join(&file)).or_else(|e| {
+        let theos = ["apps/bravo", "apps/docs/src", "pdf", "media"].iter().any(|f| folder.ends_with(f));
+        if theos { crate::seen::text(crate::host_parts::home().join("../../src/parts").join(&file)) } else { Err(e) }
+    })
+}
+
 /// The same for a program whose name is `own` (one of the kernel's parts, by its name: a
 /// file it uses may use it back, as the listening part's second file does).
 fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
     let own = if own.is_empty() { questioncheck::named(source).unwrap_or_default() } else { own.to_string() };
-    // (Beside it; or, for one of Theos's own apps, among the kernel's parts, which Theos
-    // carries for them as well: the Clock uses `alarms`.)
-    let parts = crate::host_parts::home().join("../../src/parts");
-    let mut code = bravo::compile_for(source, &own, &mut |name| crate::seen::text(folder.join(format!("{}.bravo", name))).or_else(|e| if folder.ends_with("apps/bravo") { crate::seen::text(parts.join(format!("{}.bravo", name))) } else { Err(e) }).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
+    let mut code = bravo::compile_for(source, &own, &mut |name| beside(folder, name).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     let mut machine: Option<Vec<u8>> = None;
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
@@ -2985,6 +2993,21 @@ fn work(args: Vec<String>) -> i32 {
             }
             score.bad as i32
         }
+        // The history of Theos's sources (1 January 2027): `bravotest history [pack|lines|door|git]`;
+        // `bravotest history theos`: what it says of Theos's own repository, and how fast.
+        Some("history") if args.get(1).is_some_and(|a| a == "theos") => match historycheck::on_theos() {
+            Ok(()) => 0,
+            Err(why) => {
+                println!("{}", why);
+                1
+            }
+        },
+        Some("history") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            historycheck::exact(&mut score, args.get(1).map_or("", |s| s.as_str()));
+            println!("{} checks, {} failed", score.checks, score.bad);
+            score.bad as i32
+        }
         // Songs' tags and photos' EXIF (21 December), by themselves.
         Some("tags") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -3059,7 +3082,7 @@ fn work(args: Vec<String>) -> i32 {
             let folder = used();
             let processor = args.get(2).cloned().unwrap_or_else(|| String::from(if cfg!(target_arch = "aarch64") { "aarch64" } else { "x86_64" }));
             let own = NAMED.get().cloned().unwrap_or_default();
-            match (bravo::compile_for(&source, &own, &mut |name| crate::seen::text(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string()), false), bravo::native::layout()) {
+            match (bravo::compile_for(&source, &own, &mut |name| beside(&folder, name).map_err(|e| e.to_string()), false), bravo::native::layout()) {
                 (Err(problems), _) => {
                     problems.iter().for_each(|p| println!("{}", p));
                     1
@@ -3698,6 +3721,8 @@ mod fs_new;
 #[allow(dead_code)]
 mod fs_old;
 mod seven;
+mod historybase;
+mod historycheck;
 mod six;
 
 mod reference {
@@ -4733,6 +4758,7 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "audiocd");
         cdaudio::exact(score);
     });
+    seen::group(score, "history", |score| historycheck::exact(score, ""));
     seen::group(score, "settings", |score| settingscheck::exact(score));
     seen::group(score, "fax", |score| faxcheck::exact(score));
     seen::group(score, "files", |score| filescheck::exact(score));
@@ -4787,7 +4813,7 @@ fn parts_exact(score: &mut Score) {
         for (folder, name) in names.into_iter().map(|n| (&folder, n)).chain([(&documents, "pdf"), (&played, "media")]) {
             let text = crate::seen::text(folder.join(format!("{}.bravo", name))).unwrap_or_default();
             for processor in ["aarch64", "x86_64"] {
-                let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| crate::seen::text(folder.join(format!("{}.bravo", n))).map_err(|e| e.to_string()), false) else {
+                let Ok(mut code) = bravo::compile_for(&text, name, &mut |n| beside(&folder, n).map_err(|e| e.to_string()), false) else {
                     none.push(format!("{} doesn't pass the checker", name));
                     continue;
                 };

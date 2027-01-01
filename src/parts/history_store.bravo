@@ -1,0 +1,671 @@
+-- What the history of Theos's sources is kept in (`history.bravo`): a bundle of git's, one file
+-- that any git reads and that Theos reads and writes itself. In it are states (git calls them
+-- commits), lists of files (trees) and files (blobs), each called by the SHA-1 of its bytes, so
+-- the same thing has the same name on every computer. A file of functions.
+--
+-- The bundle begins with lines: what it goes on from (a state that isn't all in it), and its
+-- newest state. Then comes git's pack: each thing packed by itself; or, in one that git wrote,
+-- as what's different from another thing.
+
+use machine
+use "packing"
+use "unpacking"
+
+-- The kinds of thing, by git's numbers.
+let a_state = 1
+let a_list = 2
+let a_file = 3
+let a_tag = 4
+
+-- No more than this is unpacked, of all there is in one.
+let most_of_all = 120_000_000
+
+-- The things held, in the order they came; each one's packed bytes, where it's been packed.
+-- `outside`: the states whose own things aren't all here, which the others go on from.
+-- `newest`: the newest state ("": none yet). `lost`: how many things there were that can't be
+-- made out without others that aren't here. `wrong`: what's the matter with it, if anything.
+record Held
+    kinds: list of whole
+    ids: list of text
+    things: list of list of byte
+    packs: list of list of byte
+    places: table of text to whole
+    outside: list of text
+    newest: text
+    lost: whole
+    wrong: text
+end
+
+function nothing_held() returns Held
+    return Held(
+        kinds: [],
+        ids: [],
+        things: [],
+        packs: [],
+        places: [:],
+        outside: [],
+        newest: "",
+        lost: 0,
+        wrong: "",
+    )
+end
+
+-- So many bytes from a place on, and the same as words: none, where there are none.
+function some_at(d: list of byte, at: whole, n: whole) returns list of byte
+    if n <= 0 or at < 1 or at + n - 1 > count(d) then
+        return []
+    end
+    return bytes_at(d, at, n)
+end
+
+function words_at(d: list of byte, at: whole, n: whole) returns text
+    if n <= 0 or at < 1 or at + n - 1 > count(d) then
+        return ""
+    end
+    return text_at(d, at, n)
+end
+
+-- ---- names -------------------------------------------------------------------------------------------
+
+function turned32(x: whole, by: whole) returns whole
+    return low_bits(bits_or(shift_left(x, by), shift_right(x, 32 - by)), 32)
+end
+
+-- The SHA-1 of some bytes: 20 of them.
+function sha1_of(bytes: list of byte) returns list of byte
+    let long = count(bytes)
+    -- (A one, noughts to eight short of a whole 64, and how many bits there were.)
+    var d = bytes & [128]
+    var noughts: list of byte = []
+    repeat (119 - long mod 64) mod 64 times
+        add(change noughts, 0)
+    end
+    d = d & noughts & bytes_of_big(long * 8, 8)
+    var a = 1732584193
+    var b = 4023233417
+    var c = 2562383102
+    var e = 271733878
+    var f = 3285377520
+    var w: list of whole = []
+    repeat 80 times
+        add(change w, 0)
+    end
+    var at = 1
+    while at <= count(d)
+        for i from 1 to 16
+            w[i] = unsigned_big(d, at + 4 * i - 4, 4)
+        end
+        for i from 17 to 80
+            w[i] = turned32(
+                bits_xor(bits_xor(w[i - 3], w[i - 8]), bits_xor(w[i - 14], w[i - 16])),
+                1,
+            )
+        end
+        var v = a
+        var x = b
+        var y = c
+        var z = e
+        var q = f
+        for i from 1 to 80
+            var mixed = 0
+            if i <= 20 then
+                mixed = bits_or(bits_and(x, y), bits_and(bits_xor(x, 4294967295), z)) + 1518500249
+            else if i <= 40 then
+                mixed = bits_xor(bits_xor(x, y), z) + 1859775393
+            else if i <= 60 then
+                mixed = bits_or(bits_or(bits_and(x, y), bits_and(x, z)), bits_and(y, z)) + 2400959708
+            else
+                mixed = bits_xor(bits_xor(x, y), z) + 3395469782
+            end
+            let now = low_bits(turned32(v, 5) + mixed + q + w[i], 32)
+            q = z
+            z = y
+            y = turned32(x, 30)
+            x = v
+            v = now
+        end
+        a = low_bits(a + v, 32)
+        b = low_bits(b + x, 32)
+        c = low_bits(c + y, 32)
+        e = low_bits(e + z, 32)
+        f = low_bits(f + q, 32)
+        at = at + 64
+    end
+    return bytes_of_big(a, 4) & bytes_of_big(b, 4) & bytes_of_big(c, 4) & bytes_of_big(e, 4) & bytes_of_big(f, 4)
+end
+
+-- Twenty bytes as the forty letters a name is written in, and back.
+function name_at(d: list of byte, at: whole) returns text
+    var name = ""
+    for i from 0 to 4
+        name = name & lower(hex_text(unsigned_big(d, at + 4 * i, 4), 8))
+    end
+    return name
+end
+
+function figure_of(c: whole) returns whole
+    if c >= 48 and c <= 57 then
+        return c - 48
+    else if c >= 97 and c <= 102 then
+        return c - 87
+    end
+    return -1
+end
+
+function is_name(t: text) returns truth
+    let b = bytes_of_text(t)
+    if count(b) is not 40 then
+        return false
+    end
+    for each c in b
+        if figure_of(c) < 0 then
+            return false
+        end
+    end
+    return true
+end
+
+-- (None at all, if it isn't one.)
+function name_bytes(name: text) returns list of byte
+    var out: list of byte = []
+    if is_name(name) then
+        let b = bytes_of_text(name)
+        for i from 1 to 20
+            add(change out, figure_of(b[2 * i - 1]) * 16 + figure_of(b[2 * i]))
+        end
+    end
+    return out
+end
+
+function kind_word(kind: whole) returns text
+    when kind
+        is 1
+            return "commit"
+        is 2
+            return "tree"
+        is 3
+            return "blob"
+        else
+            return "tag"
+    end
+end
+
+-- What a thing is called.
+function name_of(kind: whole, bytes: list of byte) returns text
+    return name_at(sha1_of(bytes_of_text("{kind_word(kind)} {count(bytes)}") & [0] & bytes), 1)
+end
+
+-- ---- the things held --------------------------------------------------------------------------------
+
+function has_thing(h: Held, name: text) returns truth
+    return has(h.places, name)
+end
+
+function bytes_held(h: Held, name: text) returns maybe list of byte
+    if have at = h.places[name] then
+        return h.things[at]
+    end
+    return nothing
+end
+
+-- A thing put with the others, unless it's there: what it's called.
+function hold(change h: Held, kind: whole, bytes: list of byte) returns text
+    let name = name_of(kind, bytes)
+    put_held(change h, kind, name, bytes, [])
+    return name
+end
+
+function put_held(change h: Held, kind: whole, name: text, bytes: list of byte, pack: list of byte)
+    if not has(h.places, name) then
+        add(change h.kinds, kind)
+        add(change h.ids, name)
+        add(change h.things, bytes)
+        add(change h.packs, pack)
+        h.places[name] = count(h.ids)
+    end
+end
+
+-- ---- lists of files --------------------------------------------------------------------------------
+
+-- One line of a list of files: how it's marked (100644 a file, 40000 a list in the list).
+record Entry
+    mark: text
+    name: text
+    id: text
+end
+
+function entries_in(bytes: list of byte) returns list of Entry
+    var out: list of Entry = []
+    var at = 1
+    while at <= count(bytes)
+        var gap = at
+        while gap <= count(bytes) and bytes[min(gap, count(bytes))] is not 32
+            gap = gap + 1
+        end
+        var ending = gap
+        while ending <= count(bytes) and bytes[min(ending, count(bytes))] is not 0
+            ending = ending + 1
+        end
+        if ending + 20 > count(bytes) then
+            return out
+        end
+        add(
+            change out,
+            Entry(
+                mark: words_at(bytes, at, gap - at),
+                name: words_at(bytes, gap + 1, ending - gap - 1),
+                id: name_at(bytes, ending + 1),
+            ),
+        )
+        at = ending + 21
+    end
+    return out
+end
+
+-- (Git puts them in the order of their names, a list's as if a stroke ended it.)
+function order_of(e: Entry) returns text
+    if e.mark is "40000" then
+        return "{e.name}/"
+    end
+    return e.name
+end
+
+function list_bytes(entries: list of Entry) returns list of byte
+    var out: list of byte = []
+    for each e in (from e in entries sort by order_of(e))
+        out = out & bytes_of_text("{e.mark} {e.name}") & [0] & name_bytes(e.id)
+    end
+    return out
+end
+
+-- The list in a list, or the file, by its way from there ("src/parts"); "": there's none.
+function id_at(h: Held, list_id: text, way: text) returns text
+    if way is "" then
+        return list_id
+    end
+    var id = list_id
+    for each step in split(way, "/")
+        var next_id = ""
+        if have bytes = bytes_held(h, id) then
+            for each e in entries_in(bytes)
+                if e.name is step then
+                    next_id = e.id
+                end
+            end
+        end
+        if next_id is "" then
+            return ""
+        end
+        id = next_id
+    end
+    return id
+end
+
+-- ---- states ------------------------------------------------------------------------------------------
+
+record State
+    id: text
+    files: text
+    after: list of text
+    who: text
+    seconds: whole
+    zone: text
+    words: text
+end
+
+function state_bytes(s: State) returns list of byte
+    var out = "tree {s.files}\n"
+    for each p in s.after
+        out = out & "parent {p}\n"
+    end
+    out = out & "author {s.who} {s.seconds} {s.zone}\ncommitter {s.who} {s.seconds} {s.zone}\n\n{s.words}\n"
+    return bytes_of_text(out)
+end
+
+function state_from(id: text, bytes: list of byte) returns State
+    let all = words_at(bytes, 1, count(bytes))
+    let ending = find(all, "\n\n") or else count(all) + 1
+    var s = State(
+        id: id,
+        files: "",
+        after: [],
+        who: "",
+        seconds: 0,
+        zone: "+0000",
+        words: trim(part(all, ending + 2, count(all))),
+    )
+    for each line in split(part(all, 1, ending - 1), "\n")
+        if starts_with(line, "tree ") then
+            s.files = part(line, 6, count(line))
+        else if starts_with(line, "parent ") then
+            add(change s.after, part(line, 8, count(line)))
+        else if starts_with(line, "committer ") then
+            let bits = split(line, " ")
+            let n = count(bits)
+            if n >= 4 then
+                s.zone = bits[n]
+                s.seconds = whole(bits[n - 1]) or else 0
+                s.who = join(from k in up_to(n - 2) where k > 1 select bits[k], " ")
+            end
+        end
+    end
+    return s
+end
+
+function up_to(n: whole) returns list of whole
+    var l: list of whole = []
+    for i from 1 to n
+        add(change l, i)
+    end
+    return l
+end
+
+-- The states held, in the order they came.
+function states_of(h: Held) returns list of State
+    var out: list of State = []
+    for k from 1 to count(h.ids)
+        if h.kinds[k] is a_state then
+            add(change out, state_from(h.ids[k], h.things[k]))
+        end
+    end
+    return out
+end
+
+-- ---- a bundle written -------------------------------------------------------------------------------
+
+-- A thing's beginning in a pack: its kind and how long it is, seven bits a byte after the first.
+function pack_head(kind: whole, long: whole) returns list of byte
+    var out: list of byte = []
+    var first = kind * 16 + long mod 16
+    var left = long div 16
+    while left > 0
+        add(change out, first + 128)
+        first = left mod 128
+        left = left div 128
+    end
+    add(change out, first)
+    return out
+end
+
+-- (Things that haven't been packed yet are now, and stay so for the next time.)
+function bundle_of(change h: Held) returns list of byte
+    var lines = "# v2 git bundle\n"
+    for each o in h.outside
+        lines = lines & "-{o} \n"
+    end
+    lines = lines & "{h.newest} refs/heads/main\n\n"
+    var pack: list of byte = bytes_of_text("PACK") & bytes_of_big(2, 4) & bytes_of_big(count(h.ids), 4)
+    for k from 1 to count(h.ids)
+        if count(h.packs[k]) is 0 then
+            h.packs[k] = packed(h.things[k])
+        end
+        pack = pack & pack_head(h.kinds[k], count(h.things[k])) & h.packs[k]
+    end
+    return bytes_of_text(lines) & pack & sha1_of(pack)
+end
+
+-- ---- a bundle read -----------------------------------------------------------------------------------
+
+-- A thing as it stands in a pack: where, its kind (6 and 7: as what's different from another,
+-- which stands at `before` or is called `other`), and its bytes unpacked.
+record Packed_thing
+    at: whole
+    kind: whole
+    before: whole
+    other: text
+    bytes: list of byte
+    pack: list of byte
+    done: truth
+end
+
+-- What's different, put to what it's different from: nothing if that can't be.
+function put_to(base: list of byte, change_told: list of byte) returns maybe list of byte
+    var at = 1
+    var sizes = [0, 0]
+    for k from 1 to 2
+        var places = 0
+        while true
+            if at > count(change_told) or places > 42 then
+                return nothing
+            end
+            let c = change_told[at]
+            at = at + 1
+            sizes[k] = sizes[k] + shift_left(low_bits(c, 7), places)
+            places = places + 7
+            if c < 128 then
+                leave
+            end
+        end
+    end
+    if sizes[1] is not count(base) then
+        return nothing
+    end
+    var out: list of byte = []
+    while at <= count(change_told)
+        let c = change_told[at]
+        at = at + 1
+        if c >= 128 then
+            -- So many bytes of the other, from a place: each said in as few bytes as will do.
+            var from = 0
+            var long = 0
+            for k from 0 to 6
+                if bits_and(shift_right(c, k), 1) is 1 then
+                    if at > count(change_told) then
+                        return nothing
+                    end
+                    if k < 4 then
+                        from = from + shift_left(change_told[at], 8 * k)
+                    else
+                        long = long + shift_left(change_told[at], 8 * (k - 4))
+                    end
+                    at = at + 1
+                end
+            end
+            if long is 0 then
+                long = 65536
+            end
+            if from + long > count(base) then
+                return nothing
+            end
+            out = out & some_at(base, from + 1, long)
+        else if c is 0 or at + c - 1 > count(change_told) then
+            return nothing
+        else
+            out = out & some_at(change_told, at, c)
+            at = at + c
+        end
+    end
+    if count(out) is not sizes[2] then
+        return nothing
+    end
+    return out
+end
+
+-- The place of the next line's end, from a place on.
+function line_end(d: list of byte, from: whole) returns whole
+    var at = from
+    while at <= count(d) and d[min(at, count(d))] is not 10
+        at = at + 1
+    end
+    return at
+end
+
+function gone_wrong(why: text) returns Held
+    var h = nothing_held()
+    h.wrong = why
+    return h
+end
+
+-- A bundle's bytes read. `known`: things that what's in it may be told as different from.
+-- What's told as different from something that isn't there is left out: whoever needs it
+-- finds it missing.
+function bundle_read(d: list of byte, known: Held) returns Held
+    var h = nothing_held()
+    var at = 1
+    var ending = line_end(d, 1)
+    let first = words_at(d, 1, min(min(ending - 1, 40), count(d)))
+    if first is not "# v2 git bundle" and first is not "# v3 git bundle" then
+        h.wrong = "it isn't a history (a bundle of git's)"
+        return h
+    end
+    at = ending + 1
+    while true
+        ending = line_end(d, at)
+        if ending > count(d) then
+            return gone_wrong("it stops before its end")
+        end
+        let line = words_at(d, at, ending - at)
+        at = ending + 1
+        if line is "" then
+            leave
+        else if starts_with(line, "-") then
+            add(change h.outside, part(line, 2, 41))
+        else if starts_with(line, "@") then
+            if starts_with(line, "@object-format=") and line is not "@object-format=sha1" or starts_with(line, "@filter") then
+                return gone_wrong("it's kept in a way that Theos doesn't read")
+            end
+        else if h.newest is "" or ends_with(line, " refs/heads/main") then
+            h.newest = part(line, 1, 40)
+        end
+    end
+    if at + 31 > count(d) or words_at(d, at, 4) is not "PACK" then
+        return gone_wrong("it stops before its end")
+    end
+    let version = unsigned_big(d, at + 4, 4)
+    if version is not 2 and version is not 3 then
+        return gone_wrong("it's kept in a way that Theos doesn't read")
+    end
+    if sha1_of(some_at(d, at, count(d) - 19 - at)) is not some_at(d, count(d) - 19, 20) then
+        return gone_wrong("it's damaged, or was cut short")
+    end
+    let begins = at
+    let how_many = unsigned_big(d, at + 8, 4)
+    at = at + 12
+    var all: list of Packed_thing = []
+    var by_place: table of whole to whole = [:]
+    var unpacked_bytes = 0
+    repeat how_many times
+        if at > count(d) - 20 then
+            return gone_wrong("it stops before its end")
+        end
+        let from = at
+        var c = d[at]
+        let kind = bits_and(shift_right(c, 4), 7)
+        var size = c mod 16
+        var places = 4
+        while c >= 128 and at < count(d) and places < 50
+            at = at + 1
+            c = d[at]
+            size = size + shift_left(low_bits(c, 7), places)
+            places = places + 7
+        end
+        at = at + 1
+        var thing = Packed_thing(
+            at: from,
+            kind: kind,
+            before: 0,
+            other: "",
+            bytes: [],
+            pack: [],
+            done: false,
+        )
+        if at + 20 > count(d) then
+            return gone_wrong("it stops before its end")
+        end
+        if kind is 6 then
+            c = d[at]
+            var back = low_bits(c, 7)
+            while c >= 128 and at < count(d) and back < 1_000_000_000_000
+                at = at + 1
+                c = d[at]
+                back = (back + 1) * 128 + low_bits(c, 7)
+            end
+            at = at + 1
+            thing.before = from - back
+        else if kind is 7 then
+            thing.other = name_at(d, at)
+            at = at + 20
+        else if kind is 0 or kind is 5 then
+            return gone_wrong("it's damaged")
+        end
+        unpacked_bytes = unpacked_bytes + size
+        if unpacked_bytes > most_of_all then
+            return gone_wrong("there's too much in it to take in at once")
+        end
+        let un = unwrapped(d, at, size)
+        if not un.good or count(un.bytes) is not size then
+            return gone_wrong("it's damaged")
+        end
+        thing.bytes = un.bytes
+        thing.pack = some_at(d, at, un.next - at)
+        at = un.next
+        add(change all, thing)
+        by_place[from] = count(all)
+    end
+    -- (And nothing between the last of them and the sum.)
+    if at is not count(d) - 19 then
+        return gone_wrong("it's damaged")
+    end
+    -- What's whole first, in its order; then what's told as different from something that's been
+    -- made whole, over and over until there's no more of it.
+    var waiting = 0
+    for k from 1 to count(all)
+        if all[k].kind < 6 then
+            put_held(
+                change h,
+                all[k].kind,
+                name_of(all[k].kind, all[k].bytes),
+                all[k].bytes,
+                all[k].pack,
+            )
+            all[k].done = true
+        else
+            waiting = waiting + 1
+        end
+    end
+    var more = true
+    while more and waiting > 0
+        more = false
+        for k from 1 to count(all)
+            if not all[k].done then
+                var base: maybe list of byte = nothing
+                var kind = 0
+                if all[k].kind is 6 then
+                    if have p = by_place[all[k].before] then
+                        if all[p].done then
+                            base = all[p].bytes
+                            kind = all[p].kind
+                        end
+                    end
+                else if have p = h.places[all[k].other] then
+                    base = h.things[p]
+                    kind = h.kinds[p]
+                else if have p = known.places[all[k].other] then
+                    base = known.things[p]
+                    kind = known.kinds[p]
+                end
+                if have b = base then
+                    if have made = put_to(b, all[k].bytes) then
+                        unpacked_bytes = unpacked_bytes + count(made)
+                        if unpacked_bytes > most_of_all then
+                            return gone_wrong("there's too much in it to take in at once")
+                        end
+                        all[k].bytes = made
+                        all[k].kind = kind
+                        all[k].done = true
+                        put_held(change h, kind, name_of(kind, made), made, [])
+                        waiting = waiting - 1
+                        more = true
+                    else
+                        return gone_wrong("it's damaged")
+                    end
+                end
+            end
+        end
+    end
+    h.lost = waiting
+    if h.newest is "" then
+        h.wrong = "there's no state in it"
+    end
+    return h
+end

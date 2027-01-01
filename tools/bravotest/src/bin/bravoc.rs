@@ -68,7 +68,10 @@ fn main() {
             continue;
         };
         let beside = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-        let compiled = bravo::compile_for(&source, &name, &mut |used| std::fs::read_to_string(beside.join(format!("{}.bravo", used))).map_err(|_| format!("there's no `{}.bravo` beside the program", used)), false);
+        // (Beside the program, or else among the kernel's parts: what unpacks is the PDF
+        // reader's and the history's both.)
+        let parts = beside.canonicalize().ok().and_then(|b| b.ancestors().map(|a| a.join("src/parts")).find(|p| p.is_dir())).unwrap_or_else(|| beside.clone());
+        let compiled = bravo::compile_for(&source, &name, &mut |used| std::fs::read_to_string(beside.join(format!("{}.bravo", used))).or_else(|_| std::fs::read_to_string(parts.join(format!("{}.bravo", used)))).map_err(|_| format!("there's no `{}.bravo` beside the program", used)), false);
         let mut code = match compiled {
             Ok(code) => code,
             Err(problems) => {

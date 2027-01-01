@@ -194,6 +194,15 @@ pub fn unix_seconds() -> u32 {
     (days * 86_400 + h as i64 * 3600 + mi as i64 * 60 + s as i64).max(0) as u32
 }
 
+/// The same in UTC, as far as the town chosen in Settings says how its clock stands to that,
+/// and how: "1798840000 -0500", as git writes a time. (No town: "+0000", and the clock as it is.)
+#[cfg(not(theos_app))]
+pub fn now_said() -> alloc::string::String {
+    let (y, m, d) = date();
+    let off = crate::parts::clock_offset(crate::places::chosen_now(), y, m, d);
+    alloc::format!("{} {}{:02}{:02}", unix_seconds() as i64 - off * 60, if off < 0 { '-' } else { '+' }, off.abs() / 60, off.abs() % 60)
+}
+
 /// Date and time packed the way FAT/exFAT timestamps store them.
 pub fn fat_timestamp() -> u32 {
     let (y, mo, d) = date();

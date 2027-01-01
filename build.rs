@@ -6,6 +6,9 @@
 use std::env;
 use std::process::Command;
 
+#[path = "tools/bravotest/src/historybase.rs"]
+mod historybase;
+
 /// A folder's files with this ending, in order.
 fn files(folder: &str, ending: &str) -> Vec<std::path::PathBuf> {
     let mut all: Vec<_> = std::fs::read_dir(folder).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == ending)).collect()).unwrap_or_default();
@@ -54,6 +57,8 @@ fn main() {
     sources.push(format!("{dir}/src/media/media.bravo"));
     // (And the PDF window's own, which only the docs program carries.)
     sources.push(format!("{dir}/apps/docs/src/pdfui.bravo"));
+    // (And the history of these sources, which the Terminal asks: the docs program's as well.)
+    sources.push(format!("{dir}/src/parts/history.bravo"));
     // What's built there is tried with before it's used: what each part is asked, and the
     // language's own tests (those that are told nothing while they run), packed as one file.
     let mut checks = Vec::new();
@@ -76,7 +81,7 @@ fn main() {
         std::fs::write(&checked, &checks).expect("writing what the parts are tried with");
     }
     // (And the compiler itself, in Bravo, packed: what's built where Theos runs is made by it.)
-    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made")]).status();
+    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made"), "--pack", &format!("{parts}/history.bravo-made")]).status();
     match made {
         Ok(s) if s.success() => {}
         other => panic!("making the kernel's parts in Bravo ready (src/parts) failed: {other:?}"),
@@ -84,17 +89,32 @@ fn main() {
     // Their sources, for building them where Theos runs (`src/own.rs`): each a line with its
     // name and how long it is, then its text.
     let mut all = Vec::new();
+    // (With each one's way from here, for what's said of the state they're in.)
+    let mut ways = Vec::new();
+    let mut way = |path: &std::path::Path| {
+        ways.push((path.file_stem().unwrap_or_default().to_string_lossy().into_owned(), path.strip_prefix(&dir).unwrap_or(path).to_string_lossy().into_owned()));
+    };
     for path in files(&format!("{dir}/src/parts"), "bravo") {
         list(&mut all, &path.file_stem().unwrap_or_default().to_string_lossy(), &path);
+        way(&path);
     }
     // (The PDF reader's and the films' and songs' too, and the PDF window's, which apps carry:
     // in one folder there, so no two files have the same name.)
     for folder in ["src/pdf", "src/media"] {
         for path in files(&format!("{dir}/{folder}"), "bravo") {
             list(&mut all, &path.file_stem().unwrap_or_default().to_string_lossy(), &path);
+            way(&path);
         }
     }
-    list(&mut all, "pdfui", std::path::Path::new(&format!("{dir}/apps/docs/src/pdfui.bravo")));
+    let window = std::path::PathBuf::from(format!("{dir}/apps/docs/src/pdfui.bravo"));
+    list(&mut all, "pdfui", &window);
+    way(&window);
+    // (Nothing, where git can't say: the history says then that there's nothing to go on from.)
+    let base = historybase::base(std::path::Path::new(&dir), &ways).unwrap_or_default();
+    let stood = format!("{parts}/base.txt");
+    if std::fs::read_to_string(&stood).ok().as_ref() != Some(&base) {
+        std::fs::write(&stood, &base).expect("writing the state of the sources");
+    }
     let listed = format!("{parts}/sources.txt");
     if std::fs::read(&listed).ok().as_ref() != Some(&all) {
         std::fs::write(&listed, &all).expect("writing the parts' sources");

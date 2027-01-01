@@ -33,8 +33,9 @@
 //! whatever comes of it, and says what did; `build test` tries everything that's in use, on
 //! this computer.
 //!
-//! Three parts are carried by apps (`APPS`): the PDF reader, its window, and the films' and
-//! songs', which the kernel asks as well. One of those built here is held to the one carried
+//! Four parts are carried by apps (`APPS`): the PDF reader, its window, the history of these
+//! sources (`history.bravo`, which the Terminal asks), and the films' and songs', which the
+//! kernel asks as well. One of those built here is held to the one carried
 //! as the kernel's own are, and an app is given it when it first asks that part
 //! (`call::BUILT`, `partrun.rs`): an app that's open goes on with the one it has.
 //!
@@ -61,6 +62,10 @@ use crate::sync::Mutex;
 /// line (`build.rs` writes it).
 static SOURCES: &[u8] = include_bytes!(concat!(env!("THEOS_PARTS"), "/sources.txt"));
 
+/// The state of Theos's repository they're from, for the history of what's changed here to go on
+/// from (`src/parts/history.bravo`; made by tools/bravotest/src/historybase.rs).
+static BASE: &str = include_str!(concat!(env!("THEOS_PARTS"), "/base.txt"));
+
 /// The compiler in Bravo made ready, with its machine code, packed (`flate.rs`; `bravoc` makes
 /// it as the kernel is built): two megabytes of the kernel's file where it would be seven.
 static COMPILER: &[u8] = include_bytes!(concat!(env!("THEOS_PARTS"), "/compiler.packed"));
@@ -77,7 +82,11 @@ const HOLDS: [&str; 12] = ["fatdrive", "exfat", "ntfs", "linux", "iso", "udf", "
 
 /// The parts only an app carries: each one's program as the app has it (without its machine
 /// code, of which it says the length and the sum), packed, to hold one built here to.
-static APPS: [(&str, &[u8]); 2] = [("pdf", include_bytes!(concat!(env!("THEOS_PARTS"), "/pdf.packed"))), ("pdfui", include_bytes!(concat!(env!("THEOS_PARTS"), "/pdfui.packed")))];
+static APPS: [(&str, &[u8]); 3] = [
+    ("pdf", include_bytes!(concat!(env!("THEOS_PARTS"), "/pdf.packed"))),
+    ("pdfui", include_bytes!(concat!(env!("THEOS_PARTS"), "/pdfui.packed"))),
+    ("history", include_bytes!(concat!(env!("THEOS_PARTS"), "/history.packed"))),
+];
 
 /// The programs built here that apps are given in place of those they carry.
 static FOR_APPS: Mutex<BTreeMap<&'static str, Arc<Vec<u8>>>> = Mutex::new(BTreeMap::new());
@@ -1308,6 +1317,7 @@ pub fn asked(request: &[u8]) -> Option<Vec<u8>> {
         op::BUILD | op::ANYWAY | op::CHECK | op::TEST | op::ASK | op::OFF if KIDS.load(SeqCst) => (0, String::from("not in kids mode")),
         op::LIST => (1, sources().map(|(n, t)| format!("{} {:016x}\n", n, sum(t.as_bytes()))).collect::<String>()),
         op::SOURCE => (1, String::from(carried(&r.str()?)?)),
+        op::BASE => (1, format!("now {}\n{}", crate::rtc::now_said(), BASE)),
         what @ (op::BUILD | op::ANYWAY) => {
             let n = r.u32()?;
             let mut files = Vec::new();
