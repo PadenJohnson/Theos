@@ -417,7 +417,7 @@ fn found_volumes() -> Vec<(String, Mem, u64)> {
     let mut out = Vec::new();
     let Some(home) = std::env::var_os("HOME") else { return out };
     let mut paths: Vec<std::path::PathBuf> = std::fs::read_dir(Path::new(&home).join(".cache/theos-test")).map(|r| r.filter_map(|e| e.ok()).map(|e| e.path()).collect()).unwrap_or_default();
-    paths.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dist/theos.img"));
+    paths.push(crate::host_parts::home().join("../../dist/theos.img"));
     paths.sort();
     for p in paths {
         if out.len() >= 6 {

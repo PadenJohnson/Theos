@@ -1,0 +1,17 @@
+#!/bin/bash
+# The whole of `bravotest`, in pieces that run side by side (tools/share.py suite): every
+# check the one run makes. Groups that passed and have had nothing change are remembered, for
+# each computer and copy; BRAVOTEST_FRESH=1 makes them all again.
+cd "$(dirname "$0")/../bravotest" || exit 1
+host=$(uname -m)-unknown-linux-gnu; tool=tools/bravotest/target/$host/release/bravotest
+echo "before :: cd tools/bravotest && cargo build -q --release --target $host --bin bravotest"
+echo "built :: $tool"
+set=""; [ -n "${BRAVOTEST_FRESH:-}" ] && set="BRAVOTEST_FRESH=1 "
+all=$(grep -o 'seen::group(score, "[a-z0-9]*"' src/main.rs | sed 's/.*"\(.*\)"/\1/' | sort -u)
+# The long ones, each a job of its own; then the short ones together.
+long="media fat settings extwrite ntfs bitlocker ext pdf discs listen pdfui"
+short=$(for g in $all; do case " $long compiler " in *" $g "*) ;; *) echo "$g" ;; esac; done | paste -sd,)
+for g in $long; do echo "parts-$g minutes=3 :: ${set}BRAVOTEST_GROUPS=$g $tool parts"; done
+echo "parts-others minutes=3 :: ${set}BRAVOTEST_GROUPS=$short $tool parts"
+echo "language :: $tool language"
+../lists/compiler | grep -v '^before ::\|^built ::'

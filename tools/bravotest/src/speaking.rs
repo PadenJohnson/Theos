@@ -8,7 +8,6 @@
 //!
 //! `bravotest speaking` runs it; `bravotest speaking speed` times both.
 
-use std::path::Path;
 use std::time::Instant;
 
 use crate::parts::{ask_values, Value};
@@ -18,7 +17,7 @@ use crate::Score;
 use crate::{speech_new as new, speech_old as old};
 
 fn dictionary() -> Option<Vec<u8>> {
-    let xz = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/speech/lexicon.tsv.xz")).ok()?;
+    let xz = std::fs::read(crate::host_parts::home().join("../../assets/speech/lexicon.tsv.xz")).ok()?;
     crate::xz::decompress(&xz, xz.len() * 5)
 }
 
@@ -147,7 +146,7 @@ pub fn exact(score: &mut Score) {
     // Real writing: Theos's own documentation.
     let mut wrong = Vec::new();
     let mut sentences = 0;
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     for f in ["README.md", "STATUS.md", "docs/features.md", "docs/real-pc-guide.md", "docs/hardware.md", "docs/bravo-guide.md"].into_iter().take(if quick { 0 } else { 6 }) {
         let text = crate::seen::text(root.join(f)).unwrap_or_default();
         let (was, is) = (old_lines(&text, Some(&old_lex)), new_lines(&text, Some(&new_lex)));
@@ -174,7 +173,7 @@ pub fn speed() {
     let Some(_) = dictionary() else { return };
     let old_lex = old::ipa::Lexicon::new(&[], |_, _| dictionary()).unwrap();
     let new_lex = new::text::Lexicon::new(&[], |_, _| dictionary()).unwrap();
-    let text = crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/features.md")).unwrap_or_default();
+    let text = crate::seen::text(crate::host_parts::home().join("../../docs/features.md")).unwrap_or_default();
     let text: String = text.chars().take(100_000).collect();
     let mut t = [f64::MAX; 5];
     let mut n = 0;

@@ -174,7 +174,7 @@ fn made_up(d: &mut Dice) -> String {
 type Counts = (usize, usize, usize, usize, usize, usize, usize);
 
 fn same(rounds: usize) -> Result<Counts, String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -240,7 +240,7 @@ fn only_images() -> bool {
 }
 
 /// `COMPILER_SHARD=K/N`: this run does the Kth (from 0) of every N of the made-up programs
-/// and of the files, so that N runs side by side do them all (`tools/bravotest/compiler.sh`).
+/// and of the files, so that N runs side by side do them all (`tools/lists/compiler`).
 fn ours(which: usize) -> bool {
     static SHARD: std::sync::OnceLock<(usize, usize)> = std::sync::OnceLock::new();
     let (k, n) = *SHARD.get_or_init(|| {
@@ -303,7 +303,7 @@ pub fn speed() {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -1107,7 +1107,7 @@ fn made_up_programs() -> Vec<String> {
 type TreeCounts = (usize, usize, usize, usize, usize, usize);
 
 fn same_tree(rounds: usize) -> Result<TreeCounts, String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -1246,7 +1246,7 @@ fn wide_programs() -> Vec<String> {
 type FormCounts = (usize, usize, usize, usize);
 
 fn same_form(rounds: usize) -> Result<FormCounts, String> {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -1508,7 +1508,7 @@ fn same_declared() -> Result<DeclaredCounts, String> {
             }
         }
     }
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -1537,7 +1537,7 @@ pub fn exact_declared(score: &mut Score) {
     if !wanted("declared") {
         return;
     }
-    let kits = crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts/compiler_kits.bravo")).unwrap_or_default();
+    let kits = crate::seen::text(crate::host_parts::home().join("../../src/parts/compiler_kits.bravo")).unwrap_or_default();
     score.check("the compiler in Bravo: its list of the sub-languages' words is the Rust's (`bravotest compiler kits` writes it)", kits == kits_file(), || String::from("src/parts/compiler_kits.bravo isn't what `bravotest compiler kits` writes"));
     let quiet = std::panic::take_hook();
     if std::env::var("COMPILER_LOUD").is_err() {
@@ -1715,7 +1715,7 @@ fn same_files() -> Result<FilesCounts, String> {
         tried(&all, &chain[..many])?;
     }
     // Every Bravo file in the repository with the files beside it.
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -2153,7 +2153,7 @@ fn same_values() -> Result<ValuesCounts, String> {
         }
     }
     // Every Bravo file in the repository with the files beside it.
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);
@@ -2855,7 +2855,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
     }
     // Every Bravo file in the repository with the files beside it, right or wrong (and
     // every program of the files of wrong ones, which hold several): the whole checker.
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let root = crate::host_parts::home().join("../..");
     let mut files = Vec::new();
     for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
         files_under(&root.join(inside), &mut files);

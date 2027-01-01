@@ -12,7 +12,8 @@ the check doesn't find is said, with its line, for a person to look at: it's eit
 something the check's files don't try, or no mistake at all (two ways of saying the same).
 A mistake that makes the check run on without end counts as found (it's stopped after
 PLANT_SECONDS seconds, 120 unless said). The same mistakes every time (the dice are seeded
-by FILE's name and COUNT). `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
+by FILE's name and COUNT). PLANT_SHARD=K/N: the Kth (from 0) of N shares of them, so that
+several runs plant them side by side (`tools/lists/plant`). `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
 in FILE just once) made NEW: for seeing that a new file catches what was missed."""
 import os, random, re, resource, shutil, subprocess, sys, tempfile
 
@@ -22,7 +23,9 @@ count = 1 if one else int(sys.argv[2])
 command = sys.argv[sys.argv.index("--") + 1:]
 folder, name = os.path.split(os.path.abspath(file))
 tool = os.path.join(os.path.dirname(os.path.abspath(__file__)), "target", os.uname().machine + "-unknown-linux-gnu", "release", "bravotest")
+tool = os.environ.get("BRAVOTEST", tool)
 rng = random.Random(name + str(count))
+shard, shards = map(int, os.environ.get("PLANT_SHARD", "0/1").split("/"))
 limit = int(os.environ.get("PLANT_SECONDS", "120"))
 
 
@@ -51,6 +54,9 @@ if one:
         sys.exit(f"plant: `{one[0]}` is in {name} {text.count(one[0])} times, not once")
     k = text[:text.index(one[0])].count("\n")
     places = [(k, lines[k].index(one[0].split("\n")[0]), one[0], one[1])]
+elif shards > 1:
+    places = places[shard::shards]
+    count = count // shards + (shard < count % shards)
 found = missed = turned_down = 0
 # (The check has to pass as things are, or every mistake would seem to be found.)
 said = subprocess.run(command, capture_output=True, text=True)

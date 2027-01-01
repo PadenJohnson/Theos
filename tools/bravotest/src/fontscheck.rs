@@ -883,7 +883,7 @@ pub fn exact(score: &mut Score, rounds: usize) {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
-    crate::six::part(score, &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf"), "fonts");
+    crate::six::part(score, &crate::host_parts::home().join("../../src/pdf"), "fonts");
     let quiet = std::panic::take_hook();
     // (What stops is noted, by where and why, to be said after: `FONTS_STOPS=1`.)
     std::panic::set_hook(Box::new(|info| {

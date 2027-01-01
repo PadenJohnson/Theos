@@ -4,7 +4,6 @@
 //! padding, then unpacked by both, told the right width and height and wrong ones; then the
 //! same damaged, and bytes that are no fax at all. Every byte that comes out must be the same.
 
-use std::path::Path;
 
 use crate::host_parts::{ask_values, given, Value};
 use crate::reference::pdf::ccitt as old;
@@ -295,7 +294,7 @@ fn ready() {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
     // (`FAX_FROM=FOLDER`: the PDF reader's files read from there, for a mistake planted in a copy.)
-    let folder = std::env::var_os("FAX_FROM").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf"), std::path::PathBuf::from);
+    let folder = std::env::var_os("FAX_FROM").map_or_else(|| crate::host_parts::home().join("../../src/pdf"), std::path::PathBuf::from);
     given("faxes", "use \"fax\"\n", &folder);
 }
 

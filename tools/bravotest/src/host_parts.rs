@@ -14,6 +14,12 @@ use bravotest::bravo::run::{self, Host, Kept, Limits, Packed};
 pub use bravotest::bravo::run::{Items, Value};
 pub use bravotest::bravo::share::{Counted, Row};
 
+/// The folder of the tool this is part of: the one it was built in, unless `BRAVOTEST_HOME`
+/// names another (a copy of the tree, maybe on another computer: `tools/share.py`).
+pub fn home() -> std::path::PathBuf {
+    std::env::var_os("BRAVOTEST_HOME").map_or_else(|| std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")), std::path::PathBuf::from)
+}
+
 struct Quiet;
 
 impl Host for Quiet {
@@ -75,14 +81,14 @@ fn ready(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str) -> Option
         return Some(k);
     }
     // (`BRAVO_PARTS=FOLDER`: the parts read from there, for trying mistakes in a copy.)
-    let mut folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), std::path::PathBuf::from);
+    let mut folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| home().join("../../src/parts"), std::path::PathBuf::from);
     if !folder.join(format!("{}.bravo", part)).exists() {
         // (A program that isn't the kernel's: the PDF reader's.)
-        folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src").join(part);
+        folder = home().join("../../src").join(part);
     }
     if !folder.join(format!("{}.bravo", part)).exists() {
         // (Or one the docs program carries for a window of its own.)
-        folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src");
+        folder = home().join("../../apps/docs/src");
     }
     let source = source_of(&folder.join(format!("{}.bravo", part))).ok()?;
     Some(made(r, part, &source, &folder))

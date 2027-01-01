@@ -10774,11 +10774,11 @@ memory asked for and given back.
 ### The checks, made quicker to run
 
 Asked for on the way: a run of a quarter of an hour is a quarter of an hour of nothing
-else. `tools/bravotest/compiler.sh` runs the compiler's checks in shards, one for each
-core (`COMPILER_SHARD=K/N`: every Nth made-up program and file), and
-`tools/bravotest/suite.sh` runs the whole suite's groups side by side: the same checks of
-the same programs, the compiler's in 5 minutes and the whole suite's 1,562 checks in 16,
-which is 56 minutes of one core's work.
+else. The compiler's checks run in shards, one for each core (`COMPILER_SHARD=K/N`: every
+Nth made-up program and file), and the whole suite's groups side by side: the same checks
+of the same programs, the compiler's in 5 minutes and the whole suite's 1,562 checks in 16,
+which is 56 minutes of one core's work. (Two scripts did that, on one computer. Since 31
+December `tools/share.py` does, on both: [sharing-work.md](sharing-work.md).)
 
 Running them so brought out one slip in the tool itself: "nothing is left held when it's
 over" found 160 bytes still held after a program that shares its work out, and 160 fewer

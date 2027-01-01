@@ -15,6 +15,7 @@
 | [real-pc-guide.md](real-pc-guide.md) | Making a USB stick and starting a real PC from it, Secure Boot included |
 | [raspberry-pi.md](raspberry-pi.md) | Theos on a Raspberry Pi 4: the stick, what works, how it starts |
 | [development.md](development.md) | Building, running and testing in QEMU; boot options; the release hook |
+| [sharing-work.md](sharing-work.md) | How a long list of work (the checks, planted mistakes, builds) is spread over the computers there are, by `tools/share.py`; how to lay out a long plan; what goes where |
 | [network.md](network.md) | The local network: how Theos reaches the printers in the house and why it can't reach the internet; which cards; what Wi-Fi itself still needs |
 | [encryption.md](encryption.md) | Locking things: what was asked for and decided (every part optional, the person chooses, no key that restores everything unless asked for), locked files in Files and the tool that opens them on another computer, the cipher and the passphrase work and why, the locked file laid out byte by byte, the random numbers keys are drawn from, what it doesn't do, and the plan (locked folders, a person's things, the partition, the drive, the security chip, sharing) |
 | [3d-graphics.md](3d-graphics.md) | Theos's own 3D graphics core: why it follows Vulkan, what it does, how it's checked, what Vulkan, DirectX and Proton would still need |

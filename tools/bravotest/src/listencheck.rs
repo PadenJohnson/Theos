@@ -368,7 +368,7 @@ fn part_given() {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    let folder = crate::host_parts::home().join("../../src/parts");
     crate::host_parts::given("listen", &crate::seen::text(folder.join("listen.bravo")).unwrap_or_default(), &folder);
 }
 

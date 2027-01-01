@@ -1052,7 +1052,7 @@ fn saving(files: &[(String, u32, Vec<u8>)]) -> Result<(usize, usize), String> {
 
 /// (`rounds`: how many files are made up; `PDF_ROUNDS` says otherwise.)
 pub fn exact(score: &mut Score, rounds: usize) {
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
+    let folder = crate::host_parts::home().join("../../src/pdf");
     for p in ["things", "unpack", "locks", "document", "save", "pagewords", "func", "pdf"] {
         crate::six::part(score, &folder, p);
     }
@@ -1062,7 +1062,7 @@ pub fn exact(score: &mut Score, rounds: usize) {
     let quiet = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
     let first_only = std::env::var_os("PDF_FIRST").is_some();
-    let folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf"), std::path::PathBuf::from);
+    let folder = std::env::var_os("BRAVO_PARTS").map_or_else(|| crate::host_parts::home().join("../../src/pdf"), std::path::PathBuf::from);
     crate::host_parts::given("pieces", PIECES, &folder);
     let done = std::panic::catch_unwind(pieces).unwrap_or_else(|_| Err(String::from("something stopped the program")));
     let read = std::panic::catch_unwind(things).unwrap_or_else(|_| Err(String::from("something stopped the program")));
@@ -1262,7 +1262,7 @@ pub fn words_only(score: &mut Score) {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
+    let folder = crate::host_parts::home().join("../../src/pdf");
     crate::host_parts::given("pieces", PIECES, &folder);
     let said = page_words();
     score.check(&format!("pdf: the words on pages are read as they should be ({} made-up pages)", said.as_ref().unwrap_or(&0)), said.is_ok(), || said.clone().err().unwrap_or_default());
@@ -1275,7 +1275,7 @@ pub fn words(paths: &[String]) -> i32 {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
-    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf");
+    let folder = crate::host_parts::home().join("../../src/pdf");
     crate::host_parts::given("pieces", PIECES, &folder);
     let plain = std::env::var_os("PDF_WORDS_PLAIN").is_some();
     let mut bad = 0;
@@ -1670,7 +1670,7 @@ pub fn functions_only(score: &mut Score, rounds: usize) {
     crate::host_parts::with_machine_code(|code| {
         bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
     });
-    crate::six::part(score, &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/pdf"), "func");
+    crate::six::part(score, &crate::host_parts::home().join("../../src/pdf"), "func");
     functions_checked(score, rounds, &own_files());
 }
 

@@ -1203,7 +1203,7 @@ static NAMED: std::sync::OnceLock<String> = std::sync::OnceLock::new();
 /// Where a program's other files are: beside the program named on the command line; for the
 /// tests, `tests/used` (`use "shapes"` in a test is `tests/used/shapes.bravo`).
 fn used() -> PathBuf {
-    BESIDE.get().cloned().unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/used"))
+    BESIDE.get().cloned().unwrap_or_else(|| crate::host_parts::home().join("tests/used"))
 }
 
 /// A program's text made ready to run, its other files looked for in `folder`.
@@ -1224,7 +1224,7 @@ fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result
     let own = own.to_string();
     // (Beside it; or, for one of Theos's own apps, among the kernel's parts, which Theos
     // carries for them as well: the Clock uses `alarms`.)
-    let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    let parts = crate::host_parts::home().join("../../src/parts");
     let mut code = bravo::compile_for(source, &own, &mut |name| crate::seen::text(folder.join(format!("{}.bravo", name))).or_else(|e| if folder.ends_with("apps/bravo") { crate::seen::text(parts.join(format!("{}.bravo", name))) } else { Err(e) }).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     let mut machine: Option<Vec<u8>> = None;
@@ -1616,7 +1616,7 @@ mod seen {
             // project's fonts, samples and pictures.
             let mut trees: Vec<PathBuf> = vec![PathBuf::from("/usr/share/fonts")];
             for inside in ["fonts", "samples", "assets"] {
-                trees.push(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").join(inside));
+                trees.push(crate::host_parts::home().join("../..").join(inside));
             }
             if let Some(home) = std::env::var_os("HOME") {
                 if let Ok(read) = std::fs::read_dir(Path::new(&home).join(".cache")) {
@@ -1649,7 +1649,7 @@ mod seen {
     }
 
     fn kept(group: &str) -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("target/remembered").join(format!("{}.txt", group.replace(|c: char| !c.is_ascii_alphanumeric(), "-")))
+        crate::host_parts::home().join("target/remembered").join(format!("{}.txt", group.replace(|c: char| !c.is_ascii_alphanumeric(), "-")))
     }
 
     /// The checks that passed in a group the last time, if nothing it read has changed
@@ -1682,7 +1682,7 @@ mod seen {
     /// nothing it read has changed, in which case that's said again. (Not when expected
     /// results are being written anew.)
     ///
-    /// `BRAVOTEST_GROUPS=fat,media`: only those of the groups (`tools/bravotest/suite.sh`,
+    /// `BRAVOTEST_GROUPS=fat,media`: only those of the groups (`tools/lists/suite`,
     /// which runs them side by side).
     pub fn group(score: &mut super::Score, group: &str, work: impl FnOnce(&mut super::Score)) {
         if std::env::var("BRAVOTEST_GROUPS").is_ok_and(|only| !only.split(',').any(|one| one == group)) {
@@ -1749,7 +1749,7 @@ fn differ(want: &str, got: &str) -> String {
 }
 
 fn tests() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests")
+    crate::host_parts::home().join("tests")
 }
 
 /// The `.bravo` files of one of the test folders, in order.
@@ -1835,7 +1835,7 @@ fn from_files(score: &mut Score) {
     // The apps Theos ships that are written in Bravo (`apps/bravo`): each is right, is in
     // the standard form, does what its script in `tests/apps` says (told the short way),
     // does the same with machine code as without, and leaves nothing held.
-    let shipped = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/bravo");
+    let shipped = crate::host_parts::home().join("../../apps/bravo");
     let mut apps: Vec<PathBuf> = std::fs::read_dir(&shipped).map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "bravo")).collect()).unwrap_or_default();
     apps.sort();
     for path in apps {
@@ -2071,7 +2071,7 @@ fn no_room(score: &mut Score) {
 /// Every word of every sub-language is in the language's document (`docs/language.md`): a
 /// word nobody is told about might as well not be there.
 fn words_are_written_down(score: &mut Score) {
-    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs");
+    let docs = crate::host_parts::home().join("../../docs");
     for file in ["language.md", "bravo-guide.md"] {
         let doc = crate::seen::text(docs.join(file)).unwrap_or_default();
         let there = |name: &str| doc.contains(&format!("`{}(", name)) || doc.contains(&format!("`{}`", name));
@@ -2092,7 +2092,7 @@ fn words_are_written_down(score: &mut Score) {
 /// whole program in it (the parts fenced with ```bravo) passes the checker, and is in the
 /// standard form already, so what the guide shows is what Tidy would leave.
 fn the_guide_is_right(score: &mut Score) {
-    let guide = crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/bravo-guide.md")).unwrap_or_default();
+    let guide = crate::seen::text(crate::host_parts::home().join("../../docs/bravo-guide.md")).unwrap_or_default();
     let mut programs: Vec<(usize, String)> = Vec::new();
     let mut inside: Option<(usize, String)> = None;
     for (k, line) in guide.lines().enumerate() {
@@ -2132,7 +2132,7 @@ fn the_guide_is_right(score: &mut Score) {
 /// Bravo's own library files, by name: what a program's `use "space"` finds.
 fn library(name: &str) -> Result<String, String> {
     match name {
-        "space" => crate::seen::text(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/shaders/space.bravo")).map_err(|e| e.to_string()),
+        "space" => crate::seen::text(crate::host_parts::home().join("../../src/g3d/shaders/space.bravo")).map_err(|e| e.to_string()),
         _ => Err(format!("there's no `{}` here", name)),
     }
 }
@@ -2142,7 +2142,7 @@ fn library(name: &str) -> Result<String, String> {
 /// shader made into the instructions a graphics chip's driver is handed (what those draw
 /// is held to the Rust shaders' pictures by `tools/g3dtest shade`).
 fn shaders_are_right(score: &mut Score) {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/shaders");
+    let dir = crate::host_parts::home().join("../../src/g3d/shaders");
     let mut names: Vec<String> = std::fs::read_dir(&dir).map(|d| d.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".bravo")).map(String::from)).collect()).unwrap_or_default();
     names.sort();
     score.check("shaders: the library of space and the lit shader are there", names.iter().any(|n| n == "space") && names.iter().any(|n| n == "lit"), || format!("{:?}", names));
@@ -2150,7 +2150,7 @@ fn shaders_are_right(score: &mut Score) {
     // a processor's own code; what their code works out is `g3dtest shade`'s to hold to the
     // instructions): each in the standard form and passing the checker, and each making
     // nothing of what it has no instruction for.
-    let makers = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/g3d/makers");
+    let makers = crate::host_parts::home().join("../../src/g3d/makers");
     let mut maker_names: Vec<String> = std::fs::read_dir(&makers).map(|d| d.filter_map(|e| e.ok()).filter_map(|e| e.file_name().to_str().and_then(|n| n.strip_suffix(".bravo")).map(String::from)).collect()).unwrap_or_default();
     maker_names.sort();
     score.check("shaders: the code maker for ARM is there", maker_names.iter().any(|n| n == "arm64"), || format!("{:?}", maker_names));
@@ -2633,7 +2633,7 @@ fn work(args: Vec<String>) -> i32 {
         // a hundred thousand times over: for a profiler.
         Some("engine") if args.get(1).is_some_and(|a| a == "edid") => {
             COUNTED.store(false, Relaxed);
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             let source = crate::seen::text(folder.join("edid.bravo")).unwrap_or_default();
             let Ok(code) = compiled(&source, &folder) else { return 1 };
             let made = made_edids();
@@ -2651,13 +2651,13 @@ fn work(args: Vec<String>) -> i32 {
         // The six parts of 20 December against the Rust by themselves.
         Some("six") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            six::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            six::exact(&mut score, &crate::host_parts::home().join("../../src/parts"));
             score.bad as i32
         }
         // The FAT family's reading (21 December), by itself.
         Some("fat") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "fat");
             // (`bravotest fat files IMAGE`: every file's length and CRC-32 as the Rust that
             // was replaced reads them, for the kernel's `selftest=files` to be held to.)
@@ -2685,7 +2685,7 @@ fn work(args: Vec<String>) -> i32 {
         // how long a report takes.)
         Some("hid") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "hid");
             if args.get(1).map(|s| s.as_str()) == Some("speed") {
                 host_parts::with_machine_code(|code| {
@@ -2712,7 +2712,7 @@ fn work(args: Vec<String>) -> i32 {
         // each damaged one the Rust stopped on. `media speed`: how long each way takes.)
         Some("media") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
+            let folder = crate::host_parts::home().join("../../src/media");
             for name in ["film", "mp4", "mkv", "avi", "song", "flac", "caf", "ogg", "mpeg", "media"] {
                 six::part(&mut score, &folder, name);
             }
@@ -2732,7 +2732,7 @@ fn work(args: Vec<String>) -> i32 {
         // stopped, if it did.)
         Some("files") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "filesui");
             match args.get(1).map(|s| s.as_str()) {
                 Some("speed") => filescheck::speed(),
@@ -2744,7 +2744,7 @@ fn work(args: Vec<String>) -> i32 {
         // many windows are made up; `SETTINGS_LOUD=1`: where the old Rust stopped, if it did.)
         Some("settings") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "settingsui");
             match args.get(1).map(|s| s.as_str()) {
                 Some("speed") => settingscheck::speed(),
@@ -2757,7 +2757,7 @@ fn work(args: Vec<String>) -> i32 {
         // old Rust stopped, if it did.)
         Some("pdfui") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src");
+            let folder = crate::host_parts::home().join("../../apps/docs/src");
             six::part(&mut score, &folder, "pdfui");
             pdfuicheck::exact(&mut score);
             score.bad as i32
@@ -2767,7 +2767,7 @@ fn work(args: Vec<String>) -> i32 {
         // stopped, if it did.)
         Some("dock") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "dockui");
             dockcheck::exact(&mut score);
             score.bad as i32
@@ -2776,7 +2776,7 @@ fn work(args: Vec<String>) -> i32 {
         // `MENU_LOUD`, as the taskbar's.)
         Some("menu") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "menuui");
             menucheck::exact(&mut score);
             score.bad as i32
@@ -2793,7 +2793,7 @@ fn work(args: Vec<String>) -> i32 {
         }
         Some("compiler") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "compiler_words");
             six::part(&mut score, &folder, "compiler_tree");
             six::part(&mut score, &folder, "compiler_form");
@@ -2825,7 +2825,7 @@ fn work(args: Vec<String>) -> i32 {
         // Audio CDs (25 December), by themselves.
         Some("audiocd") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "audiocd");
             cdaudio::exact(&mut score);
             score.bad as i32
@@ -2834,7 +2834,7 @@ fn work(args: Vec<String>) -> i32 {
         // way they can be, a few seconds each; `bitlocker speed`: only how long it takes.)
         Some("bitlocker") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "bitlocker");
             match args.get(1).map(|s| s.as_str()) {
                 Some("speed") => {
@@ -2910,10 +2910,10 @@ fn work(args: Vec<String>) -> i32 {
                 return listencheck::hear(&args[1..]);
             }
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "listen");
-            six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "listen_writer");
+            six::part(&mut score, &crate::host_parts::home().join("../../src/parts"), "listen");
+            six::part(&mut score, &crate::host_parts::home().join("../../src/parts"), "listen_writer");
             listencheck::exact(&mut score);
-            six::part(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"), "dictation");
+            six::part(&mut score, &crate::host_parts::home().join("../../src/parts"), "dictation");
             listencheck::exact_dictation(&mut score);
             score.bad as i32
         }
@@ -2922,7 +2922,7 @@ fn work(args: Vec<String>) -> i32 {
         // NTFS's reading (22 December), by itself.
         Some("ntfs") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "ntfs");
             // (`bravotest ntfs speed`: only how long it takes.)
             // (`bravotest ntfs speed`: only how long it takes. `bravotest ntfs files IMAGE`:
@@ -2939,7 +2939,7 @@ fn work(args: Vec<String>) -> i32 {
         // Reading aloud's text side (24 December), by itself.
         Some("speaking") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "speaking");
             match args.get(1).map(|s| s.as_str()) {
                 Some("speed") => speaking::speed(),
@@ -2950,7 +2950,7 @@ fn work(args: Vec<String>) -> i32 {
         // Partition tables (23 December), by themselves.
         Some("partitions") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "partitions");
             tables_check::exact(&mut score);
             score.bad as i32
@@ -2958,7 +2958,7 @@ fn work(args: Vec<String>) -> i32 {
         // CDs, DVDs and the Mac's drives (23 December), by themselves.
         Some("discs") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             for p in ["iso", "udf", "mac"] {
                 six::part(&mut score, &folder, p);
             }
@@ -2976,7 +2976,7 @@ fn work(args: Vec<String>) -> i32 {
         // ext2/3/4's reading (22 December), by itself.
         Some("ext") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let folder = crate::host_parts::home().join("../../src/parts");
             six::part(&mut score, &folder, "ext");
             six::part(&mut score, &folder, "linux");
             // (`bravotest ext speed`: only how long it takes. `ext profile`: the part's
@@ -3009,31 +3009,31 @@ fn work(args: Vec<String>) -> i32 {
         // Songs' tags and photos' EXIF (21 December), by themselves.
         Some("tags") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            tags::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            tags::exact(&mut score, &crate::host_parts::home().join("../../src/parts"));
             score.bad as i32
         }
         // The five of 20 December, last, by themselves.
         Some("five") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            five::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            five::exact(&mut score, &crate::host_parts::home().join("../../src/parts"));
             score.bad as i32
         }
         // The seven of 20 December, later, by themselves.
         Some("seven") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            seven::exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            seven::exact(&mut score, &crate::host_parts::home().join("../../src/parts"));
             score.bad as i32
         }
         // The days and the sky against the Rust by themselves (for a profiler).
         Some("days") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            days_exact(&mut score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts"));
+            days_exact(&mut score, &crate::host_parts::home().join("../../src/parts"));
             score.bad as i32
         }
         // Every key of every layout in every state against the Rust (some minutes).
         Some("keys") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
-            let parts = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+            let parts = crate::host_parts::home().join("../../src/parts");
             keys_exact(&mut score, &parts, 1);
             keys_typed(&mut score, &parts);
             score.bad as i32
@@ -3234,7 +3234,7 @@ fn main() {
 fn engine(only_native: bool) -> i32 {
     // (Timed as the kernel runs: with no count of memory kept. Nothing here checks it.)
     COUNTED.store(false, Relaxed);
-    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let here = crate::host_parts::home();
     let source = crate::seen::text(here.join("tests/engine/inflate.bravo")).expect("tests/engine/inflate.bravo");
     // How long a program takes to be made ready (as Theos does each time one starts: read
     // and checked, turned into instructions, then machine code), best of five.
@@ -4609,7 +4609,7 @@ fn made_clock_files() -> Vec<String> {
 /// them damaged at random, and on real monitors' EDIDs where this computer has some; with
 /// machine code and without. And each part in the standard form.
 fn parts_exact(score: &mut Score) {
-    let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/parts");
+    let folder = crate::host_parts::home().join("../../src/parts");
     let Ok(source) = crate::seen::text(folder.join("edid.bravo")) else {
         score.check("parts: src/parts/edid.bravo is there", false, String::new);
         return;
@@ -4786,11 +4786,11 @@ fn parts_exact(score: &mut Score) {
         compilercheck::exact_asked(score);
     });
     seen::group(score, "pdfui", |score| {
-        six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");
+        six::part(score, &crate::host_parts::home().join("../../apps/docs/src"), "pdfui");
         pdfuicheck::exact(score);
     });
     seen::group(score, "media", |score| {
-        let films = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../src/media");
+        let films = crate::host_parts::home().join("../../src/media");
         for name in ["film", "mp4", "mkv", "avi", "song", "flac", "caf", "ogg", "mpeg", "media"] {
             six::part(score, &films, name);
         }
@@ -5024,7 +5024,7 @@ fn timers_right(score: &mut Score, code: &bravo::code::Code) {
 }
 
 fn engine_exact(score: &mut Score) {
-    let here = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let here = crate::host_parts::home();
     let Ok(source) = crate::seen::text(here.join("tests/engine/inflate.bravo")) else {
         score.check("engine: tests/engine/inflate.bravo is there", false, String::new);
         return;

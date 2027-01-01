@@ -262,8 +262,8 @@ Newest first; each has its account, with figures, in
   copy of every row, each time), a function's lines moved to new places over and over,
   and functions made twice; now 13 with nothing else running, 5.4 times the Rust's.
   430 mistakes planted, 364 found; what the rest showed wasn't tried is tried now. **The
-  checks run side by side**: `tools/bravotest/compiler.sh` (a share for each core) and
-  `suite.sh` (the whole suite, 1,562 checks: 56 minutes of work in 16).
+  checks run side by side**: a share for each core, the whole
+  suite's 56 minutes of work in 16 (and on both Pis in 12: `tools/share.py suite`).
 - **Theos building itself: values into instructions** (31 December, midday). Stage B's
   third piece, and the first that makes instructions: `src/parts/compiler_steps.bravo`
   (1,343 lines; `lower.rs`'s `value` and what it rests on, some 850 lines). A function's

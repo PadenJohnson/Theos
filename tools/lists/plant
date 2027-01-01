@@ -1,0 +1,14 @@
+#!/bin/bash
+# Mistakes planted in one of the parts in Bravo (tools/bravotest/plant.py), shared out:
+#   tools/share.py --low plant PART COUNT CHECK [NAME=VALUE...]
+# PART: its file in src/parts without .bravo; COUNT: how many mistakes; CHECK: bravotest's
+# argument for the check that should find them; then what to set for it. In shares of some
+# eight mistakes (EACH); the same mistakes every time.
+part=$1; count=$2; check=$3; shift 3 || exit 1
+host=$(uname -m)-unknown-linux-gnu; tool=tools/bravotest/target/$host/release/bravotest
+echo "before :: cd tools/bravotest && cargo build -q --release --target $host --bin bravotest"
+echo "built :: $tool"
+n=$(( (count + ${EACH:-8} - 1) / ${EACH:-8} ))
+for k in $(seq 0 $((n - 1))); do
+    echo "plant-$part-$k-of-$n minutes=4 :: $* PLANT_SECONDS=\${PLANT_SECONDS:-600} PLANT_SHARD=$k/$n python3 tools/bravotest/plant.py src/parts/$part.bravo $count -- \$PWD/$tool $check"
+done
