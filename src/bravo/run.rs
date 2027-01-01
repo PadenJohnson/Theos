@@ -29,7 +29,7 @@
 
 use alloc::collections::{BTreeMap, VecDeque};
 use alloc::format;
-use super::share::Counted;
+use super::share::{Counted, Row};
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -260,9 +260,9 @@ pub enum Value {
     List(Counted<Items>),
     Table(Counted<Entries>),
     /// Which record, and its fields in order.
-    Record(u32, Counted<Items>),
+    Record(u32, Row<Value>),
     /// Which choice, which of its cases, and what the case holds (if it holds anything).
-    Case(u16, u16, Option<Counted<Items>>),
+    Case(u16, u16, Option<Row<Value>>),
     /// A `maybe` without a value (and what a function that gives nothing back gives).
     Nothing,
     /// A colour (the `graphics` sub-language's), as red, green and blue in 24 bits.
@@ -424,7 +424,8 @@ fn packed_len(v: &Value) -> Option<usize> {
     }
 }
 
-/// A list's items, a record's fields, or what a case holds.
+/// A list's items. (A record's fields and what a case holds are never more or fewer, and are
+/// held in one piece: `share::Row`.)
 #[derive(Clone, Default)]
 #[repr(transparent)]
 pub struct Items(pub Vec<Value>);
@@ -453,6 +454,16 @@ impl core::ops::Deref for Entries {
 impl core::ops::DerefMut for Entries {
     fn deref_mut(&mut self) -> &mut BTreeMap<Key, Value> {
         &mut self.0
+    }
+}
+
+impl super::share::Holds for Value {
+    #[inline]
+    fn row(self) -> Result<Row<Value>, Value> {
+        match self {
+            Value::Record(_, row) | Value::Case(_, _, Some(row)) => Ok(row),
+            other => Err(other),
+        }
     }
 }
 
@@ -511,10 +522,15 @@ impl Value {
                     *b = Counted::new((**b).clone());
                 }
             }
-            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => {
+            Value::List(_) | Value::Record(..) | Value::Case(_, _, Some(_)) => {
                 // (A copy of its own first, if it's held elsewhere too; then what it holds:
                 // whole numbers and the like hold nothing, and aren't gone into.)
-                for v in Counted::make_mut(items).iter_mut() {
+                let inside = match self {
+                    Value::List(items) => Counted::make_mut(items).as_mut_slice(),
+                    Value::Record(_, row) | Value::Case(_, _, Some(row)) => Row::make_mut(row),
+                    _ => &mut [],
+                };
+                for v in inside {
                     if !matches!(v, Value::Whole(_) | Value::Number(_) | Value::Truth(_) | Value::Nothing | Value::Colour(_)) && !v.own(deep + 1) {
                         return false;
                     }
@@ -541,7 +557,8 @@ impl Value {
     /// A list's items, a record's fields or what a case holds (none for anything else).
     pub fn items(&self) -> &[Value] {
         match self {
-            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => items.as_slice(),
+            Value::List(items) => items.as_slice(),
+            Value::Record(_, row) | Value::Case(_, _, Some(row)) => row,
             _ => &[],
         }
     }
@@ -565,7 +582,8 @@ impl Value {
     /// holds them (none for anything else).
     pub fn into_items(self) -> Vec<Value> {
         match self {
-            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => {
+            Value::Record(_, row) | Value::Case(_, _, Some(row)) => Row::into_vec(row),
+            Value::List(items) => {
                 if Counted::alone(&items) {
                     Counted::into_inner(items).map_or(Vec::new(), |mut i| core::mem::take(&mut i.0))
                 } else {
@@ -612,11 +630,12 @@ impl Value {
 fn take_apart(mut pile: Vec<Value>) {
     while let Some(v) = pile.pop() {
         match v {
-            Value::List(rc) | Value::Record(_, rc) | Value::Case(_, _, Some(rc)) => {
+            Value::List(rc) => {
                 if let Some(mut items) = Counted::into_inner(rc) {
                     pile.append(&mut items.0);
                 }
             }
+            Value::Record(_, row) | Value::Case(_, _, Some(row)) => Row::onto(row, &mut pile),
             Value::Table(rc) => {
                 if let Some(mut entries) = Counted::into_inner(rc) {
                     pile.extend(core::mem::take(&mut entries.0).into_values());
@@ -1293,7 +1312,7 @@ fn same(a: &Value, b: &Value) -> bool {
                 }
             }
             (Value::Record(r, x), Value::Record(t, y)) if r == t => {
-                if !Counted::ptr_eq(x, y) {
+                if !Row::ptr_eq(x, y) {
                     pile.extend(x.iter().zip(y.iter()));
                 }
             }
@@ -1482,6 +1501,14 @@ fn own<'a>(items: &'a mut Counted<Items>, room: &mut Room) -> Res<&'a mut Items>
     Ok(Counted::make_mut(items))
 }
 
+/// A record's fields to change, likewise.
+fn own_row<'a>(row: &'a mut Row<Value>, room: &mut Room) -> Res<&'a mut [Value]> {
+    if !Row::alone(row) {
+        room.takes(row.len() * VALUE + HEAD)?;
+    }
+    Ok(Row::make_mut(row))
+}
+
 /// The most room a list emptied where it is keeps (in bytes: 256 values, or four thousand
 /// bytes of a list of bytes). One with more is let go of for a new one, so a program that
 /// empties a big list has its memory back.
@@ -1510,7 +1537,7 @@ fn empty_place<'s>(stack: &'s mut [Value], room: &mut Room, base: usize, p: &Pla
         Place::Local(slot) => stack.get_mut(base + *slot as usize),
         Place::Field(record, k) => match (&**record, k) {
             (Place::Local(slot), k) => match stack.get_mut(base + *slot as usize) {
-                Some(Value::Record(_, fields)) => own(fields, room)?.get_mut(*k as usize),
+                Some(Value::Record(_, fields)) => own_row(fields, room)?.get_mut(*k as usize),
                 _ => None,
             },
             _ => None,
@@ -1914,7 +1941,7 @@ fn place<'s>(stack: &'s mut [Value], room: &mut Room, root: usize, steps: &[Step
     let mut cur = &mut stack[root];
     for s in steps {
         cur = match (cur, s) {
-            (Value::Record(_, fields), Step::Field(k)) => &mut own(fields, room)?[*k as usize],
+            (Value::Record(_, fields), Step::Field(k)) => &mut own_row(fields, room)?[*k as usize],
             (Value::List(items), Step::Item(i, line)) => {
                 let n = items.len();
                 if *i < 1 || *i as u64 > n as u64 {
@@ -2582,7 +2609,7 @@ impl<'a> Machine<'a> {
             Ins::SetField(record, k, src) => {
                 let v = grab!(src);
                 let Value::Record(_, fields) = &mut self.stack[base + record as usize] else { return broken() };
-                own(fields, &mut self.room)?[k as usize] = v;
+                own_row(fields, &mut self.room)?[k as usize] = v;
             }
             Ins::SetItem(list, index, src) => {
                 let v = grab!(src);
@@ -3130,7 +3157,7 @@ impl<'a> Machine<'a> {
                     Ins::SetField(record, k, src) => {
                         let v = grab!(src);
                         let Value::Record(_, fields) = &mut self.stack[base + record as usize] else { return broken() };
-                        tri!(own(fields, &mut self.room))[k as usize] = v;
+                        tri!(own_row(fields, &mut self.room))[k as usize] = v;
                     }
                     Ins::SetItem(list, index, src) => {
                         let v = grab!(src);
@@ -3859,19 +3886,22 @@ impl<'a> Machine<'a> {
     /// a text with worked-out parts.
     #[inline(never)]
     fn make(&mut self, e: &Expr, base: usize) -> Res<Value> {
-        let all = |m: &mut Self, of: &[Expr]| -> Res<Counted<Items>> {
+        let row = |m: &mut Self, of: &[Expr]| -> Res<Row<Value>> {
             m.room.takes(of.len() * VALUE + HEAD)?;
-            let mut out = Vec::with_capacity(of.len());
-            for e in of {
-                out.push(m.eval(e, base)?);
-            }
-            Ok(Counted::new(Items(out)))
+            Row::try_of(of.len(), |k| m.eval(&of[k], base))
         };
         Ok(match e {
-            Expr::Record(r, fields) => Value::Record(*r, all(self, fields)?),
+            Expr::Record(r, fields) => Value::Record(*r, row(self, fields)?),
             Expr::Case(c, k, held) if held.is_empty() => Value::Case(*c as u16, *k as u16, None),
-            Expr::Case(c, k, held) => Value::Case(*c as u16, *k as u16, Some(all(self, held)?)),
-            Expr::List(items) => Value::List(all(self, items)?),
+            Expr::Case(c, k, held) => Value::Case(*c as u16, *k as u16, Some(row(self, held)?)),
+            Expr::List(items) => {
+                self.room.takes(items.len() * VALUE + HEAD)?;
+                let mut out = Vec::with_capacity(items.len());
+                for e in items {
+                    out.push(self.eval(e, base)?);
+                }
+                Value::List(Counted::new(Items(out)))
+            }
             Expr::Table(pairs) => {
                 self.room.takes(pairs.len() * ENTRY + HEAD)?;
                 let mut out = BTreeMap::new();

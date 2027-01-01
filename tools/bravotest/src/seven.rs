@@ -23,7 +23,7 @@ fn sv(v: &Value) -> String {
         Value::Truth(t) => t.to_string(),
         Value::Text(t) => format!("{:?}", t.to_string()),
         Value::List(l) => format!("[{}]", l.0.iter().map(sv).collect::<Vec<_>>().join(", ")),
-        Value::Record(_, f) => format!("({})", f.0.iter().map(sv).collect::<Vec<_>>().join(", ")),
+        Value::Record(_, f) => format!("({})", f.iter().map(sv).collect::<Vec<_>>().join(", ")),
         Value::Number(n) => n.to_string(),
         _ => String::from("(something else)"),
     }

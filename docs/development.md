@@ -166,6 +166,7 @@ may point the other way now.)
 - [Theos building itself: what's asked before instructions are made (2026-12-31, morning)](#theos-building-itself-whats-asked-before-instructions-are-made-2026-12-31-morning)
 - [Theos building itself: values into instructions (2026-12-31, midday)](#theos-building-itself-values-into-instructions-2026-12-31-midday)
 - [Theos building itself: stage B done, a program made ready the same byte for byte (2026-12-31, evening)](#theos-building-itself-stage-b-done-a-program-made-ready-the-same-byte-for-byte-2026-12-31-evening)
+- [A record in one piece of memory (2026-12-31, night)](#a-record-in-one-piece-of-memory-2026-12-31-night)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10785,6 +10786,75 @@ after the next. The tool's threads were left to Rust's `thread::scope`, which wa
 their work to be done and not for them to be gone, and what a thread keeps for itself may
 be given back a moment later (a program of a few lines sees it 22 times in a hundred, and
 never once the threads are joined). They're joined now.
+
+## A record in one piece of memory (2026-12-31, night)
+
+The third thing recommended after the compiler's stage B was "records and lists made by
+machine code", for the speed of everything in Bravo. Looked into before anything was
+written: of the compiler's time from text to image, 28 parts in a hundred were memory
+taken and given back, and a record took **two** pieces: one with its count, saying where
+the second was, and the second with its fields. That's what a list needs, whose items come
+and go. A record has as many fields at its end as at its beginning, and a case as many
+things in it.
+
+**`share::Row`** is one piece: the count, how many there are, and the things themselves
+from the sixteenth byte on. `Value::Record` and `Value::Case` hold one; `Value::List` is as
+it was.
+
+- Machine code reads a field straight off the record's own address (`Maker::field`), a step
+  shorter each time: what it kept in a register from one instruction to the next was where
+  the fields are, and is now where the record is, which it had anyway.
+- `Row::try_of` works each field out into its place: no list made first and then moved.
+  One that can't be worked out (a program stopped part way) lets go of those before it.
+- **Letting go of a record in a record in a record** mustn't go as deep as they do: an app's
+  stack is small and a tree can be as deep as a program likes. A list's items go on a pile
+  of their own for that, which is itself memory to take. A row's wait on a pile threaded
+  through the rows themselves: one that's waiting has no use for its count, so that's where
+  the next one's address is, and the top half of its length says how many of its things are
+  gone. Nothing is taken to let go of something.
+- Kept machine code says format 20 (`image.rs`), and its layout two numbers more: where the
+  fields begin and where their number is.
+
+### Held, and what it gained
+
+- The language's 1,133 checks and the whole suite were the same the first time they ran.
+- **The row alone, under Rust's address sanitizer**: a pool of values that hold each other,
+  400,000 steps picked by chance (made, half made, changed, shown, taken apart, let go of),
+  four times over, with every other holder's value looked at after a change; 300,000 deep,
+  let go of from the top and from half way down on a small stack; four threads holding and
+  letting go of one at once. Ten mistakes planted in it, nine found there and the tenth (a
+  row that still says it's been shown to other cores after it's changed) by the tool's new
+  check, `bravotest ext owned`, which tries the same things without the sanitizer.
+- **Speed**: every Bravo file there is, from text to image by the compiler in Bravo, in
+  11.8 seconds where it took 13.1 (twice each in turn, nothing else running): 4.8 times the
+  Rust's time where it was 5.4. Machine code is a little smaller (the unpacker's 51,648
+  bytes where 52,556). The kernel's small parts (the unpacker, the EDID reader, the fuzzy
+  matching, a key typed) are as quick as they were, within what a timing wobbles: they make
+  few records.
+
+### Ten tools that didn't build
+
+The spreadsheet's Rust read a record the old way in a file only the kernel's build takes in,
+so the other tools that take in Theos's files were built too, and ten of them couldn't be:
+since 30 December `host_parts.rs`, which most of them share, had asked for something only
+`bravotest` has (what notes the files a group of checks reads), and `printtest` had lacked
+the films' part for some days as well. Nobody had run them since. `bravotest` hands that file
+its reader now, and the rest read plainly. **`tools/checktools.sh`** type-checks every host
+tool, in half a minute once built before: worth running after any change to a file a tool
+takes in. Run with the new records: `doctest` (and `formulas`: 586 formulas, 592 fills and
+3,103 help checks the same as the Rust's), `edittest` (251 checks), `acpitest ab` (forty
+laptops' firmware, 26,412 steps, the same) and `pdftest check`.
+
+### And by machine code alone?
+
+That was the recommendation: that machine code make records itself, without asking Rust. Looked
+into with this in place, by a profile of the compiler at work, and left: the Rust that's
+asked to make values (`help` and `Row::try_of`) is some 7 parts in a hundred of the time, and
+machine code would still have to ask for the memory. The largest single thing left is
+**the processor waiting for memory**: 14 parts in a hundred are two instructions in the
+piece of code that counts one more holder, which read a field of a tree's node, and then the
+count of what it holds, when neither is in the cache. That's the size of what's worked on
+and not work that can be left out.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

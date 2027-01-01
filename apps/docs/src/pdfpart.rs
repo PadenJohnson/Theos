@@ -5,8 +5,8 @@
 use alloc::vec::Vec;
 
 use crate::bravo::run::{self, Host, Limits};
-pub use crate::bravo::run::{Items, Value};
-pub use crate::bravo::share::Counted;
+pub use crate::bravo::run::Value;
+pub use crate::bravo::share::{Counted, Row};
 use crate::partrun::{part, with};
 
 part!(PDF, "pdf", theos_part_pdf, theos_part_pdf_end);

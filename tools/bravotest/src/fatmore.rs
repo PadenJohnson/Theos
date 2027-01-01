@@ -886,15 +886,15 @@ fn as_far_as_it_goes() -> Result<(), String> {
 /// be (in a row wherever there's room, from where the last were found, going round once; else
 /// the first there are), held to the plainest way of looking.
 fn free_rows() -> Result<usize, String> {
-    use bravotest::bravo::run::{Items, Packed};
-    use bravotest::bravo::share::Counted;
+    use bravotest::bravo::run::Packed;
+    use bravotest::bravo::share::{Counted, Row};
     use crate::host_parts::{ask_with, record_of, Value};
     struct Nobody;
     impl bravotest::bravo::run::Host for Nobody {
         fn show(&mut self, _: &str) {}
     }
     let (Some(volume), Some(geometry)) = (record_of("exfat", "Volume"), record_of("exfat", "ExGeometry")) else { return Err(String::from("the part has no such records")) };
-    let record = |k: u32, items: Vec<Value>| Value::Record(k, Counted::new(Items(items)));
+    let record = |k: u32, items: Vec<Value>| Value::Record(k, Row::from(items));
     let whole = |n: usize| Value::Whole(n as i64);
     let mut d = Dice(0xf4ee);
     let mut tried = 0;

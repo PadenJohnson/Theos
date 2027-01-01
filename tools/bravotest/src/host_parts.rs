@@ -12,7 +12,7 @@ pub use bravotest::appabi::bravo_values::Val;
 use bravotest::bravo::code::{Code, Type};
 use bravotest::bravo::run::{self, Host, Kept, Limits, Packed};
 pub use bravotest::bravo::run::{Items, Value};
-pub use bravotest::bravo::share::Counted;
+pub use bravotest::bravo::share::{Counted, Row};
 
 struct Quiet;
 
@@ -84,13 +84,21 @@ fn ready(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str) -> Option
         // (Or one the docs program carries for a window of its own.)
         folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src");
     }
-    let source = crate::seen::text(folder.join(format!("{}.bravo", part))).ok()?;
+    let source = source_of(&folder.join(format!("{}.bravo", part))).ok()?;
     Some(made(r, part, &source, &folder))
+}
+
+/// What reads a part's source, where a tool wants to know of it (`bravotest` notes what a
+/// group of checks read); just the file, for the other tools that take this file in.
+pub static READER: std::sync::OnceLock<fn(&Path) -> std::io::Result<String>> = std::sync::OnceLock::new();
+
+fn source_of(path: &Path) -> std::io::Result<String> {
+    READER.get().map_or_else(|| std::fs::read_to_string(path), |read| read(path))
 }
 
 /// A program made ready from its source, the files it uses read from a folder.
 fn made(r: &mut Vec<(String, Rc<RefCell<(Code, Kept)>>)>, part: &str, source: &str, folder: &Path) -> usize {
-    let read = |name: &str| crate::seen::text(folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
+    let read = |name: &str| source_of(&folder.join(format!("{}.bravo", name))).map_err(|e| e.to_string());
     let mut code = bravotest::bravo::compile_for(source, part, &mut |name| read(name), false).unwrap_or_else(|p| panic!("{}.bravo doesn't pass the checker: {:?}", part, p));
     if let Some(make) = MACHINE.with(|m| m.get()) {
         make(&mut code);
@@ -339,7 +347,7 @@ fn from_val(code: &Code, v: Val, t: &Type) -> Option<Value> {
                 return None;
             }
             let out: Option<Vec<Value>> = fields.into_iter().zip(&info.fields).map(|(f, (_, ft))| from_val(code, f, ft)).collect();
-            Value::Record(*r as u32, Counted::new(Items(out?)))
+            Value::Record(*r as u32, Row::from(out?))
         }
         _ => return None,
     })

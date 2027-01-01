@@ -24,7 +24,7 @@ pub use name::Name;
 pub use value::{obj, text, Value};
 
 use crate::bravo::run::{Items, Packed, Value as B};
-use crate::bravo::share::Counted;
+use crate::bravo::share::{Counted, Row};
 
 /// What went wrong (shown in the log, so its details are only ever printed).
 #[derive(Clone)]
@@ -219,7 +219,7 @@ impl<H: Host> crate::bravo::run::Host for Through<'_, H> {
 /// A field of a record the part gave back.
 fn field(v: &B, k: usize) -> B {
     match v {
-        B::Record(_, f) => f.0.get(k).cloned().unwrap_or(B::Nothing),
+        B::Record(_, f) => f.get(k).cloned().unwrap_or(B::Nothing),
         _ => B::Nothing,
     }
 }
@@ -427,6 +427,6 @@ fn flatten(v: &Value, out: u32, vals: &mut Vec<B>) -> usize {
         Value::Name(nm) => (5, 0, Vec::new(), Vec::new(), nm.as_string()),
         _ => (0, 0, Vec::new(), Vec::new(), String::new()),
     };
-    vals[me] = B::Record(out, Counted::new(Items(vec![B::Whole(kind), B::Whole(n), b_bytes(b), B::List(Counted::new(Items(items))), b_text(&words)])));
+    vals[me] = B::Record(out, Row::from(vec![B::Whole(kind), B::Whole(n), b_bytes(b), B::List(Counted::new(Items(items))), b_text(&words)]));
     me
 }

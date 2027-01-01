@@ -22,7 +22,7 @@ fn sv(v: &Value) -> String {
         Value::Text(t) => format!("{:?}", t.to_string()),
         Value::List(l) => format!("[{}]", l.0.iter().map(sv).collect::<Vec<_>>().join(", ")),
         Value::Bytes(b) => format!("[{}]", b.iter().map(|x| x.to_string()).collect::<Vec<_>>().join(", ")),
-        Value::Record(_, f) => format!("({})", f.0.iter().map(sv).collect::<Vec<_>>().join(", ")),
+        Value::Record(_, f) => format!("({})", f.iter().map(sv).collect::<Vec<_>>().join(", ")),
         Value::Number(n) => n.to_string(),
         _ => String::from("(something else)"),
     }
@@ -349,7 +349,7 @@ fn tables(score: &mut Score, folder: &Path) {
         same(&mut wrong, &format!("I/O APICs of {:02x?}", m), want, got.as_ref().map_or_else(|e| e.clone(), sv));
         if let Ok(g) = &got {
             let ov = match g {
-                Value::Record(_, f) => f.0[1].clone(),
+                Value::Record(_, f) => f[1].clone(),
                 _ => Value::Nothing,
             };
             for irq in 0..20u8 {

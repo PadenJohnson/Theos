@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 
 use super::file::PdfFile;
 use super::write::zlib;
-use crate::pdfpart::{ask, record_of, Counted, Items, Value};
+use crate::pdfpart::{ask, record_of, Counted, Row, Value};
 
 /// Something added on top of a page, in the page's own (PDF user space) points.
 #[derive(Clone, Debug)]
@@ -77,7 +77,7 @@ fn numbers(l: impl IntoIterator<Item = f32>) -> Value {
 
 /// One of the program's records.
 fn record(name: &str, fields: Vec<Value>) -> Option<Value> {
-    Some(Value::Record(record_of(name)?, Counted::new(Items(fields))))
+    Some(Value::Record(record_of(name)?, Row::from(fields)))
 }
 
 /// What was added to a page, as the program takes it (`Added`).

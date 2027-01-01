@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 
 use crate::fatcheck::Mem;
 use crate::fsshim::{DirEntry, FsError};
-use bravotest::bravo::run::Items;
+use bravotest::bravo::share::Row;
 use crate::six::Dice;
 use crate::Score;
 
@@ -381,7 +381,7 @@ fn pieces(score: &mut Score) {
             wrong.push(String::from("the part has no record called Name"));
             break;
         };
-        let names = Value::of_items(ents.iter().map(|(i, t, n)| Value::Record(record, bravotest::bravo::share::Counted::new(Items(vec![whole(0), whole(*i as u64), whole(*t as u64), bytes(n)])))).collect());
+        let names = Value::of_items(ents.iter().map(|(i, t, n)| Value::Record(record, Row::from(vec![whole(0), whole(*i as u64), whole(*t as u64), bytes(n)]))).collect());
         let was = old::leaf_block(&ents, block, tail);
         let now = ask("names_block", vec![names, whole(block as u64), whole(tail as u64)]).map(Value::into_bytes);
         if now.as_ref() != Some(&was) {

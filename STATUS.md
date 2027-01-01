@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,562 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,563 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,17 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **A record in one piece of memory** (31 December, night), for the speed of every part in
+  Bravo. A record took two pieces of memory, as a list must whose items come and go; its
+  fields never do, so it's one now (`share::Row`; what a case holds, too), and machine code
+  reads a field straight off the record's own address. The compiler in Bravo makes every
+  Bravo file there is ready in 11.8 seconds where it took 13.1 (4.8 times the Rust's time
+  where 5.4); the kernel's small parts are as they were. The row by itself was tried at
+  random under Rust's address sanitizer, 200,000 and more deep on a small stack, and by four
+  threads at once; ten mistakes planted in it, ten found. Records made by machine code
+  itself, as recommended, was looked into with that in place and left: it's some 7 parts in
+  a hundred of the time, and the largest thing left is the processor waiting for memory.
+  Kept machine code says format 20.
 - **Theos building itself: stage B done, a program made ready the same byte for byte**
   (31 December, evening). Statements, questions, `together`, apps
   (`compiler_body.bravo`), the tables and the bytes (`compiler_image.bravo`), and what
@@ -1794,11 +1805,11 @@ building itself", which says where it stands). In hand: step 1, the compiler in 
 Stage A (reading and checking) and stage B (instructions) were finished on 31 December:
 the compiler in Bravo makes the same image as the Rust's, byte for byte, of every
 program there is to try. Next, stage C: machine code (`native.rs`, `x64.rs`, `arm64.rs`,
-7,800 lines), to be read through and split into pieces as stage B was; the encoders
-(`arm64.rs`, `x64.rs`: an instruction's bytes, each held by itself) are the likely first.
-And alongside, for every part's speed, what records and lists cost to make and let go
-of ("The kernel in Bravo", 1): the compiler takes 5.4 times the Rust's time from text to
-image, and no one thing in it stands out any more.
+7,800 lines), read through and laid out in seven pieces (C1 to C7 there). C1, ARM's
+instructions as bytes, is the first: it needs nothing of the others.
+(For every part's speed, a record is one piece of memory since that night: the compiler
+takes 4.8 times the Rust's time from text to image, and no one thing in it stands out
+any more.)
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
@@ -2303,7 +2314,8 @@ Decided 18 December 2026 ("Decided" above); the first part is done ("Done lately
    eight, and a call's places are made and let go of in one sweep (the fuzzy matching 10%
    quicker, the EDID reader 12%). Measured and not built: a list's count and items in one
    piece of memory (at most half of the fuzzy matching's quarter in memory, and all of
-   machine code's list reading changed). Next: the machine code itself, and texts compared
+   machine code's list reading changed). (A record's are in one piece since 31 December, and
+   a case's: they're never more or fewer, so nothing of a list's had to change.) Next: the machine code itself, and texts compared
    in it.
    Measured each time on the unpacker against Rust (`bravotest engine`: 6.6 times slower
    now); parts move once it's within a little of Rust.

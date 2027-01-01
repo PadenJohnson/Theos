@@ -27,7 +27,7 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 
 use super::code::{Arg, Expr, Place, Share, TextPiece};
 use super::run::{by_key, stop, Entries, Frame, Host, Items, Key, Machine, Res, Task, Value, HEAD, VALUE};
-use super::share::{Counted, Places};
+use super::share::{Counted, Places, Row};
 use crate::math::par;
 
 /// The fewest items worth looking at for sharing out, and how much there has to be to work
@@ -93,9 +93,14 @@ pub(super) fn show(v: &Value) {
                 Counted::show(b);
             }
             // (Something marked already has everything in it marked: `share.rs`.)
-            Value::List(items) | Value::Record(_, items) | Value::Case(_, _, Some(items)) => {
+            Value::List(items) => {
                 if Counted::show(items) {
                     pile.extend(items.iter());
+                }
+            }
+            Value::Record(_, row) | Value::Case(_, _, Some(row)) => {
+                if Row::show(row) {
+                    pile.extend(row.iter());
                 }
             }
             Value::Table(t) => {

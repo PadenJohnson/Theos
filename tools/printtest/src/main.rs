@@ -27,6 +27,11 @@ mod host_parts;
 mod parts {
     pub use crate::host_parts::{ask, Val};
 }
+/// The films' and songs' program in Bravo (`src/media/media.bravo`), which the film readers
+/// built in here ask, read from its source as the kernel's parts are.
+#[allow(dead_code)]
+#[path = "../../bravotest/src/mediapart_host.rs"]
+mod mediapart;
 #[path = "../../../src/imgfmt/mod.rs"]
 #[allow(dead_code)]
 mod imgfmt;

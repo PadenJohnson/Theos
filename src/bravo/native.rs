@@ -40,7 +40,7 @@ use alloc::vec::Vec;
 
 use super::code::{Arg, Chunk, Code, Expr, Ins, Kind, Op, Place, TextPiece, NOWHERE};
 use super::run::{Items, Value};
-use super::share::Counted;
+use super::share::{Counted, Row, ROW_ITEMS, ROW_LEN};
 
 /// What machine code is told as it's gone into, and tells back: how many rounds of loops
 /// it may do before whoever runs the program is to be asked whether to carry on.
@@ -485,10 +485,10 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
                     }
                     // SAFETY: a place of the frame.
                     let Value::Record(_, fields) = (unsafe { &mut *frame.add(r as usize) }) else { return 1 };
-                    if !Counted::alone(fields) {
+                    if !Row::alone(fields) {
                         return 1;
                     }
-                    let Some(field) = Counted::make_mut(fields).0.get_mut(k as usize) else { return 1 };
+                    let Some(field) = Row::make_mut(fields).get_mut(k as usize) else { return 1 };
                     field
                 }
                 _ => return 1,
@@ -597,27 +597,28 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
             _ => Value::Nothing,
         }
     };
-    let made = |of: &[Expr], ctx: &mut Ctx| -> Option<Counted<Items>> {
+    // (Whether it may be made: every part there, and no more than may be taken without
+    // whoever runs the program being asked; counted if so.)
+    let may = |of: &[Expr], ctx: &mut Ctx| -> bool {
         let bytes = (of.len() * super::run::VALUE + super::run::HEAD) as u64;
         if of.len() > 4096 || !of.iter().all(there) || ctx.bytes + bytes > ctx.budget {
-            return None;
+            return false;
         }
         ctx.bytes += bytes;
-        Some(Counted::new(Items(of.iter().map(one).collect())))
+        true
     };
     let v = match e {
-        Expr::Record(r, fields) => match made(fields, ctx) {
-            Some(items) => Value::Record(*r, items),
-            None => return 1,
-        },
-        Expr::List(items) => match made(items, ctx) {
-            Some(items) => Value::List(items),
-            None => return 1,
-        },
-        Expr::Case(c, case, held) if !held.is_empty() => match made(held, ctx) {
-            Some(items) => Value::Case(*c as u16, *case as u16, Some(items)),
-            None => return 1,
-        },
+        Expr::Record(..) | Expr::List(_) | Expr::Case(..) => {
+            let (Expr::Record(_, of) | Expr::List(of) | Expr::Case(_, _, of)) = e else { return 1 };
+            if matches!(e, Expr::Case(..)) && of.is_empty() || !may(of, ctx) {
+                return 1;
+            }
+            match e {
+                Expr::Record(r, _) => Value::Record(*r, Row::of(of.len(), |k| one(&of[k]))),
+                Expr::Case(c, case, _) => Value::Case(*c as u16, *case as u16, Some(Row::of(of.len(), |k| one(&of[k])))),
+                _ => Value::List(Counted::new(Items(of.iter().map(one).collect()))),
+            }
+        }
         // `join(texts, between)`, as the interpreter joins them (each a text, or it's the
         // interpreter's): looked at first, made, and only then a working place emptied.
         Expr::Builtin(super::code::Builtin::Join, args, _) => {
@@ -773,6 +774,10 @@ pub struct Layout {
     /// (laid out as a list of bytes is, two and four bytes an item).
     pub int16: u8,
     pub int32: u8,
+    /// Where a record's fields begin in what its place points to, and where it says how many
+    /// there are (`share::Row`: one piece of memory, the fields in it).
+    pub fields: u32,
+    pub fields_len: u32,
     /// The byte that says a place holds a case of a choice, and where in the place the
     /// case's number is (two bytes). What it holds, if anything, is held as a record's
     /// fields are; a case that holds nothing has nought where they'd be.
@@ -796,6 +801,8 @@ impl Layout {
         }
         b[36] = self.case;
         b[37] = self.choice_at;
+        b[38] = self.fields as u8;
+        b[39] = self.fields_len as u8;
         b
     }
     pub fn from_bytes(b: &[u8; LAYOUT_BYTES]) -> Layout {
@@ -818,6 +825,8 @@ impl Layout {
             case_at: w(6),
             case: b[36],
             choice_at: b[37],
+            fields: b[38] as u32,
+            fields_len: b[39] as u32,
         }
     }
 }
@@ -863,7 +872,8 @@ pub fn layout() -> Option<Layout> {
     if nothing == tags.0 || nothing == tags.1 || nothing == tags.2 || core::mem::size_of::<Called>() != 32 {
         return None;
     }
-    // A list of three with room for seven, held twice: the words after its count.
+    // A list of three with room for seven, held twice: the words after its count. And a
+    // record of three: its count, how many, and the fields themselves.
     let mut items = Vec::with_capacity(7);
     items.extend([Value::Whole(1), Value::Whole(2), Value::Whole(3)]);
     let (at, room) = (items.as_ptr() as usize, items.capacity());
@@ -872,15 +882,26 @@ pub fn layout() -> Option<Layout> {
     }
     let held = Counted::new(Items(items));
     let list = Value::List(held.clone());
-    let record = Value::Record(0, held.clone());
     let place = Counted::address(&held);
-    if word(&list) != place as u64 || word(&record) != place as u64 {
+    if word(&list) != place as u64 {
+        return None;
+    }
+    let row = Row::of(3, |k| Value::Whole(k as i64));
+    let record = Value::Record(0, row.clone());
+    let row_place = Row::address(&row);
+    if word(&record) != row_place as u64 || row.as_ptr() as usize != row_place + ROW_ITEMS {
+        return None;
+    }
+    // SAFETY: a row's memory begins with its count and how many things it has (`share::Head`
+    // is laid out as written).
+    let row_words: [usize; 2] = unsafe { (row_place as *const [usize; 2]).read() };
+    if row_words != [2, 3] || ROW_LEN != 8 {
         return None;
     }
     // SAFETY: the place holds the count and then the list's three words (`share::Inner`
     // is laid out as written, and `Items` is its `Vec` and nothing else).
     let words: [usize; 4] = unsafe { (place as *const [usize; 4]).read() };
-    if words[0] != 3 {
+    if words[0] != 2 {
         return None;
     }
     let find = |want: usize| (1..4).find(|k| words[*k] == want).filter(|k| (1..4).filter(|j| words[*j] == want).count() == 1 && *k > 0);
@@ -937,10 +958,10 @@ pub fn layout() -> Option<Layout> {
     }
     // A case: what it holds where a record's fields are (or nought: nothing), and its
     // number two bytes somewhere in its first eight, found by two cases told apart.
-    let holding = Value::Case(0x1234, 0x5678, Some(held.clone()));
+    let holding = Value::Case(0x1234, 0x5678, Some(row.clone()));
     let bare = Value::Case(0x0102, 0x0304, None);
     let case = byte(&holding, 0);
-    if word(&holding) != place as u64 || word(&bare) != 0 || byte(&bare, 0) != case || [nothing, tags.0, tags.1, tags.2, kind, b_kind, more[0], more[1]].contains(&case) {
+    if word(&holding) != row_place as u64 || word(&bare) != 0 || byte(&bare, 0) != case || [nothing, tags.0, tags.1, tags.2, kind, b_kind, more[0], more[1]].contains(&case) {
         return None;
     }
     let pair = |v: &Value, at: usize| -> u16 {
@@ -972,6 +993,8 @@ pub fn layout() -> Option<Layout> {
         case,
         case_at: case_at as u32,
         choice_at: choice_at as u8,
+        fields: ROW_ITEMS as u32,
+        fields_len: ROW_LEN as u32,
     })
 }
 
@@ -2827,13 +2850,29 @@ impl<A: Asm> Maker<'_, A> {
         self.a.store_n(slot, f);
     }
 
-    /// Where a record's fields are, from the record in a place (`mine`: to `out` unless it's
-    /// held only here): the register the address is in. For one of the function's names, that's
+    /// The record in a place, into register 0 (`mine`: to `out` unless it's held only here):
+    /// its fields are in the same piece of memory, each where `field` says.
+    fn row(&mut self, slot: u32, mine: Option<Label>) {
+        self.ld(0, slot, HELD);
+        if let Some(out) = mine {
+            // (Held once, and not shown to other cores: the count is exactly one.)
+            self.a.load_at(2, 0, 0);
+            self.a.if_cmp_k(Cond::Ne, 2, 1, out);
+        }
+    }
+
+    /// Where a field is, from where its record is.
+    fn field(&self, k: u32) -> u32 {
+        self.lay.fields + k * VALUE
+    }
+
+    /// Where a record is, by the place it's in (`mine`: to `out` unless it's held only
+    /// here): the register its address is in. For one of the function's names, that's
     /// `FIELDS_REG`, where it's kept from one instruction to the next, and whether it's held
     /// only here is remembered once found (until anything gets one more holder); else 0.
     fn fields_at(&mut self, slot: u32, mine: Option<Label>) -> u8 {
         if slot >= self.chunk.locals {
-            self.items(slot, false, mine);
+            self.row(slot, mine);
             return 0;
         }
         if let Some((s, alone)) = self.fields_of {
@@ -2842,7 +2881,7 @@ impl<A: Asm> Maker<'_, A> {
             }
         }
         let alone = mine.is_some() || self.fields_of.is_some_and(|(s, alone)| s == slot && alone);
-        self.items(slot, false, mine);
+        self.row(slot, mine);
         self.a.mov(FIELDS_REG, 0);
         self.fields_of = Some((slot, alone));
         FIELDS_REG
@@ -4038,7 +4077,7 @@ impl<A: Asm> Maker<'_, A> {
             Ins::Field(d, record, field) if self.reads() == Kind::Counted && self.takes_counted(d) && field < 250 => {
                 self.make_way(d);
                 let base = self.fields_at(record, None);
-                self.fetch(At::On(base, field * VALUE), d);
+                self.fetch(At::On(base, self.field(field)), d);
             }
             Ins::SetItem(list, index, src) if self.kind(src) != Other && self.kind(index) == Whole => {
                 let out = self.out(pc);
@@ -4074,50 +4113,49 @@ impl<A: Asm> Maker<'_, A> {
                 self.a.if_cmp_k(Cond::Ne, 0, self.lay.case as i64, out);
                 self.ld(0, subject, HELD);
                 self.a.if_zero(0, true, out);
-                self.a.load_at(2, 0, self.lay.len);
+                self.a.load_at(2, 0, self.lay.fields_len);
                 self.a.number(1, i as i64);
                 self.a.if_below(1, 2, false, out);
-                self.a.load_at(0, 0, self.lay.items);
                 match reads {
                     Whole => match self.dest(d, false) {
-                        Some(r) => self.a.load_at(r, 0, i * VALUE + HELD),
+                        Some(r) => self.a.load_at(r, 0, self.field(i) + HELD),
                         None => {
-                            self.a.load_at(3, 0, i * VALUE + HELD);
+                            self.a.load_at(3, 0, self.field(i) + HELD);
                             self.put_whole(d, 3);
                         }
                     },
-                    Kind::Counted => self.fetch(At::On(0, i * VALUE), d),
-                    _ => self.copy_from(d, At::On(0, i * VALUE)),
+                    Kind::Counted => self.fetch(At::On(0, self.field(i)), d),
+                    _ => self.copy_from(d, At::On(0, self.field(i))),
                 }
             }
             Ins::Field(d, record, field) if self.reads() == Whole && self.free(d, Whole) && field < FIELDS => {
                 let base = self.fields_at(record, None);
                 match self.dest(d, false) {
-                    Some(r) => self.a.load_at(r, base, field * VALUE + HELD),
+                    Some(r) => self.a.load_at(r, base, self.field(field) + HELD),
                     None => {
-                        self.a.load_at(3, base, field * VALUE + HELD);
+                        self.a.load_at(3, base, self.field(field) + HELD);
                         self.put_whole(d, 3);
                     }
                 }
             }
             Ins::Field(d, record, field) if self.reads().plain() && self.free(d, self.reads()) && field < FIELDS => {
                 let base = self.fields_at(record, None);
-                self.copy_from(d, At::On(base, field * VALUE));
+                self.copy_from(d, At::On(base, self.field(field)));
             }
             Ins::SetField(record, field, src) if self.kind(src) != Other && field < FIELDS => {
                 let out = self.out(pc);
                 let base = self.fields_at(record, Some(out));
-                self.copy_to(At::On(base, field * VALUE), src);
+                self.copy_to(At::On(base, self.field(field)), src);
             }
             // The same with something counted (or nothing) out of a working place: what was in
             // the field is let go of, and it's moved in.
             Ins::SetField(record, field, src) if self.held(src) == Holds::Counted && src >= self.chunk.locals && field < FIELDS => {
                 let out = self.out(pc);
                 let base = self.fields_at(record, Some(out));
-                self.a.plus(3, base, field * VALUE);
+                self.a.plus(3, base, self.field(field));
                 self.a.call(self.shared.let_go);
                 let base = self.fields_at(record, None);
-                self.copy_to(At::On(base, field * VALUE), src);
+                self.copy_to(At::On(base, self.field(field)), src);
                 self.st_kind(src, self.lay.nothing);
             }
             Ins::SetItem(list, index, src) if self.on_bytes(pc) == 0 && self.held(src) == Holds::Counted && src >= self.chunk.locals && self.kind(index) == Whole => {
@@ -4309,9 +4347,9 @@ impl<A: Asm> Maker<'_, A> {
                 return false;
             }
             let base = self.fields_at(r, Some(out));
-            self.a.load_byte_at(2, base, k * VALUE);
+            self.a.load_byte_at(2, base, self.field(k));
             self.a.if_cmp_k(Cond::Ne, 2, self.packed(size) as i64, out);
-            self.a.load_at(0, base, k * VALUE + HELD);
+            self.a.load_at(0, base, self.field(k) + HELD);
             self.a.load_at(2, 0, 0);
             self.a.if_cmp_k(Cond::Ne, 2, 1, out);
             let at = self.src(i, 1);
@@ -4326,9 +4364,9 @@ impl<A: Asm> Maker<'_, A> {
             return true;
         }
         let base = self.fields_at(r, Some(out));
-        self.a.load_byte_at(2, base, k * VALUE);
+        self.a.load_byte_at(2, base, self.field(k));
         self.a.if_cmp_k(Cond::Ne, 2, self.lay.list as i64, out);
-        self.a.load_at(0, base, k * VALUE + HELD);
+        self.a.load_at(0, base, self.field(k) + HELD);
         self.a.load_at(2, 0, 0);
         self.a.if_cmp_k(Cond::Ne, 2, 1, out);
         let at = self.src(i, 1);
@@ -4384,7 +4422,7 @@ impl<A: Asm> Maker<'_, A> {
         // Where the value that's read out of is: the register its address is in, and how
         // many bytes on.
         let place = |m: &mut Self| match from {
-            Whence::Field(record, field) => (m.fields_at(record, None), field * VALUE),
+            Whence::Field(record, field) => (m.fields_at(record, None), m.field(field)),
             Whence::Constant(k) => {
                 m.a.ctx_load(0, CTX_CONSTANTS);
                 (0, k * VALUE)
@@ -4396,8 +4434,7 @@ impl<A: Asm> Maker<'_, A> {
             }
             let (base, at) = place(self);
             self.a.load_at(0, base, at + HELD);
-            self.a.load_at(0, 0, self.lay.items);
-            self.put_read(pc + 1, d, At::On(0, k * VALUE), 0);
+            self.put_read(pc + 1, d, At::On(0, self.field(k)), 0);
             return self.three_done();
         }
         let out = self.out(pc);
@@ -4708,10 +4745,10 @@ impl<A: Asm> Maker<'_, A> {
         // register 0; its count into 1.
         self.ld_byte(2, r, 0);
         self.a.if_cmp_k(Cond::Eq, 2, self.lay.nothing as i64, out);
-        self.items(r, false, Some(out));
-        self.a.load_byte_at(2, 0, k * VALUE);
+        self.row(r, Some(out));
+        self.a.load_byte_at(2, 0, self.field(k));
         self.a.if_cmp_k(Cond::Ne, 2, self.lay.list as i64, out);
-        self.a.load_at(0, 0, k * VALUE + HELD);
+        self.a.load_at(0, 0, self.field(k) + HELD);
         self.a.load_at(2, 0, 0);
         self.a.if_cmp_k(Cond::Ne, 2, 1, out);
         self.a.load_at(1, 0, self.lay.len);
@@ -4721,8 +4758,8 @@ impl<A: Asm> Maker<'_, A> {
         self.ask_room(out);
         self.fields_of = None;
         // (The list again: it may be another one now.)
-        self.items(r, false, None);
-        self.a.load_at(0, 0, k * VALUE + HELD);
+        self.row(r, None);
+        self.a.load_at(0, 0, self.field(k) + HELD);
         self.a.load_at(1, 0, self.lay.len);
         self.a.bind(fits);
         if counted && !take {
@@ -4821,10 +4858,10 @@ impl<A: Asm> Maker<'_, A> {
                 // (The record, there and held only here; then its field's list.)
                 self.ld_byte(2, slot, 0);
                 self.a.if_cmp_k(Cond::Eq, 2, self.lay.nothing as i64, out);
-                self.items(slot, false, Some(out));
-                self.a.load_byte_at(2, 0, k * VALUE);
+                self.row(slot, Some(out));
+                self.a.load_byte_at(2, 0, self.field(k));
                 self.a.if_cmp_k(Cond::Ne, 2, self.lay.list as i64, out);
-                self.a.load_at(0, 0, k * VALUE + HELD);
+                self.a.load_at(0, 0, self.field(k) + HELD);
             }
         }
         self.a.load_at(2, 0, 0);
@@ -5455,7 +5492,6 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
                         m.a.load_at(2, 0, 0);
                         m.a.if_cmp_k(Cond::Ne, 2, 1, shared);
                     }
-                    m.a.load_at(0, 0, m.lay.items);
                     m.a.mov(FIELDS_REG, 0);
                 }
                 let next = m.at[pc + 1];

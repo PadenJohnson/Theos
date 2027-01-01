@@ -521,7 +521,7 @@ impl Reader<'_> {
                         None => (self.default)(info.defaults.get(k)?.as_ref()?)?,
                     });
                 }
-                Value::Record(*r as u32, Counted::new(Items(out)))
+                Value::Record(*r as u32, out.into())
             }
             Type::Choice(c) => {
                 let info = &self.code.choices[*c];
@@ -540,7 +540,7 @@ impl Reader<'_> {
                     out.push(self.value(t, depth + 1)?);
                 }
                 self.after_one(Sym::RParen)?.then_some(())?;
-                Value::Case(*c as u16, k as u16, Some(Counted::new(Items(out))))
+                Value::Case(*c as u16, k as u16, Some(out.into()))
             }
             Type::Unit | Type::NothingYet | Type::EmptyList | Type::EmptyTable | Type::Wrong => return None,
         })

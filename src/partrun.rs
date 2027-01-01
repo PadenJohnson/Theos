@@ -10,7 +10,7 @@ use alloc::vec::Vec;
 
 use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Limits, Value};
-use crate::bravo::share::Counted;
+use crate::bravo::share::{Counted, Row};
 use crate::parts::Val;
 use crate::sync::Mutex;
 
@@ -150,7 +150,7 @@ pub fn from_val(code: &Code, v: Val, t: &crate::bravo::code::Type, deep: u32) ->
             for (f, (_, ft)) in fields.into_iter().zip(&info.fields) {
                 out.push(from_val(code, f, ft, deep + 1)?);
             }
-            Value::Record(*r as u32, Counted::new(Items(out)))
+            Value::Record(*r as u32, Row::from(out))
         }
         _ => return None,
     })

@@ -50,8 +50,11 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// of the program's constants, something compared with one is a sum of its own, and machine
 /// code asks Rust's comparison of two things straight, by an address the `Ctx` has; 16:
 /// `abs` of a number and a minus sign before one are sums; 17: `signed` and `signed_big` of
-/// 1, 2 or 4 bytes written out are sums that machine code does, as `unsigned` is).
-const FORMAT: u16 = 19;
+/// 1, 2 or 4 bytes written out are sums that machine code does, as `unsigned` is; 18 and
+/// 19: a number read out of bytes with how many in a place of its own, and `text_at`, are
+/// sums of their own; 20: a record's fields and what a case holds are in one piece of
+/// memory with their count).
+const FORMAT: u16 = 20;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.

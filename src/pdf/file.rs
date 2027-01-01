@@ -11,7 +11,7 @@ use alloc::vec::Vec;
 use core::cell::RefCell;
 
 use super::obj::{Dict, Obj};
-use crate::pdfpart::{ask, change, choice_of, record_of, Counted, Items, Value};
+use crate::pdfpart::{ask, change, choice_of, record_of, Counted, Row, Value};
 
 #[derive(Clone)]
 pub struct Page {
@@ -81,7 +81,7 @@ fn lettered(b: &[u8]) -> Value {
 /// program has no such kinds of thing, which can't be.)
 pub(super) fn thing(o: &Obj) -> Option<Value> {
     let choice = choice_of("Thing")?;
-    let case = |which: u16, held: Vec<Value>| Value::Case(choice, which, if held.is_empty() { None } else { Some(Counted::new(Items(held))) });
+    let case = |which: u16, held: Vec<Value>| Value::Case(choice, which, if held.is_empty() { None } else { Some(Row::from(held)) });
     Some(match o {
         Obj::Null => case(0, Vec::new()),
         Obj::Bool(b) => case(1, vec![Value::Truth(*b)]),
@@ -99,7 +99,7 @@ pub(super) fn thing(o: &Obj) -> Option<Value> {
 /// A dictionary as the program takes one.
 fn pairs(d: &Dict) -> Option<Value> {
     let pair = record_of("Pair")?;
-    Some(Value::of_items(d.0.iter().map(|(k, v)| Some(Value::Record(pair, Counted::new(Items(vec![lettered(k), thing(v)?]))))).collect::<Option<Vec<_>>>()?))
+    Some(Value::of_items(d.0.iter().map(|(k, v)| Some(Value::Record(pair, Row::from(vec![lettered(k), thing(v)?])))).collect::<Option<Vec<_>>>()?))
 }
 
 /// The packings of a stream as (name, details), in order.

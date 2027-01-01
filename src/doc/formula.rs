@@ -19,7 +19,7 @@ use core::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use super::sheet::{Content, Value, Workbook};
 use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Items, Kept, Limits, Value as Bv};
-use crate::bravo::share::Counted;
+use crate::bravo::share::{Counted, Row};
 
 const SOURCE: &str = include_str!("formulas.bravo");
 const MORE: &str = include_str!("formulas_more.bravo");
@@ -130,7 +130,7 @@ fn list(items: Vec<Bv>) -> Bv {
 /// A value as the engine has it.
 fn value_in(r: &Ready, v: &Value) -> Bv {
     let (c, k) = r.value;
-    let case = |which: usize, held: Option<Bv>| Bv::Case(c, k[which], held.map(|h| Counted::new(Items(alloc::vec![h]))));
+    let case = |which: usize, held: Option<Bv>| Bv::Case(c, k[which], held.map(|h| Row::from(alloc::vec![h])));
     match v {
         Value::Empty => case(0, None),
         Value::Num(n) => case(1, Some(Bv::Number(*n))),
@@ -143,7 +143,7 @@ fn value_in(r: &Ready, v: &Value) -> Bv {
 /// A value the engine gave.
 fn value_out(r: &Ready, v: &Bv) -> Value {
     let Bv::Case(_, k, held) = v else { return Value::Err("#VALUE!") };
-    let held = held.as_ref().and_then(|h| h.0.first());
+    let held = held.as_ref().and_then(|h| h.first());
     let cases = r.value.1;
     match (held, *k) {
         (_, k) if k == cases[0] => Value::Empty,
@@ -182,10 +182,10 @@ fn sheets_in(r: &Ready, wb: &Workbook) -> Bv {
                         value_in(r, saved.unwrap_or(&Value::Empty)),
                         Bv::Truth(saved.is_some()),
                     ];
-                    Bv::Record(r.cell, Counted::new(Items(fields)))
+                    Bv::Record(r.cell, Row::from(fields))
                 })
                 .collect();
-            Bv::Record(r.sheet, Counted::new(Items(alloc::vec![text(&sh.name), list(cells)])))
+            Bv::Record(r.sheet, Row::from(alloc::vec![text(&sh.name), list(cells)]))
         })
         .collect();
     list(sheets)
@@ -214,12 +214,12 @@ pub fn evaluate_all(wb: &Workbook) -> BTreeMap<(usize, u32, u32), Value> {
         };
         let mut out = BTreeMap::new();
         let Some(Bv::Record(_, worked)) = worked else { return out };
-        r.read = worked.0.get(1).cloned();
-        if let Some(Bv::List(found)) = worked.0.first() {
+        r.read = worked.get(1).cloned();
+        if let Some(Bv::List(found)) = worked.first() {
             for f in found.iter() {
                 let Bv::Record(_, fields) = f else { continue };
-                let w = |k: usize| if let Some(Bv::Whole(w)) = fields.0.get(k) { *w } else { 0 };
-                out.insert((w(0) as usize, w(1) as u32, w(2) as u32), value_out(r, &fields.0[3]));
+                let w = |k: usize| if let Some(Bv::Whole(w)) = fields.get(k) { *w } else { 0 };
+                out.insert((w(0) as usize, w(1) as u32, w(2) as u32), value_out(r, &fields[3]));
             }
         }
         out
@@ -308,7 +308,7 @@ pub fn fill_line(src: &[Holds], date: bool, ts: &[i64]) -> Option<Vec<Made>> {
                     Holds::Text(t) => (2, 0.0, *t),
                     Holds::Other => (3, 0.0, ""),
                 };
-                Bv::Record(r.fill_cell, Counted::new(Items(alloc::vec![Bv::Whole(kind), Bv::Number(number), text(words)])))
+                Bv::Record(r.fill_cell, Row::from(alloc::vec![Bv::Whole(kind), Bv::Number(number), text(words)]))
             })
             .collect();
         let steps = ts.iter().map(|&t| Bv::Whole(t)).collect();
@@ -316,7 +316,7 @@ pub fn fill_line(src: &[Holds], date: bool, ts: &[i64]) -> Option<Vec<Made>> {
         made.iter()
             .map(|m| {
                 let Bv::Record(_, f) = m else { return None };
-                match (f.0.first()?, f.0.get(1)?, f.0.get(2)?) {
+                match (f.first()?, f.get(1)?, f.get(2)?) {
                     (Bv::Whole(1), Bv::Number(n), _) => Some(Made::Num(*n)),
                     (Bv::Whole(2), _, Bv::Text(t)) => Some(Made::Text(t.to_string())),
                     _ => Some(Made::Again),
@@ -371,11 +371,11 @@ pub fn help_starting(prefix: &str) -> Vec<usize> {
 pub fn help_context(formula: &str, caret: usize) -> (Option<String>, Option<(String, usize)>) {
     with(|r| {
         let Some(Bv::Record(_, f)) = call(r, "help_context", alloc::vec![text(formula), Bv::Whole(caret.min(i64::MAX as usize) as i64)]) else { return (None, None) };
-        let word = |k: usize| match f.0.get(k) {
+        let word = |k: usize| match f.get(k) {
             Some(Bv::Text(t)) if !t.is_empty() => Some(t.to_string()),
             _ => None,
         };
-        let arg = match f.0.get(2) {
+        let arg = match f.get(2) {
             Some(Bv::Whole(a)) => *a as usize,
             _ => 0,
         };

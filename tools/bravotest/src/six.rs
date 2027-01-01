@@ -8,7 +8,7 @@ use std::path::Path;
 
 use bravotest::bravo;
 use bravotest::bravo::run::{Items, Kept, Value};
-use bravotest::bravo::share::Counted;
+use bravotest::bravo::share::{Counted, Row};
 
 use crate::reference::{battery as rb, contacts as rc, hwmon as rh, later as rl, people as rp, spell as rs};
 use crate::{differ, part_call, text_of, Score};
@@ -67,13 +67,13 @@ pub(crate) fn list(v: Vec<Value>) -> Value {
 
 pub(crate) fn record(code: &bravo::code::Code, name: &str, fields: Vec<Value>) -> Value {
     let k = code.records.iter().position(|r| r.name == name).unwrap_or(0) as u32;
-    Value::Record(k, Counted::new(Items(fields)))
+    Value::Record(k, Row::from(fields))
 }
 
 pub(crate) fn items(v: &Value) -> Vec<Value> {
     match v {
         Value::List(l) => l.0.clone(),
-        Value::Record(_, f) => f.0.clone(),
+        Value::Record(_, f) => f.to_vec(),
         _ => Vec::new(),
     }
 }

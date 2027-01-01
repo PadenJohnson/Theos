@@ -1514,7 +1514,8 @@ when the record and the list are each held only there.
 
 **Whole numbers kept in registers** (18 December 2026, later). A whole number an
 instruction works out stays in one of six registers kept for the purpose when an
-instruction soon after reads it, and a record's fields' address in one more; nothing is
+instruction soon after reads it, and in one more where a record is (its fields are in
+the same piece of memory, after its count and how many there are: `share::Row`); nothing is
 written to the frame until something else may read it there. Before a jump to another
 instruction, each place only in a register is written if anything may read it after
 (which working places may be read again is followed back through the instructions);

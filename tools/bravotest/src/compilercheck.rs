@@ -2255,7 +2255,7 @@ fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Re
         Value::List(items) => items.0.iter().map(|v| v.whole() as u8).collect(),
         _ => Vec::new(),
     };
-    Ok(Everything { listing: String::from(made.0[0].text()), asked: String::from(made.0[1].text()), stepped: bytes(&made.0[2]), quick: bytes(&made.0[3]) })
+    Ok(Everything { listing: String::from(made[0].text()), asked: String::from(made[1].text()), stepped: bytes(&made[2]), quick: bytes(&made[3]) })
 }
 
 /// The number an image has for the processor this tool is running on.

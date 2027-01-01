@@ -10,7 +10,7 @@ use std::path::Path;
 
 use bravotest::bravo;
 use bravotest::bravo::run::{Items, Kept, Packed, Value};
-use bravotest::bravo::share::Counted;
+use bravotest::bravo::share::{Counted, Row};
 
 use crate::reference::tags as rt;
 use crate::six::{part, same, Dice};
@@ -26,7 +26,7 @@ fn field(code: &bravo::code::Code, record: &str, name: &str) -> usize {
 
 fn get<'a>(v: &'a Value, k: usize) -> &'a Value {
     match v {
-        Value::Record(_, f) => &f.0[k],
+        Value::Record(_, f) => &f[k],
         _ => &Value::Nothing,
     }
 }
@@ -55,7 +55,7 @@ pub fn drive(code: &bravo::code::Code, kept: &mut Kept, function: &str, record: 
         asked.push((a, n));
         let got = read(a as u64, n as usize);
         let fields = vec![Value::Whole(a), Value::Whole(n), Value::Truth(got.is_some()), Value::Bytes(Counted::new(Packed(got.unwrap_or_default())))];
-        pieces.push(Value::Record(piece, Counted::new(Items(fields))));
+        pieces.push(Value::Record(piece, Row::from(fields)));
     }
     Err(String::from("asked for more than 2,000 pieces"))
 }

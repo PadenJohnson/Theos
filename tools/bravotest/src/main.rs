@@ -54,7 +54,7 @@ const APP_STACK: usize = 1024 * 1024;
 /// which must be refused; and answers of the ext part asked that way.
 fn owned(score: &mut Score) {
     use bravotest::bravo::run::Packed;
-    use bravotest::bravo::share::Counted;
+    use bravotest::bravo::share::{Counted, Row};
     let mut wrong: Vec<String> = Vec::new();
     // (Everything a value holds, by where each counted piece lies, and whether all of it
     // is held by nothing else.)
@@ -68,10 +68,15 @@ fn owned(score: &mut Score) {
                 at.push(Counted::address(b));
                 *alone &= Counted::alone(b);
             }
-            Value::List(items) | Value::Record(_, items) => {
+            Value::List(items) => {
                 at.push(Counted::address(items));
                 *alone &= Counted::alone(items);
                 items.iter().for_each(|i| pieces(i, at, alone));
+            }
+            Value::Record(_, fields) => {
+                at.push(Row::address(fields));
+                *alone &= Row::alone(fields);
+                fields.iter().for_each(|i| pieces(i, at, alone));
             }
             _ => {}
         }
@@ -82,14 +87,15 @@ fn owned(score: &mut Score) {
             Value::Whole(w) => w.to_string(),
             Value::Text(t) => format!("{:?}", t.as_str()),
             Value::Bytes(b) => format!("{:?}", b.as_slice()),
-            Value::List(items) | Value::Record(_, items) => format!("[{}]", items.iter().map(said).collect::<Vec<_>>().join(", ")),
+            Value::List(items) => format!("[{}]", items.iter().map(said).collect::<Vec<_>>().join(", ")),
+            Value::Record(_, fields) => format!("[{}]", fields.iter().map(said).collect::<Vec<_>>().join(", ")),
             _ => String::from("?"),
         }
     }
     let text = Value::Text(Counted::new(String::from("kept by the program")));
     let bytes = Value::Bytes(Counted::new(Packed(vec![1u8, 2, 3])));
     let inner = Value::List(Counted::new(Items(vec![text.clone(), Value::Whole(7), bytes.clone()])));
-    let fresh = Value::List(Counted::new(Items(vec![Value::Text(Counted::new(String::from("new"))), Value::Record(0, Counted::new(Items(vec![Value::Whole(1), Value::Bytes(Counted::new(Packed(vec![9u8])))])))])));
+    let fresh = Value::List(Counted::new(Items(vec![Value::Text(Counted::new(String::from("new"))), Value::Record(0, Row::from(vec![Value::Whole(1), Value::Bytes(Counted::new(Packed(vec![9u8])))]))])));
     // A value with a list held elsewhere too, which holds a text and bytes held elsewhere.
     let mut answer = Value::List(Counted::new(Items(vec![inner.clone(), fresh.clone(), text.clone()])));
     drop(fresh);
@@ -168,6 +174,88 @@ fn owned(score: &mut Score) {
     }
     score.check(
         "parts: an answer handed to Rust as it is is its holder's alone (pieces held elsewhere copied and their holders left as they were, the rest left where it lay, one nested too deep refused; the ext part's answers, and the sizes it's handed back)",
+        wrong.is_empty(),
+        || wrong.join("\n"),
+    );
+}
+
+/// What a record's fields and a case's contents are held in (`share::Row`: one piece of
+/// memory, its count and its things together), tried by itself: let go of however deep one
+/// is inside another, with a small app's stack; one that can't be finished, which must let
+/// go of what's in it already; one held twice, which must be copied before it's changed;
+/// one marked for other cores; and nothing taken that isn't given back.
+fn rows(score: &mut Score) {
+    use bravotest::bravo::share::{Counted, Row};
+    let mut wrong: Vec<String> = Vec::new();
+    let text = Counted::new(String::from("kept"));
+    let kept = || Value::Text(text.clone());
+    let before = live();
+    // A record in a record, two hundred thousand deep, a text held elsewhere beside each;
+    // and the same with a list and a case between them.
+    for between in [false, true] {
+        let mut deep = Value::Whole(1);
+        for k in 0..200_000 {
+            deep = match (between, k % 3) {
+                (true, 0) => Value::List(Counted::new(Items(vec![kept(), deep]))),
+                (true, 1) => Value::Case(1, 2, Some(Row::from(vec![deep, kept()]))),
+                _ => Value::Record(0, Row::from(vec![kept(), deep, kept()])),
+            };
+        }
+        // (Held by another too, at the top: letting go of one does nothing.)
+        let other = deep.clone();
+        drop(deep);
+        if Counted::alone(&text) {
+            wrong.push(String::from("letting go of one holder let go of what the other holds"));
+        }
+        let done = std::thread::Builder::new().stack_size(64 * 1024).spawn(move || drop(other)).map(|t| t.join().is_ok());
+        if !matches!(done, Ok(true)) || !Counted::alone(&text) {
+            wrong.push(format!("a value two hundred thousand deep wasn't all let go of (lists and cases between: {})", between));
+        }
+    }
+    // The third of four can't be worked out.
+    let part = Row::try_of(4, |k| if k == 2 { Err("the third") } else { Ok(kept()) });
+    if !matches!(part, Err("the third")) || !Counted::alone(&text) {
+        wrong.push(String::from("a row that couldn't be finished kept what was in it"));
+    }
+    drop(part);
+    // Held twice: the one that's changed is a copy, and the other as it was.
+    let mut one = Row::from(vec![Value::Whole(1), kept(), Value::Whole(3)]);
+    let two = one.clone();
+    let at = Row::address(&one);
+    Row::make_mut(&mut one)[0] = Value::Whole(9);
+    let first = |r: &Row<Value>| if let Value::Whole(w) = r[0] { w } else { 0 };
+    if Row::address(&two) != at || Row::address(&one) == at || (first(&one), first(&two)) != (9, 1) || !Row::alone(&one) || !Row::alone(&two) || one.len() != 3 {
+        wrong.push(String::from("a row held twice wasn't copied before it was changed"));
+    }
+    // Held once: changed where it lies, marked for other cores or not.
+    let mut two = two;
+    if !Row::show(&two) || Row::show(&two) {
+        wrong.push(String::from("a row shown to other cores didn't say it hadn't been before"));
+    }
+    let again = two.clone();
+    if Row::alone(&two) || !Row::ptr_eq(&two, &again) {
+        wrong.push(String::from("a shown row held twice says it's held once"));
+    }
+    drop(again);
+    Row::make_mut(&mut two)[0] = Value::Whole(7);
+    if Row::address(&two) != at || first(&two) != 7 || !Row::show(&two) {
+        wrong.push(String::from("a shown row held once wasn't changed where it lies, or stayed shown"));
+    }
+    // Taken out as a list: what's in it moved, or copied if another holds it.
+    let three = two.clone();
+    if Row::into_vec(two).len() != 3 || first(&three) != 7 || Row::into_vec(three).len() != 3 || Row::<Value>::from(Vec::new()).len() != 0 {
+        wrong.push(String::from("a row taken out as a list isn't what was in it"));
+    }
+    drop(one);
+    if !Counted::alone(&text) {
+        wrong.push(String::from("a text is still held by a row that's gone"));
+    }
+    // (The messages above are memory too: only looked at when there are none.)
+    if wrong.is_empty() && live() != before {
+        wrong.push(format!("{} bytes taken and not given back", live() - before));
+    }
+    score.check(
+        "records: their fields and what a case holds, in one piece of memory each (let go of two hundred thousand deep on a small stack, copied before they're changed when held twice, nothing lost or kept)",
         wrong.is_empty(),
         || wrong.join("\n"),
     );
@@ -2901,7 +2989,10 @@ fn work(args: Vec<String>) -> i32 {
                 (Some("files"), Some(image)) => return extcheck::files(Path::new(image)),
                 // (`bravotest ext owned`: only that an answer handed over as it is is its
                 // holder's alone.)
-                (Some("owned"), _) => owned(&mut score),
+                (Some("owned"), _) => {
+                    owned(&mut score);
+                    rows(&mut score);
+                }
                 // (`bravotest ext writes`: only the writing, both ways, step by step.
                 // `EXTW_ONLY=name` for the volumes whose file's name has that in it,
                 // `EXTW_ROUNDS=n` for more dice, `EXTW_FIRST=1` to stop at the first
@@ -2910,6 +3001,7 @@ fn work(args: Vec<String>) -> i32 {
                 _ => {
                     extcheck::exact(&mut score);
                     owned(&mut score);
+                    rows(&mut score);
                 }
             }
             score.bad as i32
@@ -3112,6 +3204,8 @@ fn asked_said() {
 }
 
 fn main() {
+    // (The parts' sources are read through `seen`, so a group is made again when one changes.)
+    let _ = host_parts::READER.set(|path| seen::text(path));
     host_parts::processor();
     // As many cores as the computer has (`BRAVO_CORES=1` for none but this one).
     let cores = std::env::var("BRAVO_CORES").ok().and_then(|c| c.parse().ok()).unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()));
@@ -3517,7 +3611,7 @@ mod fsshim;
 mod host_parts;
 /// What the PDF reader asks its program in Bravo through.
 mod pdfpart {
-    pub use crate::host_parts::{Counted, Items, Value};
+    pub use crate::host_parts::{Counted, Row, Value};
     pub fn ask(function: &str, args: Vec<Value>) -> Option<Value> {
         change(function, args).0
     }
@@ -4623,6 +4717,7 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "ext");
         extcheck::exact(score);
         owned(score);
+        rows(score);
     });
     seen::group(score, "extwrite", |score| {
         six::part(score, &folder, "ext_sums");

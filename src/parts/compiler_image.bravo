@@ -15,7 +15,7 @@ use machine
 use "compiler_body"
 
 -- The format's number (`image.rs`'s `FORMAT`: changed there whenever what's written is).
-let image_format = 19
+let image_format = 20
 -- How many bytes say how values are laid out for machine code (noughts where there's none).
 let image_layout_bytes = 40
 
