@@ -1,0 +1,2370 @@
+-- Bravo's compiler, written in Bravo: one instruction's machine code. The sixth piece of the
+-- third stage.
+--
+-- Each kind of instruction there's machine code for, where what its places hold is known
+-- well enough; for the rest the interpreter's own code is asked, or gone back to
+-- (`compiler_native`). An instruction's code works in registers 0 to 3, and nothing of the
+-- instruction is done before the last of its ways back to the interpreter.
+--
+-- This is the second half of `Maker` in `src/bravo/native.rs`, and held to it
+-- (`bravotest compiler`).
+
+use machine
+use "compiler_keep"
+
+-- The questions `straight` is asked, which Rust answers of things where they lie in the
+-- frame: 0 to 5 two things compared, six more with one of the program's own values; two
+-- joined; an empty list made; a number read out of bytes (one more for the highest byte
+-- first, and two for a sign); a text made of bytes.
+let straight_join = 12
+let straight_empty = 13
+let straight_read = 14
+let straight_text = 18
+
+-- Of a place to let go of among those of a way of giving back: it may hold anything.
+let any_place = 2147483648
+
+-- ---- trees machine code knows ------------------------------------------------------------
+
+-- Can Rust make this value for machine code: a record, a case that holds things or a list,
+-- each of whose parts is a value written out, a place's or a constant, or two of those
+-- joined; or one of those by itself? Nothing that can stop the program, nothing that waits.
+function ready_part(e: Made) returns truth
+    return e.what is m_local or e.what is m_take or e.what is m_constant or (e.what >= m_whole and e.what <= m_nothing)
+end
+
+function ready_parts(kids: list of Made) returns truth
+    if count(kids) > 4096 then
+        return false
+    end
+    for each e in kids
+        if not ready_part(e) then
+            return false
+        end
+    end
+    return true
+end
+
+function made_by_help(e: Made) returns truth
+    if e.what is m_record or e.what is m_list then
+        return ready_parts(e.kids)
+    else if e.what is m_case then
+        return count(e.kids) > 0 and ready_parts(e.kids)
+    else if e.what is m_own then
+        return e.n is own_join and count(e.kids) is 2 and ready_parts(e.kids)
+    end
+    return ready_part(e) and e.what is not m_local and e.what is not m_take
+end
+
+-- May the interpreter's own code work this tree out for machine code? Any there is but one
+-- that calls one of the program's functions, or tries.
+function worked_by_help(e: Made) returns truth
+    if e.what is m_call or e.what is m_try then
+        return false
+    end
+    for each k in e.kids
+        if not worked_by_help(k) then
+            return false
+        end
+    end
+    return true
+end
+
+-- The trees done for what they do that machine code does itself. Each: does a tree do that
+-- to a place, and the numbers of it.
+--
+-- `remove(change l, count(l))`: the list's place (-1: it isn't this).
+function last_taken_off(e: Made) returns whole
+    if e.what is m_own and e.n is own_remove_item and count(e.kids) is 2 then
+        let v = e.kids[2]
+        if e.kids[1].what is m_change and v.what is m_own and v.n is own_count and count(v.kids) is 1 then
+            let p = e.kids[1].kids[1]
+            if p.what is m_at_local and v.kids[1].what is m_local and v.kids[1].n is p.n then
+                return p.n
+            end
+        end
+    end
+    return -1
+end
+
+-- `remove(change l, n)` with the item's number in a place: the place of the number (-1: it
+-- isn't this; the list's is the root of what's changed).
+function one_taken_out(e: Made) returns whole
+    if e.what is m_own and e.n is own_remove_item and count(e.kids) is 2 then
+        if e.kids[1].what is m_change and e.kids[2].what is m_local then
+            let p = e.kids[1].kids[1]
+            if p.what is m_at_local and p.n is not e.kids[2].n then
+                return e.kids[2].n
+            end
+        end
+    end
+    return -1
+end
+
+-- `name = []` and `r.field = []`: which field (from 0), -1 for a name itself (-2: it isn't
+-- this).
+function list_emptied(e: Made) returns whole
+    if e.what is m_own and e.n is own_empty and count(e.kids) is 2 then
+        if e.kids[1].what is m_change and e.kids[2].what is m_list and count(e.kids[2].kids) is 0 then
+            let p = e.kids[1].kids[1]
+            if p.what is m_at_local then
+                return -1
+            else if field_of_name(p) then
+                return p.n - 1
+            end
+        end
+    end
+    return -2
+end
+
+-- `add(change r.f, v)` with a place's value: is it that?
+function field_added_to(e: Made) returns truth
+    if e.what is m_own and e.n is own_add and count(e.kids) is 2 then
+        if e.kids[1].what is m_change and (e.kids[2].what is m_local or e.kids[2].what is m_take) then
+            return field_of_name(e.kids[1].kids[1])
+        end
+    end
+    return false
+end
+
+-- The place whose whole number a tree makes a number of (-1: it doesn't).
+function number_made_of(e: Made) returns whole
+    if e.what is m_own and e.n is own_whole_to_number and count(e.kids) is 1 then
+        if e.kids[1].what is m_local or e.kids[1].what is m_take then
+            return e.kids[1].n
+        end
+    end
+    return -1
+end
+
+-- Is there machine code for a tree worked out into a place, where Rust would be asked to
+-- otherwise: a whole number, a number, one of the program's own values?
+function written_here(m: Maker, e: Made, d: whole) returns truth
+    if e.what is m_whole then
+        return free_for(m, d, kind_whole)
+    else if e.what is m_number then
+        return free_for(m, d, kind_number)
+    else if e.what is m_constant then
+        let reads = m.reads[m.at]
+        return e.n - 1 < fields_reached and (free_for(m, d, reads) or (reads is kind_counted and takes_counted(m, d)))
+    end
+    return false
+end
+
+-- ---- asking Rust -------------------------------------------------------------------------
+
+-- What Rust is asked about, short: the function and the instruction, sixteen bits each.
+function short_enough(m: Maker, at: whole) returns truth
+    return m.which - 1 < 65536 and at - 1 < 65536
+end
+
+-- Rust asked to do an instruction (`what` says how), with everything in memory and nothing
+-- kept in registers; back to the interpreter there if it says no.
+function ask_help(change m: Maker, what: whole, at: whole)
+    let which = m.which - 1
+    if short_enough(m, at) then
+        let piece = m.shared.ask[what + 1]
+        do_ask(change m.a, piece, which * 65536 + at - 1)
+        return
+    end
+    let fine = code_label(change m.a)
+    do_help(change m.a, shift_left(what, 56) + shift_left(which, 32) + at - 1)
+    do_if_zero(change m.a, 0, true, fine)
+    do_leave(change m.a, at - 1)
+    code_bind(change m.a, fine)
+end
+
+-- Rust asked for room for one more in the list this instruction adds to; to a label if it
+-- says no. Every kept register is as it was.
+function ask_room(change m: Maker, out: whole)
+    let which = m.which - 1
+    let at = m.at
+    if short_enough(m, at) then
+        let piece = m.shared.grow
+        do_ask(change m.a, piece, which * 65536 + at - 1)
+    else
+        do_help_keeping(change m.a, shift_left(help_grow, 56) + shift_left(which, 32) + at - 1)
+    end
+    do_if_zero(change m.a, 0, false, out)
+end
+
+-- ---- what's counted ----------------------------------------------------------------------
+
+-- A piece of shared code gone to with a place's address in register 3.
+function piece_for_place(change m: Maker, piece: whole, place: whole)
+    do_plus(change m.a, 3, at_frame, place * value_size)
+    do_call(change m.a, piece)
+end
+
+-- A place that holds something counted, or nothing, emptied: one holder fewer. The working
+-- registers may be anything after. And one that may hold anything.
+function let_go(change m: Maker, place: whole)
+    if m.fields_of is place then
+        m.fields_of = -1
+    end
+    let piece = m.shared.let_go
+    piece_for_place(change m, piece, place)
+end
+
+function let_go_any(change m: Maker, place: whole)
+    if m.fields_of is place then
+        m.fields_of = -1
+    end
+    let piece = m.shared.let_go_any
+    piece_for_place(change m, piece, place)
+end
+
+-- Before something counted is put in a place: what's there is let go of, if it's counted.
+function make_way(change m: Maker, place: whole)
+    if held_in(m, place) is h_counted then
+        let_go(change m, place)
+    end
+end
+
+-- One more holder of what a place holds, something counted or nothing. Registers 2 and 3
+-- may be anything after.
+function hold_place(change m: Maker, place: whole)
+    -- (Whatever it is, it may be the record whose fields' address is kept.)
+    m.fields_alone = false
+    let piece = m.shared.hold
+    piece_for_place(change m, piece, place)
+end
+
+-- A value that's something counted or nothing, from an address into a place that has nothing
+-- to let go of: one more holder of it. Registers 0, 2 and 3 may be anything after.
+function fetch_to(change m: Maker, base: whole, at: whole, place: whole)
+    m.fields_alone = false
+    do_plus(change m.a, 3, base, at)
+    let piece = m.shared.fetch
+    do_call(change m.a, piece)
+    release(change m, place)
+    do_store_two(change m.a, at_frame, place * 16, 2, 3)
+end
+
+-- A working place an instruction writes into (and doesn't read), that may hold something on
+-- some way here: room made in it first, so the instruction is made as if it held nothing.
+-- If the instruction is the interpreter's after all, it finds the place emptied, which it
+-- would have written over anyway.
+function make_room(change m: Maker)
+    let at = m.at
+    let kind = m.l.kinds[at]
+    var d = m.l.a[at]
+    if kind is i_eval then
+        let e = m.l.trees[d + 1]
+        if e.what is not m_whole and e.what is not m_number and e.what is not m_constant and number_made_of(e) < 0 then
+            return
+        end
+        d = m.l.b[at]
+    else if kind is not i_small and kind is not i_number and kind is not i_truth and kind is not i_move and kind is not i_take and kind is not i_not and kind is not i_count and kind is not i_field and kind is not i_item and kind is not i_binary and kind is not i_binary_k and kind is not i_binary_f then
+        return
+    end
+    let n = d - m.l.locals
+    if n < 0 or n >= m.working then
+        return
+    end
+    let held = held_in(m, d)
+    if held < h_counted or not m.plain[at] or contains(m.uses[at], d) then
+        return
+    end
+    if held is h_counted then
+        let_go(change m, d)
+    else
+        let_go_any(change m, d)
+    end
+    m.holds[(at - 1) * m.working + n + 1] = h_empty
+end
+
+-- ---- reading what's read -----------------------------------------------------------------
+
+-- What a register is to have of what was read: a whole number, straight into where it's
+-- kept, or into register 3 and then into its place.
+function load_whole_to(change m: Maker, d: whole, base: whole, at: whole)
+    let r = ahead_for(change m, d, false)
+    if r >= 0 then
+        do_load_at(change m.a, r, base, at)
+    else
+        do_load_at(change m.a, 3, base, at)
+        put_whole(change m, d, 3)
+    end
+end
+
+-- The same, asked as another instruction would ask it.
+function ahead_as(change m: Maker, at: whole, d: whole) returns whole
+    let now = m.at
+    m.at = at
+    let r = ahead_for(change m, d, false)
+    m.at = now
+    return r
+end
+
+-- What an instruction reads, by its sort, from an address into its place (one that has
+-- nothing to let go of): `size`, bytes each, where it's from a list of numbers of a size (0:
+-- it isn't). All the working registers may be anything after.
+function put_read(change m: Maker, at: whole, d: whole, base: whole, from: whole, size: whole)
+    let reads = m.reads[at]
+    if reads is kind_whole then
+        let r = ahead_as(change m, at, d)
+        var into = r
+        if r < 0 then
+            into = 3
+        end
+        if size is 0 then
+            do_load_at(change m.a, into, base, from + held_at)
+        else
+            do_load_sized(change m.a, into, base, from, size)
+        end
+        if r < 0 then
+            put_whole(change m, d, 3)
+        end
+    else if reads is kind_counted then
+        fetch_to(change m, base, from, d)
+    else
+        copy_in(change m, d, base, from)
+    end
+end
+
+-- ---- sums and comparisons ----------------------------------------------------------------
+
+-- A whole number worked out is put where it goes: in the register it was worked out into
+-- already, or in register 0 (`into`: -1).
+function whole_done(change m: Maker, into: whole, d: whole)
+    if into < 0 then
+        put_whole(change m, d, 0)
+    end
+end
+
+-- How a comparison is done on two whole numbers or two numbers (0: it isn't one).
+function compared_as(op: whole) returns whole
+    if op >= sum_lt_w and op < sum_lt_w + 4 then
+        return c_lt + op - sum_lt_w
+    else if op >= sum_lt_n and op < sum_lt_n + 4 then
+        return c_lt + op - sum_lt_n
+    else if op is op_lt_u then
+        return c_lo
+    end
+    return 0
+end
+
+function not_so(c: whole) returns whole
+    if c is c_eq then
+        return c_ne
+    else if c is c_ne then
+        return c_eq
+    else if c is c_lt then
+        return c_ge
+    else if c is c_ge then
+        return c_lt
+    else if c is c_le then
+        return c_gt
+    else if c is c_gt then
+        return c_le
+    else if c is c_lo then
+        return c_hs
+    end
+    return c_lo
+end
+
+-- How an instruction's two things are compared, if machine code can, times eight, and the
+-- kind both are (0: it can't). With no second place (`ky` -1) the second is written out: a
+-- whole number for whole comparisons and `is`, a number for numbers'.
+function compares_as(op: whole, kx: whole, ky: whole) returns whole
+    var c = compared_as(op)
+    var kind = kind_whole
+    if op is op_eq or op is op_ne then
+        c = c_eq + op - op_eq
+        if ky >= 0 then
+            kind = ky
+        end
+    else if op >= sum_lt_n and op < sum_lt_n + 4 then
+        kind = kind_number
+    end
+    if c is 0 or not plain_kind(kind) or kx is not kind or (ky >= 0 and ky is not kind) then
+        return 0
+    end
+    return c * 8 + kind
+end
+
+-- The number `straight` knows a comparison by, where it's one that's asked of it (-1: it
+-- isn't): something compared with one of the program's own values, or two places compared
+-- neither of which is sure to hold a whole number, a number or a truth.
+function straight_of(m: Maker, op: whole, x: whole, y: whole, n: whole) returns whole
+    var out = -1
+    if op >= op_eq_c and op <= op_ge_c then
+        if y < 0 and n >= 0 and n < 65536 then
+            out = op - op_eq_c + 6
+        end
+    else if y >= 0 then
+        if op is op_eq or op is op_ne then
+            out = op - op_eq
+        else if op >= op_lt_t and op <= op_ge_t then
+            out = op - op_lt_t + 2
+        end
+        if out >= 0 then
+            if plain_kind(kind_in(m, y)) then
+                out = -1
+            end
+        end
+    end
+    if out >= 0 then
+        if plain_kind(kind_in(m, x)) then
+            out = -1
+        end
+    end
+    return out
+end
+
+-- Rust asked a question of places, by their numbers together: the answer in register 0.
+function ask_of_places(change m: Maker, asked: whole, places: whole)
+    do_plus(change m.a, 0, at_frame, 0)
+    do_number(change m.a, 1, places)
+    do_number(change m.a, 2, asked)
+    do_straight(change m.a)
+end
+
+-- Two things compared by Rust: 1 for yes and 0 for no in register 0. (Which of two texts
+-- comes first can only be asked of texts: with anything else there it's to a label.)
+function compare_straight(change m: Maker, asked: whole, x: whole, y: whole, n: whole, out: whole)
+    -- (Rust reads them where they lie: whatever is only in a register goes there first.)
+    write_place(change m, x)
+    var second = n
+    if y >= 0 then
+        write_place(change m, y)
+        second = y
+    end
+    ask_of_places(change m, asked, x + second * 65536)
+    if asked mod 6 >= 2 then
+        do_if_compared_k(change m.a, c_ge, 0, 2, out)
+    end
+end
+
+-- Rust asked to do something with three places, which writes the last: to a label if it
+-- says it didn't.
+function done_straight(change m: Maker, asked: whole, d: whole, x: whole, y: whole, out: whole)
+    ask_of_places(change m, asked, x + y * 65536 + d * 4294967296)
+    do_if_compared_k(change m.a, c_ne, 0, 1, out)
+    release(change m, d)
+end
+
+-- Two places' things joined into a third (`a & b`).
+function join_places(change m: Maker, d: whole, x: whole, y: whole)
+    let at = m.at
+    let out = way_out(change m, at)
+    write_place(change m, x)
+    write_place(change m, y)
+    write_place(change m, d)
+    -- (One more holder of something, perhaps: a record held only here may not be any more.)
+    m.fields_alone = false
+    done_straight(change m, straight_join, d, x, y, out)
+end
+
+-- A number read out of a list of bytes, or a text made of some of them, with how many in a
+-- place of its own (the one after `y`).
+function read_by_rust(change m: Maker, op: whole, d: whole, x: whole, y: whole) returns truth
+    var asked = straight_text
+    if op is not op_text_n then
+        if m.reads[m.at] is not kind_whole then
+            return false
+        end
+        -- (The highest byte first; with a sign; both.)
+        asked = straight_read + op - op_un_n
+    end
+    if x >= 65536 or y + 1 >= 65536 or d >= 65536 then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    write_place(change m, x)
+    write_place(change m, y)
+    write_place(change m, y + 1)
+    write_place(change m, d)
+    if op is op_text_n then
+        m.fields_alone = false
+    end
+    done_straight(change m, asked, d, x, y, out)
+    return true
+end
+
+-- Two whole numbers, or two truths, into registers 0 and 1.
+function load_both(change m: Maker, kind: whole, x: whole, y: whole, n: whole)
+    if kind is kind_truth then
+        load_byte_of(change m, 0, x, truth_at)
+    else
+        load_place(change m, 0, x, held_at)
+    end
+    if y < 0 then
+        do_number(change m.a, 1, n)
+    else if kind is kind_truth then
+        load_byte_of(change m, 1, y, truth_at)
+    else
+        load_place(change m, 1, y, held_at)
+    end
+end
+
+-- A number's bits.
+function bits_of(real: number) returns whole
+    return unsigned(double_bytes(real), 1, 8)
+end
+
+-- Two numbers into the two registers for them.
+function load_numbers(change m: Maker, x: whole, y: whole, real: number)
+    load_number(change m, 0, x)
+    if y >= 0 then
+        load_number(change m, 1, y)
+    else
+        do_number_n(change m.a, 1, bits_of(real))
+    end
+end
+
+-- 1 or 0 into register 0, by how the two numbers compare.
+function numbers_compared(change m: Maker, c: whole)
+    let yes = code_label(change m.a)
+    do_number(change m.a, 0, 1)
+    do_if_compared_n(change m.a, c, 0, 1, true, yes)
+    do_number(change m.a, 0, 0)
+    code_bind(change m.a, yes)
+end
+
+-- A number read out of a list of bytes: so many at a place, which have to be there, in one
+-- instruction (two with the highest byte first: turned end for end, and moved down; with a
+-- sign, moved up to the top and down again, the sign coming in). Anything else is the
+-- interpreter's.
+function number_from_bytes(change m: Maker, op: whole, d: whole, x: whole, y: whole, n: whole)
+    let signs = op >= op_si1
+    var size = 0
+    var big = false
+    if op <= op_un8 then
+        size = shift_left(1, op - op_un1)
+    else if op <= op_big8 then
+        size = shift_left(2, op - op_big2)
+        big = true
+    else if op <= op_si4 then
+        size = shift_left(1, op - op_si1)
+    else
+        size = shift_left(2, op - op_si_big2)
+        big = true
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    var held = list_register(change m, x)
+    if held < 0 then
+        if_not_bytes(change m, x, 1, out)
+        load_place(change m, 0, x, held_at)
+        held = 0
+    end
+    if y >= 0 then
+        let i = read_place(change m, y, 1)
+        do_less_one(change m.a, 1, i)
+    else
+        do_number(change m.a, 1, n - 1)
+    end
+    -- (The first of them is there, and so is the last: both below how many there are, which
+    -- a place before the first isn't either.)
+    let many = m.lay.b_many
+    do_load_at(change m.a, 2, held, many)
+    do_if_compared(change m.a, c_hs, 1, 2, out)
+    if size > 1 then
+        do_sum_k(change m.a, false, 3, 1, size - 1, out)
+        do_if_compared(change m.a, c_hs, 3, 2, out)
+    end
+    let items = m.lay.b_items
+    do_load_at(change m.a, 0, held, items)
+    do_step(change m.a, 0, 1, 1)
+    let into = last_for(change m, d)
+    var t = into
+    if into < 0 then
+        t = 3
+    end
+    if size is 1 then
+        do_load_sized(change m.a, t, 0, 0, 1)
+    else if size is 8 then
+        do_load_at(change m.a, t, 0, 0)
+    else
+        do_load_wide(change m.a, t, 0, 0, size)
+    end
+    let up = 64 - 8 * size
+    if big then
+        do_reverse(change m.a, t, t)
+        if size < 8 and signs then
+            do_shift_right_k(change m.a, t, t, up)
+        else if size < 8 then
+            do_shift_down_k(change m.a, t, t, up)
+        end
+    else if signs then
+        do_shift_left_k(change m.a, t, t, up)
+        do_shift_right_k(change m.a, t, t, up)
+    end
+    if into < 0 then
+        put_whole(change m, d, 3)
+    end
+end
+
+-- A sum of whole numbers that can go past what one holds, and the ones that wrap round.
+function whole_sum(change m: Maker, op: whole, d: whole, x: whole, y: whole, n: whole)
+    let wraps = op >= op_add_u
+    var s = sum_add + op - sum_add_w
+    if wraps then
+        s = sum_add + op - op_add_u
+    end
+    var out = 0
+    if not wraps then
+        let at = m.at
+        out = way_out(change m, at)
+    end
+    let a = read_place(change m, x, 0)
+    var b = -1
+    if y >= 0 then
+        b = read_place(change m, y, 1)
+    else if wraps or s is sum_mul then
+        do_number(change m.a, 1, n)
+        b = 1
+    end
+    let into = ahead_for(change m, d, not wraps)
+    let r = max(into, 0)
+    if wraps then
+        do_wrap3(change m.a, s, r, a, b)
+    else if b >= 0 then
+        do_sum3(change m.a, s, r, a, b, out)
+    else
+        do_sum_k(change m.a, s is sum_sub, r, a, n, out)
+    end
+    whole_done(change m, into, d)
+end
+
+-- Bits with how many written out, and dividing by a power of two (rounding down, as moving
+-- right does; what's left over is the lowest bits): is it one of those?
+function in_one_step(op: whole, n: whole) returns truth
+    if op is op_shl_w or op is op_shr_w or op is op_shr_u then
+        return n >= 0 and n < 64
+    else if op is op_low_w then
+        return n >= 0 and n <= 64
+    else if op is sum_div_w or op is sum_mod_w then
+        return n > 0 and bits_and(n, n - 1) is 0
+    end
+    return op is op_and_w or op is op_or_w or op is op_xor_w
+end
+
+-- It done: one instruction, straight into where the answer goes, nothing to check.
+function bits_in_one(change m: Maker, op: whole, d: whole, x: whole, n: whole)
+    let a = read_place(change m, x, 0)
+    let into = ahead_for(change m, d, false)
+    let t = max(into, 0)
+    var log = 0
+    while log < 63 and shift_left(1, log) < n
+        log = log + 1
+    end
+    if op is op_shl_w then
+        do_shift_left_k(change m.a, t, a, n)
+    else if op is op_shr_w then
+        do_shift_right_k(change m.a, t, a, n)
+    else if op is op_shr_u then
+        do_shift_down_k(change m.a, t, a, n)
+    else if op is op_low_w then
+        do_low_k(change m.a, t, a, n)
+    else if op is sum_div_w then
+        do_shift_right_k(change m.a, t, a, log)
+    else if op is sum_mod_w then
+        do_low_k(change m.a, t, a, log)
+    else
+        do_logic_k(change m.a, bit_and + op - op_and_w, t, a, n)
+    end
+    whole_done(change m, into, d)
+end
+
+-- A sum done in registers 0 and 1, the rest of those of whole numbers: dividing, and bits
+-- with how many in a place.
+function whole_hard(change m: Maker, op: whole, d: whole, x: whole, y: whole, n: whole)
+    let at = m.at
+    let out = way_out(change m, at)
+    load_both(change m, kind_whole, x, y, n)
+    if op is op_shr_u then
+        do_shift_u(change m.a, out)
+    else if op is sum_div_w or op is sum_mod_w then
+        do_div(change m.a, op is sum_mod_w, out)
+    else
+        do_bits(change m.a, bit_and + op - op_and_w, out)
+    end
+    put_whole(change m, d, 0)
+end
+
+-- A sum or a comparison into a place: where it goes, the first thing's place, and the
+-- second's (-1: a whole number or a number written out). False: there's no code for it.
+function two_sided(change m: Maker, op: whole, maths: whole, d: whole, x: whole, y: whole, n: whole, real: number) returns truth
+    let at = m.at
+    let kx = kind_in(m, x)
+    var ky = -1
+    if y >= 0 then
+        ky = kind_in(m, y)
+    end
+    -- (What it works out, if that can be written where it goes.)
+    let kd = m.reads[at]
+    if not free_for(m, d, kd) then
+        return false
+    end
+    if kd is kind_truth then
+        let asked = straight_of(m, op, x, y, n)
+        if asked >= 0 then
+            let out = way_out(change m, at)
+            compare_straight(change m, asked, x, y, n, out)
+            put_truth_in(change m, d, 0)
+            return true
+        end
+        if op is op_finite_n and kx is kind_number then
+            -- (The number less itself is nought, or isn't a number if it was infinity or
+            -- wasn't one; and nought is under one, which what isn't a number never is.)
+            load_number(change m, 0, x)
+            do_sum_n(change m.a, sum_sub, 0, 0)
+            do_number_n(change m.a, 1, bits_of(1.0))
+            numbers_compared(change m, c_lt)
+            put_truth_in(change m, d, 0)
+            return true
+        end
+        let as_said = compares_as(op, kx, ky)
+        if as_said is 0 then
+            return false
+        end
+        if as_said mod 8 is kind_number then
+            load_numbers(change m, x, y, real)
+            numbers_compared(change m, as_said div 8)
+        else
+            load_both(change m, as_said mod 8, x, y, n)
+            do_set_compared(change m.a, as_said div 8, 0, 1)
+        end
+        put_truth_in(change m, d, 0)
+        return true
+    else if kd is kind_number then
+        if op is op_abs_n or op is op_neg_n then
+            -- (Where the place isn't sure to hold a number, what it holds is looked at as
+            -- the code runs, and anything but a number is the interpreter's to answer.)
+            if kx is not kind_number then
+                if plain_kind(kx) then
+                    return false
+                end
+                let out = way_out(change m, at)
+                load_byte_of(change m, 2, x, 0)
+                let kind = m.lay.k_number
+                do_if_compared_k(change m.a, c_ne, 2, kind, out)
+            end
+            load_number(change m, 0, x)
+            do_sign_n(change m.a, 0, op is op_neg_n)
+            put_number_in(change m, d, 0)
+            return true
+        end
+        if kx is not kind_number then
+            return false
+        end
+        if op is op_single_n then
+            load_number(change m, 0, x)
+            do_single_n(change m.a, 0)
+            put_number_in(change m, d, 0)
+            return true
+        end
+        if ky >= 0 and ky is not kind_number then
+            return false
+        end
+        if op is op_maths then
+            load_numbers(change m, x, y, real)
+            do_maths_n(change m.a, maths)
+        else if op >= sum_add_n and op <= sum_div_n then
+            load_numbers(change m, x, y, real)
+            if op is sum_div_n then
+                -- (Dividing by nothing is the interpreter's to say.)
+                let out = way_out(change m, at)
+                do_if_zero_n(change m.a, 1, out)
+            end
+            do_sum_n(change m.a, sum_add + op - sum_add_n, 0, 1)
+        else
+            return false
+        end
+        put_number_in(change m, d, 0)
+        return true
+    end
+    -- (A whole number, then.)
+    if reads_bytes(op) then
+        if m.bytes[at] is not 1 or x >= m.l.locals or (ky >= 0 and ky is not kind_whole) then
+            return false
+        end
+        number_from_bytes(change m, op, d, x, y, n)
+        return true
+    end
+    if kx is not kind_whole or (ky >= 0 and ky is not kind_whole) then
+        return false
+    end
+    if (op >= sum_add_w and op <= sum_mul_w) or (op >= op_add_u and op <= op_mul_u) then
+        whole_sum(change m, op, d, x, y, n)
+    else if y < 0 and in_one_step(op, n) then
+        bits_in_one(change m, op, d, x, n)
+    else if y >= 0 and op >= op_and_w and op <= op_xor_w then
+        let a = read_place(change m, x, 0)
+        let b = read_place(change m, y, 1)
+        let into = ahead_for(change m, d, false)
+        do_logic(change m.a, bit_and + op - op_and_w, max(into, 0), a, b)
+        whole_done(change m, into, d)
+    else if op >= op_ones_w and op <= op_last_w and y < 0 then
+        -- (Counting bits is asked about first: a PC's processor from before about 2008
+        -- hasn't the instruction, and there the interpreter's own code does it.)
+        var out = 0
+        if op is op_ones_w then
+            out = way_out(change m, at)
+        end
+        let a = read_place(change m, x, 0)
+        let into = ahead_for(change m, d, false)
+        let t = max(into, 0)
+        if op is op_ones_w then
+            do_ones(change m.a, t, a, out)
+        else if op is op_first_w then
+            do_first_one(change m.a, t, a)
+        else
+            do_last_one(change m.a, t, a)
+        end
+        whole_done(change m, into, d)
+    else if op is op_shr_u or op is sum_div_w or op is sum_mod_w or (op >= op_and_w and op <= op_low_w) then
+        whole_hard(change m, op, d, x, y, n)
+    else
+        return false
+    end
+    return true
+end
+
+-- Go to an instruction if two things compare so (`so`), or if they don't.
+function branch_if(change m: Maker, op: whole, x: whole, y: whole, n: whole, real: number, so: truth, target: whole) returns truth
+    let asked = straight_of(m, op, x, y, n)
+    if asked >= 0 then
+        let at = m.at
+        let out = way_out(change m, at)
+        compare_straight(change m, asked, x, y, n, out)
+        let there = way_there(change m, target)
+        var wanted = 0
+        if so then
+            wanted = 1
+        end
+        do_if_compared_k(change m.a, c_eq, 0, wanted, there)
+        return true
+    end
+    let kx = kind_in(m, x)
+    var ky = -1
+    if y >= 0 then
+        ky = kind_in(m, y)
+    end
+    let as_said = compares_as(op, kx, ky)
+    if as_said is 0 then
+        return false
+    end
+    var c = as_said div 8
+    if as_said mod 8 is kind_number then
+        load_numbers(change m, x, y, real)
+        let there = way_there(change m, target)
+        do_if_compared_n(change m.a, c, 0, 1, so, there)
+        return true
+    end
+    if not so then
+        c = not_so(c)
+    end
+    if as_said mod 8 is kind_whole then
+        let a = read_place(change m, x, 0)
+        if y >= 0 then
+            let b = read_place(change m, y, 1)
+            let there = way_there(change m, target)
+            do_if_compared(change m.a, c, a, b, there)
+        else
+            let there = way_there(change m, target)
+            do_if_compared_k(change m.a, c, a, n, there)
+        end
+    else
+        load_both(change m, kind_truth, x, y, n)
+        let there = way_there(change m, target)
+        do_if_compared(change m.a, c, 0, 1, there)
+    end
+    return true
+end
+
+-- ---- values worked out, moved and emptied ------------------------------------------------
+
+-- A tree worked out into a place.
+function make_value(change m: Maker, e: Made, d: whole) returns truth
+    let at = m.at
+    if written_here(m, e, d) then
+        if e.what is m_whole then
+            do_number(change m.a, 0, e.n)
+            put_whole(change m, d, 0)
+        else if e.what is m_number then
+            do_number_n(change m.a, 0, bits_of(e.real))
+            put_number_in(change m, d, 0)
+        else
+            -- (One of the program's own, read where it lies: one more holder of it, if
+            -- it's counted.)
+            if m.reads[at] is kind_counted then
+                make_way(change m, d)
+            end
+            do_load_at(change m.a, 0, at_ctx, ctx_constants)
+            put_read(change m, at, d, 0, (e.n - 1) * value_size, 0)
+        end
+        return true
+    end
+    let from = number_made_of(e)
+    if from >= 0 then
+        if kind_in(m, from) is kind_whole and free_for(m, d, kind_number) then
+            let r = read_place(change m, from, 0)
+            do_to_number(change m.a, 0, r)
+            put_number_in(change m, d, 0)
+            return true
+        end
+    end
+    if e.what is m_case and count(e.kids) is 0 then
+        -- (A case that holds nothing, written where it goes: its kind, its choice's number
+        -- and its own, in its first eight bytes, and nought for what it holds.)
+        if e.n <= 65536 and e.m <= 65536 and takes_counted(m, d) then
+            make_way(change m, d)
+            let word = m.lay.k_case + shift_left(e.n - 1, m.lay.choice_at * 8) + shift_left(e.m - 1, m.lay.case_at * 8)
+            do_number(change m.a, 3, word)
+            store_place(change m, d, 0, 3)
+            do_number(change m.a, 3, 0)
+            store_place(change m, d, held_at, 3)
+            return true
+        end
+    end
+    if made_by_help(e) then
+        ask_help(change m, help_value, at)
+        return true
+    end
+    return false
+end
+
+-- A place's value to another, still there after or taken out of it.
+function make_moved(change m: Maker, d: whole, s: whole, taken: truth) returns truth
+    let kind = kind_in(m, s)
+    if kind is kind_whole and free_for(m, d, kind_whole) then
+        load_place(change m, 0, s, held_at)
+        put_whole(change m, d, 0)
+        return true
+    else if kind is not kind_other and free_for(m, d, kind) then
+        copy_place(change m, d, s)
+        return true
+    else if not taken then
+        -- (Something counted, to a place with nothing to let go of: one more holder.)
+        if held_in(m, s) is not h_counted or d is s or not takes_counted(m, d) then
+            return false
+        end
+        make_way(change m, d)
+        fetch_to(change m, at_frame, s * value_size, d)
+        return true
+    end
+    if s < m.l.locals or d is s then
+        return false
+    end
+    -- (Whatever a working place holds, moved: nobody holds it more or less than before. What
+    -- was there, if it's counted, is let go of first.)
+    let counted = held_in(m, d) is h_counted
+    if counted or clear_now(m, d) then
+        if counted then
+            let_go(change m, d)
+        end
+        copy_place(change m, d, s)
+        store_nothing(change m, s)
+        return true
+    end
+    -- (Into one of the names that holds whole numbers by its sort, or numbers, or truths:
+    -- that's what it is then, whatever is known of the working place.)
+    if d < m.l.locals then
+        if m.named[d + 1] is kind_whole then
+            load_place(change m, 0, s, held_at)
+            put_whole(change m, d, 0)
+            return true
+        else if plain_kind(m.named[d + 1]) then
+            copy_place(change m, d, s)
+            return true
+        end
+    end
+    return false
+end
+
+function make_cleared(change m: Maker, place: whole) returns truth
+    let held = held_in(m, place)
+    if clear_now(m, place) then
+        store_nothing(change m, place)
+    else if held is h_counted then
+        let_go(change m, place)
+    else if held is h_other then
+        let_go_any(change m, place)
+        store_nothing(change m, place)
+    else
+        return false
+    end
+    return true
+end
+
+-- ---- lists -------------------------------------------------------------------------------
+
+-- Where the list of bytes this instruction uses is: the register that has it, or 0 with it
+-- found now (and seen to be one of numbers of its size).
+function bytes_found(change m: Maker, name: whole, size: whole, out: whole) returns whole
+    let held = list_register(change m, name)
+    if held >= 0 then
+        return held
+    end
+    if_not_bytes(change m, name, size, out)
+    load_place(change m, 0, name, held_at)
+    return 0
+end
+
+-- The item's number in a place, less one, into register 1.
+function item_wanted(change m: Maker, index: whole)
+    let i = read_place(change m, index, 1)
+    do_less_one(change m.a, 1, i)
+end
+
+-- To a label unless the number in register 1 is below how many there are in 2.
+function if_past_end(change m: Maker, l: whole)
+    do_if_compared(change m.a, c_hs, 1, 2, l)
+end
+
+-- An item read into a place.
+function make_item(change m: Maker, d: whole, from: whole, index: whole) returns truth
+    let at = m.at
+    let size = m.bytes[at]
+    let reads = m.reads[at]
+    if kind_in(m, index) is not kind_whole then
+        return false
+    end
+    if size is not 0 and free_for(m, d, kind_whole) then
+        let out = way_out(change m, at)
+        let held = bytes_found(change m, from, size, out)
+        item_wanted(change m, index)
+        let many = m.lay.b_many
+        do_load_at(change m.a, 2, held, many)
+        if_past_end(change m, out)
+        let items = m.lay.b_items
+        do_load_at(change m.a, 0, held, items)
+        let r = last_for(change m, d)
+        if r >= 0 then
+            do_load_item(change m.a, r, 0, 1, size)
+        else
+            do_load_item(change m.a, 3, 0, 1, size)
+            put_whole(change m, d, 3)
+        end
+        return true
+    end
+    let counted = reads is kind_counted and takes_counted(m, d)
+    if not counted and not free_for(m, d, reads) then
+        return false
+    end
+    -- (Item 1 is the first: one less, and it has to be below how many there are.)
+    let out = way_out(change m, at)
+    if_not_list(change m, from, out)
+    item_wanted(change m, index)
+    load_items(change m, from, true, 0)
+    if_past_end(change m, out)
+    if counted then
+        make_way(change m, d)
+        item_wanted(change m, index)
+        load_items(change m, from, false, 0)
+    end
+    do_step(change m.a, 0, 1, 16)
+    if counted then
+        fetch_to(change m, 0, 0, d)
+    else if reads is kind_whole then
+        load_whole_to(change m, d, 0, held_at)
+    else
+        copy_in(change m, d, 0, 0)
+    end
+    return true
+end
+
+-- With a list's address in register 0: unless it's held only here and has room for one
+-- more, Rust makes it so (to a label if that isn't machine code's to do). After, the list's
+-- address is in register 0 and how many items it has in 1. `packed`: a list of numbers of a
+-- size.
+function own_with_room(change m: Maker, name: whole, packed: truth, out: whole)
+    var many = m.lay.many
+    var room = m.lay.room
+    if packed then
+        many = m.lay.b_many
+        room = m.lay.b_room
+    end
+    let slow = code_label(change m.a)
+    let fits = code_label(change m.a)
+    do_load_at(change m.a, 2, 0, 0)
+    do_if_compared_k(change m.a, c_ne, 2, 1, slow)
+    do_load_at(change m.a, 1, 0, many)
+    do_load_at(change m.a, 2, 0, room)
+    do_if_compared(change m.a, c_lo, 1, 2, fits)
+    code_bind(change m.a, slow)
+    ask_room(change m, out)
+    load_place(change m, 0, name, held_at)
+    do_load_at(change m.a, 1, 0, many)
+    code_bind(change m.a, fits)
+end
+
+-- A whole number added to a list of numbers of a size.
+function add_packed(change m: Maker, name: whole, from: whole)
+    let at = m.at
+    let size = m.bytes[at]
+    let out = way_out(change m, at)
+    let many = m.lay.b_many
+    let items = m.lay.b_items
+    -- (Just read from a list of numbers no bigger, by the instruction before, which nothing
+    -- else comes to: it fits. And if that was this list, it's known to be one. Or the lowest
+    -- eight bits of something, or fewer: a byte.)
+    var fits_it = false
+    var known = false
+    if at > 1 and not m.aimed[at] then
+        if m.l.kinds[at - 1] is i_item and m.l.a[at - 1] is from and m.bytes[at - 1] is not 0 then
+            fits_it = m.bytes[at - 1] <= size
+            known = m.l.b[at - 1] is name and m.bytes[at - 1] is size
+        else if m.l.kinds[at - 1] is i_binary_k and m.l.ops[at - 1] is op_low_w and m.l.a[at - 1] is from then
+            fits_it = m.l.c[at - 1] >= 0 and m.l.c[at - 1] <= 8
+        end
+    end
+    let held = list_register(change m, name)
+    if held >= 0 then
+        -- (Nobody else's and with room, by what's read through the register; or the long
+        -- way, which sees to what kind of list it is before asking for room, and finds where
+        -- it is again after, since making room may have moved it.)
+        m.own_list = name
+        let slow = code_label(change m.a)
+        let fits = code_label(change m.a)
+        do_load_at(change m.a, 2, held, 0)
+        do_if_compared_k(change m.a, c_ne, 2, 1, slow)
+        do_load_at(change m.a, 1, held, many)
+        let room = m.lay.b_room
+        do_load_at(change m.a, 2, held, room)
+        do_if_compared(change m.a, c_lo, 1, 2, fits)
+        code_bind(change m.a, slow)
+        if_not_bytes(change m, name, size, out)
+        ask_room(change m, out)
+        do_load_at(change m.a, held, at_frame, name * 16 + held_at)
+        do_load_at(change m.a, 1, held, many)
+        code_bind(change m.a, fits)
+        let v = read_place(change m, from, 3)
+        if not fits_it then
+            if_not_fitting(change m, v, size, out)
+        end
+        do_load_at(change m.a, 2, held, items)
+        do_store_item(change m.a, 2, 1, v, size)
+        do_one_more(change m.a, 1, 1)
+        do_store_at(change m.a, held, many, 1)
+        return
+    end
+    if not known then
+        if_not_bytes(change m, name, size, out)
+    end
+    load_place(change m, 0, name, held_at)
+    own_with_room(change m, name, true, out)
+    let v = read_place(change m, from, 3)
+    if not fits_it then
+        if_not_fitting(change m, v, size, out)
+    end
+    do_load_at(change m.a, 2, 0, items)
+    do_store_item(change m.a, 2, 1, v, size)
+    do_sum_k(change m.a, false, 1, 1, 1, out)
+    do_store_at(change m.a, 0, many, 1)
+end
+
+-- Something added to the end of a list: a whole number, a number or a truth; or something
+-- counted (or nothing), moved in from a working place, or one more holder of it from one of
+-- the names. The item is written before the count says it's there.
+function make_added(change m: Maker, name: whole, from: whole) returns truth
+    let at = m.at
+    let kind = kind_in(m, from)
+    if m.bytes[at] is not 0 and kind is kind_whole then
+        add_packed(change m, name, from)
+        return true
+    end
+    if kind is kind_other and (held_in(m, from) is not h_counted or from is name) then
+        return false
+    end
+    let out = way_out(change m, at)
+    load_byte_of(change m, 0, name, 0)
+    let listed = m.lay.k_list
+    do_if_compared_k(change m.a, c_ne, 0, listed, out)
+    load_place(change m, 0, name, held_at)
+    own_with_room(change m, name, false, out)
+    let items = m.lay.items
+    let many = m.lay.many
+    if kind is not kind_other then
+        do_load_at(change m.a, 2, 0, items)
+        do_step(change m.a, 2, 1, 16)
+        load_place(change m, 3, from, 0)
+        do_store_at(change m.a, 2, 0, 3)
+        let v = read_place(change m, from, 3)
+        do_store_at(change m.a, 2, held_at, v)
+        do_sum_k(change m.a, false, 1, 1, 1, out)
+        do_store_at(change m.a, 0, many, 1)
+        return true
+    end
+    if from < m.l.locals then
+        -- (One more holder. The list and its count stay in their registers.)
+        hold_place(change m, from)
+    end
+    do_load_at(change m.a, 2, 0, items)
+    do_step(change m.a, 2, 1, 16)
+    copy_out(change m, 2, 0, from)
+    do_one_more(change m.a, 1, 1)
+    do_store_at(change m.a, 0, many, 1)
+    if from >= m.l.locals then
+        store_nothing(change m, from)
+    end
+    return true
+end
+
+-- An item set.
+function make_item_set(change m: Maker, name: whole, index: whole, from: whole) returns truth
+    let at = m.at
+    let size = m.bytes[at]
+    let kind = kind_in(m, from)
+    if kind_in(m, index) is not kind_whole then
+        return false
+    end
+    if size is not 0 and kind is kind_whole then
+        -- (Changed where it is, or not at all here: where it's held stays the same.)
+        let out = way_out(change m, at)
+        let held = bytes_found(change m, name, size, out)
+        if held > 0 then
+            m.own_list = name
+        end
+        item_wanted(change m, index)
+        do_load_at(change m.a, 2, held, 0)
+        do_if_compared_k(change m.a, c_ne, 2, 1, out)
+        let many = m.lay.b_many
+        do_load_at(change m.a, 2, held, many)
+        if_past_end(change m, out)
+        let v = read_place(change m, from, 3)
+        if_not_fitting(change m, v, size, out)
+        -- (Register 2 was the fitting's: where the items are goes in 0.)
+        let items = m.lay.b_items
+        do_load_at(change m.a, 0, held, items)
+        do_store_item(change m.a, 0, 1, v, size)
+        return true
+    end
+    let counted = kind is kind_other
+    if counted and (size is not 0 or held_in(m, from) is not h_counted or from < m.l.locals) then
+        return false
+    end
+    let out = way_out(change m, at)
+    if_not_list(change m, name, out)
+    item_wanted(change m, index)
+    load_items(change m, name, true, out)
+    if_past_end(change m, out)
+    do_step(change m.a, 0, 1, 16)
+    if counted then
+        do_plus(change m.a, 3, 0, 0)
+        let piece = m.shared.let_go
+        do_call(change m.a, piece)
+        item_wanted(change m, index)
+        load_items(change m, name, false, 0)
+        do_step(change m.a, 0, 1, 16)
+    end
+    copy_out(change m, 0, 0, from)
+    if counted then
+        store_nothing(change m, from)
+    end
+    return true
+end
+
+-- Going round a list: the next item into its place, or on past the loop.
+function make_next_item(change m: Maker, from: whole, place: whole, target: whole) returns truth
+    let at = m.at
+    let reads = m.reads[at]
+    let counted = reads is kind_counted and takes_counted(m, place)
+    if kind_in(m, from + 1) is not kind_whole or (not counted and not free_for(m, place, reads)) then
+        return false
+    end
+    let out = way_out(change m, at)
+    if reads is kind_whole then
+        -- (Whole numbers, held either way: which is seen as it goes, since the list is in a
+        -- working place, whose sort isn't known.)
+        let packed = code_label(change m.a)
+        let joined = code_label(change m.a)
+        load_place(change m, 1, from + 1, held_at)
+        load_place(change m, 0, from, held_at)
+        let there = way_there(change m, target)
+        load_byte_of(change m, 2, from, 0)
+        let listed = m.lay.k_list
+        do_if_compared_k(change m.a, c_ne, 2, listed, packed)
+        let many = m.lay.many
+        do_load_at(change m.a, 2, 0, many)
+        if_past_end(change m, there)
+        let items = m.lay.items
+        do_load_at(change m.a, 0, 0, items)
+        do_step(change m.a, 0, 1, 16)
+        do_load_at(change m.a, 3, 0, held_at)
+        do_jump(change m.a, joined)
+        code_bind(change m.a, packed)
+        -- (A list of bytes, or of 16- or 32-bit numbers: whichever its kind says.)
+        let b_many = m.lay.b_many
+        let b_items = m.lay.b_items
+        for each size in [1, 2, 4]
+            var next = out
+            if size is not 4 then
+                next = code_label(change m.a)
+            end
+            if size is not 1 then
+                load_byte_of(change m, 2, from, 0)
+            end
+            let kind = kind_of_size(m, size)
+            do_if_compared_k(change m.a, c_ne, 2, kind, next)
+            do_load_at(change m.a, 2, 0, b_many)
+            if_past_end(change m, there)
+            do_load_at(change m.a, 0, 0, b_items)
+            do_step(change m.a, 0, 1, size)
+            do_load_sized(change m.a, 3, 0, 0, size)
+            do_jump(change m.a, joined)
+            if size is not 4 then
+                code_bind(change m.a, next)
+            end
+        end
+        code_bind(change m.a, joined)
+        do_round(change m.a, out)
+        do_sum_k(change m.a, false, 1, 1, 1, out)
+        put_whole(change m, place, 3)
+        put_whole(change m, from + 1, 1)
+        return true
+    end
+    if_not_list(change m, from, out)
+    load_place(change m, 1, from + 1, held_at)
+    load_items(change m, from, true, 0)
+    let there = way_there(change m, target)
+    if_past_end(change m, there)
+    do_round(change m.a, out)
+    if counted then
+        make_way(change m, place)
+        load_place(change m, 1, from + 1, held_at)
+        load_items(change m, from, false, 0)
+        do_step(change m.a, 0, 1, 16)
+        fetch_to(change m, 0, 0, place)
+        load_place(change m, 1, from + 1, held_at)
+    else
+        do_step(change m.a, 0, 1, 16)
+        copy_in(change m, place, 0, 0)
+    end
+    do_one_more(change m.a, 1, 1)
+    put_whole(change m, from + 1, 1)
+    return true
+end
+
+-- How many items a list has (a text's letters and a table's entries are the interpreter's to
+-- count).
+function make_counted(change m: Maker, d: whole, from: whole) returns truth
+    if not free_for(m, d, kind_whole) then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    var kind = m.lay.k_list
+    var many = m.lay.many
+    if m.bytes[at] is not 0 then
+        kind = kind_of_size(m, m.bytes[at])
+        many = m.lay.b_many
+    end
+    load_byte_of(change m, 0, from, 0)
+    do_number(change m.a, 1, kind)
+    do_if_compared(change m.a, c_ne, 0, 1, out)
+    load_place(change m, 0, from, held_at)
+    do_load_at(change m.a, 2, 0, many)
+    put_whole(change m, d, 2)
+    return true
+end
+
+-- A changing loop over a list that's one of the function's names: the next item out of the
+-- list into its place (the list's own place holds nothing meanwhile). The loop's end, and
+-- anything out of the ordinary, are the interpreter's.
+function make_change_next(change m: Maker, name: whole, both: whole) returns truth
+    let place = both mod 65536
+    let state = both div 65536
+    if kind_in(m, state) is not kind_whole or kind_in(m, state + 1) is not kind_truth or kind_in(m, state + 2) is not kind_whole then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    -- (Something still out, or the list done: not this code's to see to.)
+    if_not_list(change m, name, out)
+    load_byte_of(change m, 0, state + 1, truth_at)
+    do_if_zero(change m.a, 0, false, out)
+    load_place(change m, 1, state, held_at)
+    load_place(change m, 2, state + 2, held_at)
+    do_if_compared(change m.a, c_ge, 1, 2, out)
+    -- (The list must be this holder's alone, and still have that item.)
+    load_items(change m, name, true, out)
+    if_past_end(change m, out)
+    do_round(change m.a, out)
+    do_step(change m.a, 0, 1, 16)
+    do_load_at(change m.a, 3, 0, 0)
+    store_place(change m, place, 0, 3)
+    do_load_at(change m.a, 3, 0, held_at)
+    store_place(change m, place, held_at, 3)
+    let kind = m.lay.k_nothing
+    do_store_kind_at(change m.a, 0, 0, kind)
+    do_number(change m.a, 3, 1)
+    do_sum3(change m.a, sum_add, 1, 1, 3, out)
+    put_whole(change m, state, 1)
+    put_truth_in(change m, state + 1, 3)
+    return true
+end
+
+-- And the item back again.
+function make_change_back(change m: Maker, name: whole, both: whole) returns truth
+    let place = both mod 65536
+    let state = both div 65536
+    if kind_in(m, state) is not kind_whole or kind_in(m, state + 1) is not kind_truth then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    let done = code_label(change m.a)
+    if_not_list(change m, name, out)
+    load_byte_of(change m, 0, state + 1, truth_at)
+    do_if_zero(change m.a, 0, true, done)
+    load_place(change m, 1, state, held_at)
+    do_number(change m.a, 3, 1)
+    do_sum3(change m.a, sum_sub, 1, 1, 3, out)
+    load_items(change m, name, true, out)
+    if_past_end(change m, out)
+    do_step(change m.a, 0, 1, 16)
+    -- (Its place in the list holds nothing, as it was left: anything else there would have to
+    -- be let go of, which is the interpreter's.)
+    do_load_sized(change m.a, 2, 0, 0, 1)
+    let kind = m.lay.k_nothing
+    do_if_compared_k(change m.a, c_ne, 2, kind, out)
+    load_place(change m, 3, place, 0)
+    do_store_at(change m.a, 0, 0, 3)
+    load_place(change m, 3, place, held_at)
+    do_store_at(change m.a, 0, held_at, 3)
+    store_nothing(change m, place)
+    do_number(change m.a, 3, 0)
+    put_truth_in(change m, state + 1, 3)
+    code_bind(change m.a, done)
+    return true
+end
+
+-- ---- records and cases -------------------------------------------------------------------
+
+-- A field read into a place.
+function make_field(change m: Maker, d: whole, from: whole, field: whole) returns truth
+    let reads = m.reads[m.at]
+    if reads is kind_counted and takes_counted(m, d) and field < 250 then
+        make_way(change m, d)
+        let base = record_at(change m, from, 0)
+        fetch_to(change m, base, field_at(m, field), d)
+        return true
+    end
+    if field >= fields_reached or not free_for(m, d, reads) then
+        return false
+    end
+    let base = record_at(change m, from, 0)
+    if reads is kind_whole then
+        load_whole_to(change m, d, base, field_at(m, field) + held_at)
+    else
+        copy_in(change m, d, base, field_at(m, field))
+    end
+    return true
+end
+
+-- A field set: to something plain; or to something counted (or nothing) out of a working
+-- place, where what was in the field is let go of, and it's moved in.
+function make_field_set(change m: Maker, place: whole, field: whole, from: whole) returns truth
+    let counted = kind_in(m, from) is kind_other
+    if field >= fields_reached or (counted and (held_in(m, from) is not h_counted or from < m.l.locals)) then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    var base = record_at(change m, place, out)
+    if counted then
+        do_plus(change m.a, 3, base, field_at(m, field))
+        let piece = m.shared.let_go
+        do_call(change m.a, piece)
+        base = record_at(change m, place, 0)
+    end
+    copy_out(change m, base, field_at(m, field), from)
+    if counted then
+        store_nothing(change m, from)
+    end
+    return true
+end
+
+-- `when`: on past a branch unless a place holds this case of its choice (its kind and its
+-- number, in its first eight bytes, as one comparison).
+function make_unless_case(change m: Maker, place: whole, k: whole, target: whole) returns truth
+    if k > 65535 or m.lay.case_at > 6 then
+        return false
+    end
+    let up = m.lay.case_at * 8
+    load_place(change m, 0, place, 0)
+    do_number(change m.a, 1, bits_or(255, shift_left(65535, up)))
+    do_logic(change m.a, bit_and, 0, 0, 1)
+    let word = m.lay.k_case + shift_left(k, up)
+    do_number(change m.a, 1, word)
+    let there = way_there(change m, target)
+    do_if_compared(change m.a, c_ne, 0, 1, there)
+    return true
+end
+
+-- What a case holds, into a name of its pattern's: something plain copied, something counted
+-- with one more holder. (Not a case, or one holding nothing there: the interpreter's.)
+function make_case_held(change m: Maker, d: whole, from: whole, k: whole) returns truth
+    let at = m.at
+    let reads = m.reads[at]
+    let counted = reads is kind_counted and takes_counted(m, d)
+    if k >= fields_reached or (not counted and not free_for(m, d, reads)) then
+        return false
+    end
+    let out = way_out(change m, at)
+    if counted then
+        make_way(change m, d)
+    end
+    load_byte_of(change m, 0, from, 0)
+    let kind = m.lay.k_case
+    do_if_compared_k(change m.a, c_ne, 0, kind, out)
+    load_place(change m, 0, from, held_at)
+    do_if_zero(change m.a, 0, true, out)
+    let many = m.lay.fields_many
+    do_load_at(change m.a, 2, 0, many)
+    do_number(change m.a, 1, k)
+    if_past_end(change m, out)
+    if reads is kind_whole then
+        load_whole_to(change m, d, 0, field_at(m, k) + held_at)
+    else if counted then
+        fetch_to(change m, 0, field_at(m, k), d)
+    else
+        copy_in(change m, d, 0, field_at(m, k))
+    end
+    return true
+end
+
+-- An item of a list that's a field of one of the function's records, set to a whole number, a
+-- number or a truth. The record and the list must each be held only here, and what the item
+-- held is written over only if it's of the same kind (nothing to let go of).
+function make_put(change m: Maker, p: Made, from: whole) returns truth
+    if p.what is not m_at_item then
+        return false
+    end
+    if not field_of_name(p.kids[1]) or (p.kids[2].what is not m_local and p.kids[2].what is not m_take) then
+        return false
+    end
+    let name = p.kids[1].kids[1].n
+    let field = p.kids[1].n - 1
+    let index = p.kids[2].n
+    let at = m.at
+    let size = m.bytes[at]
+    var kind = m.lay.k_whole
+    let given = kind_in(m, from)
+    if given is kind_other or kind_in(m, index) is not kind_whole or field >= fields_reached then
+        return false
+    else if given is kind_number then
+        kind = m.lay.k_number
+    else if given is kind_truth then
+        kind = m.lay.k_truth
+    end
+    let out = way_out(change m, at)
+    if size is not 0 and given is not kind_whole then
+        return false
+    end
+    let base = record_at(change m, name, out)
+    do_load_sized(change m.a, 2, base, field_at(m, field), 1)
+    var listed = m.lay.k_list
+    var many = m.lay.many
+    if size is not 0 then
+        -- (A list of numbers of a size: the number has to fit.)
+        listed = kind_of_size(m, size)
+        many = m.lay.b_many
+    end
+    do_if_compared_k(change m.a, c_ne, 2, listed, out)
+    do_load_at(change m.a, 0, base, field_at(m, field) + held_at)
+    do_load_at(change m.a, 2, 0, 0)
+    do_if_compared_k(change m.a, c_ne, 2, 1, out)
+    item_wanted(change m, index)
+    do_load_at(change m.a, 2, 0, many)
+    if_past_end(change m, out)
+    if size is not 0 then
+        let v = read_place(change m, from, 3)
+        if_not_fitting(change m, v, size, out)
+        let items = m.lay.b_items
+        do_load_at(change m.a, 2, 0, items)
+        do_step(change m.a, 2, 1, size)
+        do_store_sized(change m.a, 2, 0, v, size)
+        return true
+    end
+    let items = m.lay.items
+    do_load_at(change m.a, 0, 0, items)
+    do_step(change m.a, 0, 1, 16)
+    do_load_sized(change m.a, 2, 0, 0, 1)
+    do_number(change m.a, 3, kind)
+    do_if_compared(change m.a, c_ne, 2, 3, out)
+    load_place(change m, 3, from, 0)
+    do_store_at(change m.a, 0, 0, 3)
+    let v = read_place(change m, from, 3)
+    do_store_at(change m.a, 0, held_at, v)
+    return true
+end
+
+-- Where the value that's read out of is (`from`: a record's place, or -1 for one of the
+-- program's own values; `field`: which): the register its address is in.
+function source_at(change m: Maker, from: whole) returns whole
+    if from >= 0 then
+        return record_at(change m, from, 0)
+    end
+    do_load_at(change m.a, 0, at_ctx, ctx_constants)
+    return 0
+end
+
+-- Something read out of a list or a record that's itself a field of a record, or one of the
+-- program's own values, by the three instructions that is: it into a working place, what's
+-- wanted out of that (an item, how many there are, a field), and the place emptied. Done as
+-- one, reading where it lies: nothing gets one more holder and one fewer again. False, with
+-- nothing written, if they aren't that.
+function make_out_of(change m: Maker, t: whole, from: whole, field: whole) returns truth
+    let at = m.at
+    if at + 2 > m.many or field >= fields_reached then
+        return false
+    end
+    if m.l.kinds[at + 2] is not i_clear or m.l.a[at + 2] is not t or m.reads[at] is not kind_counted or m.aimed[at + 1] or m.aimed[at + 2] then
+        return false
+    end
+    if not clear_now(m, t) then
+        return false
+    end
+    let next = m.l.kinds[at + 1]
+    let d = m.l.a[at + 1]
+    let c = m.l.c[at + 1]
+    if (next is not i_item and next is not i_count and next is not i_field) or m.l.b[at + 1] is not t or d is t then
+        return false
+    end
+    -- (What's asked of the second instruction is asked as it's come to.)
+    m.at = at + 1
+    let reads = m.reads[at + 1]
+    let size = m.bytes[at + 1]
+    -- (The record it's read out of isn't let go of to make way for what's read.)
+    let counted = reads is kind_counted and d is not from and takes_counted(m, d)
+    var fine = counted or free_for(m, d, reads)
+    if next is i_count then
+        fine = free_for(m, d, kind_whole)
+    else if next is i_field then
+        fine = fine and c < fields_reached
+    else if fine then
+        fine = c is not t and (size is 0 or reads is kind_whole)
+        if fine then
+            fine = kind_in(m, c) is kind_whole
+        end
+    end
+    let goes = next is not i_count and reads is kind_counted and held_in(m, d) is h_counted
+    m.at = at
+    if not fine then
+        return false
+    end
+    var place = field * value_size
+    if from >= 0 then
+        place = field_at(m, field)
+    end
+    m.also = 2
+    if next is i_field then
+        if goes then
+            let_go(change m, d)
+        end
+        let base = source_at(change m, from)
+        do_load_at(change m.a, 0, base, place + held_at)
+        put_read(change m, at + 1, d, 0, field_at(m, c), 0)
+        return true
+    end
+    let out = way_out(change m, at)
+    var kind = m.lay.k_list
+    var many = m.lay.many
+    var items = m.lay.items
+    if size is not 0 then
+        kind = kind_of_size(m, size)
+        many = m.lay.b_many
+        items = m.lay.b_items
+    end
+    let base = source_at(change m, from)
+    do_load_sized(change m.a, 2, base, place, 1)
+    do_if_compared_k(change m.a, c_ne, 2, kind, out)
+    do_load_at(change m.a, 0, base, place + held_at)
+    if next is i_count then
+        let r = ahead_as(change m, at + 1, d)
+        if r >= 0 then
+            do_load_at(change m.a, r, 0, many)
+        else
+            do_load_at(change m.a, 3, 0, many)
+            put_whole(change m, d, 3)
+        end
+        return true
+    end
+    item_wanted(change m, c)
+    do_load_at(change m.a, 2, 0, many)
+    if_past_end(change m, out)
+    if goes then
+        -- (There is such an item, so what was in its place can go; and then the way to it
+        -- again.)
+        let_go(change m, d)
+        let again = source_at(change m, from)
+        do_load_at(change m.a, 0, again, place + held_at)
+        item_wanted(change m, c)
+    end
+    do_load_at(change m.a, 0, 0, items)
+    if size is not 0 then
+        do_step(change m.a, 0, 1, size)
+    else
+        do_step(change m.a, 0, 1, 16)
+    end
+    put_read(change m, at + 1, d, 0, 0, size)
+    return true
+end
+
+-- ---- trees done for what they do ---------------------------------------------------------
+
+-- The record in a place, there and held only here (else to a label), and the list that's its
+-- field: its address into register 0.
+function list_in_field(change m: Maker, place: whole, field: whole, out: whole)
+    load_byte_of(change m, 2, place, 0)
+    let none = m.lay.k_nothing
+    do_if_compared_k(change m.a, c_eq, 2, none, out)
+    load_record(change m, place, out)
+    let there = field_at(m, field)
+    do_load_sized(change m.a, 2, 0, there, 1)
+    let listed = m.lay.k_list
+    do_if_compared_k(change m.a, c_ne, 2, listed, out)
+    do_load_at(change m.a, 0, 0, there + held_at)
+end
+
+-- `add(change r.f, v)`: something added to the end of a list that's a field of a record in a
+-- place of this frame, the record and the list each held only here. A full list is made room
+-- in by Rust; one held elsewhere too is the interpreter's, with nothing done.
+function add_to_field(change m: Maker, place: whole, field: whole, from: whole, taken: truth) returns truth
+    let counted = held_in(m, from) is h_counted
+    if field >= fields_reached or from is place or (kind_in(m, from) is kind_other and not counted) or (taken and from < m.l.locals) then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    list_in_field(change m, place, field, out)
+    do_load_at(change m.a, 2, 0, 0)
+    do_if_compared_k(change m.a, c_ne, 2, 1, out)
+    let many = m.lay.many
+    do_load_at(change m.a, 1, 0, many)
+    let room = m.lay.room
+    do_load_at(change m.a, 2, 0, room)
+    let fits = code_label(change m.a)
+    do_if_compared(change m.a, c_lo, 1, 2, fits)
+    ask_room(change m, out)
+    m.fields_of = -1
+    -- (The list again: it may be another one now.)
+    load_record(change m, place, 0)
+    do_load_at(change m.a, 0, 0, field_at(m, field) + held_at)
+    do_load_at(change m.a, 1, 0, many)
+    code_bind(change m.a, fits)
+    if counted and not taken then
+        -- (One more holder. The list and its count stay in their registers.)
+        hold_place(change m, from)
+    end
+    let items = m.lay.items
+    do_load_at(change m.a, 2, 0, items)
+    do_step(change m.a, 2, 1, 16)
+    copy_out(change m, 2, 0, from)
+    do_one_more(change m.a, 1, 1)
+    do_store_at(change m.a, 0, many, 1)
+    if taken then
+        store_nothing(change m, from)
+    end
+    return true
+end
+
+-- The last item of one of the function's lists taken off, the list held only here, and the
+-- item let go of. An empty list, one held elsewhere too, or an item whose last holder this
+-- is: the interpreter's, with nothing done. (`index`: the place of the item's number, where
+-- it's said so: the same where that's how many there are; -1: it's said to be the last.)
+function take_last(change m: Maker, name: whole, index: whole) returns truth
+    let at = m.at
+    let item = m.reads[at]
+    if item is kind_other or item > kind_counted or name >= m.l.locals then
+        return false
+    end
+    if index >= 0 then
+        if kind_in(m, index) is not kind_whole then
+            return false
+        end
+    end
+    let out = way_out(change m, at)
+    load_byte_of(change m, 0, name, 0)
+    let listed = m.lay.k_list
+    do_if_compared_k(change m.a, c_ne, 0, listed, out)
+    load_place(change m, 0, name, held_at)
+    do_load_at(change m.a, 2, 0, 0)
+    do_if_compared_k(change m.a, c_ne, 2, 1, out)
+    let many = m.lay.many
+    do_load_at(change m.a, 1, 0, many)
+    do_if_zero(change m.a, 1, true, out)
+    if index >= 0 then
+        let n = read_place(change m, index, 2)
+        do_if_compared(change m.a, c_ne, n, 1, out)
+    end
+    do_less_one(change m.a, 1, 1)
+    if item is kind_counted then
+        let done = code_label(change m.a)
+        let items = m.lay.items
+        do_load_at(change m.a, 2, 0, items)
+        do_step(change m.a, 2, 1, 16)
+        do_load_sized(change m.a, 3, 2, 0, 1)
+        let none = m.lay.k_nothing
+        do_if_compared_k(change m.a, c_eq, 3, none, done)
+        do_load_at(change m.a, 3, 2, held_at)
+        do_if_zero(change m.a, 3, true, done)
+        do_load_at(change m.a, 2, 3, 0)
+        do_if_compared_k(change m.a, c_lt, 2, 2, out)
+        do_sum_k(change m.a, true, 2, 2, 1, out)
+        do_store_at(change m.a, 3, 0, 2)
+        code_bind(change m.a, done)
+    end
+    do_store_at(change m.a, 0, many, 1)
+    return true
+end
+
+-- `name = []` and `r.field = []`: a list of whole numbers, numbers or truths, held only here
+-- and without much room, emptied where it is, keeping its room. And one of the names that
+-- holds nothing yet is given an empty list by Rust. Anything else is the interpreter's, with
+-- nothing done. (`field`: -1 for the name itself.)
+function empty_here(change m: Maker, place: whole, field: whole) returns truth
+    let at = m.at
+    if not plain_kind(m.reads[at]) or place >= m.l.locals or field >= fields_reached then
+        return false
+    end
+    let out = way_out(change m, at)
+    var done = 0
+    if field < 0 then
+        let there = code_label(change m.a)
+        done = code_label(change m.a)
+        load_byte_of(change m, 0, place, 0)
+        let none = m.lay.k_nothing
+        do_if_compared_k(change m.a, c_ne, 0, none, there)
+        ask_of_places(change m, straight_empty, place)
+        do_if_compared_k(change m.a, c_ne, 0, 1, out)
+        do_jump(change m.a, done)
+        code_bind(change m.a, there)
+        -- (Read again: the working registers aren't kept across the way round the call.)
+        load_byte_of(change m, 0, place, 0)
+        let listed = m.lay.k_list
+        do_if_compared_k(change m.a, c_ne, 0, listed, out)
+        load_place(change m, 0, place, held_at)
+    else
+        list_in_field(change m, place, field, out)
+    end
+    do_load_at(change m.a, 2, 0, 0)
+    do_if_compared_k(change m.a, c_ne, 2, 1, out)
+    let room = m.lay.room
+    do_load_at(change m.a, 2, 0, room)
+    -- (So much room is kept: 4,096 bytes.)
+    do_if_compared_k(change m.a, c_gt, 2, 4096 div value_size, out)
+    do_number(change m.a, 1, 0)
+    let many = m.lay.many
+    do_store_at(change m.a, 0, many, 1)
+    if done > 0 then
+        code_bind(change m.a, done)
+        -- (The place may hold another list than it did.)
+        let k = kept_in(m, at_list + place)
+        if k >= 0 then
+            m.kept[k + 1] = -1
+        end
+    end
+    return true
+end
+
+-- Does machine code do a tree itself when things are as they usually are, and have Rust do it
+-- from where it is when they aren't?
+function mostly_here(e: Made) returns truth
+    return one_taken_out(e) >= 0 or list_emptied(e) > -2
+end
+
+function make_done(change m: Maker, e: Made) returns truth
+    if last_taken_off(e) >= 0 then
+        return take_last(change m, last_taken_off(e), -1)
+    else if one_taken_out(e) >= 0 then
+        return take_last(change m, place_root(e.kids[1].kids[1]), one_taken_out(e))
+    else if list_emptied(e) > -2 then
+        return empty_here(change m, place_root(e.kids[1].kids[1]), list_emptied(e))
+    else if field_added_to(e) then
+        let p = e.kids[1].kids[1]
+        let v = e.kids[2]
+        return add_to_field(change m, p.kids[1].n, p.n - 1, v.n, v.what is m_take)
+    end
+    return false
+end
+
+-- ---- loops that count --------------------------------------------------------------------
+
+-- The step of the `for` whose top is at an instruction (from 1), where it's written out (0:
+-- it isn't): the instruction before puts it in its place.
+function step_said(m: Maker, top: whole) returns whole
+    if step_written(m.l, top) then
+        return m.l.b[top - 1]
+    end
+    return 0
+end
+
+function make_range_next(change m: Maker, r: whole, place: whole, target: whole) returns truth
+    if kind_in(m, r) is not kind_whole or kind_in(m, r + 1) is not kind_whole or kind_in(m, r + 2) is not kind_whole or not free_for(m, place, kind_whole) then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    let down = code_label(change m.a)
+    let on = code_label(change m.a)
+    let now = read_place(change m, r, 0)
+    let last = read_place(change m, r + 1, 1)
+    let over = way_there(change m, target)
+    -- (Going up, past the end is over; going down, below it is. A step written out says
+    -- which, once and for all.)
+    let said = step_said(m, at)
+    if said > 0 then
+        do_if_compared(change m.a, c_gt, now, last, over)
+    else if said < 0 then
+        do_if_compared(change m.a, c_lt, now, last, over)
+    else
+        let step = read_place(change m, r + 2, 2)
+        do_if_compared_k(change m.a, c_lt, step, 0, down)
+        do_if_compared(change m.a, c_gt, now, last, over)
+        do_jump(change m.a, on)
+        code_bind(change m.a, down)
+        do_if_compared(change m.a, c_lt, now, last, over)
+    end
+    code_bind(change m.a, on)
+    do_round(change m.a, out)
+    put_whole(change m, place, now)
+    return true
+end
+
+function make_range_step(change m: Maker, r: whole, top: whole) returns truth
+    if kind_in(m, r) is not kind_whole or kind_in(m, r + 2) is not kind_whole then
+        return false
+    end
+    -- (Past what a whole number holds the loop is over, with nothing changed: what's kept is
+    -- as it was before the sum, on that way.)
+    let done = code_label(change m.a)
+    let now = read_place(change m, r, 0)
+    let said = step_said(m, top + 1)
+    if said is not 0 then
+        do_sum_k(change m.a, false, 0, now, said, done)
+    else
+        let step = read_place(change m, r + 2, 1)
+        do_sum3(change m.a, sum_add, 0, now, step, done)
+    end
+    let kept = m.kept
+    let fields_of = m.fields_of
+    let fields_alone = m.fields_alone
+    put_whole(change m, r, 0)
+    go_there(change m, top)
+    m.kept = kept
+    m.fields_of = fields_of
+    m.fields_alone = fields_alone
+    code_bind(change m.a, done)
+    return true
+end
+
+function make_repeat_next(change m: Maker, left: whole, target: whole) returns truth
+    if kind_in(m, left) is not kind_whole then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    let a = read_place(change m, left, 0)
+    let there = way_there(change m, target)
+    do_if_compared_k(change m.a, c_le, a, 0, there)
+    do_round(change m.a, out)
+    do_sum_k(change m.a, true, 0, a, 1, out)
+    put_whole(change m, left, 0)
+    return true
+end
+
+-- ---- calls, and giving back --------------------------------------------------------------
+
+-- A call made here: a frame for it after this one, what it's handed moved in, a note of where
+-- to come back to, and into its machine code. Back to the interpreter at `first` if there's
+-- no room for the note or the frame, or no rounds left. `changed`: the names it's handed to
+-- change, and `given` which of its places each goes to.
+function call_with(change m: Maker, first: whole, at: whole, f: whole, args: whole, d: whole, changed: list of whole, given: list of whole) returns truth
+    let callee = m.p.chunks[f + 1]
+    let frame = max(callee.most, callee.frame)
+    if m.l.part or not m.callable[f + 1] or callee.params > frame then
+        return false
+    end
+    -- The answer is written into its place when the function is done, with nothing let go of
+    -- first: it has to be a place where that's right. One that may hold something that has to
+    -- be let go of is emptied first.
+    if d is not nowhere then
+        var ready = clear_now(m, d)
+        let gives_plain = plain_kind(callee.gives)
+        if gives_plain then
+            ready = free_for(m, d, callee.gives)
+        end
+        if not ready then
+            let held = held_in(m, d)
+            if held < h_counted or (gives_plain and d < m.l.locals) then
+                return false
+            else if held is h_counted then
+                let_go(change m, d)
+            else
+                let_go_any(change m, d)
+            end
+        end
+    end
+    let back = code_label(change m.a)
+    let mine = max(m.l.most, m.l.frame) * value_size
+    do_number(change m.a, first_kept, first - 1)
+    do_number(change m.a, first_kept + 1, frame * value_size)
+    do_number(change m.a, first_kept + 2, f + at * 4294967296)
+    do_number(change m.a, first_kept + 3, d)
+    do_address(change m.a, first_kept + 4, back)
+    do_plus(change m.a, 2, at_frame, mine)
+    let calling = m.shared.calling
+    do_call(change m.a, calling)
+    -- What it's handed is moved into the new frame's first places (and gone from here): a
+    -- value from where it was worked out, a place to change from the name it is. Its other
+    -- places hold nothing already: the room past a frame is kept so.
+    for k from 0 to callee.params - 1
+        var from = args + k
+        for n from 1 to count(given)
+            if given[n] is k then
+                from = changed[n]
+            end
+        end
+        do_copy16(change m.a, 2, k * value_size, at_frame, from * 16)
+        store_nothing(change m, from)
+    end
+    do_mov(change m.a, at_frame, 2)
+    let way_in = m.entries[f + 1]
+    do_jump(change m.a, way_in)
+    code_bind(change m.a, back)
+    -- Given back in machine code: what was handed over to change, back from the function's
+    -- frame (just past this one, as it left it) to the names it came from.
+    if count(changed) > 0 then
+        do_plus(change m.a, 2, at_frame, mine)
+        let none = m.lay.k_nothing
+        for n from 1 to count(changed)
+            copy_in(change m, changed[n], 2, given[n] * value_size)
+            do_store_kind_at(change m.a, 2, given[n] * value_size, none)
+        end
+    end
+    return true
+end
+
+-- The places among its own a function is handed to change.
+function changed_of(l: Steps) returns list of whole
+    var out: list of whole = []
+    for k from 1 to count(l.changes)
+        if l.changes[k] then
+            add(change out, k - 1)
+        end
+    end
+    return out
+end
+
+-- A call handed places to change (each opened by an instruction just before it), made here:
+-- where each place is one of this function's names, and nothing comes to the instructions
+-- between from elsewhere. What's handed over is moved into the new frame, and back when the
+-- function is done in machine code; where the interpreter does it instead, it puts it back,
+-- from the call's note. Back to the interpreter at the first of them if anything's missing.
+function call_opened(change m: Maker) returns truth
+    let first = m.at
+    var at = first
+    var places: list of whole = []
+    while at <= m.many and m.l.kinds[at] is i_open
+        let p = m.l.places[m.l.a[at] + 1]
+        if (at > first and m.aimed[at]) or p.what is not m_at_local then
+            return false
+        end
+        if p.n >= m.l.locals or contains(places, p.n) then
+            return false
+        end
+        add(change places, p.n)
+        at = at + 1
+    end
+    if at > m.many then
+        return false
+    end
+    if m.l.kinds[at] is not i_call or m.aimed[at] then
+        return false
+    end
+    let f = m.l.a[at]
+    let given = changed_of(m.p.chunks[f + 1])
+    if count(given) is 0 or count(given) is not count(places) or contains(places, m.l.c[at]) then
+        return false
+    end
+    -- (The call reads and writes the frame: nothing kept in registers across it.)
+    flush(change m, first)
+    forget(change m)
+    m.snap = 0
+    m.keeping = false
+    if not call_with(change m, first, at, f, m.l.b[at], m.l.c[at], places, given) then
+        return false
+    end
+    m.also = at - first
+    return true
+end
+
+-- A function done, in machine code: its answer into the place its caller named, and back into
+-- the caller's machine code. Only for a call machine code made itself, and only where the
+-- frame can be left behind: what's in it is plain, or counted things with other holders (each
+-- has one fewer), or the answer itself, which is moved out. The frame is left with nothing in
+-- any place: only the places some way here may have put something in are looked at (`filled`),
+-- the rest hold nothing as they did when the frame was made. (`place`: the answer's; -1:
+-- nothing's given back.)
+function give_back(change m: Maker, place: whole) returns truth
+    let at = m.at
+    if m.l.part then
+        return false
+    end
+    -- (Not what it was handed to change: the caller takes that back from where it is.)
+    let handed = count(m.l.changes)
+    if place >= 0 and place < handed then
+        if m.l.changes[place + 1] then
+            return false
+        end
+    end
+    var counted: list of whole = []
+    var plain: list of whole = []
+    for n from 0 to max(m.l.most, m.l.frame) - 1
+        if n is place or not is_in(m.filled, m.many + 1, at, n) then
+            skip
+        end
+        if n < handed then
+            if m.l.changes[n + 1] then
+                skip
+            end
+        end
+        let held = held_in(m, n)
+        if held is h_unreached then
+            skip
+        else if held is h_counted then
+            add(change counted, n)
+        else if held is h_other then
+            -- (Looked at as the frame goes: let go of by Rust if it's neither nothing nor
+            -- plain, and then said to hold nothing too.)
+            add(change counted, n + any_place)
+            add(change plain, n)
+        else
+            add(change plain, n)
+        end
+    end
+    -- (The answer's own place, once the answer is out of it.)
+    var moved = false
+    if place >= 0 then
+        add(change plain, place)
+        moved = kind_in(m, place) is kind_other
+    end
+    -- (What was only in registers is in memory from here on: the shared pieces read it there.)
+    flush(change m, at)
+    -- (The same as a way of giving back made already, from what's held the same way: that
+    -- one. Its way back to the interpreter is that instruction's, which does the same.)
+    for each way in m.gave
+        if way.place is place and way.moved is moved and way.counted is counted and way.plain is plain then
+            do_jump(change m.a, way.there)
+            return true
+        end
+    end
+    let here = code_label(change m.a)
+    code_bind(change m.a, here)
+    add(
+        change m.gave,
+        GaveBack(place: place, counted: counted, plain: plain, moved: moved, there: here),
+    )
+    -- (Everything's in memory, so the registers values are kept in are free. Which
+    -- instruction to go back to the interpreter at, if it's to be done there after all.)
+    do_number(change m.a, first_kept, at - 1)
+    if moved or count(counted) > 0 then
+        -- (Asked before anything is let go of: is it machine code's to do, and is there a
+        -- place for an answer that can't just be left behind?)
+        var begun = m.shared.begun
+        if moved then
+            begun = m.shared.begun_moved
+        end
+        do_call(change m.a, begun)
+        for each n in counted
+            if n >= any_place then
+                let_go_any(change m, n - any_place)
+            else
+                let_go(change m, n)
+            end
+        end
+    end
+    if place >= 0 then
+        remove(change plain, count(plain))
+    end
+    if count(plain) > 0 then
+        let none = m.lay.k_nothing
+        do_store_kinds(change m.a, plain, none)
+    end
+    if place >= 0 then
+        let piece = m.shared.given
+        piece_for_place(change m, piece, place)
+    else
+        let piece = m.shared.given_nothing
+        do_call(change m.a, piece)
+    end
+    do_jump_to(change m.a, 2)
+    return true
+end
+
+-- ---- one instruction ---------------------------------------------------------------------
+
+-- One instruction's machine code: true if it has some (false: it's the interpreter's, and
+-- nothing was written but, perhaps, room made in the place it writes).
+function make_one(change m: Maker) returns truth
+    let at = m.at
+    -- (Never come to: nothing to make.)
+    if m.working > 0 then
+        if m.holds[(at - 1) * m.working + 1] is h_unreached then
+            return false
+        end
+    end
+    make_room(change m)
+    let l = m.l
+    let kind = l.kinds[at]
+    let a = l.a[at]
+    let b = l.b[at]
+    let c = l.c[at]
+    if kind is i_eval then
+        let e = l.trees[a + 1]
+        if e.what is m_constant then
+            if make_out_of(change m, b, -1, e.n - 1) then
+                return true
+            end
+        end
+        return make_value(change m, e, b)
+    else if kind is i_field then
+        if make_out_of(change m, a, b, c) then
+            return true
+        end
+        return make_field(change m, a, b, c)
+    else if kind is i_binary then
+        let op = l.ops[at] mod 100
+        if op is op_join and not plain_kind(kind_in(m, b)) and not plain_kind(kind_in(m, c)) then
+            join_places(change m, a, b, c)
+            return true
+        else if op >= op_un_n then
+            return read_by_rust(change m, op, a, b, c)
+        end
+        return two_sided(change m, op, l.ops[at] div 100, a, b, c, 0, 0.0)
+    else if kind is i_binary_k then
+        return two_sided(change m, l.ops[at] mod 100, l.ops[at] div 100, a, b, -1, c, 0.0)
+    else if kind is i_binary_f then
+        return two_sided(change m, l.ops[at] mod 100, l.ops[at] div 100, a, b, -1, 0, l.reals[at])
+    else if kind is i_move or kind is i_take then
+        return make_moved(change m, a, b, kind is i_take)
+    else if kind is i_clear then
+        return make_cleared(change m, a)
+    else if kind is i_item then
+        return make_item(change m, a, b, c)
+    else if kind is i_push then
+        return make_added(change m, a, b)
+    else if kind is i_set_item then
+        return make_item_set(change m, a, b, c)
+    else if kind is i_set_field then
+        return make_field_set(change m, a, b, c)
+    else if kind is i_count then
+        return make_counted(change m, a, b)
+    else if kind is i_small then
+        if not free_for(m, a, kind_whole) then
+            return false
+        end
+        do_number(change m.a, 0, b)
+        put_whole(change m, a, 0)
+    else if kind is i_number then
+        if not free_for(m, a, kind_number) then
+            return false
+        end
+        do_number_n(change m.a, 0, bits_of(l.reals[at]))
+        put_number_in(change m, a, 0)
+    else if kind is i_truth then
+        if not free_for(m, a, kind_truth) then
+            return false
+        end
+        do_number(change m.a, 0, b)
+        put_truth_in(change m, a, 0)
+    else if kind is i_not then
+        if kind_in(m, b) is not kind_truth or not free_for(m, a, kind_truth) then
+            return false
+        end
+        load_byte_of(change m, 0, b, truth_at)
+        do_flip(change m.a, 0)
+        put_truth_in(change m, a, 0)
+    else if kind is i_jump then
+        -- (To where the function gives back: given back from here instead, where only what
+        -- this way through the function has put in its places is looked at.)
+        var given = false
+        if a < m.many then
+            if l.kinds[a + 1] is i_return then
+                given = give_back(change m, l.a[a + 1])
+            else if l.kinds[a + 1] is i_return_nothing then
+                given = give_back(change m, -1)
+            end
+        end
+        if not given then
+            go_there(change m, a)
+        end
+    else if kind is i_if or kind is i_unless then
+        if kind_in(m, a) is not kind_truth then
+            return false
+        end
+        load_byte_of(change m, 0, a, truth_at)
+        let there = way_there(change m, b)
+        do_if_zero(change m.a, 0, kind is i_unless, there)
+    else if kind is i_if_op or kind is i_unless_op then
+        return branch_if(change m, l.ops[at] mod 100, a, b, 0, 0.0, kind is i_if_op, c)
+    else if kind is i_if_op_k or kind is i_unless_op_k then
+        let op = l.ops[at] mod 100
+        if kind_in(m, a) is not kind_whole and (op < op_eq_c or op > op_ge_c) then
+            return false
+        end
+        return branch_if(change m, op, a, -1, b, 0.0, kind is i_if_op_k, c)
+    else if kind is i_if_op_f or kind is i_unless_op_f then
+        let op = l.ops[at] mod 100
+        if compared_as(op) is 0 then
+            return false
+        end
+        return branch_if(change m, op, a, -1, 0, l.reals[at], kind is i_if_op_f, b)
+    else if kind is i_if_nothing or kind is i_if_some then
+        load_byte_of(change m, 0, a, 0)
+        let none = m.lay.k_nothing
+        do_number(change m.a, 1, none)
+        let there = way_there(change m, b)
+        if kind is i_if_nothing then
+            do_if_compared(change m.a, c_eq, 0, 1, there)
+        else
+            do_if_compared(change m.a, c_ne, 0, 1, there)
+        end
+    else if kind is i_round then
+        let out = way_out(change m, at)
+        do_round(change m.a, out)
+    else if kind is i_range_next then
+        return make_range_next(change m, a, b, c)
+    else if kind is i_range_step then
+        return make_range_step(change m, a, b)
+    else if kind is i_repeat_next then
+        return make_repeat_next(change m, a, b)
+    else if kind is i_each_next then
+        return make_next_item(change m, a, b, c)
+    else if kind is i_unless_case then
+        return make_unless_case(change m, a, b, c)
+    else if kind is i_held then
+        return make_case_held(change m, a, b, c)
+    else if kind is i_put then
+        return make_put(change m, l.places[a + 1], b)
+    else if kind is i_do then
+        return make_done(change m, l.trees[a + 1])
+    else if kind is i_call then
+        -- (A function handed something to change: only with its places, `call_opened`.)
+        if count(changed_of(m.p.chunks[a + 1])) > 0 then
+            return false
+        end
+        return call_with(change m, at, at, a, b, c, [], [])
+    else if kind is i_open then
+        return call_opened(change m)
+    else if kind is i_return then
+        return give_back(change m, a)
+    else if kind is i_return_nothing then
+        return give_back(change m, -1)
+    else if kind is i_change_next_in then
+        return make_change_next(change m, a, b)
+    else if kind is i_change_back_in then
+        return make_change_back(change m, a, b)
+    else
+        return false
+    end
+    return true
+end

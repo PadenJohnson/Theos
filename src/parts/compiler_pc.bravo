@@ -1,0 +1,955 @@
+-- Bravo's compiler, written in Bravo: machine code for a PC's processors (x86-64). The
+-- second piece of the third stage.
+--
+-- The frame's address stays in rdi, as it arrives. The `Ctx`'s arrives in rdx, which
+-- dividing needs, so it's moved to r9 on the way in. The four registers for whole numbers
+-- are rax, rcx, rdx and rsi, the two for numbers xmm0 and xmm1; r8 and xmm2 are used inside
+-- a piece and never kept across one. The seven that keep whole numbers from one instruction
+-- to the next are r10, r11, rbx, r12, r13, r14 and rbp, and the one for a record's fields
+-- r15. rbx, rbp and r12 to r15 are the caller's to have back as they were: they're kept on
+-- the stack on the way in and put back on the way out (every way back goes through the one
+-- way out).
+--
+-- An instruction here is as many bytes as it takes: most begin with one that says it's 64
+-- bits wide and which of the upper eight registers it names (`pc_wide`), then what it does,
+-- then which registers, or where in memory (`pc_regs`, `pc_mem`).
+--
+-- This is `src/bravo/x64.rs`, and held to it byte for byte (`bravotest compiler`).
+
+use machine
+use "compiler_code"
+
+-- The processor's own numbers for the registers (`compiler_code` says which is which).
+-- 0, 1, 2, 6, 10, 11, 3, 12, 13, 14, 5, 15, 7 and 9, four bits each from the lowest (a
+-- number, so that machine code finds one without asking Rust for a list).
+let pc_numbers = 42773123023135248
+let pc_spare = 8
+
+-- What a jump on a comparison is, by `c_eq` and the rest; 16 more sets a byte by one.
+-- (128 more than 4, 5, 12, 14, 15, 13, 2 and 3, four bits each.)
+let pc_conds = 853535828
+
+function pc_reg(r: whole) returns whole
+    return bits_and(shift_right(pc_numbers, r * 4), 15)
+end
+
+function pc_cond(c: whole) returns whole
+    return 128 + bits_and(shift_right(pc_conds, c * 4 - 4), 15)
+end
+
+function pc_put(change a: Asm, b: whole)
+    add(change a.code, b)
+end
+
+function pc_puts(change a: Asm, bytes: list of whole)
+    for each b in bytes
+        add(change a.code, b)
+    end
+end
+
+-- A number in four bytes, or eight, the lowest first.
+function pc_four(change a: Asm, n: whole)
+    add(change a.code, bits_and(n, 255))
+    add(change a.code, bits_and(shift_right(n, 8), 255))
+    add(change a.code, bits_and(shift_right(n, 16), 255))
+    add(change a.code, bits_and(shift_right(n, 24), 255))
+end
+
+function pc_eight(change a: Asm, n: whole)
+    pc_four(change a, n)
+    pc_four(change a, shift_right(n, 32))
+end
+
+-- The byte before an instruction that's 64 bits wide, and before one that isn't: which of
+-- the upper eight registers it names.
+function pc_wide(change a: Asm, r: whole, base: whole)
+    add(change a.code, 0x48 + r div 8 * 4 + base div 8)
+end
+
+function pc_narrow(change a: Asm, r: whole, base: whole)
+    add(change a.code, 0x40 + r div 8 * 4 + base div 8)
+end
+
+-- "This register and that."
+function pc_regs(change a: Asm, r: whole, other: whole)
+    add(change a.code, 0xc0 + r mod 8 * 8 + other mod 8)
+end
+
+-- "This register, and memory at an address and so many bytes on." How far on takes one byte
+-- where it fits, and none where it's nothing. (From r12 a byte more says there's no second
+-- register in the address, and from rbp and r13 "nothing on" has to be said.)
+function pc_mem(change a: Asm, r: whole, base: whole, at: whole)
+    let low = base mod 8
+    let regs = r mod 8 * 8 + low
+    var how = 128
+    if at is 0 and low is not 5 then
+        how = 0
+    else if at < 128 then
+        how = 64
+    end
+    add(change a.code, how + regs)
+    if low is 4 then
+        add(change a.code, 0x24)
+    end
+    if how is 64 then
+        add(change a.code, at)
+    else if how is 128 then
+        pc_four(change a, at)
+    end
+end
+
+-- The same with a count in a second register, of 1, 2 or 4 bytes each: the byte before, and
+-- the bytes after.
+function pc_before_item(change a: Asm, wide: truth, r: whole, n: whole, base: whole)
+    var b = 0x40 + r div 8 * 4 + n div 8 * 2 + base div 8
+    if wide then
+        b = b + 8
+    end
+    add(change a.code, b)
+end
+
+function pc_item(change a: Asm, r: whole, base: whole, n: whole, size: whole)
+    let far = base mod 8 is 5
+    var b = r mod 8 * 8 + 4
+    if far then
+        b = b + 64
+    end
+    add(change a.code, b)
+    add(change a.code, power_of(size) * 64 + n mod 8 * 8 + base mod 8)
+    if far then
+        add(change a.code, 0)
+    end
+end
+
+-- One register with another: add, less, and the rest of those that are a byte and the two
+-- (`x` into or onto `d`).
+function pc_two(change a: Asm, op: whole, d: whole, x: whole)
+    pc_wide(change a, x, d)
+    pc_put(change a, op)
+    pc_regs(change a, x, d)
+end
+
+-- Whether a whole number fits in 32 bits with its sign.
+function pc_fits(n: whole) returns truth
+    return n >= -2147483648 and n <= 2147483647
+end
+
+-- A whole number into a register in as few bytes as it takes, the flags left as they are.
+function pc_whole(change a: Asm, r: whole, n: whole)
+    if n >= 0 and n <= 4294967295 then
+        if r >= 8 then
+            pc_put(change a, 0x41)
+        end
+        pc_put(change a, 0xb8 + r mod 8)
+        pc_four(change a, n)
+    else if pc_fits(n) then
+        pc_wide(change a, 0, r)
+        pc_put(change a, 0xc7)
+        pc_regs(change a, 0, r)
+        pc_four(change a, n)
+    else
+        pc_wide(change a, 0, r)
+        pc_put(change a, 0xb8 + r mod 8)
+        pc_eight(change a, n)
+    end
+end
+
+-- Any whole number into r8.
+function pc_into_spare(change a: Asm, n: whole)
+    pc_puts(change a, [0x49, 0xb8])
+    pc_eight(change a, n)
+end
+
+-- Add (0), less (5) or compare (7) with a number written out, in one byte where it fits.
+function pc_with(change a: Asm, op: whole, r: whole, k: whole)
+    pc_wide(change a, 0, r)
+    if k >= -128 and k <= 127 then
+        pc_put(change a, 0x83)
+        pc_regs(change a, op, r)
+        pc_put(change a, bits_and(k, 255))
+    else
+        pc_put(change a, 0x81)
+        pc_regs(change a, op, r)
+        pc_four(change a, k)
+    end
+end
+
+-- Eight bytes from memory into a register, and back.
+function pc_from(change a: Asm, r: whole, base: whole, at: whole)
+    pc_wide(change a, r, base)
+    pc_put(change a, 0x8b)
+    pc_mem(change a, r, base, at)
+end
+
+function pc_into(change a: Asm, r: whole, base: whole, at: whole)
+    pc_wide(change a, r, base)
+    pc_put(change a, 0x89)
+    pc_mem(change a, r, base, at)
+end
+
+function pc_load_at(change a: Asm, r: whole, base: whole, at: whole)
+    pc_from(change a, pc_reg(r), pc_reg(base), at)
+end
+
+function pc_store_at(change a: Asm, base: whole, at: whole, r: whole)
+    pc_into(change a, pc_reg(r), pc_reg(base), at)
+end
+
+-- How far to a label, in four bytes, filled in once it's known where that is.
+function pc_far(change a: Asm, l: whole)
+    code_jump(change a, l, false)
+    pc_four(change a, 0)
+end
+
+-- Go to a label on what the flags say.
+function pc_if(change a: Asm, cond: whole, l: whole)
+    pc_put(change a, 0x0f)
+    pc_put(change a, cond)
+    pc_far(change a, l)
+end
+
+-- Back to Rust, by the one way out.
+function pc_go_out(change a: Asm)
+    if a.out is 0 then
+        a.far = true
+    else
+        pc_jump(change a, a.out)
+    end
+end
+
+-- The code as bytes, every jump pointed at where its label was bound.
+function pc_bytes(change a: Asm) returns list of byte
+    for k from 1 to count(a.jump_at)
+        let at = a.jump_at[k]
+        let there = a.bound[a.jump_to[k]]
+        if there < 0 then
+            a.far = true
+        else
+            let by = there - (at + 4)
+            a.code[at + 1] = bits_and(by, 255)
+            a.code[at + 2] = bits_and(shift_right(by, 8), 255)
+            a.code[at + 3] = bits_and(shift_right(by, 16), 255)
+            a.code[at + 4] = bits_and(shift_right(by, 24), 255)
+        end
+    end
+    a.jump_at = []
+    a.jump_to = []
+    a.jump_short = []
+    var out: list of byte = []
+    for each b in a.code
+        add(change out, b)
+    end
+    return out
+end
+
+-- The way in: what the caller wants back is kept on the stack, the `Ctx`'s address moved,
+-- and the address handed over gone to. Then the way out.
+function pc_way_in(change a: Asm)
+    pc_puts(change a, [0x53, 0x55, 0x41, 0x54, 0x41, 0x55, 0x41, 0x56, 0x41, 0x57])
+    pc_puts(change a, [0x49, 0x89, 0xd1, 0xff, 0xe6])
+    let l = code_label(change a)
+    code_bind(change a, l)
+    pc_puts(change a, [0x41, 0x5f, 0x41, 0x5e, 0x41, 0x5d, 0x41, 0x5c, 0x5d, 0x5b, 0xc3])
+    a.out = l
+end
+
+function pc_align(change a: Asm, bytes: whole)
+    while count(a.code) mod bytes is not 0
+        pc_put(change a, 0x90)
+    end
+end
+
+function pc_jump(change a: Asm, l: whole)
+    pc_put(change a, 0xe9)
+    pc_far(change a, l)
+end
+
+-- Back to the interpreter at an instruction; the same by way of shared code, with the
+-- instruction put aside in the first register; and from there.
+function pc_leave(change a: Asm, pc: whole)
+    pc_put(change a, 0xb8)
+    pc_four(change a, pc)
+    pc_go_out(change a)
+end
+
+function pc_leave_to(change a: Asm, pc: whole, tail: whole)
+    pc_put(change a, 0xb8)
+    pc_four(change a, pc)
+    pc_jump(change a, tail)
+end
+
+-- (The way back into the function isn't taken: it's let go of on the stack.)
+function pc_leave_from_piece(change a: Asm, r: whole)
+    pc_narrow(change a, pc_reg(r), 0)
+    pc_put(change a, 0x89)
+    pc_regs(change a, pc_reg(r), 0)
+    pc_puts(change a, [0x48, 0x83, 0xc4, 0x08])
+    pc_go_out(change a)
+end
+
+-- A shared piece gone to, and back from it.
+function pc_call(change a: Asm, piece: whole)
+    pc_put(change a, 0xe8)
+    pc_far(change a, piece)
+end
+
+function pc_back(change a: Asm)
+    pc_put(change a, 0xc3)
+end
+
+function pc_ask(change a: Asm, piece: whole, which: whole)
+    pc_put(change a, 0xbe)
+    pc_four(change a, which)
+    pc_call(change a, piece)
+end
+
+-- Rust's `help` called, with what it's asked in rsi already.
+function pc_call_help(change a: Asm)
+    pc_puts(change a, [0x4c, 0x89, 0xca, 0x41, 0xff, 0x51, ctx_help])
+end
+
+-- The registers a function of Rust's may change, kept on the stack; put back.
+function pc_keep(change a: Asm)
+    pc_puts(change a, [0x57, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53])
+end
+
+function pc_put_back(change a: Asm)
+    pc_puts(change a, [0x41, 0x5b, 0x41, 0x5a, 0x41, 0x59, 0x5f])
+end
+
+-- Eight bytes more of the stack, which a call wants on sixteen; given back.
+function pc_down(change a: Asm)
+    pc_puts(change a, [0x48, 0x83, 0xec, 0x08])
+end
+
+function pc_up(change a: Asm)
+    pc_puts(change a, [0x48, 0x83, 0xc4, 0x08])
+end
+
+-- The piece that asks Rust, one way in for each thing it may be asked.
+function pc_help_piece(change a: Asm, keeping: truth, leaves: truth, whats: list of whole, labels: list of whole)
+    let body = code_label(change a)
+    for k from 1 to count(whats)
+        code_bind(change a, labels[k])
+        pc_whole(change a, 1, bits_or(shift_left(whats[k], 56), help_short))
+        if k < count(whats) then
+            pc_jump(change a, body)
+        end
+    end
+    code_bind(change a, body)
+    pc_puts(change a, [0x48, 0x09, 0xce, 0x57, 0x41, 0x51])
+    if keeping then
+        pc_puts(change a, [0x41, 0x52, 0x41, 0x53])
+    end
+    pc_put(change a, 0x56)
+    pc_down(change a)
+    pc_call_help(change a)
+    pc_up(change a)
+    pc_put(change a, 0x5e)
+    if keeping then
+        pc_puts(change a, [0x41, 0x5b, 0x41, 0x5a])
+    end
+    pc_puts(change a, [0x41, 0x59, 0x5f])
+    if leaves then
+        let no = code_label(change a)
+        pc_if_zero(change a, 0, false, no)
+        pc_back(change a)
+        code_bind(change a, no)
+        pc_puts(change a, [0x0f, 0xb7, 0xc6])
+        pc_up(change a)
+        pc_go_out(change a)
+    else
+        pc_back(change a)
+    end
+end
+
+-- The same for the place whose address is in the fourth register, inside a shared piece.
+function pc_help_place(change a: Asm, what: whole)
+    pc_keep(change a)
+    pc_puts(change a, [0x48, 0x89, 0xf7])
+    pc_whole(change a, 6, shift_left(what, 56))
+    pc_call_help(change a)
+    pc_put_back(change a)
+end
+
+-- A value of sixteen bytes copied, eight at a time as they were written; one put in from two
+-- registers; and a whole number put in, its kind with it.
+function pc_copy16(change a: Asm, base: whole, at: whole, from_base: whole, from_at: whole)
+    pc_from(change a, pc_spare, pc_reg(from_base), from_at)
+    pc_into(change a, pc_spare, pc_reg(base), at)
+    pc_from(change a, pc_spare, pc_reg(from_base), from_at + 8)
+    pc_into(change a, pc_spare, pc_reg(base), at + 8)
+end
+
+function pc_store_two(change a: Asm, base: whole, at: whole, x: whole, y: whole)
+    pc_into(change a, pc_reg(x), pc_reg(base), at)
+    pc_into(change a, pc_reg(y), pc_reg(base), at + 8)
+end
+
+function pc_store_whole(change a: Asm, base: whole, at: whole, kind: whole, r: whole)
+    if pc_reg(base) >= 8 then
+        pc_put(change a, 0x41)
+    end
+    pc_put(change a, 0xc6)
+    pc_mem(change a, 0, pc_reg(base), at)
+    pc_put(change a, kind)
+    pc_into(change a, pc_reg(r), pc_reg(base), at + 8)
+end
+
+function pc_plus(change a: Asm, d: whole, base: whole, bytes: whole)
+    pc_wide(change a, pc_reg(d), pc_reg(base))
+    pc_put(change a, 0x8d)
+    pc_mem(change a, pc_reg(d), pc_reg(base), bytes)
+end
+
+-- One register into another (`mov`), and only if they aren't the same one.
+function pc_mov(change a: Asm, d: whole, x: whole)
+    pc_two(change a, 0x89, pc_reg(d), pc_reg(x))
+end
+
+function pc_moved(change a: Asm, d: whole, x: whole)
+    if d is not x then
+        pc_mov(change a, d, x)
+    end
+end
+
+function pc_one_more(change a: Asm, d: whole, x: whole)
+    pc_moved(change a, d, x)
+    pc_wide(change a, 0, pc_reg(d))
+    pc_put(change a, 0xff)
+    pc_regs(change a, 0, pc_reg(d))
+end
+
+function pc_less_one(change a: Asm, d: whole, x: whole)
+    pc_moved(change a, d, x)
+    pc_wide(change a, 0, pc_reg(d))
+    pc_put(change a, 0xff)
+    pc_regs(change a, 1, pc_reg(d))
+end
+
+-- One more holder of what a register points at, in a step nothing can come between.
+function pc_count_shared(change a: Asm, at: whole)
+    pc_put(change a, 0xf0)
+    pc_wide(change a, 0, pc_reg(at))
+    pc_put(change a, 0xff)
+    pc_mem(change a, 0, pc_reg(at), 0)
+end
+
+-- (What was in the number's register before would be waited for, so it's cleared first.)
+function pc_to_number(change a: Asm, f: whole, x: whole)
+    pc_puts(change a, [0x0f, 0x57])
+    pc_regs(change a, f, f)
+    pc_put(change a, 0xf2)
+    pc_wide(change a, 0, pc_reg(x))
+    pc_puts(change a, [0x0f, 0x2a])
+    pc_regs(change a, f, pc_reg(x))
+end
+
+-- Rust's `help` asked in the middle of a piece: nothing kept but the frame's and the `Ctx`'s
+-- addresses; and the same with every register values are kept in.
+function pc_help(change a: Asm, which: whole)
+    pc_puts(change a, [0x57, 0x41, 0x51])
+    pc_down(change a)
+    pc_puts(change a, [0x48, 0xbe])
+    pc_eight(change a, which)
+    pc_call_help(change a)
+    pc_up(change a)
+    pc_puts(change a, [0x41, 0x59, 0x5f])
+end
+
+function pc_help_keeping(change a: Asm, which: whole)
+    pc_keep(change a)
+    pc_down(change a)
+    pc_puts(change a, [0x48, 0xbe])
+    pc_eight(change a, which)
+    pc_call_help(change a)
+    pc_up(change a)
+    pc_put_back(change a)
+end
+
+-- One more round of a loop: to a label if no more may be done.
+function pc_round(change a: Asm, l: whole)
+    pc_puts(change a, [0x4d, 0x8b, 0x01, 0x4d, 0x85, 0xc0])
+    pc_if(change a, 0x84, l)
+    pc_puts(change a, [0x49, 0xff, 0xc8, 0x4d, 0x89, 0x01])
+end
+
+-- The byte that says what kind of value places hold, the same for each.
+function pc_store_kinds(change a: Asm, slots: list of whole, kind: whole)
+    for each slot in slots
+        pc_put(change a, 0xc6)
+        pc_mem(change a, 0, pc_reg(at_frame), slot * 16)
+        pc_put(change a, kind)
+    end
+end
+
+-- A register times another.
+function pc_times(change a: Asm, d: whole, x: whole)
+    pc_wide(change a, pc_reg(d), pc_reg(x))
+    pc_puts(change a, [0x0f, 0xaf])
+    pc_regs(change a, pc_reg(d), pc_reg(x))
+end
+
+-- A sum of two registers into a third, which begins as the first of the two: they change
+-- places where it's the second (a difference is worked out in r8 then). To a label if it's
+-- past what a whole number holds; or (0) round past the top, with nothing to check.
+function pc_summed(change a: Asm, s: whole, d: whole, x: whole, y: whole, l: whole)
+    var first = x
+    var second = y
+    if d is y and d is not x then
+        if s is sum_sub then
+            pc_two(change a, 0x89, pc_spare, pc_reg(x))
+            pc_two(change a, 0x29, pc_spare, pc_reg(y))
+            if l > 0 then
+                pc_if(change a, 0x80, l)
+            end
+            pc_two(change a, 0x89, pc_reg(d), pc_spare)
+            return
+        end
+        first = y
+        second = x
+    end
+    pc_moved(change a, d, first)
+    if s is sum_add then
+        pc_two(change a, 0x01, pc_reg(d), pc_reg(second))
+    else if s is sum_sub then
+        pc_two(change a, 0x29, pc_reg(d), pc_reg(second))
+    else
+        pc_times(change a, d, second)
+    end
+    if l > 0 then
+        pc_if(change a, 0x80, l)
+    end
+end
+
+-- The same with a whole number written out.
+function pc_sum_k(change a: Asm, less: truth, d: whole, x: whole, k: whole, l: whole)
+    pc_moved(change a, d, x)
+    if pc_fits(k) then
+        if less then
+            pc_with(change a, 5, pc_reg(d), k)
+        else
+            pc_with(change a, 0, pc_reg(d), k)
+        end
+    else
+        pc_into_spare(change a, k)
+        if less then
+            pc_two(change a, 0x29, pc_reg(d), pc_spare)
+        else
+            pc_two(change a, 0x01, pc_reg(d), pc_spare)
+        end
+    end
+    pc_if(change a, 0x80, l)
+end
+
+-- Go to a label if two registers compare so, or one with a number written out.
+function pc_if_compared(change a: Asm, c: whole, x: whole, y: whole, l: whole)
+    pc_two(change a, 0x39, pc_reg(x), pc_reg(y))
+    pc_if(change a, pc_cond(c), l)
+end
+
+function pc_if_compared_k(change a: Asm, c: whole, x: whole, k: whole, l: whole)
+    if pc_fits(k) then
+        pc_with(change a, 7, pc_reg(x), k)
+    else
+        pc_into_spare(change a, k)
+        pc_two(change a, 0x39, pc_reg(x), pc_spare)
+    end
+    pc_if(change a, pc_cond(c), l)
+end
+
+-- A register made 1 or 0 by how it compares with another.
+function pc_set_compared(change a: Asm, c: whole, x: whole, y: whole)
+    pc_two(change a, 0x39, pc_reg(x), pc_reg(y))
+    pc_puts(change a, [0x41, 0x0f, pc_cond(c) + 16, 0xc0])
+    pc_wide(change a, pc_reg(x), pc_spare)
+    pc_puts(change a, [0x0f, 0xb6])
+    pc_regs(change a, pc_reg(x), pc_spare)
+end
+
+-- And, or, and either but not both, of two registers, or of one and a number written out.
+function pc_logic_op(b: whole) returns whole
+    if b is bit_and then
+        return 0x21
+    end
+    if b is bit_or then
+        return 0x09
+    end
+    return 0x31
+end
+
+function pc_logic(change a: Asm, b: whole, d: whole, x: whole, y: whole)
+    -- (All three are the same either way round.)
+    if d is y and d is not x then
+        pc_two(change a, pc_logic_op(b), pc_reg(d), pc_reg(x))
+    else
+        pc_moved(change a, d, x)
+        pc_two(change a, pc_logic_op(b), pc_reg(d), pc_reg(y))
+    end
+end
+
+function pc_logic_k(change a: Asm, b: whole, d: whole, x: whole, k: whole)
+    pc_moved(change a, d, x)
+    if pc_fits(k) then
+        pc_wide(change a, 0, pc_reg(d))
+        pc_put(change a, 0x81)
+        if b is bit_and then
+            pc_regs(change a, 4, pc_reg(d))
+        else if b is bit_or then
+            pc_regs(change a, 1, pc_reg(d))
+        else
+            pc_regs(change a, 6, pc_reg(d))
+        end
+        pc_four(change a, k)
+    else
+        pc_into_spare(change a, k)
+        pc_two(change a, pc_logic_op(b), pc_reg(d), pc_spare)
+    end
+end
+
+-- A register moved left (4) or right, the sign kept (7) or noughts coming in (5), so many
+-- places; and its lowest so many bits.
+function pc_shift(change a: Asm, how: whole, d: whole, x: whole, k: whole)
+    pc_moved(change a, d, x)
+    pc_wide(change a, 0, pc_reg(d))
+    pc_put(change a, 0xc1)
+    pc_regs(change a, how, pc_reg(d))
+    pc_put(change a, bits_and(k, 63))
+end
+
+function pc_low_k(change a: Asm, d: whole, x: whole, k: whole)
+    if k is 0 then
+        pc_whole(change a, pc_reg(d), 0)
+    else if k >= 64 then
+        pc_moved(change a, d, x)
+    else
+        pc_logic_k(change a, bit_and, d, x, sub64(shift_left(1, k), 1))
+    end
+end
+
+-- The first register's bits with the second's, or moved as many places as it says. (A count
+-- below nothing is a very big one where no sign is looked at.)
+function pc_bits(change a: Asm, b: whole, l: whole)
+    if b <= bit_xor then
+        pc_two(change a, pc_logic_op(b), 0, 1)
+        return
+    end
+    pc_puts(change a, [0x48, 0x83, 0xf9, 0x3f])
+    pc_if(change a, 0x87, l)
+    if b is bit_left then
+        pc_puts(change a, [0x48, 0xd3, 0xe0])
+    else if b is bit_right then
+        pc_puts(change a, [0x48, 0xd3, 0xf8])
+    else
+        pc_whole(change a, 6, 1)
+        pc_puts(change a, [0x48, 0xd3, 0xe6, 0x48, 0xff, 0xce, 0x48, 0x21, 0xf0])
+    end
+end
+
+function pc_shift_u(change a: Asm, l: whole)
+    pc_puts(change a, [0x48, 0x83, 0xf9, 0x3f])
+    pc_if(change a, 0x87, l)
+    pc_puts(change a, [0x48, 0xd3, 0xe8])
+end
+
+-- The first register divided by the second, rounding down: how many times, or what's left
+-- over. Both from 0 to 4,294,967,295, as they nearly always are, are divided by the 32-bit
+-- instruction, which processors until about 2019 do in a half to a quarter of the time.
+-- The 64-bit one rounds towards nothing: one further down if there's something left over and
+-- it's on the other side of nothing from the divisor.
+function pc_div(change a: Asm, rest: truth, hard: whole)
+    pc_puts(change a, [0x48, 0x85, 0xc9])
+    pc_if(change a, 0x84, hard)
+    pc_puts(change a, [0x48, 0x83, 0xf9, 0xff])
+    pc_if(change a, 0x84, hard)
+    let wide = code_label(change a)
+    let done = code_label(change a)
+    pc_puts(change a, [0x49, 0x89, 0xc0, 0x49, 0x09, 0xc8, 0x49, 0xc1, 0xe8, 0x20])
+    pc_if(change a, 0x85, wide)
+    pc_puts(change a, [0x31, 0xd2, 0xf7, 0xf1])
+    pc_jump(change a, done)
+    code_bind(change a, wide)
+    pc_puts(change a, [0x48, 0x99, 0x48, 0xf7, 0xf9])
+    pc_puts(change a, [0x48, 0x85, 0xd2])
+    pc_if(change a, 0x84, done)
+    pc_puts(change a, [0x49, 0x89, 0xd0, 0x49, 0x31, 0xc8])
+    pc_if(change a, 0x89, done)
+    pc_puts(change a, [0x48, 0xff, 0xc8, 0x48, 0x01, 0xca])
+    code_bind(change a, done)
+    if rest then
+        pc_puts(change a, [0x48, 0x89, 0xd0])
+    end
+end
+
+-- How many of a register's bits are 1: to a label on a processor with no instruction for
+-- it. And the places of its lowest and its highest.
+function pc_ones(change a: Asm, d: whole, x: whole, l: whole)
+    pc_puts(change a, [0x41, 0xf6, 0x41, ctx_can, 0x01])
+    pc_if(change a, 0x84, l)
+    pc_put(change a, 0xf3)
+    pc_wide(change a, pc_reg(d), pc_reg(x))
+    pc_puts(change a, [0x0f, 0xb8])
+    pc_regs(change a, pc_reg(d), pc_reg(x))
+end
+
+-- (What's found goes by r8, and into the register only if there was a bit to find: what
+-- it's given in between leaves the flags as the finding set them.)
+function pc_first_one(change a: Asm, d: whole, x: whole)
+    pc_wide(change a, pc_spare, pc_reg(x))
+    pc_puts(change a, [0x0f, 0xbc])
+    pc_regs(change a, pc_spare, pc_reg(x))
+    pc_whole(change a, pc_reg(d), 64)
+    pc_wide(change a, pc_reg(d), pc_spare)
+    pc_puts(change a, [0x0f, 0x45])
+    pc_regs(change a, pc_reg(d), pc_spare)
+end
+
+function pc_last_one(change a: Asm, d: whole, x: whole)
+    pc_wide(change a, pc_spare, pc_reg(x))
+    pc_puts(change a, [0x0f, 0xbd])
+    pc_regs(change a, pc_spare, pc_reg(x))
+    pc_whole(change a, pc_reg(d), -1)
+    pc_wide(change a, pc_reg(d), pc_spare)
+    pc_puts(change a, [0x0f, 0x45])
+    pc_regs(change a, pc_reg(d), pc_spare)
+end
+
+-- Go to a label if a register is nothing, or isn't.
+function pc_if_zero(change a: Asm, r: whole, zero: truth, l: whole)
+    pc_two(change a, 0x85, pc_reg(r), pc_reg(r))
+    if zero then
+        pc_if(change a, 0x84, l)
+    else
+        pc_if(change a, 0x85, l)
+    end
+end
+
+function pc_flip(change a: Asm, r: whole)
+    pc_with(change a, 6, pc_reg(r), 1)
+end
+
+-- An address moved on by so many bytes, 1, 2, 4 or 16, for each of a count.
+function pc_step(change a: Asm, base: whole, n: whole, size: whole)
+    if size is 1 then
+        pc_two(change a, 0x01, pc_reg(base), pc_reg(n))
+    else
+        pc_two(change a, 0x89, pc_spare, pc_reg(n))
+        pc_puts(change a, [0x49, 0xc1, 0xe0, power_of(size)])
+        pc_two(change a, 0x01, pc_reg(base), pc_spare)
+    end
+end
+
+-- A number of 1, 2 or 4 bytes at an address as a whole number (a byte as it is, the others
+-- with their sign), one without a sign, and back.
+function pc_load_sized(change a: Asm, r: whole, base: whole, at: whole, size: whole)
+    if size is 1 then
+        if pc_reg(r) >= 8 or pc_reg(base) >= 8 then
+            pc_narrow(change a, pc_reg(r), pc_reg(base))
+        end
+        pc_puts(change a, [0x0f, 0xb6])
+    else
+        pc_wide(change a, pc_reg(r), pc_reg(base))
+        if size is 2 then
+            pc_puts(change a, [0x0f, 0xbf])
+        else
+            pc_put(change a, 0x63)
+        end
+    end
+    pc_mem(change a, pc_reg(r), pc_reg(base), at)
+end
+
+function pc_load_wide(change a: Asm, r: whole, base: whole, at: whole, size: whole)
+    if pc_reg(r) >= 8 or pc_reg(base) >= 8 then
+        pc_narrow(change a, pc_reg(r), pc_reg(base))
+    end
+    if size is 2 then
+        pc_puts(change a, [0x0f, 0xb7])
+    else
+        pc_put(change a, 0x8b)
+    end
+    pc_mem(change a, pc_reg(r), pc_reg(base), at)
+end
+
+function pc_store_sized(change a: Asm, base: whole, at: whole, r: whole, size: whole)
+    if size is 2 then
+        pc_put(change a, 0x66)
+    end
+    pc_narrow(change a, pc_reg(r), pc_reg(base))
+    if size is 1 then
+        pc_put(change a, 0x88)
+    else
+        pc_put(change a, 0x89)
+    end
+    pc_mem(change a, pc_reg(r), pc_reg(base), at)
+end
+
+-- The same at an address and a count from it.
+function pc_load_item(change a: Asm, r: whole, base: whole, n: whole, size: whole)
+    pc_before_item(change a, size is not 1, pc_reg(r), pc_reg(n), pc_reg(base))
+    if size is 1 then
+        pc_puts(change a, [0x0f, 0xb6])
+    else if size is 2 then
+        pc_puts(change a, [0x0f, 0xbf])
+    else
+        pc_put(change a, 0x63)
+    end
+    pc_item(change a, pc_reg(r), pc_reg(base), pc_reg(n), size)
+end
+
+function pc_store_item(change a: Asm, base: whole, n: whole, r: whole, size: whole)
+    if size is 2 then
+        pc_put(change a, 0x66)
+    end
+    pc_before_item(change a, false, pc_reg(r), pc_reg(n), pc_reg(base))
+    if size is 1 then
+        pc_put(change a, 0x88)
+    else
+        pc_put(change a, 0x89)
+    end
+    pc_item(change a, pc_reg(r), pc_reg(base), pc_reg(n), size)
+end
+
+function pc_reverse(change a: Asm, d: whole, x: whole)
+    pc_moved(change a, d, x)
+    pc_wide(change a, 0, pc_reg(d))
+    pc_put(change a, 0x0f)
+    pc_regs(change a, 1, pc_reg(d))
+end
+
+-- Numbers with a fraction: a place's into a register and back; one written out, by its bits;
+-- sums; the nearest that four bytes keep; the sign turned over or taken off.
+function pc_load_n(change a: Asm, f: whole, slot: whole)
+    pc_puts(change a, [0xf2, 0x0f, 0x10])
+    pc_mem(change a, f, pc_reg(at_frame), slot * 16 + 8)
+end
+
+function pc_store_n(change a: Asm, slot: whole, f: whole)
+    pc_puts(change a, [0xf2, 0x0f, 0x11])
+    pc_mem(change a, f, pc_reg(at_frame), slot * 16 + 8)
+end
+
+function pc_number_n(change a: Asm, f: whole, bits: whole)
+    pc_into_spare(change a, bits)
+    pc_puts(change a, [0x66, 0x49, 0x0f, 0x6e])
+    pc_regs(change a, f, pc_spare)
+end
+
+function pc_sum_n(change a: Asm, s: whole, x: whole, y: whole)
+    var op = 0x5e
+    if s is sum_add then
+        op = 0x58
+    else if s is sum_sub then
+        op = 0x5c
+    else if s is sum_mul then
+        op = 0x59
+    end
+    pc_puts(change a, [0xf2, 0x0f, op])
+    pc_regs(change a, x, y)
+end
+
+function pc_single_n(change a: Asm, f: whole)
+    pc_puts(change a, [0xf2, 0x0f, 0x5a])
+    pc_regs(change a, f, f)
+    pc_puts(change a, [0xf3, 0x0f, 0x5a])
+    pc_regs(change a, f, f)
+end
+
+-- (Every bit 1 in xmm2, moved so that only the sign's is left, or all but it.)
+function pc_sign_n(change a: Asm, f: whole, turned: truth)
+    pc_puts(change a, [0x66, 0x0f, 0x76, 0xd2])
+    if turned then
+        pc_puts(change a, [0x66, 0x0f, 0x73, 0xf2, 0x3f, 0x66, 0x0f, 0x57])
+    else
+        pc_puts(change a, [0x66, 0x0f, 0x73, 0xd2, 0x01, 0x66, 0x0f, 0x54])
+    end
+    pc_regs(change a, f, 2)
+end
+
+-- One of Rust's functions for words of numbers, handed the two number registers; and the one
+-- for two things where they lie, handed the first three registers and the `Ctx`'s address.
+function pc_maths_n(change a: Asm, which: whole)
+    pc_keep(change a)
+    pc_down(change a)
+    pc_put(change a, 0xbf)
+    pc_four(change a, which)
+    pc_puts(change a, [0x41, 0xff, 0x51, ctx_maths])
+    pc_up(change a)
+    pc_put_back(change a)
+end
+
+function pc_straight(change a: Asm)
+    pc_keep(change a)
+    pc_down(change a)
+    pc_puts(change a, [0x48, 0x89, 0xc7, 0x48, 0x89, 0xce, 0x4c, 0x89, 0xc9])
+    pc_puts(change a, [0x41, 0xff, 0x51, ctx_straight])
+    pc_up(change a)
+    pc_put_back(change a)
+end
+
+-- Two numbers compared.
+function pc_compare_n(change a: Asm, x: whole, y: whole)
+    pc_puts(change a, [0x66, 0x0f, 0x2e])
+    pc_regs(change a, x, y)
+end
+
+-- Go to a label if two numbers compare so, or (`so` is no) if they don't, which is also where
+-- what isn't a number goes. (That leaves the flags "below or the same" leaves, with one more
+-- set; so "more" is asked for, turned round for "less".)
+function pc_if_compared_n(change a: Asm, c: whole, x: whole, y: whole, so: truth, l: whole)
+    if c is c_eq or c is c_ne then
+        pc_compare_n(change a, x, y)
+        if (c is c_eq) is so then
+            let past = code_label(change a)
+            pc_if(change a, 0x8a, past)
+            pc_if(change a, 0x84, l)
+            code_bind(change a, past)
+        else
+            pc_if(change a, 0x8a, l)
+            pc_if(change a, 0x85, l)
+        end
+        return
+    end
+    if c is c_gt or c is c_ge or c is c_hs then
+        pc_compare_n(change a, x, y)
+    else
+        pc_compare_n(change a, y, x)
+    end
+    let strict = c is c_gt or c is c_lt or c is c_lo
+    if strict and so then
+        pc_if(change a, 0x87, l)
+    else if strict then
+        pc_if(change a, 0x86, l)
+    else if so then
+        pc_if(change a, 0x83, l)
+    else
+        pc_if(change a, 0x82, l)
+    end
+end
+
+function pc_if_zero_n(change a: Asm, f: whole, l: whole)
+    pc_puts(change a, [0x66, 0x0f, 0x57, 0xd2])
+    pc_compare_n(change a, f, 2)
+    let past = code_label(change a)
+    pc_if(change a, 0x8a, past)
+    pc_if(change a, 0x84, l)
+    code_bind(change a, past)
+end
+
+-- Where a label is in memory into a register; and go to where a register says.
+function pc_address(change a: Asm, r: whole, l: whole)
+    pc_wide(change a, pc_reg(r), 0)
+    pc_put(change a, 0x8d)
+    pc_put(change a, 5 + pc_reg(r) mod 8 * 8)
+    pc_far(change a, l)
+end
+
+function pc_jump_to(change a: Asm, r: whole)
+    pc_puts(change a, [0xff, 0xe0 + pc_reg(r)])
+end
+
+-- The byte that says what kind of value is at an address.
+function pc_store_kind_at(change a: Asm, base: whole, at: whole, kind: whole)
+    pc_put(change a, 0xc6)
+    pc_mem(change a, 0, pc_reg(base), at)
+    pc_put(change a, kind)
+end

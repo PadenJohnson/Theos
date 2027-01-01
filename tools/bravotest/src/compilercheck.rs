@@ -1,9 +1,11 @@
 //! Bravo's compiler written in Bravo (`src/parts/compiler*.bravo`; STATUS.md, "Theos
 //! building itself", step 1), held to the compiler in Rust (`src/bravo`) that it's to
-//! replace. So far its first piece: a program's words (`lex.rs`).
+//! replace: a program's words, its tree, what it declares, its values and lines and apps
+//! checked, its instructions, and machine code for ARM and for PCs, each piece by itself
+//! first and then the whole program from text to image (`made_same`).
 //!
-//! Both are asked for the words of the same text and what each says is compared, a line a
-//! word (where it stands, its kind, what it says, a number's every bit; or the sentence
+//! The words, for one (`lex.rs`): both are asked for the words of the same text and what
+//! each says is compared, a line a word (where it stands, its kind, what it says, a number's every bit; or the sentence
 //! about what's wrong and where). The texts: every Bravo file in the repository as it is
 //! (Theos's own parts and programs, and the language's tests, those that must be turned
 //! down among them); stretches of those files damaged, a letter taken out, put in or
@@ -13,7 +15,7 @@
 //! `COMPILER_ROUNDS=N`: so many damaged stretches and made-up texts (4,000 of each as a
 //! rule). `COMPILER_PLAIN=1`: the part run as instructions, not machine code.
 //! `COMPILER_LOUD=1`: what stopped the tool, if something did. `COMPILER_ONLY=words`,
-//! `tree` or `form`: that piece's check alone. `COMPILER_FEWER=N`: every Nth made-up
+//! `tree`, `form` or another: that piece's check alone. `COMPILER_FEWER=N`: every Nth made-up
 //! program only (both for planting mistakes in one piece, a run in seconds; what such a
 //! run misses is then tried with all of them).
 
@@ -30,6 +32,28 @@ struct Quiet;
 
 impl Host for Quiet {
     fn show(&mut self, _line: &str) {}
+}
+
+/// The compiler's files: each in the standard form and passing the checker; then every
+/// check of what they make.
+pub fn all(score: &mut Score, folder: &Path) {
+    for part in ["words", "tree", "form", "kits", "check", "files", "values", "lines", "apps", "image", "asked", "steps", "body", "inline", "code", "arm", "pc", "asm", "flow", "keep", "make", "native"] {
+        crate::six::part(score, folder, &format!("compiler_{}", part));
+    }
+    crate::six::part(score, folder, "compiler");
+    exact(score);
+    exact_tree(score);
+    exact_form(score);
+    exact_declared(score);
+    exact_files(score);
+    exact_values(score);
+    exact_lines(score);
+    exact_apps(score);
+    exact_quick(score);
+    exact_image(score);
+    exact_asked(score);
+    exact_asm(score);
+    exact_machine(score);
 }
 
 /// A text with what would break a line of a listing written out (as the part's `on_a_line`).
@@ -413,22 +437,36 @@ pub fn speed() {
     let nothing = || (0i64, 0.0f64, 0.0f64, String::new());
     let (was_functions, was_checked, _, _) = if only_ready { nothing() } else { checked(false) };
     let (is_functions, is_checked, slowest_checked, which_checked) = if only_ready { nothing() } else { checked(true) };
-    // And made ready: every file with nothing wrong compiled to its image's bytes, by each.
-    let ready = |by_bravo: bool| -> (usize, f64, f64, String) {
+    // And made ready: every file with nothing wrong compiled to its image's bytes, by each;
+    // and the same with machine code in it, for ARM's processors.
+    let lay = bravotest::bravo::native::layout();
+    let numbers = Value::List(Counted::new(crate::host_parts::Items(laid_out().into_iter().map(Value::Whole).collect())));
+    let none = Value::List(Counted::new(crate::host_parts::Items(Vec::new())));
+    let ready = |by_bravo: bool, machine: bool| -> (usize, f64, f64, String) {
         let began = std::time::Instant::now();
         let (mut size, mut slowest, mut which) = (0, 0.0f64, String::new());
         for (((f, beside), given_files), t) in files.iter().zip(&besides).zip(&handed).zip(&texts) {
             let one = std::time::Instant::now();
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             size += if by_bravo {
-                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone(), Value::Whole(1), Value::Truth(false)];
+                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone(), Value::Whole(1), Value::Truth(false), if machine { numbers.clone() } else { none.clone() }];
                 crate::host_parts::run_with("compiler", "made_ready", given, &mut Quiet).map_or(0, |v| match v {
                     Value::Bytes(b) => b.0.len(),
                     _ => 0,
                 })
             } else {
                 let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
-                bravotest::bravo::compile_with(t, name, &mut find).map_or(0, |code| bravotest::bravo::image::to_bytes(&code, None).len())
+                bravotest::bravo::compile_with(t, name, &mut find).map_or(0, |mut code| match lay.filter(|_| machine) {
+                    Some(lay) => {
+                        let mut bytes = Vec::new();
+                        bravotest::bravo::native::make_named("aarch64", lay, &mut code, &mut |b| {
+                            bytes = b.to_vec();
+                            Some(1 << 20)
+                        });
+                        bravotest::bravo::image::to_bytes_for(&code, Some(&bytes), "aarch64", lay, false).len()
+                    }
+                    None => bravotest::bravo::image::to_bytes(&code, None).len(),
+                })
             };
             if one.elapsed().as_secs_f64() > slowest {
                 slowest = one.elapsed().as_secs_f64();
@@ -437,14 +475,17 @@ pub fn speed() {
         }
         (size, began.elapsed().as_secs_f64(), slowest, which)
     };
-    // (`bravotest compiler speed ready`: that alone, by the Bravo alone, for a profiler.)
-    if std::env::args().any(|a| a == "ready") {
-        let (size, seconds, slowest, which) = ready(true);
+    // (`bravotest compiler speed ready`: that alone, by the Bravo alone, for a profiler;
+    // `speed ready machine`: with machine code.)
+    if only_ready {
+        let (size, seconds, slowest, which) = ready(true, std::env::args().any(|a| a == "machine"));
         println!("made ready by the compiler in Bravo: {} KB of images in {:.1} ms; the slowest file {:.1} ms, {}", size / 1024, seconds * 1000.0, slowest * 1000.0, which);
         return;
     }
-    let (was_size, was_ready, _, _) = ready(false);
-    let (is_size, is_ready, slowest_ready, which_ready) = ready(true);
+    let (was_size, was_ready, _, _) = ready(false, false);
+    let (is_size, is_ready, slowest_ready, which_ready) = ready(true, false);
+    let (was_all, was_machine, _, _) = ready(false, true);
+    let (is_all, is_machine, slowest_machine, which_machine) = ready(true, true);
     let (was_letters, was_form, _, _) = form(false);
     let (is_letters, is_form, slowest, which) = form(true);
     let (was_items, was_tree) = tree(false);
@@ -468,6 +509,10 @@ pub fn speed() {
     println!("    the compiler in Rust:  {:.1} ms", was_ready * 1000.0);
     println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_ready * 1000.0, is_ready / was_ready, slowest_ready * 1000.0, which_ready);
     println!("    (of the Bravo's, {:.1} ms is what comes after checking)", (is_ready - is_checked) * 1000.0);
+    println!("made ready with machine code (ARM's): {} KB of images ({} by the part)", was_all / 1024, is_all / 1024);
+    println!("    the compiler in Rust:  {:.1} ms", was_machine * 1000.0);
+    println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_machine * 1000.0, is_machine / was_machine, slowest_machine * 1000.0, which_machine);
+    println!("    (the machine code by itself: the Rust {:.1} ms, the Bravo {:.1}: {:.1} times it)", (was_machine - was_ready) * 1000.0, (is_machine - is_ready) * 1000.0, (is_machine - is_ready) / (was_machine - was_ready).max(1e-9));
 }
 
 // ---- the tree ----------------------------------------------------------------------------------
@@ -2236,6 +2281,18 @@ struct Everything {
     asked: String,
     stepped: Vec<u8>,
     quick: Vec<u8>,
+    flows: Vec<i64>,
+    /// With machine code, for ARM's processors and for a PC's.
+    machine: [Vec<u8>; 2],
+}
+
+/// How values are laid out here, as the part is told it (`compiler_native.bravo`'s
+/// `layout_of`); nothing where machine code isn't asked for (`COMPILER_MACHINE=no`).
+fn laid_out() -> Vec<i64> {
+    let Some(l) = bravotest::bravo::native::layout().filter(|_| std::env::var("COMPILER_MACHINE").map_or(true, |v| v != "no")) else { return Vec::new() };
+    let bytes = [l.whole, l.number, l.truth, l.nothing, l.list, l.bytes, l.int16, l.int32, l.case].map(|b| b as i64);
+    let places = [l.items, l.len, l.room, l.b_items, l.b_len, l.b_room, l.case_at, l.choice_at as u32, l.fields, l.fields_len].map(|n| n as i64);
+    bytes.into_iter().chain(places).collect()
 }
 
 fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Result<Everything, String> {
@@ -2248,6 +2305,7 @@ fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Re
         Value::Whole(processor() as i64),
         Value::Truth(true),
         Value::Truth(!only_images()),
+        Value::List(Counted::new(crate::host_parts::Items(laid_out().into_iter().map(Value::Whole).collect()))),
     ];
     let Value::Record(_, made) = crate::host_parts::run_with("compiler", "everything", given, &mut Quiet)? else { return Err(String::from("`everything` didn't give its record")) };
     let bytes = |v: &Value| match v {
@@ -2255,7 +2313,8 @@ fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Re
         Value::List(items) => items.0.iter().map(|v| v.whole() as u8).collect(),
         _ => Vec::new(),
     };
-    Ok(Everything { listing: String::from(made[0].text()), asked: String::from(made[1].text()), stepped: bytes(&made[2]), quick: bytes(&made[3]) })
+    let wholes = |v: &Value| if let Value::List(items) = v { items.0.iter().map(|v| v.whole()).collect() } else { Vec::new() };
+    Ok(Everything { listing: String::from(made[0].text()), asked: String::from(made[1].text()), stepped: bytes(&made[2]), quick: bytes(&made[3]), flows: wholes(&made[4]), machine: [bytes(&made[5]), bytes(&made[6])] })
 }
 
 /// The number an image has for the processor this tool is running on.
@@ -2264,10 +2323,108 @@ fn processor() -> u8 {
     *NUMBER.get_or_init(|| bravotest::bravo::compile("").map_or(0, |code| bravotest::bravo::image::to_bytes(&code, None)[12]))
 }
 
+/// What machine code has to know of each function (`native.rs`'s `flows`), and where the two
+/// differ: which function, which row and which instruction.
+fn flows_same(code: &bravotest::bravo::code::Code, is: &[i64]) -> Result<(), String> {
+    let was = bravotest::bravo::native::flows(code);
+    if was == is {
+        return Ok(());
+    }
+    let wrong = was.iter().zip(is).position(|(a, b)| a != b).unwrap_or(was.len().min(is.len()));
+    let mut at = 0;
+    for chunk in &code.chunks {
+        let begins = at;
+        let n = was[at] as usize;
+        at += 1;
+        if n == 0 {
+            if wrong < at {
+                return Err(format!("`{}`: only one of them says it can have machine code", chunk.name));
+            }
+            continue;
+        }
+        let slots = was[at] as usize;
+        let (sets, working) = (at + 1, slots - chunk.locals as usize);
+        let holds = sets + slots.div_ceil(64) * n * 3;
+        let sizes = holds + n * working;
+        let loops = sizes + chunk.locals as usize;
+        let mut inner = loops + 1;
+        for _ in 0..was[loops] {
+            inner += 3 + was[inner + 2] as usize;
+        }
+        at = inner + n + 1;
+        if wrong >= at {
+            continue;
+        }
+        let (what, pc) = match wrong {
+            w if w < sets => (String::from("how big it is"), 0),
+            w if w < holds => (format!("which of its places from the {}th {}", (w - sets) / 3 / n * 64, ["may be read again as it begins", "may be read again after it", "may hold something"][(w - sets) % 3]), (w - sets) / 3 % n),
+            w if w < sizes => (format!("what place {} holds", chunk.locals as usize + (w - holds) % working.max(1)), (w - holds) / working.max(1)),
+            w if w < loops => (format!("the size of the items of name {}'s list", w - sizes), 0),
+            w if w < inner => (format!("its loops ({:?}, not {:?})", &was[loops..inner], is.get(loops..inner.min(is.len()))), 0),
+            w => (String::from("the loop it's in"), w - inner),
+        };
+        let listed: Vec<String> = chunk.ops.iter().enumerate().skip(pc.saturating_sub(6)).take(12).map(|(k, i)| format!("{} {:?}", k, i)).collect();
+        return Err(format!("`{}` (from number {} of {}), instruction {}: {}: {:x?}, not {:x?}\n    {}", chunk.name, begins, was.len(), pc, what, was.get(wrong), is.get(wrong), listed.join("\n    ")));
+    }
+    Err(String::from("there are more rows than functions"))
+}
+
+/// How many bytes of machine code have been held to the Rust's, and how many functions'.
+static MACHINE_BYTES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+static MACHINE_CHUNKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// A program's whole image with its machine code in it, for ARM's processors and for a PC's,
+/// and where the two differ: which function, which instruction, and the bytes there. (With
+/// `COMPILER_KEEP=FOLDER` the machine code of both is left there, to be read.)
+fn machine_same(code: &bravotest::bravo::code::Code, is: &[Vec<u8>; 2]) -> Result<(), String> {
+    use bravotest::bravo::{image, native};
+    let Some(lay) = native::layout().filter(|_| !laid_out().is_empty()) else { return Ok(()) };
+    for (processor, is) in ["aarch64", "x86_64"].into_iter().zip(is) {
+        const AT: usize = 1 << 20;
+        let (mut made, mut bytes) = (code.clone(), Vec::new());
+        native::make_named(processor, lay, &mut made, &mut |b| {
+            bytes = b.to_vec();
+            Some(AT)
+        });
+        MACHINE_BYTES.fetch_add(bytes.len(), std::sync::atomic::Ordering::Relaxed);
+        MACHINE_CHUNKS.fetch_add(made.chunks.iter().filter(|c| !c.fast.is_empty()).count(), std::sync::atomic::Ordering::Relaxed);
+        let was = image::to_bytes_for(&made, Some(&bytes), processor, lay, false);
+        if was == *is {
+            continue;
+        }
+        // (The machine code is the last thing in an image, and begins with the way in.)
+        let begins = if bytes.len() < 16 { None } else { is.windows(16).rposition(|w| *w == bytes[..16]) };
+        let Some(begins) = begins else {
+            return Err(format!("for {}: {} bytes of machine code, and none of the Bravo's that begins the same", processor, bytes.len()));
+        };
+        let ours = &is[begins..];
+        if let Ok(folder) = std::env::var("COMPILER_KEEP") {
+            let _ = std::fs::write(format!("{}/{}-rust", folder, processor), &bytes);
+            let _ = std::fs::write(format!("{}/{}-bravo", folder, processor), ours);
+        }
+        let wrong = bytes.iter().zip(ours).position(|(a, b)| a != b).unwrap_or(bytes.len().min(ours.len()));
+        if wrong == bytes.len() && wrong == ours.len() {
+            let k = was.iter().zip(is).position(|(a, b)| a != b).unwrap_or(was.len().min(is.len()));
+            return Err(format!("for {}: the machine code is the same, but not where it's gone into: byte {} of {} (the Bravo has {})", processor, k, was.len(), is.len()));
+        }
+        let laid = native::laid_for(processor, lay, code);
+        let chunk = (0..made.chunks.len()).filter(|k| made.chunks[*k].native >= AT && made.chunks[*k].native - AT <= wrong).max_by_key(|k| made.chunks[*k].native);
+        return Err(format!("for {}: byte {} of {} of the machine code", processor, wrong, bytes.len()) + &chunk.map_or(String::from(", in the shared pieces"), |k| {
+            let c = &made.chunks[k];
+            let inside = (wrong - (c.native - AT)) as u32;
+            let pc = (0..c.ops.len()).filter(|pc| laid[k][*pc] <= inside).max_by_key(|pc| laid[k][*pc]).unwrap_or(0);
+            let listed: Vec<String> = c.ops.iter().enumerate().skip(pc.saturating_sub(4)).take(9).map(|(k, i)| format!("{} {:?}", k, i)).collect();
+            format!(", in `{}` ({} names of {} places), {} bytes in, instruction {}\n    {}", c.name, c.locals, c.slots, inside, pc, listed.join("\n    "))
+        }));
+    }
+    Ok(())
+}
+
 /// A program with nothing wrong, held on all that's made of it after the checker: what the
 /// instruction maker asks of it first, and the whole of its image, both ways. (Where an
 /// image differs, the two listings of its instructions say where.)
 fn made_same(source: &str, name: &str, beside: &[(String, String)], is: &Everything) -> Result<(), String> {
+    let (flows, machine) = (&is.flows, &is.machine);
     let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
     if !only_images() {
         let Ok(checked) = bravotest::bravo::check_with(source, name, &mut find) else { return Err(String::from("the Rust found something wrong the second time")) };
@@ -2280,6 +2437,10 @@ fn made_same(source: &str, name: &str, beside: &[(String, String)], is: &Everyth
             return Err(steps_differ(&code, source, name, beside, stepping, &was, is));
         }
         CHUNKS.fetch_add(code.chunks.len(), std::sync::atomic::Ordering::Relaxed);
+        if !stepping {
+            flows_same(&code, flows)?;
+            machine_same(&code, machine)?;
+        }
     }
     IMAGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     Ok(())
@@ -2944,6 +3105,19 @@ pub fn exact_image(score: &mut Score) {
         true,
         String::new,
     );
+    let machine = |n: &std::sync::atomic::AtomicUsize| n.load(std::sync::atomic::Ordering::Relaxed);
+    if machine(&MACHINE_CHUNKS) > 0 {
+        score.check(
+            &format!(
+                "the compiler in Bravo, machine code: for ARM's processors and for PCs', the whole of a program's image with its machine code the same bytes as the Rust's, for each of the {} programs above with nothing wrong ({} functions, parts of apps and questions given machine code, {} bytes of it)",
+                images,
+                machine(&MACHINE_CHUNKS),
+                machine(&MACHINE_BYTES)
+            ),
+            true,
+            String::new,
+        );
+    }
 }
 
 /// What the instruction maker in Rust asks of a program before it makes anything
@@ -3715,12 +3889,26 @@ fn quick_app(d: &mut Dice, mut out: String) -> String {
     out
 }
 
+/// A function of more than 65,536 instructions, which machine code says the long way when it
+/// asks Rust for something, and not the first of its program.
+fn long_program() -> String {
+    let mut out = String::from("function main()\n    show long(3, \"a\")\nend\n\nfunction long(n: whole, t: text) returns text\n    var x = n\n    var out: list of text = []\n");
+    for i in 0..66_000 {
+        out += &format!("    x = x + {}\n", i % 50 + 1);
+    }
+    for i in 0..40 {
+        out += &format!("    add(change out, \"{{t}} {{x}} {}\")\n    if contains(out, t) then\n        x = x + count(out)\n    end\n", i);
+    }
+    out + "    return \"{x} {count(out)}\"\nend\n"
+}
+
 fn same_quick() -> Result<(usize, usize), String> {
     let mut d = Dice(0x9_01c_4_1a_5e5);
     let mut programs = Sampled::new();
     for n in 0..12_000 {
         programs.push(quick_program(&mut d, n));
     }
+    programs.push(long_program());
     let (mut made, mut wrong) = (0, 0);
     for text in programs.kept {
         let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
@@ -3749,6 +3937,95 @@ fn same_quick() -> Result<(usize, usize), String> {
     Ok((made, wrong))
 }
 
+/// Machine code alone, for looking for planted mistakes in what makes it: the finished
+/// images, for both processors, of the language's tests whose names begin with one of
+/// `COMPILER_FILES` (`native_` unless said, the ones written for machine code; `all`: every
+/// program in the repository, the smallest first) and of a few made-up programs
+/// (`COMPILER_ROUNDS`). The whole of them is in the other pieces already, so this one runs
+/// only when it's asked for (`COMPILER_ONLY=machine`).
+fn same_machine() -> Result<usize, String> {
+    let begins = std::env::var("COMPILER_FILES").unwrap_or_else(|_| String::from("native_"));
+    let root = crate::host_parts::home().join("../..");
+    let (tests, mut programs): (PathBuf, Vec<(String, String, usize)>) = (crate::host_parts::home().join("tests"), Vec::new());
+    // What may stand beside a program: for each folder, its files' names and texts.
+    let mut besides: Vec<Vec<(String, String)>> = Vec::new();
+    let folder = |of: &Path| -> Vec<(String, String)> {
+        let mut inside = Vec::new();
+        files_under(of, &mut inside);
+        inside.iter().filter(|f| f.parent() == Some(of)).filter_map(|f| Some((f.file_stem()?.to_str()?.to_lowercase(), crate::seen::text(f).ok()?))).collect()
+    };
+    besides.push(folder(&tests.join("used")));
+    let mut files = Vec::new();
+    files_under(&tests.join("run"), &mut files);
+    for f in &files {
+        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if begins == "all" || begins.split(',').any(|b| name.starts_with(b)) {
+            programs.push((String::from(name), crate::seen::text(f).unwrap_or_default(), 0));
+        }
+    }
+    if begins == "all" {
+        for inside in ["src/parts", "apps/bravo", "apps/docs/src"] {
+            let of = root.join(inside);
+            besides.push(folder(&of));
+            let at = besides.len() - 1;
+            programs.extend(besides[at].iter().map(|(name, text)| (format!("{}.bravo", name), text.clone(), at)));
+        }
+        programs.sort_by_key(|p| p.1.len());
+    }
+    let mut d = Dice(0x9_01c_4_1a_5e5);
+    for n in 0..std::env::var("COMPILER_ROUNDS").ok().and_then(|n| n.parse().ok()).unwrap_or(40) {
+        programs.push((format!("made-up {}", n), quick_program(&mut d, n), 0));
+    }
+    let handed: Vec<(Value, Value)> = besides
+        .iter()
+        .map(|beside| {
+            let listed = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+            (listed(|f| &f.0), listed(|f| &f.1))
+        })
+        .collect();
+    let numbers = Value::List(Counted::new(crate::host_parts::Items(laid_out().into_iter().map(Value::Whole).collect())));
+    let mut compared = 0;
+    for (at, (name, text, which)) in programs.iter().enumerate() {
+        if !ours(at) {
+            continue;
+        }
+        let (beside, (names, texts)) = (&besides[*which], &handed[*which]);
+        let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
+        let Ok(code) = bravotest::bravo::compile_for(text, name, &mut find, false) else { continue };
+        let made = |processor: i64| -> Result<Vec<u8>, String> {
+            let given = vec![Value::Text(Counted::new(text.clone())), Value::Text(Counted::new(name.clone())), names.clone(), texts.clone(), Value::Whole(processor), Value::Truth(false), numbers.clone()];
+            crate::host_parts::run_with("compiler", "made_ready", given, &mut Quiet).map_err(|e| format!("{}: {}", name, e)).map(|v| match v {
+                Value::Bytes(b) => b.0.clone(),
+                _ => Vec::new(),
+            })
+        };
+        machine_same(&code, &[made(1)?, made(2)?]).map_err(|e| format!("{}: {}", name, e))?;
+        compared += 1;
+    }
+    Ok(compared)
+}
+
+pub fn exact_machine(score: &mut Score) {
+    if !std::env::var("COMPILER_ONLY").is_ok_and(|only| only.split(',').any(|one| one == "machine")) {
+        return;
+    }
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_machine).unwrap_or_else(|_| Err(String::from("something stopped the tool")));
+    std::panic::set_hook(quiet);
+    score.check(
+        &format!(
+            "the compiler in Bravo, from text to kept machine code in one go: the same bytes as the Rust's for {} programs, for ARM's processors and for PCs' ({} bytes of machine code)",
+            done.as_ref().unwrap_or(&0),
+            MACHINE_BYTES.load(std::sync::atomic::Ordering::Relaxed)
+        ),
+        done.is_ok(),
+        || done.clone().err().unwrap_or_default(),
+    );
+}
+
 pub fn exact_quick(score: &mut Score) {
     if !wanted("quick") {
         return;
@@ -3761,4 +4038,11 @@ pub fn exact_quick(score: &mut Score) {
     std::panic::set_hook(quiet);
     let (made, wrong) = *done.as_ref().unwrap_or(&(0, 0));
     score.check(&format!("the compiler in Bravo, made quick: {} programs made to be right ({} weren't) of what the instruction maker has cases for (records used by their fields in loops, functions of every kind and size called everywhere, texts and lists written out again and again, frames near the most a frame may have): everything about them the Rust's", made, wrong), done.is_ok(), || done.clone().err().unwrap_or_default());
+}
+
+/// The makers of machine code (`asmcheck.rs`).
+pub fn exact_asm(score: &mut Score) {
+    if wanted("asm") {
+        crate::asmcheck::exact(score);
+    }
 }

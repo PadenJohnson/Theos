@@ -168,6 +168,7 @@ may point the other way now.)
 - [Theos building itself: stage B done, a program made ready the same byte for byte (2026-12-31, evening)](#theos-building-itself-stage-b-done-a-program-made-ready-the-same-byte-for-byte-2026-12-31-evening)
 - [A record in one piece of memory (2026-12-31, night)](#a-record-in-one-piece-of-memory-2026-12-31-night)
 - [Theos building itself: a part changed, built and used on the computer it runs on (2026-12-31, night)](#theos-building-itself-a-part-changed-built-and-used-on-the-computer-it-runs-on-2026-12-31-night)
+- [Theos building itself: machine code made by the compiler in Bravo, and the compiler compiling itself (2026-12-31, night)](#theos-building-itself-machine-code-made-by-the-compiler-in-bravo-and-the-compiler-compiling-itself-2026-12-31-night)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10956,6 +10957,120 @@ gave whole records where three words do.
 - The apps' own Bravo (the PDF reader's parts, the films') and the programs Theos ships
   aren't built by it: those are in the apps' files.
 - No check is run on a part before it's used, beyond what's above: that's step 3.
+
+## Theos building itself: machine code made by the compiler in Bravo, and the compiler compiling itself (2026-12-31, night)
+
+The third and last stage of step 1 (STATUS.md, "Theos building itself", C1 to C7): **the
+compiler in Bravo takes a program from its text to its kept machine code, for ARM's
+processors and for a PC's, and every byte is the one the Rust makes**, for every right
+program there is to try. Among those programs is the compiler itself: compiled by the Rust
+it compiles its own 25,267 lines into the bytes the Rust made of them. That's what the
+step was to be done by, so **step 1 is done: Bravo's compiler is written in Bravo.**
+
+| Piece | The Rust | In Bravo | Lines |
+|---|---|---|---|
+| What both makers work on | the labels and the jumps still to be pointed | `compiler_code.bravo` | 107 |
+| C1, ARM's instructions | `arm64.rs` (939) | `compiler_arm.bravo` | 803 |
+| C2, a PC's | `x64.rs` (1,193) | `compiler_pc.bravo` | 955 |
+| What's asked of either | the trait `Asm` | `compiler_asm.bravo` | 630 |
+| C3, what each instruction reads and writes and what's still wanted; C4, what each place is sure to hold | `native.rs`, from `cond_of` to `follow` | `compiler_flow.bravo` | 1,272 |
+| C5, values kept in registers | the first half of `Maker` | `compiler_keep.bravo` | 973 |
+| C6, each instruction's machine code | the second half | `compiler_make.bravo` | 2,370 |
+| C7, the shared pieces, the ways back, a whole program | the end of `native.rs` | `compiler_native.bravo` | 928 |
+
+8,038 lines where the Rust has 7,800. The whole compiler in Bravo is 23 files now.
+
+### How the Bravo differs
+
+- **Instructions are rows of numbers**, as they have been since stage B, so "what does this
+  one read" is a table of what its kinds' numbers mean and not a case for each kind; the
+  Rust's `uses`, `reads` and `puts` go through all 78 by name.
+- **Sets of places are bits.** A frame has 250 places at most, so a set is up to four
+  numbers of 64 bits, and each of the four is worked through by itself: the rows are one
+  long list of whole numbers, which the code maker keeps where they lie.
+- **Two processors, one maker.** The Rust has a trait with two things that fill it in.
+  Bravo has neither: what's asked of a processor is a function that looks at which one the
+  code is for and calls that one's (`compiler_asm`).
+- **What the maker remembers** (which register has which place's value, and whether memory
+  is behind it) is one record that's handed along to be changed. Where the Rust copies it
+  and puts it back, so does this.
+
+### How it's held
+
+- **The instructions by themselves** (`asmcheck.rs`): the 71 things asked of a processor,
+  each with every register and with numbers on both sides of every size an instruction has
+  room for, and long runs picked by chance with labels bound before and after they're gone
+  to, or never: 42,032 asked in the shortest run, 26 MB of machine code, the Rust's.
+- **What each place holds and what's wanted** listed beside the Rust's, for every function.
+- **Whole images.** For each right program the checks try, its image with machine code for
+  ARM and then for a PC, compared byte for byte; where one differs the check says which
+  function, which instruction and what stands around it, and leaves both for a
+  disassembler (`COMPILER_KEEP=FOLDER`). 63,824 programs, every right one in the repository
+  among them, and 727 MB of machine code, in the whole suite's run on both Pis.
+
+Every piece agreed with the Rust the first time it was compared, this one among them: 5,300
+lines written one after another, and not a byte different in the first 14,020 functions.
+
+### Mistakes planted
+
+In five of the eight files, each against a quick check first and then, if that didn't find
+it, a larger one: 958 planted, 842 found (`compiler_arm` 180 of 192, `compiler_pc` 240 of
+274, `compiler_asm` 12 of 14, `compiler_code` 32 of 36, `compiler_make` 378 of 442). The
+other three are being planted as this is written.
+
+What they showed wasn't tried, and is now: a function of more than 65,536 instructions,
+which says the long way what it asks Rust about (`long_program`, the longest the checks
+make: 3 MB of machine code for the two processors), a list added to from itself,
+and a function's *first* name where it's the second of two things, or the number of an item
+taken out: its place is 0, which a guard that says `> 0` for `>= 0` takes for none
+(`native_again.bravo`). All were right. Of the rest, nearly all change nothing that can be
+seen: a limit nobody comes near, a guard for what the checker has turned down already, a
+register that's never the one asked about, a step of 17 bytes where only its power of two
+is written.
+
+They also showed that the sharing tool kept a list's results only until the next list of
+that name began. Its last line adds them up now (`docs/sharing-work.md`).
+
+### How fast
+
+The first version took 38.5 seconds over the machine code of every Bravo file there is,
+beside the 16.7 that everything before it takes. Counting what the compiler's own machine
+code asks of Rust (`bravotest` built with `--features counted`) said where that went, 286
+million asks:
+
+- **tables read in small functions.** The number of a register, or of a condition, looked up
+  in a list written out in the program: a small function that's put where it's called has to
+  have the list handed to it by the interpreter each time. The tables are numbers now, a few
+  bits for each thing in them.
+- **lists of bytes that are a record's field**, added to for every byte written.
+- **a record for each thing remembered** at each way back to the interpreter: which register
+  held which place. One number for the seven of them now.
+- **an empty list made for each instruction**, where they can all share one.
+
+144 million asks after that, and 31 parts in a hundred less work in all (286 thousand million
+of the processor's own instructions, 196 now), the same bytes each
+time. On the Raspberry Pi 5 with nothing else running, for every Bravo file there is:
+
+| | The Rust | The Bravo | |
+|---|---|---|---|
+| Read and checked | 1.8 s | 9.9 s | 5.6 times |
+| and made ready | 3.3 s | 16.5 s | 5.0 times |
+| and given machine code (ARM's) | 6.7 s | 40.5 s | 6.0 times |
+| (the machine code by itself) | 3.5 s | 23.9 s, 38.5 at first | 6.9 times |
+
+The compiler compiles itself, machine code and all, in 3.0 seconds, where it took 3.9.
+
+What's left is mostly one thing: a call that hands over a *field* to be changed
+(`do_load(change m.a, ...)`, as nearly every line of the maker does) is still done by the
+interpreter, 17 million times here. Machine code for that would be worth as much to every
+other part.
+
+### What changed hands, and what didn't
+
+Nothing of Theos is built by it yet: `build.rs` and the kernel still use the Rust compiler.
+What's shown is that they needn't. The next step is to let it: the kernel's `build` first
+(which would do more slowly what takes 5 ms now), then the building of Theos, with the
+Rust one kept among the tools to hold it to, as every moved part's Rust is.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

@@ -15,6 +15,8 @@ the job it should have next; nobody decides beforehand what goes where.
     tools/share.py compiler lines,quick  the compiler's checks (or some of their pieces)
     tools/share.py --low plant compiler_arm 200 compiler COMPILER_ONLY=asm
                                          200 planted mistakes, giving way to anything else
+    ... PLANT_THEN=COMPILER_FILES=all    those a quick check doesn't find tried once more
+                                         with a larger one
     tools/share.py --plan suite          what would go where, and about how long
     tools/share.py --computers           who is there
 
@@ -32,9 +34,10 @@ What it does by itself:
   from. A list started with `--low` takes a core only when no other list is waiting.
 - **A computer that goes away** has its jobs done by the others. One that's stopped leaves
   nothing running anywhere.
-- **The answer** is the last line: jobs, failures, checks, and each computer's share. Each
-  job's own words are in `target/share/LIST/NAME.txt`; what failed is shown again at the
-  end. It ends with 0 only if everything passed.
+- **The answer** is the last line: jobs, failures, checks, and each computer's share; for
+  planted mistakes, how many were found, with those that weren't listed above it. Each job's
+  own words are in `target/share/LIST/NAME.txt`, until the next list of that name starts;
+  what failed is shown again at the end. It ends with 0 only if everything passed.
 
 Measured on 31 December 2026: the whole suite, 30 jobs of 2,318 checks, in 12 minutes 8
 seconds on both Pis, where the Pi 5 alone took 16 and one core of it takes 56. The gain is

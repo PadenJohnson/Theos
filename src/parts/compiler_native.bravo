@@ -1,0 +1,928 @@
+-- Bravo's compiler, written in Bravo: a program's machine code. The last piece of the third
+-- stage.
+--
+-- First the pieces of code every function shares, made once and gone to from each place that
+-- needs one. Then each function that can have machine code: its instructions in turn, what
+-- each leaves in registers known to the next; the ways back to the interpreter, which write
+-- to memory first what was only in registers; the ways to instructions that put registers
+-- right; and where machine code is worth going into from the interpreter.
+--
+-- This is the end of `src/bravo/native.rs`, and held to it (`bravotest compiler`): the same
+-- bytes, for ARM's processors and for a PC's.
+
+use machine
+use "compiler_make"
+
+-- The layout of values from the numbers it's told in, in the order the record has them; and
+-- as the bytes that are kept with machine code made for it.
+function layout_of(n: list of whole) returns Layout
+    return Layout(
+        k_whole: n[1],
+        k_number: n[2],
+        k_truth: n[3],
+        k_nothing: n[4],
+        k_list: n[5],
+        k_bytes: n[6],
+        k_int16: n[7],
+        k_int32: n[8],
+        k_case: n[9],
+        items: n[10],
+        many: n[11],
+        room: n[12],
+        b_items: n[13],
+        b_many: n[14],
+        b_room: n[15],
+        case_at: n[16],
+        choice_at: n[17],
+        fields: n[18],
+        fields_many: n[19],
+    )
+end
+
+function layout_bytes(lay: Layout) returns list of byte
+    var out = bytes(
+        [
+            lay.k_whole,
+            lay.k_number,
+            lay.k_truth,
+            lay.k_nothing,
+            lay.k_list,
+            lay.k_bytes,
+            lay.k_int16,
+            lay.k_int32,
+        ],
+    )
+    for each n in [lay.items, lay.many, lay.room, lay.b_items, lay.b_many, lay.b_room, lay.case_at]
+        for k from 0 to 3
+            add(change out, low_bits(shift_right(n, k * 8), 8))
+        end
+    end
+    add(change out, lay.k_case)
+    add(change out, lay.choice_at)
+    add(change out, lay.fields)
+    add(change out, lay.fields_many)
+    return out
+end
+
+-- ---- the pieces every function shares ----------------------------------------------------
+
+-- What the place whose address is in register 3 holds let go of: something counted (one
+-- holder fewer; Rust does it for the last holder, and for a count other cores may be counting
+-- too), or nothing, or something plain. The place holds nothing after. And the same for a
+-- place that may hold anything, where something plain is left as it is.
+function shared_letting_go(change a: Asm, lay: Layout, s: Shared)
+    let done = code_label(change a)
+    let final = code_label(change a)
+    let bare = code_label(change a)
+    code_bind(change a, s.let_go)
+    do_load_sized(change a, 0, 3, 0, 1)
+    do_if_compared_k(change a, c_eq, 0, lay.k_nothing, done)
+    -- (A working place may still have the bytes of a whole number, a number or a truth that
+    -- was taken from it and used, on one of the ways here: it's said to hold nothing then,
+    -- and nothing's let go of. Machine code doesn't wipe what's plain.)
+    var plain = [lay.k_whole, lay.k_number, lay.k_truth]
+    sort(change plain)
+    if plain is [0, 1, 2] then
+        do_number(change a, 1, 3)
+        do_if_compared(change a, c_lo, 0, 1, bare)
+    else
+        for each kind in plain
+            do_if_compared_k(change a, c_eq, 0, kind, bare)
+        end
+    end
+    do_load_at(change a, 1, 3, held_at)
+    -- (A case that holds nothing: nothing to let go of.)
+    do_if_zero(change a, 1, true, bare)
+    do_load_at(change a, 0, 1, 0)
+    -- (Two or more, and no mark that others may be counting, which is the sign: one fewer.)
+    do_if_compared_k(change a, c_lt, 0, 2, final)
+    do_less_one(change a, 0, 0)
+    do_store_at(change a, 1, 0, 0)
+    code_bind(change a, bare)
+    do_store_kind_at(change a, 3, 0, lay.k_nothing)
+    code_bind(change a, done)
+    do_back(change a)
+    code_bind(change a, final)
+    do_help_place(change a, help_let_go)
+    do_back(change a)
+    let left = code_label(change a)
+    code_bind(change a, s.let_go_any)
+    do_load_sized(change a, 0, 3, 0, 1)
+    for each kind in [lay.k_nothing, lay.k_whole, lay.k_number, lay.k_truth]
+        do_if_compared_k(change a, c_eq, 0, kind, left)
+    end
+    do_help_place(change a, help_let_go)
+    code_bind(change a, left)
+    do_back(change a)
+end
+
+-- One more holder of what the place whose address is in register 3 holds: something counted,
+-- or nothing. And the same (`fetched`) with the value in registers 2 and 3 after it, to be
+-- put somewhere else.
+function shared_hold(change a: Asm, lay: Layout, piece: whole, fetched: truth)
+    let done = code_label(change a)
+    let others = code_label(change a)
+    code_bind(change a, piece)
+    if fetched then
+        do_mov(change a, 0, 3)
+    end
+    do_load_sized(change a, 2, 3, 0, 1)
+    do_if_compared_k(change a, c_eq, 2, lay.k_nothing, done)
+    do_load_at(change a, 3, 3, held_at)
+    -- (A case that holds nothing: nothing to count.)
+    do_if_zero(change a, 3, true, done)
+    do_load_at(change a, 2, 3, 0)
+    do_if_compared_k(change a, c_lt, 2, 0, others)
+    do_one_more(change a, 2, 2)
+    do_store_at(change a, 3, 0, 2)
+    code_bind(change a, done)
+    for pass from 1 to 2
+        if pass is 2 then
+            code_bind(change a, others)
+            do_count_shared(change a, 3)
+        end
+        if fetched then
+            do_load_at(change a, 2, 0, 0)
+            do_load_at(change a, 3, 0, held_at)
+        end
+        do_back(change a)
+    end
+end
+
+-- A call about to be made: its note written, if there's room for one and for the new frame,
+-- whose address is in register 2, and a round left; else back to the interpreter at the
+-- instruction in the first kept register. The next four have how many bytes the frame takes,
+-- the function called with the instruction to go on from after it, the place for the answer,
+-- and where to come back to.
+function shared_calling(change a: Asm, s: Shared)
+    let no = code_label(change a)
+    code_bind(change a, s.calling)
+    do_load_at(change a, 0, at_ctx, ctx_made)
+    do_load_at(change a, 1, at_ctx, ctx_room)
+    do_if_compared(change a, c_hs, 0, 1, no)
+    do_load_at(change a, 1, at_ctx, ctx_limit)
+    do_wrap3(change a, sum_add, 3, 2, first_kept + 1)
+    do_if_compared(change a, c_lo, 1, 3, no)
+    -- (A call counts as a round, as it does for the interpreter. From here on it's made.)
+    do_round(change a, no)
+    do_load_at(change a, 1, at_ctx, ctx_calls)
+    do_step(change a, 1, 0, 16)
+    do_step(change a, 1, 0, 16)
+    do_store_at(change a, 1, called_back, first_kept + 4)
+    do_plus(change a, 3, at_frame, 0)
+    do_store_at(change a, 1, called_frame, 3)
+    do_store_at(change a, 1, called_which, first_kept + 2)
+    do_store_at(change a, 1, called_answer, first_kept + 3)
+    do_one_more(change a, 0, 0)
+    do_store_at(change a, at_ctx, ctx_made, 0)
+    do_back(change a)
+    code_bind(change a, no)
+    do_leave_from_piece(change a, first_kept)
+end
+
+-- Where things are in the note of a call, which is 32 bytes.
+let called_back = 0
+let called_frame = 8
+let called_which = 16
+let called_answer = 24
+
+-- The note of a call by its number in register 0: its address into register 1, and the place
+-- for its answer into 2.
+function note_of_call(change a: Asm)
+    do_load_at(change a, 1, at_ctx, ctx_calls)
+    do_step(change a, 1, 0, 16)
+    do_step(change a, 1, 0, 16)
+    do_load_at(change a, 2, 1, called_answer)
+end
+
+-- A function about to give back (the instruction it's at in the first kept register): back to
+-- the interpreter if machine code didn't make the call, or if its answer is moved and nobody
+-- wants it, which can't just be left behind. Then the answer, whose place's address is in
+-- register 3, put where the caller wants it (or nothing put there), and the frame the
+-- caller's again: where to go on in it is in register 2.
+function shared_giving_back(change a: Asm, lay: Layout, s: Shared)
+    let here = code_label(change a)
+    code_bind(change a, s.begun)
+    do_load_at(change a, 0, at_ctx, ctx_made)
+    do_if_zero(change a, 0, true, here)
+    do_back(change a)
+    code_bind(change a, s.begun_moved)
+    do_load_at(change a, 0, at_ctx, ctx_made)
+    do_if_zero(change a, 0, true, here)
+    do_less_one(change a, 0, 0)
+    note_of_call(change a)
+    do_number(change a, 0, nowhere)
+    do_if_compared(change a, c_eq, 2, 0, here)
+    do_back(change a)
+    code_bind(change a, here)
+    do_leave_from_piece(change a, first_kept)
+    for each answered in [true, false]
+        let unmade = code_label(change a)
+        let none = code_label(change a)
+        if answered then
+            code_bind(change a, s.given)
+        else
+            code_bind(change a, s.given_nothing)
+        end
+        do_load_at(change a, 0, at_ctx, ctx_made)
+        do_if_zero(change a, 0, true, unmade)
+        do_less_one(change a, 0, 0)
+        note_of_call(change a)
+        do_store_at(change a, at_ctx, ctx_made, 0)
+        do_number(change a, 0, nowhere)
+        do_if_compared(change a, c_eq, 2, 0, none)
+        -- (Where the answer goes: a place of the caller's frame, which holds nothing that has
+        -- to be let go of.)
+        do_load_at(change a, 0, 1, called_frame)
+        do_step(change a, 0, 2, 16)
+        if answered then
+            do_load_at(change a, 2, 3, 0)
+            do_store_at(change a, 0, 0, 2)
+            do_load_at(change a, 2, 3, held_at)
+            do_store_at(change a, 0, held_at, 2)
+        else
+            do_store_kind_at(change a, 0, 0, lay.k_nothing)
+        end
+        code_bind(change a, none)
+        if answered then
+            do_store_kind_at(change a, 3, 0, lay.k_nothing)
+        end
+        do_load_at(change a, 2, 1, called_back)
+        do_load_at(change a, 3, 1, called_frame)
+        do_mov(change a, at_frame, 3)
+        do_back(change a)
+        code_bind(change a, unmade)
+        do_leave_from_piece(change a, first_kept)
+    end
+end
+
+-- All of them written.
+function shared_pieces(change a: Asm, lay: Layout) returns Shared
+    var s = Shared()
+    s.let_go = code_label(change a)
+    s.let_go_any = code_label(change a)
+    s.hold = code_label(change a)
+    s.fetch = code_label(change a)
+    s.calling = code_label(change a)
+    repeat help_step + 1 times
+        add(change s.ask, code_label(change a))
+    end
+    s.grow = code_label(change a)
+    s.begun = code_label(change a)
+    s.begun_moved = code_label(change a)
+    s.given = code_label(change a)
+    s.given_nothing = code_label(change a)
+    shared_letting_go(change a, lay, s)
+    shared_hold(change a, lay, s.hold, false)
+    shared_hold(change a, lay, s.fetch, true)
+    shared_calling(change a, s)
+    let asked = [help_value, help_tree, help_try, help_tried, help_step]
+    var labels: list of whole = []
+    for each what in asked
+        add(change labels, s.ask[what + 1])
+    end
+    do_help_piece(change a, false, true, asked, labels)
+    do_help_piece(change a, true, false, [help_grow], [s.grow])
+    shared_giving_back(change a, lay, s)
+    return s
+end
+
+-- ---- a function --------------------------------------------------------------------------
+
+-- Is this an instruction the interpreter's own code can do for machine code: one that reads
+-- and writes the frame's places and nothing else?
+function plain_one(kind: whole) returns truth
+    return kind is i_clear or kind is i_take or kind is i_move or kind is i_field or kind is i_item or kind is i_put or kind is i_set_field or kind is i_set_item or kind is i_count or kind is i_push
+end
+
+-- What the interpreter's own code can do for machine code of an instruction there's no code
+-- for (0: nothing).
+function helped_by(l: Steps, at: whole) returns whole
+    let kind = l.kinds[at]
+    if kind is i_eval or kind is i_do then
+        if worked_by_help(l.trees[l.a[at] + 1]) then
+            return help_tree
+        end
+    else if kind is i_try then
+        return help_try
+    else if kind is i_tried then
+        return help_tried
+    else if plain_one(kind) or kind is i_shared then
+        -- (A question that might be shared out over the cores: asked whether it is. It
+        -- isn't, nearly always: then there's nothing to do here.)
+        return help_step
+    end
+    return 0
+end
+
+-- The maker made ready for a function: everything known of its instructions, and nothing
+-- written yet.
+function maker_begun(change m: Maker, which: whole, holds: list of byte)
+    let l = m.p.chunks[which]
+    let many = count(l.kinds)
+    m.which = which
+    m.l = l
+    m.many = many
+    m.working = max(l.most, l.frame) - l.locals
+    m.named = []
+    for place from 0 to l.locals - 1
+        add(change m.named, named_kind(l, place))
+    end
+    m.reads = m.p.tables[which].reads
+    m.bytes = m.p.tables[which].bytes
+    m.holds = holds
+    m.f = flow_of(m.p, which, holds)
+    m.f.holds = []
+    m.filled = fills(l, m.f.loops)
+    m.plain = []
+    m.uses = []
+    m.writes = []
+    m.puts_plain = []
+    m.puts = []
+    m.begins = []
+    m.outs = []
+    m.stubs = []
+    m.aimed = []
+    m.expect = []
+    let none: list of whole = []
+    var u = Named()
+    for at from 1 to many
+        add(change m.plain, uses_said(l, at, change u))
+        add(change m.uses, u.reads)
+        add(change m.writes, u.writes)
+        var puts = none
+        add(change m.puts_plain, puts_said(l, at, change puts))
+        add(change m.puts, puts)
+        add(change m.outs, 0)
+        add(change m.stubs, 0)
+    end
+    repeat many + 1 times
+        add(change m.begins, code_label(change m.a))
+        add(change m.aimed, false)
+        add(change m.expect, none)
+    end
+    m.at = 1
+    m.also = 0
+    m.snap = 0
+    m.way_at = []
+    m.way_kept = []
+    m.way_to = []
+    m.gave = []
+    forget(change m)
+    -- Where an instruction may be come to other than from the one before it: gone to, or the
+    -- one after a call (where the interpreter arrives when it was the one to give back).
+    for at from 1 to many
+        let target = goes_to(l, at)
+        if target >= 0 and target <= many then
+            m.aimed[target + 1] = true
+        end
+        if l.kinds[at] is i_call then
+            m.aimed[at + 1] = true
+        end
+    end
+    what_is_expected(change m)
+end
+
+-- What each instruction that's gone to inside a loop expects kept: what the loop keeps that
+-- may be read there, and is a whole number there; and whether memory may be behind (written
+-- somewhere in the loop).
+function what_is_expected(change m: Maker)
+    var behind: list of list of truth = []
+    for each one in m.f.loops
+        var these: list of truth = []
+        for each pin in one.pins
+            let place = pin div 8
+            var so = false
+            if place < at_list then
+                for q from one.top + 1 to min(one.last + 1, m.many)
+                    let kind = m.l.kinds[q]
+                    if not m.plain[q] or contains(m.writes[q], place) then
+                        so = true
+                    else if kind is i_repeat_next or kind is i_range_step or kind is i_each_next then
+                        so = so or contains(m.uses[q], place)
+                    end
+                    if so then
+                        leave
+                    end
+                end
+            end
+            add(change these, so)
+        end
+        add(change behind, these)
+    end
+    for at from 2 to m.many
+        let loop = m.f.inner[at]
+        if loop > 0 and m.aimed[at] then
+            let pins = m.f.loops[loop].pins
+            for n from 1 to count(pins)
+                let place = pins[n] div 8
+                if place >= at_list then
+                    if is_in(m.f.live_in, m.many, at, place - at_list) then
+                        add(change m.expect[at], pins[n] * 2)
+                    end
+                else if sure_whole(m.l, m.holds, at, place) and is_in(m.f.live_in, m.many, at, place) then
+                    if behind[loop][n] then
+                        add(change m.expect[at], pins[n] * 2 + 1)
+                    else
+                        add(change m.expect[at], pins[n] * 2)
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- What was kept in registers as each instruction's code is come to (and the fields' address),
+-- for a way back in after the interpreter's own code has done the instruction before; there's
+-- none (`there`) where an instruction is done with another's code. And of each instruction:
+-- whether it has machine code, and whether that's nothing but asking Rust.
+record Laid
+    there: list of truth = []
+    kept: list of list of whole = []
+    fields_of: list of whole = []
+    fields_alone: list of truth = []
+    made: list of truth = []
+    asked: list of truth = []
+end
+
+-- Every instruction's code, one after another.
+function instructions_made(change m: Maker, change done: Laid)
+    let l = m.l
+    var tops: list of truth = []
+    repeat m.many times
+        add(change tops, false)
+    end
+    for each one in m.f.loops
+        tops[one.top + 1] = true
+    end
+    -- (Whether the code made last goes on into the next instruction's.)
+    var falls = false
+    var at = 1
+    while at <= m.many
+        let first = at
+        let kind = l.kinds[at]
+        m.at = at
+        if at is 1 then
+            forget(change m)
+        else if m.aimed[at] then
+            -- (Come to from elsewhere too: what it expects, put so on the way from above.)
+            if falls then
+                let kept = m.kept
+                put_right(change m, kept, at)
+            end
+            as_expected(change m, at)
+        else if not falls then
+            forget(change m)
+        end
+        -- (A loop's top lined up with where the processor fetches from.)
+        if tops[at] then
+            do_align(change m.a, 16)
+        end
+        let here = m.begins[at]
+        code_bind(change m.a, here)
+        add(change done.there, true)
+        add(change done.kept, m.kept)
+        add(change done.fields_of, m.fields_of)
+        add(change done.fields_alone, m.fields_alone)
+        m.keeping = keeps(kind)
+        if kind is i_eval then
+            let e = l.trees[l.a[at] + 1]
+            if made_by_help(e) and not written_here(m, e, l.b[at]) then
+                m.keeping = false
+            end
+        end
+        if not m.keeping then
+            flush(change m, at)
+            forget(change m)
+        end
+        m.snap = 0
+        for k from 0 to code_kept - 1
+            let this = m.kept[k + 1]
+            if this >= 0 and this mod 2 is 1 then
+                m.snap = m.snap + shift_left(this div 2 + 1, k * 8)
+            end
+        end
+        m.busy = nothing_busy
+        m.own_list = -1
+        var made = make_one(change m)
+        var asked = false
+        if not made then
+            -- What there's no code for, and the interpreter's own code can do from here.
+            -- Everything's in memory first, and nothing's kept across it; if it can't be
+            -- done after all, the interpreter is gone back to at this instruction.
+            let what = helped_by(l, at)
+            var come_to = true
+            if m.working > 0 then
+                come_to = m.holds[(at - 1) * m.working + 1] is not h_unreached
+            end
+            if what > 0 and come_to then
+                flush(change m, at)
+                -- (A way back to the interpreter made already, by the room made in the place
+                -- the instruction writes: it writes from registers, which are kept through
+                -- this.)
+                let out = m.outs[at]
+                if out is 0 then
+                    m.snap = 0
+                end
+                forget(change m)
+                m.keeping = false
+                if out > 0 then
+                    do_help_keeping(
+                        change m.a,
+                        shift_left(what, 56) + shift_left(m.which - 1, 32) + at - 1,
+                    )
+                    do_if_zero(change m.a, 0, false, out)
+                else
+                    ask_help(change m, what, at)
+                end
+                made = true
+                asked = true
+            end
+        end
+        add(change done.made, made)
+        add(change done.asked, asked)
+        -- (Instructions done with this one's machine code: made, with none of their own.)
+        repeat m.also times
+            at = at + 1
+            let there = m.begins[at]
+            code_bind(change m.a, there)
+            add(change done.made, true)
+            add(change done.asked, false)
+            add(change done.there, false)
+            add(change done.kept, nothing_in_registers)
+            add(change done.fields_of, -1)
+            add(change done.fields_alone, false)
+        end
+        m.also = 0
+        if not made then
+            flush(change m, first)
+            forget(change m)
+            do_leave(change m.a, at - 1)
+        else if not m.keeping then
+            forget(change m)
+        else
+            -- (Where a list is, if what these instructions did may have put something else in
+            -- its place; and places not read again let go of, written or not.)
+            for q from first to at
+                settle(change m, q)
+            end
+            for k from 0 to code_kept - 1
+                var place = m.kept[k + 1] div 2
+                if place >= 0 then
+                    if place >= at_list then
+                        place = place - at_list
+                    end
+                    if not is_in(m.f.live_out, m.many, at, place) then
+                        m.kept[k + 1] = -1
+                    end
+                end
+            end
+        end
+        let ends = l.kinds[at]
+        falls = made and ends is not i_jump and ends is not i_return and ends is not i_return_nothing
+        at = at + 1
+    end
+    if falls then
+        flush(change m, m.many + 1)
+    end
+    let end_of = m.begins[m.many + 1]
+    code_bind(change m.a, end_of)
+    do_leave(change m.a, m.many)
+    add(change done.there, true)
+    add(change done.kept, nothing_in_registers)
+    add(change done.fields_of, -1)
+    add(change done.fields_alone, false)
+end
+
+-- Ways back to the interpreter that write registers to memory first: for each, which places'
+-- values are only in which registers (`snap_place`), and its label.
+record Tails
+    stores: list of whole = []
+    labels: list of whole = []
+end
+
+-- Is the way back from an instruction one where the interpreter's own code does it from here,
+-- and machine code goes on? Only where coming here is something a program does in the ordinary
+-- way, and often: a field or an item set in something held twice, something added to a list, a
+-- text's letters counted, a place emptied. And a tree done for what it does that machine code
+-- does itself only when things are as they usually are.
+function done_from_here(l: Steps, at: whole) returns whole
+    let kind = l.kinds[at]
+    if kind is i_do then
+        let e = l.trees[l.a[at] + 1]
+        if mostly_here(e) and worked_by_help(e) then
+            return help_tree
+        end
+    else if kind is i_set_field or kind is i_set_item or kind is i_push or kind is i_count or kind is i_clear then
+        return help_step
+    end
+    return 0
+end
+
+-- One of those: what was only in registers written to memory, Rust asked, and on at the next
+-- instruction, with what that one's code keeps in registers read back from memory.
+function way_done(change m: Maker, done: Laid, at: whole, what: whole)
+    let snap = m.stubs[at]
+    for k from 0 to code_kept - 1
+        let place = snap_place(snap, k)
+        if place >= 0 then
+            do_store_whole(change m.a, at_frame, place * 16, m.lay.k_whole, first_kept + k)
+        end
+    end
+    ask_help(change m, what, at)
+    for k from 0 to code_kept - 1
+        let place = done.kept[at + 1][k + 1] div 2
+        if place >= 0 then
+            fill(change m, k, place)
+        end
+    end
+    var past = 0
+    let record_place = done.fields_of[at + 1]
+    if record_place >= 0 then
+        -- (The record whose fields' address the next instruction's code has kept: found
+        -- again, and held only here still if that's gone by.)
+        do_load_at(change m.a, 0, at_frame, record_place * 16 + held_at)
+        if done.fields_alone[at + 1] then
+            past = code_label(change m.a)
+            do_load_at(change m.a, 2, 0, 0)
+            do_if_compared_k(change m.a, c_ne, 2, 1, past)
+        end
+        do_mov(change m.a, fields_register, 0)
+    end
+    let next = m.begins[at + 1]
+    do_jump(change m.a, next)
+    if past > 0 then
+        code_bind(change m.a, past)
+        do_leave(change m.a, at)
+    end
+end
+
+-- The ways back to the interpreter: each writes what was only in registers to memory, so
+-- those that write the same share the code that does it.
+function ways_back(change m: Maker, done: Laid)
+    var tails = Tails()
+    for at from 1 to m.many
+        let out = m.outs[at]
+        if out > 0 then
+            code_bind(change m.a, out)
+            let stores = m.stubs[at]
+            let what = done_from_here(m.l, at)
+            if what > 0 and done.made[at] and not done.asked[at] and done.there[at + 1] then
+                way_done(change m, done, at, what)
+            else if stores is 0 then
+                do_leave(change m.a, at - 1)
+            else
+                var tail = 0
+                for n from 1 to count(tails.stores)
+                    if tails.stores[n] is stores then
+                        tail = tails.labels[n]
+                        leave
+                    end
+                end
+                if tail is 0 then
+                    tail = code_label(change m.a)
+                    add(change tails.stores, stores)
+                    add(change tails.labels, tail)
+                end
+                do_leave_to(change m.a, at - 1, tail)
+            end
+        end
+    end
+    if count(tails.labels) > 0 then
+        tails_written(change m.a, m.lay.k_whole, tails)
+    end
+end
+
+-- The code they share. Those that end the same share the ending, and what most of them write
+-- is written last, so that many do.
+function tails_written(change a: Asm, kind: whole, tails: Tails)
+    -- How many write each place from each register (256 places for each), and how many
+    -- places each writes.
+    var many: list of whole = []
+    repeat code_kept * 256 times
+        add(change many, 0)
+    end
+    var sizes: list of whole = []
+    for each stores in tails.stores
+        var size = 0
+        for k from 0 to code_kept - 1
+            let place = snap_place(stores, k)
+            if place >= 0 then
+                size = size + 1
+                many[k * 256 + place + 1] = many[k * 256 + place + 1] + 1
+            end
+        end
+        add(change sizes, size)
+    end
+    -- (The longest first: the shorter ones are endings of theirs as often as they can be.)
+    var written = Tails()
+    for long from code_kept to 1 step -1
+        for n from 1 to count(tails.stores)
+            if sizes[n] is long then
+                -- What it writes, in the order it comes to be written: what the fewest write
+                -- first (each a number for how many, and the place and its register).
+                let stores = tails.stores[n]
+                var order: list of whole = []
+                for k from 0 to code_kept - 1
+                    let place = snap_place(stores, k)
+                    if place >= 0 then
+                        add(change order, many[k * 256 + place + 1] * 65536 + place * 8 + k)
+                    end
+                end
+                if long > 1 then
+                    sort(change order)
+                end
+                tail_written(change a, kind, stores, order, tails.labels[n], change written)
+            end
+        end
+    end
+end
+
+-- One of them, going on into the end of one that's written already as soon as it can.
+function tail_written(change a: Asm, kind: whole, stores: whole, order: list of whole, l: whole, change written: Tails)
+    let known = written_as(written, stores)
+    if known > 0 then
+        code_same(change a, l, known)
+        return
+    end
+    code_bind(change a, l)
+    add(change written.stores, stores)
+    add(change written.labels, l)
+    var rest = stores
+    for n from 1 to count(order)
+        let place = order[n] mod 65536 div 8
+        let k = order[n] mod 8
+        do_store_whole(change a, at_frame, place * 16, kind, first_kept + k)
+        rest = rest - shift_left(place + 1, k * 8)
+        let there = written_as(written, rest)
+        if there > 0 then
+            do_jump(change a, there)
+            return
+        end
+        let here = code_label(change a)
+        code_bind(change a, here)
+        add(change written.stores, rest)
+        add(change written.labels, here)
+    end
+    do_leave_held(change a)
+end
+
+function written_as(written: Tails, stores: whole) returns whole
+    for n from 1 to count(written.stores)
+        if written.stores[n] is stores then
+            return written.labels[n]
+        end
+    end
+    return 0
+end
+
+-- The ways to instructions that put registers right first.
+function ways_right(change m: Maker)
+    for n from 1 to count(m.way_at)
+        let l = m.way_at[n]
+        code_bind(change m.a, l)
+        let kept = m.way_kept[n]
+        let target = m.way_to[n]
+        put_right(change m, kept, target)
+        let there = m.begins[target]
+        do_jump(change m.a, there)
+    end
+end
+
+-- How many instructions with machine code there are in a row from one (following jumps, and as
+-- many as could be wanted where a loop goes round among them).
+function stretch_from(l: Steps, made: list of truth, from: whole) returns whole
+    var many = 0
+    var at = from
+    while many < 8 and at <= count(l.kinds)
+        if not made[at] then
+            leave
+        end
+        many = many + 1
+        let kind = l.kinds[at]
+        if kind is i_return or kind is i_return_nothing then
+            leave
+        end
+        let target = goes_to(l, at)
+        if target >= 0 and target < at then
+            return 8
+        else if target >= 0 and kind is i_jump then
+            at = target + 1
+        else
+            at = at + 1
+        end
+    end
+    return many
+end
+
+-- Where machine code is to be gone into from the interpreter, for each instruction: how many
+-- bytes on from where the function's begins (-1: it isn't). Worth going in for: three or more
+-- in a row, or a loop going round in them, or a call by itself. Giving back only does anything
+-- in machine code when machine code made the call.
+function ways_in(change m: Maker, done: Laid, begins: whole) returns list of whole
+    var fast: list of whole = []
+    for at from 1 to m.many
+        let kind = m.l.kinds[at]
+        var into = -1
+        if done.made[at] and kind is not i_return and kind is not i_return_nothing then
+            var arrives = at is 1 or m.aimed[at]
+            if not arrives then
+                arrives = not done.made[at - 1]
+            end
+            if arrives and (kind is i_call or stretch_from(m.l, done.made, at) >= 3) then
+                -- (Where it expects things kept, the interpreter comes in by a way that loads
+                -- them: everything's in memory when it's the interpreter's.)
+                let expects = m.expect[at]
+                let there = m.begins[at]
+                var way = there
+                if count(expects) > 0 then
+                    way = code_label(change m.a)
+                    code_bind(change m.a, way)
+                    for each one in expects
+                        fill(change m, one div 2 mod 8, one div 16)
+                    end
+                    do_jump(change m.a, there)
+                end
+                into = do_bound(m.a, way) - begins
+            end
+        end
+        add(change fast, into)
+    end
+    return fast
+end
+
+-- ---- a program ---------------------------------------------------------------------------
+
+-- A program's machine code (`pc`: a PC's, or else ARM's), with values laid out as `lay` says:
+-- its bytes, where each function's begin in them, and where it's gone into. With no bytes, the
+-- program has none worth having.
+function machine_of(p: Coding, lay: Layout, pc: truth) returns Machine
+    -- (A file of nothing but tables has no functions.)
+    if count(p.chunks) is 0 then
+        return Machine(layout: layout_bytes(lay))
+    end
+    var a = Asm(pc: pc)
+    do_way_in(change a)
+    let shared = shared_pieces(change a, lay)
+    -- Which of them a call can go straight into: a function, not one of an app's parts, which
+    -- share a frame.
+    var callable: list of truth = []
+    var entries: list of whole = []
+    for each l in p.chunks
+        add(change callable, can_code(l) and can_follow(l) and not l.part)
+        add(change entries, code_label(change a))
+    end
+    var m = Maker(
+        a: a,
+        lay: lay,
+        p: p,
+        shared: shared,
+        entries: entries,
+        callable: callable,
+        which: 1,
+        l: p.chunks[1],
+        many: 0,
+        working: 0,
+        f: Flow(),
+    )
+    -- (Written in the maker's from here on, and nowhere else.)
+    a = Asm()
+    var out = Machine(layout: layout_bytes(lay))
+    var any = false
+    for k from 1 to count(p.chunks)
+        var fast: list of whole = []
+        var begins = -1
+        if can_code(p.chunks[k]) then
+            if have holds = holds_followed(p, k) then
+                let here = do_here(m.a)
+                let way_in = m.entries[k]
+                code_bind(change m.a, way_in)
+                maker_begun(change m, k, holds)
+                var done = Laid()
+                instructions_made(change m, change done)
+                ways_back(change m, done)
+                ways_right(change m)
+                fast = ways_in(change m, done, here)
+                for each into in fast
+                    if into >= 0 then
+                        begins = here
+                        any = true
+                        leave
+                    end
+                end
+            end
+        end
+        if begins < 0 then
+            fast = []
+        end
+        add(change out.begins, begins)
+        add(change out.fast, fast)
+    end
+    if any then
+        out.code = do_bytes(change m.a)
+        if m.a.far then
+            out.code = []
+        end
+    end
+    return out
+end

@@ -504,16 +504,22 @@ def main():
         print(f"\n--- {j.name}: {j.came if isinstance(j.came, str) else 'ended with ' + str(j.came)}" + (f" ({text})" if said else ""))
         show = [l for k in which[:8] for l in said[k:k + 6]] if which else said[-15:]
         print("\n".join(l[:300] for l in show))
-    checks = failed = 0
+    checks = failed = found = planted = 0
     for j in jobs:
         try:
             for line in open(os.path.join(out, j.name + ".txt"), errors="replace"):
                 checks += line.startswith(("ok ", "FAIL"))
                 failed += line.startswith("FAIL")
+                # (Mistakes planted: added up, and those not found shown here, as the folder is
+                # emptied when the next list of this name starts.)
+                if line.startswith("not found: "):
+                    print(f"{j.name}: {line.rstrip()[:300]}")
+                elif sums := re.match(r"(\d+) of (\d+) mistakes found", line):
+                    found, planted = found + int(sums[1]), planted + int(sums[2])
         except OSError:
             pass
     shares = "; ".join(f"{n}: {k} jobs, {length(s)} of one core" for n, (k, s) in used.items())
-    print(f"\n{len(jobs)} jobs in {length(took)}, {len(bad)} failed" + (f"; {checks} checks, {failed} failed" if checks else "") + f" ({shares})")
+    print(f"\n{len(jobs)} jobs in {length(took)}, {len(bad)} failed" + (f"; {checks} checks, {failed} failed" if checks else "") + (f"; {found} of {planted} mistakes found" if planted else "") + f" ({shares})")
     return 1 if bad or failed else 0
 
 

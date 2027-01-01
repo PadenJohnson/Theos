@@ -556,7 +556,7 @@ function put_step(change out: list of byte, l: Steps, at: whole, holds: list of 
     end
 end
 
-function put_chunk(change out: list of byte, l: Steps, w: Making, constants: list of Sort, holds: list of list of byte)
+function put_chunk(change out: list of byte, l: Steps, w: Making, constants: list of Sort, holds: list of list of byte, fast: list of whole, begins: whole)
     put_number(change out, count(l.kinds))
     for at from 1 to count(l.kinds)
         put_step(change out, l, at, holds[l.kinds[at] + 1])
@@ -588,9 +588,18 @@ function put_chunk(change out: list of byte, l: Steps, w: Making, constants: lis
     let tables = tables_of(l, w, constants)
     put_wholes(change out, tables.reads)
     put_wholes(change out, tables.bytes)
-    -- (No machine code: no instructions the second time, and none in memory.)
-    add(change out, 0)
-    add(change out, 0)
+    -- Its instructions a second time, with where machine code is gone into in place of those
+    -- it's gone into from; and where its own begins, and one more (nought: it has none).
+    put_number(change out, count(fast))
+    for at from 1 to count(fast)
+        if fast[at] >= 0 then
+            add(change out, i_native)
+            put_number(change out, fast[at])
+        else
+            put_step(change out, l, at, holds[l.kinds[at] + 1])
+        end
+    end
+    put_number(change out, begins + 1)
     if l.gives < 0 then
         add(change out, 0)
     else
@@ -603,18 +612,34 @@ end
 
 -- ---- the whole of a program ----------------------------------------------------------------
 
--- A program made ready, with no machine code: the header (for which processor is handed
--- in, as the Rust finds it out from what it's built for), then the records, the
--- choices, the functions, the `let`s, where it starts, its app, its files, its
--- instructions, and which functions only work values out.
-function image_of(w: Making, made: list of FunctionMade, app: AppMade, program: ProgramMade, files: list of text, processor: whole) returns list of byte
+-- A program's machine code: its bytes (none: it has none), how the values it was made for
+-- are laid out, and for each of the program's functions, parts and questions where its own
+-- begins in them (-1: it has none) and where it's gone into from each instruction (so many
+-- bytes on from there; -1: it isn't).
+record Machine
+    code: list of byte = []
+    layout: list of byte = []
+    begins: list of whole = []
+    fast: list of list of whole = []
+end
+
+-- A program made ready: the header (for which processor is handed in, as the Rust finds it
+-- out from what it's built for), then the records, the choices, the functions, the `let`s,
+-- where it starts, its app, its files, its instructions, which functions only work values
+-- out, and its machine code.
+function image_of(w: Making, made: list of FunctionMade, app: AppMade, program: ProgramMade, files: list of text, processor: whole, machine: Machine) returns list of byte
     var out = bytes_of_text("BRAVO-MADE")
     add(change out, image_format mod 256)
     add(change out, image_format div 256)
     add(change out, processor)
-    add(change out, 0)
-    repeat image_layout_bytes times
-        add(change out, 0)
+    let quick = count(machine.code) > 0
+    put_truth(change out, quick)
+    for k from 1 to image_layout_bytes
+        if quick then
+            add(change out, machine.layout[k])
+        else
+            add(change out, 0)
+        end
     end
     put_number(change out, count(w.c.records))
     for r from 1 to count(w.c.records)
@@ -722,12 +747,20 @@ function image_of(w: Making, made: list of FunctionMade, app: AppMade, program: 
     end
     put_number(change out, count(program.chunks))
     let constants = w.constants & program.kept.sorts
-    for each l in program.chunks
-        put_chunk(change out, l, w, constants, holds)
+    for k from 1 to count(program.chunks)
+        var fast: list of whole = []
+        var begins = -1
+        if quick then
+            fast = machine.fast[k]
+            begins = machine.begins[k]
+        end
+        put_chunk(change out, program.chunks[k], w, constants, holds, fast, begins)
     end
     put_truths(change out, w.pure)
     put_truth(change out, w.stepping)
-    -- (No machine code.)
-    add(change out, 0)
+    put_number(change out, count(machine.code))
+    for each b in machine.code
+        add(change out, b)
+    end
     return out
 end

@@ -1,0 +1,973 @@
+-- Bravo's compiler, written in Bravo: what the maker of machine code remembers as it goes
+-- along, and how it reads and writes the frame's places. The fifth piece of the third stage.
+--
+-- Seven registers keep whole numbers, and where lists of bytes are, from one instruction to
+-- the next: which place each is the value of, and whether that place's memory is behind it
+-- (written in the register only). Nothing is kept where code may be come to from elsewhere but
+-- what every way there puts so (`expect`), so the interpreter, and every jump, find
+-- everything in memory or where they expect it.
+--
+-- Instructions and labels are counted from 1 here, and registers that keep things from 0
+-- (register 4 is the first of them); places, and the instructions others go to, are the
+-- numbers the instructions say, from 0.
+--
+-- This is the first half of `Maker` in `src/bravo/native.rs`, and held to it
+-- (`bravotest compiler`).
+
+use machine
+use "compiler_flow"
+use "compiler_asm"
+
+-- How values are laid out in memory (`native.rs`'s `Layout`): the byte that says a place
+-- holds each kind of thing; where, in what a list's place points to, its items are, how many
+-- and how many there's room for, and the same for a list of bytes; where a case's number
+-- and its choice's are in its place; and where a record's fields are, and how many.
+record Layout
+    k_whole: whole = 0
+    k_number: whole = 0
+    k_truth: whole = 0
+    k_nothing: whole = 0
+    k_list: whole = 0
+    k_bytes: whole = 0
+    k_int16: whole = 0
+    k_int32: whole = 0
+    k_case: whole = 0
+    items: whole = 0
+    many: whole = 0
+    room: whole = 0
+    b_items: whole = 0
+    b_many: whole = 0
+    b_room: whole = 0
+    case_at: whole = 0
+    choice_at: whole = 0
+    fields: whole = 0
+    fields_many: whole = 0
+end
+
+-- The pieces of code every function shares, each a label: letting go of what a place holds
+-- (and of a place that may hold anything), one more holder of it (and its value read after),
+-- a call made, Rust asked to do an instruction (one for each thing it's asked), Rust asked
+-- for room, a function about to give back (and one whose answer is moved), and given back.
+record Shared
+    let_go: whole = 0
+    let_go_any: whole = 0
+    hold: whole = 0
+    fetch: whole = 0
+    calling: whole = 0
+    ask: list of whole = []
+    grow: whole = 0
+    begun: whole = 0
+    begun_moved: whole = 0
+    given: whole = 0
+    given_nothing: whole = 0
+end
+
+-- A way of giving back that's been made: what's given back (-1: nothing), the places let go
+-- of and those left saying they hold nothing, whether the answer is moved, and where.
+record GaveBack
+    place: whole
+    counted: list of whole
+    plain: list of whole
+    moved: truth
+    there: whole
+end
+
+-- What a jump has to put right on its way: registers written to memory (each a number from
+-- 0), registers moved to others, and places loaded (each a place times eight and a register).
+record Putting
+    stores: list of whole = []
+    move_from: list of whole = []
+    move_to: list of whole = []
+    loads: list of whole = []
+end
+
+record Maker
+    a: Asm
+    lay: Layout
+    p: Coding
+    shared: Shared
+    -- Where each function's machine code is gone into by a call, and which can be.
+    entries: list of whole
+    callable: list of truth
+    -- The function: which (from 1), its instructions, how many, its places that aren't
+    -- names, the kinds of its names, and what's beside each instruction.
+    which: whole
+    l: Steps
+    many: whole
+    working: whole
+    named: list of whole = []
+    reads: list of whole = []
+    bytes: list of whole = []
+    f: Flow
+    holds: list of byte = []
+    filled: list of whole = []
+    -- What each instruction reads and writes, where that's plain (`uses_said`), and what it
+    -- may leave something in (`puts_said`).
+    plain: list of truth = []
+    uses: list of list of whole = []
+    writes: list of list of whole = []
+    puts_plain: list of truth = []
+    puts: list of list of whole = []
+    -- The instruction being made; where each begins; and the way back to the interpreter at
+    -- each that might need one (0: none).
+    at: whole = 1
+    begins: list of whole = []
+    outs: list of whole = []
+    -- What each register keeps: a place (or `at_list` and a name's) times two, and one more
+    -- if memory is behind (-1: nothing).
+    kept: list of whole = nothing_in_registers
+    keeping: truth = true
+    -- The places that were only in registers as this instruction began (`snap_place`): what
+    -- its way back to the interpreter writes to memory first; and the same of each.
+    snap: whole = 0
+    stubs: list of whole = []
+    -- The record (one of the names, or -1) whose fields' address register 11 has, and
+    -- whether it's known to be held only here.
+    fields_of: whole = -1
+    fields_alone: truth = false
+    -- Where an instruction may be come to other than from the one before it; and what those
+    -- expect kept: a place times eight and its register, times two, and one more if memory
+    -- may be behind.
+    aimed: list of truth = []
+    expect: list of list of whole = []
+    -- Jumps that put registers right on their way, made after the rest: where, what was kept,
+    -- and the instruction gone to.
+    way_at: list of whole = []
+    way_kept: list of list of whole = []
+    way_to: list of whole = []
+    gave: list of GaveBack = []
+    -- How many of the instructions after this one its code has done too.
+    also: whole = 0
+    -- The registers this instruction reads straight from.
+    busy: list of truth = nothing_busy
+    -- The list this instruction's code changes where it is, seeing to its register itself.
+    own_list: whole = -1
+end
+
+let nothing_in_registers = [-1, -1, -1, -1, -1, -1, -1]
+let nothing_busy = [false, false, false, false, false, false, false]
+
+-- The first register that keeps things, and the one for where a record's fields are.
+let first_kept = 4
+let fields_register = 11
+
+-- How big a value is, where what it holds is, and where a truth's is.
+let value_size = 16
+let held_at = 8
+let truth_at = 1
+
+-- A record of more fields than this has Rust see to them.
+let fields_reached = 1000
+
+-- Where things are in the `Ctx`: how many calls machine code has made, how many it has room
+-- for, their notes, where the frames must end, the program's own values, and sixteen noughts.
+let ctx_made = 8
+let ctx_room = 16
+let ctx_calls = 24
+let ctx_limit = 32
+let ctx_constants = 56
+let ctx_nought = 104
+
+-- What `help` is asked for: to make a value, for room, to let go; the interpreter's own code
+-- for a tree, a `try`'s beginning and end, and one of the plain instructions.
+let help_value = 0
+let help_grow = 1
+let help_let_go = 2
+let help_tree = 3
+let help_try = 4
+let help_tried = 5
+let help_step = 6
+
+-- ---- what's kept -------------------------------------------------------------------------
+
+-- May an instruction's machine code keep what's in registers as it is? Not a call, or giving
+-- back, nor the few with a way through them that misses writing a place.
+function keeps(kind: whole) returns truth
+    return not (kind is i_call or kind is i_return or kind is i_return_nothing or kind is i_change_next_in or kind is i_change_back_in)
+end
+
+-- The register a place is kept in (or where a name's list is, with `at_list`); -1: none.
+function kept_in(m: Maker, place: whole) returns whole
+    for k from 0 to code_kept - 1
+        if m.kept[k + 1] div 2 is place then
+            return k
+        end
+    end
+    return -1
+end
+
+-- Which place a register's value has to be written to on the way back to the interpreter
+-- (-1: none), in a number that says so of all seven: eight bits each, a place and one.
+function snap_place(snap: whole, k: whole) returns whole
+    return bits_and(shift_right(snap, k * 8), 255) - 1
+end
+
+-- Will this instruction's way back to the interpreter write a place from a register, or is
+-- it one it reads straight from?
+function in_snap(m: Maker, k: whole) returns truth
+    return snap_place(m.snap, k) >= 0
+end
+
+function in_use(m: Maker, k: whole) returns truth
+    return m.busy[k + 1] or in_snap(m, k)
+end
+
+-- May a place be read from an instruction on (past the last, any may)?
+function read_from(m: Maker, at: whole, place: whole) returns truth
+    return at > m.many or is_in(m.f.live_in, m.many, at, place)
+end
+
+-- A kept place's memory brought up to date, if it's behind (it stays kept).
+function write_back(change m: Maker, k: whole)
+    let this = m.kept[k + 1]
+    if this >= 0 and this mod 2 is 1 then
+        do_store_whole(change m.a, at_frame, this div 2 * 16, m.lay.k_whole, first_kept + k)
+        m.kept[k + 1] = this - 1
+    end
+end
+
+-- The same for one place, if it's kept.
+function write_place(change m: Maker, place: whole)
+    let k = kept_in(m, place)
+    if k >= 0 then
+        write_back(change m, k)
+    end
+end
+
+-- Before going where something else may read the frame (as it may from an instruction on):
+-- each place only in a register written to memory, if it may be read there; one that won't
+-- be is let go of.
+function flush(change m: Maker, at: whole)
+    for k from 0 to code_kept - 1
+        let this = m.kept[k + 1]
+        if this >= 0 and this mod 2 is 1 then
+            if read_from(m, at, this div 2) then
+                write_back(change m, k)
+            else
+                m.kept[k + 1] = -1
+            end
+        end
+    end
+end
+
+-- What a jump to an instruction has to do on its way, from what's kept as it's made.
+function putting_right(m: Maker, kept: list of whole, at: whole) returns Putting
+    var out = Putting()
+    let want = m.expect[at]
+    for k from 0 to code_kept - 1
+        let this = kept[k + 1]
+        if this >= 0 and this mod 2 is 1 then
+            if read_from(m, at, this div 2) then
+                var there = false
+                for each one in want
+                    if one div 16 is this div 2 and one mod 2 is 1 then
+                        there = true
+                    end
+                end
+                if not there then
+                    add(change out.stores, k)
+                end
+            end
+        end
+    end
+    for each one in want
+        let into = one div 2 mod 8
+        var from = -1
+        for k from 0 to code_kept - 1
+            if kept[k + 1] div 2 is one div 16 then
+                from = k
+                leave
+            end
+        end
+        if from < 0 then
+            add(change out.loads, one div 2)
+        else if from is not into then
+            add(change out.move_from, first_kept + from)
+            add(change out.move_to, first_kept + into)
+        end
+    end
+    return out
+end
+
+-- All of it done. The moves are made as if all at once: a register is read before it's
+-- written over, and a ring of them is broken through register 3.
+function put_right(change m: Maker, kept: list of whole, at: whole)
+    var p = putting_right(m, kept, at)
+    for each k in p.stores
+        do_store_whole(change m.a, at_frame, kept[k + 1] div 2 * 16, m.lay.k_whole, first_kept + k)
+    end
+    while count(p.move_to) > 0
+        var next = 0
+        for n from 1 to count(p.move_to)
+            if not contains(p.move_from, p.move_to[n]) then
+                next = n
+                leave
+            end
+        end
+        if next > 0 then
+            do_mov(change m.a, p.move_to[next], p.move_from[next])
+            remove(change p.move_to, next)
+            remove(change p.move_from, next)
+        else
+            let first = p.move_to[1]
+            do_mov(change m.a, 3, first)
+            for each change from in p.move_from
+                if from is first then
+                    from = 3
+                end
+            end
+        end
+    end
+    for each pin in p.loads
+        fill(change m, pin mod 8, pin div 8)
+    end
+end
+
+-- A kept register given what it's to hold, from memory: a place's whole number, or where a
+-- list is. Register 2 is used.
+function fill(change m: Maker, k: whole, place: whole)
+    if place >= at_list then
+        find_list(change m, first_kept + k, place - at_list)
+    else
+        do_load_at(change m.a, first_kept + k, at_frame, place * 16 + held_at)
+    end
+end
+
+-- The byte that says a place holds a list of numbers of so many bytes each.
+function kind_of_size(m: Maker, size: whole) returns whole
+    if size is 1 then
+        return m.lay.k_bytes
+    else if size is 2 then
+        return m.lay.k_int16
+    end
+    return m.lay.k_int32
+end
+
+-- Where the list of bytes in one of the names is, into a register: the address its place
+-- holds if it holds a list of numbers of the size its type says, and sixteen noughts' if it
+-- holds anything else. Whatever reads through the register then finds no items and no room,
+-- and nobody's list, and goes to the interpreter. Register 2 is used.
+function find_list(change m: Maker, r: whole, name: whole)
+    var size = 1
+    if name < count(m.f.sizes) then
+        size = m.f.sizes[name + 1]
+    end
+    let fine = code_label(change m.a)
+    do_load_sized(change m.a, 2, at_frame, name * 16, 1)
+    do_load_at(change m.a, r, at_frame, name * 16 + held_at)
+    do_if_compared_k(change m.a, c_eq, 2, kind_of_size(m, size), fine)
+    do_load_at(change m.a, r, at_ctx, ctx_nought)
+    code_bind(change m.a, fine)
+end
+
+-- The register the loop this instruction is in keeps a place in (-1: it doesn't).
+function home_of(m: Maker, place: whole) returns whole
+    let loop = m.f.inner[m.at]
+    if loop > 0 then
+        for each pin in m.f.loops[loop].pins
+            if pin div 8 is place then
+                return pin mod 8
+            end
+        end
+    end
+    return -1
+end
+
+-- The register that says where the list this instruction reads or changes is (-1: none):
+-- the one that's kept, or one given it now where its address may be kept and the list is used
+-- again soon. (Before anything is put in register 2.)
+function list_register(change m: Maker, name: whole) returns whole
+    var size = 0
+    if name < count(m.f.sizes) then
+        size = m.f.sizes[name + 1]
+    end
+    if size is 0 or size is not m.bytes[m.at] then
+        return -1
+    end
+    let known = kept_in(m, at_list + name)
+    if known >= 0 then
+        m.busy[known + 1] = true
+        return first_kept + known
+    end
+    if not m.keeping or not list_soon(m, name) then
+        return -1
+    end
+    var k = home_of(m, at_list + name)
+    if k >= 0 then
+        if m.kept[k + 1] >= 0 or in_use(m, k) then
+            k = -1
+        end
+    end
+    if k < 0 then
+        k = free_register(change m, 0)
+    end
+    if k < 0 then
+        return -1
+    end
+    find_list(change m, first_kept + k, name)
+    m.kept[k + 1] = (at_list + name) * 2
+    m.busy[k + 1] = true
+    return first_kept + k
+end
+
+-- Is a list of bytes used again by one of the next few instructions (or kept by the loop
+-- this one is in)? Only then is its address worth a register.
+function list_soon(m: Maker, name: whole) returns truth
+    if home_of(m, at_list + name) >= 0 then
+        return true
+    end
+    for q from m.at + 1 to min(m.at + 11, m.many)
+        let kind = m.l.kinds[q]
+        if m.aimed[q] or not keeps(kind) or not m.plain[q] then
+            return false
+        end
+        if list_used(m.l, q) is name then
+            return m.bytes[q] is not 0
+        else if kind is i_jump or contains(m.writes[q], name) then
+            return false
+        end
+    end
+    return false
+end
+
+-- Is a place read by one of the next few instructions, before anything that has everything
+-- written to memory? Only then is it worth keeping in a register.
+function read_soon(m: Maker, place: whole) returns truth
+    if home_of(m, place) >= 0 then
+        return true
+    end
+    for q from m.at + 1 to min(m.at + 11, m.many)
+        let kind = m.l.kinds[q]
+        if m.aimed[q] or not keeps(kind) or not m.plain[q] then
+            return false
+        end
+        if contains(m.uses[q], place) then
+            return true
+        end
+        if kind is i_jump or contains(m.writes[q], place) then
+            return false
+        end
+    end
+    return false
+end
+
+-- After an instruction's code: where a list is isn't known any more if the instruction may
+-- have put something else in its place, or taken it out, unless its code is of the kind that
+-- sees to the register itself (`own_list`).
+function settle(change m: Maker, q: whole)
+    let known = m.plain[q] and m.puts_plain[q]
+    for k from 0 to code_kept - 1
+        let name = m.kept[k + 1] div 2 - at_list
+        if name >= 0 and name is not m.own_list then
+            if not known or contains(m.writes[q], name) or contains(m.puts[q], name) then
+                m.kept[k + 1] = -1
+            end
+        end
+    end
+end
+
+-- Where a branch to an instruction (the number the instructions say) goes: the instruction
+-- itself, if nothing has to be put right first; or a way there that does, made after the rest.
+function way_there(change m: Maker, target: whole) returns whole
+    let p = putting_right(m, m.kept, target + 1)
+    if count(p.stores) is 0 and count(p.move_to) is 0 and count(p.loads) is 0 then
+        return m.begins[target + 1]
+    end
+    let l = code_label(change m.a)
+    add(change m.way_at, l)
+    add(change m.way_kept, m.kept)
+    add(change m.way_to, target + 1)
+    return l
+end
+
+-- Go to an instruction, putting registers right on the way.
+function go_there(change m: Maker, target: whole)
+    let kept = m.kept
+    put_right(change m, kept, target + 1)
+    let there = m.begins[target + 1]
+    do_jump(change m.a, there)
+end
+
+-- What's kept where an instruction that's gone to begins: what it expects.
+function as_expected(change m: Maker, at: whole)
+    m.kept = nothing_in_registers
+    for each one in m.expect[at]
+        m.kept[one div 2 mod 8 + 1] = one div 16 * 2 + one mod 2
+    end
+    m.fields_of = -1
+end
+
+-- Nothing kept any more.
+function forget(change m: Maker)
+    m.kept = nothing_in_registers
+    m.fields_of = -1
+end
+
+-- A register to keep something in, the cheapest to give up first (-1: none): a free one (one
+-- the loop doesn't keep its own values in, before one it does); one whose place's memory is up
+-- to date and that the loop doesn't keep that place in (a whole number's before a list's,
+-- which takes more to find again). With `hard` 1, also one written back first, if it isn't
+-- where its loop keeps it. With 2, any, a whole number the loop keeps before a list it keeps.
+-- Never one this instruction's way back to the interpreter writes from, or one it reads.
+function free_register(change m: Maker, hard: whole) returns whole
+    var homes = [-1, -1, -1, -1, -1, -1, -1]
+    let loop = m.f.inner[m.at]
+    if loop > 0 then
+        for each pin in m.f.loops[loop].pins
+            homes[pin mod 8 + 1] = pin div 8
+        end
+    end
+    var mine = m.busy
+    for k from 0 to code_kept - 1
+        if in_snap(m, k) then
+            mine[k + 1] = true
+        end
+    end
+    for k from 0 to code_kept - 1
+        if m.kept[k + 1] < 0 and not mine[k + 1] and homes[k + 1] < 0 then
+            return k
+        end
+    end
+    for k from 0 to code_kept - 1
+        if m.kept[k + 1] < 0 and not mine[k + 1] then
+            return k
+        end
+    end
+    for pass from 1 to 2
+        for k from 0 to code_kept - 1
+            let this = m.kept[k + 1]
+            if not mine[k + 1] and this mod 2 is 0 and this div 2 is not homes[k + 1] and (this div 2 >= at_list) is (pass is 2) then
+                m.kept[k + 1] = -1
+                return k
+            end
+        end
+    end
+    if hard >= 1 then
+        for k from 0 to code_kept - 1
+            if not mine[k + 1] and m.kept[k + 1] div 2 is not homes[k + 1] then
+                write_back(change m, k)
+                m.kept[k + 1] = -1
+                return k
+            end
+        end
+    end
+    if hard >= 2 then
+        for pass from 1 to 2
+            for k from 0 to code_kept - 1
+                if not mine[k + 1] and (pass is 2 or m.kept[k + 1] div 2 < at_list) then
+                    write_back(change m, k)
+                    m.kept[k + 1] = -1
+                    return k
+                end
+            end
+        end
+    end
+    return -1
+end
+
+-- A register that keeps a place nothing reads after this instruction (-1: none): free for
+-- what the instruction works out, once nothing more of its code can go back to the
+-- interpreter.
+function dead_register(m: Maker, but: whole) returns whole
+    for k from 0 to code_kept - 1
+        let place = m.kept[k + 1] div 2
+        if place >= 0 and place is not but and place < at_list then
+            if not is_in(m.f.live_out, m.many, m.at, place) then
+                return k
+            end
+        end
+    end
+    return -1
+end
+
+-- A place written: what's kept of it goes, and so does its record's fields' address.
+function release(change m: Maker, place: whole)
+    for k from 0 to code_kept - 1
+        let this = m.kept[k + 1] div 2
+        if this is place or this is at_list + place then
+            m.kept[k + 1] = -1
+        end
+    end
+    if m.fields_of is place then
+        m.fields_of = -1
+    end
+end
+
+-- ---- what places hold --------------------------------------------------------------------
+
+-- What a place holds as this instruction is come to.
+function held_in(m: Maker, place: whole) returns whole
+    if place < m.l.locals then
+        return holds_of(m.named[place + 1])
+    end
+    let n = place - m.l.locals
+    if n >= m.working then
+        return h_other
+    end
+    return m.holds[(m.at - 1) * m.working + n + 1]
+end
+
+-- The kind of value a place is sure to hold now, to read it as that.
+function kind_in(m: Maker, place: whole) returns whole
+    let what = held_in(m, place)
+    if what is h_whole then
+        return kind_whole
+    else if what is h_number then
+        return kind_number
+    else if what is h_truth then
+        return kind_truth
+    end
+    return kind_other
+end
+
+-- Is a kind one that's never counted: a whole number, a number, a truth?
+function plain_kind(kind: whole) returns truth
+    return kind >= kind_whole and kind <= kind_truth
+end
+
+-- Does a working place hold nothing now, or something that isn't counted?
+function nothing_counted(what: whole) returns truth
+    return what >= h_empty and what <= h_plain
+end
+
+-- May a value of this kind be written in a place with nothing to let go of first? One of the
+-- names: if that's its kind. A working place: if it holds nothing now, or nothing counted.
+function free_for(m: Maker, place: whole, kind: whole) returns truth
+    if not plain_kind(kind) then
+        return false
+    end
+    if place < m.l.locals then
+        return m.named[place + 1] is kind
+    end
+    return nothing_counted(held_in(m, place))
+end
+
+-- A working place that can be written over without a thought, whatever goes there; and a
+-- place something counted can be put in: one like that, or one that holds something counted,
+-- which is let go of first.
+function clear_now(m: Maker, place: whole) returns truth
+    return place >= m.l.locals and nothing_counted(held_in(m, place))
+end
+
+function takes_counted(m: Maker, place: whole) returns truth
+    return held_in(m, place) is h_counted or clear_now(m, place)
+end
+
+-- ---- reading and writing places ----------------------------------------------------------
+
+-- Eight bytes of a place into a register: from the register it's kept in (or, for the first
+-- eight, what a whole number's are), or from memory. One of the names that's a whole number,
+-- read from memory, is kept as it is for the next time.
+function load_place(change m: Maker, r: whole, place: whole, at: whole)
+    let known = kept_in(m, place)
+    if known >= 0 then
+        if at is held_at then
+            do_mov(change m.a, r, first_kept + known)
+            return
+        else if at is 0 then
+            let kind = m.lay.k_whole
+            do_number(change m.a, r, kind)
+            return
+        end
+        write_back(change m, known)
+    end
+    do_load_at(change m.a, r, at_frame, place * 16 + at)
+    if m.keeping and at is held_at and r < first_kept and place < m.l.locals then
+        if m.named[place + 1] is kind_whole and read_soon(m, place) then
+            var k = home_of(m, place)
+            if k >= 0 then
+                if m.kept[k + 1] >= 0 or in_use(m, k) then
+                    k = -1
+                end
+            end
+            if k < 0 then
+                k = free_register(change m, 0)
+            end
+            if k >= 0 then
+                do_mov(change m.a, first_kept + k, r)
+                m.kept[k + 1] = place * 2
+            end
+        end
+    end
+end
+
+-- The register a whole number is in, to read it from: the one it's kept in, or `r` (one of
+-- 0 to 3) with it loaded there.
+function read_place(change m: Maker, place: whole, r: whole) returns whole
+    var k = kept_in(m, place)
+    if k >= 0 then
+        m.busy[k + 1] = true
+        return first_kept + k
+    end
+    load_place(change m, r, place, held_at)
+    -- (Loading it may have kept it: that register's in use too, though `r` is read.)
+    k = kept_in(m, place)
+    if k >= 0 then
+        m.busy[k + 1] = true
+    end
+    return r
+end
+
+-- A byte of a place; and a number with a fraction.
+function load_byte_of(change m: Maker, r: whole, place: whole, at: whole)
+    let k = kept_in(m, place)
+    if k >= 0 then
+        if at is 0 then
+            let kind = m.lay.k_whole
+            do_number(change m.a, r, kind)
+            return
+        end
+        write_back(change m, k)
+    end
+    do_load_sized(change m.a, r, at_frame, place * 16 + at, 1)
+end
+
+function load_number(change m: Maker, f: whole, place: whole)
+    write_place(change m, place)
+    do_load_n(change m.a, f, place)
+end
+
+-- And written.
+function store_place(change m: Maker, place: whole, at: whole, r: whole)
+    release(change m, place)
+    do_store_at(change m.a, at_frame, place * 16 + at, r)
+end
+
+function store_kind(change m: Maker, place: whole, kind: whole)
+    release(change m, place)
+    do_store_kind_at(change m.a, at_frame, place * 16, kind)
+end
+
+-- A place says it holds nothing.
+function store_nothing(change m: Maker, place: whole)
+    let kind = m.lay.k_nothing
+    store_kind(change m, place, kind)
+end
+
+-- The record in a place, into register 0 (`mine`: a label to go to unless it's held only
+-- here; 0: either will do). Its fields are in the same piece of memory.
+function load_record(change m: Maker, place: whole, mine: whole)
+    load_place(change m, 0, place, held_at)
+    if mine > 0 then
+        -- (Held once, and not shown to other cores: the count is exactly one.)
+        do_load_at(change m.a, 2, 0, 0)
+        do_if_compared_k(change m.a, c_ne, 2, 1, mine)
+    end
+end
+
+-- Where a field is, from where its record is.
+function field_at(m: Maker, k: whole) returns whole
+    return m.lay.fields + k * value_size
+end
+
+-- Where a record is, by the place it's in: the register its address is in. For one of the
+-- names, that's register 11, where it's kept from one instruction to the next, and whether
+-- it's held only here is remembered once found (until anything gets one more holder); for a
+-- working place, 0.
+function record_at(change m: Maker, place: whole, mine: whole) returns whole
+    if place >= m.l.locals then
+        load_record(change m, place, mine)
+        return 0
+    end
+    let known = m.fields_of is place
+    if known and (m.fields_alone or mine is 0) then
+        return fields_register
+    end
+    let alone = mine > 0 or (known and m.fields_alone)
+    load_record(change m, place, mine)
+    do_mov(change m.a, fields_register, 0)
+    m.fields_of = place
+    m.fields_alone = alone
+    return fields_register
+end
+
+-- The way back to the interpreter at an instruction, from wherever in its code. (On the way,
+-- what was only in a register as the instruction began is written to memory.)
+function way_out(change m: Maker, at: whole) returns whole
+    if m.outs[at] is 0 then
+        m.outs[at] = code_label(change m.a)
+        m.stubs[at] = m.snap
+    end
+    return m.outs[at]
+end
+
+-- The register of one that's to keep a place now, memory behind it (-1: none was found).
+function kept_ahead(change m: Maker, place: whole, k: whole) returns whole
+    if k < 0 then
+        return -1
+    end
+    m.kept[k + 1] = place * 2 + 1
+    return first_kept + k
+end
+
+-- The register a whole number worked out for a place can be written straight into, with
+-- what's kept put so (-1: none: into a working register, and `put_whole`). `early`: a way
+-- back to the interpreter may still be taken after it's written, so not the register that way
+-- writes the place from.
+function ahead_for(change m: Maker, place: whole, early: truth) returns whole
+    if not m.keeping or not read_soon(m, place) then
+        return -1
+    end
+    var k = kept_in(m, place)
+    if early and k >= 0 then
+        if in_snap(m, k) then
+            return -1
+        end
+    end
+    release(change m, place)
+    if k < 0 then
+        k = home_of(m, place)
+        if k >= 0 then
+            if in_use(m, k) then
+                k = -1
+            else
+                write_back(change m, k)
+            end
+        end
+        if k < 0 then
+            k = free_register(change m, 1)
+        end
+    end
+    return kept_ahead(change m, place, k)
+end
+
+-- The same for a whole number that's written by the very last thing the instruction's code
+-- does, from nothing kept: the register of a place nothing reads after this instruction will
+-- do too, even one the instruction read from.
+function last_for(change m: Maker, place: whole) returns whole
+    let r = ahead_for(change m, place, false)
+    if r >= 0 then
+        return r
+    end
+    if not m.keeping or not read_soon(m, place) then
+        return -1
+    end
+    let k = dead_register(m, place)
+    if k < 0 then
+        return -1
+    end
+    release(change m, place)
+    return kept_ahead(change m, place, k)
+end
+
+-- A whole number into a place: kept in a register where there's one (memory is written
+-- later, where something else may read it), or what it holds and that it's a whole number
+-- written to memory. Done last in an instruction, after anything that may go back to the
+-- interpreter.
+function put_whole(change m: Maker, place: whole, r: whole)
+    -- (The register it's in already, which nothing after this in the instruction reads; or
+    -- the one its loop keeps it in, written back first if that's taken; or another.)
+    var k = kept_in(m, place)
+    release(change m, place)
+    if m.keeping and read_soon(m, place) then
+        if k < 0 then
+            k = home_of(m, place)
+            if k >= 0 then
+                if in_use(m, k) then
+                    k = -1
+                else
+                    write_back(change m, k)
+                end
+            end
+        end
+        if k < 0 then
+            k = dead_register(m, place)
+        end
+        if k < 0 then
+            k = free_register(change m, 2)
+        end
+    else
+        k = -1
+    end
+    if k >= 0 then
+        do_mov(change m.a, first_kept + k, r)
+        m.kept[k + 1] = place * 2 + 1
+    else
+        let kind = m.lay.k_whole
+        do_store_whole(change m.a, at_frame, place * 16, kind, r)
+    end
+end
+
+function put_truth_in(change m: Maker, place: whole, r: whole)
+    release(change m, place)
+    do_store_sized(change m.a, at_frame, place * 16 + truth_at, r, 1)
+    let kind = m.lay.k_truth
+    do_store_kind_at(change m.a, at_frame, place * 16, kind)
+end
+
+function put_number_in(change m: Maker, place: whole, f: whole)
+    release(change m, place)
+    do_store_n(change m.a, place, f)
+    let kind = m.lay.k_number
+    do_store_kind_at(change m.a, at_frame, place * 16, kind)
+end
+
+-- Sixteen bytes from one place to another; to a place from an address; and from a place to
+-- an address.
+function copy_place(change m: Maker, to_place: whole, from: whole)
+    let k = kept_in(m, from)
+    release(change m, to_place)
+    if k >= 0 then
+        let kind = m.lay.k_whole
+        do_store_whole(change m.a, at_frame, to_place * 16, kind, first_kept + k)
+    else
+        do_copy16(change m.a, at_frame, to_place * 16, at_frame, from * 16)
+    end
+end
+
+function copy_in(change m: Maker, to_place: whole, base: whole, at: whole)
+    release(change m, to_place)
+    do_copy16(change m.a, at_frame, to_place * 16, base, at)
+end
+
+function copy_out(change m: Maker, base: whole, at: whole, from: whole)
+    let k = kept_in(m, from)
+    if k >= 0 then
+        let kind = m.lay.k_whole
+        do_store_whole(change m.a, base, at, kind, first_kept + k)
+    else
+        do_copy16(change m.a, base, at, at_frame, from * 16)
+    end
+end
+
+-- Where a list's items are, into register 0, from the list in a place; how many there are
+-- into register 2 if wanted. `mine`: a label to go to unless this is its only holder (0:
+-- either will do). Register 1 is left alone.
+function load_items(change m: Maker, place: whole, counted: truth, mine: whole)
+    load_record(change m, place, mine)
+    if counted then
+        let many = m.lay.many
+        do_load_at(change m.a, 2, 0, many)
+    end
+    let items = m.lay.items
+    do_load_at(change m.a, 0, 0, items)
+end
+
+-- To a label unless a place holds a list of values; or a list of numbers of so many bytes
+-- each. Register 2 is used.
+function if_not_list(change m: Maker, place: whole, l: whole)
+    load_byte_of(change m, 2, place, 0)
+    let kind = m.lay.k_list
+    do_if_compared_k(change m.a, c_ne, 2, kind, l)
+end
+
+function if_not_bytes(change m: Maker, place: whole, size: whole, l: whole)
+    load_byte_of(change m, 2, place, 0)
+    let kind = kind_of_size(m, size)
+    do_if_compared_k(change m.a, c_ne, 2, kind, l)
+end
+
+-- To a label unless the whole number in a register fits an item of so many bytes (from 0 to
+-- 255, or a 16- or 32-bit number). Register 2 is used.
+function if_not_fitting(change m: Maker, r: whole, size: whole, l: whole)
+    if size is 1 then
+        do_number(change m.a, 2, 256)
+        do_if_compared(change m.a, c_hs, r, 2, l)
+        return
+    end
+    let most = shift_left(1, size * 8 - 1)
+    do_number(change m.a, 2, -most)
+    do_if_compared(change m.a, c_lt, r, 2, l)
+    do_number(change m.a, 2, most - 1)
+    do_if_compared(change m.a, c_gt, r, 2, l)
+end

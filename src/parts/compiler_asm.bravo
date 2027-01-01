@@ -1,0 +1,630 @@
+-- Bravo's compiler, written in Bravo: what's asked of a processor, whichever it is. The
+-- first and second pieces of the third stage: this is `Asm` in `src/bravo/native.rs`, one
+-- function for each thing asked, done by the maker for the code that's being written
+-- (`compiler_arm`, `compiler_pc`).
+--
+-- Registers, labels and the rest are as `compiler_code` has them. Where a register is asked
+-- for and nothing is said of which, it's any of 0 to 11; an address may be the frame's or
+-- the `Ctx`'s too.
+
+use "compiler_arm"
+use "compiler_code"
+use "compiler_pc"
+
+-- The code so far, with every jump pointed at where its label was bound; how long it is;
+-- and where a label was bound (-1: nowhere yet).
+function do_bytes(change a: Asm) returns list of byte
+    if a.pc then
+        return pc_bytes(change a)
+    end
+    return arm_bytes(change a)
+end
+
+function do_here(a: Asm) returns whole
+    if a.pc then
+        return count(a.code)
+    end
+    return count(a.code) * 4
+end
+
+function do_bound(a: Asm, l: whole) returns whole
+    if a.pc or a.bound[l] < 0 then
+        return a.bound[l]
+    end
+    return a.bound[l] * 4
+end
+
+-- The way in, and the one way out.
+function do_way_in(change a: Asm)
+    if a.pc then
+        pc_way_in(change a)
+    else
+        arm_way_in(change a)
+    end
+end
+
+-- Instructions that do nothing, until the code so far is a multiple of so many bytes long
+-- (where a loop's top goes: a processor fetches its code in lines of that many).
+function do_align(change a: Asm, bytes: whole)
+    if a.pc then
+        pc_align(change a, bytes)
+    else
+        arm_align(change a, bytes)
+    end
+end
+
+-- Go to a label; back to the interpreter at an instruction; the same by way of code shared
+-- with other ways back, which ends with `do_leave_held`; and from inside a shared piece, at
+-- the instruction a register holds.
+function do_jump(change a: Asm, l: whole)
+    if a.pc then
+        pc_jump(change a, l)
+    else
+        arm_jump(change a, l)
+    end
+end
+
+function do_leave(change a: Asm, at: whole)
+    if a.pc then
+        pc_leave(change a, at)
+    else
+        arm_leave(change a, at)
+    end
+end
+
+function do_leave_to(change a: Asm, at: whole, tail: whole)
+    if a.pc then
+        pc_leave_to(change a, at, tail)
+    else
+        arm_leave_to(change a, at, tail)
+    end
+end
+
+function do_leave_held(change a: Asm)
+    if a.pc then
+        pc_go_out(change a)
+    else
+        arm_leave_from_piece(change a, 0)
+    end
+end
+
+function do_leave_from_piece(change a: Asm, r: whole)
+    if a.pc then
+        pc_leave_from_piece(change a, r)
+    else
+        arm_leave_from_piece(change a, r)
+    end
+end
+
+-- A piece of code every function shares gone to, and back from it to what's after; and the
+-- one that asks Rust gone to, with which chunk and instruction it's for.
+function do_call(change a: Asm, piece: whole)
+    if a.pc then
+        pc_call(change a, piece)
+    else
+        arm_call(change a, piece)
+    end
+end
+
+function do_back(change a: Asm)
+    if a.pc then
+        pc_back(change a)
+    else
+        arm_back(change a)
+    end
+end
+
+function do_ask(change a: Asm, piece: whole, which: whole)
+    if a.pc then
+        pc_ask(change a, piece, which)
+    else
+        arm_ask(change a, piece, which)
+    end
+end
+
+-- That piece: Rust's `help` called, one way in for each thing it may be asked. `keeping`:
+-- every register values are kept in is as it was after. `leaves`: if Rust says no, back to
+-- the interpreter at the instruction; else its answer is in register 0. And the same for
+-- the place whose address is in register 3.
+function do_help_piece(change a: Asm, keeping: truth, leaves: truth, whats: list of whole, labels: list of whole)
+    if a.pc then
+        pc_help_piece(change a, keeping, leaves, whats, labels)
+    else
+        arm_help_piece(change a, keeping, leaves, whats, labels)
+    end
+end
+
+function do_help_place(change a: Asm, what: whole)
+    if a.pc then
+        pc_help_place(change a, what)
+    else
+        arm_help_place(change a, what)
+    end
+end
+
+-- Rust's `help` called in the middle of a piece: only the frame's and the `Ctx`'s addresses
+-- are as they were after it; or everything values are kept in.
+function do_help(change a: Asm, which: whole)
+    if a.pc then
+        pc_help(change a, which)
+    else
+        arm_help(change a, which)
+    end
+end
+
+function do_help_keeping(change a: Asm, which: whole)
+    if a.pc then
+        pc_help_keeping(change a, which)
+    else
+        arm_help_keeping(change a, which)
+    end
+end
+
+-- One more round of a loop: to a label if no more may be done.
+function do_round(change a: Asm, l: whole)
+    if a.pc then
+        pc_round(change a, l)
+    else
+        arm_round(change a, l)
+    end
+end
+
+-- One register into another.
+function do_mov(change a: Asm, d: whole, x: whole)
+    if a.pc then
+        pc_mov(change a, d, x)
+    else
+        arm_mov(change a, d, x)
+    end
+end
+
+-- A whole number into a register.
+function do_number(change a: Asm, r: whole, n: whole)
+    if a.pc then
+        pc_whole(change a, pc_reg(r), n)
+    else
+        arm_wide(change a, arm_reg(r), n)
+    end
+end
+
+-- Eight bytes at an address, a register's and so many bytes on, into a register, and back.
+function do_load_at(change a: Asm, r: whole, base: whole, at: whole)
+    if a.pc then
+        pc_load_at(change a, r, base, at)
+    else
+        arm_load_at(change a, r, base, at)
+    end
+end
+
+function do_store_at(change a: Asm, base: whole, at: whole, r: whole)
+    if a.pc then
+        pc_store_at(change a, base, at, r)
+    else
+        arm_store_at(change a, base, at, r)
+    end
+end
+
+-- A number of 1, 2 or 4 bytes as a whole number (a byte as it is, the others with their
+-- sign), one of 2 or 4 without a sign, and back.
+function do_load_sized(change a: Asm, r: whole, base: whole, at: whole, size: whole)
+    if a.pc then
+        pc_load_sized(change a, r, base, at, size)
+    else
+        arm_load_sized(change a, r, base, at, size)
+    end
+end
+
+function do_load_wide(change a: Asm, r: whole, base: whole, at: whole, size: whole)
+    if a.pc then
+        pc_load_wide(change a, r, base, at, size)
+    else
+        arm_load_wide(change a, r, base, at, size)
+    end
+end
+
+function do_store_sized(change a: Asm, base: whole, at: whole, r: whole, size: whole)
+    if a.pc then
+        pc_store_sized(change a, base, at, r, size)
+    else
+        arm_store_sized(change a, base, at, r, size)
+    end
+end
+
+-- The same at an address and a count from it, among registers 0 to 3.
+function do_load_item(change a: Asm, r: whole, base: whole, n: whole, size: whole)
+    if a.pc then
+        pc_load_item(change a, r, base, n, size)
+    else
+        arm_load_item(change a, r, base, n, size)
+    end
+end
+
+function do_store_item(change a: Asm, base: whole, n: whole, r: whole, size: whole)
+    if a.pc then
+        pc_store_item(change a, base, n, r, size)
+    else
+        arm_store_item(change a, base, n, r, size)
+    end
+end
+
+-- The byte that says what kind of value is at an address (one of the frame's, or one in
+-- registers 0 to 3); and the same for several places of the frame.
+function do_store_kind_at(change a: Asm, base: whole, at: whole, kind: whole)
+    if a.pc then
+        pc_store_kind_at(change a, base, at, kind)
+    else
+        arm_store_kind_at(change a, base, at, kind)
+    end
+end
+
+function do_store_kinds(change a: Asm, slots: list of whole, kind: whole)
+    if a.pc then
+        pc_store_kinds(change a, slots, kind)
+    else
+        arm_store_kinds(change a, slots, kind)
+    end
+end
+
+-- A value copied from one address to another; one put in from two registers; and a whole
+-- number put in, its kind with it. None touches registers 0 to 3.
+function do_copy16(change a: Asm, base: whole, at: whole, from_base: whole, from_at: whole)
+    if a.pc then
+        pc_copy16(change a, base, at, from_base, from_at)
+    else
+        arm_copy16(change a, base, at, from_base, from_at)
+    end
+end
+
+function do_store_two(change a: Asm, base: whole, at: whole, x: whole, y: whole)
+    if a.pc then
+        pc_store_two(change a, base, at, x, y)
+    else
+        arm_store_two(change a, base, at, x, y)
+    end
+end
+
+function do_store_whole(change a: Asm, base: whole, at: whole, kind: whole, r: whole)
+    if a.pc then
+        pc_store_whole(change a, base, at, kind, r)
+    else
+        arm_store_whole(change a, base, at, kind, r)
+    end
+end
+
+-- An address and so many bytes more; one more and one less, with no check.
+function do_plus(change a: Asm, d: whole, base: whole, bytes: whole)
+    if a.pc then
+        pc_plus(change a, d, base, bytes)
+    else
+        arm_plus(change a, d, base, bytes)
+    end
+end
+
+function do_one_more(change a: Asm, d: whole, x: whole)
+    if a.pc then
+        pc_one_more(change a, d, x)
+    else
+        arm_one_more(change a, d, x)
+    end
+end
+
+function do_less_one(change a: Asm, d: whole, x: whole)
+    if a.pc then
+        pc_less_one(change a, d, x)
+    else
+        arm_less_one(change a, d, x)
+    end
+end
+
+-- An address moved on by so many bytes, 1, 2, 4 or 16, for each of a count.
+function do_step(change a: Asm, base: whole, n: whole, size: whole)
+    if a.pc then
+        pc_step(change a, base, n, size)
+    else
+        arm_step(change a, base, n, size)
+    end
+end
+
+-- One more holder of what a register points at, where other cores may be counting too.
+function do_count_shared(change a: Asm, at: whole)
+    if a.pc then
+        pc_count_shared(change a, at)
+    else
+        arm_count_shared(change a, at)
+    end
+end
+
+-- `d = x + y` (or less, or times): to a label if it's past what a whole number holds. And
+-- with a number written out; and round past the top, with nothing to check.
+function do_sum3(change a: Asm, s: whole, d: whole, x: whole, y: whole, l: whole)
+    if a.pc then
+        pc_summed(change a, s, d, x, y, l)
+    else
+        arm_sum3(change a, s, d, x, y, l)
+    end
+end
+
+function do_sum_k(change a: Asm, less: truth, d: whole, x: whole, k: whole, l: whole)
+    if a.pc then
+        pc_sum_k(change a, less, d, x, k, l)
+    else
+        arm_sum_k(change a, less, d, x, k, l)
+    end
+end
+
+function do_wrap3(change a: Asm, s: whole, d: whole, x: whole, y: whole)
+    if a.pc then
+        pc_summed(change a, s, d, x, y, 0)
+    else
+        arm_wrap3(change a, s, d, x, y)
+    end
+end
+
+-- Go to a label if two registers compare so, or one with a number written out; and a
+-- register made 1 or 0 by how it compares.
+function do_if_compared(change a: Asm, c: whole, x: whole, y: whole, l: whole)
+    if a.pc then
+        pc_if_compared(change a, c, x, y, l)
+    else
+        arm_if_compared(change a, c, x, y, l)
+    end
+end
+
+function do_if_compared_k(change a: Asm, c: whole, x: whole, k: whole, l: whole)
+    if a.pc then
+        pc_if_compared_k(change a, c, x, k, l)
+    else
+        arm_if_compared_k(change a, c, x, k, l)
+    end
+end
+
+function do_set_compared(change a: Asm, c: whole, x: whole, y: whole)
+    if a.pc then
+        pc_set_compared(change a, c, x, y)
+    else
+        arm_set_compared(change a, c, x, y)
+    end
+end
+
+-- Bits: `d = x` and, or, or either but not both `y`; or a number written out.
+function do_logic(change a: Asm, b: whole, d: whole, x: whole, y: whole)
+    if a.pc then
+        pc_logic(change a, b, d, x, y)
+    else
+        arm_logic(change a, b, d, x, y)
+    end
+end
+
+function do_logic_k(change a: Asm, b: whole, d: whole, x: whole, k: whole)
+    if a.pc then
+        pc_logic_k(change a, b, d, x, k)
+    else
+        arm_logic_k(change a, b, d, x, k)
+    end
+end
+
+-- `d = x` moved left, or right with the sign kept, or with noughts coming in; and its
+-- lowest so many bits.
+function do_shift_left_k(change a: Asm, d: whole, x: whole, k: whole)
+    if a.pc then
+        pc_shift(change a, 4, d, x, k)
+    else
+        arm_shift_k(change a, true, d, x, k)
+    end
+end
+
+function do_shift_right_k(change a: Asm, d: whole, x: whole, k: whole)
+    if a.pc then
+        pc_shift(change a, 7, d, x, k)
+    else
+        arm_shift_k(change a, false, d, x, k)
+    end
+end
+
+function do_shift_down_k(change a: Asm, d: whole, x: whole, k: whole)
+    if a.pc then
+        pc_shift(change a, 5, d, x, k)
+    else
+        arm_shift_k_u(change a, d, x, k)
+    end
+end
+
+function do_low_k(change a: Asm, d: whole, x: whole, k: whole)
+    if a.pc then
+        pc_low_k(change a, d, x, k)
+    else
+        arm_low_k(change a, d, x, k)
+    end
+end
+
+-- Register 0's bits with register 1's, or moved as many places as it says: to a label if
+-- that isn't from 0 to 63. And moved right with noughts coming in.
+function do_bits(change a: Asm, b: whole, l: whole)
+    if a.pc then
+        pc_bits(change a, b, l)
+    else
+        arm_bits(change a, b, l)
+    end
+end
+
+function do_shift_u(change a: Asm, l: whole)
+    if a.pc then
+        pc_shift_u(change a, l)
+    else
+        arm_shift_u(change a, l)
+    end
+end
+
+-- Register 0 divided by register 1, rounding down: how many times, or what's left over. To
+-- a label if register 1 is 0 or -1.
+function do_div(change a: Asm, rest: truth, hard: whole)
+    if a.pc then
+        pc_div(change a, rest, hard)
+    else
+        arm_div(change a, rest, hard)
+    end
+end
+
+-- How many bits are 1 (to a label on a processor that has no instruction for it), and the
+-- places of the lowest and the highest.
+function do_ones(change a: Asm, d: whole, x: whole, l: whole)
+    if a.pc then
+        pc_ones(change a, d, x, l)
+    else
+        arm_ones(change a, d, x)
+    end
+end
+
+function do_first_one(change a: Asm, d: whole, x: whole)
+    if a.pc then
+        pc_first_one(change a, d, x)
+    else
+        arm_first_one(change a, d, x)
+    end
+end
+
+function do_last_one(change a: Asm, d: whole, x: whole)
+    if a.pc then
+        pc_last_one(change a, d, x)
+    else
+        arm_last_one(change a, d, x)
+    end
+end
+
+-- Go to a label if a register is nothing, or isn't; 1 made 0 and 0 made 1; and eight bytes
+-- turned end for end.
+function do_if_zero(change a: Asm, r: whole, zero: truth, l: whole)
+    if a.pc then
+        pc_if_zero(change a, r, zero, l)
+    else
+        arm_if_zero(change a, r, zero, l)
+    end
+end
+
+function do_flip(change a: Asm, r: whole)
+    if a.pc then
+        pc_flip(change a, r)
+    else
+        arm_flip(change a, r)
+    end
+end
+
+function do_reverse(change a: Asm, d: whole, x: whole)
+    if a.pc then
+        pc_reverse(change a, d, x)
+    else
+        arm_reverse(change a, d, x)
+    end
+end
+
+-- Numbers with a fraction: a place's into a register and back, one written out by its bits,
+-- the number a whole number is.
+function do_load_n(change a: Asm, f: whole, slot: whole)
+    if a.pc then
+        pc_load_n(change a, f, slot)
+    else
+        arm_load_n(change a, f, slot)
+    end
+end
+
+function do_store_n(change a: Asm, slot: whole, f: whole)
+    if a.pc then
+        pc_store_n(change a, slot, f)
+    else
+        arm_store_n(change a, slot, f)
+    end
+end
+
+function do_number_n(change a: Asm, f: whole, bits: whole)
+    if a.pc then
+        pc_number_n(change a, f, bits)
+    else
+        arm_number_n(change a, f, bits)
+    end
+end
+
+function do_to_number(change a: Asm, f: whole, x: whole)
+    if a.pc then
+        pc_to_number(change a, f, x)
+    else
+        arm_to_number(change a, f, x)
+    end
+end
+
+-- `x = x + y` and the rest; the nearest four bytes can keep; the sign turned over or taken
+-- off.
+function do_sum_n(change a: Asm, s: whole, x: whole, y: whole)
+    if a.pc then
+        pc_sum_n(change a, s, x, y)
+    else
+        arm_sum_n(change a, s, x, y)
+    end
+end
+
+function do_single_n(change a: Asm, f: whole)
+    if a.pc then
+        pc_single_n(change a, f)
+    else
+        arm_single_n(change a, f)
+    end
+end
+
+function do_sign_n(change a: Asm, f: whole, turned: truth)
+    if a.pc then
+        pc_sign_n(change a, f, turned)
+    else
+        arm_sign_n(change a, f, turned)
+    end
+end
+
+-- Go to a label if two numbers compare so, or (`so` is no) if they don't, which is where what
+-- isn't a number goes; and if one is nothing.
+function do_if_compared_n(change a: Asm, c: whole, x: whole, y: whole, so: truth, l: whole)
+    if a.pc then
+        pc_if_compared_n(change a, c, x, y, so, l)
+    else
+        arm_if_compared_n(change a, c, x, y, so, l)
+    end
+end
+
+function do_if_zero_n(change a: Asm, f: whole, l: whole)
+    if a.pc then
+        pc_if_zero_n(change a, f, l)
+    else
+        arm_if_zero_n(change a, f, l)
+    end
+end
+
+-- One of Rust's functions for words of numbers, and the one for two things where they lie.
+function do_maths_n(change a: Asm, which: whole)
+    if a.pc then
+        pc_maths_n(change a, which)
+    else
+        arm_maths_n(change a, which)
+    end
+end
+
+function do_straight(change a: Asm)
+    if a.pc then
+        pc_straight(change a)
+    else
+        arm_straight(change a)
+    end
+end
+
+-- Where a label is in memory, into a register; and go to where a register says.
+function do_address(change a: Asm, r: whole, l: whole)
+    if a.pc then
+        pc_address(change a, r, l)
+    else
+        arm_address(change a, r, l)
+    end
+end
+
+function do_jump_to(change a: Asm, r: whole)
+    if a.pc then
+        pc_jump_to(change a, r)
+    else
+        arm_jump_to(change a, r)
+    end
+end

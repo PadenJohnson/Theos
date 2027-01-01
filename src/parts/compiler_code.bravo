@@ -1,0 +1,107 @@
+-- Bravo's compiler, written in Bravo: machine code being written, whichever processor it's
+-- for. The first piece of the third stage.
+--
+-- What both processors' makers (`compiler_arm`, `compiler_pc`) work on: the code so far, the
+-- places in it that are gone to, each a label bound once its place is known, and the jumps
+-- still to be pointed at them.
+--
+-- The registers are numbered as the maker of machine code knows them, whatever a processor
+-- calls them: 0 to 3 for whole numbers inside a piece, 4 to 10 for the whole numbers kept
+-- from one instruction to the next, 11 for where a record's fields are; 12 and 13 hold where
+-- the frame and the `Ctx` are, and are only ever addresses; and 0 and 1 for numbers with a
+-- fraction. What's asked of a processor, one function for each thing, is
+-- `Asm` in `src/bravo/native.rs`, and these files are held to `arm64.rs` and `x64.rs` byte
+-- for byte (`bravotest compiler`).
+
+use machine
+
+record Asm
+    -- A PC's code, or ARM's.
+    pc: truth = false
+    -- The code so far: a PC's bytes, or ARM's words of 32 bits.
+    code: list of whole = []
+    -- Where each label was bound, in bytes or in words (-1: not yet).
+    bound: list of whole = []
+    -- The jumps still to be pointed: where each is, its label, and for ARM whether it's the
+    -- short kind.
+    jump_at: list of whole = []
+    jump_to: list of whole = []
+    jump_short: list of truth = []
+    -- Something was to be gone to that's too far away, or was never bound.
+    far: truth = false
+    -- The one way out, as a label (0: none yet).
+    out: whole = 0
+end
+
+-- How two whole numbers, or two numbers, compare. The last two are for whole numbers with no
+-- sign: below, and not below.
+let c_eq = 1
+let c_ne = 2
+let c_lt = 3
+let c_le = 4
+let c_gt = 5
+let c_ge = 6
+let c_lo = 7
+let c_hs = 8
+
+-- Sums.
+let sum_add = 1
+let sum_sub = 2
+let sum_mul = 3
+let sum_div = 4
+
+-- What's done to a whole number's bits.
+let bit_and = 1
+let bit_or = 2
+let bit_xor = 3
+let bit_left = 4
+let bit_right = 5
+let bit_low = 6
+
+-- Where things are in what machine code is handed beside its frame (`native.rs`'s `Ctx`, in
+-- bytes): Rust's `help`; what the processor can do (a PC's); Rust's functions for words of
+-- numbers, and for two things where they lie. The rounds left are the first thing there.
+let ctx_help = 40
+let ctx_can = 96
+let ctx_maths = 112
+let ctx_straight = 120
+-- The bit that says what's asked of `help` is the short kind, which a shared piece asks.
+let help_short = 36028797018963968
+
+-- A place in the code to go to, not known yet.
+function code_label(change a: Asm) returns whole
+    add(change a.bound, -1)
+    return count(a.bound)
+end
+
+-- It's here.
+function code_bind(change a: Asm, l: whole)
+    a.bound[l] = count(a.code)
+end
+
+-- It's where another is.
+function code_same(change a: Asm, l: whole, there: whole)
+    a.bound[l] = a.bound[there]
+end
+
+-- A jump that's being written here, to be pointed once its label's place is known.
+function code_jump(change a: Asm, l: whole, short: truth)
+    add(change a.jump_at, count(a.code))
+    add(change a.jump_to, l)
+    add(change a.jump_short, short)
+end
+
+-- The frame, where a place is sixteen bytes times its number on, and the `Ctx`.
+let at_frame = 12
+let at_ctx = 13
+
+-- Which power of two a size is: 1, 2, 4, 8 or 16 bytes.
+function power_of(size: whole) returns whole
+    var n = 0
+    var left = size
+    while left > 1
+        left = left div 2
+        n = n + 1
+    end
+    return n
+end

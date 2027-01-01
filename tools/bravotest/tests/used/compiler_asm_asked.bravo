@@ -1,0 +1,370 @@
+-- What the compiler's two makers of machine code are asked, one thing after another, from a
+-- list of numbers: for `bravotest compiler`, which makes such lists, has the Rust's makers
+-- do the same and compares the bytes.
+--
+-- Each thing asked is its number (as `compilercheck.rs`'s `ASKS` has them), then what it's
+-- given, a number each: a register, a place, a truth as 0 or 1, a label by its number. A list
+-- is how many and then the things in it.
+
+use "compiler_asm"
+
+record Asked
+    numbers: list of whole
+    at: whole = 1
+end
+
+function next(change q: Asked) returns whole
+    let n = q.numbers[q.at]
+    q.at = q.at + 1
+    return n
+end
+
+function next_truth(change q: Asked) returns truth
+    return next(change q) is 1
+end
+
+function next_list(change q: Asked) returns list of whole
+    var out: list of whole = []
+    repeat next(change q) times
+        add(change out, next(change q))
+    end
+    return out
+end
+
+record Written
+    code: list of byte
+    -- Everything gone to was near enough, and bound.
+    sound: truth
+    -- How long the code was at the end, and where each label was bound (-1: nowhere).
+    long: whole
+    bound: list of whole
+end
+
+function asked(pc: truth, numbers: list of whole) returns Written
+    var a = Asm(pc: pc)
+    var q = Asked(numbers: numbers)
+    while q.at <= count(numbers)
+        one_asked(change a, change q)
+    end
+    var bound: list of whole = []
+    for l from 1 to count(a.bound)
+        add(change bound, do_bound(a, l))
+    end
+    let long = do_here(a)
+    let code = do_bytes(change a)
+    return Written(code: code, sound: not a.far, long: long, bound: bound)
+end
+
+-- One thing asked.
+function one_asked(change a: Asm, change q: Asked)
+    let what = next(change q)
+    if what is 1 then
+        let l = code_label(change a)
+    else if what is 2 then
+        let l = next(change q)
+        code_bind(change a, l)
+    else if what is 3 then
+        let l = next(change q)
+        let there = next(change q)
+        code_same(change a, l, there)
+    else if what is 4 then
+        do_way_in(change a)
+    else if what is 5 then
+        let bytes = next(change q)
+        do_align(change a, bytes)
+    else if what is 6 then
+        let l = next(change q)
+        do_jump(change a, l)
+    else if what is 7 then
+        let at = next(change q)
+        do_leave(change a, at)
+    else if what is 8 then
+        let at = next(change q)
+        let tail = next(change q)
+        do_leave_to(change a, at, tail)
+    else if what is 9 then
+        do_leave_held(change a)
+    else if what is 10 then
+        let r = next(change q)
+        do_leave_from_piece(change a, r)
+    else if what is 11 then
+        let piece = next(change q)
+        do_call(change a, piece)
+    else if what is 12 then
+        do_back(change a)
+    else if what is 13 then
+        let piece = next(change q)
+        let which = next(change q)
+        do_ask(change a, piece, which)
+    else if what is 14 then
+        let keeping = next_truth(change q)
+        let leaves = next_truth(change q)
+        let whats = next_list(change q)
+        let labels = next_list(change q)
+        do_help_piece(change a, keeping, leaves, whats, labels)
+    else if what is 15 then
+        let place = next(change q)
+        do_help_place(change a, place)
+    else if what is 16 then
+        let which = next(change q)
+        do_help(change a, which)
+    else if what is 17 then
+        let which = next(change q)
+        do_help_keeping(change a, which)
+    else if what is 18 then
+        let l = next(change q)
+        do_round(change a, l)
+    else if what is 19 then
+        let d = next(change q)
+        let x = next(change q)
+        do_mov(change a, d, x)
+    else if what is 20 then
+        let r = next(change q)
+        let n = next(change q)
+        do_number(change a, r, n)
+    else if what is 21 then
+        let r = next(change q)
+        let base = next(change q)
+        let at = next(change q)
+        do_load_at(change a, r, base, at)
+    else if what is 22 then
+        let base = next(change q)
+        let at = next(change q)
+        let r = next(change q)
+        do_store_at(change a, base, at, r)
+    else if what is 23 then
+        let r = next(change q)
+        let base = next(change q)
+        let at = next(change q)
+        let size = next(change q)
+        do_load_sized(change a, r, base, at, size)
+    else if what is 24 then
+        let r = next(change q)
+        let base = next(change q)
+        let at = next(change q)
+        let size = next(change q)
+        do_load_wide(change a, r, base, at, size)
+    else if what is 25 then
+        let base = next(change q)
+        let at = next(change q)
+        let r = next(change q)
+        let size = next(change q)
+        do_store_sized(change a, base, at, r, size)
+    else if what is 26 then
+        let r = next(change q)
+        let base = next(change q)
+        let n = next(change q)
+        let size = next(change q)
+        do_load_item(change a, r, base, n, size)
+    else if what is 27 then
+        let base = next(change q)
+        let n = next(change q)
+        let r = next(change q)
+        let size = next(change q)
+        do_store_item(change a, base, n, r, size)
+    else if what is 28 then
+        let base = next(change q)
+        let at = next(change q)
+        let kind = next(change q)
+        do_store_kind_at(change a, base, at, kind)
+    else if what is 29 then
+        let slots = next_list(change q)
+        let kind = next(change q)
+        do_store_kinds(change a, slots, kind)
+    else if what is 30 then
+        let base = next(change q)
+        let at = next(change q)
+        let from_base = next(change q)
+        let from_at = next(change q)
+        do_copy16(change a, base, at, from_base, from_at)
+    else if what is 31 then
+        let base = next(change q)
+        let at = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        do_store_two(change a, base, at, x, y)
+    else if what is 32 then
+        let base = next(change q)
+        let at = next(change q)
+        let kind = next(change q)
+        let r = next(change q)
+        do_store_whole(change a, base, at, kind, r)
+    else if what is 33 then
+        let d = next(change q)
+        let base = next(change q)
+        let bytes = next(change q)
+        do_plus(change a, d, base, bytes)
+    else if what is 34 then
+        let d = next(change q)
+        let x = next(change q)
+        do_one_more(change a, d, x)
+    else if what is 35 then
+        let d = next(change q)
+        let x = next(change q)
+        do_less_one(change a, d, x)
+    else if what is 36 then
+        let base = next(change q)
+        let n = next(change q)
+        let size = next(change q)
+        do_step(change a, base, n, size)
+    else if what is 37 then
+        let at = next(change q)
+        do_count_shared(change a, at)
+    else if what is 38 then
+        let s = next(change q)
+        let d = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        let l = next(change q)
+        do_sum3(change a, s, d, x, y, l)
+    else if what is 39 then
+        let less = next_truth(change q)
+        let d = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        let l = next(change q)
+        do_sum_k(change a, less, d, x, k, l)
+    else if what is 40 then
+        let s = next(change q)
+        let d = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        do_wrap3(change a, s, d, x, y)
+    else if what is 41 then
+        let c = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        let l = next(change q)
+        do_if_compared(change a, c, x, y, l)
+    else if what is 42 then
+        let c = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        let l = next(change q)
+        do_if_compared_k(change a, c, x, k, l)
+    else if what is 43 then
+        let c = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        do_set_compared(change a, c, x, y)
+    else if what is 44 then
+        let b = next(change q)
+        let d = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        do_logic(change a, b, d, x, y)
+    else if what is 45 then
+        let b = next(change q)
+        let d = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        do_logic_k(change a, b, d, x, k)
+    else if what is 46 then
+        let d = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        do_shift_left_k(change a, d, x, k)
+    else if what is 47 then
+        let d = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        do_shift_right_k(change a, d, x, k)
+    else if what is 48 then
+        let d = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        do_shift_down_k(change a, d, x, k)
+    else if what is 49 then
+        let d = next(change q)
+        let x = next(change q)
+        let k = next(change q)
+        do_low_k(change a, d, x, k)
+    else if what is 50 then
+        let b = next(change q)
+        let l = next(change q)
+        do_bits(change a, b, l)
+    else if what is 51 then
+        let l = next(change q)
+        do_shift_u(change a, l)
+    else if what is 52 then
+        let rest = next_truth(change q)
+        let hard = next(change q)
+        do_div(change a, rest, hard)
+    else if what is 53 then
+        let d = next(change q)
+        let x = next(change q)
+        let l = next(change q)
+        do_ones(change a, d, x, l)
+    else if what is 54 then
+        let d = next(change q)
+        let x = next(change q)
+        do_first_one(change a, d, x)
+    else if what is 55 then
+        let d = next(change q)
+        let x = next(change q)
+        do_last_one(change a, d, x)
+    else if what is 56 then
+        let r = next(change q)
+        let zero = next_truth(change q)
+        let l = next(change q)
+        do_if_zero(change a, r, zero, l)
+    else if what is 57 then
+        let r = next(change q)
+        do_flip(change a, r)
+    else if what is 58 then
+        let d = next(change q)
+        let x = next(change q)
+        do_reverse(change a, d, x)
+    else if what is 59 then
+        let f = next(change q)
+        let slot = next(change q)
+        do_load_n(change a, f, slot)
+    else if what is 60 then
+        let slot = next(change q)
+        let f = next(change q)
+        do_store_n(change a, slot, f)
+    else if what is 61 then
+        let f = next(change q)
+        let bits = next(change q)
+        do_number_n(change a, f, bits)
+    else if what is 62 then
+        let f = next(change q)
+        let x = next(change q)
+        do_to_number(change a, f, x)
+    else if what is 63 then
+        let s = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        do_sum_n(change a, s, x, y)
+    else if what is 64 then
+        let f = next(change q)
+        do_single_n(change a, f)
+    else if what is 65 then
+        let f = next(change q)
+        let turned = next_truth(change q)
+        do_sign_n(change a, f, turned)
+    else if what is 66 then
+        let c = next(change q)
+        let x = next(change q)
+        let y = next(change q)
+        let so = next_truth(change q)
+        let l = next(change q)
+        do_if_compared_n(change a, c, x, y, so, l)
+    else if what is 67 then
+        let f = next(change q)
+        let l = next(change q)
+        do_if_zero_n(change a, f, l)
+    else if what is 68 then
+        let which = next(change q)
+        do_maths_n(change a, which)
+    else if what is 69 then
+        do_straight(change a)
+    else if what is 70 then
+        let r = next(change q)
+        let l = next(change q)
+        do_address(change a, r, l)
+    else if what is 71 then
+        let r = next(change q)
+        do_jump_to(change a, r)
+    end
+end

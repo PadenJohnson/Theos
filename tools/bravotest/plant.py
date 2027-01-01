@@ -13,7 +13,9 @@ something the check's files don't try, or no mistake at all (two ways of saying 
 A mistake that makes the check run on without end counts as found (it's stopped after
 PLANT_SECONDS seconds, 120 unless said). The same mistakes every time (the dice are seeded
 by FILE's name and COUNT). PLANT_SHARD=K/N: the Kth (from 0) of N shares of them, so that
-several runs plant them side by side (`tools/lists/plant`). `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
+several runs plant them side by side (`tools/lists/plant`). PLANT_THEN=NAME=VALUE,...: what
+a quick check doesn't find is tried once more with these set, a larger check that would take
+too long for every mistake. `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
 in FILE just once) made NEW: for seeing that a new file catches what was missed."""
 import os, random, re, resource, shutil, subprocess, sys, tempfile
 
@@ -27,6 +29,7 @@ tool = os.environ.get("BRAVOTEST", tool)
 rng = random.Random(name + str(count))
 shard, shards = map(int, os.environ.get("PLANT_SHARD", "0/1").split("/"))
 limit = int(os.environ.get("PLANT_SECONDS", "120"))
+then = dict(s.split("=", 1) for s in os.environ.get("PLANT_THEN", "").split(",") if s)
 
 
 def held():
@@ -35,17 +38,33 @@ def held():
     resource.setrlimit(resource.RLIMIT_AS, (3 << 29, 3 << 29))
 
 
+def finds(copy, more):
+    try:
+        said = subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, BRAVO_PARTS=copy, **more), timeout=limit, preexec_fn=held)
+        return "FAIL" in said.stdout or said.returncode != 0
+    except subprocess.TimeoutExpired:
+        return True
+
+
 swaps = [(" + ", " - "), (" - ", " + "), (" < ", " <= "), (" <= ", " < "), (" > ", " >= "), (" >= ", " > "), (" and ", " or "), (" or ", " and "), ("not ", ""), ("min(", "max("), ("max(", "min("), (" is not ", " is "), (" div ", " mod "), (" * ", " + "), ("true", "false"), ("false", "true")]
 lines = open(file).read().split("\n")
 places = []
+declaring = False
 for k, line in enumerate(lines):
     code = line.split("--")[0]
+    # (What a record's fields start as is given again by almost everything that makes one.)
+    declaring = code.startswith("record ") or declaring and not code.startswith("end")
+    if declaring:
+        continue
     if not code.strip() or code.lstrip().startswith(("record ", "use ", "function ", "end", "let as_", "    return nothing")):
         continue
     for old, new in swaps:
         for m in re.finditer(re.escape(old), code):
             places.append((k, m.start(), old, new))
     for m in re.finditer(r"(?<![\w.\"])\d+(?![\w.\"])", code):
+        # (-1 is "none" or "nowhere" wherever it stands, and so is -2.)
+        if m.group() == "1" and re.search(r"(^|[^\w)\]] ?)-$", code[:m.start()]):
+            continue
         places.append((k, m.start(), m.group(), str(int(m.group()) + 1)))
 rng.shuffle(places)
 if one:
@@ -57,7 +76,7 @@ if one:
 elif shards > 1:
     places = places[shard::shards]
     count = count // shards + (shard < count % shards)
-found = missed = turned_down = 0
+found = missed = turned_down = later = 0
 # (The check has to pass as things are, or every mistake would seem to be found.)
 said = subprocess.run(command, capture_output=True, text=True)
 if "FAIL" in said.stdout or said.returncode != 0:
@@ -75,14 +94,13 @@ with tempfile.TemporaryDirectory() as copy:
         if "nothing wrong" not in subprocess.run([tool, "check", os.path.join(copy, name)], capture_output=True, text=True).stdout:
             turned_down += 1
             continue
-        try:
-            said = subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, BRAVO_PARTS=copy), timeout=limit, preexec_fn=held)
-            caught = "FAIL" in said.stdout or said.returncode != 0
-        except subprocess.TimeoutExpired:
-            caught = True
+        caught = finds(copy, {})
+        if not caught and then:
+            caught = finds(copy, then)
+            later += caught
         if caught:
             found += 1
         else:
             missed += 1
             print(f"not found: line {k + 1}, `{old.strip()}` made `{new.strip()}`: {lines[k].strip()[:110]}", flush=True)
-print(f"{found} of {found + missed} mistakes found ({turned_down} more were turned down by the checker)")
+print(f"{found} of {found + missed} mistakes found ({turned_down} more were turned down by the checker" + (f"; {later} found only by the larger check)" if then else ")"))

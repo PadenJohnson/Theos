@@ -2396,6 +2396,42 @@ fn follow(code: &Code, chunk: &Chunk) -> Option<Vec<Vec<Holds>>> {
     Some(at)
 }
 
+/// What machine code is made by, of every chunk of a program, as numbers: for holding the
+/// compiler in Bravo to this one (`bravotest compiler`; `flows_of` in
+/// `src/parts/compiler.bravo` has the same and says what they are).
+#[allow(dead_code)]
+pub fn flows(code: &Code) -> Vec<i64> {
+    let mut out = Vec::new();
+    for (k, chunk) in code.chunks.iter().enumerate() {
+        let Some(holds) = (if fits(chunk) { follow(code, chunk) } else { None }) else {
+            out.push(0);
+            continue;
+        };
+        let (live_in, live_out) = liveness(code, chunk, k < code.functions.len() && !chunk.part);
+        let sizes = list_sizes(chunk);
+        let (found, inner) = loops(chunk, &holds, &live_in, &sizes);
+        let kept: Vec<(usize, Vec<u32>)> = found.iter().map(|(top, _, pins)| (*top, pins.iter().map(|p| p.0).filter(|slot| listed(*slot).is_none()).collect())).collect();
+        let filled = assigned(chunk, &kept);
+        out.extend([chunk.ops.len() as i64, chunk.slots as i64]);
+        for part in 0..chunk.slots.div_ceil(64) as usize {
+            let left = chunk.slots as usize - part * 64;
+            let of = if left < 64 { (1u64 << left) - 1 } else { u64::MAX };
+            for pc in 0..chunk.ops.len() {
+                out.extend([live_in[pc][part] & of, live_out[pc][part] & of, filled[pc][part] & of].map(|w| w as i64));
+            }
+        }
+        out.extend(holds.iter().flatten().map(|h| *h as i64));
+        out.extend(sizes.iter().map(|s| *s as i64));
+        out.push(found.len() as i64);
+        for (top, last, pins) in &found {
+            out.extend([*top as i64, *last as i64, pins.len() as i64]);
+            out.extend(pins.iter().map(|(slot, r)| *slot as i64 * 8 + *r as i64));
+        }
+        out.extend(inner.iter().map(|l| l.map_or(0, |i| i as i64 + 1)));
+    }
+    out
+}
+
 /// Where `Maker::out_of` reads a list or a record out of: a field of the record in a place, or
 /// one of the program's own values.
 #[derive(Clone, Copy)]
@@ -5691,6 +5727,19 @@ pub fn laid(code: &Code) -> Vec<Vec<u32>> {
     make_seeing(&mut super::x64::X64::default(), lay, &mut code, &mut |_| Some(1), &mut Vec::new(), &mut laid);
     #[cfg(not(any(target_arch = "aarch64", target_arch = "x86_64")))]
     let _ = (lay, &mut code);
+    laid
+}
+
+/// The same for a processor named and values laid out as `lay` says, for whoever holds
+/// another maker of machine code to this one: `bravotest compiler`.
+#[allow(dead_code)]
+pub fn laid_for(processor: &str, lay: Layout, code: &Code) -> Vec<Vec<u32>> {
+    let (mut laid, mut code) = (Vec::new(), code.clone());
+    match processor {
+        "aarch64" => make_seeing(&mut super::arm64::Arm64::default(), lay, &mut code, &mut |_| Some(1), &mut Vec::new(), &mut laid),
+        "x86_64" => make_seeing(&mut super::x64::X64::default(), lay, &mut code, &mut |_| Some(1), &mut Vec::new(), &mut laid),
+        _ => 0,
+    };
     laid
 }
 

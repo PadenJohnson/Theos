@@ -1,0 +1,1272 @@
+-- Bravo's compiler, written in Bravo: what machine code has to know of a function's
+-- instructions before it can be made. The third and fourth pieces of the third stage.
+--
+-- Of each instruction: which of the frame's places it reads and which it writes, and so
+-- which places may be read again before it and after it (`lives`), and which may hold
+-- something as it's come to (`fills`). Of each working place: what it's sure to hold as an
+-- instruction is come to, whichever way the program went (`holds_followed`). And of each loop:
+-- the whole numbers, and where lists are, that it keeps in registers from one round to the
+-- next (`loops_found`).
+--
+-- Which places is a set, a bit for each. A frame has 250 at most, so a set is up to four
+-- numbers of 64 bits; each of the four is worked out by itself, and its rows follow the rows
+-- of the one before: a place's bit at an instruction is in number
+-- `place div 64 * (how many instructions) + (which instruction, from 1)`.
+--
+-- This is `src/bravo/native.rs` from `cond_of` to `follow`, and held to it
+-- (`bravotest compiler`).
+
+use machine
+use "compiler_image"
+
+-- The most places a frame may have for its instructions to be given machine code, how many
+-- registers keep whole numbers from one instruction to the next, and how many of them a loop
+-- keeps its own in.
+let code_places = 250
+let code_kept = 7
+let code_pins = 5
+
+-- Among what's kept in registers, not a whole number's place but where the list in one of the
+-- function's names is: the name's place with this added.
+let at_list = 1073741824
+
+-- What a working place holds at an instruction: nothing is known of one that's never come to;
+-- nothing; a whole number, a number, a truth; nothing or one of those three; nothing or
+-- something counted; anything.
+let h_unreached = 0
+let h_empty = 1
+let h_whole = 2
+let h_number = 3
+let h_truth = 4
+let h_plain = 5
+let h_counted = 6
+let h_other = 7
+
+-- A program's instructions, as machine code is made from them: each function's (an app's
+-- parts' and its questions' own after them), what's in the tables beside them, and how many
+-- of them are functions.
+record Coding
+    chunks: list of Steps
+    tables: list of Tables
+    functions: whole
+end
+
+-- The places an instruction reads and those it writes, in turn (one may be there twice).
+record Named
+    reads: list of whole = []
+    writes: list of whole = []
+end
+
+-- A loop: the instruction it goes back to and the last that goes back there (from 0), and
+-- what it keeps in registers, each a place (or `at_list` and a name's) times eight and which
+-- register.
+record LoopFound
+    top: whole
+    last: whole
+    pins: list of whole = []
+end
+
+-- What's known of a function's instructions: which places may be read again as each begins
+-- and after it, what each working place holds as it's come to (a row of bytes for each
+-- instruction), how many bytes the items of each name's list take, its loops, and for each
+-- instruction the loop it's innermost in (0: none).
+record Flow
+    live_in: list of whole = []
+    live_out: list of whole = []
+    holds: list of byte = []
+    sizes: list of whole = []
+    loops: list of LoopFound = []
+    inner: list of whole = []
+end
+
+-- ---- what an instruction reads and writes ------------------------------------------------
+
+-- The working places a tree empties as it's worked out.
+function taken_in(e: Made, change out: list of whole)
+    if e.what is m_take then
+        add(change out, e.n)
+    end
+    for each k in e.kids
+        taken_in(k, change out)
+    end
+end
+
+-- Every place a tree reads. Not so for a question, which has a place of its own, or a `try`;
+-- nor for one that hands something over to be changed, unless `changing`: then what's handed
+-- over is read too (its name, which is still there after, and whatever its item numbers and
+-- keys are worked out from).
+function tree_reads(e: Made, change out: list of whole, changing: truth) returns truth
+    if e.what is m_local or e.what is m_take then
+        add(change out, e.n)
+        return true
+    else if e.what is m_from or e.what is m_try then
+        return false
+    else if e.what is m_change then
+        return changing and place_reads(e.kids[1], change out)
+    end
+    for each k in e.kids
+        if not tree_reads(k, change out, changing) then
+            return false
+        end
+    end
+    return true
+end
+
+-- Every place a place's way there reads, whatever's worked out on the way too.
+function place_reads(p: Made, change out: list of whole) returns truth
+    if p.what is m_at_local then
+        add(change out, p.n)
+        return true
+    else if p.what is m_at_item or p.what is m_at_entry then
+        if not tree_reads(p.kids[2], change out, true) then
+            return false
+        end
+    end
+    return place_reads(p.kids[1], change out)
+end
+
+-- The same where nothing is worked out on the way: its name, and the places its item numbers
+-- and keys are in.
+function plain_place_reads(p: Made, change out: list of whole) returns truth
+    if p.what is m_at_local then
+        add(change out, p.n)
+        return true
+    else if p.what is m_at_item or p.what is m_at_entry then
+        let index = p.kids[2].what
+        if index is m_local or index is m_take then
+            add(change out, p.kids[2].n)
+        else if index is not m_whole and index is not m_text and index is not m_constant then
+            return false
+        end
+    end
+    return plain_place_reads(p.kids[1], change out)
+end
+
+-- The places a tree may put something in besides its answer's: the names it hands over to be
+-- changed. Not so for a question or a `try`.
+function tree_puts(e: Made, change out: list of whole) returns truth
+    if e.what is m_from or e.what is m_try then
+        return false
+    else if e.what is m_change then
+        add(change out, place_root(e.kids[1]))
+        return place_puts(e.kids[1], change out)
+    end
+    for each k in e.kids
+        if not tree_puts(k, change out) then
+            return false
+        end
+    end
+    return true
+end
+
+function place_puts(p: Made, change out: list of whole) returns truth
+    if p.what is m_at_local then
+        return true
+    else if p.what is m_at_item or p.what is m_at_entry then
+        if not tree_puts(p.kids[2], change out) then
+            return false
+        end
+    end
+    return place_puts(p.kids[1], change out)
+end
+
+-- The sum an instruction does, without which of the maths sub-language's words it is.
+function sum_at(l: Steps, at: whole) returns whole
+    return l.ops[at] mod 100
+end
+
+-- Does a sum read a number out of bytes: of a size of its own, or with how many in a place
+-- (then that place is the one after the second it's said of)?
+function reads_bytes(op: whole) returns truth
+    return (op >= op_un1 and op <= op_big8) or (op >= op_si1 and op <= op_si_big4)
+end
+
+function reads_many(op: whole) returns truth
+    return op >= op_un_n and op <= op_si_big_n
+end
+
+-- The places an instruction reads, and those it writes after reading, where that's plain; not
+-- so for one that may read any of them or go anywhere (a call, a failure, anything of the
+-- interpreter's own), nor for giving back.
+function uses_said(l: Steps, at: whole, change u: Named) returns truth
+    if count(u.reads) > 0 then
+        u.reads = []
+    end
+    if count(u.writes) > 0 then
+        u.writes = []
+    end
+    let kind = l.kinds[at]
+    let a = l.a[at]
+    let b = l.b[at]
+    if kind is i_binary then
+        add(change u.reads, b)
+        add(change u.reads, l.c[at])
+        let op = sum_at(l, at)
+        if reads_many(op) or op is op_text_n then
+            add(change u.reads, l.c[at] + 1)
+        end
+        add(change u.writes, a)
+    else if kind is i_move or kind is i_not or kind is i_count or kind is i_field or kind is i_binary_k or kind is i_binary_f or kind is i_held then
+        add(change u.reads, b)
+        add(change u.writes, a)
+    else if kind is i_small or kind is i_number or kind is i_truth or kind is i_clear then
+        add(change u.writes, a)
+    else if kind is i_if or kind is i_unless or kind is i_if_nothing or kind is i_if_some or kind is i_if_op_k or kind is i_unless_op_k or kind is i_if_op_f or kind is i_unless_op_f or kind is i_repeat_next or kind is i_unless_case then
+        add(change u.reads, a)
+    else if kind is i_if_op or kind is i_unless_op or kind is i_push then
+        add(change u.reads, a)
+        add(change u.reads, b)
+    else if kind is i_take then
+        -- (What's taken is empty after.)
+        add(change u.reads, b)
+        add(change u.writes, a)
+        add(change u.writes, b)
+    else if kind is i_item then
+        add(change u.reads, b)
+        add(change u.reads, l.c[at])
+        add(change u.writes, a)
+    else if kind is i_set_field then
+        add(change u.reads, a)
+        add(change u.reads, l.c[at])
+    else if kind is i_set_item then
+        add(change u.reads, a)
+        add(change u.reads, b)
+        add(change u.reads, l.c[at])
+    else if kind is i_range_next then
+        add(change u.reads, a)
+        add(change u.reads, a + 1)
+        add(change u.reads, a + 2)
+        add(change u.writes, b)
+    else if kind is i_range_step then
+        add(change u.reads, a)
+        add(change u.reads, a + 2)
+    else if kind is i_each_next then
+        add(change u.reads, a)
+        add(change u.reads, a + 1)
+        add(change u.writes, b)
+    else if kind is i_eval then
+        if not tree_reads(l.trees[a + 1], change u.reads, false) then
+            return false
+        end
+        add(change u.writes, b)
+    else if kind is i_do then
+        return tree_reads(l.trees[a + 1], change u.reads, false)
+    else if kind is i_put then
+        add(change u.reads, b)
+        return plain_place_reads(l.places[a + 1], change u.reads)
+    else if kind is i_open then
+        return plain_place_reads(l.places[a + 1], change u.reads)
+    else
+        return kind is i_jump or kind is i_round or kind is i_try or kind is i_tried
+    end
+    return true
+end
+
+-- The same, for which places may be read again, of some that `uses_said` can't say it of: a
+-- tree that hands places over to be changed, something put where an item number or a key is
+-- worked out, something shown or asked, what a question found put in order. Every place they
+-- may read, and those they write whatever happens. Not so for the rest.
+function reads_said(l: Steps, at: whole, change u: Named) returns truth
+    u.reads = []
+    u.writes = []
+    let kind = l.kinds[at]
+    let a = l.a[at]
+    let b = l.b[at]
+    if kind is i_eval then
+        add(change u.writes, b)
+        return tree_reads(l.trees[a + 1], change u.reads, true)
+    else if kind is i_do then
+        return tree_reads(l.trees[a + 1], change u.reads, true)
+    else if kind is i_put then
+        add(change u.reads, b)
+        return place_reads(l.places[a + 1], change u.reads)
+    else if kind is i_open then
+        return place_reads(l.places[a + 1], change u.reads)
+    else if kind is i_show then
+        add(change u.reads, a)
+        return true
+    else if kind is i_ask then
+        add(change u.reads, b)
+        add(change u.writes, a)
+        return true
+    else if kind is i_sorted then
+        add(change u.reads, b)
+        add(change u.reads, l.c[at])
+        add(change u.writes, a)
+        return true
+    end
+    return false
+end
+
+-- The places an instruction may leave something in: what it writes, the name a place it puts
+-- something in belongs to, the names a tree in it hands over to be changed. Not so for one
+-- that may write any of them. (A place something's taken out of isn't empty after: machine
+-- code leaves a plain value's bytes where they were.)
+function puts_said(l: Steps, at: whole, change out: list of whole) returns truth
+    if count(out) > 0 then
+        out = []
+    end
+    let kind = l.kinds[at]
+    let a = l.a[at]
+    let b = l.b[at]
+    if kind is i_small or kind is i_number or kind is i_truth or kind is i_move or kind is i_take or kind is i_not or kind is i_count or kind is i_field or kind is i_binary or kind is i_binary_k or kind is i_binary_f or kind is i_item or kind is i_held or kind is i_sorted or kind is i_ask then
+        add(change out, a)
+    else if kind is i_set_field or kind is i_push or kind is i_set_item or kind is i_range_step or kind is i_repeat_next then
+        add(change out, a)
+    else if kind is i_put or kind is i_open then
+        if not place_puts(l.places[a + 1], change out) then
+            return false
+        end
+        add(change out, place_root(l.places[a + 1]))
+    else if kind is i_eval then
+        if not tree_puts(l.trees[a + 1], change out) then
+            return false
+        end
+        add(change out, b)
+    else if kind is i_do then
+        return tree_puts(l.trees[a + 1], change out)
+    else if kind is i_try or kind is i_range_next then
+        -- (What a failure said, as it's caught; a loop's next number.)
+        add(change out, b)
+    else if kind is i_each_next then
+        add(change out, b)
+        add(change out, a + 1)
+    else if kind is i_entry_next then
+        add(change out, a + 1)
+        add(change out, a + 2)
+        add(change out, a + 3)
+    else if kind is i_change_open then
+        -- (The item out, and how the loop stands; what goes round it writes the same.)
+        add(change out, b)
+        for place from l.c[at] to l.c[at] + 2
+            add(change out, place)
+        end
+    else if kind is i_call or kind is i_start or kind is i_shared then
+        add(change out, l.c[at])
+    else if kind is i_kit then
+        add(change out, l.d[at])
+    else if kind >= i_column_open or kind is 59 then
+        return false
+    end
+    return true
+end
+
+-- The list an instruction reads an item of, sets one of or adds one to, or reads a number out
+-- of the bytes of (-1: none).
+function list_used(l: Steps, at: whole) returns whole
+    let kind = l.kinds[at]
+    if kind is i_item then
+        return l.b[at]
+    else if kind is i_push or kind is i_set_item then
+        return l.a[at]
+    else if kind is i_binary or kind is i_binary_k then
+        if reads_bytes(sum_at(l, at)) then
+            return l.b[at]
+        end
+    end
+    return -1
+end
+
+-- For each of the function's names: how many bytes each item takes, if it's a list of numbers
+-- of a size by its type wherever an instruction uses it so (nought: it isn't, or nothing does).
+function list_sizes(l: Steps, bytes: list of whole) returns list of whole
+    var sizes: list of whole = []
+    repeat l.locals times
+        add(change sizes, 0)
+    end
+    for at from 1 to count(l.kinds)
+        let name = list_used(l, at)
+        if name >= 0 and name < l.locals then
+            -- (-1: more than one size, or none.)
+            if bytes[at] is 0 or (sizes[name + 1] is not 0 and sizes[name + 1] is not bytes[at]) then
+                sizes[name + 1] = -1
+            else
+                sizes[name + 1] = bytes[at]
+            end
+        end
+    end
+    for each change size in sizes
+        size = max(size, 0)
+    end
+    return sizes
+end
+
+-- Is the step of the counting loop whose top is at an instruction written out (so nothing
+-- reads the place it's in as the loop goes round)?
+function step_written(l: Steps, top: whole) returns truth
+    if top < 2 or top > count(l.kinds) then
+        return false
+    end
+    if l.kinds[top] is not i_range_next or l.kinds[top - 1] is not i_small then
+        return false
+    end
+    return l.a[top - 1] is l.a[top] + 2 and l.b[top - 1] is not 0
+end
+
+-- ---- which places ------------------------------------------------------------------------
+
+-- Is a place in a set, at an instruction (from 1; `many`: how many instructions there are)?
+function is_in(sets: list of whole, many: whole, at: whole, place: whole) returns truth
+    return bits_and(shift_right(sets[place div 64 * many + at], place mod 64), 1) is 1
+end
+
+-- Those of some places that are among the 64 a number of a set holds, added to it.
+function with_places(set: whole, places: list of whole, part: whole) returns whole
+    var out = set
+    for each place in places
+        if place div 64 is part then
+            out = bits_or(out, shift_left(1, place mod 64))
+        end
+    end
+    return out
+end
+
+-- Does an instruction never go on to the one after it?
+function goes_away(kind: whole) returns truth
+    return kind is i_jump or kind is i_return or kind is i_return_nothing or kind is i_fail
+end
+
+-- Which places may be read again as each instruction begins and after it: followed back from
+-- what every instruction reads, along every way there is to go. One nothing can be said of
+-- reads every place, and so does the end, and giving back from a question's own instructions
+-- (which leave its answer in the frame). Giving back from one of the program's functions
+-- (`own`) reads its names, as what's handed over to be changed is put back where it came
+-- from, and the answer.
+function lives(p: Coding, k: whole, change f: Flow)
+    let l = p.chunks[k]
+    let many = count(l.kinds)
+    let own = k <= p.functions and not l.part
+    -- Where a failure may go in this frame: each `try`'s other way.
+    var handlers: list of whole = []
+    -- How a `for each change` loop stands is read from its three places whenever the loop is
+    -- cut short, which may be at any instruction: they're read at every one.
+    var always: list of whole = []
+    for at from 1 to many
+        let kind = l.kinds[at]
+        if kind is i_try then
+            add(change handlers, l.a[at] + 1)
+        else if kind is i_change_open then
+            add(change always, l.c[at])
+        else if kind is i_change_next_in or kind is i_change_back_in then
+            add(change always, l.b[at] div 65536)
+        end
+    end
+    for n from 1 to count(always)
+        add(change always, always[n] + 1)
+        add(change always, always[n] + 2)
+    end
+    -- What each instruction does to the set after it, to make the one before it: some taken
+    -- out, then some put in; or `how` it is otherwise: 1 reads everything; 2 what a failure
+    -- reads is put in too; 3 the set after it doesn't matter; 4 both of those.
+    var how: list of whole = []
+    var puts: list of list of whole = []
+    var drops: list of list of whole = []
+    var u = Named()
+    for at from 1 to many
+        let kind = l.kinds[at]
+        var this = 0
+        if own and (kind is i_return or kind is i_return_nothing or kind is i_fail) then
+            u.reads = []
+            u.writes = []
+            this = 3
+            if kind is i_fail then
+                this = 4
+            end
+            if kind is not i_return_nothing then
+                add(change u.reads, l.a[at])
+            end
+        else if own and kind is i_call then
+            -- (What a call, or a sub-language's word, reads is what it's handed; it writes its
+            -- answer, and may fail.)
+            u.reads = []
+            u.writes = [l.c[at]]
+            this = 2
+            for n from 0 to p.chunks[l.a[at] + 1].params - 1
+                add(change u.reads, l.b[at] + n)
+            end
+        else if own and kind is i_kit then
+            u.reads = []
+            u.writes = [l.d[at]]
+            this = 2
+            for n from 0 to l.b[at] - 1
+                add(change u.reads, l.c[at] + n)
+            end
+        else if not uses_said(l, at, change u) then
+            if not reads_said(l, at, change u) then
+                this = 1
+            end
+        end
+        add(change how, this)
+        add(change puts, u.reads)
+        add(change drops, u.writes)
+    end
+    for part from 0 to (max(l.most, l.frame) - 1) div 64
+        let base = part * many
+        var names = 0
+        for place from part * 64 to min(l.locals, part * 64 + 64) - 1
+            names = bits_or(names, shift_left(1, place mod 64))
+        end
+        let standing = with_places(0, always, part)
+        var gains: list of whole = []
+        var losses: list of whole = []
+        for at from 1 to many
+            add(change gains, with_places(0, puts[at], part))
+            add(change losses, bits_xor(with_places(0, drops[at], part), -1))
+            add(change f.live_in, 0)
+            add(change f.live_out, 0)
+        end
+        var changed = true
+        while changed
+            changed = false
+            for at from many to 1 step -1
+                -- (Past the last instruction, whoever ran these may read any place.)
+                var after = 0
+                if not goes_away(l.kinds[at]) then
+                    if at is many then
+                        after = -1
+                    else
+                        after = f.live_in[base + at + 1]
+                    end
+                end
+                let target = goes_to(l, at)
+                if target >= many then
+                    after = -1
+                else if target >= 0 then
+                    after = bits_or(after, f.live_in[base + target + 1])
+                end
+                var before = -1
+                let this = how[at]
+                if this is 0 then
+                    before = bits_or(bits_and(after, losses[at]), gains[at])
+                else if this is not 1 then
+                    before = bits_or(names, gains[at])
+                    if this is 2 then
+                        before = bits_or(bits_and(after, losses[at]), before)
+                    end
+                    if this is not 3 then
+                        for each h in handlers
+                            if h > many then
+                                before = -1
+                            else
+                                before = bits_or(before, f.live_in[base + h])
+                            end
+                        end
+                    end
+                end
+                before = bits_or(before, standing)
+                after = bits_or(after, standing)
+                if before is not f.live_in[base + at] or after is not f.live_out[base + at] then
+                    f.live_in[base + at] = before
+                    f.live_out[base + at] = after
+                    changed = true
+                end
+            end
+        end
+    end
+end
+
+-- Which places may hold something as each instruction is come to: those some way there has
+-- put something in since the function was called (what it's handed, from the start). Every
+-- other place holds nothing then, so a function giving back has only these to leave empty. It
+-- has to be right in one direction: a place that holds something must be among them. One
+-- instruction nothing can be said of may have written any place, and a place is never taken
+-- out again. (What a loop keeps in registers is written back as it's left, whether or not
+-- this time round got as far as giving the name its first value: counted at the loop's top.)
+function fills(l: Steps, loops: list of LoopFound) returns list of whole
+    let many = count(l.kinds)
+    var out: list of whole = []
+    var does: list of list of whole = []
+    var any: list of truth = []
+    -- (Each `try`, and where its other way goes, both from 1: a failure comes there from the
+    -- instructions between them.)
+    var tries: list of whole = []
+    var others: list of whole = []
+    let none: list of whole = []
+    for at from 1 to many
+        var puts = none
+        add(change any, not puts_said(l, at, change puts))
+        add(change does, puts)
+        if l.kinds[at] is i_try then
+            add(change tries, at)
+            add(change others, l.a[at] + 1)
+        end
+    end
+    for each one in loops
+        for each pin in one.pins
+            if pin div 8 < at_list then
+                add(change does[one.top + 1], pin div 8)
+            end
+        end
+    end
+    for part from 0 to (max(l.most, l.frame) - 1) div 64
+        let base = part * (many + 1)
+        var gains: list of whole = []
+        for at from 1 to many
+            if any[at] then
+                add(change gains, -1)
+            else
+                add(change gains, with_places(0, does[at], part))
+            end
+        end
+        repeat many + 1 times
+            add(change out, 0)
+        end
+        for place from part * 64 to min(l.params, part * 64 + 64) - 1
+            out[base + 1] = bits_or(out[base + 1], shift_left(1, place mod 64))
+        end
+        var changed = true
+        while changed
+            changed = false
+            for at from 1 to many
+                let after = bits_or(out[base + at], gains[at])
+                let kind = l.kinds[at]
+                if not goes_away(kind) then
+                    if bits_or(out[base + at + 1], after) is not out[base + at + 1] then
+                        out[base + at + 1] = bits_or(out[base + at + 1], after)
+                        changed = true
+                    end
+                end
+                var target = goes_to(l, at)
+                if kind is i_shared then
+                    target = l.shares[l.a[at] + 1].after
+                end
+                if target >= 0 and target <= many then
+                    if bits_or(out[base + target + 1], after) is not out[base + target + 1] then
+                        out[base + target + 1] = bits_or(out[base + target + 1], after)
+                        changed = true
+                    end
+                end
+                for n from 1 to count(tries)
+                    let other = others[n]
+                    if (tries[n] < at and at < other) or other <= tries[n] then
+                        if bits_or(out[base + other], after) is not out[base + other] then
+                            out[base + other] = bits_or(out[base + other], after)
+                            changed = true
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+-- ---- what each working place holds -------------------------------------------------------
+
+-- What a place holds by the kind of its value (`kind_whole` and the rest).
+function holds_of(kind: whole) returns whole
+    if kind is kind_whole then
+        return h_whole
+    else if kind is kind_number then
+        return h_number
+    else if kind is kind_truth then
+        return h_truth
+    else if kind is kind_counted then
+        return h_counted
+    else if kind is 5 then
+        return h_empty
+    end
+    return h_other
+end
+
+-- What's held where two ways of getting here meet.
+function holds_either(a: whole, b: whole) returns whole
+    if a is b or b is h_unreached then
+        return a
+    else if a is h_unreached then
+        return b
+    else if a is h_other or b is h_other then
+        return h_other
+    else if a is h_counted or b is h_counted then
+        if a is h_empty or b is h_empty then
+            return h_counted
+        end
+        return h_other
+    end
+    return h_plain
+end
+
+-- What's being followed: the rows so far, what the instruction being gone through leaves, which
+-- instructions have been come to, and those still to be gone through (from 1; the first
+-- `waiting` of `left`). And no bytes at all, for a list of them to start as.
+record Following
+    many: whole
+    working: whole
+    first: whole
+    rows: list of byte = []
+    now: list of byte = []
+    come: list of truth = []
+    left: list of whole = []
+    waiting: whole = 0
+    none: list of byte = []
+end
+
+-- A place holds this now (only a working place is followed).
+function now_holds(change f: Following, place: whole, what: whole)
+    let n = place - f.first + 1
+    if n >= 1 and n <= f.working then
+        f.now[n] = what
+    end
+end
+
+-- An instruction (from 1) is come to with what's held now: that joins what's held along every
+-- other way there, and if it's changed by it the instruction is to be gone through again.
+function reached(change f: Following, at: whole)
+    if at > f.many then
+        return
+    end
+    let base = (at - 1) * f.working
+    var changed = not f.come[at]
+    for n from 1 to f.working
+        let was = f.rows[base + n]
+        let now = f.now[n]
+        if was is not now then
+            let either = holds_either(was, now)
+            if either is not was then
+                f.rows[base + n] = either
+                changed = true
+            end
+        end
+    end
+    if changed then
+        f.come[at] = true
+        f.waiting = f.waiting + 1
+        if f.waiting > count(f.left) then
+            add(change f.left, at)
+        else
+            f.left[f.waiting] = at
+        end
+    end
+end
+
+-- The same with one place holding something else there.
+function reached_with(change f: Following, at: whole, place: whole, what: whole)
+    let n = place - f.first + 1
+    if n >= 1 and n <= f.working then
+        let was = f.now[n]
+        f.now[n] = what
+        reached(change f, at)
+        f.now[n] = was
+    else
+        reached(change f, at)
+    end
+end
+
+-- A tree's or a place's working places, emptied.
+function now_emptied(change f: Following, e: Made)
+    var emptied: list of whole = []
+    taken_in(e, change emptied)
+    for each place in emptied
+        now_holds(change f, place, h_empty)
+    end
+end
+
+-- Is there little enough of a function to follow it?
+function can_follow(l: Steps) returns truth
+    return count(l.kinds) * max(max(l.most, l.frame) - l.locals, 1) <= 2_000_000
+end
+
+-- What each working place holds as each instruction is come to, followed along every way the
+-- instructions can be gone through: a row for each, a byte for each working place. Or nothing,
+-- if that's too much to follow.
+--
+-- It has to be right in one direction: a place said to hold a whole number, a number or a
+-- truth must hold one whenever the instruction is come to, because machine code will read it
+-- as that. So every kind of instruction that puts anything anywhere is gone through here, and
+-- wherever nothing sure can be said it's "anything", which only costs speed.
+function holds_followed(p: Coding, k: whole) returns maybe list of byte
+    let l = p.chunks[k]
+    let many = count(l.kinds)
+    let working = max(max(l.most, l.frame) - l.locals, 0)
+    if not can_follow(l) then
+        return nothing
+    end
+    -- (A frame's working places begin with nothing in them.)
+    var now: list of byte = []
+    repeat working times
+        add(change now, h_empty)
+    end
+    var rows = now
+    repeat (many - 1) * working times
+        add(change rows, h_unreached)
+    end
+    var come: list of truth = []
+    for n from 1 to many
+        add(change come, n is 1)
+    end
+    var f = Following(
+        many: many,
+        working: working,
+        first: l.locals,
+        rows: rows,
+        now: now,
+        come: come,
+        left: [1],
+        waiting: 1,
+    )
+    rows = []
+    now = []
+    come = []
+    -- The `try`s each instruction is inside: the innermost's instruction (0: none), and of each
+    -- `try` the one it's inside. (A `try` and its `Tried` are a stretch of the instructions, one
+    -- inside another. If they aren't found so, nothing is known where a failure is caught.)
+    var inside: list of whole = []
+    var open = 0
+    var paired = true
+    for at from 1 to many
+        add(change inside, open)
+        if l.kinds[at] is i_try then
+            open = at
+        else if l.kinds[at] is i_tried then
+            if open is 0 then
+                paired = false
+            else
+                open = inside[open]
+            end
+        end
+    end
+    if open is not 0 then
+        paired = false
+    end
+    while f.waiting > 0
+        let at = f.left[f.waiting]
+        f.waiting = f.waiting - 1
+        let base = (at - 1) * working
+        for n from 1 to working
+            f.now[n] = f.rows[base + n]
+        end
+        hold_step(change f, p, k, at, inside, paired)
+    end
+    -- (One never come to is marked so.)
+    for at from 1 to many
+        if not f.come[at] then
+            for n from 1 to working
+                f.rows[(at - 1) * working + n] = h_unreached
+            end
+        end
+    end
+    return f.rows
+end
+
+-- An instruction gone through: what it does to the working places, and where it goes.
+function hold_step(change f: Following, p: Coding, k: whole, at: whole, inside: list of whole, paired: truth)
+    let l = p.chunks[k]
+    let kind = l.kinds[at]
+    let a = l.a[at]
+    let b = l.b[at]
+    let c = l.c[at]
+    let reads = holds_of(p.tables[k].reads[at])
+    var next = true
+    -- (A failure is caught from a `fail` here or in a function called from here, and nowhere
+    -- else: the working places are then as they stood before the instruction, or as they stand
+    -- after it. The `try`s round it, the outermost first.)
+    var caught: list of whole = []
+    var before = f.none
+    if paired and (kind is i_call or kind is i_fail) then
+        var one = inside[at]
+        while one is not 0
+            insert(change caught, 1, one)
+            one = inside[one]
+        end
+        if count(caught) > 0 then
+            before = f.now
+        end
+    end
+    if kind is i_binary or kind is i_binary_k or kind is i_binary_f or kind is i_field or kind is i_item or kind is i_held then
+        now_holds(change f, a, reads)
+    else if kind is i_eval then
+        now_emptied(change f, l.trees[a + 1])
+        now_holds(change f, b, reads)
+    else if kind is i_do then
+        now_emptied(change f, l.trees[a + 1])
+    else if kind is i_move or kind is i_take then
+        var what = h_other
+        if b < l.locals then
+            what = holds_of(named_kind(l, b))
+        else if b - l.locals < f.working then
+            what = f.now[b - l.locals + 1]
+        end
+        if what is h_empty then
+            what = h_plain
+        end
+        now_holds(change f, a, what)
+        if kind is i_take then
+            now_holds(change f, b, h_empty)
+        end
+    else if kind is i_clear then
+        now_holds(change f, a, h_empty)
+    else if kind is i_small or kind is i_count then
+        now_holds(change f, a, h_whole)
+    else if kind is i_number then
+        now_holds(change f, a, h_number)
+    else if kind is i_truth or kind is i_not then
+        now_holds(change f, a, h_truth)
+    else if kind is i_put then
+        now_emptied(change f, l.places[a + 1])
+        now_holds(change f, b, h_empty)
+    else if kind is i_open then
+        now_emptied(change f, l.places[a + 1])
+    else if kind is i_set_field or kind is i_set_item then
+        now_holds(change f, c, h_empty)
+    else if kind is i_push then
+        now_holds(change f, b, h_empty)
+    else if kind is i_sorted then
+        now_holds(change f, b, h_empty)
+        now_holds(change f, c, h_empty)
+        now_holds(change f, a, h_other)
+    else if kind is i_shared then
+        -- (Done by the cores: the list is gone, the answer is there, and it goes on from
+        -- further down. Or not: as it was, and on to the next.)
+        let was = f.now
+        now_holds(change f, b, h_empty)
+        now_holds(change f, c, h_other)
+        reached(change f, l.shares[a + 1].after + 1)
+        f.now = was
+    else if kind is i_jump or kind is i_return or kind is i_return_nothing or kind is i_fail then
+        next = false
+    else if kind is i_each_next then
+        -- (Over: nothing is touched. Another item: the count goes up, and the item is in its
+        -- place.)
+        reached(change f, c + 1)
+        now_holds(change f, a + 1, h_whole)
+        now_holds(change f, b, reads)
+    else if kind is i_entry_next then
+        reached(change f, b + 1)
+        for place from a + 1 to a + 3
+            now_holds(change f, place, h_other)
+        end
+    else if kind is i_range_next then
+        reached(change f, c + 1)
+        now_holds(change f, b, h_whole)
+    else if kind is i_range_step then
+        -- (Past what a whole number holds, it goes on to the next with nothing changed;
+        -- otherwise back to the top with the next number.)
+        reached_with(change f, b + 1, a, h_whole)
+    else if kind is i_repeat_next then
+        reached(change f, b + 1)
+        now_holds(change f, a, h_whole)
+    else if kind is i_change_open then
+        now_emptied(change f, l.places[a + 1])
+        now_holds(change f, b, h_other)
+        -- (How the loop stands: two counts and a truth, from here on.)
+        now_holds(change f, c, h_whole)
+        now_holds(change f, c + 1, h_truth)
+        now_holds(change f, c + 2, h_whole)
+    else if kind is i_call or kind is i_start then
+        -- (What it's handed is moved out of its places; a call's answer is of the kind the
+        -- function's type says, and something started gives its answer later.)
+        for n from 0 to p.chunks[a + 1].params - 1
+            now_holds(change f, b + n, h_empty)
+        end
+        var gives = h_other
+        if kind is i_call then
+            gives = h_empty
+            if p.chunks[a + 1].gives >= 0 then
+                gives = holds_of(p.chunks[a + 1].gives)
+            end
+        end
+        now_holds(change f, c, gives)
+    else if kind is i_try then
+        -- (Where a failure is caught, what's held comes from the `fail`s and the calls inside.)
+        if not paired then
+            let was = f.now
+            for n from 1 to f.working
+                f.now[n] = h_other
+            end
+            reached(change f, a + 1)
+            f.now = was
+        end
+        now_holds(change f, b, h_other)
+    else if kind is i_kit then
+        for n from 0 to b - 1
+            now_holds(change f, c + n, h_empty)
+        end
+        now_holds(change f, l.d[at], h_other)
+    else if kind is i_ask then
+        now_holds(change f, b, h_empty)
+        now_holds(change f, a, h_other)
+    else if kind is i_show or kind is i_label or kind is i_button or kind is i_type_on or kind is i_tick or kind is i_every or kind is i_pick or kind is i_dialog_close or kind is i_menu_close or kind is i_window_close then
+        now_holds(change f, a, h_empty)
+    else if kind is i_slider then
+        now_holds(change f, a, h_empty)
+        now_holds(change f, b, h_empty)
+        now_holds(change f, b + 1, h_empty)
+    end
+    if count(caught) > 0 then
+        let after = f.now
+        for each one in caught
+            f.now = before
+            reached_with(change f, l.a[one] + 1, l.b[one], h_other)
+            f.now = after
+            reached_with(change f, l.a[one] + 1, l.b[one], h_other)
+        end
+    end
+    -- (Those that go elsewhere holding something else have been there already.)
+    if kind is i_jump or kind is i_change_next then
+        reached(change f, a + 1)
+    else if kind is i_if or kind is i_unless or kind is i_if_nothing or kind is i_if_some or kind is i_if_op_f or kind is i_unless_op_f then
+        reached(change f, b + 1)
+    else if kind is i_if_op or kind is i_unless_op or kind is i_if_op_k or kind is i_unless_op_k or kind is i_unless_case or kind is i_change_next_in then
+        reached(change f, c + 1)
+    end
+    if next then
+        reached(change f, at + 1)
+    end
+end
+
+-- ---- loops -------------------------------------------------------------------------------
+
+-- Does a place hold a whole number for sure as an instruction (from 1) is come to?
+function sure_whole(l: Steps, holds: list of byte, at: whole, place: whole) returns truth
+    if place < l.locals then
+        return named_kind(l, place) is kind_whole
+    end
+    let working = max(l.most, l.frame) - l.locals
+    if place - l.locals >= working then
+        return false
+    end
+    return holds[(at - 1) * working + place - l.locals + 1] is h_whole
+end
+
+-- The loops among a function's instructions, the longest first, each with what it keeps in
+-- registers from one round to the next and which register: the whole numbers it reads and
+-- writes most, of those that may be read as a round begins (a counting loop's number, its end
+-- and its step among them), and where the lists of bytes it uses are, five at most. An inner
+-- loop keeps a place in the register the loop around it does, where it can. And for each
+-- instruction, the loop it's innermost in.
+function loops_found(l: Steps, change f: Flow)
+    let many = count(l.kinds)
+    var found: list of LoopFound = []
+    for at from 1 to many
+        let target = goes_to(l, at)
+        if target < at and target > 0 then
+            var known = false
+            for each change one in found
+                if one.top is target then
+                    one.last = max(one.last, at - 1)
+                    known = true
+                end
+            end
+            if not known then
+                add(change found, LoopFound(top: target, last: at - 1))
+            end
+        end
+    end
+    -- (Outer ones first, so an inner one knows what's around it.)
+    for each one in found
+        var n = 1
+        while n <= count(f.loops)
+            let other = f.loops[n]
+            let longer = (one.last - one.top) - (other.last - other.top)
+            if longer > 0 or (longer is 0 and one.top < other.top) then
+                leave
+            end
+            n = n + 1
+        end
+        insert(change f.loops, n, one)
+    end
+    for n from 1 to count(f.loops)
+        f.loops[n].pins = loop_pins(l, f, n)
+    end
+    repeat many + 1 times
+        add(change f.inner, 0)
+    end
+    for n from 1 to count(f.loops)
+        let long = f.loops[n].last - f.loops[n].top
+        for at from f.loops[n].top + 1 to f.loops[n].last + 1
+            let other = f.inner[at]
+            if other is 0 then
+                f.inner[at] = n
+            else if f.loops[other].last - f.loops[other].top > long then
+                f.inner[at] = n
+            end
+        end
+    end
+end
+
+-- What one of the loops keeps in registers (those around it are done already).
+function loop_pins(l: Steps, f: Flow, which: whole) returns list of whole
+    let many = count(l.kinds)
+    let top = f.loops[which].top
+    let last = f.loops[which].last
+    let places = max(l.most, l.frame)
+    -- How much each place is read and written, and each name's list used; and the names whose
+    -- lists the loop puts something else in the place of, or may: not worth keeping.
+    var weights: list of whole = []
+    var lists: list of whole = []
+    var spoiled: list of truth = []
+    repeat places times
+        add(change weights, 0)
+        add(change lists, 0)
+        add(change spoiled, false)
+    end
+    var u = Named()
+    var put: list of whole = []
+    for at from top + 1 to min(last + 1, many)
+        let kind = l.kinds[at]
+        -- (A list of bytes read, added to or changed where it is: its address serves every
+        -- time round, and saves more than a whole number in a register does.)
+        var own = list_used(l, at)
+        if own >= l.locals then
+            own = -1
+        else if own >= 0 then
+            if f.sizes[own + 1] is 0 then
+                own = -1
+            end
+        end
+        if uses_said(l, at, change u) then
+            -- (The loop's own going round is done every round; most else isn't.)
+            var weight = 1
+            if kind is i_range_next or kind is i_range_step or kind is i_repeat_next or kind is i_each_next then
+                weight = 4
+            end
+            -- (A step that's written out is in the code: its place isn't read.)
+            var unread = -1
+            if kind is i_range_next then
+                if step_written(l, at) then
+                    unread = l.a[at] + 2
+                end
+            else if kind is i_range_step then
+                if step_written(l, l.b[at] + 1) then
+                    unread = l.a[at] + 2
+                end
+            end
+            for each place in u.reads
+                if place is not unread and place < places then
+                    weights[place + 1] = weights[place + 1] + weight
+                end
+            end
+            for each place in u.writes
+                if place < places then
+                    weights[place + 1] = weights[place + 1] + weight
+                    if place is not own then
+                        spoiled[place + 1] = true
+                    end
+                end
+            end
+        end
+        if puts_said(l, at, change put) then
+            for each place in put
+                if place < places and place is not own then
+                    spoiled[place + 1] = true
+                end
+            end
+        end
+        if own >= 0 then
+            lists[own + 1] = lists[own + 1] + 4
+        end
+    end
+    -- (The name a counting loop gives each number in turn has a register of its own all the
+    -- way round, though nothing reads it as a round begins.)
+    var counted_in = -1
+    if l.kinds[top + 1] is i_range_next then
+        if l.b[top + 1] < l.locals then
+            counted_in = l.b[top + 1]
+        end
+    end
+    for place from 0 to places - 1
+        if weights[place + 1] > 0 then
+            if not (is_in(f.live_in, many, top + 1, place) or place is counted_in) or not sure_whole(l, f.holds, top + 1, place) then
+                weights[place + 1] = 0
+            end
+        end
+        if lists[place + 1] > 0 then
+            if spoiled[place + 1] or not is_in(f.live_in, many, top + 1, place) then
+                lists[place + 1] = 0
+            end
+        end
+    end
+    -- The loop around it, if any: the nearest one done that holds this one.
+    var around: list of whole = []
+    for n from which - 1 to 1 step -1
+        if f.loops[n].top <= top and f.loops[n].last >= last then
+            around = f.loops[n].pins
+            leave
+        end
+    end
+    var theirs: list of truth = []
+    var taken: list of truth = []
+    repeat code_kept times
+        add(change theirs, false)
+        add(change taken, false)
+    end
+    for each pin in around
+        theirs[pin mod 8 + 1] = true
+    end
+    -- (The most used first; of those used as much, the first place, and a list after them.)
+    var pins: list of whole = []
+    repeat code_pins times
+        var best = 0
+        var what = -1
+        for place from 0 to places - 1
+            if weights[place + 1] > best then
+                best = weights[place + 1]
+                what = place
+            end
+        end
+        for place from 0 to places - 1
+            if lists[place + 1] > best then
+                best = lists[place + 1]
+                what = at_list + place
+            end
+        end
+        if what < 0 then
+            leave
+        end
+        if what < at_list then
+            weights[what + 1] = 0
+        else
+            lists[what - at_list + 1] = 0
+        end
+        -- The register the loop around it has it in, or the first that one doesn't use, or the
+        -- first that's free.
+        var into = -1
+        for each pin in around
+            if pin div 8 is what then
+                if not taken[pin mod 8 + 1] then
+                    into = pin mod 8
+                end
+                leave
+            end
+        end
+        for pass from 1 to 2
+            for r from 0 to code_kept - 1
+                if into < 0 and not taken[r + 1] and (pass is 2 or not theirs[r + 1]) then
+                    into = r
+                end
+            end
+        end
+        if into >= 0 then
+            taken[into + 1] = true
+            add(change pins, what * 8 + into)
+        end
+    end
+    return pins
+end
+
+-- ---- all of it ---------------------------------------------------------------------------
+
+-- Can a function's instructions have machine code at all?
+function can_code(l: Steps) returns truth
+    return max(l.most, l.frame) <= code_places and l.most >= l.frame and count(l.kinds) > 0
+end
+
+-- A program's instructions, with the tables beside them (`constants`: the sorts of its own
+-- values, and of what's kept once for the whole of it).
+function coding_of(w: Making, program: ProgramMade, functions: whole) returns Coding
+    var tables: list of Tables = []
+    let constants = w.constants & program.kept.sorts
+    for each l in program.chunks
+        add(change tables, tables_of(l, w, constants))
+    end
+    return Coding(chunks: program.chunks, tables: tables, functions: functions)
+end
+
+-- What's known of a function's instructions, all but what `fills` says.
+function flow_of(p: Coding, k: whole, holds: list of byte) returns Flow
+    var f = Flow(holds: holds)
+    lives(p, k, change f)
+    f.sizes = list_sizes(p.chunks[k], p.tables[k].bytes)
+    loops_found(p.chunks[k], change f)
+    return f
+end

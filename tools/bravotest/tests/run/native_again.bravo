@@ -1,0 +1,89 @@
+-- `add(change l, l[i])`: a list added to from itself, and from another just like it. Machine
+-- code knows what an item just read is, and that it fits where it came from; not for longer
+-- than until the next thing is done. And `div` and `mod` by one, the smallest power of two.
+-- And a function's first name as the second of two things, where it may be nothing, as
+-- the list whose last item is taken out, and as that item's number.
+use machine
+
+function again(change l: list of byte, n: whole)
+    for i from 1 to n
+        add(change l, l[i])
+    end
+end
+
+function one_more(change l: list of byte, i: whole) returns whole
+    add(change l, l[i])
+    return count(l)
+end
+
+function from_both(change l: list of byte, m: list of byte, i: whole) returns whole
+    add(change l, m[i])
+    add(change l, l[i])
+    return l[i]
+end
+
+function whole_ones(change l: list of whole, i: whole) returns whole
+    add(change l, l[i])
+    add(change l, l[count(l)] * 300)
+    add(change l, l[i + 1])
+    return count(l)
+end
+
+function by_one(x: whole) returns whole
+    return x div 1 + (x + 5) mod 1 + x mod 2
+end
+
+function same_as(first: maybe whole, other: whole) returns whole
+    var n = 0
+    if other is first then
+        n = n + 1
+    end
+    if other is not first then
+        n = n + 10
+    end
+    let so = other is first
+    if so then
+        n = n + 100
+    end
+    return n
+end
+
+function after(first: text, other: text) returns text
+    if other > first then
+        return other & first
+    end
+    return "{other is first}"
+end
+
+function one_less(change l: list of whole) returns whole
+    remove(change l, count(l))
+    return count(l)
+end
+
+function without(n: whole, change l: list of whole) returns whole
+    remove(change l, n)
+    return count(l)
+end
+
+function main()
+    var l: list of byte = [1, 2, 3]
+    let was = l
+    again(change l, 3)
+    show one_more(change l, 2)
+    let m: list of byte = [9, 8]
+    show from_both(change l, m, 1)
+    show l
+    show was
+    var w = [5, 70000]
+    show whole_ones(change w, 1)
+    show w
+    repeat 200 times
+        again(change l, 9)
+    end
+    show "{count(l)} {l[count(l)]}"
+    show by_one(7) + by_one(-8)
+    show "{same_as(3, 3)} {same_as(4, 3)} {same_as(nothing, 3)} {same_as(nothing, 0)}"
+    show "{one_less(change w)} {one_less(change w)} {w}"
+    show "{without(3, change w)} {without(1, change w)} {w}"
+    show "{after("a", "b")} {after("b", "a")} {after("a", "a")}"
+end

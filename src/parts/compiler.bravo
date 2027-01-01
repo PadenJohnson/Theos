@@ -6,6 +6,7 @@
 use machine
 use "compiler_form"
 use "compiler_files"
+use "compiler_native"
 use "compiler_image"
 use "compiler_steps"
 
@@ -694,11 +695,12 @@ function checked_counted(source: text, name: text, names: list of text, texts: l
     return count(made)
 end
 
--- A program compiled: made ready to run, as the bytes Theos keeps one in (no machine
--- code), or no bytes at all if something's wrong with it (`everything` says what).
--- `processor`: the number of the one it's for, as the image has it; `stepping`: made to
--- be stepped through.
-function made_ready(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth) returns list of byte
+-- A program compiled, from its text in one go: made ready to run, as the bytes Theos keeps
+-- one in, or no bytes at all if something's wrong with it (`everything` says what).
+-- `processor`: the number of the one it's for, as the image has it (1 ARM, 2 a PC);
+-- `stepping`: made to be stepped through; `layout`: how values are laid out in memory
+-- (`layout_of`), for machine code to be made as well, or nothing for none.
+function made_ready(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, layout: list of whole) returns list of byte
     var files: list of text = []
     var wrongs: list of Wrong = []
     let nothing_made: list of byte = []
@@ -713,7 +715,13 @@ function made_ready(source: text, name: text, names: list of text, texts: list o
         return nothing_made
     end
     let w = making_of(c, made, stepping)
-    return image_of(w, made, app, program_steps(w, made, app), files, processor)
+    let program = program_steps(w, made, app)
+    if count(layout) is 0 then
+        return image_of(w, made, app, program, files, processor, Machine())
+    end
+    let coding = coding_of(w, program, count(made))
+    let machine = machine_of(coding, layout_of(layout), processor is 2)
+    return image_of(w, made, app, program, files, processor, machine)
 end
 
 -- Every value in a place to be changed, a value and a block, in the order they're written
@@ -960,9 +968,70 @@ record Everything
     asked: text = ""
     stepped: list of byte = []
     quick: list of byte = []
+    flows: list of whole = []
+    arm: list of byte = []
+    pc: list of byte = []
 end
 
-function everything_into(change out: Everything, source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth) can fail
+-- What machine code has to know of a program's instructions, a row of numbers for each
+-- function (`native.rs`'s `flows` has the same): nought if it can't have any; or how many
+-- instructions and places it has, then for each 64 of its places which may be read again as
+-- each instruction begins, after it, and which may hold something as it's come to; what each
+-- working place holds then; how many bytes each name's list's items take; its loops; and the
+-- loop each instruction is innermost in.
+function flows_of(p: Coding) returns list of whole
+    var out: list of whole = []
+    for k from 1 to count(p.chunks)
+        let l = p.chunks[k]
+        var followed = false
+        if can_code(l) then
+            if have holds = holds_followed(p, k) then
+                followed = true
+                let many = count(l.kinds)
+                let places = max(l.most, l.frame)
+                let f = flow_of(p, k, holds)
+                let filled = fills(l, f.loops)
+                add(change out, many)
+                add(change out, places)
+                for part from 0 to (places + 63) div 64 - 1
+                    var those = -1
+                    if places - part * 64 < 64 then
+                        those = bits_xor(shift_left(-1, places - part * 64), -1)
+                    end
+                    for at from 1 to many
+                        add(change out, bits_and(f.live_in[part * many + at], those))
+                        add(change out, bits_and(f.live_out[part * many + at], those))
+                        add(change out, bits_and(filled[part * (many + 1) + at], those))
+                    end
+                end
+                for each held in f.holds
+                    add(change out, held)
+                end
+                for each size in f.sizes
+                    add(change out, size)
+                end
+                add(change out, count(f.loops))
+                for each one in f.loops
+                    add(change out, one.top)
+                    add(change out, one.last)
+                    add(change out, count(one.pins))
+                    for each pin in one.pins
+                        add(change out, pin)
+                    end
+                end
+                for each one in f.inner
+                    add(change out, one)
+                end
+            end
+        end
+        if not followed then
+            add(change out, 0)
+        end
+    end
+    return out
+end
+
+function everything_into(change out: Everything, source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth, layout: list of whole) can fail
     var files: list of text = []
     var wrongs: list of Wrong = []
     let top = try program_of(source, name, names, texts, change files, change wrongs)
@@ -992,22 +1061,36 @@ function everything_into(change out: Everything, source: text, name: text, names
             program_steps(slowly, made, app),
             files,
             processor,
+            Machine(),
         )
         let quickly = making_of(c, made, false)
-        out.quick = image_of(
-            quickly,
-            made,
-            app,
-            program_steps(quickly, made, app),
-            files,
-            processor,
-        )
+        let program = program_steps(quickly, made, app)
+        out.quick = image_of(quickly, made, app, program, files, processor, Machine())
+        let coding = coding_of(quickly, program, count(made))
+        out.flows = flows_of(coding)
+        if count(layout) > 0 then
+            let lay = layout_of(layout)
+            let arm = machine_of(coding, lay, false)
+            out.arm = image_of(quickly, made, app, program, files, 1, arm)
+            let pc = machine_of(coding, lay, true)
+            out.pc = image_of(quickly, made, app, program, files, 2, pc)
+        end
     end
 end
 
-function everything(source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth) returns Everything
+function everything(source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth, layout: list of whole) returns Everything
     var out = Everything()
-    try everything_into(change out, source, name, names, texts, processor, images, asked) else
+    try everything_into(
+        change out,
+        source,
+        name,
+        names,
+        texts,
+        processor,
+        images,
+        asked,
+        layout,
+    ) else
         out.listing = "problem {problem}\n"
     end
     return out

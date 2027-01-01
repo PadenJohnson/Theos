@@ -1,0 +1,803 @@
+-- Bravo's compiler, written in Bravo: machine code for 64-bit ARM processors (a Raspberry
+-- Pi's), four bytes an instruction. The first piece of the third stage.
+--
+-- The frame's address stays in x0 and the `Ctx`'s in x2, as they arrive. The four registers
+-- for whole numbers are x9 to x12, the two for numbers d16 and d17; x13 to x15 are used
+-- inside a piece and never kept across one. The seven that keep whole numbers from one
+-- instruction to the next are x3 to x8 and x17, and the one for a record's fields x16. The
+-- way back to Rust (x30) is kept on the stack meanwhile, so that x30 is free for the way
+-- back from a shared piece; what one is asked goes in x1.
+--
+-- An instruction is a number of 32 bits: what it does, with its registers and numbers added
+-- in at their places. The first register starts at bit 0, the second at bit 5 (times 32), a
+-- number of twelve bits at bit 10 (times 1024), one for a pair of registers at bit 15 (times
+-- 32768), and the third register at bit 16 (times 65536).
+--
+-- This is `src/bravo/arm64.rs`, and held to it word for word (`bravotest compiler`).
+
+use machine
+use "compiler_code"
+
+-- The processor's own numbers for the registers (`compiler_code` says which is which).
+-- x9 to x12, x3 to x8, x17 and x16, five bits each from the lowest (a number, so that
+-- machine code finds one without asking Rust for a list); then x0 and x2.
+let arm_regs = 595890433942760777
+let arm_ctx = 2
+-- The first of the three used inside a piece, and the stack.
+let arm_t = 13
+let arm_stack = 31
+
+-- What a comparison leaves, by `c_eq` and the rest: the same, not, less, and so on.
+-- (0, 1, 11, 13, 12, 10, 3 and 2, four bits each.)
+let arm_conds = 598530832
+let arm_vs = 6
+let arm_hi = 8
+
+function arm_reg(r: whole) returns whole
+    if r < 12 then
+        return bits_and(shift_right(arm_regs, r * 5), 31)
+    end
+    return r * 2 - 24
+end
+
+function arm_cond(c: whole) returns whole
+    return bits_and(shift_right(arm_conds, c * 4 - 4), 15)
+end
+
+function arm_put(change a: Asm, word: whole)
+    add(change a.code, word)
+end
+
+-- An instruction of three registers: the first made from the other two.
+function arm_three(change a: Asm, op: whole, d: whole, x: whole, y: whole)
+    add(change a.code, op + y * 65536 + x * 32 + d)
+end
+
+-- Eight bytes at an address into a register, and back (`at` a multiple of 8).
+function arm_ldr(change a: Asm, r: whole, base: whole, at: whole)
+    add(change a.code, 0xf940_0000 + at div 8 * 1024 + base * 32 + r)
+end
+
+function arm_str(change a: Asm, r: whole, base: whole, at: whole)
+    add(change a.code, 0xf900_0000 + at div 8 * 1024 + base * 32 + r)
+end
+
+function arm_load_at(change a: Asm, r: whole, base: whole, at: whole)
+    arm_ldr(change a, arm_reg(r), arm_reg(base), at)
+end
+
+function arm_store_at(change a: Asm, base: whole, at: whole, r: whole)
+    arm_str(change a, arm_reg(r), arm_reg(base), at)
+end
+
+-- Two registers from sixteen bytes in memory, and to them: in one instruction where it's
+-- near enough for it.
+function arm_ldp(change a: Asm, r: whole, s: whole, base: whole, at: whole)
+    if at <= 504 then
+        arm_put(change a, 0xa940_0000 + at div 8 * 32768 + s * 1024 + base * 32 + r)
+    else
+        arm_ldr(change a, r, base, at)
+        arm_ldr(change a, s, base, at + 8)
+    end
+end
+
+function arm_stp(change a: Asm, r: whole, s: whole, base: whole, at: whole)
+    if at <= 504 then
+        arm_put(change a, 0xa900_0000 + at div 8 * 32768 + s * 1024 + base * 32 + r)
+    else
+        arm_str(change a, r, base, at)
+        arm_str(change a, s, base, at + 8)
+    end
+end
+
+-- One register into another (an `or` with nothing).
+function arm_copy(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0xaa00_03e0 + x * 65536 + d)
+end
+
+function arm_mov(change a: Asm, d: whole, x: whole)
+    arm_copy(change a, arm_reg(d), arm_reg(x))
+end
+
+-- A whole number into a register, sixteen bits at a time: the lowest, and whichever of the
+-- rest aren't nothing.
+function arm_wide(change a: Asm, r: whole, v: whole)
+    arm_put(change a, 0xd280_0000 + bits_and(v, 65535) * 32 + r)
+    for k from 1 to 3
+        let some = bits_and(shift_right(v, k * 16), 65535)
+        if some is not 0 then
+            arm_put(change a, 0xf280_0000 + k * 2097152 + some * 32 + r)
+        end
+    end
+end
+
+-- A number of 32 bits into a register's lower half.
+function arm_half(change a: Asm, r: whole, v: whole)
+    arm_put(change a, 0x5280_0000 + bits_and(v, 65535) * 32 + r)
+    if v >= 65536 then
+        arm_put(change a, 0x72a0_0000 + v div 65536 * 32 + r)
+    end
+end
+
+-- Go to a label if a condition holds.
+function arm_if(change a: Asm, cond: whole, l: whole)
+    code_jump(change a, l, true)
+    arm_put(change a, 0x5400_0000 + cond)
+end
+
+function arm_compare(change a: Asm, x: whole, y: whole)
+    arm_put(change a, 0xeb00_001f + y * 65536 + x * 32)
+end
+
+-- Back to Rust, by the one way out.
+function arm_go_out(change a: Asm)
+    if a.out is 0 then
+        a.far = true
+    else
+        arm_jump(change a, a.out)
+    end
+end
+
+-- The code as bytes, every jump pointed at where its label was bound. (The short kind reaches
+-- a million bytes either way, the long kind 128 million.)
+function arm_bytes(change a: Asm) returns list of byte
+    for k from 1 to count(a.jump_at)
+        let at = a.jump_at[k]
+        let there = a.bound[a.jump_to[k]]
+        if there < 0 then
+            a.far = true
+        else
+            let by = there - at
+            if a.jump_short[k] then
+                if by >= 262144 or by < -262144 then
+                    a.far = true
+                end
+                a.code[at + 1] = a.code[at + 1] + bits_and(by, 0x7_ffff) * 32
+            else
+                if by >= 33554432 or by < -33554432 then
+                    a.far = true
+                end
+                a.code[at + 1] = a.code[at + 1] + bits_and(by, 0x3ff_ffff)
+            end
+        end
+    end
+    a.jump_at = []
+    a.jump_to = []
+    a.jump_short = []
+    var out: list of byte = []
+    for each w in a.code
+        add(change out, bits_and(w, 255))
+        add(change out, bits_and(shift_right(w, 8), 255))
+        add(change out, bits_and(shift_right(w, 16), 255))
+        add(change out, shift_right(w, 24))
+    end
+    return out
+end
+
+-- The way in: the way back is kept on the stack, and the address handed over gone to. Then
+-- the way out.
+function arm_way_in(change a: Asm)
+    arm_put(change a, 0xf81f_0ffe)
+    arm_put(change a, 0xd61f_0020)
+    let l = code_label(change a)
+    code_bind(change a, l)
+    arm_put(change a, 0xf841_07fe)
+    arm_put(change a, 0xd65f_03c0)
+    a.out = l
+end
+
+-- Instructions that do nothing, until the code is a multiple of so many bytes long.
+function arm_align(change a: Asm, bytes: whole)
+    while count(a.code) * 4 mod bytes is not 0
+        arm_put(change a, 0xd503_201f)
+    end
+end
+
+function arm_jump(change a: Asm, l: whole)
+    code_jump(change a, l, false)
+    arm_put(change a, 0x1400_0000)
+end
+
+-- Back to the interpreter at an instruction; the same by way of shared code, with the
+-- instruction put aside in the first register; and from there.
+function arm_leave(change a: Asm, pc: whole)
+    arm_half(change a, 0, pc)
+    arm_go_out(change a)
+end
+
+function arm_leave_to(change a: Asm, pc: whole, tail: whole)
+    arm_half(change a, 9, pc)
+    arm_jump(change a, tail)
+end
+
+function arm_leave_from_piece(change a: Asm, r: whole)
+    arm_put(change a, 0x2a00_03e0 + arm_reg(r) * 65536)
+    arm_go_out(change a)
+end
+
+-- A shared piece gone to, and back from it.
+function arm_call(change a: Asm, piece: whole)
+    code_jump(change a, piece, false)
+    arm_put(change a, 0x9400_0000)
+end
+
+function arm_back(change a: Asm)
+    arm_put(change a, 0xd65f_03c0)
+end
+
+function arm_ask(change a: Asm, piece: whole, which: whole)
+    arm_half(change a, 1, which)
+    arm_call(change a, piece)
+end
+
+-- The registers values are kept in put on the stack, two by two, and taken off it.
+function arm_keep(change a: Asm)
+    arm_stp(change a, 3, 4, arm_stack, 16)
+    arm_stp(change a, 5, 6, arm_stack, 32)
+    arm_stp(change a, 7, 8, arm_stack, 48)
+    arm_stp(change a, 16, 17, arm_stack, 64)
+end
+
+function arm_put_back(change a: Asm)
+    arm_ldp(change a, 3, 4, arm_stack, 16)
+    arm_ldp(change a, 5, 6, arm_stack, 32)
+    arm_ldp(change a, 7, 8, arm_stack, 48)
+    arm_ldp(change a, 16, 17, arm_stack, 64)
+end
+
+-- Room made on the stack with the frame's and the `Ctx`'s addresses in its first sixteen
+-- bytes, and given back with them.
+function arm_down(change a: Asm, room: whole)
+    arm_put(change a, 0xa980_0be0 + (128 - room div 8) * 32768)
+end
+
+function arm_up(change a: Asm, room: whole)
+    arm_put(change a, 0xa8c0_0be0 + room div 8 * 32768)
+end
+
+-- One of Rust's functions called, by the address the `Ctx` keeps for it.
+function arm_call_rust(change a: Asm, at: whole)
+    arm_ldr(change a, 16, arm_ctx, at)
+    arm_put(change a, 0xd63f_0200)
+end
+
+-- The piece that asks Rust, one way in for each thing it may be asked (`whats`, each with its
+-- label): all that has to be is kept on the stack meanwhile.
+function arm_help_piece(change a: Asm, keeping: truth, leaves: truth, whats: list of whole, labels: list of whole)
+    let body = code_label(change a)
+    for k from 1 to count(whats)
+        code_bind(change a, labels[k])
+        arm_put(change a, 0xf2e0_0001 + (whats[k] * 256 + 128) * 32)
+        if k < count(whats) then
+            arm_jump(change a, body)
+        end
+    end
+    code_bind(change a, body)
+    var at = 16
+    var room = 32
+    if keeping then
+        at = 80
+        room = 96
+    end
+    arm_down(change a, room)
+    if keeping then
+        arm_keep(change a)
+    end
+    arm_stp(change a, 30, 1, arm_stack, at)
+    arm_call_rust(change a, ctx_help)
+    arm_copy(change a, 9, 0)
+    arm_ldp(change a, 30, 1, arm_stack, at)
+    if keeping then
+        arm_put_back(change a)
+    end
+    arm_up(change a, room)
+    if leaves then
+        let no = code_label(change a)
+        arm_if_zero(change a, 0, false, no)
+        arm_back(change a)
+        code_bind(change a, no)
+        arm_put(change a, 0x5300_3c20)
+        arm_go_out(change a)
+    else
+        arm_back(change a)
+    end
+end
+
+-- The same for the place whose address is in the fourth register, inside a shared piece.
+function arm_help_place(change a: Asm, what: whole)
+    arm_down(change a, 96)
+    arm_keep(change a)
+    arm_str(change a, 30, arm_stack, 80)
+    arm_copy(change a, 0, 12)
+    arm_put(change a, 0xd2e0_0001 + what * 8192)
+    arm_call_rust(change a, ctx_help)
+    arm_ldr(change a, 30, arm_stack, 80)
+    arm_put_back(change a)
+    arm_up(change a, 96)
+end
+
+-- A value of sixteen bytes copied; one put in from two registers; and a whole number put in,
+-- its kind with it. (Each address is a register and how many bytes on.)
+function arm_copy16(change a: Asm, base: whole, at: whole, from_base: whole, from_at: whole)
+    arm_ldp(change a, arm_t, arm_t + 1, arm_reg(from_base), from_at)
+    arm_stp(change a, arm_t, arm_t + 1, arm_reg(base), at)
+end
+
+function arm_store_two(change a: Asm, base: whole, at: whole, x: whole, y: whole)
+    arm_stp(change a, arm_reg(x), arm_reg(y), arm_reg(base), at)
+end
+
+function arm_store_whole(change a: Asm, base: whole, at: whole, kind: whole, r: whole)
+    if kind is 0 then
+        -- (Register 31 reads as nothing here.)
+        arm_stp(change a, 31, arm_reg(r), arm_reg(base), at)
+    else
+        arm_put(change a, 0xd280_0000 + kind * 32 + arm_t)
+        arm_stp(change a, arm_t, arm_reg(r), arm_reg(base), at)
+    end
+end
+
+-- An address and so many bytes more: the low twelve bits of how many, and the twelve above.
+function arm_plus(change a: Asm, d: whole, base: whole, bytes: whole)
+    arm_put(change a, 0x9100_0000 + bits_and(bytes, 4095) * 1024 + arm_reg(base) * 32 + arm_reg(d))
+    if bytes >= 4096 then
+        arm_put(change a, 0x9140_0000 + bits_and(bytes div 4096, 4095) * 1024 + arm_reg(d) * 33)
+    end
+end
+
+function arm_one_more(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0x9100_0400 + arm_reg(x) * 32 + arm_reg(d))
+end
+
+function arm_less_one(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0xd100_0400 + arm_reg(x) * 32 + arm_reg(d))
+end
+
+-- One more holder of what a register points at, in a step nothing can come between: read,
+-- one more, written if nobody has written there meanwhile, or all again.
+function arm_count_shared(change a: Asm, at: whole)
+    arm_put(change a, 0xc85f_7c0d + arm_reg(at) * 32)
+    arm_put(change a, 0x9100_05ad)
+    arm_put(change a, 0xc80e_7c0d + arm_reg(at) * 32)
+    arm_put(change a, 0x35ff_ffae)
+end
+
+function arm_to_number(change a: Asm, f: whole, x: whole)
+    arm_put(change a, 0x9e62_0010 + arm_reg(x) * 32 + f)
+end
+
+-- Rust's `help` asked in the middle of a piece: nothing kept but the frame's and the `Ctx`'s
+-- addresses; and the same with every register values are kept in.
+function arm_help(change a: Asm, which: whole)
+    arm_down(change a, 32)
+    arm_str(change a, 30, arm_stack, 16)
+    arm_wide(change a, 1, which)
+    arm_call_rust(change a, ctx_help)
+    arm_copy(change a, 9, 0)
+    arm_ldr(change a, 30, arm_stack, 16)
+    arm_up(change a, 32)
+end
+
+function arm_help_keeping(change a: Asm, which: whole)
+    arm_down(change a, 96)
+    arm_keep(change a)
+    arm_str(change a, 30, arm_stack, 80)
+    arm_wide(change a, 1, which)
+    arm_call_rust(change a, ctx_help)
+    arm_copy(change a, 9, 0)
+    arm_ldr(change a, 30, arm_stack, 80)
+    arm_put_back(change a)
+    arm_up(change a, 96)
+end
+
+-- One more round of a loop: to a label if no more may be done.
+function arm_round(change a: Asm, l: whole)
+    arm_ldr(change a, arm_t, arm_ctx, 0)
+    code_jump(change a, l, true)
+    arm_put(change a, 0xb400_0000 + arm_t)
+    arm_put(change a, 0xd100_05ad)
+    arm_str(change a, arm_t, arm_ctx, 0)
+end
+
+-- The byte that says what kind of value places hold, the same for each.
+function arm_store_kinds(change a: Asm, slots: list of whole, kind: whole)
+    arm_put(change a, 0x5280_0000 + kind * 32 + arm_t)
+    for each slot in slots
+        arm_put(change a, 0x3900_0000 + slot * 16384 + arm_t)
+    end
+end
+
+-- A sum of two registers into a third, to a label if it's past what a whole number holds.
+-- (Of a product the top half is worked out first: it fits if that's nothing but the bottom's
+-- sign.)
+function arm_sum3(change a: Asm, s: whole, d: whole, x: whole, y: whole, l: whole)
+    let into = arm_reg(d)
+    if s is sum_add then
+        arm_three(change a, 0xab00_0000, into, arm_reg(x), arm_reg(y))
+        arm_if(change a, arm_vs, l)
+    else if s is sum_sub then
+        arm_three(change a, 0xeb00_0000, into, arm_reg(x), arm_reg(y))
+        arm_if(change a, arm_vs, l)
+    else
+        arm_three(change a, 0x9b40_7c00, arm_t, arm_reg(x), arm_reg(y))
+        arm_three(change a, 0x9b00_7c00, into, arm_reg(x), arm_reg(y))
+        arm_put(change a, 0xeb80_fdbf + into * 65536)
+        arm_if(change a, c_ne - 1, l)
+    end
+end
+
+-- The same with a whole number written out: a small one in the instruction itself, a bigger
+-- one in a register first.
+function arm_sum_k(change a: Asm, less: truth, d: whole, x: whole, k: whole, l: whole)
+    var n = k
+    var sub = less
+    if k < 0 and k > -4096 then
+        n = -k
+        sub = not less
+    end
+    if n >= 0 and n < 4096 then
+        var op = 0xb100_0000
+        if sub then
+            op = 0xf100_0000
+        end
+        arm_put(change a, op + n * 1024 + arm_reg(x) * 32 + arm_reg(d))
+    else
+        arm_wide(change a, arm_t, n)
+        var op = 0xab00_0000
+        if sub then
+            op = 0xeb00_0000
+        end
+        arm_three(change a, op, arm_reg(d), arm_reg(x), arm_t)
+    end
+    arm_if(change a, arm_vs, l)
+end
+
+-- Sums that go round past the top, with nothing to check.
+function arm_wrap3(change a: Asm, s: whole, d: whole, x: whole, y: whole)
+    var op = 0x9b00_7c00
+    if s is sum_add then
+        op = 0x8b00_0000
+    else if s is sum_sub then
+        op = 0xcb00_0000
+    end
+    arm_three(change a, op, arm_reg(d), arm_reg(x), arm_reg(y))
+end
+
+-- Go to a label if two registers compare so, or one with a number written out.
+function arm_if_compared(change a: Asm, c: whole, x: whole, y: whole, l: whole)
+    arm_compare(change a, arm_reg(x), arm_reg(y))
+    arm_if(change a, arm_cond(c), l)
+end
+
+function arm_if_compared_k(change a: Asm, c: whole, x: whole, k: whole, l: whole)
+    if k >= 0 and k < 4096 then
+        arm_put(change a, 0xf100_001f + k * 1024 + arm_reg(x) * 32)
+    else if k < 0 and k > -4096 then
+        arm_put(change a, 0xb100_001f - k * 1024 + arm_reg(x) * 32)
+    else
+        arm_wide(change a, arm_t, k)
+        arm_compare(change a, arm_reg(x), arm_t)
+    end
+    arm_if(change a, arm_cond(c), l)
+end
+
+-- A register made 1 or 0 by how it compares with another.
+function arm_set_compared(change a: Asm, c: whole, x: whole, y: whole)
+    arm_compare(change a, arm_reg(x), arm_reg(y))
+    arm_put(change a, 0x9a9f_07e0 + bits_xor(arm_cond(c), 1) * 4096 + arm_reg(x))
+end
+
+-- And, or, and either but not both, of two registers, or of one and a number written out.
+function arm_logic_op(b: whole) returns whole
+    if b is bit_and then
+        return 0x8a00_0000
+    end
+    if b is bit_or then
+        return 0xaa00_0000
+    end
+    return 0xca00_0000
+end
+
+function arm_logic(change a: Asm, b: whole, d: whole, x: whole, y: whole)
+    arm_three(change a, arm_logic_op(b), arm_reg(d), arm_reg(x), arm_reg(y))
+end
+
+function arm_logic_k(change a: Asm, b: whole, d: whole, x: whole, k: whole)
+    -- (Keeping the lowest bits is one instruction. The greatest number there is is all
+    -- but the sign's bit.)
+    if b is bit_and and k > 0 and bits_and(k, add64(k, 1)) is 0 then
+        arm_low_k(change a, d, x, count_ones(k))
+    else
+        arm_wide(change a, arm_t, k)
+        arm_three(change a, arm_logic_op(b), arm_reg(d), arm_reg(x), arm_t)
+    end
+end
+
+-- A register moved left or right so many places (the sign kept), and right with noughts
+-- coming in; and its lowest so many bits.
+function arm_shift_k(change a: Asm, left: truth, d: whole, x: whole, k: whole)
+    let n = bits_and(k, 63)
+    if left then
+        arm_put(
+            change a,
+            0xd340_0000 + (64 - n) mod 64 * 65536 + (63 - n) * 1024 + arm_reg(x) * 32 + arm_reg(d),
+        )
+    else
+        arm_put(change a, 0x9340_fc00 + n * 65536 + arm_reg(x) * 32 + arm_reg(d))
+    end
+end
+
+function arm_shift_k_u(change a: Asm, d: whole, x: whole, k: whole)
+    arm_put(change a, 0xd340_fc00 + bits_and(k, 63) * 65536 + arm_reg(x) * 32 + arm_reg(d))
+end
+
+function arm_low_k(change a: Asm, d: whole, x: whole, k: whole)
+    if k is 0 then
+        arm_wide(change a, arm_reg(d), 0)
+    else if k >= 64 then
+        arm_copy(change a, arm_reg(d), arm_reg(x))
+    else
+        arm_put(change a, 0xd340_0000 + (k - 1) * 1024 + arm_reg(x) * 32 + arm_reg(d))
+    end
+end
+
+-- The first register's bits with the second's, or moved as many places as it says. (A count
+-- below nothing is a very big one where no sign is looked at.)
+function arm_bits(change a: Asm, b: whole, l: whole)
+    if b <= bit_xor then
+        arm_three(change a, arm_logic_op(b), 9, 9, 10)
+        return
+    end
+    arm_put(change a, 0xf100_fd5f)
+    arm_if(change a, arm_hi, l)
+    if b is bit_left then
+        arm_three(change a, 0x9ac0_2000, 9, 9, 10)
+    else if b is bit_right then
+        arm_three(change a, 0x9ac0_2800, 9, 9, 10)
+    else
+        arm_wide(change a, 12, 1)
+        arm_three(change a, 0x9ac0_2000, 12, 12, 10)
+        arm_put(change a, 0xd100_058c)
+        arm_three(change a, 0x8a00_0000, 9, 9, 12)
+    end
+end
+
+function arm_shift_u(change a: Asm, l: whole)
+    arm_put(change a, 0xf100_fd5f)
+    arm_if(change a, arm_hi, l)
+    arm_three(change a, 0x9ac0_2400, 9, 9, 10)
+end
+
+-- The first register divided by the second, rounding down: how many times, or what's left
+-- over. The processor rounds towards nothing: one further down if there's something left
+-- over and it's on the other side of nothing from the divisor.
+function arm_div(change a: Asm, rest: truth, hard: whole)
+    code_jump(change a, hard, true)
+    arm_put(change a, 0xb400_000a)
+    arm_put(change a, 0xb100_055f)
+    arm_if(change a, c_eq - 1, hard)
+    arm_three(change a, 0x9ac0_0c00, 13, 9, 10)
+    arm_put(change a, 0x9b0a_a5ae)
+    arm_put(change a, 0xb400_00ae)
+    arm_three(change a, 0xca00_0000, 15, 14, 10)
+    arm_put(change a, 0xb6f8_006f)
+    arm_put(change a, 0xd100_05ad)
+    arm_three(change a, 0x8b00_0000, 14, 14, 10)
+    if rest then
+        arm_copy(change a, 9, 14)
+    else
+        arm_copy(change a, 9, 13)
+    end
+end
+
+-- How many of a register's bits are 1 (counted a byte at a time in the unit for numbers, as
+-- every such processor can); and the places of its lowest and its highest.
+function arm_ones(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0x9e67_0012 + arm_reg(x) * 32)
+    arm_put(change a, 0x0e20_5a52)
+    arm_put(change a, 0x0e31_ba52)
+    arm_put(change a, 0x1e26_0240 + arm_reg(d))
+end
+
+function arm_first_one(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0xdac0_0000 + arm_reg(x) * 32 + arm_t)
+    arm_put(change a, 0xdac0_11a0 + arm_reg(d))
+end
+
+function arm_last_one(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0xdac0_1000 + arm_reg(x) * 32 + arm_t)
+    arm_put(change a, 0xd280_07ee)
+    arm_put(change a, 0xcb0d_01c0 + arm_reg(d))
+end
+
+-- Go to a label if a register is nothing, or isn't.
+function arm_if_zero(change a: Asm, r: whole, zero: truth, l: whole)
+    code_jump(change a, l, true)
+    if zero then
+        arm_put(change a, 0xb400_0000 + arm_reg(r))
+    else
+        arm_put(change a, 0xb500_0000 + arm_reg(r))
+    end
+end
+
+function arm_flip(change a: Asm, r: whole)
+    arm_put(change a, 0xd240_0000 + arm_reg(r) * 33)
+end
+
+-- An address moved on by so many bytes, 1, 2, 4 or 16, for each of a count.
+function arm_step(change a: Asm, base: whole, n: whole, size: whole)
+    arm_put(change a, 0x8b00_0000 + arm_reg(n) * 65536 + power_of(size) * 1024 + arm_reg(base) * 33)
+end
+
+-- A number of 1, 2 or 4 bytes at an address as a whole number (a byte as it is, the others
+-- with their sign), one without a sign, and back. (How far on is counted in numbers.)
+function arm_load_sized(change a: Asm, r: whole, base: whole, at: whole, size: whole)
+    var op = 0x3940_0000
+    if size is 2 then
+        op = 0x7980_0000
+    else if size is 4 then
+        op = 0xb980_0000
+    end
+    arm_put(change a, op + bits_and(at div size, 4095) * 1024 + arm_reg(base) * 32 + arm_reg(r))
+end
+
+function arm_load_wide(change a: Asm, r: whole, base: whole, at: whole, size: whole)
+    var op = 0xb940_0000
+    if size is 2 then
+        op = 0x7940_0000
+    end
+    arm_put(change a, op + bits_and(at div size, 4095) * 1024 + arm_reg(base) * 32 + arm_reg(r))
+end
+
+function arm_store_sized(change a: Asm, base: whole, at: whole, r: whole, size: whole)
+    var op = 0x3900_0000
+    if size is 2 then
+        op = 0x7900_0000
+    else if size is 4 then
+        op = 0xb900_0000
+    end
+    arm_put(change a, op + bits_and(at div size, 4095) * 1024 + arm_reg(base) * 32 + arm_reg(r))
+end
+
+-- The same at an address and a count from it.
+function arm_load_item(change a: Asm, r: whole, base: whole, n: whole, size: whole)
+    var op = 0x3860_6800
+    if size is 2 then
+        op = 0x78a0_7800
+    else if size is 4 then
+        op = 0xb8a0_7800
+    end
+    arm_three(change a, op, arm_reg(r), arm_reg(base), arm_reg(n))
+end
+
+function arm_store_item(change a: Asm, base: whole, n: whole, r: whole, size: whole)
+    var op = 0x3820_6800
+    if size is 2 then
+        op = 0x7820_7800
+    else if size is 4 then
+        op = 0xb820_7800
+    end
+    arm_three(change a, op, arm_reg(r), arm_reg(base), arm_reg(n))
+end
+
+function arm_reverse(change a: Asm, d: whole, x: whole)
+    arm_put(change a, 0xdac0_0c00 + arm_reg(x) * 32 + arm_reg(d))
+end
+
+-- Numbers with a fraction: a place's into a register and back; one written out, by its bits;
+-- sums; the nearest that four bytes keep; the sign turned over or taken off.
+function arm_load_n(change a: Asm, f: whole, slot: whole)
+    arm_put(change a, 0xfd40_0410 + slot * 2048 + f)
+end
+
+function arm_store_n(change a: Asm, slot: whole, f: whole)
+    arm_put(change a, 0xfd00_0410 + slot * 2048 + f)
+end
+
+function arm_number_n(change a: Asm, f: whole, bits: whole)
+    arm_wide(change a, arm_t, bits)
+    arm_put(change a, 0x9e67_01b0 + f)
+end
+
+function arm_sum_n(change a: Asm, s: whole, x: whole, y: whole)
+    var op = 0x1e60_1800
+    if s is sum_add then
+        op = 0x1e60_2800
+    else if s is sum_sub then
+        op = 0x1e60_3800
+    else if s is sum_mul then
+        op = 0x1e60_0800
+    end
+    arm_three(change a, op, 16 + x, 16 + x, 16 + y)
+end
+
+function arm_single_n(change a: Asm, f: whole)
+    arm_put(change a, 0x1e62_4210 + f * 33)
+    arm_put(change a, 0x1e22_c210 + f * 33)
+end
+
+function arm_sign_n(change a: Asm, f: whole, turned: truth)
+    if turned then
+        arm_put(change a, 0x1e61_4210 + f * 33)
+    else
+        arm_put(change a, 0x1e60_c210 + f * 33)
+    end
+end
+
+-- One of Rust's functions for words of numbers, handed the two number registers; and the one
+-- for two things where they lie, handed the first three registers and the `Ctx`'s address.
+function arm_maths_n(change a: Asm, which: whole)
+    arm_down(change a, 96)
+    arm_keep(change a)
+    arm_str(change a, 30, arm_stack, 80)
+    arm_ldr(change a, 16, arm_ctx, ctx_maths)
+    arm_wide(change a, 0, which)
+    arm_put(change a, 0x1e60_4200)
+    arm_put(change a, 0x1e60_4221)
+    arm_put(change a, 0xd63f_0200)
+    arm_put(change a, 0x1e60_4010)
+    arm_ldr(change a, 30, arm_stack, 80)
+    arm_put_back(change a)
+    arm_up(change a, 96)
+end
+
+function arm_straight(change a: Asm)
+    arm_down(change a, 96)
+    arm_keep(change a)
+    arm_str(change a, 30, arm_stack, 80)
+    arm_ldr(change a, 16, arm_ctx, ctx_straight)
+    arm_copy(change a, 3, arm_ctx)
+    arm_copy(change a, 0, 9)
+    arm_copy(change a, 1, 10)
+    arm_copy(change a, 2, 11)
+    arm_put(change a, 0xd63f_0200)
+    arm_copy(change a, 9, 0)
+    arm_ldr(change a, 30, arm_stack, 80)
+    arm_put_back(change a)
+    arm_up(change a, 96)
+end
+
+-- Go to a label if two numbers compare so, or (`so` is no) if they don't, which is also where
+-- what isn't a number goes: it never compares so.
+function arm_if_compared_n(change a: Asm, c: whole, x: whole, y: whole, so: truth, l: whole)
+    arm_put(change a, 0x1e70_2200 + y * 65536 + x * 32)
+    var cond = 0
+    if c is c_eq then
+        cond = 0
+    else if c is c_ne then
+        cond = 1
+    else if c is c_lt or c is c_lo then
+        cond = 4
+    else if c is c_le then
+        cond = 9
+    else if c is c_gt then
+        cond = 12
+    else
+        cond = 10
+    end
+    if not so then
+        cond = bits_xor(cond, 1)
+    end
+    arm_if(change a, cond, l)
+end
+
+function arm_if_zero_n(change a: Asm, f: whole, l: whole)
+    arm_put(change a, 0x1e60_2208 + f * 32)
+    arm_if(change a, c_eq - 1, l)
+end
+
+-- Where a label is in memory into a register; and go to where a register says.
+function arm_address(change a: Asm, r: whole, l: whole)
+    code_jump(change a, l, true)
+    arm_put(change a, 0x1000_0000 + arm_reg(r))
+end
+
+function arm_jump_to(change a: Asm, r: whole)
+    arm_put(change a, 0xd61f_0000 + arm_reg(r) * 32)
+end
+
+-- The byte that says what kind of value is at an address.
+function arm_store_kind_at(change a: Asm, base: whole, at: whole, kind: whole)
+    arm_put(change a, 0x5280_0000 + kind * 32 + arm_t)
+    arm_put(change a, 0x3900_0000 + bits_and(at, 4095) * 1024 + arm_reg(base) * 32 + arm_t)
+end
