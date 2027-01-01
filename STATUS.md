@@ -247,7 +247,7 @@ Newest first; each has its account, with figures, in
   to its kept machine code, for both kinds of processor, every byte is the one the Rust
   makes: for 63,824 programs, every right one in the repository among them and so the
   compiler itself, which compiles its own 25,000 lines into the bytes the Rust made of them.
-  Every piece agreed the first time it was compared. 958 mistakes planted in five of its eight files, 842 found. It takes six times as long as
+  Every piece agreed the first time it was compared. 1,538 mistakes planted in its eight files, 1,350 found. It takes six times as long as
   the Rust: 3.0 seconds for itself, 40 for every Bravo file there is.
 - **Theos building itself: a part changed, built and used on the computer it runs on** (31
   December, night): step 2 of the road, its first version. `build sources` in the Terminal
@@ -2202,7 +2202,7 @@ of what's left).**
      `compiler_arm`, `compiler_pc`, `compiler_asm`, `compiler_flow`, `compiler_keep`,
      `compiler_make`, `compiler_native`); every program's image with its machine code, for
      both kinds of processor, the Rust's to the byte, each piece the first time it was
-     compared; 958 mistakes planted in five of its eight files, 842 found. Laid out before it was begun as
+     compared; 1,538 mistakes planted in its eight files, 1,350 found. Laid out before it was begun as
      seven pieces, by what each needs of those before it, each to be held as stage B's were
      (the Rust's own answers listed beside the part's, for every program there is to try):
      - C1, ARM's instructions (900 lines): the 90 things `native.rs` asks of a processor

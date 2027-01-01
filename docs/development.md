@@ -11013,10 +11013,13 @@ lines written one after another, and not a byte different in the first 14,020 fu
 
 ### Mistakes planted
 
-In five of the eight files, each against a quick check first and then, if that didn't find
-it, a larger one: 958 planted, 842 found (`compiler_arm` 180 of 192, `compiler_pc` 240 of
-274, `compiler_asm` 12 of 14, `compiler_code` 32 of 36, `compiler_make` 378 of 442). The
-other three are being planted as this is written.
+In all eight files, each against a quick check first and then, if that didn't find it, a
+larger one: 1,538 planted, 1,350 found (`compiler_arm` 180 of 192, `compiler_pc` 240 of
+274, `compiler_asm` 12 of 14, `compiler_code` 32 of 36, `compiler_flow` 171 of 200,
+`compiler_keep` 182 of 200, `compiler_make` 378 of 442, `compiler_native` 155 of 180). Those
+checks look at finished machine code of some hundreds of programs. Eight of the 29 missed in
+`compiler_flow` were tried against samples of the whole suite's: four were found, and the
+other four can't be seen in any program.
 
 What they showed wasn't tried, and is now: a function of more than 65,536 instructions,
 which says the long way what it asks Rust about (`long_program`, the longest the checks
@@ -11026,7 +11029,7 @@ taken out: its place is 0, which a guard that says `> 0` for `>= 0` takes for no
 (`native_again.bravo`). All were right. Of the rest, nearly all change nothing that can be
 seen: a limit nobody comes near, a guard for what the checker has turned down already, a
 register that's never the one asked about, a step of 17 bytes where only its power of two
-is written.
+is written, a branch the Rust has too and no right program comes to.
 
 They also showed that the sharing tool kept a list's results only until the next list of
 that name began. Its last line adds them up now (`docs/sharing-work.md`).
