@@ -388,6 +388,9 @@ fn any_ask(d: &mut Dice, which: usize, labels: i64) -> Vec<i64> {
             ("copy16" | "store_two" | "store_whole" | "store_kind_at", "at" | "from_at") if base == FRAME => 16 * d.below(250) as i64,
             ("load_at" | "store_at" | "copy16" | "store_two" | "store_whole", "at" | "from_at") => 8 * *d.pick(&[0, 1, 2, 14, 15, 16, 17, 31, 32, 62, 63, 64, 65, 100, 255, 256, 499, 510]),
             ("count_shared", "at") => reg(d),
+            // (A constant's kind can be further on than an instruction's own number reaches;
+            // a place of the frame can't.)
+            ("load_sized", "at") if base != FRAME => 4 * *d.pick(&[0, 1, 2, 30, 31, 32, 33, 63, 64, 100, 500, 1023, 1024, 1025, 2047, 2048, 2336, 3996]),
             (_, "at") => 4 * *d.pick(&[0, 1, 2, 30, 31, 32, 33, 63, 64, 100, 500, 1023]),
             ("leave_from_piece" | "jump_to" | "set_compared", "r") => few(d),
             ("load_sized", "r") => few(d),

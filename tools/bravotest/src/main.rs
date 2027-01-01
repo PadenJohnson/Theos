@@ -1221,7 +1221,7 @@ fn compiled_for(source: &str, folder: &Path, stepping: bool) -> Result<bravo::co
 /// The same for a program whose name is `own` (one of the kernel's parts, by its name: a
 /// file it uses may use it back, as the listening part's second file does).
 fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
-    let own = own.to_string();
+    let own = if own.is_empty() { questioncheck::named(source).unwrap_or_default() } else { own.to_string() };
     // (Beside it; or, for one of Theos's own apps, among the kernel's parts, which Theos
     // carries for them as well: the Clock uses `alarms`.)
     let parts = crate::host_parts::home().join("../../src/parts");
@@ -2791,6 +2791,10 @@ fn work(args: Vec<String>) -> i32 {
             compilercheck::speed();
             0
         }
+        Some("compiler") if args.get(1).map(String::as_str) == Some("parts") => {
+            compilercheck::parts_speed(&args[2..]);
+            0
+        }
         Some("compiler") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
             let folder = crate::host_parts::home().join("../../src/parts");
@@ -3094,8 +3098,14 @@ fn work(args: Vec<String>) -> i32 {
         }
         // (`bravotest language`: everything but the parts, which take most of the time: for
         // the machine code of a processor that's played here, `docs/development.md`.)
+        // (`bravotest questions`: what each part is asked where it runs: `questioncheck.rs`.)
+        Some("questions") => {
+            questioncheck::main(&args[1..]);
+            0
+        }
         // (`bravotest parts`: the kernel's parts and nothing else.)
         Some("parts") => {
+            questioncheck::listen();
             let mut score = Score { checks: 0, bad: 0, bless: false };
             parts_exact(&mut score);
             println!();
@@ -3585,6 +3595,7 @@ fn extcheck_rounds(n: usize, wrong: &[String]) -> usize {
 }
 mod fsshim;
 mod host_parts;
+mod questioncheck;
 /// What the PDF reader asks its program in Bravo through.
 mod pdfpart {
     pub use crate::host_parts::{Counted, Row, Value};
@@ -4751,6 +4762,9 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "listen");
         six::part(score, &folder, "listen_writer");
         listencheck::exact(score);
+    });
+    seen::group(score, "questions", |score| {
+        questioncheck::check(score, &[]);
     });
     seen::group(score, "dictation", |score| {
         six::part(score, &folder, "dictation");

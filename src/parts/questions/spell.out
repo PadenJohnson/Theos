@@ -1,0 +1,70 @@
+1: 9
+2: 20
+3: 22
+4: 18
+5: 26
+6: 23
+7: 16
+8: 28
+9: 31
+10: 33
+11: 25
+12: 23
+13: 23
+14: ["", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l", "m", "n", "o", "p", "q", "r", "s", "t", "u", "v", "w", "x", "y", "z", "'", "aa", "ba", "ca", "da", "ea", "fa", "ga", "ha", "ia", "ja", "ka", ... (458 letters, e0ab8c480abc7ac0)
+15: ["z", "c", "zc", "az", "bz", "dz", "ez", "fz", "gz", "hz", "iz", "jz", "kz", "lz", "mz", "nz", "oz", "pz", "qz", "rz", "sz", "tz", "uz", "vz", "wz", "xz", "yz", "zz", "'z", "ca", "cb", "cc", "cd", "ce ... (920 letters, 8e0c6da3abe35b69)
+16: ["wp", "lp", "lw", "wlp", "lpw", "awp", "bwp", "cwp", "dwp", "ewp", "fwp", "gwp", "hwp", "iwp", "jwp", "kwp", "mwp", "nwp", "owp", "pwp", "qwp", "rwp", "swp", "twp", "uwp", "vwp", "wwp", "xwp", "ywp", ... (1442 letters, 947203086a920780)
+17: ["eh", "th", "te", "eth", "the", "aeh", "beh", "ceh", "deh", "eeh", "feh", "geh", "heh", "ieh", "jeh", "keh", "leh", "meh", "neh", "oeh", "peh", "qeh", "reh", "seh", "ueh", "veh", "weh", "xeh", "yeh", ... (1450 letters, c643fc3b9f60ed42)
+18: ["he", "te", "th", "hte", "teh", "ahe", "bhe", "che", "dhe", "ehe", "fhe", "ghe", "hhe", "ihe", "jhe", "khe", "lhe", "mhe", "nhe", "ohe", "phe", "qhe", "rhe", "she", "uhe", "vhe", "whe", "xhe", "yhe", ... (1450 letters, a6df876fcdaaeba6)
+19: ["one", "fne", "foe", "fon", "ofne", "fnoe", "foen", "aone", "bone", "cone", "done", "eone", "gone", "hone", "ione", "jone", "kone", "lone", "mone", "none", "oone", "pone", "qone", "rone", "sone", "to ... (2144 letters, 5c77ddef38e5aa24)
+20: ["nee", "kee", "kne", "kne", "nkee", "kene", "knee", "anee", "bnee", "cnee", "dnee", "enee", "fnee", "gnee", "hnee", "inee", "jnee", "lnee", "mnee", "nnee", "onee", "pnee", "qnee", "rnee", "snee", "tn ... (2183 letters, 059f5b74a3a9e561)
+21: ["zdfr", "kdfr", "kzfr", "kzdr", "kzdf", "zkdfr", "kdzfr", "kzfdr", "kzdrf", "azdfr", "bzdfr", "czdfr", "dzdfr", "ezdfr", "fzdfr", "gzdfr", "hzdfr", "izdfr", "jzdfr", "lzdfr", "mzdfr", "nzdfr", "ozdfr ... (2934 letters, 464564da85a0eecd)
+22: ["onetik", "fnetik", "foetik", "fontik", "foneik", "fonetk", "foneti", "ofnetik", "fnoetik", "foentik", "fonteik", "foneitk", "fonetki", "aonetik", "bonetik", "conetik", "donetik", "eonetik", "gonetik ... (4849 letters, 968b9c5ffe5740c0)
+23: ["eceive", "rceive", "reeive", "recive", "receve", "receie", "receiv", "erceive", "rceeive", "reecive", "recieve", "recevie", "receiev", "aeceive", "beceive", "ceceive", "deceive", "eeceive", "feceive ... (4836 letters, 09ab81693c2adba1)
+24: ["cience", "sience", "scence", "scince", "sciece", "sciene", "scienc", "csience", "sicence", "sceince", "scinece", "sciecne", "scienec", "acience", "bcience", "ccience", "dcience", "ecience", "fcience ... (4946 letters, e03ecb0f52213bca)
+25: ["bgxoox", "ygxoox", "ybxoox", "ybgoox", "ybgxox", "ybgxox", "ybgxoo", "bygxoox", "ygbxoox", "ybxgoox", "ybgoxox", "ybgxoox", "ybgxoxo", "abgxoox", "bbgxoox", "cbgxoox", "dbgxoox", "ebgxoox", "fbgxoox ... (4860 letters, 852f92e7be0a0bea)
+26: ["hrcrhdki", "'rcrhdki", "'hcrhdki", "'hrrhdki", "'hrchdki", "'hrcrdki", "'hrcrhki", "'hrcrhdi", "'hrcrhdk", "h'rcrhdki", "'rhcrhdki", "'hcrrhdki", "'hrrchdki", "'hrchrdki", "'hrcrdhki", "'hrcrhkdi",  ... (7158 letters, 46bc069a650f1cf8)
+27: ["EJ'", "j'", "eji'"]
+28: ["TEH", "tehd", "tenh", "eth", "tei"]
+29: ["WATCH", "watsh", "watchg", "wauch", "watcx"]
+30: ["KNEE", "kneeu", "nkee", "knewe", "kgee", "knnee", "knej"]
+31: ["TRMI", "trmiy", "rrmi", "tri", "twmi", "trmzi", "trti", "trnmi"]
+32: ["NATION", "natioin", "naftion", "narion", "natoion", "natpon", "nqtion", "natifn"]
+33: ["GHOST", "ghvost", "ggost", "ghostz", "ohost", "ghostm", "ghosc", "ghzost", "ghosb"]
+34: ["NIGHT", "ngiht", "wnight", "nifht", "nigbht", "nizght", "nxight", "nibght", "nivght", "nighx"]
+35: ["JHJTHSG", "jhjthsyg", "jhjjthsg", "jphjthsg", "jhjttsg", "jhjthsgj", "jhjihsg", "jtjthsg", "jhjtisg", "jhjtpsg", "jhjlhsg"]
+36: ["PARTY", "pasrty", "pcarty", "arty", "partv", "paxty", "jarty", "paaty", "parpty", "parnty", "parzty", "ptrty"]
+37: ["PHONE", "phon'", "zphone", "phonl", "phmone", "phwone", "mhone", "qhone", "phofne", "phoneh", "phont", "bhone"]
+38: ["XYLOPHONE", "xyloephone", "xwlophone", "xylophohne", "xyloiphone", "xylophwone", "xylophoue", "xylophobe", "xylophosne", "gylophone", "rxylophone"]
+39: ["TAPIFD", "tapifod", "tapifda", "tapifdh", "tiapifd", "tapifid", "tapighd", "tapnfd", "tayifd", "tapimd", "taplifd", "ctapifd"]
+40: ["ENOUGH", "eznough", "nnough", "qenough", "enoqgh", "enorgh", "enyough", "enoguh", "qnough", "emough", "enolgh", "ernough", "enouoh"]
+41: ["RECEIVE", "'receive", "greceive", "rxceive", "rlceive", "ceceive", "recpive", "reneive", "oeceive", "rbceive", "receivh", "rereive", "reweive"]
+42: ["SFRFGCYEFG", "srffgcyefg", "sifrfgcyefg", "sfrfgcyedg", "sfrfqcyefg", "sfrfgcyef", "sfrufgcyefg", "sfrfgcyeflg", "sfrfgcyeqfg", "sxrfgcyefg", "snrfgcyefg", "sfrfgmyefg"]
+43: ["PJPNVMLS", "pjpnvmlsi", "pjhpnvmls", "pjepnvmls", "pjppnvmls", "pjpnvms", "pjpnvnls", "pjpnvmyls", "pgpnvmls", "pjpnvmis", "pjpnvmle", "pdpnvmls", "pjpnlmls"]
+44: ["MISSISSIPPI", "miesissippi", "missiwsippi", "missiesippi", "mississipzi", "tississippi", "mississipci", "mwssissippi", "missfssippi", "mississimpi", "missihsippi", "mvississippi", "mfississippi"]
+45: ["FSGELYNCNOR", "fsogelyncnor", "fsgelincnor", "fsgelyncnoor", "fsgelyncknor", "fsgelzyncnor", "fsgelencnor", "fsgeclyncnor", "fsgelyncnnr", "fsgelyncxnor", "fsgelynonor", "fsgelynwnor", "usgelyncnor" ... (201 letters, 0b95967894075149)
+46: ["GGGBZGMVBKXP", "gggbazgmvbkxp", "ggigbzgmvbkxp", "gggbzgmvnkxp", "ggrbzgmvbkxp", "gggbwgmvbkxp", "aggbzgmvbkxp", "iggbzgmvbkxp", "gmgbzgmvbkxp", "gggbzgmjbkxp", "gggbzgmvokxp", "gggbdgmvbkxp", "gggb ... (210 letters, 2a00e3e2beb3162f)
+47: 
+48: A
+49: KS
+50: K
+51: LP
+52: T
+53: 0
+54: TM
+55: AJ
+56: FN
+57: N
+58: SN
+59: KF
+60: TFKN
+61: KST
+62: NM
+63: NK
+64: LF
+65: WX
+66: NXN
+67: AXLKS
+68: FNTK
+69: SLFN
+70: ["T", "0", "RSF", "RSF", "TFNTL", "SPRT", "FN", "FN", "NT", "NT", "NK", "NK", "SLFN", "SLM", "NM", "N", "RT", "LF", "ANF", "NT", "SN", "NXN", "FXN", "0MS", "WX", "TM", "AJ", "J", "XS", "SXL", "FNTK",  ... (2910 letters, 2fb4941d98449e32)

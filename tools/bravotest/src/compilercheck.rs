@@ -40,7 +40,7 @@ pub fn all(score: &mut Score, folder: &Path) {
     for part in ["words", "tree", "form", "kits", "check", "files", "values", "lines", "apps", "image", "asked", "steps", "body", "inline", "code", "arm", "pc", "asm", "flow", "keep", "make", "native"] {
         crate::six::part(score, folder, &format!("compiler_{}", part));
     }
-    crate::six::part(score, folder, "compiler");
+    crate::six::part(score, folder, "compiler_said");
     exact(score);
     exact_tree(score);
     exact_form(score);
@@ -97,7 +97,7 @@ fn rust_words(source: &str) -> String {
 
 /// The same from the compiler in Bravo.
 fn bravo_words(source: &str) -> Result<String, String> {
-    let v = crate::host_parts::run_with("compiler", "words_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
+    let v = crate::host_parts::run_with("compiler_said", "words_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
     Ok(String::from(v.text()))
 }
 
@@ -322,6 +322,47 @@ pub fn exact(score: &mut Score) {
     );
 }
 
+/// `bravotest compiler parts [NAME...]`: each of the kernel's parts made as Theos's `build` makes
+/// one, by each compiler, timed, the slowest first.
+pub fn parts_speed(names: &[String]) {
+    crate::host_parts::with_machine_code(|code| {
+        bravotest::bravo::native::make(code, &mut |b| crate::runnable(b));
+    });
+    let folder = crate::host_parts::home().join("../../src/parts");
+    let carried = std::fs::read_to_string(crate::host_parts::home().join("../../src/parts.rs")).unwrap_or_default();
+    let text = |name: &str| std::fs::read_to_string(folder.join(format!("{}.bravo", name))).ok();
+    let numbers = Value::List(Counted::new(crate::host_parts::Items(laid_out().into_iter().map(Value::Whole).collect())));
+    let Some(lay) = bravotest::bravo::native::layout() else { return };
+    let mut rows = Vec::new();
+    for name in carried.lines().filter_map(|l| l.strip_prefix("part!(")?.split('"').nth(1)).filter(|n| names.is_empty() || names.iter().any(|o| o == n)) {
+        let mut files: Vec<(String, String)> = Vec::new();
+        let mut todo = vec![String::from(name)];
+        while let Some(n) = todo.pop() {
+            if files.iter().any(|f| f.0 == n) {
+                continue;
+            }
+            let Some(t) = text(&n) else { continue };
+            todo.extend(t.lines().filter_map(|l| Some(String::from(l.trim().strip_prefix("use \"")?.split('"').next()?))));
+            files.push((n, t));
+        }
+        let listed = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(files.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+        let given = vec![Value::Text(Counted::new(files[0].1.clone())), Value::Text(Counted::new(String::from(name))), listed(|f| &f.0), listed(|f| &f.1), Value::Whole(1), Value::Truth(false), numbers.clone()];
+        let began = std::time::Instant::now();
+        let made = crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet).map_or(0, |v| if let Value::Bytes(b) = v { b.0.len() } else { 0 });
+        let by_bravo = began.elapsed().as_secs_f64();
+        let began = std::time::Instant::now();
+        if let Ok(mut code) = bravotest::bravo::compile_with(&files[0].1, name, &mut |key| files.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(String::new)) {
+            bravotest::bravo::native::make_named("aarch64", lay, &mut code, &mut |_| Some(1 << 20));
+        }
+        rows.push((by_bravo, began.elapsed().as_secs_f64(), String::from(name), files.len(), made));
+    }
+    rows.sort_by(|a, b| b.0.total_cmp(&a.0));
+    for (bravo, rust, name, files, made) in &rows {
+        println!("{:>12}: {:>7.1} ms, the Rust {:>6.1}; {} files, {} KB made", name, bravo * 1000.0, rust * 1000.0, files, made / 1024);
+    }
+    println!("{} parts, one after another: {:.1} s, the Rust {:.1}", rows.len(), rows.iter().map(|r| r.0).sum::<f64>(), rows.iter().map(|r| r.1).sum::<f64>());
+}
+
 /// `bravotest compiler speed`: every Bravo file's words read by each compiler, timed.
 pub fn speed() {
     crate::host_parts::with_machine_code(|code| {
@@ -342,7 +383,7 @@ pub fn speed() {
             words = 0;
             for t in &texts {
                 words += if by_bravo {
-                    crate::host_parts::run_with("compiler", "words_counted", vec![Value::Text(Counted::new(t.clone()))], &mut Quiet).map_or(0, |v| v.whole() as usize)
+                    crate::host_parts::run_with("compiler_said", "words_counted", vec![Value::Text(Counted::new(t.clone()))], &mut Quiet).map_or(0, |v| v.whole() as usize)
                 } else {
                     lex::lex(t, 1, 1).map_or(0, |w| w.len())
                 };
@@ -360,7 +401,7 @@ pub fn speed() {
             items = 0;
             for t in &texts {
                 items += if by_bravo {
-                    crate::host_parts::run_with("compiler", "tree_counted", vec![Value::Text(Counted::new(t.clone()))], &mut Quiet).map_or(0, |v| v.whole() as usize)
+                    crate::host_parts::run_with("compiler_said", "tree_counted", vec![Value::Text(Counted::new(t.clone()))], &mut Quiet).map_or(0, |v| v.whole() as usize)
                 } else {
                     bravotest::bravo::read(t).map_or(0, |p| p.items.len())
                 };
@@ -407,7 +448,7 @@ pub fn speed() {
         for ((f, given_files), t) in files.iter().zip(&handed).zip(&texts) {
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone()];
-            let _ = crate::host_parts::run_with("compiler", "program_counted", given, &mut Quiet);
+            let _ = crate::host_parts::run_with("compiler_said", "program_counted", given, &mut Quiet);
         }
         began.elapsed().as_secs_f64()
     };
@@ -421,7 +462,7 @@ pub fn speed() {
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             let got = if by_bravo {
                 let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone()];
-                crate::host_parts::run_with("compiler", "checked_counted", given, &mut Quiet).map_or(0, |v| v.whole())
+                crate::host_parts::run_with("compiler_said", "checked_counted", given, &mut Quiet).map_or(0, |v| v.whole())
             } else {
                 let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
                 bravotest::bravo::check_with(t, name, &mut find).map_or(0, |code| code.functions.len() as i64)
@@ -450,7 +491,7 @@ pub fn speed() {
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             size += if by_bravo {
                 let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone(), Value::Whole(1), Value::Truth(false), if machine { numbers.clone() } else { none.clone() }];
-                crate::host_parts::run_with("compiler", "made_ready", given, &mut Quiet).map_or(0, |v| match v {
+                crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet).map_or(0, |v| match v {
                     Value::Bytes(b) => b.0.len(),
                     _ => 0,
                 })
@@ -969,7 +1010,7 @@ fn rust_tree(source: &str) -> String {
 
 /// The same from the compiler in Bravo.
 fn bravo_tree(source: &str) -> Result<String, String> {
-    let v = crate::host_parts::run_with("compiler", "tree_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
+    let v = crate::host_parts::run_with("compiler_said", "tree_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
     Ok(String::from(v.text()))
 }
 
@@ -1226,7 +1267,7 @@ fn rust_form(source: &str) -> String {
 
 /// The same from the compiler in Bravo.
 fn bravo_form(source: &str) -> Result<String, String> {
-    let v = crate::host_parts::run_with("compiler", "form_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
+    let v = crate::host_parts::run_with("compiler_said", "form_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
     Ok(String::from(v.text()))
 }
 
@@ -1471,7 +1512,7 @@ fn rust_declared(source: &str, only_listing: bool) -> Option<String> {
 }
 
 fn bravo_declared(source: &str) -> Result<String, String> {
-    let v = crate::host_parts::run_with("compiler", "declared_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
+    let v = crate::host_parts::run_with("compiler_said", "declared_said", vec![Value::Text(Counted::new(String::from(source)))], &mut Quiet)?;
     Ok(String::from(v.text()))
 }
 
@@ -1655,8 +1696,27 @@ fn rust_program(source: &str, name: &str, beside: &[(String, String)], only_list
 fn bravo_program(source: &str, name: &str, beside: &[(String, String)]) -> Result<String, String> {
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
     let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
-    let v = crate::host_parts::run_with("compiler", "program_said", given, &mut Quiet)?;
+    let v = crate::host_parts::run_with("compiler_said", "program_said", given, &mut Quiet)?;
     Ok(String::from(v.text()))
+}
+
+/// What Theos's `build` asks of the compiler in Bravo, by the part it carries
+/// (`compiler.bravo`): the program's bytes, and what's wrong with it, a sentence each.
+fn bravo_built(source: &str, name: &str, beside: &[(String, String)], processor: i64, layout: Vec<i64>) -> Result<(Vec<u8>, Vec<String>), String> {
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let numbers = Value::List(Counted::new(crate::host_parts::Items(layout.into_iter().map(Value::Whole).collect())));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Whole(processor), Value::Truth(false), numbers];
+    let Value::Record(_, made) = crate::host_parts::run_with("compiler", "built", given, &mut Quiet)? else { return Err(String::from("`built` didn't give its record")) };
+    match (&made[0], &made[1]) {
+        (Value::Bytes(image), Value::List(wrongs)) => Ok((image.0.clone(), wrongs.0.iter().map(|w| String::from(w.text())).collect())),
+        _ => Err(String::from("`built` gave something other than bytes and sentences")),
+    }
+}
+
+/// What's wrong with a program as Theos's `build` says it, by the compiler in Rust.
+fn rust_told(source: &str, name: &str, beside: &[(String, String)]) -> Vec<String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    bravotest::bravo::compile_with(source, name, &mut find).err().unwrap_or_default().iter().map(|p| format!("{}: line {}: {}", p.file.as_deref().map_or(name, |f| f.trim_end_matches(".bravo")), p.line, p.message)).collect()
 }
 
 /// (made-up programs in several files, how many of them have something wrong, how many
@@ -1717,6 +1777,13 @@ fn same_files() -> Result<FilesCounts, String> {
         made += 1;
         if was.starts_with("problem ") {
             wrong += 1;
+            // (And as `build` says them, every fourth.)
+            if wrong % 4 == 1 {
+                let (was, is) = (rust_told(source, "main", beside), bravo_built(source, "main", beside, 1, Vec::new())?);
+                if (&Vec::new(), &was) != (&is.0, &is.1) {
+                    return Err(format!("what's wrong with a made-up program, as `build` says it:\n{}\n  the Rust says:\n{}\n  the Bravo says ({} bytes made):\n{}", source, was.join("\n"), is.0.len(), is.1.join("\n")));
+                }
+            }
             for line in was.lines() {
                 sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`"));
             }
@@ -1804,7 +1871,7 @@ pub fn exact_files(score: &mut Score) {
     let (made, wrong, sentences, compared, left_out) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
     score.check(
         &format!(
-            "the compiler in Bravo, a program in several files: {} made-up programs of declarations with up to sixty-four files beside them ({} with something wrong, in {} different sentences): every sentence the Rust's, with its file's name; and what {} Bravo files declare with the files beside them brought in ({} more are wrong further in)",
+            "the compiler in Bravo, a program in several files: {} made-up programs of declarations with up to sixty-four files beside them ({} with something wrong, in {} different sentences): every sentence the Rust's, with its file's name, in a list and as `build` says it; and what {} Bravo files declare with the files beside them brought in ({} more are wrong further in)",
             made, wrong, sentences, compared, left_out
         ),
         done.is_ok(),
@@ -2061,7 +2128,7 @@ fn rust_values(source: &str, name: &str, beside: &[(String, String)], only_listi
 fn bravo_values(source: &str, name: &str, beside: &[(String, String)]) -> Result<String, String> {
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
     let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
-    let v = crate::host_parts::run_with("compiler", "values_said", given, &mut Quiet)?;
+    let v = crate::host_parts::run_with("compiler_said", "values_said", given, &mut Quiet)?;
     Ok(String::from(v.text()))
 }
 
@@ -2289,10 +2356,7 @@ struct Everything {
 /// How values are laid out here, as the part is told it (`compiler_native.bravo`'s
 /// `layout_of`); nothing where machine code isn't asked for (`COMPILER_MACHINE=no`).
 fn laid_out() -> Vec<i64> {
-    let Some(l) = bravotest::bravo::native::layout().filter(|_| std::env::var("COMPILER_MACHINE").map_or(true, |v| v != "no")) else { return Vec::new() };
-    let bytes = [l.whole, l.number, l.truth, l.nothing, l.list, l.bytes, l.int16, l.int32, l.case].map(|b| b as i64);
-    let places = [l.items, l.len, l.room, l.b_items, l.b_len, l.b_room, l.case_at, l.choice_at as u32, l.fields, l.fields_len].map(|n| n as i64);
-    bytes.into_iter().chain(places).collect()
+    bravotest::bravo::native::layout().filter(|_| std::env::var("COMPILER_MACHINE").map_or(true, |v| v != "no")).map_or(Vec::new(), |l| l.to_numbers())
 }
 
 fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Result<Everything, String> {
@@ -2307,7 +2371,7 @@ fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Re
         Value::Truth(!only_images()),
         Value::List(Counted::new(crate::host_parts::Items(laid_out().into_iter().map(Value::Whole).collect()))),
     ];
-    let Value::Record(_, made) = crate::host_parts::run_with("compiler", "everything", given, &mut Quiet)? else { return Err(String::from("`everything` didn't give its record")) };
+    let Value::Record(_, made) = crate::host_parts::run_with("compiler_said", "everything", given, &mut Quiet)? else { return Err(String::from("`everything` didn't give its record")) };
     let bytes = |v: &Value| match v {
         Value::Bytes(b) => b.0.clone(),
         Value::List(items) => items.0.iter().map(|v| v.whole() as u8).collect(),
@@ -2323,7 +2387,7 @@ fn processor() -> u8 {
     *NUMBER.get_or_init(|| bravotest::bravo::compile("").map_or(0, |code| bravotest::bravo::image::to_bytes(&code, None)[12]))
 }
 
-/// What machine code has to know of each function (`native.rs`'s `flows`), and where the two
+/// What machine code has to know of each function (`maker.rs`'s `flows`), and where the two
 /// differ: which function, which row and which instruction.
 fn flows_same(code: &bravotest::bravo::code::Code, is: &[i64]) -> Result<(), String> {
     let was = bravotest::bravo::native::flows(code);
@@ -3363,7 +3427,7 @@ pub fn exact_asked(score: &mut Score) {
     if programs == 0 {
         return;
     }
-    let sums = crate::host_parts::run_with("compiler", "sums_said", Vec::new(), &mut Quiet).map(|v| String::from(v.text()));
+    let sums = crate::host_parts::run_with("compiler_said", "sums_said", Vec::new(), &mut Quiet).map(|v| String::from(v.text()));
     let was = asked::sums();
     score.check(&format!("the compiler in Bravo, what's asked of each of the {} sums and comparisons there are (the kind it gives, whether it has an instruction of its own, compares, is of whole numbers or of numbers, and what it is with a text written out or its sides changed over): the Rust's", was.lines().count()), sums.as_ref() == Ok(&was), || {
         let is = sums.clone().unwrap_or_else(|e| e);
@@ -3433,7 +3497,7 @@ fn steps_differ(code: &bravotest::bravo::code::Code, source: &str, name: &str, b
     }
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
     let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Truth(stepping)];
-    let is = crate::host_parts::run_with("compiler", "steps_said", given, &mut Quiet).map_or_else(|e| e, |v| String::from(v.text()));
+    let is = crate::host_parts::run_with("compiler_said", "steps_said", given, &mut Quiet).map_or_else(|e| e, |v| String::from(v.text()));
     let ends: String = source.chars().rev().take(600).collect::<String>().chars().rev().collect();
     if was == is {
         let at = was_bytes.iter().zip(is_bytes).position(|(a, b)| a != b).unwrap_or(was_bytes.len().min(is_bytes.len()));
@@ -3994,7 +4058,7 @@ fn same_machine() -> Result<usize, String> {
         let Ok(code) = bravotest::bravo::compile_for(text, name, &mut find, false) else { continue };
         let made = |processor: i64| -> Result<Vec<u8>, String> {
             let given = vec![Value::Text(Counted::new(text.clone())), Value::Text(Counted::new(name.clone())), names.clone(), texts.clone(), Value::Whole(processor), Value::Truth(false), numbers.clone()];
-            crate::host_parts::run_with("compiler", "made_ready", given, &mut Quiet).map_err(|e| format!("{}: {}", name, e)).map(|v| match v {
+            crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet).map_err(|e| format!("{}: {}", name, e)).map(|v| match v {
                 Value::Bytes(b) => b.0.clone(),
                 _ => Vec::new(),
             })

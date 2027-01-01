@@ -7,7 +7,7 @@ use alloc::vec::Vec;
 use crate::bravo::run::{self, Host, Limits};
 pub use crate::bravo::run::Value;
 pub use crate::bravo::share::{Counted, Row};
-use crate::partrun::{part, with};
+use crate::partrun::{part, twice, with};
 
 part!(PDF, "pdf", theos_part_pdf, theos_part_pdf_end);
 part!(PDFUI, "pdfui", theos_part_pdfui, theos_part_pdfui_end);
@@ -46,10 +46,15 @@ pub fn record_of(name: &str) -> Option<u32> {
 /// and that after it. (All of it stays with this program's one thread, so nothing's made
 /// anybody's alone, as a kernel part's answers are.)
 pub fn change(function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
+    twice(&PDF, args, &mut |args| once(function, args))
+}
+
+fn once(function: &str, args: Vec<Value>) -> (Option<Value>, Option<Value>) {
     with(&PDF, |code, kept| {
         let (said, changed) = run::call_changing(code, function, args, &mut Log, Limits { share: false, ..Limits::default() }, kept);
         if let Err(s) = &said {
             kprintln!("pdf: `{}` stopped at line {}: {}", function, s.line, s.message);
+            crate::partrun::stopped(&PDF, &s.message);
         }
         (said.ok(), changed.into_iter().next())
     })

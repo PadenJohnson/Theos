@@ -1,0 +1,1045 @@
+-- What `spell` is asked to see that it still does what it did (src/questions.rs), and
+-- spell.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "spell"
+
+function question_1()
+    let given_1: text = "cz"
+    let given_2: text = "s"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: text = "vxcy"
+    let given_2: text = "z"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: text = "'"
+    let given_2: text = "'feqs"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: text = "teh"
+    let given_2: text = "vuc"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: text = "zz"
+    let given_2: text = "hqjm"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: text = "knock"
+    let given_2: text = "cq"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: text = "teh"
+    let given_2: text = "fone"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: text = "partee"
+    let given_2: text = "bb"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: text = "recieve"
+    let given_2: text = "s"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: text = "teh"
+    let given_2: text = "jaxvgt"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: text = "teh"
+    let given_2: text = "ke'dus"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: text = "n"
+    let given_2: text = "ienndndde"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: text = "write"
+    let given_2: text = "watch"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: text = "a"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: text = "cz"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: text = "lwp"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: text = "teh"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: text = "the"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: text = "fone"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: text = "knee"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "kzdfr"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = "fonetik"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: text = "receive"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: text = "science"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: text = "ybgxoox"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: text = "'hrcrhdki"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: text = "ej'"
+    let given_2: list of Found = [
+        Found(spelling: "j'", level: 1),
+        Found(spelling: "eji'", level: 6),
+        Found(spelling: "EJ'", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: text = "teh"
+    let given_2: list of Found = [
+        Found(spelling: "eth", level: 6),
+        Found(spelling: "tei", level: 3),
+        Found(spelling: "tenh", level: 3),
+        Found(spelling: "tehd", level: 1),
+        Found(spelling: "TEH", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: text = "watch"
+    let given_2: list of Found = [
+        Found(spelling: "wauch", level: 4),
+        Found(spelling: "watcx", level: 4),
+        Found(spelling: "watchg", level: 1),
+        Found(spelling: "watsh", level: 3),
+        Found(spelling: "WATCH", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: text = "knee"
+    let given_2: list of Found = [
+        Found(spelling: "nkee", level: 2),
+        Found(spelling: "kgee", level: 4),
+        Found(spelling: "knej", level: 6),
+        Found(spelling: "knnee", level: 6),
+        Found(spelling: "knewe", level: 1),
+        Found(spelling: "kneeu", level: 1),
+        Found(spelling: "KNEE", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: text = "trmi"
+    let given_2: list of Found = [
+        Found(spelling: "tri", level: 1),
+        Found(spelling: "rrmi", level: 0),
+        Found(spelling: "twmi", level: 2),
+        Found(spelling: "trti", level: 4),
+        Found(spelling: "trnmi", level: 6),
+        Found(spelling: "trmzi", level: 4),
+        Found(spelling: "trmiy", level: 2),
+        Found(spelling: "TRMI", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: text = "nation"
+    let given_2: list of Found = [
+        Found(spelling: "nqtion", level: 6),
+        Found(spelling: "narion", level: 4),
+        Found(spelling: "natpon", level: 2),
+        Found(spelling: "natifn", level: 4),
+        Found(spelling: "naftion", level: 0),
+        Found(spelling: "natoion", level: 5),
+        Found(spelling: "natioin", level: 1),
+        Found(spelling: "NATION", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: text = "ghost"
+    let given_2: list of Found = [
+        Found(spelling: "ohost", level: 2),
+        Found(spelling: "ggost", level: 5),
+        Found(spelling: "ghosb", level: 6),
+        Found(spelling: "ghosc", level: 5),
+        Found(spelling: "ghvost", level: 0),
+        Found(spelling: "ghzost", level: 6),
+        Found(spelling: "ghostm", level: 5),
+        Found(spelling: "ghostz", level: 2),
+        Found(spelling: "GHOST", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: text = "night"
+    let given_2: list of Found = [
+        Found(spelling: "ngiht", level: 0),
+        Found(spelling: "nifht", level: 1),
+        Found(spelling: "nighx", level: 6),
+        Found(spelling: "wnight", level: 0),
+        Found(spelling: "nxight", level: 3),
+        Found(spelling: "nibght", level: 4),
+        Found(spelling: "nivght", level: 4),
+        Found(spelling: "nizght", level: 2),
+        Found(spelling: "nigbht", level: 0),
+        Found(spelling: "NIGHT", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: text = "jhjthsg"
+    let given_2: list of Found = [
+        Found(spelling: "jtjthsg", level: 5),
+        Found(spelling: "jhjihsg", level: 2),
+        Found(spelling: "jhjlhsg", level: 6),
+        Found(spelling: "jhjtisg", level: 3),
+        Found(spelling: "jhjtpsg", level: 3),
+        Found(spelling: "jhjttsg", level: 3),
+        Found(spelling: "jphjthsg", level: 0),
+        Found(spelling: "jhjjthsg", level: 5),
+        Found(spelling: "jhjthsyg", level: 1),
+        Found(spelling: "jhjthsgj", level: 2),
+        Found(spelling: "JHJTHSG", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: text = "party"
+    let given_2: list of Found = [
+        Found(spelling: "arty", level: 0),
+        Found(spelling: "jarty", level: 2),
+        Found(spelling: "ptrty", level: 5),
+        Found(spelling: "paaty", level: 4),
+        Found(spelling: "paxty", level: 2),
+        Found(spelling: "partv", level: 1),
+        Found(spelling: "pcarty", level: 0),
+        Found(spelling: "pasrty", level: 0),
+        Found(spelling: "parnty", level: 6),
+        Found(spelling: "parpty", level: 5),
+        Found(spelling: "parzty", level: 6),
+        Found(spelling: "PARTY", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = "phone"
+    let given_2: list of Found = [
+        Found(spelling: "bhone", level: 4),
+        Found(spelling: "mhone", level: 1),
+        Found(spelling: "qhone", level: 1),
+        Found(spelling: "phonl", level: 0),
+        Found(spelling: "phont", level: 4),
+        Found(spelling: "phon'", level: 2),
+        Found(spelling: "zphone", level: 0),
+        Found(spelling: "phmone", level: 2),
+        Found(spelling: "phwone", level: 2),
+        Found(spelling: "phofne", level: 6),
+        Found(spelling: "phoneh", level: 6),
+        Found(spelling: "PHONE", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: text = "xylophone"
+    let given_2: list of Found = [
+        Found(spelling: "gylophone", level: 5),
+        Found(spelling: "xwlophone", level: 0),
+        Found(spelling: "xylophobe", level: 6),
+        Found(spelling: "xylophoue", level: 2),
+        Found(spelling: "rxylophone", level: 6),
+        Found(spelling: "xyloephone", level: 2),
+        Found(spelling: "xyloiphone", level: 5),
+        Found(spelling: "xylophwone", level: 2),
+        Found(spelling: "xylophohne", level: 1),
+        Found(spelling: "xylophosne", level: 6),
+        Found(spelling: "XYLOPHONE", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = "tapifd"
+    let given_2: list of Found = [
+        Found(spelling: "tayifd", level: 3),
+        Found(spelling: "tapnfd", level: 3),
+        Found(spelling: "tapimd", level: 4),
+        Found(spelling: "ctapifd", level: 6),
+        Found(spelling: "tiapifd", level: 2),
+        Found(spelling: "taplifd", level: 6),
+        Found(spelling: "tapifid", level: 4),
+        Found(spelling: "tapifod", level: 0),
+        Found(spelling: "tapifda", level: 2),
+        Found(spelling: "tapifdh", level: 0),
+        Found(spelling: "tapighd", level: 4),
+        Found(spelling: "TAPIFD", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = "enough"
+    let given_2: list of Found = [
+        Found(spelling: "enoguh", level: 6),
+        Found(spelling: "nnough", level: 0),
+        Found(spelling: "qnough", level: 2),
+        Found(spelling: "emough", level: 6),
+        Found(spelling: "enolgh", level: 4),
+        Found(spelling: "enoqgh", level: 1),
+        Found(spelling: "enorgh", level: 1),
+        Found(spelling: "enouoh", level: 6),
+        Found(spelling: "qenough", level: 0),
+        Found(spelling: "ernough", level: 5),
+        Found(spelling: "eznough", level: 0),
+        Found(spelling: "enyough", level: 4),
+        Found(spelling: "ENOUGH", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "receive"
+    let given_2: list of Found = [
+        Found(spelling: "ceceive", level: 1),
+        Found(spelling: "oeceive", level: 2),
+        Found(spelling: "rbceive", level: 3),
+        Found(spelling: "rlceive", level: 1),
+        Found(spelling: "rxceive", level: 0),
+        Found(spelling: "reneive", level: 2),
+        Found(spelling: "rereive", level: 5),
+        Found(spelling: "reweive", level: 5),
+        Found(spelling: "recpive", level: 2),
+        Found(spelling: "receivh", level: 5),
+        Found(spelling: "greceive", level: 0),
+        Found(spelling: "'receive", level: 2),
+        Found(spelling: "RECEIVE", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "sfrfgcyefg"
+    let given_2: list of Found = [
+        Found(spelling: "sfrfgcyef", level: 2),
+        Found(spelling: "srffgcyefg", level: 0),
+        Found(spelling: "snrfgcyefg", level: 5),
+        Found(spelling: "sxrfgcyefg", level: 3),
+        Found(spelling: "sfrfqcyefg", level: 1),
+        Found(spelling: "sfrfgmyefg", level: 6),
+        Found(spelling: "sfrfgcyedg", level: 1),
+        Found(spelling: "sifrfgcyefg", level: 2),
+        Found(spelling: "sfrufgcyefg", level: 6),
+        Found(spelling: "sfrfgcyeqfg", level: 4),
+        Found(spelling: "sfrfgcyeflg", level: 4),
+        Found(spelling: "SFRFGCYEFG", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = "pjpnvmls"
+    let given_2: list of Found = [
+        Found(spelling: "pjpnvms", level: 0),
+        Found(spelling: "pdpnvmls", level: 5),
+        Found(spelling: "pgpnvmls", level: 5),
+        Found(spelling: "pjpnlmls", level: 5),
+        Found(spelling: "pjpnvnls", level: 2),
+        Found(spelling: "pjpnvmis", level: 5),
+        Found(spelling: "pjpnvmle", level: 6),
+        Found(spelling: "pjepnvmls", level: 3),
+        Found(spelling: "pjhpnvmls", level: 0),
+        Found(spelling: "pjppnvmls", level: 5),
+        Found(spelling: "pjpnvmyls", level: 5),
+        Found(spelling: "pjpnvmlsi", level: 0),
+        Found(spelling: "PJPNVMLS", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: text = "mississippi"
+    let given_2: list of Found = [
+        Found(spelling: "tississippi", level: 1),
+        Found(spelling: "mwssissippi", level: 4),
+        Found(spelling: "miesissippi", level: 0),
+        Found(spelling: "missfssippi", level: 3),
+        Found(spelling: "missiesippi", level: 1),
+        Found(spelling: "missihsippi", level: 5),
+        Found(spelling: "missiwsippi", level: 0),
+        Found(spelling: "mississimpi", level: 3),
+        Found(spelling: "mississipci", level: 2),
+        Found(spelling: "mississipzi", level: 0),
+        Found(spelling: "mfississippi", level: 6),
+        Found(spelling: "mvississippi", level: 5),
+        Found(spelling: "MISSISSIPPI", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: text = "fsgelyncnor"
+    let given_2: list of Found = [
+        Found(spelling: "usgelyncnor", level: 4),
+        Found(spelling: "fsgelencnor", level: 6),
+        Found(spelling: "fsgelincnor", level: 1),
+        Found(spelling: "fsgelynonor", level: 4),
+        Found(spelling: "fsgelynwnor", level: 4),
+        Found(spelling: "fsgelyncnnr", level: 5),
+        Found(spelling: "fsogelyncnor", level: 0),
+        Found(spelling: "fsgeclyncnor", level: 3),
+        Found(spelling: "fsgelzyncnor", level: 1),
+        Found(spelling: "fsgelyncknor", level: 5),
+        Found(spelling: "fsgelyncxnor", level: 4),
+        Found(spelling: "fsgelyncnoor", level: 3),
+        Found(spelling: "FSGELYNCNOR", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: text = "gggbzgmvbkxp"
+    let given_2: list of Found = [
+        Found(spelling: "aggbzgmvbkxp", level: 2),
+        Found(spelling: "iggbzgmvbkxp", level: 2),
+        Found(spelling: "gmgbzgmvbkxp", level: 2),
+        Found(spelling: "ggrbzgmvbkxp", level: 1),
+        Found(spelling: "gggbdgmvbkxp", level: 5),
+        Found(spelling: "gggbwgmvbkxp", level: 1),
+        Found(spelling: "gggbzgmjbkxp", level: 3),
+        Found(spelling: "gggbzgmvekxp", level: 6),
+        Found(spelling: "gggbzgmvnkxp", level: 1),
+        Found(spelling: "gggbzgmvokxp", level: 4),
+        Found(spelling: "ggigbzgmvbkxp", level: 0),
+        Found(spelling: "gggbazgmvbkxp", level: 0),
+        Found(spelling: "GGGBZGMVBKXP", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: text = ""
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: text = "a"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: text = "cz"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: text = "ghi"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "lwp"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = "teh"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "the"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "dumb"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = "edge"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = "fone"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = "knee"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = "sign"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = "café"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = "dvgnw"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: text = "ghost"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: text = "gnome"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: text = "knock"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: text = "laugh"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: text = "watch"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: text = "nation"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: text = "usialx"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: text = "fonetik"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: text = "xylophone"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: list of text = [
+        "teh",
+        "the",
+        "recieve",
+        "receive",
+        "definately",
+        "seperate",
+        "phone",
+        "fone",
+        "nite",
+        "night",
+        "knock",
+        "nok",
+        "xylophone",
+        "psalm",
+        "gnome",
+        "knee",
+        "write",
+        "laugh",
+        "enough",
+        "night",
+        "sign",
+        "nation",
+        "vision",
+        "thomas",
+        "watch",
+        "dumb",
+        "edge",
+        "judge",
+        "cheese",
+        "school",
+        "phonetic",
+        "fonetik",
+        "partee",
+        "party",
+        "colour",
+        "color",
+        "alot",
+        "a",
+        "",
+        "it's",
+        "o'clock",
+        "café",
+        "naïve",
+        "über",
+        "straße",
+        "mississippi",
+        "aaaaaaaa",
+        "qwerty",
+        "zz",
+        "accommodate",
+        "acommodate",
+        "rhythm",
+        "rythm",
+        "wednesday",
+        "wensday",
+        "february",
+        "febuary",
+        "y",
+        "why",
+        "eye",
+        "ghost",
+        "shoe",
+        "ocean",
+        "science",
+        "yccfdp",
+        "c",
+        "tujryepxzwdv",
+        "zwjxwfqne",
+        "knoilm",
+        "tfbabakrh'",
+        "nlygruuqt'm",
+        "yttpfumpvkf",
+        "j'",
+        "l",
+        "oln'kynu'",
+        "isfzazvo",
+        "kwfbta",
+        "ogvtkqfqiia",
+        "tao",
+        "hqjm",
+        "izmebj",
+        "efqvpdautaxq",
+        "fcca",
+        "jxyt",
+        "fuhcuhklvz",
+        "bqwioctfjr",
+        "mlehgpiwjyhc",
+        "f",
+        "yhash'iutua",
+        "diju",
+        "zsvknk",
+        "'qwgvrduc",
+        "fg",
+        "fsgelyncnor",
+        "runcu",
+        "tyi",
+        "lwp",
+        "jyhsvhxrqmn",
+        "zjba'sxs",
+        "gbgfebnm",
+        "nrnsojdnld",
+        "lhakjwahwwio",
+        "pmb't",
+        "krbtkf",
+        "paouqftf",
+        "xshxcr'evu",
+        "cfuiidd",
+        "schaydzi",
+        "qqextz'",
+        "'bdeqqjhe",
+        "q",
+        "gggbzgmvbkxp",
+        "apq",
+        "jvehyxxqvn",
+        "zw",
+        "rz",
+        "xytouqpz",
+        "ewkfepsv",
+        "dwebuj",
+        "qapgokb",
+        "uqih",
+        "srqppiotcd",
+        "e",
+        "wnarhg'dx",
+        "ixh",
+        "qgfrg'h",
+        "vjhdtubjonux",
+        "kzdfr",
+        "mfkjbnhg",
+        "vxcy",
+        "e'fnau",
+        "v",
+        "fz'wn'",
+        "eezxmwfrig",
+        "vuc",
+        "qv'ex'rt",
+        "q",
+        "wxadupd",
+        "mv'qsjyyk'x",
+        "qdycv",
+        "t",
+        "r",
+        "enttaa'knob",
+        "qstf",
+        "pznwhbhiwm",
+        "'",
+        "tsn'gezm",
+        "janjpeyljvpg",
+        "c",
+        "gmle",
+        "'phpden",
+        "ny",
+        "oztb",
+        "lzesw",
+        "pntwqzf",
+        "ykgbrw",
+        "uxbhva",
+        "nigvrre",
+        "vuaitvvbd",
+        "clglvjlrscvy",
+        "wk'asjiw",
+        "iy",
+        "khuhucfmqezo",
+        "xlools",
+        "eckhflug",
+        "jvzwf",
+        "nqfyhfdq",
+        "br'rhxyqy",
+        "ykvyamzc",
+        "lfgwfuryokpf",
+        "tlgfiiucq",
+        "kkubhg",
+        "ett",
+        "pmt'yumpangn",
+        "sfrfgcyefg",
+        "ybhkopptyi",
+        "hr",
+        "xioq",
+        "snpuj",
+        "saqfr",
+        "bb",
+        "v",
+        "jucnmyxbn",
+        "pjpnvmls",
+        "buct",
+        "oajfcehtn",
+        "ov",
+        "ienndndde",
+        "fsltskqas",
+        "ej'",
+        "onyyxap",
+        "ffecpdzliux",
+        "iltda",
+        "cz",
+        "cgbye's",
+        "tehgvuzsm",
+        "z",
+        "mth",
+        "eucta",
+        "cslbyraz",
+        "ok",
+        "tntww",
+        "aeh",
+        "odubu",
+        "jcpv",
+        "vtssd",
+        "pjvpqj'otcng",
+        "qm",
+        "jpean",
+        "up'w",
+        "'feqs",
+        "qzxwolqh",
+        "doxd",
+        "'uia",
+        "xvsxyz",
+        "du",
+        "bfoowmtgth",
+        "gxwqhdyyzg'n",
+        "t'kptvxxyeir",
+        "jmwjblrnujvi",
+        "zu",
+        "nthnfr'yq",
+        "fcdmx",
+        "cfp",
+        "pcour",
+        "c",
+        "n",
+        "lhqzuwkirnwy",
+        "zxcwqbhmuu",
+        "sbc",
+        "vxydzkpmk",
+        "bhjapak",
+        "llvdmpobj",
+        "novcpge",
+        "lncph",
+        "cswaxv",
+        "uiugjbc",
+        "bdpvuczdfx",
+        "qbvlqtbe",
+        "masdmr",
+        "tqxfutqklz",
+        "bb",
+        "jxaapcm",
+        "nhuv",
+        "mfh",
+        "s",
+        "m",
+        "nv",
+        "wuarafewvpid",
+        "idoqoro",
+        "d",
+        "r'ys",
+        "nwbzbuo",
+        "zeocwi",
+        "s",
+        "'hrcrhdki",
+        "vjn",
+        "yjycy",
+        "f'kibiq",
+        "fjxllu",
+        "twu",
+        "eszed'ais",
+        "kryef",
+        "dcnnkrabmk",
+        "trmi",
+        "lckmqbbvgm",
+        "oyyrhmmlvaen",
+        "cq",
+        "de'a'nlxcez",
+        "avzht",
+        "zfofueuj",
+        "hrjv",
+        "'z",
+        "a'wd",
+        "v",
+        "fdttbabp",
+        "zdvf'e",
+        "mx",
+        "arfnml",
+        "k",
+        "azzodr",
+        "cyakepjjtcmo",
+        "ghi",
+        "t",
+        "edrera",
+        "yjt",
+        "almjcodki",
+        "nljugrrt",
+        "jhjthsg",
+        "gmfsxus'yl",
+        "ybgxoox",
+        "tjeb'nw",
+        "vnryo'''ywg",
+        "hvvvjealnaz",
+        "ksdzwruxa'tr",
+        "kmli",
+        "ke'dus",
+        "sf",
+        "p",
+        "tvkv",
+        "bvgiyjrg",
+        "wizotku",
+        "agkv",
+        "yncu",
+        "blifylbxcp",
+        "bpoxvc",
+        "sgbky",
+        "vndadclg'j'j",
+        "usialx",
+        "jaxvgt",
+        "blhx",
+        "w",
+        "prcjaovrqwiw",
+        "ulur",
+        "tarcqmi",
+        "zydd",
+        "'qcosazzt",
+        "billw",
+        "dwndlch",
+        "yihgvgm",
+        "jc",
+        "kfpldmutfowi",
+        "lldet'szzd",
+        "wjyxsadbsvt",
+        "fsav",
+        "dvgnw",
+        "z",
+        "fwoztdyej",
+        "uqgluj",
+        "rbtgfludvzn",
+        "yugg",
+        "fv",
+        "mkk",
+        "aspcrldu",
+        "zvjqqipeqdij",
+        "avkgsk'hcfge",
+        "jop'sdwy",
+        "kzweru",
+        "h",
+        "tawv",
+        "lcucg",
+        "akhfgm",
+        "fondj",
+        "lsayx'r'hdyp",
+        "sxa'",
+        "se''wqipky",
+        "pprna",
+        "jjcqx",
+        "zzmdpyivkbh",
+        "ezyutam",
+        "msd",
+        "tcnn",
+        "ffxpejugt",
+        "tcq",
+        "tapifd",
+        "wfqdzbbactea",
+        "dqsq",
+        "ijaapana",
+        "vbiueqf",
+        "lnpjd'h",
+        "wwz'unf",
+        "bexgsbkajp",
+        "fzbke",
+        "lydqudccifxp",
+    ]
+    let said_here = sound_keys(given_1)
+    show "{said_here}"
+end

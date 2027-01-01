@@ -1,0 +1,3730 @@
+-- What `hwmon` is asked to see that it still does what it did (src/questions.rs), and
+-- hwmon.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "hwmon"
+
+function question_1()
+    let given_1: whole = 0
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 0
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 97
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 485
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 7857
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 0
+    let given_2: whole = 6452
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 12125
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 1940
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 21534
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 2910
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 30943
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 32689
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 34307
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: whole = 34565
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: whole = 34578
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: whole = 34582
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: whole = 34584
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: whole = 34592
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: whole = 34593
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: whole = 34598
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: whole = 34600
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: whole = 34610
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: whole = 34689
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: whole = 34690
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: whole = 34706
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: whole = 38412
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: whole = 41031
+    let given_2: whole = 0
+    let given_3: truth = true
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: whole = 34896
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 34912
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 40992
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 42256
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 45168
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 45904
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 46192
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 49968
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: whole = 50528
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: whole = 50992
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: whole = 51200
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: whole = 51472
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: whole = 53536
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: whole = 54096
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: whole = 54304
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 54312
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 54336
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 54352
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 54672
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 55296
+    let given_2: whole = 0
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 1345
+    let given_2: whole = 6452
+    let given_3: truth = false
+    let said_here = chip_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [166, 96, 9, 128, 142, 1, 35, 31, 32, 7, 0, 254]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = true
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [1, 56, 92, 217, 70, 164, 39, 106, 161, 141, 149, 94]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [170, 2, 229, 238, 179, 123, 32, 34, 11, 50, 11, 193]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [38, 31, 0, 206, 5, 220, 15, 255, 255, 255, 255, 255]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = true
+    let given_4: truth = false
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [43, 97, 176, 11, 156, 185, 190, 24, 32, 206, 146, 216]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [207, 215, 11, 117, 24, 130, 146, 105, 35, 48, 99, 29]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+    let given_6: list of whole = [229, 166, 233, 1, 94, 152, 66, 159, 216, 96, 68, 169]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1090,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = true
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        1,
+        2,
+        2,
+        7,
+        34,
+        2,
+        234,
+        72,
+        128,
+        33,
+        169,
+        77,
+        127,
+        141,
+        48,
+        155,
+        63,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1600,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = true
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        106,
+        95,
+        198,
+        49,
+        1,
+        43,
+        48,
+        46,
+        161,
+        71,
+        87,
+        0,
+        169,
+        110,
+        141,
+        171,
+        255,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1200,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        136,
+        96,
+        48,
+        246,
+        16,
+        237,
+        98,
+        55,
+        42,
+        63,
+        0,
+        129,
+        238,
+        9,
+        238,
+        96,
+        194,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1200,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = true
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        42,
+        48,
+        85,
+        86,
+        165,
+        18,
+        24,
+        40,
+        7,
+        255,
+        210,
+        96,
+        120,
+        186,
+        159,
+        98,
+        255,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1200,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = true
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        143,
+        120,
+        11,
+        131,
+        1,
+        57,
+        149,
+        117,
+        84,
+        128,
+        83,
+        27,
+        70,
+        230,
+        100,
+        14,
+        79,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1600,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = true
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        63,
+        22,
+        167,
+        32,
+        32,
+        1,
+        144,
+        244,
+        133,
+        99,
+        199,
+        243,
+        74,
+        62,
+        231,
+        16,
+        91,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1090,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        188,
+        0,
+        181,
+        99,
+        184,
+        255,
+        45,
+        22,
+        217,
+        236,
+        174,
+        15,
+        2,
+        218,
+        106,
+        61,
+        0,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1090,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        49,
+        17,
+        196,
+        209,
+        0,
+        187,
+        211,
+        51,
+        96,
+        52,
+        0,
+        11,
+        151,
+        155,
+        138,
+        16,
+        209,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1200,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = true
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        33,
+        45,
+        128,
+        7,
+        107,
+        255,
+        0,
+        255,
+        255,
+        255,
+        2,
+        255,
+        3,
+        255,
+        255,
+        255,
+        101,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1600,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        255,
+        136,
+        61,
+        236,
+        32,
+        0,
+        52,
+        24,
+        12,
+        168,
+        73,
+        31,
+        236,
+        124,
+        110,
+        39,
+        16,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1600,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        41,
+        42,
+        43,
+        12,
+        13,
+        14,
+        15,
+        128,
+        130,
+        76,
+        24,
+        25,
+        26,
+        129,
+        131,
+        77,
+        32,
+    ]
+    let given_6: list of whole = [
+        16,
+        16,
+        126,
+        187,
+        221,
+        90,
+        222,
+        137,
+        102,
+        114,
+        128,
+        109,
+        96,
+        0,
+        223,
+        224,
+        222,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: Chip = Chip(
+        family: 6,
+        name: "Winbond W83667HG-B",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: true,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        39,
+        336,
+        337,
+        592,
+        593,
+        32,
+        35,
+        1360,
+        1361,
+        74,
+        73,
+        71,
+        75,
+        93,
+        40,
+        41,
+        42,
+    ]
+    let given_6: list of whole = [
+        35,
+        42,
+        128,
+        127,
+        255,
+        142,
+        205,
+        206,
+        199,
+        0,
+        36,
+        48,
+        0,
+        0,
+        168,
+        255,
+        0,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: Chip = Chip(
+        family: 6,
+        name: "Winbond W83667HG-B",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        39,
+        336,
+        337,
+        592,
+        593,
+        32,
+        35,
+        1360,
+        1361,
+        74,
+        73,
+        71,
+        75,
+        93,
+        40,
+        41,
+        42,
+    ]
+    let given_6: list of whole = [
+        162,
+        115,
+        211,
+        24,
+        10,
+        118,
+        255,
+        19,
+        31,
+        17,
+        20,
+        73,
+        243,
+        68,
+        55,
+        6,
+        178,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: Chip = Chip(
+        family: 6,
+        name: "Winbond W83667HG-B",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: true,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        39,
+        336,
+        337,
+        592,
+        593,
+        32,
+        35,
+        1360,
+        1361,
+        74,
+        73,
+        71,
+        75,
+        93,
+        40,
+        41,
+        42,
+    ]
+    let given_6: list of whole = [
+        21,
+        126,
+        192,
+        146,
+        66,
+        217,
+        50,
+        32,
+        31,
+        37,
+        191,
+        136,
+        255,
+        255,
+        32,
+        2,
+        32,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: Chip = Chip(
+        family: 6,
+        name: "Winbond W83667HG-B",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: true,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        39,
+        336,
+        337,
+        592,
+        593,
+        32,
+        35,
+        1360,
+        1361,
+        74,
+        73,
+        71,
+        75,
+        93,
+        40,
+        41,
+        42,
+    ]
+    let given_6: list of whole = [
+        104,
+        136,
+        193,
+        111,
+        86,
+        96,
+        6,
+        41,
+        178,
+        177,
+        255,
+        148,
+        0,
+        34,
+        123,
+        190,
+        252,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6779D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = [
+        1569,
+        39,
+        1570,
+        336,
+        337,
+        1216,
+        1217,
+        1218,
+        1219,
+        1220,
+        1221,
+        1222,
+        1223,
+        1224,
+        1225,
+        1226,
+        1227,
+        1230,
+        1231,
+        1152,
+        1155,
+        1159,
+        1160,
+    ]
+    let given_6: list of whole = [
+        7,
+        31,
+        31,
+        220,
+        28,
+        1,
+        16,
+        232,
+        0,
+        143,
+        46,
+        133,
+        128,
+        167,
+        209,
+        199,
+        0,
+        187,
+        132,
+        121,
+        31,
+        7,
+        181,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6776F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: true,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        109,
+        7,
+        5,
+        30,
+        29,
+        207,
+        111,
+        106,
+        31,
+        32,
+        252,
+        180,
+        16,
+        9,
+        197,
+        53,
+        76,
+        227,
+        39,
+        21,
+        198,
+        197,
+        61,
+        7,
+        222,
+        65,
+        7,
+        245,
+        255,
+        90,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6775F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        152,
+        22,
+        7,
+        31,
+        40,
+        119,
+        73,
+        107,
+        232,
+        135,
+        10,
+        99,
+        244,
+        115,
+        69,
+        31,
+        222,
+        105,
+        7,
+        197,
+        31,
+        23,
+        252,
+        9,
+        1,
+        7,
+        19,
+        36,
+        167,
+        164,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6775F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        114,
+        63,
+        146,
+        169,
+        206,
+        94,
+        34,
+        175,
+        1,
+        32,
+        110,
+        12,
+        31,
+        32,
+        85,
+        255,
+        16,
+        255,
+        125,
+        11,
+        222,
+        115,
+        0,
+        0,
+        178,
+        39,
+        16,
+        240,
+        63,
+        12,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6775F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        31,
+        37,
+        128,
+        90,
+        255,
+        150,
+        207,
+        208,
+        196,
+        1,
+        2,
+        3,
+        4,
+        255,
+        255,
+        44,
+        255,
+        255,
+        1,
+        0,
+        2,
+        163,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6776F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: true,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        31,
+        19,
+        124,
+        109,
+        26,
+        128,
+        11,
+        15,
+        231,
+        73,
+        71,
+        32,
+        255,
+        221,
+        168,
+        28,
+        16,
+        7,
+        255,
+        134,
+        180,
+        236,
+        0,
+        0,
+        193,
+        128,
+        180,
+        113,
+        179,
+        48,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6776F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: true,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        31,
+        37,
+        128,
+        90,
+        255,
+        150,
+        207,
+        208,
+        196,
+        1,
+        2,
+        3,
+        12,
+        255,
+        255,
+        44,
+        255,
+        255,
+        255,
+        255,
+        42,
+        6,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6775F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        32,
+        195,
+        166,
+        202,
+        207,
+        0,
+        250,
+        134,
+        78,
+        32,
+        184,
+        206,
+        104,
+        161,
+        57,
+        244,
+        21,
+        198,
+        171,
+        1,
+        255,
+        1,
+        237,
+        128,
+        156,
+        164,
+        105,
+        127,
+        59,
+        1,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6775F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_1()
+    let given_6: list of whole = [
+        222,
+        169,
+        176,
+        53,
+        203,
+        118,
+        31,
+        121,
+        32,
+        86,
+        60,
+        39,
+        138,
+        255,
+        70,
+        108,
+        163,
+        254,
+        255,
+        150,
+        161,
+        137,
+        215,
+        31,
+        11,
+        226,
+        203,
+        255,
+        122,
+        0,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6796D",
+        nct6798: false,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = true
+    let given_4: truth = false
+    let given_5: list of whole = [
+        1569,
+        39,
+        1570,
+        336,
+        337,
+        3110,
+        1648,
+        3111,
+        1650,
+        3112,
+        1652,
+        3113,
+        1654,
+        3114,
+        1656,
+        3115,
+        1658,
+        1216,
+        1217,
+        1218,
+        1219,
+        1220,
+        1221,
+        1222,
+        1223,
+        1224,
+        1225,
+        1226,
+        1227,
+        1230,
+        1231,
+        1152,
+        1155,
+        1159,
+        1160,
+        1153,
+        1156,
+    ]
+    let given_6: list of whole = [
+        1,
+        34,
+        2,
+        40,
+        128,
+        16,
+        47,
+        3,
+        96,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        3,
+        144,
+        4,
+        226,
+        0,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        150,
+        207,
+        208,
+        196,
+        255,
+        255,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_2()
+    let given_6: list of whole = [
+        127,
+        2,
+        44,
+        15,
+        1,
+        74,
+        239,
+        106,
+        59,
+        16,
+        145,
+        65,
+        40,
+        17,
+        32,
+        2,
+        252,
+        147,
+        16,
+        176,
+        96,
+        227,
+        41,
+        211,
+        242,
+        63,
+        225,
+        123,
+        126,
+        27,
+        90,
+        27,
+        74,
+        218,
+        232,
+        50,
+        216,
+        233,
+        222,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_2()
+    let given_6: list of whole = [
+        172,
+        126,
+        180,
+        14,
+        11,
+        117,
+        11,
+        189,
+        69,
+        2,
+        143,
+        44,
+        199,
+        90,
+        115,
+        82,
+        142,
+        0,
+        196,
+        107,
+        175,
+        29,
+        23,
+        96,
+        31,
+        11,
+        233,
+        120,
+        83,
+        1,
+        124,
+        76,
+        118,
+        96,
+        117,
+        0,
+        31,
+        228,
+        194,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_2()
+    let given_6: list of whole = [
+        128,
+        14,
+        169,
+        249,
+        255,
+        168,
+        93,
+        32,
+        185,
+        56,
+        211,
+        162,
+        7,
+        9,
+        98,
+        122,
+        74,
+        69,
+        238,
+        0,
+        96,
+        100,
+        39,
+        67,
+        43,
+        238,
+        226,
+        213,
+        141,
+        172,
+        96,
+        101,
+        31,
+        188,
+        84,
+        97,
+        77,
+        198,
+        97,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = true
+    let given_5: list of whole = told_2()
+    let given_6: list of whole = [
+        1,
+        34,
+        2,
+        40,
+        128,
+        16,
+        47,
+        3,
+        96,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        3,
+        144,
+        4,
+        226,
+        0,
+        0,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        255,
+        150,
+        207,
+        208,
+        196,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_2()
+    let given_6: list of whole = [
+        32,
+        80,
+        187,
+        222,
+        198,
+        31,
+        163,
+        136,
+        255,
+        137,
+        233,
+        153,
+        40,
+        242,
+        11,
+        193,
+        127,
+        47,
+        48,
+        195,
+        105,
+        119,
+        126,
+        166,
+        255,
+        245,
+        16,
+        96,
+        81,
+        150,
+        31,
+        32,
+        238,
+        191,
+        183,
+        109,
+        2,
+        31,
+        217,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = true
+    let given_5: list of whole = told_3()
+    let given_6: list of whole = [
+        32,
+        41,
+        128,
+        11,
+        33,
+        0,
+        13,
+        192,
+        0,
+        96,
+        104,
+        0,
+        100,
+        97,
+        0,
+        80,
+        50,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        128,
+        3,
+        102,
+        128,
+        0,
+        0,
+        128,
+        2,
+        128,
+        128,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_3()
+    let given_6: list of whole = [
+        196,
+        28,
+        209,
+        139,
+        108,
+        11,
+        111,
+        96,
+        11,
+        246,
+        111,
+        1,
+        41,
+        159,
+        46,
+        11,
+        70,
+        17,
+        48,
+        231,
+        172,
+        7,
+        128,
+        180,
+        172,
+        13,
+        7,
+        100,
+        173,
+        140,
+        16,
+        0,
+        222,
+        139,
+        122,
+        82,
+        97,
+        159,
+        0,
+        192,
+        217,
+        23,
+        57,
+        11,
+        234,
+        149,
+        96,
+        13,
+        254,
+        155,
+        239,
+        65,
+        61,
+        45,
+        1,
+        31,
+        2,
+        87,
+        255,
+        11,
+        145,
+        1,
+        232,
+        128,
+        208,
+        176,
+        191,
+        162,
+        239,
+        125,
+        204,
+        84,
+        96,
+        65,
+        228,
+        250,
+        246,
+        40,
+        54,
+        39,
+        96,
+        255,
+        103,
+        111,
+        187,
+        220,
+        229,
+        115,
+        75,
+        52,
+        16,
+        65,
+        89,
+        32,
+        67,
+        5,
+        11,
+        0,
+        39,
+        31,
+        2,
+        128,
+        167,
+        82,
+        111,
+        152,
+        43,
+        96,
+        214,
+        248,
+        11,
+        150,
+        255,
+        42,
+        219,
+        35,
+        0,
+        72,
+        215,
+        241,
+        114,
+        37,
+        155,
+        181,
+        169,
+        96,
+        207,
+        104,
+        46,
+        7,
+        32,
+        158,
+        31,
+        127,
+        208,
+        2,
+        205,
+        214,
+        0,
+        90,
+        1,
+        110,
+        252,
+        183,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_3()
+    let given_6: list of whole = [
+        143,
+        16,
+        95,
+        7,
+        1,
+        128,
+        128,
+        55,
+        45,
+        146,
+        223,
+        204,
+        97,
+        0,
+        29,
+        17,
+        37,
+        143,
+        244,
+        54,
+        61,
+        31,
+        52,
+        81,
+        255,
+        129,
+        11,
+        73,
+        147,
+        77,
+        58,
+        2,
+        201,
+        38,
+        128,
+        1,
+        110,
+        16,
+        137,
+        245,
+        193,
+        255,
+        151,
+        99,
+        26,
+        242,
+        222,
+        16,
+        219,
+        70,
+        126,
+        75,
+        0,
+        156,
+        204,
+        54,
+        222,
+        93,
+        31,
+        128,
+        157,
+        61,
+        96,
+        1,
+        253,
+        86,
+        32,
+        41,
+        162,
+        185,
+        85,
+        79,
+        96,
+        6,
+        77,
+        7,
+        127,
+        255,
+        127,
+        182,
+        231,
+        98,
+        54,
+        13,
+        26,
+        134,
+        149,
+        102,
+        151,
+        157,
+        38,
+        219,
+        55,
+        7,
+        174,
+        128,
+        98,
+        144,
+        175,
+        109,
+        41,
+        86,
+        123,
+        224,
+        202,
+        96,
+        180,
+        0,
+        94,
+        204,
+        44,
+        206,
+        148,
+        169,
+        8,
+        195,
+        42,
+        0,
+        168,
+        110,
+        146,
+        255,
+        186,
+        161,
+        32,
+        93,
+        93,
+        63,
+        128,
+        172,
+        104,
+        207,
+        147,
+        95,
+        31,
+        148,
+        111,
+        255,
+        109,
+        2,
+        186,
+        109,
+        247,
+        211,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_3()
+    let given_6: list of whole = [
+        79,
+        112,
+        150,
+        7,
+        20,
+        6,
+        7,
+        20,
+        161,
+        195,
+        193,
+        143,
+        187,
+        227,
+        2,
+        255,
+        144,
+        166,
+        2,
+        16,
+        176,
+        249,
+        7,
+        0,
+        180,
+        136,
+        222,
+        245,
+        233,
+        90,
+        7,
+        161,
+        161,
+        48,
+        182,
+        128,
+        191,
+        247,
+        62,
+        31,
+        46,
+        32,
+        2,
+        118,
+        115,
+        16,
+        1,
+        183,
+        147,
+        113,
+        20,
+        101,
+        206,
+        31,
+        16,
+        239,
+        29,
+        11,
+        48,
+        178,
+        1,
+        93,
+        175,
+        23,
+        128,
+        98,
+        162,
+        151,
+        197,
+        96,
+        13,
+        131,
+        189,
+        48,
+        96,
+        9,
+        243,
+        178,
+        248,
+        102,
+        32,
+        83,
+        96,
+        151,
+        82,
+        177,
+        57,
+        128,
+        123,
+        143,
+        11,
+        219,
+        67,
+        202,
+        101,
+        43,
+        145,
+        137,
+        150,
+        139,
+        215,
+        181,
+        104,
+        101,
+        90,
+        167,
+        45,
+        64,
+        247,
+        7,
+        98,
+        182,
+        247,
+        3,
+        31,
+        168,
+        117,
+        71,
+        126,
+        55,
+        106,
+        133,
+        107,
+        66,
+        211,
+        31,
+        13,
+        6,
+        77,
+        32,
+        242,
+        28,
+        246,
+        29,
+        201,
+        141,
+        125,
+        252,
+        102,
+        96,
+        29,
+        85,
+        27,
+        65,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_3()
+    let given_6: list of whole = [
+        44,
+        129,
+        115,
+        0,
+        14,
+        100,
+        132,
+        96,
+        124,
+        47,
+        0,
+        102,
+        29,
+        2,
+        218,
+        186,
+        56,
+        157,
+        161,
+        40,
+        104,
+        0,
+        1,
+        7,
+        234,
+        34,
+        213,
+        94,
+        11,
+        246,
+        16,
+        38,
+        107,
+        204,
+        21,
+        55,
+        163,
+        164,
+        74,
+        159,
+        16,
+        126,
+        119,
+        16,
+        247,
+        50,
+        195,
+        130,
+        150,
+        228,
+        255,
+        239,
+        225,
+        25,
+        95,
+        161,
+        66,
+        201,
+        158,
+        16,
+        182,
+        43,
+        231,
+        210,
+        152,
+        175,
+        96,
+        16,
+        188,
+        96,
+        35,
+        14,
+        156,
+        16,
+        85,
+        125,
+        142,
+        96,
+        17,
+        86,
+        11,
+        128,
+        53,
+        11,
+        119,
+        248,
+        212,
+        117,
+        253,
+        208,
+        139,
+        202,
+        112,
+        209,
+        131,
+        63,
+        2,
+        162,
+        229,
+        92,
+        132,
+        251,
+        80,
+        59,
+        17,
+        124,
+        37,
+        172,
+        108,
+        174,
+        180,
+        17,
+        159,
+        148,
+        244,
+        76,
+        28,
+        217,
+        25,
+        34,
+        155,
+        144,
+        126,
+        128,
+        31,
+        1,
+        172,
+        17,
+        32,
+        250,
+        7,
+        75,
+        144,
+        42,
+        102,
+        16,
+        134,
+        112,
+        124,
+        120,
+        62,
+        217,
+        185,
+        16,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let given_3: truth = false
+    let given_4: truth = false
+    let given_5: list of whole = told_3()
+    let given_6: list of whole = [
+        233,
+        96,
+        187,
+        69,
+        76,
+        68,
+        144,
+        31,
+        147,
+        87,
+        207,
+        82,
+        128,
+        198,
+        125,
+        63,
+        235,
+        71,
+        159,
+        114,
+        32,
+        245,
+        205,
+        27,
+        157,
+        103,
+        132,
+        197,
+        217,
+        127,
+        180,
+        148,
+        245,
+        59,
+        105,
+        255,
+        252,
+        255,
+        107,
+        119,
+        255,
+        127,
+        176,
+        255,
+        50,
+        190,
+        255,
+        255,
+        113,
+        148,
+        255,
+        187,
+        203,
+        73,
+        197,
+        142,
+        92,
+        1,
+        188,
+        247,
+        121,
+        189,
+        36,
+        177,
+        175,
+        11,
+        148,
+        125,
+        255,
+        97,
+        32,
+        232,
+        205,
+        11,
+        183,
+        11,
+        58,
+        32,
+        51,
+        126,
+        11,
+        63,
+        36,
+        53,
+        1,
+        75,
+        179,
+        83,
+        101,
+        31,
+        186,
+        52,
+        10,
+        147,
+        104,
+        235,
+        32,
+        0,
+        14,
+        147,
+        153,
+        48,
+        167,
+        114,
+        205,
+        15,
+        213,
+        103,
+        108,
+        200,
+        153,
+        34,
+        99,
+        111,
+        239,
+        96,
+        71,
+        4,
+        123,
+        1,
+        42,
+        37,
+        40,
+        2,
+        114,
+        32,
+        219,
+        216,
+        86,
+        1,
+        10,
+        32,
+        232,
+        24,
+        14,
+        21,
+        216,
+        90,
+        199,
+        96,
+        16,
+        63,
+        151,
+        16,
+    ]
+    let said_here = readings(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1090,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1200,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1600,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6796D",
+        nct6798: false,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_97()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6798D",
+        nct6798: true,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_98()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1090,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_99()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1200,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_100()
+    let given_1: Chip = Chip(
+        family: 2,
+        name: "ITE IT8686E",
+        nct6798: false,
+        extra: false,
+        step: 1600,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6779D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = true
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_103()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6796D",
+        nct6798: false,
+        extra: true,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_104()
+    let given_1: Chip = Chip(
+        family: 3,
+        name: "Fintek F71882FG",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_105()
+    let given_1: Chip = Chip(
+        family: 1,
+        name: "Nuvoton NCT6779D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: Chip = Chip(
+        family: 4,
+        name: "Nuvoton NCT6687D",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_107()
+    let given_1: Chip = Chip(
+        family: 5,
+        name: "Nuvoton NCT6775F",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: false,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_108()
+    let given_1: Chip = Chip(
+        family: 6,
+        name: "Winbond W83667HG-B",
+        nct6798: false,
+        extra: false,
+        step: 0,
+        nct6776: false,
+        sources: true,
+        device: 0,
+    )
+    let given_2: truth = false
+    let said_here = registers(given_1, given_2)
+    show "{said_here}"
+end
+
+function told_2() returns list of whole
+    return [
+        1569,
+        39,
+        1570,
+        336,
+        337,
+        3110,
+        1648,
+        3111,
+        1650,
+        3112,
+        1652,
+        3113,
+        1654,
+        3114,
+        1656,
+        3115,
+        1658,
+        1033,
+        1034,
+        1035,
+        1036,
+        1216,
+        1217,
+        1218,
+        1219,
+        1220,
+        1221,
+        1222,
+        1223,
+        1224,
+        1225,
+        1226,
+        1227,
+        1230,
+        1231,
+        1152,
+        1155,
+        1159,
+        1160,
+    ]
+end
+
+function told_1() returns list of whole
+    return [
+        39,
+        336,
+        337,
+        592,
+        593,
+        32,
+        35,
+        1360,
+        1361,
+        1569,
+        1570,
+        1571,
+        1572,
+        1573,
+        1574,
+        1579,
+        1580,
+        1581,
+        1286,
+        1287,
+        1584,
+        1585,
+        1586,
+        1587,
+        1588,
+        1589,
+        1590,
+        1591,
+        1592,
+        1593,
+    ]
+end
+
+function told_3() returns list of whole
+    return [
+        416,
+        256,
+        257,
+        417,
+        258,
+        259,
+        418,
+        260,
+        261,
+        419,
+        262,
+        263,
+        420,
+        264,
+        265,
+        421,
+        266,
+        267,
+        422,
+        268,
+        269,
+        423,
+        270,
+        271,
+        424,
+        272,
+        273,
+        425,
+        274,
+        275,
+        426,
+        276,
+        277,
+        427,
+        278,
+        279,
+        428,
+        280,
+        281,
+        429,
+        282,
+        283,
+        430,
+        284,
+        285,
+        431,
+        286,
+        287,
+        432,
+        288,
+        289,
+        433,
+        290,
+        291,
+        434,
+        292,
+        293,
+        435,
+        294,
+        295,
+        436,
+        296,
+        297,
+        437,
+        298,
+        299,
+        438,
+        300,
+        301,
+        439,
+        302,
+        303,
+        440,
+        304,
+        305,
+        441,
+        306,
+        307,
+        442,
+        308,
+        309,
+        443,
+        310,
+        311,
+        444,
+        312,
+        313,
+        445,
+        314,
+        315,
+        446,
+        316,
+        317,
+        447,
+        318,
+        319,
+        448,
+        320,
+        321,
+        449,
+        322,
+        323,
+        450,
+        324,
+        325,
+        451,
+        326,
+        327,
+        452,
+        328,
+        329,
+        453,
+        330,
+        331,
+        454,
+        332,
+        333,
+        455,
+        334,
+        335,
+        456,
+        336,
+        337,
+        457,
+        338,
+        339,
+        458,
+        340,
+        341,
+        459,
+        342,
+        343,
+        460,
+        344,
+        345,
+        461,
+        346,
+        347,
+        462,
+        348,
+        349,
+        463,
+        350,
+        351,
+    ]
+end

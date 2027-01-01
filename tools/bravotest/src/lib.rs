@@ -30,3 +30,8 @@ pub mod edid;
 #[allow(dead_code)]
 #[path = "../../../src/appabi.rs"]
 pub mod appabi;
+/// What a part is asked to see that it still does what it did (`src/questions.rs`), as the
+/// kernel asks it of a part changed on the computer it runs on.
+#[allow(dead_code)]
+#[path = "../../../src/questions.rs"]
+pub mod questions;

@@ -1,0 +1,4635 @@
+-- What `filesui` is asked to see that it still does what it did (src/questions.rs), and
+-- filesui.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "filesui"
+
+function question_1()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: false,
+        drives: [],
+        stuck: false,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: "",
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 0,
+        colours: [
+            8,
+            1052702,
+            2105388,
+            3158068,
+            4210756,
+            5263442,
+            6316128,
+            7368831,
+            8421510,
+            9474207,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 68,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 2,
+                inside: false,
+                names: [],
+                place: "Theos storage",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: 4,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 1, y: 106, wide: 1103, tall: 319)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: Facts = told_1()
+    let given_2: Rect = Rect(x: 10, y: 132, wide: 88, tall: 326)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: Facts = told_2()
+    let given_2: Rect = Rect(x: 41, y: 198, wide: 688, tall: 409)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [],
+        stuck: false,
+        top: false,
+        place_name: "Vault",
+        path: "Report.docx/lwalwlwwlw.od",
+        vault_closed: false,
+        vault_sizes: "a  m a  iWWa eWeWiaiea aiWi mm i  i   eWm",
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 13122600,
+        colours: [
+            4,
+            1052692,
+            2105379,
+            3158069,
+            4210762,
+            5263451,
+            6316135,
+            7368816,
+            8421506,
+            9474204,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 0,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 165, y: 101, wide: 657, tall: 815)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: Facts = Facts(
+        place: 2,
+        at: 2,
+        has_storage: true,
+        drives: [],
+        stuck: false,
+        top: false,
+        place_name: "Recycle bin",
+        path: " mea.WmW.Wia eiae .maW. iiWi.ma amimam. eWW.me..aWW W.. e m i..iWae.eaa Wmm m.Wiaa/budget.XLSX",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 0,
+        colours: [
+            11,
+            1052701,
+            2105391,
+            3158074,
+            4210756,
+            5263445,
+            6316129,
+            7368818,
+            8421506,
+            9474194,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 5,
+            sure: 5,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 116, y: 77, wide: 504, tall: 327)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: Facts = told_3()
+    let given_2: Rect = Rect(x: 194, y: 186, wide: 651, tall: 409)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [
+            Drive(name: "USB drive", kind: 2),
+            Drive(name: "Kingston", kind: 1),
+            Drive(name: " eam mm WW i  aeim  i W", kind: 3),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            5,
+            1052688,
+            2105384,
+            3158064,
+            4210760,
+            5263441,
+            6316143,
+            7368824,
+            8421506,
+            9474202,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 0,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 26,
+        dialog: Dialog(
+            kind: 7,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: true,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 2,
+            problem: "The two aren't the same.",
+            typed: 9,
+        ),
+    )
+    let given_2: Rect = Rect(x: 177, y: 138, wide: 435, tall: 337)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: Facts = Facts(
+        place: 0,
+        at: 0,
+        has_storage: true,
+        drives: [
+            Drive(
+                name: "   me eiiiaaW W   eW    WeW eWWWe i a  meW  aaie ema ae aWe ie e e",
+                kind: 3,
+            ),
+            Drive(name: "Short.", kind: 0),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Theos storage",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 13122600,
+        colours: [
+            7,
+            1052693,
+            2105389,
+            3158074,
+            4210756,
+            5263444,
+            6316142,
+            7368830,
+            8421508,
+            9474202,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 1,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 237, y: 0, wide: 903, tall: 649)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: -1,
+        has_storage: true,
+        drives: [],
+        stuck: false,
+        top: false,
+        place_name: "USB drive",
+        path: "x",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 13122600,
+        colours: [
+            15,
+            1052693,
+            2105389,
+            3158064,
+            4210759,
+            5263445,
+            6316131,
+            7368830,
+            8421505,
+            9474193,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 94,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: true,
+                names: [".hidden"],
+                place: "Theos storage",
+                can_switch: false,
+                folders: [
+                    "PACKED.ZIP",
+                    "Report.docx",
+                    ".a.iieWea.im.miam.ie aem meammeiWiameW.W aWeW ..iWmea.e.iiiiie.iWeiW.aaeWi..mW.e W m.e",
+                    "eiaa.ea. mme.iaaa. m imea ..mi",
+                ],
+                many: 4,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 246, y: 99, wide: 186, tall: 835)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: 4,
+        has_storage: true,
+        drives: [
+            Drive(name: "No  spaces\ninside", kind: 0),
+            Drive(name: "", kind: 2),
+            Drive(name: "USB drive", kind: 0),
+            Drive(name: "SD card", kind: 3),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "",
+        path: "",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            8,
+            1052697,
+            2105390,
+            3158068,
+            4210763,
+            5263450,
+            6316137,
+            7368821,
+            8421517,
+            9474197,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 3,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: ["TPM", "recovery key"],
+            key_number: "ieWemWaaWa ia iaim    mm eama  m  i  m  aWmi",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 243, y: 170, wide: 346, tall: 902)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: Facts = told_4()
+    let given_2: Rect = Rect(x: 40, y: 108, wide: 321, tall: 357)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: 3,
+        has_storage: true,
+        drives: [Drive(name: "No  spaces\ninside", kind: 1)],
+        stuck: false,
+        top: true,
+        place_name: "No  spaces\ninside",
+        path: "",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 0,
+        colours: [
+            15,
+            1052688,
+            2105386,
+            3158068,
+            4210757,
+            5263442,
+            6316142,
+            7368822,
+            8421509,
+            9474196,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 3,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "No  spaces\ninside",
+                can_switch: false,
+                folders: [
+                    "waaawwlalawawwlwlawwl.mp4",
+                    "WmWWaam.Wie maaa .i.a.. i.mWm a..i.eiWaiae imi W W.W aeme . WWe WW .e.eaeai..maW",
+                    "program.bravo",
+                    "program.bravo",
+                ],
+                many: 4,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 178, y: 18, wide: 1111, tall: 202)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: 3,
+        has_storage: true,
+        drives: [
+            Drive(name: "Short.", kind: 2),
+            Drive(
+                name: "  mieWmeW aem ee WW  m   miem aaeaiWemaameWWi a e Wi   eWi  iiWa  Wa W  a i mW mWWWm  imeami aiWi eWW",
+                kind: 1,
+            ),
+            Drive(name: "a  W W e i ei ae mam W Wim aiW   aW ", kind: 1),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Short.",
+        path: "",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            4,
+            1052693,
+            2105381,
+            3158077,
+            4210764,
+            5263450,
+            6316135,
+            7368820,
+            8421506,
+            9474207,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 16,
+        dialog: Dialog(
+            kind: 3,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 295, y: 130, wide: 1354, tall: 678)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: Facts = told_5()
+    let given_2: Rect = Rect(x: 247, y: 19, wide: 1124, tall: 408)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: Facts = Facts(
+        place: 0,
+        at: 0,
+        has_storage: false,
+        drives: [
+            Drive(
+                name: "aeieamaWeim emmemWaWmaeWWeWeia aaeaaWe WaWieWmaee eWia eammi a WaWW ei W a    ",
+                kind: 0,
+            ),
+        ],
+        stuck: true,
+        top: false,
+        place_name: "Theos storage",
+        path: "IMG_0001.JPG",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            3,
+            1052693,
+            2105376,
+            3158078,
+            4210765,
+            5263447,
+            6316131,
+            7368825,
+            8421507,
+            9474198,
+        ],
+        total: 25,
+        first: 0,
+        entries: [
+            Entry(
+                name: "IMG_0001.JPG",
+                folder: false,
+                locked: false,
+                photo: true,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 20000",
+                from: "",
+            ),
+        ],
+        picked: 21,
+        picked_name: "x",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 9,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: true,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 146, y: 2, wide: 677, tall: 54)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: Facts = told_6()
+    let given_2: Rect = Rect(x: 172, y: 163, wide: 553, tall: 161)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: Facts = told_7()
+    let given_2: Rect = Rect(x: 236, y: 100, wide: 945, tall: 918)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: 5,
+        has_storage: true,
+        drives: [
+            Drive(name: "", kind: 0),
+            Drive(name: "", kind: 2),
+            Drive(name: "", kind: 1),
+            Drive(name: "", kind: 3),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "",
+        path: "pdf",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 13122600,
+        colours: [
+            15,
+            1052693,
+            2105382,
+            3158076,
+            4210753,
+            5263448,
+            6316134,
+            7368820,
+            8421514,
+            9474196,
+        ],
+        total: 2,
+        first: 0,
+        entries: [
+            Entry(
+                name: "two  spaces.rtf",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "Kingston",
+            ),
+            Entry(
+                name: " ae.. im .m",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "",
+                from: "No  spaces\ninside",
+            ),
+        ],
+        picked: 1,
+        picked_name: " ae.. im .m",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 3,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: ["TPM", "recovery key"],
+            key_number: "SD card",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 267, y: 144, wide: 675, tall: 317)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: Facts = told_8()
+    let given_2: Rect = Rect(x: 226, y: 85, wide: 645, tall: 683)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: -1,
+        has_storage: true,
+        drives: [
+            Drive(
+                name: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+                kind: 1,
+            ),
+            Drive(name: "USB drive", kind: 0),
+            Drive(name: "Pixel 9", kind: 3),
+        ],
+        stuck: true,
+        top: false,
+        place_name: "USB drive",
+        path: "llaawaawalaaaawwlawa.DOC",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 0,
+        colours: [
+            0,
+            1052696,
+            2105385,
+            3158066,
+            4210767,
+            5263448,
+            6316140,
+            7368827,
+            8421517,
+            9474198,
+        ],
+        total: 1,
+        first: 0,
+        entries: [
+            Entry(
+                name: "film.mp4",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: true,
+                size: "123.4 KB",
+                changed: "day 20000",
+                from: "W a  i eWaiW mmW emeWWm m aaeWiaeeeWiimaWe  maemW  Wi   ae       WeiWiaW ",
+            ),
+        ],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 76,
+        dialog: Dialog(
+            kind: 3,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: ["password"],
+            key_number: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            key_words: "Kingston",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 47, y: 24, wide: 1133, tall: 367)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: 4,
+        has_storage: true,
+        drives: [
+            Drive(name: "me mWmaWea iiW  aiiW aW  eW i W em", kind: 2),
+            Drive(name: "Pixel 9", kind: 2),
+        ],
+        stuck: true,
+        top: false,
+        place_name: "Pixel 9",
+        path: "novel.epub/holiday.jpg",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 3438838,
+        colours: [
+            15,
+            1052700,
+            2105382,
+            3158079,
+            4210767,
+            5263445,
+            6316143,
+            7368825,
+            8421519,
+            9474199,
+        ],
+        total: 4,
+        first: 0,
+        entries: [
+            Entry(
+                name: "alwallwalwlwlawlww.xl",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 1",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "Letters.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: "Photos",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: " i    ",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 1",
+                from: "",
+            ),
+        ],
+        picked: 5,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 5,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 71, y: 62, wide: 654, tall: 902)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: Facts = Facts(
+        place: 2,
+        at: 2,
+        has_storage: false,
+        drives: [
+            Drive(name: "USB drive", kind: 1),
+            Drive(
+                name: "aemai e aieWi mWmieeaiiiaWm  m aeWaW a  m maiWiWWaW aWW mWW    iaWWme  e iim  WWaemiai meeeiW e   Wa aiii W",
+                kind: 2,
+            ),
+        ],
+        stuck: true,
+        top: true,
+        place_name: "Recycle bin",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            1,
+            1052699,
+            2105387,
+            3158072,
+            4210754,
+            5263446,
+            6316131,
+            7368817,
+            8421515,
+            9474200,
+        ],
+        total: 374,
+        first: 0,
+        entries: [
+            Entry(
+                name: "iameea.m  aWa   m iaeeW ia.. eei mWeeiamem .a amama",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "",
+                from: "Short.",
+            ),
+            Entry(
+                name: "Café ☺.csv",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "mea  e  iiWiiiemmWi  eWm mW  iiieiia imaaaWemWmWW  WmmmW im aaWea amiii e ii m eWm aWeaW",
+            ),
+            Entry(
+                name: "notes",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "",
+                from: "No  spaces\ninside",
+            ),
+        ],
+        picked: 203,
+        picked_name: "walawlwwlwaww.doc",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 5,
+            sure: 2,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 296, y: 115, wide: 73, tall: 252)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: false,
+        drives: [
+            Drive(name: "USB drive", kind: 0),
+            Drive(name: "m  eW WWWiieWWWae e", kind: 3),
+            Drive(name: "ee", kind: 3),
+        ],
+        stuck: true,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: "Kingston",
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 0,
+        colours: [
+            5,
+            1052694,
+            2105387,
+            3158073,
+            4210754,
+            5263442,
+            6316134,
+            7368831,
+            8421519,
+            9474192,
+        ],
+        total: 3,
+        first: 0,
+        entries: [
+            Entry(
+                name: "ma a iW.miimW e W .WeaaWWa  W m WWaaW",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "  emW  WW  WW  iem a  ai    a m ei a   Wieea iWW  aW ai  iemWiaai Wemi  Wii  WeWeammiW   ",
+            ),
+            Entry(
+                name: "song.mp3",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 20000",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "budget.XLSX",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 20000",
+                from: "",
+            ),
+        ],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 96,
+        dialog: Dialog(
+            kind: 7,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: true,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 10,
+        ),
+    )
+    let given_2: Rect = Rect(x: 270, y: 108, wide: 138, tall: 349)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Facts = told_9()
+    let given_2: Rect = Rect(x: 81, y: 96, wide: 1626, tall: 683)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Facts = Facts(
+        place: 2,
+        at: 2,
+        has_storage: true,
+        drives: [
+            Drive(
+                name: "me Weia We WW a ieWiei m i   em aa   WaW m ia   i m  mWa m ama  amemWi ia m im aie ai mmeim  ",
+                kind: 3,
+            ),
+            Drive(name: "SD card", kind: 2),
+            Drive(name: "Pixel 9", kind: 0),
+            Drive(name: "SD card", kind: 1),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "Recycle bin",
+        path: "lllwwllwwwwlwlwaaawlalw.od/novel.epub",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 0,
+        colours: [
+            3,
+            1052694,
+            2105383,
+            3158076,
+            4210755,
+            5263445,
+            6316142,
+            7368827,
+            8421506,
+            9474207,
+        ],
+        total: 237,
+        first: 0,
+        entries: [
+            Entry(
+                name: "a file with a very long name that goes on and on past any room there is for it.txt",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "mim..m.i..mim W.WWa.",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 1",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "pdf",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: " imiW m i amWm me i mmaWWaem a WWiiWe    Wm aeWW ",
+            ),
+            Entry(
+                name: "m.e e.ma i aiie.iim.aiWe. WW",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "Kingston",
+            ),
+        ],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 2,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 58, y: 76, wide: 384, tall: 306)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Facts = told_10()
+    let given_2: Rect = Rect(x: 144, y: 140, wide: 668, tall: 931)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Facts = told_11()
+    let given_2: Rect = Rect(x: 149, y: 14, wide: 942, tall: 343)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Facts = told_12()
+    let given_2: Rect = Rect(x: 112, y: 77, wide: 941, tall: 681)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Facts = told_13()
+    let given_2: Rect = Rect(x: 203, y: 167, wide: 678, tall: 525)
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 1
+    let given_2: Rect = Rect(x: 8, y: 74, wide: 402, tall: 649)
+    let said_here = list_area(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 3
+    let given_2: Rect = Rect(x: 56, y: 1, wide: 657, tall: 919)
+    let said_here = list_area(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 1
+    let given_2: Rect = Rect(x: 25, y: 87, wide: 666, tall: 650)
+    let said_here = list_area(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 2
+    let given_2: Rect = Rect(x: 22, y: 58, wide: 124, tall: 800)
+    let said_here = list_area(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 2
+    let given_2: Rect = Rect(x: 6, y: 19, wide: 1569, tall: 320)
+    let said_here = list_area(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 0
+    let given_2: Rect = Rect(x: 284, y: 188, wide: 1612, tall: 783)
+    let said_here = list_area(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: Facts = Facts(
+        place: 3,
+        at: -1,
+        has_storage: true,
+        drives: [],
+        stuck: false,
+        top: true,
+        place_name: "USB drive",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 3438838,
+        colours: [
+            14,
+            1052703,
+            2105376,
+            3158065,
+            4210753,
+            5263444,
+            6316132,
+            7368827,
+            8421513,
+            9474206,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 0,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 87,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 84, y: 149, wide: 73, tall: 646)
+    let given_3: whole = 115
+    let given_4: whole = 624
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: Facts = told_1()
+    let given_2: Rect = Rect(x: 10, y: 132, wide: 88, tall: 326)
+    let given_3: whole = 103
+    let given_4: whole = 288
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [Drive(name: " i a aeemWie", kind: 1)],
+        stuck: true,
+        top: false,
+        place_name: "Vault",
+        path: "awllwwallaaaawllwawwlwlallll.xls",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            14,
+            1052696,
+            2105382,
+            3158068,
+            4210765,
+            5263451,
+            6316131,
+            7368820,
+            8421516,
+            9474203,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 0,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 3,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 64, y: 125, wide: 901, tall: 390)
+    let given_3: whole = 91
+    let given_4: whole = 156
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: Facts = told_14()
+    let given_2: Rect = Rect(x: 289, y: 148, wide: 572, tall: 903)
+    let given_3: whole = 320
+    let given_4: whole = 439
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: Facts = told_14()
+    let given_2: Rect = Rect(x: 289, y: 148, wide: 572, tall: 903)
+    let given_3: whole = 848
+    let given_4: whole = 945
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: Facts = told_3()
+    let given_2: Rect = Rect(x: 194, y: 186, wide: 651, tall: 409)
+    let given_3: whole = 527
+    let given_4: whole = 448
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: Facts = told_3()
+    let given_2: Rect = Rect(x: 194, y: 186, wide: 651, tall: 409)
+    let given_3: whole = 664
+    let given_4: whole = 469
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: false,
+        drives: [
+            Drive(name: "Short.", kind: 2),
+            Drive(name: "m Wmieiaaeaa WmmWiWaae W eWi i ie  i  aWm e  eim  ameem  aa  ", kind: 2),
+        ],
+        stuck: true,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: "Short.",
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            7,
+            1052698,
+            2105389,
+            3158067,
+            4210766,
+            5263440,
+            6316130,
+            7368825,
+            8421509,
+            9474204,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 159, y: 21, wide: 385, tall: 525)
+    let given_3: whole = 287
+    let given_4: whole = 412
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: Facts = told_15()
+    let given_2: Rect = Rect(x: 136, y: 165, wide: 901, tall: 492)
+    let given_3: whole = 178
+    let given_4: whole = 199
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: Facts = told_15()
+    let given_2: Rect = Rect(x: 136, y: 165, wide: 901, tall: 492)
+    let given_3: whole = 296
+    let given_4: whole = 675
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: Facts = told_16()
+    let given_2: Rect = Rect(x: 61, y: 5, wide: 669, tall: 349)
+    let given_3: whole = 195
+    let given_4: whole = 99
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: Facts = told_16()
+    let given_2: Rect = Rect(x: 61, y: 5, wide: 669, tall: 349)
+    let given_3: whole = 306
+    let given_4: whole = 15
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: Facts = Facts(
+        place: 0,
+        at: 0,
+        has_storage: true,
+        drives: [Drive(name: "Pixel 9", kind: 1), Drive(name: "Kingston", kind: 0)],
+        stuck: false,
+        top: false,
+        place_name: "Theos storage",
+        path: "program.bravo",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            2,
+            1052693,
+            2105378,
+            3158076,
+            4210753,
+            5263452,
+            6316128,
+            7368816,
+            8421509,
+            9474205,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 2,
+                inside: true,
+                names: ["holiday.jpg"],
+                place: "Pixel 9",
+                can_switch: false,
+                folders: [
+                    "m.im W",
+                    "notes",
+                    "IMG_0001.JPG",
+                    "PACKED.ZIP",
+                    "ww.zim",
+                    " mWW m.aiee..W. WmmmWaamWma W.i.a W.ma  .WimaaeWimWa. Wi.emimiii e em",
+                ],
+                many: 6,
+                picked: 7,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 16, y: 166, wide: 322, tall: 672)
+    let given_3: whole = 259
+    let given_4: whole = 234
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: Facts = told_17()
+    let given_2: Rect = Rect(x: 169, y: 46, wide: 1112, tall: 529)
+    let given_3: whole = 155
+    let given_4: whole = 539
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: Facts = told_17()
+    let given_2: Rect = Rect(x: 169, y: 46, wide: 1112, tall: 529)
+    let given_3: whole = 517
+    let given_4: whole = 373
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: Facts = told_17()
+    let given_2: Rect = Rect(x: 169, y: 46, wide: 1112, tall: 529)
+    let given_3: whole = 737
+    let given_4: whole = 173
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: Facts = told_17()
+    let given_2: Rect = Rect(x: 169, y: 46, wide: 1112, tall: 529)
+    let given_3: whole = 993
+    let given_4: whole = 153
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: Facts = told_6()
+    let given_2: Rect = Rect(x: 172, y: 163, wide: 553, tall: 161)
+    let given_3: whole = 199
+    let given_4: whole = 278
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: Facts = told_7()
+    let given_2: Rect = Rect(x: 236, y: 100, wide: 945, tall: 918)
+    let given_3: whole = 786
+    let given_4: whole = 318
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [
+            Drive(
+                name: "aW We aeWimWeaim m WWmiWe We me amaia  WmWia imiWW   miai   ema e    Wmm    i  eW WWeW WiWeWiWm ie   W",
+                kind: 1,
+            ),
+            Drive(
+                name: "ie a eWi ai  aWWW e iaWee ameemWWe iWm am mi i m WWeimaWW  a W  a ai i aa mmiam WW  e W    m   e aWm",
+                kind: 3,
+            ),
+            Drive(name: "SD card", kind: 2),
+            Drive(name: "USB drive", kind: 2),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "Vault",
+        path: "Wmeaem aaWWmm mm.eaeW/ends.",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 3438838,
+        colours: [
+            4,
+            1052690,
+            2105381,
+            3158073,
+            4210760,
+            5263445,
+            6316138,
+            7368822,
+            8421504,
+            9474193,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 12, y: 7, wide: 915, tall: 937)
+    let given_3: whole = 113
+    let given_4: whole = 110
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: Facts = told_8()
+    let given_2: Rect = Rect(x: 226, y: 85, wide: 645, tall: 683)
+    let given_3: whole = 286
+    let given_4: whole = 99
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: Facts = told_8()
+    let given_2: Rect = Rect(x: 226, y: 85, wide: 645, tall: 683)
+    let given_3: whole = 349
+    let given_4: whole = 277
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: Facts = told_8()
+    let given_2: Rect = Rect(x: 226, y: 85, wide: 645, tall: 683)
+    let given_3: whole = 396
+    let given_4: whole = 442
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [Drive(name: "SD card", kind: 2)],
+        stuck: false,
+        top: false,
+        place_name: "Vault",
+        path: "ends./x",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 3438838,
+        colours: [
+            2,
+            1052703,
+            2105381,
+            3158074,
+            4210765,
+            5263447,
+            6316129,
+            7368830,
+            8421507,
+            9474197,
+        ],
+        total: 4,
+        first: 0,
+        entries: [
+            Entry(
+                name: "program.bravo",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 1",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "song.mp3",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "Pixel 9",
+            ),
+            Entry(
+                name: "a.locked",
+                folder: false,
+                locked: true,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "SD card",
+            ),
+            Entry(
+                name: "lwawwaalwwlawalwwwalwwalawl.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: "Short.",
+            ),
+        ],
+        picked: 3,
+        picked_name: "lwawwaalwwlawalwwwalwwalawl.zip",
+        picked_zip: true,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 157, y: 36, wide: 688, tall: 313)
+    let given_3: whole = 148
+    let given_4: whole = 124
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: Facts = told_18()
+    let given_2: Rect = Rect(x: 189, y: 37, wide: 1637, tall: 329)
+    let given_3: whole = 594
+    let given_4: whole = 187
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: Facts = told_18()
+    let given_2: Rect = Rect(x: 189, y: 37, wide: 1637, tall: 329)
+    let given_3: whole = 750
+    let given_4: whole = 335
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: Facts = told_10()
+    let given_2: Rect = Rect(x: 144, y: 140, wide: 668, tall: 931)
+    let given_3: whole = 708
+    let given_4: whole = 552
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: Facts = told_10()
+    let given_2: Rect = Rect(x: 144, y: 140, wide: 668, tall: 931)
+    let given_3: whole = 698
+    let given_4: whole = 1089
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: Facts = told_11()
+    let given_2: Rect = Rect(x: 149, y: 14, wide: 942, tall: 343)
+    let given_3: whole = 533
+    let given_4: whole = 243
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: Facts = told_13()
+    let given_2: Rect = Rect(x: 203, y: 167, wide: 678, tall: 525)
+    let given_3: whole = 664
+    let given_4: whole = 284
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: Facts = Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [],
+        stuck: false,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: "No  spaces\ninside",
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 0,
+        colours: [
+            5,
+            1052703,
+            2105388,
+            3158065,
+            4210766,
+            5263443,
+            6316133,
+            7368824,
+            8421516,
+            9474195,
+        ],
+        total: 25,
+        first: 0,
+        entries: [
+            Entry(
+                name: "a file with a very long name that goes on and on past any room there is for it.txt",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "www.ods",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "",
+                from: "Kingston",
+            ),
+            Entry(
+                name: "aWiami Wmiiiaiieim. eWmeiWiaW.mme aaWWiWmea",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 1",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "awwawlllwlawlwwalawlawlllaa.zim",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 20000",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "Trip to the sea",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 1",
+                from: "Pixel 9",
+            ),
+            Entry(
+                name: "two  spaces.rtf",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 20000",
+                from: "USB drive",
+            ),
+            Entry(
+                name: "awallllllall.mp3",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 20000",
+                from: "SD card",
+            ),
+            Entry(
+                name: "awaawalwwlallwwlwwawwlallawaw.xls",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 1",
+                from: "aWWee mee  memW im   aeW   Weeaea  W",
+            ),
+            Entry(
+                name: "wiki.zim",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "film.mp4",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: true,
+                size: "1.0 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "llallllawaawalwlawwlwwwlalwlw.zim",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "lllallwlw.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "WWie  a .eeeaWme .i W",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "budget.XLSX",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "pdf",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "Report.docx",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "Trip to the sea",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "em.mamamm e.i Wi W .ai WaaaaW mim .eemaWmmieie m eWiim.mWei mWi",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: "Café ☺.csv",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "Wa.e a",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: ". emm .m Wieaii e amemmW..iamieima. aiaa aieWWaam eaa  am...  eiia . .",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: ".a.",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "",
+                from: "",
+            ),
+        ],
+        picked: 12,
+        picked_name: "WWie  a .eeeaWme .i W",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let given_2: Rect = Rect(x: 145, y: 152, wide: 1129, tall: 991)
+    let given_3: whole = 132
+    let given_4: whole = 273
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: Facts = Facts(
+        place: 0,
+        at: 0,
+        has_storage: true,
+        drives: [Drive(name: "", kind: 0)],
+        stuck: false,
+        top: true,
+        place_name: "Theos storage",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 0,
+        colours: [
+            9,
+            1052703,
+            2105389,
+            3158069,
+            4210755,
+            5263452,
+            6316139,
+            7368816,
+            8421509,
+            9474199,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: Facts = told_2()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: Facts = told_4()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: Facts = told_5()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: Facts = told_17()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: Facts = told_7()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: Facts = told_9()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: Facts = told_12()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: Facts = told_13()
+    let said_here = tools(given_1)
+    show "{said_here}"
+end
+
+function told_18() returns Facts
+    return Facts(
+        place: 0,
+        at: 0,
+        has_storage: false,
+        drives: [
+            Drive(name: "WmW m a eWWaiWmei", kind: 2),
+            Drive(name: "USB drive", kind: 0),
+            Drive(
+                name: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+                kind: 0,
+            ),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Theos storage",
+        path: "",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            13,
+            1052689,
+            2105382,
+            3158068,
+            4210760,
+            5263440,
+            6316140,
+            7368824,
+            8421510,
+            9474207,
+        ],
+        total: 64,
+        first: 50,
+        entries: [
+            Entry(
+                name: "iWWemaai i.miii..meeWim .iW WWWe.W.eaa e..WiiWimW m",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "a file with a very long name that goes on and on past any room there is for it.txt",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "llaaaallllawawlalawawwlalla.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "PACKED.ZIP",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: "novel.epub",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "...e. m Wam emWWaiiWimeiWWaWe ii eae W .m iWaaae.imm.i .We.",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "Letters.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "ends.",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: "Letters.zip",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "",
+                from: "",
+            ),
+        ],
+        picked: 44,
+        picked_name: "wiki.zim",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 2309,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_14() returns Facts
+    return Facts(
+        place: 0,
+        at: 0,
+        has_storage: true,
+        drives: [Drive(name: "Pixel 9", kind: 3)],
+        stuck: true,
+        top: false,
+        place_name: "Theos storage",
+        path: "lwlalwllwawwaaaawlwwwa.locked",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: false,
+        accent: 13122600,
+        colours: [
+            8,
+            1052693,
+            2105390,
+            3158076,
+            4210753,
+            5263444,
+            6316138,
+            7368827,
+            8421512,
+            9474207,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 33,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_2() returns Facts
+    return Facts(
+        place: 0,
+        at: 0,
+        has_storage: true,
+        drives: [Drive(name: "SD card", kind: 3)],
+        stuck: false,
+        top: true,
+        place_name: "Theos storage",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 3438838,
+        colours: [
+            4,
+            1052694,
+            2105391,
+            3158079,
+            4210755,
+            5263443,
+            6316130,
+            7368822,
+            8421505,
+            9474207,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 3,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_11() returns Facts
+    return Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [
+            Drive(name: "", kind: 0),
+            Drive(name: "Short.", kind: 3),
+            Drive(
+                name: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+                kind: 3,
+            ),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "Vault",
+        path: "em ai mWWem.e.em.ei..WW amieaeiW .ea.iW aWmeaemi.e..m... mmW W.m.a Wea.i/program.bravo",
+        vault_closed: false,
+        vault_sizes: "Short.",
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 0,
+        colours: [
+            5,
+            1052696,
+            2105382,
+            3158076,
+            4210754,
+            5263443,
+            6316128,
+            7368825,
+            8421508,
+            9474202,
+        ],
+        total: 68,
+        first: 0,
+        entries: [
+            Entry(
+                name: "program.bravo",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 1",
+                from: "SD card",
+            ),
+            Entry(
+                name: "...Wmme ai aWi aiiaeameeiaa",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "emi eiWae.e immWW W Waimmi.a.Wi m.Wim.mmmiae",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 1",
+                from: "Kingston",
+            ),
+            Entry(
+                name: "song.mp3",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "budget.XLSX",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "imemWae ii mami   Wmaia mW m  imaeWa eWaWi iae imiWm e ema ea ae ",
+            ),
+            Entry(
+                name: "notes",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 1",
+                from: "SD card",
+            ),
+            Entry(
+                name: "ae a aa  mimmm.em.m. mi aa   mW.eWi.m",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "  aam   eWaam",
+            ),
+        ],
+        picked: 21,
+        picked_name: "budget.XLSX",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 1,
+                inside: false,
+                names: [],
+                place: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+                can_switch: true,
+                folders: ["wwlalwllwwllwal.xl", "pdf", "Trip to the sea"],
+                many: 3,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_13() returns Facts
+    return Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [
+            Drive(name: "No  spaces\ninside", kind: 0),
+            Drive(name: "ea Waeae    maWaae aWi am eam  am eeaa", kind: 3),
+        ],
+        stuck: true,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            14,
+            1052693,
+            2105380,
+            3158076,
+            4210752,
+            5263448,
+            6316136,
+            7368829,
+            8421515,
+            9474207,
+        ],
+        total: 342,
+        first: 20,
+        entries: [
+            Entry(
+                name: "lwlwwwllalaa.odt",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: " Wm    a  W eaia i e Wmeeieaieamai mWam  eW i  a m iia ma",
+            ),
+            Entry(
+                name: "program.bravo",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 20000",
+                from: "USB drive",
+            ),
+            Entry(
+                name: " a.eea Waam.ame.aememai.W ",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "amm",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 20000",
+                from: "Pixel 9",
+            ),
+            Entry(
+                name: "a.me  .m.mm e aWimi amei.aaaee mm.e .amW.m ei..iiei",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: "aW ma e mma aiWW   aemima ae Wa emWW ea i iieie aeWimeamae eaa eiWiiW   WW e",
+            ),
+            Entry(
+                name: "Letters.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "Short.",
+            ),
+            Entry(
+                name: "Photos",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "USB drive",
+            ),
+            Entry(
+                name: "aww.zip",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: " eeeeimeWiWiem aam iaeWe  memWWe ei m m  iai W",
+            ),
+            Entry(
+                name: "Café ☺.csv",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 20000",
+                from: "m imW e imaeWaiaa im a  mem   aWiai mm maeemmmmeme eee aei m aei  aea aaa eaiieeem  im",
+            ),
+            Entry(
+                name: "wllawllllaalwawlal.od",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 20000",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "a file with a very long name that goes on and on past any room there is for it.txt",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: " ei ai  eieWm eimae imaim eie WmWiWime  m iiWiWWe m ame ee aWaaiWee e ieW eeeiiii a ima  imW aW WWa",
+            ),
+            Entry(
+                name: "aWi aeW.  WaiiiWmeWeeW a.Wa.W.m.W aimieeW i.eme .me",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "Kingston",
+            ),
+            Entry(
+                name: "budget.XLSX",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "a file with a very long name that goes on and on past any room there is for it.txt",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 1",
+                from: "maemW   iime a",
+            ),
+        ],
+        picked: 193,
+        picked_name: "wiki.zim",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 987,
+        dialog: Dialog(
+            kind: 8,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_9() returns Facts
+    return Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [
+            Drive(name: "No  spaces\ninside", kind: 1),
+            Drive(name: "USB drive", kind: 0),
+            Drive(name: "  aW i  mieW ", kind: 0),
+            Drive(name: "SD card", kind: 1),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            4,
+            1052692,
+            2105378,
+            3158064,
+            4210753,
+            5263441,
+            6316141,
+            7368822,
+            8421513,
+            9474206,
+        ],
+        total: 3,
+        first: 0,
+        entries: [
+            Entry(
+                name: "llwwaalaawawalll.xls",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "song.mp3",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "0 bytes",
+                changed: "",
+                from: "amWWemiae m  a aiai W iei WWeW W  maW eeiieiam W aWmW i mai eaa",
+            ),
+            Entry(
+                name: "program.bravo",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: "",
+            ),
+        ],
+        picked: 0,
+        picked_name: "llwwaalaawawalll.xls",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_12() returns Facts
+    return Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [Drive(name: "Short.", kind: 2), Drive(name: "", kind: 3)],
+        stuck: false,
+        top: false,
+        place_name: "Vault",
+        path: "notes",
+        vault_closed: false,
+        vault_sizes: "",
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 0,
+        colours: [
+            7,
+            1052699,
+            2105378,
+            3158074,
+            4210759,
+            5263441,
+            6316135,
+            7368820,
+            8421505,
+            9474192,
+        ],
+        total: 288,
+        first: 0,
+        entries: [
+            Entry(
+                name: "IMG_0001.JPG",
+                folder: false,
+                locked: false,
+                photo: true,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "WWiWaieWe im  e  mWemW miem",
+            ),
+            Entry(
+                name: "aawawawlwlawallallawaala.zim",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "pdf",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "SD card",
+            ),
+            Entry(
+                name: "aW.i m i.iea ei meiei a m ama  . i.i aW ma. me.i.eWWWWWa.aW. eWi aaWWeam ii.amemiaW .e",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "ends.",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "USB drive",
+            ),
+            Entry(
+                name: "pdf",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 1",
+                from: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+            ),
+            Entry(
+                name: "WmaaiiWmaW.WW.eeaiWii.ai mamWm",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "",
+                from: "m eeWa eiaWm ee WiaiW  ",
+            ),
+            Entry(
+                name: "budget.XLSX",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 1",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "ea eimi ",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 20000",
+                from: "Kingston",
+            ),
+            Entry(
+                name: "IMG_0001.JPG",
+                folder: false,
+                locked: false,
+                photo: true,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "",
+                from: "Short.",
+            ),
+            Entry(
+                name: "song.mp3",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "",
+                from: "Short.",
+            ),
+            Entry(
+                name: "diary.txt.locked",
+                folder: false,
+                locked: true,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 20000",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "m aWaiiemmeamWe.Wam .aaiee .e eW.eammimW.mWeWWaeei aa",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "",
+                from: "Kingston",
+            ),
+            Entry(
+                name: "wllawwlwllawlaal.zim",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "No  spaces\ninside",
+            ),
+            Entry(
+                name: "mWmee.imamama i  W..em.W WaaiiW..WW. aWemieiWmWaiWWeWi.iee.miWim m .iWee",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "",
+                from: "USB drive",
+            ),
+        ],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 7,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: true,
+            wrong: false,
+            caps: false,
+            typing_on: 1,
+            hard: 1,
+            problem: nothing,
+            typed: 6,
+        ),
+    )
+end
+
+function told_5() returns Facts
+    return Facts(
+        place: 1,
+        at: 1,
+        has_storage: true,
+        drives: [],
+        stuck: true,
+        top: true,
+        place_name: "Vault",
+        path: "",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 3438838,
+        colours: [
+            6,
+            1052700,
+            2105377,
+            3158079,
+            4210757,
+            5263449,
+            6316130,
+            7368821,
+            8421506,
+            9474206,
+        ],
+        total: 1,
+        first: 0,
+        entries: [
+            Entry(
+                name: "IMG_0001.JPG",
+                folder: false,
+                locked: false,
+                photo: true,
+                song: false,
+                video: false,
+                size: "1.0 KB",
+                changed: "day 1",
+                from: "",
+            ),
+        ],
+        picked: 0,
+        picked_name: "IMG_0001.JPG",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 107,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 1,
+                inside: true,
+                names: ["wiki.zim", "ends."],
+                place: "Theos storage",
+                can_switch: false,
+                folders: ["holiday.jpg", "allwwaalwaawwlalwww.DOC", "IMG_0001.JPG", "Report.docx"],
+                many: 4,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_4() returns Facts
+    return Facts(
+        place: 2,
+        at: 2,
+        has_storage: false,
+        drives: [
+            Drive(name: "USB drive", kind: 1),
+            Drive(name: "No  spaces\ninside", kind: 1),
+            Drive(name: "Short.", kind: 0),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Recycle bin",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            3,
+            1052694,
+            2105385,
+            3158067,
+            4210766,
+            5263448,
+            6316142,
+            7368830,
+            8421517,
+            9474205,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 7,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 1,
+            hard: 0,
+            problem: "A problem whose words are long enough that they have to be cut short in a narrow window, as some are",
+            typed: 13,
+        ),
+    )
+end
+
+function told_6() returns Facts
+    return Facts(
+        place: 2,
+        at: 2,
+        has_storage: true,
+        drives: [
+            Drive(name: " aieiiW W eeeWW ma amW m e  mmieiWWimim W", kind: 0),
+            Drive(
+                name: "A message that is long enough to run onto a second line and then a third, and perhaps past that, to see where it's cut",
+                kind: 2,
+            ),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "Recycle bin",
+        path: "ee.mieme.. WmaeeemmaWm aeaimi miWm. Weei/i  iimaW .aamieaima.eWm e   ea Wai miaiWaWeW.m",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            8,
+            1052692,
+            2105380,
+            3158065,
+            4210757,
+            5263442,
+            6316138,
+            7368816,
+            8421512,
+            9474201,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 92,
+        dialog: Dialog(
+            kind: 5,
+            sure: 4,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_15() returns Facts
+    return Facts(
+        place: 2,
+        at: 2,
+        has_storage: true,
+        drives: [
+            Drive(name: "Short.", kind: 0),
+            Drive(name: "SD card", kind: 1),
+            Drive(name: "mmaWW W aamWei We  W   WeWmWa i  meWi", kind: 2),
+            Drive(name: "", kind: 1),
+        ],
+        stuck: true,
+        top: true,
+        place_name: "Recycle bin",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 0,
+        colours: [
+            11,
+            1052697,
+            2105388,
+            3158078,
+            4210757,
+            5263443,
+            6316130,
+            7368826,
+            8421517,
+            9474202,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 0,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_1() returns Facts
+    return Facts(
+        place: 3,
+        at: -1,
+        has_storage: true,
+        drives: [Drive(name: "Kingston", kind: 3)],
+        stuck: false,
+        top: true,
+        place_name: "USB drive",
+        path: "",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: false,
+        accent: 0,
+        colours: [
+            3,
+            1052688,
+            2105378,
+            3158067,
+            4210763,
+            5263451,
+            6316141,
+            7368831,
+            8421508,
+            9474195,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 7,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: true,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 2,
+            problem: nothing,
+            typed: 11,
+        ),
+    )
+end
+
+function told_17() returns Facts
+    return Facts(
+        place: 3,
+        at: -1,
+        has_storage: true,
+        drives: [
+            Drive(name: "USB drive", kind: 2),
+            Drive(name: "Pixel 9", kind: 3),
+            Drive(name: "Kingston", kind: 1),
+            Drive(name: "SD card", kind: 1),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "USB drive",
+        path: "WiaiWW .aiemW.e.eee.  e mmme.e   . iae.We .eam .W. .mi",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            13,
+            1052703,
+            2105383,
+            3158075,
+            4210753,
+            5263454,
+            6316138,
+            7368818,
+            8421519,
+            9474198,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: 1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 22,
+        dialog: Dialog(
+            kind: 7,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: true,
+            wrong: false,
+            caps: true,
+            typing_on: 1,
+            hard: 1,
+            problem: "A problem whose words are long enough that they have to be cut short in a narrow window, as some are",
+            typed: 5,
+        ),
+    )
+end
+
+function told_7() returns Facts
+    return Facts(
+        place: 3,
+        at: 3,
+        has_storage: false,
+        drives: [Drive(name: "No  spaces\ninside", kind: 3), Drive(name: "Short.", kind: 2)],
+        stuck: false,
+        top: false,
+        place_name: "No  spaces\ninside",
+        path: "PACKED.ZIP/eWeiamme  eWemeWmiaeeWi iai.eiWW.aaem e eiimmiee..aaiWae miWa mmaaem.eieeim",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: true,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            11,
+            1052703,
+            2105383,
+            3158066,
+            4210765,
+            5263451,
+            6316138,
+            7368830,
+            8421509,
+            9474199,
+        ],
+        total: 1,
+        first: 0,
+        entries: [
+            Entry(
+                name: "wwlaalawl.epub",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "day 1",
+                from: "",
+            ),
+        ],
+        picked: 2,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 0,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_8() returns Facts
+    return Facts(
+        place: 3,
+        at: 3,
+        has_storage: false,
+        drives: [
+            Drive(name: "Short.", kind: 1),
+            Drive(name: " aiei eaWmmmaamm eW  ammam W  iamimimei  eeW  ieaei eme", kind: 0),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "Short.",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            2,
+            1052698,
+            2105386,
+            3158066,
+            4210761,
+            5263442,
+            6316134,
+            7368818,
+            8421512,
+            9474206,
+        ],
+        total: 1,
+        first: 0,
+        entries: [
+            Entry(
+                name: "song.mp3",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "1.0 KB",
+                changed: "",
+                from: "No  spaces\ninside",
+            ),
+        ],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 125,
+        dialog: Dialog(
+            kind: 4,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 1,
+                inside: true,
+                names: [
+                    "a file with a very long name that goes on and on past any room there is for it.txt",
+                ],
+                place: "Theos storage",
+                can_switch: false,
+                folders: [
+                    "lalwwlwawwwalla.mp4",
+                    "Trip to the sea",
+                    "Letters.zip",
+                    "a em .mm i mmWeie a i We mma ..a miWmm iieaiaa.mWa.i aimaW.ea.",
+                    "W Wa.mei.e.i.eeWe aa ",
+                    "novel.epub",
+                    "Photos",
+                    "ends.",
+                    "budget.XLSX",
+                    "song.mp3",
+                ],
+                many: 10,
+                picked: 0,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_10() returns Facts
+    return Facts(
+        place: 3,
+        at: 3,
+        has_storage: true,
+        drives: [
+            Drive(
+                name: "ee    mmW W ieiamiWiaWii  WWW  WeeWWm eai aeama iia am eemWeWm i iam eemeame WW  mm  mmeWim",
+                kind: 2,
+            ),
+            Drive(name: "Kingston", kind: 1),
+        ],
+        stuck: false,
+        top: false,
+        place_name: "ee    mmW W ieiamiWiaWii  WWW  WeeWWm eai aeama iia am eemWeWm i iam eemeame WW  mm  mmeWim",
+        path: "alaawalallwall.rtf",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 3438838,
+        colours: [
+            13,
+            1052699,
+            2105388,
+            3158068,
+            4210762,
+            5263445,
+            6316138,
+            7368825,
+            8421518,
+            9474204,
+        ],
+        total: 10,
+        first: 0,
+        entries: [
+            Entry(
+                name: "a.WW.W .e .a",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "1 bytes",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: "IMG_0001.JPG",
+                folder: false,
+                locked: false,
+                photo: true,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 20000",
+                from: "",
+            ),
+            Entry(
+                name: "ia Waa.aiaWe iWWe. imee.. a  WiWiaWiWmeaaemim.m ..a. a i.e.imie  eWm",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "two  spaces.rtf",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "0 bytes",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: ".hidden",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "W Wa  e .ei e  m  e. mimm....i i.eemWeWW e m.aWmWmmae.maiWmm.aW..W .i.mia.eW..",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "lal.mp3",
+                folder: true,
+                locked: false,
+                photo: false,
+                song: true,
+                video: false,
+                size: "999 bytes",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "film.mp4",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: true,
+                size: "1.0 KB",
+                changed: "",
+                from: "",
+            ),
+            Entry(
+                name: "novel.epub",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "7000000.0 KB",
+                changed: "day 1",
+                from: "",
+            ),
+            Entry(
+                name: "aei.iWa ieaiiWmmmmWeaie.eaieeWa  .m .e WmW. Wem.mWaeWaam...m m",
+                folder: false,
+                locked: false,
+                photo: false,
+                song: false,
+                video: false,
+                size: "123.4 KB",
+                changed: "day 20000",
+                from: "",
+            ),
+        ],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 1,
+        dialog: Dialog(
+            kind: 9,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: true,
+            wrong: true,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_3() returns Facts
+    return Facts(
+        place: 3,
+        at: 4,
+        has_storage: false,
+        drives: [
+            Drive(name: " eWW W  aeWeam iiaaie maWeW  ai m", kind: 3),
+            Drive(name: "USB drive", kind: 1),
+        ],
+        stuck: false,
+        top: true,
+        place_name: "USB drive",
+        path: "",
+        vault_closed: false,
+        vault_sizes: nothing,
+        vault_locked: true,
+        kids: true,
+        disc: false,
+        can_copy_out: true,
+        one_click: true,
+        accent: 13122600,
+        colours: [
+            11,
+            1052702,
+            2105377,
+            3158070,
+            4210762,
+            5263442,
+            6316134,
+            7368820,
+            8421515,
+            9474196,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 15,
+        dialog: Dialog(
+            kind: 5,
+            sure: 3,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: true,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end
+
+function told_16() returns Facts
+    return Facts(
+        place: 3,
+        at: 4,
+        has_storage: false,
+        drives: [
+            Drive(name: "Pixel 9", kind: 2),
+            Drive(name: " aeiWeim aWmi WaemaeW mmWa m W WieWW maiiee m ", kind: 0),
+            Drive(name: "amW iWem aWem i mm i a  eaaiieeWi a m iiea", kind: 2),
+        ],
+        stuck: true,
+        top: false,
+        place_name: " aeiWeim aWmi WaemaeW mmWa m W WieWW maiiee m ",
+        path: "novel.epub",
+        vault_closed: true,
+        vault_sizes: nothing,
+        vault_locked: false,
+        kids: false,
+        disc: false,
+        can_copy_out: false,
+        one_click: true,
+        accent: 0,
+        colours: [
+            7,
+            1052694,
+            2105376,
+            3158068,
+            4210755,
+            5263443,
+            6316135,
+            7368828,
+            8421511,
+            9474202,
+        ],
+        total: 0,
+        first: 0,
+        entries: [],
+        picked: -1,
+        picked_name: "",
+        picked_zip: false,
+        picked_locked: false,
+        scrolled: 5,
+        dialog: Dialog(
+            kind: 0,
+            sure: 0,
+            said: "",
+            picking: Picking(
+                purpose: 0,
+                inside: false,
+                names: [],
+                place: "",
+                can_switch: false,
+                folders: [],
+                many: 0,
+                picked: -1,
+            ),
+            needs: [],
+            key_number: "",
+            key_words: "",
+            try_failed: false,
+            shown: false,
+            wrong: false,
+            caps: false,
+            typing_on: 0,
+            hard: 0,
+            problem: nothing,
+            typed: 0,
+        ),
+    )
+end

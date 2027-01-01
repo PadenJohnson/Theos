@@ -1,0 +1,606 @@
+-- What `people` is asked to see that it still does what it did (src/questions.rs), and
+-- people.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "people"
+
+function question_1()
+    let given_1: text = "-3"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: text = "Notes"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: text = "Notes-3"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: text = "a.b-3.c"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: text = "Notes.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: text = "notes.TXT"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: text = "Calendar.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: text = "Calendar-.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: text = "Calendar-3.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: text = "Settings-3.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: text = "Calendar-3a.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: text = "Calendar-12345.txt"
+    let said_here = base_name(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: text = ""
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: text = "a.b-3.c"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: text = "Notes.txt"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: text = "notes.TXT"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: text = "People.txt"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: text = "Calendar.txt"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: text = "Contacts.vcf"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: text = "People-12.jpg"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "People-12.png"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = "People-1a.png"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: text = "Calendar-3.txt"
+    let said_here = is_people_file(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of Person = []
+    let given_2: whole = 0
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of Person = []
+    let given_2: whole = 1
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of Person = []
+    let given_2: whole = 5
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: list of Person = []
+    let given_2: whole = 40
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: list of Person = [Person(id: 3, name: "Ann", colour: 8, pin: 1000)]
+    let given_2: whole = 0
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: list of Person = [Person(id: 3, name: "李", colour: 6, pin: 1000)]
+    let given_2: whole = 1
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: list of Person = [Person(id: 2, name: "Zoë", colour: 7, pin: 2986)]
+    let given_2: whole = 0
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: list of Person = [Person(id: 4, name: "李", colour: 0, pin: 2601)]
+    let given_2: whole = 40
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: list of Person = [Person(id: 3, name: "Ann", colour: 2, pin: 10000)]
+    let given_2: whole = 40
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: list of Person = [Person(id: 4, name: "Ann", colour: 9, pin: 10000)]
+    let given_2: whole = 40
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: list of Person = [Person(id: 5, name: "Zoë", colour: 7, pin: 8122)]
+    let given_2: whole = 40
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: list of Person = [Person(id: 2, name: "Ünal", colour: 1, pin: 10000)]
+    let given_2: whole = 5
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: list of Person = [Person(id: 3, name: "Z;ë7", colour: 1, pin: 10000)]
+    let given_2: whole = 0
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: list of Person = [Person(id: 9, name: "Grandad Joe", colour: 9, pin: 1000)]
+    let given_2: whole = 5
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: list of Person = [
+        Person(id: 4, name: "Zoë", colour: 4, pin: 9042),
+        Person(id: 5, name: "Zoë", colour: 1, pin: 2349),
+    ]
+    let given_2: whole = 5
+    let said_here = next_id(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = ""
+    let given_2: whole = 2
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = "a.b-3.c"
+    let given_2: whole = 17
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "Notes.txt"
+    let given_2: whole = 0
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "Notes.txt"
+    let given_2: whole = 1
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = "Notes.txt"
+    let given_2: whole = 2
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: text = "notes.TXT"
+    let given_2: whole = 2
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: text = "Notes.txt"
+    let given_2: whole = 17
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: text = "notes.TXT"
+    let given_2: whole = 17
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: text = "Contacts.vcf"
+    let given_2: whole = 2
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: text = "Programs.txt"
+    let given_2: whole = 0
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: text = "Settings.txt"
+    let given_2: whole = 2
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: text = "Calendar.txt"
+    let given_2: whole = 17
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "Calendar-3.txt"
+    let given_2: whole = 17
+    let said_here = own_file(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: list of Person = []
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: list of Person = [Person(id: 4, name: "李", colour: 0, pin: 2601)]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: list of Person = [Person(id: 3, name: "Ann", colour: 2, pin: 10000)]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: list of Person = [Person(id: 4, name: "Ann", colour: 9, pin: 10000)]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: list of Person = [Person(id: 5, name: "Zoë", colour: 7, pin: 8122)]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: list of Person = [Person(id: 3, name: "Zoë:", colour: 3, pin: 4503)]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: list of Person = [
+        Person(id: 2, name: "Sam   0|8|5840|  Sam ,", colour: 1, pin: 798),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: list of Person = [
+        Person(id: 2, name: "Christopher Alexander Mo", colour: 1, pin: 2482),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: list of Person = [
+        Person(id: 1, name: "Sam", colour: 3, pin: 10000),
+        Person(id: 4, name: "Ann", colour: 3, pin: 332),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: list of Person = [
+        Person(id: 2, name: "a|b", colour: 4, pin: 10000),
+        Person(id: 3, name: "李", colour: 6, pin: 10000),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: list of Person = [
+        Person(id: 3, name: "Ann", colour: 9, pin: 10000),
+        Person(id: 2, name: "Ünal", colour: 6, pin: 5636),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: list of Person = [
+        Person(id: 3, name: "Sam", colour: 3, pin: 10000),
+        Person(id: 2, name: "Ünal", colour: 9, pin: 6676),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: list of Person = [
+        Person(id: 3, name: "Ünal", colour: 2, pin: 10000),
+        Person(id: 2, name: "李", colour: 8, pin: 8152),
+    ]
+    let said_here = people_text(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: whole = 0
+    let said_here = picture_file(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: whole = 1
+    let said_here = picture_file(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: whole = 99
+    let said_here = picture_file(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: text = ""
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: text = ":;"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: text = "007"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: text = " \r"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: text = "ßa "
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: text = "||-10|7516|\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: text = "1|-9|’438|Zo"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: text = "3|2|10000|Ann\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: text = "5|7|8122|Zoë\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: text = "3|13|4503|Zoë:\n0"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: text = "0|2\\’6é82|李+\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: text = "4294967296|9|9|Over\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: text = "0-10|-62-7|\t  S\nam  \n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: text = "1|1|10000|Ünal\n2|5|10000|\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: text = "2|4|10000|a|b\n3|6|10000|李\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: text = "-|1,|1000|Ünal\n;|810000|李\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: text = "2|\r|1000|Zoë\n|6|8645|a|\n\n "
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: text = "4|5|5040:a|b0\n|13:|10000|ÜnaZ\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: text = "45|5040|a|b\n\n2|13ß\\10000|Ünal"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: text = "4|5|5040|a|\n2||ß13|10000|Ünal’"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: text = "5|3|10000|\n1|13|10000|  Sam  \n1|0|10000|  Sam  \n4|13|332|Ann\n4|6|10000|Christopher Alexander Montgomery\n"
+    let said_here = read_people(given_1)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: whole = 0
+    let said_here = settings_file(given_1)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: whole = 1
+    let said_here = settings_file(given_1)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: whole = 2
+    let said_here = settings_file(given_1)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: whole = 99
+    let said_here = settings_file(given_1)
+    show "{said_here}"
+end

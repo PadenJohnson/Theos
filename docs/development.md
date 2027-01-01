@@ -169,6 +169,10 @@ may point the other way now.)
 - [A record in one piece of memory (2026-12-31, night)](#a-record-in-one-piece-of-memory-2026-12-31-night)
 - [Theos building itself: a part changed, built and used on the computer it runs on (2026-12-31, night)](#theos-building-itself-a-part-changed-built-and-used-on-the-computer-it-runs-on-2026-12-31-night)
 - [Theos building itself: machine code made by the compiler in Bravo, and the compiler compiling itself (2026-12-31, night)](#theos-building-itself-machine-code-made-by-the-compiler-in-bravo-and-the-compiler-compiling-itself-2026-12-31-night)
+- [Theos building itself: what Theos builds with is its own compiler, and the Rust one leaves the kernel (2027-01-01)](#theos-building-itself-what-theos-builds-with-is-its-own-compiler-and-the-rust-one-leaves-the-kernel-2027-01-01)
+- [Calls that change a record's field, in machine code, and a check that read the wrong constant (2027-01-01)](#calls-that-change-a-records-field-in-machine-code-and-a-check-that-read-the-wrong-constant-2027-01-01)
+- [Theos building itself: a part tried on Theos before it's used, and the language's tests run there (2027-01-01)](#theos-building-itself-a-part-tried-on-theos-before-its-used-and-the-languages-tests-run-there-2027-01-01)
+- [Theos building itself: what's built is sealed, a switch in Settings, and the apps' parts (2027-01-01)](#theos-building-itself-whats-built-is-sealed-a-switch-in-settings-and-the-apps-parts-2027-01-01)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -460,7 +464,6 @@ Boot options (`--cmdline`):
 | `open=<app>` | Open an app straight away, by its name with underscores for spaces (`open=Sound_Editor`, `open=Neon_Grill`): a screenshot of any app in one boot |
 | `testmenu` | Open the Applications menu at startup, for a screenshot or to check its layout without a pointer |
 | `selftest=rays` | The 3D core's four-wide tree of boxes (with SSE2 on a PC) against trying every triangle, 2,000 rays from all around a ring ("selftest: rays PASSED") |
-| `selftest=shade` | The 3D core's lit shader written in Bravo, made into instructions by this kernel and worked out by this processor, against the one written in Rust: nine pictures of three solids, every dot the same bit for bit; then two sums, the first the same on a PC and on an ARM computer and the second one of two ("selftest: shade PASSED (...; sums ...)"; "Shaders written in Bravo, drawn by the processor"). The Terminal's `selftest` ends with the same check where apps run, and there draws again with the processor's own code |
 | `selftest=grain` | The 3D core's grain filter, four pixels at a time with the processor's vector instructions (SSE2 on a PC, NEON on ARM), against one at a time on a made-up picture ("selftest: grain PASSED"); then 16-bit floats through the processor's own conversions ("selftest: half PASSED"; F16C on a PC: QEMU's `--cpu max` has it), the natural voice's convolution with 16-bit weights against 32-bit ("selftest: the voice's 16-bit weights PASSED") and the filter with 16-bit planes against 32-bit ("selftest: grain in 16 bits PASSED") |
 | `testwifi` | The Printers app's Wi-Fi button and panel with four made-up networks (QEMU has no Wi-Fi chip): to look at the panel, pick a network and type a password; nothing is joined |
 | `testprinter=ipp` (or `urf`, `pcl`, `pclmono`, `pclxl`, `ps`) | A pretend printer whose jobs are captured for checking (the driverless kinds show pretend ink levels) |
@@ -7220,8 +7223,9 @@ run from the Terminal, gave a length, how far one direction lies along another a
 direction square to two (5, 0.6 and 0, 0, 1), and the guide's shader passed the
 Terminal's `check`.
 
-**The same on every computer.** Inside Theos, `selftest=shade` makes the lit shader's
-instructions with the kernel's own Bravo and draws nine pictures with it and with the
+**The same on every computer.** Inside Theos, `selftest=shade` (a boot option until 1
+January 2027; the Terminal's `selftest` has the check since the kernel makes no programs
+ready) makes the lit shader's instructions and draws nine pictures with it and with the
 Rust shader: each the same bit for bit, on the emulated PC (SSE2) and on this Raspberry
 Pi's processor (NEON), and the nine pictures sum to the same on both
 (`f67695becaa31576`). A second sum, of the dot's stage's raw numbers on 4,000 made-up
@@ -7333,8 +7337,8 @@ standard form and the checker and asks it for a sum and for a sine: 1,161, none 
 
 **Inside Theos.** An app can have machine code put where it may be run (`theos_app::
 code`, as Bravo's own programs do); the kernel can't, having none made as it runs. So the
-check is shared (`src/shadecheck.rs`): the kernel's `selftest=shade` holds the Bravo
-shader to the Rust one as before, and the Terminal's `selftest` ends by doing the same
+check is shared (`src/shadecheck.rs`): the kernel's `selftest=shade` (until 1 January
+2027) holds the Bravo shader to the Rust one as before, and the Terminal's `selftest` ends by doing the same
 and then drawing the pictures again with the processor's own code, made there by the
 code maker run by the app's own Bravo (three pictures there, not nine: an app does it in
 one go of its own, which mustn't be long on a slow computer). On the ARM kernel in the
@@ -10958,6 +10962,9 @@ gave whole records where three words do.
   aren't built by it: those are in the apps' files.
 - No check is run on a part before it's used, beyond what's above: that's step 3.
 
+(All four since, on 1 January: see "a part tried on Theos before it's used" and "what's built is
+sealed" below. The programs Theos ships are still not built by it.)
+
 ## Theos building itself: machine code made by the compiler in Bravo, and the compiler compiling itself (2026-12-31, night)
 
 The third and last stage of step 1 (STATUS.md, "Theos building itself", C1 to C7): **the
@@ -11074,6 +11081,269 @@ Nothing of Theos is built by it yet: `build.rs` and the kernel still use the Rus
 What's shown is that they needn't. The next step is to let it: the kernel's `build` first
 (which would do more slowly what takes 5 ms now), then the building of Theos, with the
 Rust one kept among the tools to hold it to, as every moved part's Rust is.
+
+## Theos building itself: what Theos builds with is its own compiler, and the Rust one leaves the kernel (2027-01-01)
+
+Step 1 of the road ended with the compiler in Bravo giving what the Rust one gives, byte for
+byte, and with nothing of Theos built by it. Now **the kernel's `build` works with it, and the
+Rust compiler is no longer in the kernel**: 16,600 lines of Rust that Theos doesn't run on any
+more (`compile`, `lex`'s reader aside, `parse`, `ast`, `check`, `pure`, `lower`, `fmt`, `shade`,
+`maker`, `arm64`, `x64`). They're still what makes the parts as Theos is built on Linux
+(`build.rs`), what the apps with a compiler in them use (Bravo, the Terminal), and what the
+Bravo one is held to.
+
+### How the kernel has a compiler
+
+- It's **a part like any other** (`src/parts/compiler.bravo`, now no more than the door:
+  `built` takes a program's text and the files beside it and gives its bytes, machine code
+  among them, or what's wrong). What only the tools ask, the lists of what each stage makes,
+  is a file of its own, `compiler_said.bravo`.
+- It's carried **ready made, and packed**: `bravoc --packed` makes it as Theos is built, 6.3 MB
+  of instructions and machine code that take 1.9 in the kernel's file, and it's unpacked when
+  something is built (50 to 100 ms) and let go of after. The kernel's file is 0.6 MB bigger for
+  it, the Rust compiler gone.
+- What a kernel needs to run a program stays in Rust (`native.rs`: what machine code calls),
+  and what makes one is cut from it (`maker.rs`). `#[cfg(theos_kernel)]` leaves it out.
+
+### What can be changed now, and how that's made safe
+
+**The compiler itself.** A file of its sources changed on Theos makes a changed compiler, which
+then makes the parts. It has to earn it: the one Theos carries makes it, that one makes itself,
+and the result makes itself once more, and **the last two have to be the same bytes**. Then every
+part is made with it; those that come out as they were stay as they are, and the others are
+held to what Theos hands them as any changed part is, and used. Each of the three takes three
+seconds on the Raspberry Pi 5; at the next start it's made once, and of the parts only those
+that came out otherwise.
+
+**`build check`** makes all 45 parts and the compiler itself again from the sources Theos carries
+and holds every byte to what's in use: 9 seconds on the Pi 5 (74,000 lines). Nothing is changed
+by it and it needs no permission. It's the first of the road's step 8: what's built on Theos
+is what was built elsewhere.
+
+### What a first try of it got wrong
+
+**A build held its Terminal up.** It was done inside the Terminal's own question to the kernel,
+a part at a time; and Theos closes an app that hasn't come back for twenty seconds. A compiler
+changed so that it never ends had the Terminal closed, and so had `build check` on an emulated
+PC, a hundred times slower than a real one. Now a core goes on with it by itself and the
+Terminal only asks how far it is (with one core, or none free, it's a part at a time as before).
+Esc says it isn't wanted any more and it's over at once; so is one whose Terminal was closed;
+and anything takes ninety seconds at the most.
+
+### What was tried
+
+In the test machine for ARM on the Raspberry Pi 5, four cores, a stick and a disk of its own:
+
+| What was done | What happened |
+|---|---|
+| The menu's part changed, `build` | In use in a tenth of a second: 54 thousandths to unpack the compiler, 26 to make the part |
+| `build check` | 45 parts and the compiler, every byte the same, 9 seconds |
+| A sentence of the compiler's changed, `build` | It makes itself the same; in use, and the changed sentence is what a mistake is answered with; used again after starting again, 3 seconds later than without |
+| A compiler changed to write its own text otherwise each time | Refused: it doesn't make itself the same again |
+| A mistake in one of its files | Said, by file and line; nothing changed |
+| How many values it keeps in registers, 5 made 3 | Every one of the 45 parts comes out otherwise; all of them made, used, and the Terminal's 51 checks right with them; started again with them (7.6 seconds); `build off` puts every one back |
+| A compiler that never ends | The menu opened meanwhile, no key waited; given up after a minute and a half, and said; nothing changed |
+| The same, and Esc after eight seconds | Over within a second; `build check` straight after, every byte the same |
+| On a PC (emulated by the Raspberry Pi 4, a hundred times slower than a real one) | The menu's part changed, built (1.7 seconds to unpack the compiler, 3.3 to make the part), used, and used again after starting again; `build check` begun, and Esc after a minute: stopped, nothing changed. Its whole check, a quarter of an hour there, wasn't waited for |
+
+**Held by** `bravotest compiler`: every fourth of the made-up programs with something wrong is
+also asked the way `build` asks, and its sentences held to the Rust's; `bravotest compiler parts`
+makes every part as the kernel does, with both, and times it: 4.7 seconds for the 45 one after
+another, 0.7 with the Rust one. Of 60 mistakes
+planted in `compiler_files` the quick check found 58, and the other two are no mistakes; of
+the nine that can be planted in the door itself, all but one, the guard for a program with
+nothing in it, which `build` never makes.
+
+### What isn't there yet
+
+- As Theos is built on Linux its parts are still made by the Rust compiler (`build.rs`): the
+  Bravo one gives the same bytes and can't run there without a Rust program around it, so
+  there'd be nothing in it but time. It changes when the whole build is Theos's own (step 8).
+- The apps: Bravo, the Terminal and Documents carry the Rust compiler.
+- (Since, the same day: the parts inside apps, a seal on what `build` keeps, and a switch in
+  Settings; see below.)
+
+## Calls that change a record's field, in machine code, and a check that read the wrong constant (2027-01-01)
+
+The second of four things recommended that day, and a gain for every part in Bravo. The
+compiler in Bravo takes some six times as long as the one in Rust, and counting said where a
+good part of it went: `f(change m.a, x)`, a call handed a **field** of a record to change, was
+one machine code didn't make. It left for the interpreter, which made the call and the way back,
+and every instruction after it until the next way in. A program written in records, as the
+compiler and most of the kernel's parts are, does little else.
+
+**What's made now.** Such a call is machine code where each thing handed over is one of the
+function's own names, or a field of one, or a field of a record in that, and so on (the first
+250 fields). Each record on the way has to be held here alone; then what's in the field is moved
+into the called function's place, nothing left where it was, and moved back when it returns. Where the
+function is left part way for the interpreter, the note of the call says where each goes
+back to, as it did for names. A list in a field that somebody else holds too, added to, has Rust make its copy and
+machine code goes on, and so does an item set in a field's list.
+
+**What the counting showed besides.** A build that counts now says apart what was *left* (the
+instruction machine code was left for) and what was *walked* (those after it, until the way
+back in): the first is what there is to do something about. Top of the list once the calls
+were done stood `Constant(584)`: a value written out, which machine code has always read itself. **The
+check before it read the wrong byte.** A processor of ARM's reaches 4,095 bytes on from an
+address in one instruction, and the 257th constant's kind lies at 4,096; the twelve bits above
+were left off, so what was looked at was the kind of another constant, mostly of another
+kind, and the work went to the interpreter for nothing. The value itself was read from the
+right place, so no answer was ever wrong. (The same slip was found on 28 December where a constant's
+address is worked out.) The check of the two assemblers asked no distance past 4,092, which
+is how both had it, the Bravo being held to the Rust: it asks up to 15,984 now.
+
+| The compiler making every Bravo file there is | Before | After |
+|---|---|---|
+| Instructions machine code was left for | (not counted apart) | 1.2 million |
+| Instructions the interpreter carried out after them | 20 million | 0.8 million |
+| All of them, on the Raspberry Pi 5 | 40 s | 36.6 s |
+| The slowest, `compiler_said.bravo` with the whole compiler | 3.0 s | 2.5 s |
+
+Less than the counting promised: an instruction the interpreter carries out costs some
+hundredths of a millionth of a second more than machine code's, and twenty million of them
+were two seconds of the forty. What's left is the work itself, and what's asked of Rust: lists and texts
+made, copied and let go of.
+
+**Held by**: `run/native_field_handed.bravo` (every sort of field, fields of fields, two at
+once, the record handed beside its own field, a record held elsewhere too, failures caught
+several calls up, functions left part way) and `run/native_wide.bravo` (a record of 1,003
+fields, both sides of every edge: 250, 256 and 1,000), each with machine code, without, kept and read back, and
+stepped through; and `bravotest compiler`, which holds the Bravo maker to the Rust one, byte for
+byte, for both kinds of processor. Of 141
+mistakes planted in the changed lines of the three files 122 were found, and four more since
+`native_wide.bravo` tries a record's fields at the very edges (250, 256 and 1,000); the other
+fifteen can't be seen in any program: guards against what the checker never lets through.
+
+## Theos building itself: a part tried on Theos before it's used, and the language's tests run there (2027-01-01)
+
+Step 3 of the road, begun, and the third of four things recommended that day. `build` took a
+part that passed the checker and had the right shape; whether it still did its work was found
+out by using it. Now **a changed part is asked what the one before it was asked, before it's
+used**, and the compiler is given programs to make.
+
+### Where the questions come from
+
+The checks that hold each part to the Rust it took the place of (`tools/bravotest`) need that
+Rust, and hours of made-up files. What can be carried is what they *ask*. So a build of
+`bravotest` that counts notes every call the checks make of a part, and, with the
+interpreter, **which ways through the part's functions that call took**. From those are
+picked the ones that between them take the most ways for their length. They're written down as
+a program in Bravo beside the part (`src/parts/questions/menuui.bravo`: `question_1` and on,
+each asking one thing and showing what's said), with what the part answers (`menuui.out`).
+
+- **48 parts, some 3,900 questions, 2.9 MB of text that take half a megabyte in the kernel's
+  file.** The 48 are the kernel's 45 with the PDF reader's two and the films'. The ACPI
+  part's questions are written by hand, because it runs a computer's own firmware code.
+- What parts ask back is answered the same everywhere by a stand-in (`src/questions.rs`): how
+  wide words are, a small drive, a made-up computer. An answer longer than 200 letters is kept
+  as its beginning, its length and a sum.
+- `tools/share.py questions` notes them on both Pis; `bravotest questions make FOLDER` picks;
+  `bravotest questions` asks them on Linux, and is in the suite; `questions bless` writes the
+  answers anew when a part is changed on purpose.
+
+### What `build` does with them
+
+| What a changed part does | What happens |
+|---|---|
+| Stops where Theos's own didn't | Refused: which question, and what stopped it. Nothing is used |
+| Answers otherwise | Used, since that may be what the change is for. The first three are shown, with both answers, and how many there are |
+| Answers the same | Used |
+| It's the compiler | Besides its own questions, 118 programs of the language's own tests, each made by it and run, have to say what they should, 139 more have to be turned down for the right reasons, and every part it makes has to answer exactly as before |
+
+`build anyway` uses it whatever came of that. **`build test`** asks everything in use, whoever
+made it: on the Raspberry Pi 5, 48 parts, 3,859 things and 118 programs in 14 seconds. It's the
+first time the language's tests have run on Theos.
+
+### How much they find
+
+Mistakes planted in the parts' files, up to 30 in each of 60 (one thing changed in the source at a
+time, as everywhere here), and only these questions asked: of 1,772, 1,110 are found, 63 in a
+hundred, in seconds. The whole checks find nine in ten, in hours. Best are the windows' parts
+(Settings' 25 of 30); weakest those whose work only shows in long data: fonts' outlines 1,
+listening 4, exFAT, songs and a PDF's document 5, MPEG and the words on a PDF's page 7. **So a part that passes is likely
+right, not proven**, and a change made on Theos to one of the weak ones should be
+checked with `bravotest` before it goes into Theos itself.
+
+### What isn't there yet
+
+- The rest of step 3: the parts' whole checks need their references, which are Rust, and their
+  files. Of the language's tests those are carried that need nobody to answer them; not the ones
+  for windows, drawings and games.
+- A part that reads long data needs long questions. The font reader wants a small font made
+  for it.
+
+## Theos building itself: what's built is sealed, a switch in Settings, and the apps' parts (2027-01-01)
+
+The fourth of that day's four: what was left of step 2, as listed at the end of its account.
+
+### Sealed with a key only this computer has
+
+With Secure Boot on, the kernel is signed and what `build` kept (`boot/parts.own`) was not:
+whoever had the stick in their hands could write a part into it. Theos's signing key can't be
+on the computer, so the computer has one of its own:
+
+- **The loader makes it** (`loader/src/ownkey.rs`), from the firmware's and the processor's own
+  random numbers, and keeps it in the firmware in a variable **that can be read only until an
+  operating system has started**. No app, and no other system on that computer, can read it. It's
+  made only with Secure Boot on. With nothing truly random to make it from, none is made.
+- The kernel asks the loader for it, with a request of Theos's own beside Limine's, and wipes
+  it from where it was handed over. The file ends with a line that seals all before it
+  (HMAC with SHA-256; held to RFC 4231's examples in `mathtest`).
+- At a start with Secure Boot on, **a file that isn't sealed with this key isn't used**, and
+  nothing it says is believed, that parts are allowed here either.
+- **Nor is any used if there's no key.** As first written, a file was then used unsealed, and
+  that was a hole: Theos's older loaders are signed too, so putting one on the stick would have
+  been all it took. What's built on such a computer is used until it's turned off, and `build
+  state` says why.
+
+Walked through on an emulated PC with Secure Boot on and Microsoft's keys, behind shim, the
+kernel signed with a key made for the test:
+
+| What was done | What happened |
+|---|---|
+| Allowed, the menu's part built | Sealed; `build state` says so |
+| Started again | In use, the changed menu there |
+| One sentence changed in the file on the stick | Not used, and said at the desktop |
+| The stick in a computer with another key | Not used, and said |
+| No random numbers to be had (the emulated processor as it comes) | No key. What was kept isn't used; built again, it's in use until the computer is turned off |
+
+**What a seal doesn't do.** An older file, sealed on the same computer, is still good if it's
+put back. Somebody who can turn Secure Boot off in the firmware gets what anyone has without
+it. Not tried on a real computer, where a firmware may have faults of its own. And it needs the
+new loader, which a stick gets only when its owner says so.
+
+### A switch in Settings
+
+Settings > This PC, on the Security card: **Parts built on this computer**, with a line under it
+that says what's in use. Turned on, Theos asks, as it does for `build allow`; turned off, every
+part is Theos's own again at once. In kids mode it does nothing. The Settings window's checks
+know the new row: 33,000 windows drawn and 315,849 presses as the reference has them.
+
+### The apps' parts
+
+The PDF reader, its window and the films' reader are parts in Bravo too, and were out of
+`build`'s reach because they're in an app's file, not the kernel's. Now their sources are among
+those `build sources` gives, and `build` makes them. An app asks the kernel, the first time it
+uses a part, whether there's one built here (`call::BUILT`), and is handed it ready made. An
+app that's open goes on with the part it has until it's opened again. A part that stops in an
+app goes back to Theos's own there and then, and is asked again, as the kernel's are. **48 parts
+can be built on Theos now**, and `build check` makes all of them and the compiler again, 91,172
+lines, in 8 seconds on the Raspberry Pi 5, every byte the same.
+
+Tried in the test machine for ARM: a button's words in the PDF window changed and there when it was
+opened; a PDF reader that stops, refused by its questions, and forced in with `build anyway`: it stopped, Theos's own took over
+and the document opened; a films' part that gives a film four times its length, used, and the film
+says so; one that stops, and the film plays all the same.
+
+One thing was wrong at first: a part's function may *fail* on purpose (a damaged file), and
+that counted as stopping, so a broken PDF would have sent a good part back. Only what the
+program didn't mean counts now.
+
+### What isn't there yet
+
+- The programs Theos ships (the games and the samples in Bravo) aren't built by `build`.
+- The Bravo app, the Terminal's `run` and `check`, and the formulas in Documents still carry the
+  Rust compiler.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

@@ -6,7 +6,7 @@
 -- (`compiler_native`). An instruction's code works in registers 0 to 3, and nothing of the
 -- instruction is done before the last of its ways back to the interpreter.
 --
--- This is the second half of `Maker` in `src/bravo/native.rs`, and held to it
+-- This is the second half of `Maker` in `src/bravo/maker.rs`, and held to it
 -- (`bravotest compiler`).
 
 use machine
@@ -1725,8 +1725,8 @@ function list_in_field(change m: Maker, place: whole, field: whole, out: whole)
 end
 
 -- `add(change r.f, v)`: something added to the end of a list that's a field of a record in a
--- place of this frame, the record and the list each held only here. A full list is made room
--- in by Rust; one held elsewhere too is the interpreter's, with nothing done.
+-- place of this frame, the record held only here (the interpreter's otherwise, with nothing
+-- done). A full list is made room in by Rust, which gives one held elsewhere too its own copy.
 function add_to_field(change m: Maker, place: whole, field: whole, from: whole, taken: truth) returns truth
     let counted = held_in(m, from) is h_counted
     if field >= fields_reached or from is place or (kind_in(m, from) is kind_other and not counted) or (taken and from < m.l.locals) then
@@ -1735,14 +1735,16 @@ function add_to_field(change m: Maker, place: whole, field: whole, from: whole, 
     let at = m.at
     let out = way_out(change m, at)
     list_in_field(change m, place, field, out)
+    let slow = code_label(change m.a)
+    let fits = code_label(change m.a)
     do_load_at(change m.a, 2, 0, 0)
-    do_if_compared_k(change m.a, c_ne, 2, 1, out)
+    do_if_compared_k(change m.a, c_ne, 2, 1, slow)
     let many = m.lay.many
     do_load_at(change m.a, 1, 0, many)
     let room = m.lay.room
     do_load_at(change m.a, 2, 0, room)
-    let fits = code_label(change m.a)
     do_if_compared(change m.a, c_lo, 1, 2, fits)
+    code_bind(change m.a, slow)
     ask_room(change m, out)
     m.fields_of = -1
     -- (The list again: it may be another one now.)
@@ -1868,7 +1870,7 @@ end
 -- Does machine code do a tree itself when things are as they usually are, and have Rust do it
 -- from where it is when they aren't?
 function mostly_here(e: Made) returns truth
-    return one_taken_out(e) >= 0 or list_emptied(e) > -2
+    return one_taken_out(e) >= 0 or list_emptied(e) > -2 or field_added_to(e)
 end
 
 function make_done(change m: Maker, e: Made) returns truth
@@ -1973,11 +1975,69 @@ end
 
 -- ---- calls, and giving back --------------------------------------------------------------
 
+-- A place handed over to be changed: one of the function's names, or a field of the record it
+-- is, or of a record in that, and so on.
+record Handed
+    place: whole = 0
+    fields: list of whole = []
+end
+
+-- Which a place is. (Not: any other, or a field further in than one instruction reaches.)
+function handed_place(change h: Handed, p: Made) returns truth
+    if p.what is m_at_local then
+        h.place = p.n
+        return true
+    else if p.what is not m_at_field or p.n > 250 then
+        return false
+    else if not handed_place(change h, p.kids[1]) then
+        return false
+    end
+    add(change h.fields, p.n - 1)
+    return true
+end
+
+-- Neither of two is the other, nor in it.
+function unlike(a: Handed, b: Handed) returns truth
+    if a.place is not b.place then
+        return true
+    end
+    for n from 1 to min(count(a.fields), count(b.fields))
+        if a.fields[n] is not b.fields[n] then
+            return true
+        end
+    end
+    return false
+end
+
+-- The record whose field a place to change is, into register 0. `mine`: a label to go to
+-- unless it and every record on the way to it is one, held only here (register 2 may be
+-- anything after); 0: known, and register 2 is left alone.
+function way_to(change m: Maker, h: Handed, mine: whole)
+    let none = m.lay.k_nothing
+    if mine > 0 then
+        load_byte_of(change m, 2, h.place, 0)
+        do_if_compared_k(change m.a, c_eq, 2, none, mine)
+    end
+    load_record(change m, h.place, mine)
+    for n from 1 to count(h.fields) - 1
+        let there = field_at(m, h.fields[n])
+        if mine > 0 then
+            do_load_sized(change m.a, 2, 0, there, 1)
+            do_if_compared_k(change m.a, c_eq, 2, none, mine)
+        end
+        do_load_at(change m.a, 0, 0, there + held_at)
+        if mine > 0 then
+            do_load_at(change m.a, 2, 0, 0)
+            do_if_compared_k(change m.a, c_ne, 2, 1, mine)
+        end
+    end
+end
+
 -- A call made here: a frame for it after this one, what it's handed moved in, a note of where
 -- to come back to, and into its machine code. Back to the interpreter at `first` if there's
--- no room for the note or the frame, or no rounds left. `changed`: the names it's handed to
--- change, and `given` which of its places each goes to.
-function call_with(change m: Maker, first: whole, at: whole, f: whole, args: whole, d: whole, changed: list of whole, given: list of whole) returns truth
+-- no room for the note or the frame, or no rounds left. `changed`: the places it's handed to
+-- change, and `given` which of its own each goes to.
+function call_with(change m: Maker, first: whole, at: whole, f: whole, args: whole, d: whole, changed: list of Handed, given: list of whole) returns truth
     let callee = m.p.chunks[f + 1]
     let frame = max(callee.most, callee.frame)
     if m.l.part or not m.callable[f + 1] or callee.params > frame then
@@ -2003,6 +2063,13 @@ function call_with(change m: Maker, first: whole, at: whole, f: whole, args: who
             end
         end
     end
+    -- (Each record something's taken out of is there, and held only here.)
+    for each h in changed
+        if count(h.fields) > 0 then
+            let out = way_out(change m, first)
+            way_to(change m, h, out)
+        end
+    end
     let back = code_label(change m.a)
     let mine = max(m.l.most, m.l.frame) * value_size
     do_number(change m.a, first_kept, first - 1)
@@ -2014,29 +2081,48 @@ function call_with(change m: Maker, first: whole, at: whole, f: whole, args: who
     let calling = m.shared.calling
     do_call(change m.a, calling)
     -- What it's handed is moved into the new frame's first places (and gone from here): a
-    -- value from where it was worked out, a place to change from the name it is. Its other
-    -- places hold nothing already: the room past a frame is kept so.
+    -- value from where it was worked out, a place to change from the name it is, or the
+    -- field. Its other places hold nothing already: the room past a frame is kept so.
+    let none = m.lay.k_nothing
     for k from 0 to callee.params - 1
         var from = args + k
+        var field = -1
         for n from 1 to count(given)
             if given[n] is k then
-                from = changed[n]
+                from = changed[n].place
+                let deep = count(changed[n].fields)
+                if deep > 0 then
+                    field = field_at(m, changed[n].fields[deep])
+                    way_to(change m, changed[n], 0)
+                end
             end
         end
-        do_copy16(change m.a, 2, k * value_size, at_frame, from * 16)
-        store_nothing(change m, from)
+        if field < 0 then
+            do_copy16(change m.a, 2, k * value_size, at_frame, from * 16)
+            store_nothing(change m, from)
+        else
+            do_copy16(change m.a, 2, k * value_size, 0, field)
+            do_store_kind_at(change m.a, 0, field, none)
+        end
     end
     do_mov(change m.a, at_frame, 2)
     let way_in = m.entries[f + 1]
     do_jump(change m.a, way_in)
     code_bind(change m.a, back)
     -- Given back in machine code: what was handed over to change, back from the function's
-    -- frame (just past this one, as it left it) to the names it came from.
+    -- frame (just past this one, as it left it) to the names it came from, or the fields
+    -- (their records are as they were, no one else having had them).
     if count(changed) > 0 then
         do_plus(change m.a, 2, at_frame, mine)
-        let none = m.lay.k_nothing
         for n from 1 to count(changed)
-            copy_in(change m, changed[n], 2, given[n] * value_size)
+            let deep = count(changed[n].fields)
+            if deep is 0 then
+                copy_in(change m, changed[n].place, 2, given[n] * value_size)
+            else
+                let field = field_at(m, changed[n].fields[deep])
+                way_to(change m, changed[n], 0)
+                do_copy16(change m.a, 0, field, 2, given[n] * value_size)
+            end
             do_store_kind_at(change m.a, 2, given[n] * value_size, none)
         end
     end
@@ -2055,23 +2141,31 @@ function changed_of(l: Steps) returns list of whole
 end
 
 -- A call handed places to change (each opened by an instruction just before it), made here:
--- where each place is one of this function's names, and nothing comes to the instructions
--- between from elsewhere. What's handed over is moved into the new frame, and back when the
+-- where each place is one of this function's names or a field of one, and nothing comes to
+-- the instructions between from elsewhere. What's handed over is moved into the new frame, and back when the
 -- function is done in machine code; where the interpreter does it instead, it puts it back,
 -- from the call's note. Back to the interpreter at the first of them if anything's missing.
 function call_opened(change m: Maker) returns truth
     let first = m.at
     var at = first
-    var places: list of whole = []
+    var places: list of Handed = []
     while at <= m.many and m.l.kinds[at] is i_open
-        let p = m.l.places[m.l.a[at] + 1]
-        if (at > first and m.aimed[at]) or p.what is not m_at_local then
+        if at > first and m.aimed[at] then
             return false
         end
-        if p.n >= m.l.locals or contains(places, p.n) then
+        var h = Handed()
+        if not handed_place(change h, m.l.places[m.l.a[at] + 1]) then
             return false
         end
-        add(change places, p.n)
+        if h.place >= m.l.locals then
+            return false
+        end
+        for each other in places
+            if not unlike(other, h) then
+                return false
+            end
+        end
+        add(change places, h)
         at = at + 1
     end
     if at > m.many then
@@ -2082,8 +2176,13 @@ function call_opened(change m: Maker) returns truth
     end
     let f = m.l.a[at]
     let given = changed_of(m.p.chunks[f + 1])
-    if count(given) is 0 or count(given) is not count(places) or contains(places, m.l.c[at]) then
+    if count(given) is 0 or count(given) is not count(places) then
         return false
+    end
+    for each h in places
+        if h.place is m.l.c[at] then
+            return false
+        end
     end
     -- (The call reads and writes the frame: nothing kept in registers across it.)
     flush(change m, first)

@@ -1,0 +1,1698 @@
+-- What `dictation` is asked to see that it still does what it did (src/questions.rs), and
+-- dictation.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use machine
+use "dictation"
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function question_1()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [16, 0, 12, 0]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_2()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [14.0],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [246, 255, 248, 255]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_3()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [14.0, -9.0, 10.5, -3.5],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [3, 0, 2, 0]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_4()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [14.0, -9.0, 10.5, -3.5, 2.5, 13.0, -14.0, 13.0, 11.5, -9.5, 1.0, 9.0],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [240, 255, 244, 255]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_5()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [
+            14.0,
+            -9.0,
+            10.5,
+            -3.5,
+            2.5,
+            13.0,
+            -14.0,
+            13.0,
+            11.5,
+            -9.5,
+            1.0,
+            9.0,
+            -14.0,
+            13.0,
+            0.0,
+            -8.0,
+            -2.0,
+            -7.0,
+            14.0,
+            -3.5,
+            -10.5,
+            2.5,
+            -2.0,
+            11.5,
+            11.5,
+            -1.0,
+            15.0,
+            -3.5,
+        ],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [241, 255, 245, 255]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_6()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [
+            14.0,
+            -9.0,
+            10.5,
+            -3.5,
+            2.5,
+            13.0,
+            -14.0,
+            13.0,
+            11.5,
+            -9.5,
+            1.0,
+            9.0,
+            -14.0,
+            13.0,
+            0.0,
+            -8.0,
+            -2.0,
+            -7.0,
+            14.0,
+            -3.5,
+            -10.5,
+            2.5,
+            -2.0,
+            11.5,
+            11.5,
+            -1.0,
+            15.0,
+            -3.5,
+            -13.0,
+            0.0,
+            0.0,
+            -9.5,
+            13.0,
+            -3.5,
+            -5.5,
+            -9.0,
+            8.0,
+            -5.5,
+            5.5,
+            -8.0,
+            4.5,
+            -2.0,
+            -2.5,
+            -9.0,
+            11.5,
+            -13.0,
+            -2.5,
+            -5.5,
+            7.0,
+            -3.5,
+            6.0,
+            9.5,
+            -10.5,
+            2.5,
+            5.5,
+            -14.0,
+            1.0,
+            0.0,
+            3.5,
+            -2.5,
+            -15.0,
+            -2.0,
+        ],
+        lead: [],
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 0.0,
+        in_measure: 0,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [10, 0, 8, 0]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_7()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [
+            11.5,
+            -10.5,
+            -11.5,
+            -9.0,
+            1.0,
+            14.0,
+            2.0,
+            -10.5,
+            11.5,
+            14.0,
+            -13.0,
+            -5.5,
+            -3.5,
+            -10.5,
+            -8.0,
+            3.5,
+            -11.5,
+            -2.0,
+            -1.0,
+            -2.0,
+            5.5,
+            9.5,
+            15.0,
+            -11.5,
+            -13.0,
+            -12.5,
+            -5.5,
+            -7.0,
+            -4.5,
+            9.5,
+            6.0,
+            -5.5,
+            1.0,
+            -6.0,
+            9.0,
+            -10.5,
+            14.0,
+            -14.0,
+            -2.0,
+            9.5,
+            11.5,
+            -12.5,
+            -11.5,
+            -5.5,
+            15.0,
+            -4.5,
+            2.5,
+            1.0,
+            1.0,
+            -9.5,
+            3.5,
+            1.0,
+            11.5,
+            -5.5,
+            8.0,
+            9.5,
+            2.0,
+            -3.5,
+            -11.5,
+            -9.5,
+            9.0,
+            -9.0,
+        ],
+        lead: asked_hex(
+            "fffffffffeff0000fdfffdff03000100fefffdffffff0300fdfff8ff01000000f9ff01000700ffff01000600ffff0500fefffbfff9fff5fff9fff7ff03000200f7ff02000300010003000700010007000700ffff0600fcfff7ffffff020000000400fffffcff0800fefffaff050005000100ffff040008000300fafffeff030000000100030001000400ffff0000fefffbff08000500feff0600060005000600f8fffffffcfffbfffffffdff0c00fafffaff0b000100fcfffbff00000200f9ff0000fdfff7ff0300f9fffcfffefffafffeff00000300fdff0000060001000100010001000100fcff0200020000000600fffffcff0500fdfff8fffeff000006000100fdff0200070008000300feff0100030001000100fdfffbff03000600fbfffdffffff000008000300feff01000800fefffaff0300050000000100020002000200f8ffffff0600fcfffeff01000300fdff0100fefffaff0600fffff7ff000007000200fefffdff0400fcff03000a00f9fffeff09000900fefffcff0300fefffbff06000300fbfffefffefffdfffffffffffbff0200050008000200f5ff02000200fcfffcfffdff050007000300fcfff9ff0000ffffffff02000000050006000900fefff9ff05000100fffffefff7fff9ff060007000100070008000300fdff010009000000f7fff7fffbff03000000ffffffffffff0500fefffaff0000fffffeff010001000100020003000200ffff04000900fcff01000b00fefff8fffbfffbff060005000000fdfff5ff02000500fdfff6ff01000a00fcff0400090004000300fcfffaff0000fffffcfffffff7fffeff0400fbff03000600fffffffffafffaff020004000a000600faffffff0600fefffafffaff04000300f4ffffff",
+        ),
+        saying: [],
+        ended: [],
+        levels: [],
+        speaking: false,
+        power: 7123.9265607019715,
+        in_measure: 319,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 0,
+    )
+    let given_2: list of byte = [0, 0, 0, 0]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_8()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [
+            0.0,
+            -2.5,
+            -13.0,
+            -2.5,
+            -12.5,
+            -11.5,
+            -10.5,
+            7.0,
+            -14.0,
+            -9.5,
+            -1.0,
+            -2.5,
+            15.0,
+            2.0,
+            -4.5,
+            7.0,
+            0.0,
+            4.5,
+            -13.0,
+            11.5,
+            -13.0,
+            -10.5,
+            0.0,
+            -15.0,
+            -1.0,
+            11.5,
+            9.5,
+            -10.5,
+            -9.0,
+            -2.5,
+            -4.5,
+            13.0,
+            -9.0,
+            -9.5,
+            1.0,
+            6.0,
+            4.5,
+            -2.0,
+            -4.5,
+            9.0,
+            10.5,
+            -9.5,
+            1.0,
+            3.5,
+            -10.5,
+            10.5,
+            11.5,
+            -10.5,
+            -6.0,
+            9.0,
+            -2.5,
+            -13.0,
+            4.5,
+            12.5,
+            1.0,
+            1.0,
+            -9.5,
+            -5.5,
+            -2.0,
+            6.0,
+            9.5,
+            -2.0,
+        ],
+        lead: asked_hex(
+            "fffffffffeff0000fdfffdff03000100fefffdffffff0300fdfff8ff01000000f9ff01000700ffff01000600ffff0500fefffbfff9fff5fff9fff7ff03000200f7ff02000300010003000700010007000700ffff0600fcfff7ffffff020000000400fffffcff0800fefffaff050005000100ffff040008000300fafffeff030000000100030001000400ffff0000fefffbff08000500feff0600060005000600f8fffffffcfffbfffffffdff0c00fafffaff0b000100fcfffbff00000200f9ff0000fdfff7ff0300f9fffcfffefffafffeff00000300fdff0000060001000100010001000100fcff0200020000000600fffffcff0500fdfff8fffeff000006000100fdff0200070008000300feff0100030001000100fdfffbff03000600fbfffdffffff000008000300feff01000800fefffaff0300050000000100020002000200f8ffffff0600fcfffeff01000300fdff0100fefffaff0600fffff7ff000007000200fefffdff0400fcff03000a00f9fffeff09000900fefffcff0300fefffbff06000300fbfffefffefffdfffffffffffbff0200050008000200f5ff02000200fcfffcfffdff050007000300fcfff9ff0000ffffffff02000000050006000900fefff9ff05000100fffffefff7fff9ff060007000100070008000300fdff010009000000f7fff7fffbff03000000ffffffffffff0500fefffaff0000fffffeff010001000100020003000200ffff04000900fcff01000b00fefff8fffbfffbff060005000000fdfff5ff02000500fdfff6ff01000a00fcff0400090004000300fcfffaff0000fffffcfffffff7fffeff0400fbff03000600fffffffffafffaff020004000a000600faffffff0600fefffafffaff04000300f4ffffff0300fdff0200fefffeff0200feff04000400fbfffdff03000600fbfffcff0400fdfffffffdfffdff0600fdfff6ff05000700fffffdff04000c00fdfff4ff03000400f7ffffff010002000200ffff0100f7fffcff0700fcfffbff020003000100fdfffeff0900050003000500f4ff000010000400fdfffdff020008000100ffff08000200fdff0100fefffeff0000030007000200fefffcfffdfffbff020004000400050002000600050005000400fffffffffbfffbff05000300040004000200ffff05000100feff0400fbfffbfffeff020008000400fdfffdfff9fffefffbfff9ff0700010000000000feffffff00000500fbff0100060000000300ffffffff020007000100faffffff0300050004000200feff02000200f9fffafffeff0000fcff05000100fbff0500fafffdff030001000100ffff02000100f4fffeff0500ffff0000faffffff04000400fdfffefffeff0400040000000000f5fff8fffdfffdfffefffcfffefffdfffcfff7fffdfffdfffaff0100fefffdfff9ff01000600fcff04000000fbff03000000feff03000300fbff010007000400fffffbfffbfffbfffdff0000020001000600fffffbff08000500fdff0100fdfffdfffcfffbff0200060007000100fcff020002000000fafff9ff0200ffff00000300fffffeff03000400faff01000400f5ff03000200faff0100feff06000100f8ff0300fbfffdff040002000300f8fffeff030001000400ffff0100fefffdff0100feff03000400010002000300010007000600fffffcfffeff0300fffffeff03000000fdfffffffdff000008000b000400ffff0100fdff0300000001000100fcff0500fffff9ff02000500fbfff9fffdfffbfff8ff02000100f9ff00000300fefffcfffcfffdff04000600fdfffeff06000600fefff8fffcff04000d00fafffcff0d00faff00000600fafffcff0400fefff8fffefffffffeff0000feff0000fefffcff0300fdfffeff0200f7fffbff01000300fcfff9ff08000900fbff05000000ffff0b00feffffff0300feff0400fffff9ff0200040007000700feffffff03000700feff0100080002000400fefffdfffdff04000600fcffffffffff04000300fdfffafff9fff7ff02000c0004000200fefffaff06000200fdff0100ffff090004000000040000000700fffff9ff03000300010001000400fcfffbff0800fefffafffdff00000100fcff0600040000000000fefffffffdfffdfffefffbff00000700feff0200060000000200fffffbff0000fefff7fffafffdff0300fffff9ff05000200fdff0000000000000200fdff01000400ffff0500ffffffff05000400050002000100fffffeff0300fcfff5ff0300fefff2ff04000b000200fdfffcff0100fefffcfffbfffeff0400fefffdff0500fdfffefffffff8ff08000700ffff0800040000000200fffffbfffeff0800030002000700fcffffff040004000000fdfffcfff8fffbff0500fefffcff00000100f8fff9fffdfffbff030006000300ffff0600fcfff8ff04000000020005000200feff00000100f9fff9fffeff00000200000003000200fdfffffffffff9fffcff0300fafff9fffdffffff0100feff0a000b00fdff0300fdfff3ff040008000100fffffdfffefffbfffbff00000800fcfffeff0400fbff0000fefffbfffbfffbffffff05000100f8ff0300fffffaff0100fcfffefff5fff8ff0700ffffffff0000fefffeff00000a000300f8fffbfffaff0400020001000800040007000300fbfff7fff8fffeff04000200fbfffaff0100fdff",
+        ),
+        saying: [],
+        ended: [],
+        levels: [22.28462853124916, 18.73981248042917],
+        speaking: false,
+        power: 6964.861658042558,
+        in_measure: 319,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 2,
+    )
+    let given_2: list of byte = [17, 0, 13, 0]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_9()
+    var handed_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [
+            -6195.0,
+            -6225.5,
+            -6077.0,
+            -5796.0,
+            -5514.5,
+            -5335.0,
+            -5243.0,
+            -5314.5,
+            -5526.5,
+            -5806.5,
+            -6060.5,
+            -6214.5,
+            -6186.5,
+            -5884.5,
+            -5259.5,
+            -4289.5,
+            -3048.5,
+            -1592.5,
+            -14.0,
+            1584.5,
+            3036.0,
+            4281.5,
+            5244.5,
+            5869.5,
+            6186.5,
+            6211.0,
+            6076.0,
+            5790.0,
+            5532.0,
+            5320.0,
+            5259.5,
+            5330.5,
+            5527.5,
+            5807.5,
+            6075.0,
+            6211.0,
+            6195.0,
+            5881.0,
+            5245.0,
+            4299.0,
+            3061.5,
+            1571.5,
+            2.0,
+            -1582.0,
+            -3060.0,
+            -4286.5,
+            -5262.0,
+            -5881.0,
+            -6193.5,
+            -6220.5,
+            -6073.5,
+            -5795.0,
+            -5525.0,
+            -5322.5,
+            -5240.5,
+            -5314.5,
+            -5528.5,
+            -5805.5,
+            -6071.0,
+            -6209.0,
+            -6181.0,
+            -5880.0,
+        ],
+        lead: [],
+        saying: asked_hex(
+            "01000000fafffafffcff04000300fffffffffcff02000000fcfffffffffffdff01000500fefffcff0000fdfff9ffffffffff03000200f5ff00000000fdfffafff8fffeff040001000200fcffffff0300fcff040006000400feff0100ffff0200050000000700020000000000ffff020001000200030008000000fdff030003000d00fdfff8ff0300f9ffffff0000fafffafffcff0200fdfffbff00000300050003000100fcfff9fffefffafffdff0500060006000100010000000100fbff00000200feff0200faff08000800fbfffdfffcfffeffffff0300fdffffff0000fdfffdfffaff00000600fffffbff0200feff00000600fdfffdff03000000f9fffefffefffefffcfffcff05000500fdfff6fffbff08000300f9fffdff02000200f9fff9fffefffdfffdff02000000ffff04000100020003000400020003000400fdfff3fffefffffffbff08000000f9ff010002000600fafff7ff08000400fdfffbfff7fffaff020008000200feff0300fdfffeff0400fefff5fff8ff08000300fbff0600000002000100f5ffffff0500fcfff9fffffffdfffafffdff07000700f7fffdff000004000900f8ff01000c00000002000a00ffff01000000fcff09000100f8fffbfff9fffffffefffdff02000000070003000300050003000a00030006000b000000fdfffaff01000800fcff0000030003000400feffffffffff000009000200f5fffcff0600feff07000900f5fffbfffefffbfff8fff8ff000003000200f8ff0000010000000100faff0200fcfffeff0600fbfffcff010000000100fdfffeff03000a000a00feff04000700fbff04000900f9ff02000200f7ff020001000000f6fff2ff0100fefff4fff8ff07000300fcfffbfffeff0400030003000300000007000b0002000100fcfff8fffefffaff0100fffff7ff0400ffff01000000f6ff02000000fcff0000f9ffffff0500fcff05000800feff000002000200030006000a000000feff0400feff0400000001000100faffffffffff0200fdfffdfffeffffff0100f9ff01000700ffff03000100f7ff0600050001000900fdff0100080006000300fbffffff0400feff03000200ffff0300f7fffaff070001000000fdfffffffbfffcff0500fdff02000500fbff05000200fcfffafff8ff0900050004000200faff08000300ffff0600feffffff01000000fafff6ff0a000400feff0000f5ff05000500fdfffdfff9fffeff02000100fbff03000800ffff04000300000004000100000001000300fefff7ffffff09000000fbff0000f5fff8fffffff9fffcfffffff9fffdffffff04000100f5ff01000500fbff0400020001000700feff04000100fdff0500f9ff00000600f8ff04000300fdfffffffbff030002000200fcfffaff0100fcfffcfffbff0000fefffbff05000a00020001000100fdff05000100fdff030000000200fffff6fffbfff5fff9ff0000fbff07000300fdff03000000010004000200fcfff7ff01000200faff0b00fefff5ff06000300fdfff9fffffffdfffcff0600fffff9ff07000300f9ff0000feff0200fffff0ffffff0400fdff0000000003000200fcff00000400fbfffdff02000700020003000000f4ff02000900040001000500fcfff9ff0300050007000300000003000300ffff0100fafffcff020002000100fdfff9ffffff0000fcff09000700fcfffaff00000600fcfffdfffbfff5fffcff0100fefff9ff05000f000000000006000000fcfffaff010004000600fffff9ff0100fffffefffeff00000000fdff0200010004000100fcff0000fbfffcfffefffafffcfff8fffbffffff01000200fdfffeff040002000400fdfffaff07000000ffff030006000200feff0500020005000400fbfffdfffcfffcff000007000800fcff01000700040004000300f9fff7ff0300fefff9ffffff04000000fbff0600fffffefffffff8ff0b000700fbfffcfffbff03000200fcff05000200ffff0000fcff03000300fefffdff0300ffffffff0000feff07000000fdffffff0000fcff01000400f9fff7ff00000500feff0200040006000400fefffdfff9ff0300ffff0000fdffffff0600f8ff07000100fcff000000000a0003000400000001000a00fdffffff050001000400020008000a000400fbfffaffffff0200080009000300f7ff01000b000200fdfffaff00000500fffffdff0100ffff06000f00010000000000f9ff08000200faff0400fffff8fffbff000006000400f9fffbff06000900fafff9ff00000100fafff1ff02000700020005000000fafffdffffff0000040002000300000000000300fbfffbff00000b000400f9fffdff0400050000000a000800fffff8fffcff0400faff06000100f4ff0500fffff9ff01000300feff0200050004000500ffff000003000500010000000100fdff0400fefffeff0a00fcffffff0000feff0300f3fff6ff03000000fdff02000300fffffdfffaff0000fffffcff0400fdfffdfffbfff9ffffffffff01000a000500fdfff8fffbff04000000fcff0500030003000900fbfff9fff9ff01000a000200010008000200fafffbff03000400ffff0000fefffeff04000100f8ff04000300f5fff9fffcff01000200fcff0200fffff9ff03000600fcfffdfffcff0300fcfff7ff0200f8ffffff0a0005000200f8ff0000feff00000900fefffdfffffffcfff8fffbff04000100ffff0000fbfff8fff9fff8ff04000500fdff0a000000fcff0100fcffffff05000100faff0600fdfffcff09000100fdff0200060003000100ffff0100020005000100faff0100fefff7ff0000000004000600feff000004000200f9ff030009000000fcfffeff0400fdfffcfffbfffbfffdfffcfffdfffdff03000000fbff0100ffffffff0900fdfffaff0c000300f9ffffff0100ffff0400030000000000f9fff8ff0000000003000700f8ff04000a00fcff03000000f3fffdff0800ffff01000300fdfffaff05000a00fdfffaff00000300fdfff9ff02000100fdfffdfffeff04000c000500feff0000fbff0000fdfffdfffcfffafffdffffff0800050002000400030003000200fffffefffeff0200fefffcff010003000900f9fff2fffcfffeff0000fdff06000700fffffffffcff05000200fdff0300fbfff9ff0100fffff7fffffffefffdff0100f9fffcffffff00000100000003000100fdff030008000600fdfffdff0000fcff0300fcfffdff04000200fefffffffaff00000800fffffffffffffeff04000100040006000400030003000300fcfffdff03000300030005000600fffffefffafff7ff0000020007000000fcff02000300fefffdff01000000ffff07000700fdff02000600fcff03000100010008000000fefffefffbfffeff03000100fcfffdff01000100fafffbfffcfff3fff9fff9fffbff0200fbfffaff0100feff000003000000fcfff5ff01000200faff03000300f9ffffff0400fdff0000fdfffaff0a000700ffff06000000feff0400fefff6ff010008000100ffff01000500020001000100f9fffbff010007000500fefffbfffefff8ffffff0c00fbfffdff0200feff0c000000f7ff0500fbff00000600f5ff04000400f9ff0300020002000200ffff0400fcfffcfffefff7fffaff000006000200fdff0400fdfff6fffdfffefff5fffaff0400fcfffafffeff05000300fefffcfff9ff03000000f8fffcff06000500fdff030003000200fafff9fffdff01000200f9fffeff06000500f9ffffff0300f7ffffff000001000200fdff0000020006000300fafffbff0900fefffdfffffff7ff0300fefffdff0600f9ff03000900f7fffeff0400fcfffeff01000300fafff5ff0600fcfffbff020001000a000000fdff06000500020005000400fafff7ff04000600fbff000008000500fffffcfffaff01000000f8fff8fffdff0000f9ff01000100fdff0200000004000200fffffafffafff8fffdff0400f9ffffff0000fbff0800fefffcff0400feff0600080009000200f8ff03000300feffffff0500fbfff8ff0400fffffcfff9fffdff0000fbff00000100fafffcff08000200f9fffeff0100feff0000050003000600fffff8fffffffdffffff020004000300fcff05000100ffff020001000400f8fffdfffdfff8fffdff00000a000a000100fdfffeffffff0700fffffcfffdfffdff0000fdff040002000600040004000200f9ff01000500feff00000500010003000600f8fffbff0100feff05000000fafffefffffffeff0000fdffffff07000400fafffdff040003000000fafffefffffff8fffbff0300fcfff3fffafffafff8fffcff0000fffffdff0600060003000200fbff0100fffffeff0800fdfffdff0500000003000200f9fffcfff9ff02000100f6ff040006000000f8fff6ff0300fcff01000400fcff04000300fdfffafffcfffafff9fffdff0000fdff03000600f8ffffff0800fdfffbfff7fffeff0400fafffcff010007000300fdff0200060008000100fcff0100f6ff04000800f9fffefffdff0400fefff8fffffff9fffbfffeff09000300fcfffbfffafffefffcff0000040007000100feff0300050002000200fafff5ff01000700050000000700fbfffcff0400fafff7fffaff08000500fdff0100f9ff000009000300fcfff8fff7fff8fffdff0400010000000200f9ff03000400f8fffffffefffcfffffffffffdff0400000005000200fdff0100ffff0600ffff02000500fbff06000500fdff0100010004000600040005000300fefffefffdfffaff000002000100feff06000200f5fffefffdfff5ff00000a00fffffdff0400fefff8fffefffefffdff04000100ffff01000400070006000500030002000500080009000300feff0100feffffff0100fbfff8ff0200000000000600f8ff05000c00020007000000faff04000100fcffffff0200fcfffdff0400020006000200feff05000200feffffff00000900fbfff1ff0000080006000a000300fdff030000000100050004000500ffff01000800faffffff0900f9ff01000100ffff09000300fdfffbfffefff7ff000004000100fefffbff04000100fdfff9fffaff0300fefffafffeff0200fdff010005000a000400f7ffffff01000400fefffdff01000100030004000700f8ff00000300feff0100faff0500010001000b00010001000100fcfffdff030001000100fffffdff0300fdfffcffffff02000d000400040006000100fcff03000300f6ff0100fdffffff0500fbfffdff0000fafffffffefffbff0400fffffcff07000200f7fffefffcfffeff060001000000fcff0000fffffffffdfff9ff0600fdfffcff0200fbff02000f000900ffff04000200feff0000fdffffff010002000600030007000a00f8fff7ff0300fefffeff0200f9fff7ff0100fffffbfffeff07000c000200f7fffaff0c000700f5fff7ff020007000b000400fbffffff0600080000000300020003000100f3fffbff0000f7fffbff0b000400fcff0700fffff6fffbfffefff9ff01000500feff040008000500fdfffdfffefffbfffdff0000fafffcff0000fdff03000200000005000000040006000300000000000100f9ff00000200fcfffeff020007000b00070003000100f8fffeff0400fcfffbff05000300feffffff010006000000fafffbfffdff030004000600ffff01000c0005000100020000000200feff0200ffff000009000100fdff0000fdfffdfffefffbfff6fffafffcfff7fffaff0400fefffcff07000000f8fffcfffefffbfffcff03000400ffffffff020005000600fffffafffbfffdffffff040003000400080007000400fbfff7fffeff0200f9fffcff0a00fefffcff040001000100fdff00000000000003000400fffffdffffff0000fbfffaff05000400feff0100fffff9fffcfffdfffeff030005000c000400f9fffefffdfff9fff5fffcff09000100faff07000c000200f9fff9fff8ffffff0000030007000500010001000700fefffdffffff0300030004000200f4fffcff06000000ffff000004000000fefffffff8ff010000000100fffffdff0900fbfff7ffffffffff000001000600fefffcff0000ffff03000000f8fffeff00000300020001000100fafffbfffcfffcfffbff01000000fafffbfffeff020004000600feffffff01000000fcfffbff0000fdff05000300f9ff0000020003000000fcfffafff4fff8ff0a000600f8fffefffdff0100fbffffff0600fdff06000200fbff0200000002000b00020005000700fefffffff5ffffff0a000000fcff0000fcfffdfffafffaff0100fdfffafff9fffffffafffaff0500fbfff4fffeff0900fffff9fffefffafffeff06000100f7ff0100020000000400020003000300ffff07000200fdff0700fcffffff09000000fbfffeffffff0300fffffefffbfff3ff01000700fcffffff040004000100fcff08000000ffff070005000800030000000000fbfff6ff02000700000009000000fcff0000feff0500fefffcff05000400fffffffffafff9ff06000500fcffffff0500fdfffbffffff050009000200fdfffdff03000100fbff0000faff03000700faff01000200fcfffcfffeff0200040000000000030000000000fdff00000100fbfffbfffdfffdff02000200fffffcfffcfffcff0100fdfff9ff05000200fdfffcfffeff0a000400f7fffbfffbff03000200fbff0300fffffbff0000ffff04000200feff04000400010002000600080001000700fefff3ff0100fefffdff020006000200fcff0300fbfffbfffffffeffffff0200010008000200f9fff8ff00000700fcfffeff030001000500040001000000ffff01000400000000000700000001000300f9fffffffefffaff0200fffff8fffefff8fff9ff0400feff0100fcfffaff030005000100fbff02000600fbffffff0a00020006000900f9ffffff0800fdfffbfffeff03000600feff0000f9fffcff0100ffff060005000000fcff0400060004000400fdff0500030000000500ffff0300fefffcfffcfffcfffefff7fffdff030000000400030003000500050005000100020003000300fefffdff0300fcfffefffcfffbfffbfffbff0400feff05000400ffff0600fefffcff0400feff03000500fdfffefffeff04000400fffffcff0100030003000a000a000600fbfffaff0000000003000000f8fff6ff08000800fefffffffbff02000000fafffcff06000600ffff0b000300fcff010003000300fbff00000300fefffbfff8ff0100080002000100000000000600010006000700f9fffaff0400fefffbff08000400f8ff010007000200fefffeff02000600fefffeff0a00040007000800fffffdfffafffdff05000600020001000100fdfffbfff7fff9ff0100fafffcff0400000006000700050002000000fefff7fffafffeff00000100fdfffdff07000700fcff01000000faff0400fdfff9ff05000300fcff03000300feff04000300faffffff05000000feff0300fffff9ff0000fcfffeff0000faff03000000f8fffbff01000400fdfffbff0400f9fff9ff08000400ffff02000400ffff0300fffffeff0100feff020003000700060008000500ffff050005000100fdfffcfff9fffcff0200fffffaff05000500f7fff8fff7ffffff010000000000fefffdfff8ff0200030000000000fdff05000a0007000900fcfff7fffcfffbff0c000700fbff010002000500fefff7fffafffcfffefffaff01000500f8fff8fffdff04000a0004000000020003000400fdfffdfffdff0100090002000000ffff0000fffffdff0100f8fff6fffffff9ff030008000100fcff02000800f7fffcff0400fdff03000200fdff05000500fefffffffeff03000200fafffcfffbfff8fffafffbff04000500fdfff9fffdffffff00000200f9fffbfffffffbffffff04000100f8fffbff03000500f9fffdfffbfff9ff02000200030003000200feff0300fffffafffeff0000070006000000030003000200fdfff8fffbffffff0000fbfff7fffeff0200f7ff0000020000000900fdfffeff0000fdff0200fffffefffffffefffefffafffcffffffffff0500fcff00000100f5ff02000200fffffafff4fffbff03000100fbff02000100fbff040008000100fafff7fffffffffff9ff03000300f8ff06000400fdff0400fcfffbffffff010007000100fcffffff0200fcfffbff000002000400feff00000300fbfffdfffdfffafffafffdfffbfffdff02000000fcff04000b00fbfffeff040002000100fdfffbfffbfffefffffffcff0300fdfff6fffeff01000700060004000500030002000000f9ff01000500f6fffcff0100f3fffbff0700fefff7fff9fffcff000005000100fdfffefffeff0100fdfff9fffeff04000200f9fff4ff0000060004000000fdff0600010001000b000800050007000200fbfffbfffcfffefffdfffbff04000000f8ff00000300fafffafffefffeffffffffff02000100fcfff9fffeff03000200fcfff5fffcff03000700040003000100faff02000400f9fffafffeff06000500f9fffdfffcfffdfffefffdff07000300feff02000200fcff03000400fbff010009000100faff00000400f6fffcff0400fffffefff9ff03000000feff0400fcfffffffeff0200fefff6fff8fffdff0500030003000100f8ff02000300fbff020005000800060000000200fcfffbff07000000f5ff00000000feff050002000600040003000500ffff0600fdfffaff0400020003000200010002000a00fcfffbff0500fcff00000000fcfffbff000008000300feff0100feff01000500ffff03000400ffff0000fefff4ffffff0800030007000b000b00040005000600fafffaff0200030006000000faff0000fcff05000600fdff06000000ffff0b00fffffcfffefffaff0600feffffff0500f7fffdfffbff01000b00fffffeff0500fefff8ff03000200fcffffff0200fafffdff03000100050002000300050000000200fefffcff0300f9fffaff0600feff02000000fbff010001000100fcfffffff8ff00000e000100fefffcffffff0600030002000100010004000500fefff9fffeff03000100feff02000500f5fffbff0a00040007000000faff0400fefffafffcfff5fffdfffdfffeff0400fcff00000000020002000000050003000300feff07000100f7ff0000fcfffcff06000600f7fffcff0600fafffcff07000300feff07000400fcff060006000000fefffcff0300fffff6fff8fffdff0100030007000300faffffff070005000100fcff02000400fafff9fffaff0400080005000400fafff5fffeff03000100feffffff020003000000faff00000500fefff9fff6fff7fff9ff00000100fcff01000000fcff0400feff05000300fcff0100fbff030003000300fbfff8ff0200fbfffeff080006000000f9ff04000a00fcfffaff02000100ffff07000100f6fffafff8ff01000400fcff0200010003000400fcff010004000600fcfff9ff040007000700feff0200fdfff7fffbff02000800020005000100faff02000500020003000100feff070003000300070005000100ffff0400010007000b00fcfffbfff7fffdff0600f9ff0300fffff5ff0700070000000100ffff0200fefffdff0500020001000800fffff8ff0100ffff01000100f9fffefffdff020007000000fbff07000700fcff05000400fefffdff04000100f8ff000004000100fdff04000600fdfffffffffffdff0200fdffffff0300fcff02000000fcff0200ffff04000100f9ff0000fbfffcff0000f9ffffff010000000000fcff01000700fefff6fffdff0400fffffbfffcfffefff9ff03000400faff0000fdfffefffcfffbff010003000600ffff05000400faff0200050005000900000002000a000100f9fff9fffefffdfffdff0000f9fffdff040005000400fbff0200fdfff7ff020002000000fcfff8ff02000400faffffff0600fcfffbff0400020006000700fafff9fffbfff5fffbff050001000100fefffcfffdfffbfffffffcfff8fffeff06000000f5ff0000fcfff6ff0000000006000100fbfffafffaff00000500020001000700fdfffaffffff00000100fdff0100f8fff7ff0500fffffcfffafff9ff040004000600010002000700fdfffefffbff01000200fcfffbff0200fbfffdff090002000000fefff8fffeff0b00fdfff5fffffffffffdffffff0000fdff0100fafffcff0300fbff0700fefffaff0c000200ffff02000200fefffcff0700fefffbff0200fefffbffffff0400000000000000faffffff05000300000008000300ffff0400fdfff7fffcff000002000400fdff01000500fffffefffcfffcfffdfffdfffefffbff0300020004000e000100f6fffeff0b000600fbfffaff01000200fbffffff0100f5fff8ff0100fefffdfffbfffcff04000500ffff04000900fdff02000800fcfffeff000000000100fcfffcff010003000000fffffdfff6fffcff0200fcfffaffffff0a00feff06000b00f8fffdff04000700fefff9ff08000000ffff0100ffff0c00fffffbff0500fdff0000fbffffff0600fdfffbfffdff0200fdfffbff0500000006000d00fcfff8ff0000fdfff9ff08000c00fdff0000feff01000300f8fffcff03000300fcff01000200ffff0000ffff0000fafffbff0000fffffefffdff06000b0008000000f5ff05000a0000000800060003000000feffffff00000300fcff00000000faff01000100fffffdfffdff05000000fcfff4fffdff0400ffff0500fcfffffffffffcfffdff03000500fcfffdfffeff0200fcfff6ff0000fcff01000100f9fffafffaffffff0000fffff9fffcff0a000a00040003000000fdfffdfffeff02000000fdff0200ffff0200fffffdff0900010003000a00fdfffcff0300ffff0100fffffbff05000600fbfffcfffafffbff0100feff0100fafff5ffffffffff000009000200fbfff8ff0100fefff7ff0400f8fffeff0700fcff0900fefff7ff0200fbfff8ff0000fffffdfffeffffff0b000400fefffbfff8fffaffffff0100faff050006000100030006000500feff030000000100fffff8ffffff0000fffffefffbffffff04000500010005000200f8fff6fff9fffeff0300040003000000f6ff02000600f7fffdff0200fffffefffbff000005000000faff01000800fcfffaff0100feff0500fefff9ff0600fdff00000c00fdfffefffdfffcff07000200f9ff00000600010003000a000100ffff0b0001000200000002000300f8ff06000500f5ff02000500f9ff000008000400fafffcff010002000200030004000100000003000100fefffffffaff02000600feff07000600feff04000200f6fffdff0300fdff0700fdfffafffffffcff0100ffff0000fcfffeff030002000300fffffeff04000300feff0900050002000200020008000400fffffdfff7fffcff0000fcff00000500fefffefffffffeff0100fbff01000300f9fff8ff0000020005000600000000000200fdfffdfffffffdff0000fefffbfffefffffffdff01000600ffff0300fffffaff0a0006000100090007000a000400feff04000000fdff0100020000000300090003000100fcfffdff0600fdffffff0500030003000300fdfff8ff0200050000000600070002000100fefff6fffbff0300070008000600fcff0200fdff0200f4ff0d000c00dbff630026ff110681146f187215e31497170017e00bcbf981ebbce775ea38eb53e808e91cf437068a144f189215cc14ac17fd16ed0bd3f98aebb8e76aea39eb57e804e90bf42d0685144a189115c614ac17f416e80bdcf97debb4e773ea34eb58e80ce91cf4380682144b188d15c914ac17f316ea0bcff97febb6e76bea33eb51e803e91af42f067b1450189615ce14b117f216e80bdaf983ebb2e76bea35eb5ae807e919f43106851453188a15c814a617f416f10bd3f981ebb6e774ea36eb52e80ee913f4310684144e189215c914b117f416e70bdbf981ebb3e76cea37eb5ae804e915f42c067a1449189415cc14b017f816e50bccf97febb3e76dea38eb4de80ae91bf42d067f1451189815ce14b017f516e30bd0f985ebaae76eea3feb4fe80fe912f429067d1447189415c514a917f216e30bd1f982ebaee769ea3eeb53e80ee919f4340687144b189515c914b117f916e50bd2f983ebb6e771ea37eb52e80ee919f42b0686144e188c15be14a317f716de0bd1f988eba8e774ea3deb51e80ce916f432067f1451189315c214a617f316e50bd0f985ebb3e76aea35eb56e803e913f43406861453188f15c114a917f016e50bcdf97febb7e76bea34eb4ee80ce91bf42b06791451189c15c714ac17f516e40bd6f97aebade774ea36eb57e80de91cf437067d144a189015c614b017f516e50bcdf97cebb3e76fea3deb53e80de91ef42e06871448188d15cf14a917f116e40bd2f986ebb5e770ea38eb51e807e91af435067f144e189415c714ab17f116e30bcef97aebaee775ea3beb52e80ce917f43206821452189115c314b117f116df0bd0f97febb0e76bea31eb53e80ae915f42c067a144f189415c414b417fa16de0bd4f982ebb1e778ea31eb4fe80de912f4320688144d189515ce14a817f416e70bccf97debb5e773ea34eb55e80de90ff42c067f144c189815c814aa17f516e70bd3f984ebb6e770ea34eb54e810e91cf43a0686144c189815ca14ad17fc16eb0bd0f97debaae76bea37eb50e808e91af42e06751451189315c614b217f016ec0bd4f97aebb5e768ea34eb58e805e916f42e067e144a189215ce14b117f616e20bcbf97febade76fea42eb50e80de919f42e06841449189215d014af17ef16e60bd4f984ebb9e76bea33eb59e80ee910f4260680144d188f15ca14ab17f216e60bcaf97bebb1e76aea36eb55e80ae917f4300683144c189015cd14ae17f516e20bcaf97bebace76eea34eb56e80ee914f43006851453189415ce14aa17ef16f20bd9f97bebb3e76aea30eb53e803e916f42f06811455189515c114ac17f416e50bd4f97cebabe769ea35eb55e811e918f4300683144e189815cd14b017fa16eb0bd8f97eebabe771ea38eb4ce807e917f433067e1447188f15c514b217fe16eb0bcef97debace761ea33eb5ae80be916f434067d144d189015c514aa17ef16e70bc7f97bebbbe772ea2feb4ee80ae915f42a06811453189115ca14a817f016ec0bd4f983ebb3e766ea35eb52e803e918f42a06851456189315d414ad17ed16ed0bd3f97debb8e76cea39eb5ee80be919f43006831452189415ce14b117f216e50bd2f97bebaee772ea34eb4be80be913f43506891454189615c114b017fc16e30bd0f982ebabe766ea35eb55e813e91af43106861451189915cd14af17fa16e60bcff981ebb4e770ea35eb51e811e91af42e0684144e188d15c514ad17fa16ef0bd4f97debb2e774ea36eb4fe810e91bf4350686144a188d15c014ae17f616e90bd8f97aebb7e776ea34eb57e812e91cf42c06851452188915c814af17f816ee0bd8f97cebace772ea38eb4ce804e91cf430067d144f189615c714aa17f616e80bcef97febbae76bea37eb59e80ae914f42506821450189115ce14a817f816f10bd1f97debade76dea39eb53e80ae914f4260678144c189415",
+        ),
+        ended: [],
+        levels: [
+            22.28462853124916,
+            18.73981248042917,
+            21.788542350970737,
+            20.537720045335284,
+            21.534825964982883,
+            20.516217999422302,
+            19.531273749844704,
+            23.860385381240228,
+            17.59725774852391,
+            24.056356106357562,
+            24.32735984350714,
+            21.408744510417343,
+            21.393062295541757,
+            22.34416130296934,
+            25.363449699636945,
+            23.470320779612457,
+            23.972772928462028,
+            20.153541250143824,
+            22.303889209541545,
+            20.684542466721332,
+            22.48315549239764,
+            23.01605450459477,
+            23.05760811547717,
+            21.507395569008136,
+            20.66654686998995,
+            23.538451385680094,
+            19.571398714796516,
+            22.60448032237014,
+            22.236049976176268,
+            19.306836169458283,
+            20.000277316068427,
+            23.273766023023487,
+            19.264926721310395,
+            23.56181725517147,
+            21.547499258787468,
+            20.05798805082738,
+            20.851477044542033,
+            23.436332764448817,
+            22.662857812286646,
+            23.432792990196795,
+            21.23868341783696,
+            22.523717014492288,
+            22.915681573910803,
+            24.414172429610293,
+            20.140396755482772,
+            22.009884026058206,
+            22.040826002688497,
+            21.73839326945502,
+            23.26743200603557,
+            744717.9192231346,
+            26013414.512267016,
+            26022853.452513468,
+        ],
+        speaking: true,
+        power: 1110001445.7768261,
+        in_measure: 42,
+        loud_run: 3,
+        quiet_run: 0,
+        loud_count: 3,
+        measures: 15,
+        idle: 0,
+    )
+    let given_2: list of byte = [152, 232, 114, 238]
+    let said_here = fed(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_10()
+    let said_here = new_ear()
+    show "{said_here}"
+end
+
+function question_11()
+    let said_here = new_writing()
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: Ear = Ear(
+        taps: [
+            4.14458e-5,
+            0.000241718,
+            0.0003534421,
+            9.21643e-5,
+            -0.0005569333,
+            -0.0011028371,
+            -0.0008079866,
+            0.0005788651,
+            0.0022256105,
+            0.0025250319,
+            0.000429244,
+            -0.0031510832,
+            -0.0053510651,
+            -0.0033776248,
+            0.0026661183,
+            0.0086798235,
+            0.0089486181,
+            0.0009921031,
+            -0.0108809558,
+            -0.0171252589,
+            -0.0099123405,
+            0.0090964011,
+            0.0268988107,
+            0.0267449793,
+            0.0015498493,
+            -0.0363699835,
+            -0.0581108647,
+            -0.0345049056,
+            0.0432856165,
+            0.1529708742,
+            0.2492110796,
+            0.2874400867,
+            0.2492110796,
+            0.1529708742,
+            0.0432856165,
+            -0.0345049056,
+            -0.0581108647,
+            -0.0363699835,
+            0.0015498493,
+            0.0267449793,
+            0.0268988107,
+            0.0090964011,
+            -0.0099123405,
+            -0.0171252589,
+            -0.0108809558,
+            0.0009921031,
+            0.0089486181,
+            0.0086798235,
+            0.0026661183,
+            -0.0033776248,
+            -0.0053510651,
+            -0.0031510832,
+            0.000429244,
+            0.0025250319,
+            0.0022256105,
+            0.0005788651,
+            -0.0008079866,
+            -0.0011028371,
+            -0.0005569333,
+            9.21643e-5,
+            0.0003534421,
+            0.000241718,
+            4.14458e-5,
+        ],
+        waiting: [
+            8.0,
+            10.5,
+            -4.5,
+            -15.0,
+            2.0,
+            3.5,
+            -13.0,
+            -8.0,
+            -2.0,
+            0.0,
+            10.5,
+            8.0,
+            9.0,
+            -14.0,
+            4.5,
+            2.0,
+            -1.0,
+            11.5,
+            -7.0,
+            12.5,
+            8.0,
+            11.5,
+            -14.0,
+            -10.5,
+            12.5,
+            -8.0,
+            2.0,
+            -15.0,
+            12.5,
+            -7.0,
+            9.0,
+            10.5,
+            10.5,
+            12.5,
+            -7.0,
+            0.0,
+            -10.5,
+            -2.5,
+            -12.5,
+            14.0,
+            4.5,
+            -6.0,
+            9.5,
+            -6.0,
+            -9.5,
+            13.0,
+            -8.0,
+            12.5,
+            -3.5,
+            -4.5,
+            4.5,
+            14.0,
+            11.5,
+            2.0,
+            14.0,
+            0.0,
+            1.0,
+            -12.5,
+            -9.0,
+            14.0,
+        ],
+        lead: asked_hex(
+            "000003000700fbff0200ffff03000b00f9ff04000c00ffff0700080004000700feff04000400f4fffeff0900fdfffafffdff060010000100faff030002000100fffffcfff6ff00000800000006000500fcfffffffcfff5fffcfffefffefffafffdff06000200fffffefff6fffeff0300f9fffcfffcff00000000fcfffafffcff030002000100fbff03000b000100fdff01000800070003000d000800fafffafff7fffbff0300010000000100feffffff0100feff00000700010006000900fcfff8fffeff040006000100ffff02000300fffffdfffbfffcfffbfffbff020001000000fdff01000200feffffff01000200fdff03000600000002000900040002000500fefff9fff8fffaff0100ffff01000a00fbfffaff050003000500fdfffbfffeff03000500fbff03000200fbff0000fdfffbfff5fffeff0a000100fafffcff040006000600000003000600090005000000040004000000fffffeff0000ffff0500040002000400fdffffff0300000003000000ffff01000100050001000100f9fff7ff030006000300070005000400030000000200020005000300fbff04000900fefffefffeff08000500f8ff02000100fdff03000100feff0400feff00000500fbff0400070004000400fefffbffffffffff06000d00000003000300040003000200040000000100fdff02000600030003000300fefff9fff9ffffff000008000c000600fffffaff010008000200fffffefffcff000006000700ffff0400050003000400000001000700f8fff9ff0500fefffaff01000200feff0800fdfff6ff05000400fefffefffffffefffaff00000700ffff050008000500080004000400fdfff9ff0000010005000400feff0200fefff7fffeff0500fcff01000900feff00000200ffff04000100000005000700fffff9fffcff03000900ffff01000c000600fdfffcff0300fafffaff07000400f9ff01000600020003000300000001000200f9ff00000000fbfffdfffafffcfff7fff9ff0600fefff3fff8fff8ff08000700faff020004000100020002000000020004000200fcfffdff0000faff03000400ffff0700fcff02000400fdff03000200faffffff0100000004000300fefffdff0200fcfff5fffafffefffeff010002000100f8fff5fff9fff9ff0100fffffcff0100f8fffeff0600fefffdfffafff7fff9fffeff07000000f9ff09000800fefffdfffdff040004000100fcff01000100fcff010003000100020002000100fafffcfffefffbfffefff8fff8ff0100fdfffaff0300feffffff09000500f9fff8ff0100feff0300040001000200010001000000f9fff3fff7fffeff09000200f4fff6fffbfffcfffdfffeffffff0400fcfffdff0700ffff01000200000005000000feff0a00050000000900fbff00000600fcfffbff02000900fafffbff010007000400f8ff05000500010007000000fcff06000200feff08000700feff00000400050009000100fbff09000700feff09000400fdfffcfffcff0400000007000c00f6ff00000600f5fffcfffbfffbff0a00ffff000009000c000800f8ff0000070004000000000001000300fbfff4ff0300fefff2ff0000020001000500fdff00000300feff06000a00060005000100040003000400010004000300fdff06000300fdfff8fffaff0100fdfff8fffdfffffffafffdfffaff06000200fcff080000000500fcfffaff0900fdfffbfffefffefffcfffbff020001000200ffff00000200fdfffbfffcff0300040006000600faff0100fdff00000400faff0200fefffdff0000faff000008000700fcfffdffffff0300fafffbfffcfffaff090000000000fffff5fffbfffafff3fffeff0300f9fff8ff0a000300f9ff0300fbff00000000f8ff010000000000040006000300030008000000feffffff04000500f8fffdff0600feff0300040002000000fdff04000600fbfff7fff9ff0000020001000900fbfff8ff0400fbfffdfffcfff5fffdff0000040009000400060009000300fefffeff030006000300fcfffaff020004000200050007000300f9ffffff0400050006000000fdff01000200fdff06000300fbff050004000300f9fff3ffffff010007000000f4ff07000700fcff0400fcfff9ff040008000000fdfffdff05000300ffff0400faff0200080003000300fbff03000000faff0000fafff9fff6fff9ff05000500fcfffaff07000a00feff05000a00fdfffdff06000400fbff02000000fcff000003000c00fefff7fffdfffeff090007000100060006000500fffffdff0300010007000400fbfffdff04000300feff02000300fdfff5fffcff04000000ffff010006000600fcff0100050001000500fbfff7ff000005000100fdff04000500fcfffdff0100030008000000fbfffeff0200fffffcfffefff9fffefffffffcff0100ffffffff010003000000030006000200000003000800030006000400ffff02000300fffffeff04000500fcfffaff010000000200ffff000005000000fefffeff06000500feff06000200fefffefffeff0000fbfffcff0300f8fffdff0a00010005000700fcfffcfffcfffbff00000500000001000400faff00000100ffff0400ffff0000f9fffaff0900020001000000feff0a000300faff01000700fbfff9ff080005000400000003000100faff0000feff0400060006000400fdff0300030005000200f8ffffff0000f7fffaff03000400f7fffdff0900fcfffdff0200fcff03000600ffff0300fdfffeff05000100020005000200fcff07000500fdff010008000000fdff0500fcfff8fffcff0200030003000400ffffffff0200fbfff9fffeff0200010001000100fcff000006000100010009000a0007000300fafffdff070003000000f7fff7ff050000000000030001000200fbfff9fffeff0600010000000d000a0001000b000700f6ff0100fcfffcff0700020002000200fbfffaff0300fdffffff08000200fcff02000200fcfffdff0a000800fcff02000100fffffefffcff0500050001000200fbfff8fffdff0200fcff06000900fbfffdfff9fffeff04000100f9fff8ff03000800fafffcff0800fdfff9ff01000000fdff030003000000fcff05000300f5ff01000600feff04000400fdff0200fffff6ffffff0000fdff03000000faff020003000300000003000f00040001000c000a00030004000300ffff01000800070003000b00fffff9fffdff04000800faff08000800f5ff010004000100030002000600fbfff9fffdff0000020000000100fbfffcfffdff02000100fffffbff00000600fbff01000500fdff0100fcfff7ff06000a00020003000300fdfffeff0400feff00000600ffff0000010001000000f9fffcff0600fafff6fffcfffdfff6fff8ff0600fffff9fffeffffff05000700f9fff9ff0200fdff0200fefffcff0500010000000200ffff07000300fefffdfff7ff010003000000ffffffff00000400ffff030005000300fefff1ff01000200feff0300020008000000faff0600060001000100020003000400fffff7fffaffffff03000100fcfffffffdfffbfffdff05000800fdff04000700feff00000400040009000200fdff0200ffff0600fffff8fffdfffcff0200faffffff0800fbfffeffffffffff010007000100f1ff01000700fdfffdfffcff0100040003000000fbfffbff03000000faff0300fcff00000100faff0200fcfffbff010001000000feff02000500010005000700f6fff7fffeff0100040005000700fcfff9ff01000100fcff0000fcfffbff0100f8fffdff0000f3ffffff040000000300fffffefffeff0200fffffaff03000200f8fffeff0500fefffeff0200fffffeff0100fcfff9ff0000030008000000faff0200fbfffefffffffcff02000000fdfff9fff9ff02000000fefffeff01000300f5fffeff020008000300f5ff03000100fbff0000fdff05000600feff0000000005000500fefffdff0100ffff06000400f4fffdff0300fafffefffffffdff08000500fbff05000600fcff05000b00f8fff8ff040003000200fcff07000700fcff0000fcff020007000000ffff06000400fefffcfffbff0000fefffaff04000100fcfffdfff8ff02000400feff0300fefffcff0100f7fffcff0000fdff0100f9ff010008000100fefffbfffbff06000b00fcff01000500fbff02000000faff0400fdff00000100fafffffff9fffcfffeff01000500fcff040005000300fffff9ff000001000300fdfff6fffbff000000000000020001000100010002000200f9fffeff0a00fefffaff0200070009000300030006000200040001000000f8fff6ff0600fefffbff0000feff0300fefff8ff0100040001000700030003000100fdff0500fdfffafffeff02000100fbfffdfffbfff9fffffff6fff8fffeff01000900f8fff8ff0b000200f7ffffff0100feffffff05000300fdff08000300fcff0000fffffffffdff00000200feff0100010003000300feffffff0000feff03000400feff04000a00000002000200fbff04000300ffff0300fefffeff08000300f9ff04000400feff0600fffff8ff07000500fafffaff01000500010007000700020002000200ffff00000500feff0100fafffaff0700f7fff6fffdff00000200fdfffdfffafffeff03000200fdfffeff030008000300f9fffbfffefffefff9fff7ff000001000000fffffeff040004000500060008000100f3fffcfffefff7ff000004000300fefff9fff9fff9fffdff0100020001000100000004000000fbfffeff010009000100fdff010003000b00fdfff8ff05000200fbff02000000fdfff9fffeff0100f6fffdfffefffdfffaff06000c00fcfffbfffcfffcfffdfff8fffcff020003000000fafffdff0200040005000500fdfff9fffdfff9ff01000c000000fefffcfffcff0200fefff8fffaff01000400fafffcff05000600080003000800070000000100feff01000000fbfffdff010002000500fdfffafffefffdff02000500feff0000020000000100fdff010007000500feff04000200fdff0200f8ff04000a00fcff0200040003000400fcff050009000300fcfff9ff0100fffffffffbff0000080003000300fdffffff04000000fcff07000300f8fffdff0100050002000300fefff6fffcffffff07000a000800fdffffff0b000700fdfffaff0400ffff04000500fdff0400fcfff5ff040000000300090000000300fcfffcff09000800fbfffcff0600ffff02000500feff05000a0006000000010009000800080003000100fffffeff0200fefff9fffbfffffff8fff2ff0100020004000500f6ff01000600fafffffffeffffff0600fdfffcff0200ffff000002000400fafff9ff0000fdfffdff0100fcfffaff0000f8fffeff0800fbfffbfffbfff4ff0200fffff8ff0000fbfffcfff7fff5ff0000fafffbfffdff0100030003000600fcfffdfffdff02000200ffff05000100ffff02000200f9fffaff0300fffffbfffeff00000100f9fffafffcffffff0200fcfffeff060006000400fbffffff0800fcff02000200faff02000300f9fff7fffefffffffeffffff06000300fdfffefffcfff9fffdff09000600fdff000007000000fcff0200fffff8fff7ff02000000f9fffefff8fff6fffbfff9ff03000200fdfffdffffff0700fdfffdff0600fdffffff01000000fcfffcfffeff04000600ffff010002000300fcff02000100f7ff01000600fffffcfffefffbff0100fdfff4ff0100050003000700feff0200070004000400fefff9fffdff020003000700fafff9fffafffbff0000f6fff9ff05000000ffff0300fdfffdfffcffffff0100010004000000f8fff8ff0500000001000d000100fcfffdff050009000300feff0100050001000000fefff9fffaff05000a00fcfffdff060002000400feff05000300fcffffffffff0700000000000b0008000000000007000500fbff02000600f7fffeff0100020005000000050000000100fcfff6fffdff0200fefffafffcff010004000600fefff6fffdfffffff9fff9fff8fffefffffffaffffff02000300fdffffff0000fefffafffcff0100fcff03000600ffff0300090005000500fefffbff06000600fcff00000200fdfffeff0300040004000500feff04000300f9ff0400010006000400fbff0300ffff06000300faff05000a00080002000300ffff00000400fffffffff9ff0100fdfff7ff0100ffff02000300fdff0200050003000000030003000000050007000500000005000400fbff04000a000200feffffff02000600fdff02000200fbfffbfffaff0200feff02000200f8ff0300fafff7ff08000000f6fff7fffdff0300fefffdfffefffafffeff06000300feff0200fbfff6fffcfffaff0000feff01000a00040004000a000200fcffffff0400040001000200fdfffbfffdfff9ff01000300050007000100fdfff8ff07000400f8fffcfffeff080008000000fcff0000050007000600040007000300fdfffafffdff0100fdfffbfffbff0400050005000100f6ff0600fffffcff0100fdff0300feff0100fcff01000600fcff02000500fffffbff0500f8fffbff0600fafffffffbfff8fffbffffff02000300000000000500000003000600fdff02000400faffffff0400fefffeff05000800030001000300fbfffcfffefff9ff000002000100fdfffdfffcff02000200fdff030000000300010000000100fdff04000200f8fffdff000001000300fcfffbff0100fbff000003000400fcfffafffcfff9ff030006000200010007000000ffff060003000000fffffefff8fffeff0500fcfffcfff8fff9ff0200feff000000000000ffff00000500fcfff9ff03000900fafffdff0300feff0300010006000300ffff02000000fefffdffffff0400010006000700fefffeff030008000300f8fff7fffdfff8ff01000700fdfffdfffcfffcff0000fcfffeff0300ffff0000fffffbff06000200faff0100fbfffafffdff05000600f8ff00000000fdff060002000300030000000300feff01000300fdfff8fffbfffdfff9ffffff0800040001000a000600fcfffaff01000400fdff0100010000000300ffff02000c000100feff06000200ffff04000100fcffffff0300f7fff6ff01000600050002000700000001000400fdff0100fdff04000100f8ff04000600fcfffeff0000feff0700060005000b0009000400050007000200ffff04000100fcffffff0000feff01000a000200fcff0200fffffcff04000600fdff00000000fcfff9fff5fffdfff9fffdff0200f5fffaff0200fffffdff03000300fbff04000500ffff0200030003000100010007000200f9ff01000200fefffdff02000400fcff000001000000fcff02000000fbff05000200fefffefffeff01000100fefffffffbfffffffefff6fff8fffefff6fffcff0b000400feff040009000200fefff9fffcff0d000000fffffcfff5ff09000700fdffffff03000200010006000200fafff5fffcff0200fcff06000200f8ff0100fefffcff03000100fbfff9ffffff0300f9ff0200010000000300f9ff0100080009000200fbff0600080007000600ffff05000b000600fdff0100040003000200fdff04000200f9fffcfffdfffafff9ff06000000fbff010005000800fcfffafff9fffaff0900050001000800fefffaff01000100f9ff03000000f6ff0400030002000400feff05000400fafffdfffbfffeff0a0008000500010002000500f8fff4fffdff0500ffffffff0200ffff0000f7ffffff0200fbff0600020000000100fbff0700fffff7ff03000a00070001000400fcff0100020004000100fafffdfffdff040008000000fcff000003000600fefffeff0500000008000400faff0000010002000100fffffdfff8fffbff010003000300ffff0300020001000100fbfffdff010007000d000300faff02000100f9ff000000000400060002000100fdff0a000500fbfffffffafffcfffcff03000500fdff00000400fffffdff06000200000000000100090009000000fffffffffefffbfff7ff02000400fbff05000200faff0400fcff0200080001000200fbfffbff01000600fffffeff0000fbffffff0200010002000100fdff000001000100020002000000f8ffffff0300fbfffffffdff0000fdfffbff060009000100f7fffaff0200fbff02000200fafffffff8fffaff0100000004000200fbfffdff090004000000030002000300fcfffdff000001000400fdffffff06000600000002000100fdfffffffcff0200fbfff7ff03000100fbff07000200fdff07000100fffffffffdffffff0500fefffdff0300ffff04000400ffff0100fbfffcff0400fefffdff04000200feff000004000000fbffffffffff0000fefffaff01000200010001000900060002000b000300fefffcfffcff0100fbfffeff0200fcff0200fcfffbff060002000500040000000100f6fffcff0300ffff0400fdfff9fffefffbfffeff010003000600ffff000004000000ffffffff0700fbfffdff0800feff0600020002000b0003000300fdfffeff040000000100faffffff0000faff0000030005000500fdfff7ff08000500fdff0200ffff0500fafffdff0b000200fafffeff0800feff00000100feff0700fffffdff03000200feffffff03000200070009000000ffff0000fcff02000300fefffefffdff02000100fdff0000fbfffafffcfffdff0300fefffcff0100000004000100f9fff8fffdff0600050006000100f9ff00000000f9fff7ff01000500feff02000800010003000400ffff0700fffffbff09000400fffffdffffff020001000a00fffff5fffdfff8ffffff0500fbfffeff0100fdfffbff0200fdfffcfffdff01000500fcffffff00000000020004000300fdffffff010003000000faff00000600fefff8ff0a000300f6fffffff5fffcff0000f7fffcfff9fffcff0000ffff0700060001000400f9ff00000a00fdfffbfff7fffeff040003000300f8ff00000400feff0700030005000a00fcfff9fffcffffff0600fefffdff03000100fcfffaffffffffff000000000300fafffaff0600f9fffbff0600fdfffdff0000fcfff6fffcfffdfffaff0300fcfffbff010001000000020003000400ffffffff0600060004000200fdfff6ff06000700fafffffffdfffffffbfffcff0000fefffefff8ff0000fffff9ff0300fffffefffbfff6ff01000900fffffcff0300fcff00000400030003000000fbfffbfffbfffefffafffdff0a0006000700090005000400f8fff8fffeffffff04000100fcfffffffdfff8ffffff05000400fffffcfffeff040005000300050004000200feff01000500fafffaff0a000000f7ff06000100fcfffbfff7ff0200fdff0000fffff8fff9fff8ff02000700fffff9fffeff0a000800f9fffdff020003000300f8ffffff0200fafffbfffffffaffffff0d000800fcfffbfffafffcfffdffffff04000100fdfff9ffffff0100fdfff8fffbff0300090005000000fefffcfffeff0300fffffaffffff01000100fafffcff020002000100fdfffefffbfff4fffbff0000fbffffff0600020004000800010001000000fbfff8ff03000500f4fffeff060002000000fafffffffefffdff03000600fbfffbff0400feff030007000200000007000700f8fff9ff05000200fffffdfffcff00000700040004000600fcfff8fffffffcff0100fefffcff0000fcff0600fdfffbff0200faff04000200faff08000000f8ff01000400fefffafffafff9fff7fffbff0000fdff07000100ffff08000400f8ff04000d00feff08000700f9ff010003000300060003000100fffffcfffdfffefffefffefffcffffff0400ffff03000000feff0700f8ff0100090002000400020009000600faff09000400f8fffeff020004000000fbfffcfffbfffafffbfffaff03000200fbff05000500fffffffff7fffbff0400fffffdfffdff0800ffff02000600faff02000300fbfff8ff010006000000fdff0500010004000b000400000004000200f8fffeff0400faff01000200feff0200fefffeff06000400fafffeff020000000600fefffcff0300fcff0400070006000000fcfffefffcfff6fff8ff040003000300ffff00000000f6ff00000400fffffdff000008000600030002000100fcfffeff0600fcfff8fffefffafffcff00000300060002000100fffffcff0700fffff8fffcff05000500fffffffffeff04000500fdfffaff01000300fefffcff05000500fafffbfffeff04000200feff030002000500fffff6fffdfffeff0200050007000200fbff07000500fcfffeff03000100fafffeff010004000100faff050005000200fefff6fffbff00000200fcfff9ffffff000000000300050004000400020001000300f8fffeff0600f7fff9ff060006000600fcfffaff0500fbfffbff0000fdfffdff02000900fbfffaff0100f9ffffff010006000000ffff0600f8ff03000600fbfffefffbfffbff0100040005000200fdff0000040001000100faff01000400feff08000600000002000100010006000200ffffffff0300fefffbfffffff6fffafffdfffaff02000400fbffffff06000000ffff020006000100feff020003000200fcfff8fffafffdfff8fff5ff04000300faff0100000004000100faff0100fefffeffffffffff0700060000000500080004000100fbff03000300f8ff06000600f6fffefffeffffff0100ffff0400fafff8fffbfff6fffefffbff00000700ffff04000300feff00000000fdfff6fff8ffffff0000fcff03000a00fdff02000400feff03000700020000000600fbfff9ff07000200ffff06000300010003000400f7fffaff0400fefffcfffbff04000100fdff06000400fffffeff0000fdff0400080000000200f5fffcff0400f6ff0200ffff01000400fcff04000200faff05000100f3ff000007000000fdff0400070000000200fcffffff00000000060001000400fefff6ff030003000400f8fffcff0a000200fefffcfffeff02000600fcfff4fffbfff6fff9ff0300040004000000010003000000fbfffdff0200fefffcff0300fbffffff08000200fefffefffefffaff0000fdff02000100f7ffffff0200f9fff8ffffffffff00000400020002000000feff08000100f9fffffffaffffff010000000200000007000000fafff8fffeff050000000000fefffdfff9fff6fffdff07000700fffff6fffbff0000fdfffcffffff030001000200fcfffdfff7fff8ff06000300fdfff9ff04000300faff05000200fcff05000300f9fffffffefffdff05000300fffffefffdff01000800030003000b000100000004000000fcfffdff000002000400fcff0100040000000400ffff03000000f9ff01000200fdfffcfff6fffffffdfffcff0500fbff04000b00faff02000200fdff07000300fcfff8ff0000020000000d000400faff0200010004000200feff0000030008000400feff00000900fdfff7ff01000000fcff04000600fdff00000300fcfff7ff020006000000ffff0000fcfffdff06000400fcff0100fffffaff02000100fbfffcff05000200fdff05000200010005000200fbfffdff03000300000002000800000001000200fdff07000500ffff06000300feff0100080006000000040003000100fafffeff0200f9ff0100fcfffaff0000fbfffdfffafff7ff03000100fdff0100f8ff000008000600f6fffbff0800f8fffeff0a000400feffffff00000100f9fffbff0600ffff010009000300ffff02000700000002000100faff05000400fdfff9fff7fffbfffbff0000ffffffff000001000500020002000400fafff7ff06000700fcfff8fffcff0400fbfff5fffafff8fff4fffdff05000100f7fffcffffff00000000faff0000fafff9fffbff04000800fffffcfffbff0200000001000300050009000300ffff010002000500020001000300020006000a000200ffff0600fefff9ff04000300010005000300fbffffff0900fcfffeff0c000200f6ff00000900fcfffeff0000feff0600ffff01000200fafffffff8fff8fffeffffff0200fbfffdff010003000400fefff8fff4ff00000200fbfffcfffcfffdfffeff0300060004000100feff0000feffffff04000400050004000200ffff0700ffff06000d000000ffff0500080007000000ffff09000000f9ff03000200f9fffcff0000fafff4fff5ff00000800fafffbff0100fdff04000500fdff03000100faff0200fcfffbff0000fbfffeff010000000200f9fff9ff0700feff01000600000004000200000002000100000001000100fefffdff0200020000000200010002000400fbfffbff0100fbfffefffeff00000400fefffcfff6fffbff05000500fdfffbff000003000800fdfff9fffeff0000030006000400fdfff7fffbff000001000200fdfffafff8fff9ff00000300feff07000a00ffff0000ffff0000fefff9fffafffeff0500020000000500010002000000fdff0a000300fdff0600f9fffdff0a00fcfffdff000003000000f9fffdff010004000500030006000500f8fffeff0300ffff0100ffff00000000feff02000000f4fffdff0500fdff040006000500fdfffcff0200feff0200fffff8fffffffffffbff0100070008000000fefffcfffeff0700fcfffdff09000700fffffefffdfff9fff5ff02000900fefffafff6fffcff01000300fefff8ff04000500fdffffff0200fefffaff04000700010006000000ffff0c000800feffffff0300070000000000060005000000faff050005000000fcfffaff0700030003000100f9ff010007000a000400ffff020002000500feffffff04000100fbfffeff0400fdff07000a00020006000400fdfffcfffbfffeff0400fefffeff0300fbff02000400fdfffbfffdff0000fcffffff0900060002000400fefffbfffeffffff05000400f9ff00000100fcff0700fefff9ff0200fdff0000fdfffbfffffff8ff03000500ffff0400fdff01000000f8ff0100fbfffbff0000fefffefffcfffcfffeff0100f6fff9ff0200fbffffff0500fdfffcff02000500050003000400fdff0400070001000b000500fdff01000000fdfffcfff5fffcff09000200faff0000fefffbff0100fefffbfffafffcff08000500ffff0400fdfffeff0800fdfffafffffffeff0100fdff0100fffffcff0200fbfffcff0100020002000100fefffeff00000200fffffffffefffcff08000400fdff0400f5fffeff0200fbff08000100f8fffbff02000300fcfff9ff0100fffffbffffff0000fdfffefffefffbff000003000000fbfffeff0300fbfff5fff8fffffffdff000003000000050008000800fdff03000600ffff0000fcff0200fdfffdff050000000200feffffff0200feff0200fdff0000fdfffeff0d00fffffcff0800feff0000fdff01000200f6fffcfffdff0000fefffbfffdfff6fff8fffcfffcff0200feff04000100f9ff000004000400f9fff8ff0000fbff0000060002000200fefffbffffff070008000300faff03000900f8ff04000c00050006000100010006000300fffff8fff7fffeff0400fdfff9ffffff04000500f9fffaff010005000200f9fff7fff5ff04000600fbfff9fffbfffdfff6fffdff020007000100000003000100fffff6fffbfffffffcff0300070004000300fefffefffcfff5fffdff000000000200f7fff5fffcff00000200fdfffeff02000000feff0400040001000700fffffcff0100fffffeffffff03000200feff030006000100fcfff7ff05000a00030005000400070008000500fdffffff0100fcff0000fefff9ff00000400030005000a000300fbff0100fdfffefffeffffff050004000b000800fcff07000200feff0300f8fffeff0000fefffffffcff00000700fdfffbff050004000600ffff0300030000000200f6fffeff0300faff03000100fbffffff0300fffff8ff01000300fbff02000900fdff0100fefffaff0200000004000200fbff04000300fbfffefffdfffcfffcff0600090000000400f9fff5ff050006000200ffff0000fafffcff0600fdfffdfff8fff7ff000001000900fefff9fffbfffcff0500040001000100020004000000fcff000005000400fefffcfff7ffffff030000000200fbff030003000200050002000300f7ff01000500fcfffffffcff0100fffffdff07000100faff01000300fcfffbff010005000400fbfffeff0400fefffcff07000000fbff080004000600fdfffaff0400fcfffcff0400020001000500060001000000030000000300fffff6fffcfffdfffafffbffffff03000100faff0000fbfff9ff04000300fbfffbff06000100010007000000fcffffff",
+        ),
+        saying: [],
+        ended: [],
+        levels: [
+            21.750197091636096,
+            23.44692002375178,
+            21.87338356521304,
+            23.385343300524617,
+            22.615480634609078,
+            22.993535214006933,
+            22.118537461175436,
+            23.846814432390428,
+            21.927345867822925,
+            20.96001132443667,
+            22.536057848259023,
+            22.644280420549965,
+            20.83102613787802,
+            19.65873402365042,
+            23.315785464326925,
+            21.50772690535299,
+            25.622081393435828,
+            23.42965969486841,
+            20.850761172893165,
+            20.60692008617981,
+            23.119171345530464,
+            19.79354248506815,
+            21.02441360292933,
+            22.354961557496964,
+            24.446826179047815,
+            19.29796055742067,
+            18.954388362704332,
+            20.552766755798267,
+            19.576511001774637,
+            23.947845345425506,
+            19.75511785385217,
+            25.220561190798716,
+            21.275826262533645,
+            21.584227813608678,
+            20.013056978140042,
+            21.2970444784664,
+            22.571602743914916,
+            22.943204633306898,
+            23.88169315736999,
+            20.21629278971873,
+            23.260499943653635,
+            20.165017593326745,
+            20.469226371237404,
+            22.38999403787573,
+            23.543442272530445,
+            22.557831122885354,
+            18.78680695848875,
+            20.171330962658864,
+            20.188150711877316,
+            23.39498608577109,
+            22.13833577969161,
+            22.87505708594955,
+            19.47704869003399,
+            19.099522892814885,
+            23.66185675778557,
+            21.66205350420478,
+            22.58255987871692,
+            19.91872594169871,
+            20.256504832743303,
+            22.519786524665413,
+            23.294416728159007,
+            25.446985670189896,
+            23.04107068628684,
+            23.795248296892453,
+            20.92810124322781,
+            23.260594943659555,
+            21.31245607608961,
+            19.43940975364753,
+            23.012547531442095,
+            18.419750802221923,
+            23.46791898894792,
+            20.87103514995485,
+            20.362288909050406,
+            22.876990723962685,
+            20.24081340684254,
+        ],
+        speaking: false,
+        power: 6665.029980124765,
+        in_measure: 300,
+        loud_run: 0,
+        quiet_run: 0,
+        loud_count: 0,
+        measures: 0,
+        idle: 949,
+    )
+    let said_here = tired(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = ""
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_14()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "new"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_15()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "full"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_16()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "")
+    let given_2: text = "question"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_17()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "new line"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_18()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "exclamation"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_19()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "")
+    let given_2: text = "yes comma it is"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_20()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "hello how are you"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_21()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "")
+    let given_2: text = "new paragraph next"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_22()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "")
+    let given_2: text = "that's all ful stop"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_23()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "wow exclamation point"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_24()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "is it so questioned mark"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_25()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "a period of rest period"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_26()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "")
+    let given_2: text = "is that so question mark"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_27()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "i think i'm fine full stop"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_28()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "")
+    let given_2: text = "and i'll say so exclamation mark i did"
+    let said_here = written(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_29()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = ""
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_30()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "new"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_31()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "full"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_32()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: ".")
+    let given_2: text = "Period."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_33()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ",")
+    let given_2: text = "Question"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_34()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "350 degrees."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_35()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "Dear Paddon,"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_36()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "?")
+    let given_2: text = "Question mark?"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_37()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ".")
+    let given_2: text = "New paragraph."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_38()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "  spaced   out  "
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_39()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ".")
+    let given_2: text = "A period of rest"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_40()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "?")
+    let given_2: text = "Exclamation mark!"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_41()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "Hello, how are you?"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_42()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "two cups, 350 degrees."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_43()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ".")
+    let given_2: text = "It was good. Period."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_44()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: ".")
+    let given_2: text = "The Victorian period."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_45()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ".")
+    let given_2: text = "Comma and bought milk."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_46()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "The stew was lovely (truly)."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_47()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ".")
+    let given_2: text = "Is that so. Question mark."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_48()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: ".")
+    let given_2: text = "New line. \"so,\" she said"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_49()
+    var handed_1: Writing = Writing(sentence: true, line_start: true, ended_with: "")
+    let given_2: text = "I had a difficult period last year."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_50()
+    var handed_1: Writing = Writing(sentence: true, line_start: false, ended_with: "!")
+    let given_2: text = "Hello, how are you questioned, Mark?"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_51()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "")
+    let given_2: text = "that's all, exclamation point and more"
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_52()
+    var handed_1: Writing = Writing(sentence: false, line_start: false, ended_with: "?")
+    let given_2: text = "I'm fine full stop new line two cups of flour."
+    let said_here = written_marked(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end

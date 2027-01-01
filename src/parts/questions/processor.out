@@ -1,0 +1,112 @@
+1: Cap(tell: true, control: nothing)
+2: Cap(tell: false, control: nothing)
+3: Cap(tell: false, control: nothing)
+4: Cap(tell: false, control: nothing)
+5: Cap(tell: false, control: nothing)
+6: Cap(tell: true, control: nothing)
+7: Cap(tell: false, control: nothing)
+8: Cap(tell: false, control: nothing)
+9: Cap(tell: true, control: nothing)
+10: Cap(tell: true, control: nothing)
+11: Cap(tell: false, control: nothing)
+12: Cap(tell: true, control: nothing)
+13: Cap(tell: false, control: nothing)
+14: Cap(tell: true, control: nothing)
+15: Cap(tell: true, control: 16128)
+16: 152
+17: 920
+18: 4248
+19: 2235
+20: 3003
+21: 156
+22: 3007
+23: 7103
+24: 7103
+25: 4248
+26: 4248
+27: 7099
+28: 4248
+29: 6335
+30: nothing
+31: nothing
+32: nothing
+33: nothing
+34: nothing
+35: nothing
+36: nothing
+37: nothing
+38: nothing
+39: nothing
+40: nothing
+41: 133
+42: 2068469286
+43: 16 processor object(s), capabilities told by _OSC (the firmware loaded 3 more table(s)); no speeds listed; no idle states listed
+44: 9 processor object(s), capabilities told by nothing to tell; no speeds listed; no idle states listed
+45: 8 processor object(s), capabilities told by _PDC (the firmware loaded 2 more table(s)); no speeds listed; idle states C2 (?, 59 µs)
+46: 4 processor object(s), capabilities told by _OSC (the firmware loaded 2 more table(s)); speeds 3500 to 3500 MHz in 1 steps, the fastest allowed now unknown; no idle states listed
+47: 7 processor object(s), capabilities told by _PDC (the firmware loaded 3 more table(s)); no speeds listed; idle states C1 (port 0x456, 1 µs)
+48: 3 processor object(s), capabilities told by _PDC (the firmware loaded 1 more table(s)); speeds 3500 to 3500 MHz in 1 steps, the fastest allowed now unknown; idle states C1 (?, 1 µs)
+49: 9 processor object(s), capabilities told by _PDC; speeds 3500 to 3500 MHz in 1 steps, the fastest allowed now unknown; idle states C1 (HLT, 1 µs)
+50: 3 processor object(s), capabilities told by _OSC (the firmware loaded 3 more table(s)); speeds 3400 to 3400 MHz in 1 steps (by the processor's own register), the fastest allowed now unknown; idle stat ... (217 letters, cf203760b02dee29)
+51: 7 processor object(s), capabilities told by _PDC; no speeds listed; idle states C1 (?, 1 µs), C2 (port 0xbf, 59 µs)
+52: 13 processor object(s), capabilities told by nothing to tell (the firmware loaded 1 more table(s)); no speeds listed; idle states C1 (?, 1 µs), C25 (port 0x2a, 80 µs)
+53: 8 processor object(s), capabilities told by _PDC; speeds 3352 to 3500 MHz in 2 steps (by the processor's own register), the fastest allowed now unknown; no idle states listed
+54: 16 processor object(s), capabilities told by _OSC; speeds 3182 to 3300 MHz in 2 steps (by the processor's own register), the fastest allowed now unknown; no idle states listed
+55: 4 processor object(s), capabilities told by nothing to tell (the firmware loaded 3 more table(s)); speeds 3031 to 3200 MHz in 2 steps, the fastest allowed now 3200 MHz; no idle states listed
+56: 2 processor object(s), capabilities told by _PDC (the firmware loaded 3 more table(s)); speeds 3076 to 3191 MHz in 2 steps, the fastest allowed now unknown; idle states C1 (MWAIT 0x85, 1 µs)
+57: 4 processor object(s), capabilities told by _OSC (the firmware loaded 3 more table(s)); speeds 2416 to 3300 MHz in 5 steps (by the processor's own register), the fastest allowed now 2982 MHz; idle sta ... (225 letters, 9ac8cecca0b90525)
+58: 13 processor object(s), capabilities told by _OSC (the firmware loaded 1 more table(s)); speeds 1391 to 3000 MHz in 7 steps, the fastest allowed now unknown; idle states C1 (MWAIT 0x03, 1 µs), C2 (?,  ... (238 letters, 7081248a74159cfb)
+59: 4 processor object(s), capabilities told by _PDC (the firmware loaded 2 more table(s)); speeds 1387 to 3300 MHz in 8 steps (by the processor's own register), the fastest allowed now unknown; idle stat ... (268 letters, d8b57fc49126fb92)
+60: []
+61: []
+62: [Idle(class: 1, latency: 0, mw: 0, how: 2, hint: 0)]
+63: [Idle(class: 1, latency: 1, mw: 1000, how: 3, hint: 320)]
+64: [Idle(class: 1, latency: 1, mw: 1000, how: 3, hint: 1110)]
+65: [Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0)]
+66: [Idle(class: 1, latency: 1, mw: 1000, how: 1, hint: 133)]
+67: [Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0)]
+68: [Idle(class: 1, latency: 1, mw: 3617445157, how: 0, hint: 0)]
+69: [Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0), Idle(class: 3, latency: 80, mw: 250, how: 3, hint: 197)]
+70: [Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0), Idle(class: 25, latency: 80, mw: 250, how: 3, hint: 42)]
+71: [Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0), Idle(class: 2, latency: 59, mw: 500, how: 0, hint: 0)]
+72: [Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0), Idle(class: 3, latency: 80, mw: 250, how: 0, hint: 0), Idle(class: 3, latency: 104, mw: 0, how: 0, hint: 0)]
+73: Now(listed: false, slowest: 0, fastest: 0, steps: 0, allowed: 0, idle: "")
+74: Now(listed: false, slowest: 0, fastest: 0, steps: 0, allowed: 0, idle: "")
+75: Now(listed: false, slowest: 0, fastest: 0, steps: 0, allowed: 0, idle: "C2")
+76: Now(listed: true, slowest: 3500, fastest: 3500, steps: 1, allowed: 3500, idle: "")
+77: Now(listed: false, slowest: 0, fastest: 0, steps: 0, allowed: 0, idle: "C1")
+78: Now(listed: true, slowest: 3500, fastest: 3500, steps: 1, allowed: 3500, idle: "C1")
+79: Now(listed: true, slowest: 3500, fastest: 3500, steps: 1, allowed: 3500, idle: "C1")
+80: Now(listed: true, slowest: 3400, fastest: 3400, steps: 1, allowed: 3400, idle: "C1")
+81: Now(listed: false, slowest: 0, fastest: 0, steps: 0, allowed: 0, idle: "C1, C2")
+82: Now(listed: false, slowest: 0, fastest: 0, steps: 0, allowed: 0, idle: "C1, C25")
+83: Now(listed: true, slowest: 3352, fastest: 3500, steps: 2, allowed: 3500, idle: "")
+84: Now(listed: true, slowest: 3182, fastest: 3300, steps: 2, allowed: 3300, idle: "")
+85: Now(listed: true, slowest: 3031, fastest: 3200, steps: 2, allowed: 3200, idle: "")
+86: Now(listed: true, slowest: 3076, fastest: 3191, steps: 2, allowed: 3191, idle: "C1")
+87: false
+88: false
+89: false
+90: false
+91: false
+92: false
+93: false
+94: false
+95: false
+96: false
+97: false
+98: false
+99: false
+100: true
+101: false
+102: false
+103: true
+104: false
+105: []
+106: [Speed(mhz: 3400, mw: 10795, latency: 10, control: 17408)]
+107: [Speed(mhz: 3500, mw: 16185, latency: 10, control: 17664)]
+108: [Speed(mhz: 3500, mw: 26216, latency: 10, control: 17664)]
+109: [Speed(mhz: 3000, mw: 29815, latency: 10, control: 16384), Speed(mhz: 2699, mw: 9101, latency: 10, control: 15360), Speed(mhz: 2413, mw: 15139, latency: 10, control: 14848)]
+110: [Speed(mhz: 3000, mw: 11910, latency: 10, control: 16384), Speed(mhz: 2657, mw: 14718, latency: 10, control: 15360)]
+111: [Speed(mhz: 3500, mw: 19197, latency: 0, control: 17664), Speed(mhz: 3178, mw: 14823, latency: 10, control: 16640), Speed(mhz: 2993, mw: 16302, latency: 10, control: 16128), Speed(mhz: 2766, mw: 11508 ... (231 letters, 6c786d78b8c9511d)
+112: [Speed(mhz: 3300, mw: 27491, latency: 10, control: 17152), Speed(mhz: 3152, mw: 12275, latency: 10, control: 16640), Speed(mhz: 3024, mw: 32681, latency: 10, control: 16384), Speed(mhz: 2784, mw: 2666 ... (460 letters, 7046d1ecd095c5ba)

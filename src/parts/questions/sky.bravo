@@ -1,0 +1,709 @@
+-- What `sky` is asked to see that it still does what it did (src/questions.rs), and
+-- sky.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "sky"
+
+function question_1()
+    let given_1: whole = 0
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 1
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 3
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 7
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 15
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 31
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 63
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 96
+    let said_here = country_of(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: number = 2461043.5
+    let said_here = elongation(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: number = 2461381.5
+    let said_here = elongation(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 2026
+    let given_2: whole = 6
+    let given_3: whole = 21
+    let given_4: number = 51.5074
+    let given_5: number = -0.1278
+    let given_6: number = 90.833
+    let given_7: number = 1.0
+    let said_here = event(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 2026
+    let given_2: whole = 6
+    let given_3: whole = 21
+    let given_4: number = 38.9072
+    let given_5: number = -77.0369
+    let given_6: number = 90.833
+    let given_7: number = 1.0
+    let said_here = event(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 2026
+    let given_2: whole = 12
+    let given_3: whole = 21
+    let given_4: number = 38.9072
+    let given_5: number = -77.0369
+    let given_6: number = 90.833
+    let given_7: number = 1.0
+    let said_here = event(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: whole = 2026
+    let given_2: whole = 6
+    let given_3: whole = 21
+    let given_4: number = 38.9072
+    let given_5: number = -77.0369
+    let given_6: number = 90.833
+    let given_7: number = -1.0
+    let said_here = event(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: whole = 2026
+    let given_2: whole = 1
+    let given_3: whole = 3
+    let given_4: number = 0.0
+    let said_here = julian_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: whole = 2026
+    let given_2: whole = 12
+    let given_3: whole = 7
+    let given_4: number = 0.0
+    let said_here = julian_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: whole = 1
+    let given_2: whole = 2021
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: whole = 1
+    let given_2: whole = 2023
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: whole = 1
+    let given_2: whole = 2027
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: whole = 1
+    let given_2: whole = 2021
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: whole = 1
+    let given_2: whole = 2022
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: whole = 21
+    let given_2: whole = 2024
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: whole = 41
+    let given_2: whole = 2029
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: whole = 101
+    let given_2: whole = 2028
+    let given_3: whole = 6
+    let given_4: truth = true
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: whole = 81
+    let given_2: whole = 2020
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: whole = 81
+    let given_2: whole = 2021
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 81
+    let given_2: whole = 2024
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 101
+    let given_2: whole = 2020
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 101
+    let given_2: whole = 2021
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 121
+    let given_2: whole = 2020
+    let given_3: whole = 6
+    let given_4: truth = false
+    let said_here = month_days(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 1
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 2
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 3
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 4
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 8
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 3
+    let given_4: whole = 5
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 3
+    let given_4: whole = 8
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 4
+    let given_4: whole = 7
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 8
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 16
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 18
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 1
+    let given_2: whole = 2026
+    let given_3: whole = 7
+    let given_4: whole = 13
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 90
+    let given_2: whole = 2026
+    let given_3: whole = 6
+    let given_4: whole = 15
+    let said_here = moon_event(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: number = 0.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: number = 45.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: number = 90.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: number = 135.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: number = 180.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: number = 225.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: number = 270.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: number = 315.0
+    let said_here = moon_name(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 1
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 4
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: whole = 1
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: whole = 2
+    let given_2: whole = 2021
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: whole = 2
+    let given_2: whole = 2029
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: whole = 3
+    let given_2: whole = 2026
+    let given_3: whole = 4
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: whole = 4
+    let given_2: whole = 2023
+    let given_3: whole = 5
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: whole = 5
+    let given_2: whole = 2020
+    let given_3: whole = 6
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: whole = 5
+    let given_2: whole = 2028
+    let given_3: whole = 7
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: whole = 6
+    let given_2: whole = 2025
+    let given_3: whole = 8
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: whole = 7
+    let given_2: whole = 2022
+    let given_3: whole = 9
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 1
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 11
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 2
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 3
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 4
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: whole = 1
+    let given_2: whole = 2021
+    let given_3: whole = 11
+    let given_4: whole = 1
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: whole = 1
+    let given_2: whole = 2020
+    let given_3: whole = 11
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: whole = 63
+    let given_2: whole = 2020
+    let given_3: whole = 8
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: whole = 85
+    let given_2: whole = 2021
+    let given_3: whole = 4
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: whole = 104
+    let given_2: whole = 2020
+    let given_3: whole = 4
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: whole = 104
+    let given_2: whole = 2025
+    let given_3: whole = 8
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: whole = 111
+    let given_2: whole = 2020
+    let given_3: whole = 8
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: whole = 111
+    let given_2: whole = 2023
+    let given_3: whole = 4
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: whole = 85
+    let given_2: whole = 2023
+    let given_3: whole = 12
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: whole = 104
+    let given_2: whole = 2022
+    let given_3: whole = 12
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: whole = 111
+    let given_2: whole = 2025
+    let given_3: whole = 12
+    let given_4: whole = 15
+    let said_here = sky(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end

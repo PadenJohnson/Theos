@@ -1,0 +1,84 @@
+1: nothing
+2: nothing
+3: nothing
+4: bitlocker: volume 07136FC0 "" (AES-CBC 128), opened by: 
+4: Locked(description: "", id: [192, 111, 19, 7, 59, 7, 227, 250, 199, 64, 120, 202, 83, 193, 220, 69], sector: 512, size: 593920, metadata: [327680, 65536, 131072], header_at: 262144, header_long: 4608 ... (753 letters, a17b548b345e4035)
+5: bitlocker: volume 1CAF840A "Second" (AES-CBC 256), opened by: clear key
+5: Locked(description: "Second", id: [10, 132, 175, 28, 162, 195, 220, 21, 57, 249, 16, 82, 140, 167, 142, 235], sector: 4096, size: 688128, metadata: [131072, 65536, 196608], header_at: 459264, header_l ... (1012 letters, 8453595054d0e271)
+6: bitlocker: volume F177155D "DESKT顏P-1A歂2C3D C: 04/12/2026" (AES-256 with diffuser), opened by: 
+6: Locked(description: "DESKT顏P-1A歂2C3D C: 04/12/2026", id: [93, 21, 119, 241, 182, 135, 208, 147, 164, 13, 67, 249, 252, 47, 169, 250], sector: 512, size: 458752, metadata: [131072, 327680, 262144], hea ... (714 letters, 147bf89fd2d8d2fc)
+7: bitlocker: volume A6A77723 "DESKTOP-1AB2C3D C: 04/12/2026" (XTS-AES 128), opened by: startup key
+7: Locked(description: "DESKTOP-1AB2C3D C: 04/12/2026", id: [35, 119, 167, 166, 201, 98, 218, 227, 100, 18, 174, 125, 125, 211, 34, 206], sector: 4096, size: 634880, metadata: [393216, 65536, 196608], he ... (1139 letters, f612c3891c88574b)
+8: bitlocker: volume 7B230727 "Café 😀 E:" (XTS-AES 256), opened by: startup key
+8: Locked(description: "Café 😀 E:", id: [39, 7, 35, 123, 9, 161, 26, 220, 69, 221, 202, 173, 48, 156, 69, 163], sector: 512, size: 671744, metadata: [262144, 393216, 458752], header_at: 196608, header_lo ... (1325 letters, a85ea1a7da45e8bc)
+9: bitlocker: volume 633165D2 "Café 😀 E:" (AES-256 with diffuser), opened by: startup key
+9: Locked(description: "Café 😀 E:", id: [210, 101, 49, 99, 13, 25, 105, 15, 19, 29, 211, 10, 134, 27, 185, 170], sector: 512, size: 606208, metadata: [262144, 65536, 327680], header_at: 196608, header_lo ... (1339 letters, d9ed021f04b5d693)
+10: bitlocker: volume 564C8D75 "" (AES-CBC 256), opened by: TPM and PIN, startup key
+10: Locked(description: "", id: [117, 141, 76, 86, 228, 181, 128, 11, 197, 78, 120, 52, 2, 200, 93, 53], sector: 512, size: 790528, metadata: [720896, 393216, 589824], header_at: 65536, header_long: 6656, ... (1802 letters, 0a286ffbe8e9545c)
+11: bitlocker: volume 966012A1 "DESKTOP-1AB2C3D C: 04/12/2026" (XTS-AES 256), opened by: something else, startup key
+11: Locked(description: "DESKTOP-1AB2C3D C: 04/12/2026", id: [161, 18, 96, 150, 169, 116, 104, 120, 200, 107, 159, 10, 222, 17, 133, 6], sector: 512, size: 532480, metadata: [393216, 458752, 131072], head ... (1732 letters, df702cb08e2cd8c4)
+12: nothing
+13: bitlocker: volume A1F044E9 "" (AES-128 with diffuser), opened by: smart card, startup key, clear key
+13: Locked(description: "", id: [233, 68, 240, 161, 122, 214, 123, 29, 241, 20, 92, 216, 15, 111, 109, 189], sector: 4096, size: 770048, metadata: [458752, 65536, 327680], header_at: 196708, header_long:  ... (2175 letters, 3052cca426e3b6e2)
+14: bitlocker: volume D0E7D8EB "Café 😀 E:" (AES-CBC 128), opened by: something else, clear key
+14: Locked(description: "Café 😀 E:", id: [235, 216, 231, 208, 107, 159, 70, 220, 121, 135, 196, 143, 236, 65, 71, 39], sector: 512, size: 610304, metadata: [131072, 196608, 327680], header_at: 393216, hea ... (2013 letters, ece8603aa471bd75)
+15: bitlocker: volume 4ED3E86E "DESKTOP-1AB2C3D C: 04/12/2026" (AES-256 with diffuser), opened by: 
+15: Locked(description: "DESKTOP-1AB2C3D C: 04/12/2026", id: [110, 232, 211, 78, 18, 208, 143, 150, 3, 115, 185, 250, 57, 165, 248, 71], sector: 512, size: 536576, metadata: [196608, 65536, 262144], heade ... (645 letters, ac248cfbb473440d)
+16: bitlocker: a copy of the metadata with a wrong CRC
+16: bitlocker: volume 2B5F6BC6 "" (AES-CBC 128), opened by: password, startup key, startup key
+16: Locked(description: "", id: [198, 107, 95, 43, 207, 224, 73, 255, 68, 140, 167, 248, 167, 110, 246, 93], sector: 512, size: 532480, metadata: [458752, 393216, 262144], header_at: 327680, header_long:  ... (2418 letters, 897ab152ae732a02)
+17: E3D24430-6A24-507A-DAE9-AC1977C73AE0
+18: false
+19: false
+20: ["ACBF5B3D-B0D5-949B-35DD-9673EF1C6C12.BEK"]
+21: ["D9F687BE-ABE2-519A-170F-E974E221D74A.BEK"]
+22: []
+23: []
+24: []
+25: [67, 61, 51, 3, 17, 187, 74, 62, 146, 59, 219, 26, 132, 245, 126, 192]
+26: ["startup key"]
+27: ["TPM and PIN", "startup key"]
+28: ["something else", "startup key"]
+29: ["recovery key", "clear key"]
+30: ["smart card", "startup key", "clear key"]
+31: EB5F4133
+32: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (20964 letters, 792763bd778aa981)
+33: nothing
+34: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (3858 letters, 4a681d4c8e34f82d)
+35: [248, 15, 28, 48, 193, 153, 31, 138, 229, 93, 68, 177, 245, 70, 198, 63, 183, 176, 132, 139, 141, 25, 76, 234, 101, 185, 186, 103, 130, 8, 2, 232, 195, 13, 229, 40, 79, 120, 200, 243, 223, 7, 179, 226 ... (18771 letters, 7ba751d1751d7157)
+36: []
+37: [96, 6, 63, 184, 242, 6, 161, 205, 148, 109, 66, 223, 99, 25, 244, 15]
+38: []
+39: []
+40: []
+41: E3D24430
+42: []
+43: [174, 127, 73, 61, 253, 146, 239, 20, 80, 126, 168, 67, 245, 56, 64, 108, 118, 68, 66, 60, 106, 178, 19, 133, 118, 108, 92, 82, 196, 245, 194, 133]
+44: []
+45: []
+46: []
+47: []
+48: nothing
+49: bitlocker: volume A6A77723 unlocked with its startup key
+49: nothing
+50: nothing
+51: bitlocker: the master key opened but the volume key didn't
+51: nothing
+52: bitlocker: volume 7B230727 unlocked with its startup key
+52: Key(method: 32773, sector: 512, data: [204, 219, 122, 116, 218, 131, 102, 56, 60, 150, 233, 102, 14, 190, 81, 7, 163, 30, 62, 150, 243, 84, 236, 207, 172, 139, 238, 167, 32, 158, 93, 61], second: [65, ... (462 letters, 9d93d749adb0a21c)
+53: nothing
+54: nothing
+55: nothing
+56: bitlocker: volume 0CB3AC6C unlocked with its clear key
+56: Key(method: 32769, sector: 512, data: [7, 151, 154, 223, 146, 181, 208, 227, 218, 143, 156, 121, 153, 98, 254, 237, 202, 37, 153, 0, 170, 7, 133, 184, 129, 98, 146, 19, 33, 71, 161, 72], second: [234, ... (464 letters, 23180c38e3538465)
+57: bitlocker: volume D0E7D8EB unlocked with its clear key
+57: Key(method: 32770, sector: 512, data: [31, 35, 187, 18, 110, 190, 201, 220, 163, 182, 85, 193, 16, 238, 165, 88], second: [], header_at: 393216, header_long: 6144, zero: [131072, 65536, 196608, 65536, ... (244 letters, 56ace1db8f683fa9)
+58: nothing
+59: bitlocker: volume 564C8D75 unlocked with its startup key
+59: Key(method: 32771, sector: 512, data: [204, 163, 54, 92, 208, 65, 151, 124, 130, 111, 137, 116, 86, 82, 68, 96, 160, 235, 36, 212, 239, 148, 247, 58, 36, 232, 185, 218, 189, 64, 200, 83], second: [],  ... (316 letters, 893d52636ea625d6)
+60: bitlocker: volume EF13BEA7 unlocked with its startup key
+60: Key(method: 32772, sector: 4096, data: [239, 142, 175, 118, 124, 238, 99, 213, 166, 173, 162, 159, 96, 192, 55, 227], second: [172, 121, 251, 144, 197, 76, 22, 124, 180, 85, 129, 232, 87, 89, 249, 4], ... (328 letters, 69ea1f9af5d9bcf2)
+61: bitlocker: volume A1F044E9 unlocked with its startup key
+61: Key(method: 32768, sector: 4096, data: [135, 40, 236, 117, 205, 116, 160, 39, 251, 90, 68, 18, 142, 7, 37, 201], second: [138, 13, 135, 80, 198, 63, 51, 215, 220, 115, 187, 64, 188, 95, 93, 97], heade ... (312 letters, 658b90df1928eb56)
+62: [172, 32, 233, 0]
+63: [255, 7, 97, 0, 229, 101, 233, 0, 255, 255, 233, 0, 32, 0, 61, 216, 0, 222, 0, 216, 0, 220]

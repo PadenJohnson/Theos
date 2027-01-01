@@ -37,6 +37,11 @@ Theos starts like this:
    taken out first, so the settings file (which nothing signs) can't claim it. Settings >
    This PC's Security card, the check of this computer and the start of the log say it.
 
+6. What a person builds on the computer itself (`build` in the Terminal) can't be signed with
+   Theos's key. The loader keeps a key of the computer's own for it in the firmware, and the
+   kernel uses what was built only if it's sealed with that one (since 1 January 2027;
+   [the loader's page](../loader/README.md#a-key-of-this-computers-own)).
+
 So the chain stays checked all the way to Theos itself: a new Theos (a new kernel) needs no
 new approval, and since 28 December 2026 a new boot loader needs none either on a PC that
 has accepted the key.
@@ -97,7 +102,8 @@ kernel does, and can't change its code.
 with Fedora's or Debian's OVMF Secure Boot firmware and Microsoft's keys. The first start
 stops in shim's key manager; it was driven with `--events` and its screens read from the
 serial log (one arrow key is lost after the first Enter, so three "down"s reach "Enroll hash
-from disk"):
+from disk"; on a stick with no certificate the list of files is one shorter, so one "down"
+fewer there):
 
     --seconds 30 --events key:ret wait:3000 key:down wait:1000 key:down wait:1000 key:down
     wait:1000 key:ret wait:4000 key:ret wait:4000 key:down wait:1000 key:down wait:1000

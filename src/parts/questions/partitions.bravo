@@ -1,0 +1,1594 @@
+-- What `partitions` is asked to see that it still does what it did (src/questions.rs), and
+-- partitions.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use drive
+use machine
+use "partitions"
+
+function put_there(place: whole, b: list of byte)
+    if not write_drive(place, b) then
+        show "it can't be put there"
+    end
+end
+
+function that_is_all()
+    if not flush_drive() then
+        show "the drive isn't ready"
+    end
+end
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function asked_same(n: whole, b: whole) returns list of byte
+    var out: list of byte = []
+    repeat n times
+        add(change out, b)
+    end
+    return out
+end
+
+function question_1()
+    let given_1: Gpt = told_1()
+    let said_here = boot_partition(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: Gpt = told_2()
+    let said_here = boot_partition(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: Gpt = told_3()
+    let said_here = boot_partition(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: Gpt = Gpt(
+        header: asked_hex("45464920504152540000010080000000a5f2cf4e000000000100000000000000f6ca0000000000002200000000000000d5ca0000000000003ad2f257288553f51ef9925394216e4102000000000000008000000080000000a1215172") & asked_same(36, 0),
+        slots: asked_same(3200, 0) & asked_hex("af3dc60f838472478e793d69d8477de4dd7f90051a5601946208bb4a7b26b59a658e0000000000004eaf0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(168, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c7dfc1314e783a14cb9c35de6115907147e00800000000000011470000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(3752, 0) & asked_hex("28732ac11ff8d211ba4b00a0c93ec93be9fba32daf3333455e66c7a841936e94395a0000000000009a850000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(9000, 0),
+        partitions: [
+            Partition(
+                slot: 25,
+                kind: asked_hex("af3dc60f838472478e793d69d8477de4"),
+                first: 36453,
+                last: 44878,
+                name: "A name, Müsik 🎵",
+            ),
+            Partition(
+                slot: 27,
+                kind: asked_hex("a2a0d0ebe5b9334487c068b6b72699c7"),
+                first: 2272,
+                last: 18193,
+                name: "A name, Müsik 🎵",
+            ),
+            Partition(
+                slot: 57,
+                kind: asked_hex("28732ac11ff8d211ba4b00a0c93ec93b"),
+                first: 23097,
+                last: 34202,
+                name: "A name, Müsik 🎵",
+            ),
+        ],
+        first_usable: 34,
+        last_usable: 51925,
+        entries_at: 2,
+        copy_at: 51958,
+        valid: true,
+    )
+    let said_here = boot_partition(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: Gpt = told_1()
+    let said_here = disk_number(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: Gpt = told_2()
+    let said_here = disk_number(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: Gpt = told_3()
+    let said_here = disk_number(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: Gpt = Gpt(
+        header: asked_hex(
+            "4546492050415254000001005c000000414a23f70000000001000000000000002a1700000000000004000000000000002717000000000000c6568ca78a786d57eb3fd8a43f62cb51020000000000000040000000800000009499f4d8",
+        ),
+        slots: asked_same(8192, 0),
+        partitions: [],
+        first_usable: 4,
+        last_usable: 5927,
+        entries_at: 2,
+        copy_at: 5930,
+        valid: true,
+    )
+    let said_here = files_partitions(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: Gpt = told_1()
+    let said_here = files_partitions(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: Gpt = told_2()
+    let said_here = files_partitions(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: Gpt = Gpt(
+        header: asked_hex(
+            "4546492050415254000001005c0000005a999055000000000100000000000000ca2f0100000000000600000000000000c52f0100000000002b519aad80d472dd494fe21e51048e8f02000000000000000400000000020000d7739067",
+        ),
+        slots: asked_hex("28732ac11ff8d211ba4b00a0c93ec93befb6d62ba2c44b77424075cc39a7767289d30000000000007e280100000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(936, 0) & asked_hex("b5a1105026204c4a9c4e534f4c4f4e4cd96f4179ef748491463b9facd61cc64e896800000000000030cc0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(936, 0),
+        partitions: [
+            Partition(
+                slot: 0,
+                kind: asked_hex("28732ac11ff8d211ba4b00a0c93ec93b"),
+                first: 54153,
+                last: 75902,
+                name: "A name, Müsik 🎵",
+            ),
+            Partition(
+                slot: 2,
+                kind: asked_hex("b5a1105026204c4a9c4e534f4c4f4e4c"),
+                first: 26761,
+                last: 52272,
+                name: "A name, Müsik 🎵",
+            ),
+        ],
+        first_usable: 6,
+        last_usable: 77765,
+        entries_at: 2,
+        copy_at: 77770,
+        valid: true,
+    )
+    let said_here = files_partitions(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    put_there(512, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 92327
+    let given_2: whole = 512
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_13()
+    put_there(4096, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 8792
+    let given_2: whole = 4096
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_14()
+    put_there(4096, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 9098
+    let given_2: whole = 4096
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_15()
+    put_there(4096, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 9199
+    let given_2: whole = 4096
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_16()
+    put_there(
+        512,
+        asked_hex("504d00000000000100009fd50000f578") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+    that_is_all()
+    let given_1: whole = 73616
+    let given_2: whole = 512
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    put_4()
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    put_5()
+    put_6()
+    that_is_all()
+    let given_1: whole = 8415
+    let given_2: whole = 4096
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    put_there(
+        512,
+        asked_hex("4546492050415254000001005c0000001da8dfbd000000000100000000000000ddb80000000000000300000000000000dbb8000000000000abbcd0acc04f9b92125717a0888049c302000000000000000400000080000000558afb0d") & asked_same(420, 0),
+    )
+    put_7()
+    that_is_all()
+    let given_1: whole = 47326
+    let given_2: whole = 512
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20()
+    put_8()
+    put_9()
+    that_is_all()
+    let given_1: whole = 75992
+    let given_2: whole = 512
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21()
+    put_there(
+        512,
+        asked_hex("4546492050415254000001005c000000433b47a9000000000100000000000000d0d50000000000002200000000000000afd500000000000025ed21c45afa7f92bf4708cb7743d8fa0200000000000000800000008000000043298c27") & asked_same(420, 0),
+    )
+    put_10()
+    that_is_all()
+    let given_1: whole = 54737
+    let given_2: whole = 512
+    let said_here = grown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_hex("00000000000000000000ee00000000000000ce1b") & asked_same(50, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    that_is_all()
+    let given_1: whole = 7119
+    let given_2: whole = 4096
+    let given_3: Gpt = Gpt(
+        header: asked_hex(
+            "4546492050415254000001005c0000007244cb14000000000100000000000000ce1b0000000000000900000000000000c61b000000000000bb96d5742fa4fb6156f3224b3ded15790200000000000000c8000000800000005d134804",
+        ),
+        slots: asked_same(25600, 0),
+        partitions: [],
+        first_usable: 9,
+        last_usable: 7110,
+        entries_at: 2,
+        copy_at: 7118,
+        valid: true,
+    )
+    let given_4: whole = 2
+    let given_5: list of byte = asked_hex("3cc6d8c58473098eb078c553a35dea90")
+    let given_6: list of byte = asked_hex("41dea8f7e11d80cdbd3fc2ba22d00579")
+    let said_here = installed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: whole = 82971
+    let given_2: whole = 512
+    let given_3: Gpt = Gpt(
+        header: asked_hex("4546492050415254000001000002000057ffc598000000000100000000000000194401000000000003000000000000001744010000000000c28003144320612143f7550ce155ee25020000000000000004000000800000006213af96") & asked_same(420, 0),
+        slots: asked_hex("a2a0d0ebe5b9334487c068b6b72699c7f55aa93bf82ba1de0015d620788581db551f000000000000b4770000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(296, 0) & asked_hex("1f3fadbcb379c1f2a1423ad2ca4e381c64be92fd11d483b818823ae961326c130f7c00000000000019440100000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(40, 0),
+        partitions: [
+            Partition(
+                slot: 0,
+                kind: asked_hex("a2a0d0ebe5b9334487c068b6b72699c7"),
+                first: 8021,
+                last: 30644,
+                name: "A name, Müsik 🎵",
+            ),
+            Partition(
+                slot: 3,
+                kind: asked_hex("1f3fadbcb379c1f2a1423ad2ca4e381c"),
+                first: 31759,
+                last: 82969,
+                name: "A name, Müsik 🎵",
+            ),
+        ],
+        first_usable: 3,
+        last_usable: 82967,
+        entries_at: 2,
+        copy_at: 82969,
+        valid: true,
+    )
+    let given_4: whole = 3
+    let given_5: list of byte = asked_hex("ca859f464a3cc1a54188c895e5eead4b")
+    let given_6: list of byte = asked_hex("1129eb6f76c5558a039bda2a23c7aacf")
+    let said_here = installed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Layout = Layout(kind: 0, gpt: nothing)
+    let given_2: whole = 54365
+    let given_3: whole = 512
+    let given_4: whole = 0
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 56866
+    let given_3: whole = 512
+    let given_4: whole = 0
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 73616
+    let given_3: whole = 512
+    let given_4: whole = 0
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 8792
+    let given_3: whole = 4096
+    let given_4: whole = 7066
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 9098
+    let given_3: whole = 4096
+    let given_4: whole = 5114
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 9199
+    let given_3: whole = 4096
+    let given_4: whole = 5440
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: Layout = Layout(kind: 0, gpt: nothing)
+    let given_2: whole = 92327
+    let given_3: whole = 512
+    let given_4: whole = 52008
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: Layout = told_11()
+    let given_2: whole = 6993
+    let given_3: whole = 4096
+    let given_4: whole = 0
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Layout = told_11()
+    let given_2: whole = 6993
+    let given_3: whole = 4096
+    let given_4: whole = 5283
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Layout = told_12()
+    let given_2: whole = 8415
+    let given_3: whole = 4096
+    let given_4: whole = 0
+    let said_here = largest_free(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 11883
+    let given_2: whole = 4096
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    put_there(0, asked_same(1024, 0))
+    that_is_all()
+    let given_1: whole = 54365
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    put_there(0, asked_same(1024, 0))
+    that_is_all()
+    let given_1: whole = 92327
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37()
+    put_13()
+    that_is_all()
+    let given_1: whole = 55700
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38()
+    put_14()
+    that_is_all()
+    let given_1: whole = 73616
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39()
+    put_15()
+    that_is_all()
+    let given_1: whole = 81013
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40()
+    put_16()
+    that_is_all()
+    let given_1: whole = 9098
+    let given_2: whole = 4096
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41()
+    put_17()
+    that_is_all()
+    let given_1: whole = 8792
+    let given_2: whole = 4096
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_42()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("301d000000000000ee") & asked_same(43, 0) & asked_hex("55aa") & asked_same(3584, 0) & asked_hex("4546492050415254000001005c00000093d3e524000000000100000000000000301d00000000000006000000000000002b1d000000000000ada9431dd4770011bee5da5bd920ec1c0200000000000000400000000001000086d254ab") & asked_same(4004, 0),
+    )
+    that_is_all()
+    let given_1: whole = 7867
+    let given_2: whole = 4096
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_43()
+    put_18()
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_44()
+    put_19()
+    put_6()
+    that_is_all()
+    let given_1: whole = 8415
+    let given_2: whole = 4096
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_45()
+    put_20()
+    put_7()
+    that_is_all()
+    let given_1: whole = 47326
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_46()
+    put_21()
+    put_22()
+    that_is_all()
+    let given_1: whole = 87214
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_47()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("f75801") & asked_same(21, 0) & asked_hex("ee") & asked_same(27, 0) & asked_hex("55aa4546492050415254000001005c000000c2ea79a9000000000100000000000000f7580100000000002200000000000000d65801000000000072785bc45940660b0292072a24bead86020000000000000080000000800000005f90eda1") & asked_same(420, 0),
+    )
+    put_there(
+        1024,
+        asked_same(768, 0) & asked_hex("36513669cb3d9f0f14b07e18e1ec6ed174c80883b00d0958e444fab08e1198be200100000000000021300000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(1321, 0) & asked_hex("5346480000aa11aa1100306543ecacaca00376acfad8f7ed0cc8c3a0da55340aed000000000000133f0100000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(2856, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c7974203cc65bc60d6d201bd6cdc03b37b079e000000000000aeba0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(297, 0) & asked_hex("5346480000aa11aa1100306543ecacbaf1c94ea6b32178d94cad17b5ccdeefa73d000000000000de940000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(309, 0) & asked_hex("bb") & asked_same(3314, 0) & asked_hex("af3dc60f838472478e793d69d8477de475bc549f360046124da851e0ec33137720cb000000000000f4ea0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(7080, 0),
+    )
+    that_is_all()
+    let given_1: whole = 88312
+    let given_2: whole = 512
+    let said_here = layout(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 11883
+    let given_2: whole = 4096
+    let given_3: list of byte = asked_hex("c75832057c309f58b6edda21d6649a9c")
+    let given_4: whole = 4706
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_49()
+    put_there(0, asked_same(1024, 0))
+    that_is_all()
+    let given_1: whole = 54365
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("d8e7921623835faa1734d3c0c8c7ea76")
+    let given_4: whole = 3372
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_50()
+    put_there(0, asked_same(1024, 0))
+    that_is_all()
+    let given_1: whole = 92327
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("546b91c49ebb911c821c2cc99a472064")
+    let given_4: whole = 26004
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_51()
+    put_13()
+    that_is_all()
+    let given_1: whole = 55700
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("4b166b86706f573aa73225fa943393cc")
+    let given_4: whole = 25117
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_52()
+    put_14()
+    that_is_all()
+    let given_1: whole = 73616
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("b59fa55baa080331ca9917665ec4048e")
+    let given_4: whole = 8522
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_53()
+    put_15()
+    that_is_all()
+    let given_1: whole = 81013
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("a7dd23ac0ee946e1dc1380e58376f8d9")
+    let given_4: whole = 4717
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_54()
+    put_16()
+    that_is_all()
+    let given_1: whole = 9098
+    let given_2: whole = 4096
+    let given_3: list of byte = asked_hex("a73517311f3314770c9214888e62ba85")
+    let given_4: whole = 2557
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_55()
+    put_17()
+    that_is_all()
+    let given_1: whole = 8792
+    let given_2: whole = 4096
+    let given_3: list of byte = asked_hex("5e15b92dd03c6410f4f0e4200c47fa1c")
+    let given_4: whole = 3533
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_56()
+    put_18()
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let given_3: list of byte = asked_hex("b8052d11a7bf8698b3319fd7cbd09f3d")
+    let given_4: whole = 2641
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_57()
+    put_19()
+    put_6()
+    that_is_all()
+    let given_1: whole = 8415
+    let given_2: whole = 4096
+    let given_3: list of byte = asked_hex("2c31fb7930e276964e0c7d19178f0e53")
+    let given_4: whole = 3275
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_58()
+    put_20()
+    put_7()
+    that_is_all()
+    let given_1: whole = 47326
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("23572bd1ab94f7eb4da922f42266f74f")
+    let given_4: whole = 5942
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_59()
+    put_21()
+    put_22()
+    that_is_all()
+    let given_1: whole = 87214
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("5b24fadca656a189d3a6e7a6a0b0746e")
+    let given_4: whole = 4277
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_60()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_hex("00000000000000000000ee00000000000000d0d5") & asked_same(50, 0) & asked_hex("55aa4546492050415254000001005c000000433b47a9000000000100000000000000d0d50000000000002200000000000000afd500000000000025ed21c45afa7f92bf4708cb7743d8fa0200000000000000800000008000000043298c27") & asked_same(420, 0),
+    )
+    put_10()
+    that_is_all()
+    let given_1: whole = 54737
+    let given_2: whole = 512
+    let given_3: list of byte = asked_hex("f5f3dfd5df126003521152c15858503e")
+    let given_4: whole = 12833
+    let said_here = made_for_theos(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: whole = 47326
+    let given_2: whole = 512
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: whole = 75992
+    let given_2: whole = 512
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: whole = 8415
+    let given_2: whole = 4096
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: whole = 8792
+    let given_2: whole = 4096
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: whole = 9098
+    let given_2: whole = 4096
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: whole = 9199
+    let given_2: whole = 4096
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: whole = 92327
+    let given_2: whole = 512
+    let given_3: whole = 7
+    let said_here = one_partition(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_69()
+    put_there(0, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 91683
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_70()
+    put_there(0, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 11883
+    let given_2: whole = 4096
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_71()
+    put_there(0, asked_hex("4552") & asked_same(510, 0))
+    that_is_all()
+    let given_1: whole = 74631
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_72()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("e77e000000000000ee") & asked_same(43, 0) & asked_hex("55aa"),
+    )
+    that_is_all()
+    let given_1: whole = 73587
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_73()
+    put_there(0, asked_hex("455202") & asked_same(509, 0))
+    put_there(
+        512,
+        asked_hex("504d00000000000100009fd50000f578") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+    that_is_all()
+    let given_1: whole = 73616
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_74()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("0f00000037fa000062a3000000000000000000007e84000049eb00000000000085000000d30401000ed0000000000000ee000000149d000025a1000055aa"),
+    )
+    put_there(512, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 81013
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_75()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("05000000b7be0000ed39") & asked_same(38, 0) & asked_hex("0f000000563d00001ea6000055aa"),
+    )
+    put_there(24997376, asked_same(512, 0))
+    put_there(8039424, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 55700
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_76()
+    put_there(0, asked_hex("455208") & asked_same(509, 0))
+    put_there(
+        2048,
+        asked_hex("504d000000000002000016950000025b") & asked_same(32, 0) & asked_hex("4170706c655f554e49585f53565232") & asked_same(449, 0),
+    )
+    put_there(
+        4096,
+        asked_hex("504d0000000000020000f63e000079a6") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+    that_is_all()
+    let given_1: whole = 74461
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_77()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("501b000000000000ee") & asked_same(43, 0) & asked_hex("55aa") & asked_same(1701, 0) & asked_hex("74") & asked_same(1882, 0),
+    )
+    put_4()
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_78()
+    put_there(0, asked_hex("455202") & asked_same(509, 0))
+    put_there(
+        512,
+        asked_hex("504d000000000003000140de00008352") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+    put_there(
+        1024,
+        asked_hex("504d00000000000300012439000050d1") & asked_same(32, 0) & asked_hex("4170706c655f554e49585f53565232") & asked_same(449, 0),
+    )
+    put_there(
+        1536,
+        asked_hex("504d00000000000300001a8a00001e0d") & asked_same(32, 0) & asked_hex("444f535f4641545f3332") & asked_same(454, 0),
+    )
+    that_is_all()
+    let given_1: whole = 87782
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_79()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("f91c000000000000ee") & asked_same(43, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        4096,
+        asked_hex("4546492050415254000001005c00000063412773000000000100000000000000f91c0000000000000600000000000000f41c00000000000014cdcf673cecafad8e974d3aa71a803002000000000000008000000080000000fc3930ac") & asked_same(4004, 0),
+    )
+    put_there(
+        8192,
+        asked_same(12288, 0) & asked_hex("4ed91e06a0d7c4767c7775f4d783728092c20b6dfcbdef0a97315dccdbced1dcef12000000000000f71c0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(4008, 0),
+    )
+    that_is_all()
+    let given_1: whole = 7419
+    let given_2: whole = 4096
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_80()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("945201") & asked_same(21, 0) & asked_hex("ee") & asked_same(27, 0) & asked_hex("55aa"),
+    )
+    put_there(
+        512,
+        asked_hex("4546492050415254000001005c0000004d054cd900000000010000000000000094520100000000002200000000000000735201000000000008805b53f85b694208350c6f0877a493020000000000000080000000800000005684009f") & asked_same(420, 0),
+    )
+    put_there(
+        1024,
+        asked_same(256, 0) & asked_hex("786298a86062b5f8bccce6daa0026a5f25ae3da720939fd439fcae64714927c7510800000000000073520100000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(16040, 0),
+    )
+    that_is_all()
+    let given_1: whole = 86678
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_81()
+    put_there(
+        0,
+        asked_hex("455202") & asked_same(509, 0) & asked_hex("504d00000000000600000f0b0000046e") & asked_same(32, 0) & asked_hex("4170706c655f484653") & asked_same(455, 0) & asked_hex("504d0000000000060000232b00001e5f") & asked_same(32, 0) & asked_hex("4170706c655f554e49585f5356523278") & asked_same(448, 0) & asked_hex("504d000000000006000023da00000067") & asked_same(32, 0) & asked_hex("4170706c655f46726565") & asked_same(454, 0) & asked_hex("504d0000000000060000107f00001984") & asked_same(32, 0) & asked_hex("4170706c655f554e49585f5356523278") & asked_same(448, 0) & asked_hex("504d0000000000060000082e00001981") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0) & asked_hex("504d0000000000060000053200000cc0") & asked_same(32, 0) & asked_hex("4170706c655f554e49585f53565232") & asked_same(961, 0),
+    )
+    that_is_all()
+    let given_1: whole = 9199
+    let given_2: whole = 4096
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_82()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("050000005e23000066110000000000000f00000089150000310c000000000000000000002f0d0000c0190000000000000f00000018040000ee15000055aa") & asked_same(3584, 0),
+    )
+    put_there(37085184, asked_same(4096, 0))
+    put_there(22581248, asked_same(4096, 0))
+    put_there(
+        4292608,
+        asked_same(450, 0) & asked_hex("070000000500000073010000000000000f0000004f1c000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        33976320,
+        asked_same(450, 0) & asked_hex("8300000038000000c301000000000000050000004914000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        25563136,
+        asked_same(450, 0) & asked_hex("830000002d0000009c000000000000000f000000ca12000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        23994368,
+        asked_same(450, 0) & asked_hex("070000000c0000006f01") & asked_same(50, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    that_is_all()
+    let given_1: whole = 9098
+    let given_2: whole = 4096
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_83()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("d62801") & asked_same(37, 0) & asked_hex("ee000000000000000000000055aa"),
+    )
+    put_8()
+    put_9()
+    that_is_all()
+    let given_1: whole = 75992
+    let given_2: whole = 512
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_84()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("0c000000ed0e0000271200000000000005000000370400005d11000000000000050000008f0b0000230e00000000000000000000e5140000a10a000055aa") & asked_same(3584, 0),
+    )
+    put_there(4419584, asked_same(4096, 0))
+    put_there(
+        12120064,
+        asked_same(450, 0) & asked_hex("07000000350000007a00000000000000050000005d05000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        17743872,
+        asked_same(450, 0) & asked_hex("830000003c000000cb0000000000000085000000c900000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        12943360,
+        asked_same(450, 0) & asked_hex("830000001f00000008000000000000000f0000000605000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        17387520,
+        asked_same(450, 0) & asked_hex("830000000c0000009c000000000000000f0000006a05000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        17797120,
+        asked_same(450, 0) & asked_hex("830000003a0000004800000000000000050000005b05000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        17735680,
+        asked_same(454, 0) & asked_hex("2e0000000a0100000000000085000000b608000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        21254144,
+        asked_same(450, 0) & asked_hex("8300000009000000c001000000000000850000002d00000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        12304384,
+        asked_same(450, 0) & asked_hex("07000000340000005700000000000000850000005606000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        18763776,
+        asked_same(450, 0) & asked_hex("0700000027000000d700000000000000850000008207000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        19992576,
+        asked_same(450, 0) & asked_hex("07000000030000006e0000000000000005000000d503000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        16138240,
+        asked_same(454, 0) & asked_hex("05000000530100000000000005000000dc04000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        17215488,
+        asked_same(454, 0) & asked_hex("3b000000c401000000000000850000005605000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        17715200,
+        asked_same(450, 0) & asked_hex("0700000026000000b301000000000000850000009f02000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(
+        14868480,
+        asked_same(450, 0) & asked_hex("830000000e0000009200000000000000850000003609000064") & asked_same(35, 0) & asked_hex("55aa") & asked_same(3584, 0),
+    )
+    put_there(21778432, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 5626
+    let given_2: whole = 4096
+    let said_here = partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: Layout = Layout(kind: 0, gpt: nothing)
+    let given_2: whole = 512
+    let said_here = past_boot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 512
+    let said_here = past_boot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: Layout = Layout(kind: 2, gpt: nothing)
+    let given_2: whole = 4096
+    let said_here = past_boot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: Layout = told_11()
+    let given_2: whole = 4096
+    let said_here = past_boot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: Layout = told_12()
+    let given_2: whole = 4096
+    let said_here = past_boot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: Layout = Layout(
+        kind: 1,
+        gpt: Gpt(
+            header: asked_hex(
+                "4546492050415254000001005c0000001da8dfbd000000000100000000000000ddb80000000000000300000000000000dbb8000000000000abbcd0acc04f9b92125717a0888049c302000000000000000400000080000000558afb0d",
+            ),
+            slots: asked_same(128, 0) & asked_hex("c1002f58d49b03f7804e47867ed491401d6072c32f3e940b9d23554b137dd3467165000000000000f59f0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(168, 0) & asked_hex("af3dc60f838472478e793d69d8477de429f0b0dd7d546ca989bb202371808c7332260000000000006b2e0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(40, 0),
+            partitions: [
+                Partition(
+                    slot: 1,
+                    kind: asked_hex("c1002f58d49b03f7804e47867ed49140"),
+                    first: 25969,
+                    last: 40949,
+                    name: "A name, Müsik 🎵",
+                ),
+                Partition(
+                    slot: 3,
+                    kind: asked_hex("af3dc60f838472478e793d69d8477de4"),
+                    first: 9778,
+                    last: 11883,
+                    name: "A name, Müsik 🎵",
+                ),
+            ],
+            first_usable: 3,
+            last_usable: 47323,
+            entries_at: 2,
+            copy_at: 47325,
+            valid: true,
+        ),
+    )
+    let given_2: whole = 512
+    let said_here = past_boot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: whole = 11883
+    let given_2: whole = 4096
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_92()
+    put_there(512, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 53016
+    let given_2: whole = 512
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_93()
+    put_there(512, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 57206
+    let given_2: whole = 512
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_94()
+    put_there(512, asked_same(512, 0))
+    that_is_all()
+    let given_1: whole = 96030
+    let given_2: whole = 512
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_95()
+    put_there(4096, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 8792
+    let given_2: whole = 4096
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_96()
+    put_there(4096, asked_same(4096, 0))
+    that_is_all()
+    let given_1: whole = 9290
+    let given_2: whole = 4096
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_97()
+    put_there(
+        512,
+        asked_hex("504d00000000000100009fd50000f578") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+    that_is_all()
+    let given_1: whole = 73616
+    let given_2: whole = 512
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_98()
+    put_there(
+        512,
+        asked_hex("504d000000000003000140de00008352") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+    that_is_all()
+    let given_1: whole = 87782
+    let given_2: whole = 512
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_99()
+    put_4()
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_100()
+    put_there(
+        4096,
+        asked_hex("4546492050415254000001005c0000004471a4ce0000000001000000000000003b160000000000000a000000000000003216000000000000c0f535fa231c17f32bee5252aa59f59b02000000000000008000000000010000a6fc1f01") & asked_same(4004, 0),
+    )
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 5692
+    let given_2: whole = 4096
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_101()
+    put_5()
+    put_6()
+    that_is_all()
+    let given_1: whole = 8415
+    let given_2: whole = 4096
+    let said_here = read_gpt(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: whole = 11883
+    let given_2: whole = 4096
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_103()
+    put_there(0, asked_same(1024, 0))
+    that_is_all()
+    let given_1: whole = 54365
+    let given_2: whole = 512
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_104()
+    put_there(0, asked_same(1024, 0))
+    that_is_all()
+    let given_1: whole = 92327
+    let given_2: whole = 512
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_105()
+    put_13()
+    that_is_all()
+    let given_1: whole = 55700
+    let given_2: whole = 512
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_106()
+    put_14()
+    that_is_all()
+    let given_1: whole = 73616
+    let given_2: whole = 512
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_107()
+    put_15()
+    that_is_all()
+    let given_1: whole = 81013
+    let given_2: whole = 512
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_108()
+    put_16()
+    that_is_all()
+    let given_1: whole = 9098
+    let given_2: whole = 4096
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_109()
+    put_17()
+    that_is_all()
+    let given_1: whole = 8792
+    let given_2: whole = 4096
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_110()
+    put_18()
+    put_there(8192, asked_same(32768, 0))
+    that_is_all()
+    let given_1: whole = 6993
+    let given_2: whole = 4096
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_111()
+    put_19()
+    put_6()
+    that_is_all()
+    let given_1: whole = 8415
+    let given_2: whole = 4096
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_112()
+    put_20()
+    put_7()
+    that_is_all()
+    let given_1: whole = 47326
+    let given_2: whole = 512
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_113()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("b52c") & asked_same(22, 0) & asked_hex("ee") & asked_same(27, 0) & asked_hex("55aa") & asked_same(3584, 0) & asked_hex("454649205041525400000100800000008a13431c000000000100000000000000b52c0000000000000a00000000000000ac2c00000000000029f4065c3faa251881d3845a317e41a60200000000000000400000000002000038e10a0b") & asked_same(4004, 0),
+    )
+    put_there(
+        8192,
+        asked_same(2560, 0) & asked_hex("eb2038a5b40db1486a0ab392ef9a9645feb6e5ed5bfe376b1302aa91f85114603822000000000000ca260000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(1960, 0) & asked_hex("b5a1105026204c4a9c4e534f4c4f4e4cac42b495c46e503d290188fb3e1efcebf226000000000000b02c0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(17832, 0) & asked_hex("6734c32f85456954cf4b432407345bdb98de90ee6fc0fc722559e33c94c2a954d81000000000000018160000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(10152, 0),
+    )
+    that_is_all()
+    let given_1: whole = 11448
+    let given_2: whole = 4096
+    let said_here = theos_partitions(given_1, given_2)
+    show "{said_here}"
+end
+
+function put_14()
+    put_there(
+        0,
+        asked_hex("455202") & asked_same(509, 0) & asked_hex("504d00000000000100009fd50000f578") & asked_same(32, 0) & asked_hex("4170706c655f48465358") & asked_same(454, 0),
+    )
+end
+
+function put_20()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_hex("00000000000000000000ee00000000000000ddb8") & asked_same(50, 0) & asked_hex("55aa4546492050415254000001005c0000001da8dfbd000000000100000000000000ddb80000000000000300000000000000dbb8000000000000abbcd0acc04f9b92125717a0888049c302000000000000000400000080000000558afb0d") & asked_same(420, 0),
+    )
+end
+
+function put_18()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("501b000000000000ee") & asked_same(43, 0) & asked_hex("55aa") & asked_same(1701, 0) & asked_hex("74") & asked_same(1882, 0) & asked_hex("454649205041525400000100000200002c1947c0000000000100000000000000501b0000000000000a00000000000000471b0000000000003dbbcba231fcf3f10b431182f62b99c802000000000000004000000000020000a6fc1f01") & asked_same(4004, 0),
+    )
+end
+
+function put_21()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("88bc") & asked_same(22, 0) & asked_hex("ee") & asked_same(27, 0) & asked_hex("55aa4546492050415254000001005c000000adf7fe0000000000010000000000000088bc000000000000220000000000000067bc000000000000eefddeb5caa9313595fb9d7fe0ff17dd020000000000000080000000800000008f7397f2") & asked_same(420, 0),
+    )
+end
+
+function put_19()
+    put_there(
+        0,
+        asked_same(440, 144) & asked_same(18, 0) & asked_hex("dc20") & asked_same(38, 0) & asked_hex("ee000000000000000000000055aa") & asked_same(3584, 0) & asked_hex("4546492050415254000001005c000000c433ab75000000000100000000000000dc200000000000000600000000000000d7200000000000001225839335e8ee0bd8277f336f73a7c202000000000000008000000080000000864626c9") & asked_same(152, 0) & asked_hex("55") & asked_same(3851, 0),
+    )
+end
+
+function put_16()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("050000005e23000066110000000000000f00000089150000310c000000000000000000002f0d0000c0190000000000000f00000018040000ee15000055aa") & asked_same(7680, 0),
+    )
+end
+
+function put_13()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("05000000b7be0000ed39") & asked_same(38, 0) & asked_hex("0f000000563d00001ea6000055aa") & asked_same(512, 0),
+    )
+end
+
+function put_17()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("0f00000011040000381b0000000000000c0000000f100000bb1e0000000000000f000000b1170000060a0000000000000f000000e50c00005415000055aa") & asked_same(7680, 0),
+    )
+end
+
+function put_15()
+    put_there(
+        0,
+        asked_same(450, 0) & asked_hex("0f00000037fa000062a3000000000000000000007e84000049eb00000000000085000000d30401000ed0000000000000ee000000149d000025a1000055aa") & asked_same(512, 0),
+    )
+end
+
+function put_7()
+    put_there(
+        1024,
+        asked_same(128, 0) & asked_hex("c1002f58d49b03f7804e47867ed491401d6072c32f3e940b9d23554b137dd3467165000000000000f59f0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(168, 0) & asked_hex("af3dc60f838472478e793d69d8477de429f0b0dd7d546ca989bb202371808c7332260000000000006b2e0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(40, 0),
+    )
+end
+
+function put_22()
+    put_there(
+        1024,
+        asked_same(1792, 0) & asked_hex("3a763bed8cf8eee256ce57481632470a4a346ae016e1080ca2b2eaf43c4ac9c22e1f000000000000155b0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(5673, 0) & asked_hex("5346480000aa11aa1100306543ecac96e06f2c5a8a8bb7d7da73caf3b1dd5beb01000000000000bb1a0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(6952, 0) & asked_hex("e1c73a93b42e134fb8440e14e2aef915325a7ca851a8ca06066e70439c22ae6bed63000000000000c7b50000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(1704, 0),
+    )
+end
+
+function put_10()
+    put_there(
+        1024,
+        asked_same(257, 0) & asked_hex("5346480000aa11aa1100306543ecac7889dbba954a75e06a60b796f31edf2dccc9000000000000aace0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(680, 0) & asked_hex("e1c73a93b42e134fb8440e14e2aef9159300bff4721b1eea523a20aa6618ff632917000000000000ad5b0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(7976, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c7e3248f2ffdc28c4b6a625116c864f151e46600000000000010a70000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(4264, 0) & asked_hex("af3dc60f838472478e793d69d8477de4a738d1614ca33d831653640cb8d36b39efb0000000000000e3b70000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(444, 0) & asked_hex("81") & asked_same(1333, 0) & asked_hex("75") & asked_same(1077, 0),
+    )
+end
+
+function put_9()
+    put_there(
+        1024,
+        asked_same(6656, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c7d444285f86ef747f5da1a7d3100e16bb7bbe000000000000b5280100000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(3496, 0) & asked_hex("af3dc60f838472478e793d69d8477de4f371a3f40d640cebd02b08fe7c921be581210000000000006c830000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(1704, 0) & asked_hex("2737aa1da90281c9894aeaf6ae4ebbfa5c1c7c60dbfcee086473f8ac95ef3121548e00000000000078ba0000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(4264, 0),
+    )
+end
+
+function put_4()
+    put_there(
+        4096,
+        asked_hex("454649205041525400000100000200002c1947c0000000000100000000000000501b0000000000000a00000000000000471b0000000000003dbbcba231fcf3f10b431182f62b99c802000000000000004000000000020000a6fc1f01") & asked_same(4004, 0),
+    )
+end
+
+function put_5()
+    put_there(
+        4096,
+        asked_hex("4546492050415254000001005c000000c433ab75000000000100000000000000dc200000000000000600000000000000d7200000000000001225839335e8ee0bd8277f336f73a7c202000000000000008000000080000000864626c9") & asked_same(152, 0) & asked_hex("55") & asked_same(3851, 0),
+    )
+end
+
+function put_8()
+    put_there(
+        512,
+        asked_hex("4546492050415254000001005c0000009954727e000000000100000000000000d6280100000000002200000000000000b52801000000000058e8daa4f9c2ca7f884b32abcaa5c69c02000000000000004000000000010000e71987d3") & asked_same(420, 0),
+    )
+end
+
+function put_6()
+    put_there(
+        8192,
+        asked_same(7168, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c71897d12507bc322536f2708935e64f0aa215000000000000da200000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(9128, 0),
+    )
+end
+
+function told_1() returns Gpt
+    return Gpt(
+        header: asked_hex("454649205041525400000100000200002c1947c0000000000100000000000000501b0000000000000a00000000000000471b0000000000003dbbcba231fcf3f10b431182f62b99c802000000000000004000000000020000a6fc1f01") & asked_same(420, 0),
+        slots: asked_same(32768, 0),
+        partitions: [],
+        first_usable: 10,
+        last_usable: 6983,
+        entries_at: 2,
+        copy_at: 6992,
+        valid: true,
+    )
+end
+
+function told_3() returns Gpt
+    return Gpt(
+        header: asked_hex("45464920504152540000010000020000305d30ef0000000001000000000000007a3c0100000000002200000000000000593c0100000000000f9f096260819e07f1afa94cacce6b060200000000000000800000008000000052206548") & asked_same(420, 0),
+        slots: asked_same(10880, 0) & asked_hex("e1c73a93b42e134fb8440e14e2aef9158ecb0d392976d56799f34e765353d72bcb1e000000000000593c0100000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(5416, 0),
+        partitions: [
+            Partition(
+                slot: 85,
+                kind: asked_hex("e1c73a93b42e134fb8440e14e2aef915"),
+                first: 7883,
+                last: 80985,
+                name: "A name, Müsik 🎵",
+            ),
+        ],
+        first_usable: 34,
+        last_usable: 80985,
+        entries_at: 2,
+        copy_at: 81018,
+        valid: true,
+    )
+end
+
+function told_2() returns Gpt
+    return Gpt(
+        header: asked_hex(
+            "4546492050415254000001005c000000c433ab75000000000100000000000000dc200000000000000600000000000000d7200000000000001225839335e8ee0bd8277f336f73a7c202000000000000008000000080000000864626c9",
+        ),
+        slots: asked_same(7168, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c71897d12507bc322536f2708935e64f0aa215000000000000da200000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(9128, 0),
+        partitions: [
+            Partition(
+                slot: 56,
+                kind: asked_hex("a2a0d0ebe5b9334487c068b6b72699c7"),
+                first: 5538,
+                last: 8410,
+                name: "A name, Müsik 🎵",
+            ),
+        ],
+        first_usable: 6,
+        last_usable: 8407,
+        entries_at: 2,
+        copy_at: 8412,
+        valid: true,
+    )
+end
+
+function told_11() returns Layout
+    return Layout(
+        kind: 1,
+        gpt: Gpt(
+            header: asked_hex("454649205041525400000100000200002c1947c0000000000100000000000000501b0000000000000a00000000000000471b0000000000003dbbcba231fcf3f10b431182f62b99c802000000000000004000000000020000a6fc1f01") & asked_same(420, 0),
+            slots: asked_same(32768, 0),
+            partitions: [],
+            first_usable: 10,
+            last_usable: 6983,
+            entries_at: 2,
+            copy_at: 6992,
+            valid: true,
+        ),
+    )
+end
+
+function told_12() returns Layout
+    return Layout(
+        kind: 1,
+        gpt: Gpt(
+            header: asked_hex(
+                "4546492050415254000001005c000000c433ab75000000000100000000000000dc200000000000000600000000000000d7200000000000001225839335e8ee0bd8277f336f73a7c202000000000000008000000080000000864626c9",
+            ),
+            slots: asked_same(7168, 0) & asked_hex("a2a0d0ebe5b9334487c068b6b72699c71897d12507bc322536f2708935e64f0aa215000000000000da200000000000000000000000000000410020006e0061006d0065002c0020004d00fc00730069006b0020003cd8b5df") & asked_same(9128, 0),
+            partitions: [
+                Partition(
+                    slot: 56,
+                    kind: asked_hex("a2a0d0ebe5b9334487c068b6b72699c7"),
+                    first: 5538,
+                    last: 8410,
+                    name: "A name, Müsik 🎵",
+                ),
+            ],
+            first_usable: 6,
+            last_usable: 8407,
+            entries_at: 2,
+            copy_at: 8412,
+            valid: true,
+        ),
+    )
+end

@@ -1,0 +1,48 @@
+1: (it fails: the folder's entry can't be read)
+2: (it fails: the folder's entry can't be read)
+3: (it fails: the folder's entry can't be read)
+4: (it fails: it can't be read)
+5: (it fails: the folder's entry can't be read)
+6: []
+7: []
+8: []
+9: []
+10: [Entry(name: "Ænima", folder: true, size: 0, first: 10, place: [0, 10], changed: 1570224727)]
+11: [Entry(name: "01 – Stinkfist ", folder: false, size: 2, first: 32, place: [0, 32], changed: 1570224727)]
+12: [Entry(name: "01 The Entertainer.mp3", folder: false, size: 4937027, first: 6, place: [1, 6], changed: 1568568053), Entry(name: "Family Photos", folder: true, size: 0, first: 4, place: [1, 4], changed ... (332 letters, 79d90b683764f5f9)
+13: [Entry(name: "autumn.jpg", folder: false, size: 343951, first: 8, place: [0, 8], changed: 1568568053), Entry(name: "field.jpg", folder: false, size: 609615, first: 9, place: [0, 9], changed: 156856805 ... (409 letters, bfd6a6dbdf4cf154)
+14: [Entry(name: "autumn.jpg", folder: false, size: 343951, first: 8, place: [0, 8], changed: 1568568053), Entry(name: "field.jpg", folder: false, size: 609615, first: 9, place: [0, 9], changed: 156856805 ... (409 letters, bfd6a6dbdf4cf154)
+15: [Entry(name: "autumn.jpg", folder: false, size: 343951, first: 8, place: [0, 8], changed: 1568568053), Entry(name: "field.jpg", folder: false, size: 609615, first: 9, place: [0, 9], changed: 156856805 ... (411 letters, 77bfa04b1814b4db)
+16: [Entry(name: "autumn.jpg", folder: false, size: 343951, first: 8, place: [0, 8], changed: 1568568053), Entry(name: "field.jpg", folder: false, size: 609615, first: 9, place: [0, 9], changed: 156856805 ... (504 letters, edd366cc7f75ba77)
+17: [Entry(name: "Ænima", folder: true, size: 0, first: 10, place: [0, 10], changed: 1570224727)]
+18: 0
+19: 0
+20: 0
+21: 0
+22: 0
+23: 0
+24: 0
+25: nothing
+26: nothing
+27: nothing
+28: nothing
+29: nothing
+30: nothing
+31: nothing
+32: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: []), label: "UDF Family", size: 8171520, root: Entry(name: "", folder: true, size: 0, first: 2, place: [0, 2], cha ... (219 letters, 7dcd502100979dde)
+33: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: []), label: "UDF Famiÿ}", size: 8171520, root: Entry(name: "", folder: true, size: 0, first: 2, place: [0, 2], cha ... (219 letters, 242fcac3f08a8610)
+34: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: []), label: "UDF Family", size: 8171520, root: Entry(name: "", folder: true, size: 0, first: 2, place: [0, 2], cha ... (219 letters, 7dcd502100979dde)
+35: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: []), label: "UDF Family", size: 8171520, root: Entry(name: "", folder: true, size: 0, first: 2, place: [0, 2], cha ... (219 letters, 7dcd502100979dde)
+36: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: []), label: "UDF Family", size: 8171520, root: Entry(name: "", folder: true, size: 0, first: 2, place: [0, 2], cha ... (219 letters, 7dcd502100979dde)
+37: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 7467), Map(kind: 3, start: 0, length: 7466)], vat: [], meta: [15794176, 3116, 15798272, 18205, 8171520, 7622314]), label: "UDF Family", s ... (307 letters, c4234a62ab089e83)
+38: nothing
+39: Mounted(volume: Volume(maps: [Map(kind: 1, start: 257, length: 3743), Map(kind: 2, start: 257, length: 0)], vat: [0, 0, 0, 0, 1, 0, 0, 0], meta: []), label: "VAT disc", size: 614400, root: Entry(name: ... (275 letters, 2020e99f1d3cc311)
+40: Mounted(volume: Volume(maps: [Map(kind: 1, start: 288, length: 7712), Map(kind: 2, start: 288, length: 0)], vat: [0, 0, 0, 0, 1, 0, 0, 0], meta: []), label: "UDF 2.50 bdr", size: 655360, root: Entry(n ... (279 letters, bf096a8ef2cd7c2f)
+41: false
+42: false
+43: true
+44: (it fails: the file's entry can't be read)
+45: [5330944, 1733]
+46: (it fails: the file's entry can't be read)
+47: [9613312, 3179]
+48: [4546560, 1691]

@@ -1496,16 +1496,39 @@ pub mod parts {
     pub fn ask(part: &str, function: &str, args: alloc::vec::Vec<Val>) -> Option<Val> {
         crate::part(part, function, args)
     }
+
+    /// A part this app carries, if it was built anew on this computer: its bytes made ready
+    /// (`partrun.rs` asks, once).
+    pub fn built(name: &str) -> Option<alloc::vec::Vec<u8>> {
+        let asked = |out: &mut [u8]| crate::sys4(crate::call::BUILT, name.as_ptr() as u64, name.len() as u64, out.as_mut_ptr() as u64, out.len() as u64).0;
+        let len = asked(&mut []);
+        if len == 0 || len > 64 << 20 {
+            return None;
+        }
+        let mut out = alloc::vec![0u8; len as usize];
+        (asked(&mut out) == len).then_some(out)
+    }
+
+    pub fn place(machine: &[u8]) -> Option<usize> {
+        crate::code(machine)
+    }
+
+    /// It stopped: the one carried is asked from now on, here and by whoever asks next.
+    pub fn built_stopped(name: &str, why: &str) {
+        let said = alloc::format!("{}\n{}", name, why);
+        crate::sys4(crate::call::BUILT, said.as_ptr() as u64, said.len() as u64, 0, 0);
+    }
 }
 
 /// Parts of Theos built on this computer (`call::OWN`; the Terminal alone may ask): whether
-/// it was done, and what was said. (`request`: as `abi::own` has it.)
-pub fn own(request: &[u8]) -> Option<(bool, alloc::string::String)> {
+/// it was done (1; 0: not; 2: it's going on), and what was said. (`request`: as `abi::own` has
+/// it.)
+pub fn own(request: &[u8]) -> Option<(u8, alloc::string::String)> {
     let mut out = alloc::vec![0u8; 1 << 20];
     let len = sys4(call::OWN, request.as_ptr() as u64, request.len() as u64, out.as_mut_ptr() as u64, out.len() as u64).0;
     let said = out.get(..len as usize).filter(|_| len != call::NONE)?;
     let (done, text) = said.split_first()?;
-    Some((*done == 1, alloc::string::String::from_utf8_lossy(text).into_owned()))
+    Some((*done, alloc::string::String::from_utf8_lossy(text).into_owned()))
 }
 
 /// One of the functions of Theos's parts in Bravo, asked for by name with what it's handed

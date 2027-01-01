@@ -90,6 +90,8 @@ pub enum Asked {
     BtForget([u8; 6]),
     /// Started again in this one of the resolutions offered.
     Resolution(usize),
+    /// Parts built on this computer allowed (Theos asks the person itself), or no longer.
+    OwnParts,
 }
 
 pub fn asked(out: &told::Outcome) -> Asked {
@@ -116,6 +118,7 @@ pub fn asked(out: &told::Outcome) -> Asked {
         13 => Asked::BtPair(address()),
         14 => Asked::BtForget(address()),
         15 => Asked::Resolution(out.value.max(0) as usize),
+        16 => Asked::OwnParts,
         _ => Asked::Nothing,
     }
 }

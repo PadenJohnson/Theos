@@ -1000,12 +1000,7 @@ impl Process {
                 self.regs.answer(at);
             }
             call::CODE => {
-                let mut mem = self.mem.lock();
-                let at = match (b as usize <= CODE_BYTES).then(|| mem.read(a, b as usize)).flatten() {
-                    Some(bytes) => mem.code(&bytes),
-                    None => 0,
-                };
-                drop(mem);
+                let at = code_asked(&self.mem, a, b);
                 self.regs.answer(at);
             }
             call::EVENT => {
@@ -1322,6 +1317,10 @@ impl Process {
                     if self.mem.lock().write(c, &out) { out.len() as u64 } else { call::NONE }
                 });
                 self.regs.answer(answer.unwrap_or(call::NONE));
+            }
+            call::BUILT => {
+                let answer = built_asked(&self.mem, a, b, c, d);
+                self.regs.answer(answer);
             }
             call::DAYS => {
                 let (y, m) = ((a >> 8) as u16, (a & 255) as u8);
@@ -2247,6 +2246,10 @@ impl Process {
                             // it is so; Photos was stopped for it from 21 December 2026, when
                             // that reading became a part, until the 28th.)
                             call::PART => regs.answer(part_asked(mem, a, b, regs.arg(2), regs.arg(3))),
+                            // (And a part the app carries read back the first time: one built on
+                            // this computer, and its machine code put where it may be run.)
+                            call::BUILT => regs.answer(built_asked(mem, a, b, regs.arg(2), regs.arg(3))),
+                            call::CODE => regs.answer(code_asked(mem, a, b)),
                             other => {
                                 *failed.lock() = Some(format!("a part of its shared work asked for something parts may not (call {})", other));
                                 break;
@@ -2755,6 +2758,29 @@ fn part_asked(mem: &Mutex<Memory>, at: u64, len: u64, out: u64, room: u64) -> u6
         return call::NONE;
     }
     bytes.len() as u64
+}
+
+/// `call::CODE`.
+fn code_asked(mem: &Mutex<Memory>, at: u64, len: u64) -> u64 {
+    let mut mem = mem.lock();
+    match (len as usize <= CODE_BYTES).then(|| mem.read(at, len as usize)).flatten() {
+        Some(bytes) => mem.code(&bytes),
+        None => 0,
+    }
+}
+
+/// `call::BUILT`.
+fn built_asked(mem: &Mutex<Memory>, at: u64, len: u64, out: u64, room: u64) -> u64 {
+    let Some(said) = (len as usize <= TEXT_BYTES).then(|| mem.lock().read(at, len as usize)).flatten().and_then(|b| String::from_utf8(b).ok()) else { return call::NONE };
+    if let Some((name, why)) = said.split_once('\n') {
+        crate::own::app_stopped(name, why);
+        return 0;
+    }
+    match crate::own::for_app(&said) {
+        Some(image) if image.len() as u64 <= room && !mem.lock().write(out, &image) => call::NONE,
+        Some(image) => image.len() as u64,
+        None => 0,
+    }
 }
 
 /// A key as `call::KEY` answers it.

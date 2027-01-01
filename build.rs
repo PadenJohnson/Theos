@@ -6,6 +6,21 @@
 use std::env;
 use std::process::Command;
 
+/// A folder's files with this ending, in order.
+fn files(folder: &str, ending: &str) -> Vec<std::path::PathBuf> {
+    let mut all: Vec<_> = std::fs::read_dir(folder).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == ending)).collect()).unwrap_or_default();
+    all.sort();
+    all
+}
+
+/// A file added to a list of them: a line with its name and how long it is, then its text.
+fn list(all: &mut Vec<u8>, name: &str, path: &std::path::Path) {
+    let text = std::fs::read(path).unwrap_or_default();
+    all.extend_from_slice(format!("{} {}\n", name, text.len()).as_bytes());
+    all.extend_from_slice(&text);
+    all.push(b'\n');
+}
+
 fn main() {
     let dir = env::var("CARGO_MANIFEST_DIR").unwrap();
     // PCs (x86-64) and 64-bit ARM computers (the Raspberry Pi) have a linker script each.
@@ -39,22 +54,47 @@ fn main() {
     sources.push(format!("{dir}/src/media/media.bravo"));
     // (And the PDF window's own, which only the docs program carries.)
     sources.push(format!("{dir}/apps/docs/src/pdfui.bravo"));
-    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).status();
+    // What's built there is tried with before it's used: what each part is asked, and the
+    // language's own tests (those that are told nothing while they run), packed as one file.
+    let mut checks = Vec::new();
+    for (folder, from, ending) in [("questions", "src/parts/questions", "out"), ("run", "tools/bravotest/tests/run", "out"), ("reject", "tools/bravotest/tests/reject", "problems"), ("used", "tools/bravotest/tests/used", "")] {
+        for path in files(&format!("{dir}/{from}"), "bravo") {
+            if path.with_extension("in").exists() {
+                continue;
+            }
+            for (ending, path) in [("bravo", path.clone()), (ending, path.with_extension(ending))] {
+                if !ending.is_empty() {
+                    list(&mut checks, &format!("{folder}/{}.{ending}", path.file_stem().unwrap_or_default().to_string_lossy()), &path);
+                }
+            }
+        }
+    }
+    println!("cargo:rerun-if-changed=tools/bravotest/tests");
+    std::fs::create_dir_all(&parts).expect("a folder for the parts");
+    let checked = format!("{parts}/checks.txt");
+    if std::fs::read(&checked).ok().as_ref() != Some(&checks) {
+        std::fs::write(&checked, &checks).expect("writing what the parts are tried with");
+    }
+    // (And the compiler itself, in Bravo, packed: what's built where Theos runs is made by it.)
+    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made")]).status();
     match made {
         Ok(s) if s.success() => {}
         other => panic!("making the kernel's parts in Bravo ready (src/parts) failed: {other:?}"),
     }
     // Their sources, for building them where Theos runs (`src/own.rs`): each a line with its
     // name and how long it is, then its text.
-    let mut names: Vec<_> = std::fs::read_dir(format!("{dir}/src/parts")).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "bravo")).collect()).unwrap_or_default();
-    names.sort();
     let mut all = Vec::new();
-    for path in names {
-        let text = std::fs::read(&path).unwrap_or_default();
-        all.extend_from_slice(format!("{} {}\n", path.file_stem().unwrap_or_default().to_string_lossy(), text.len()).as_bytes());
-        all.extend_from_slice(&text);
-        all.push(b'\n');
+    for path in files(&format!("{dir}/src/parts"), "bravo") {
+        list(&mut all, &path.file_stem().unwrap_or_default().to_string_lossy(), &path);
     }
+    // (The PDF reader's and the films' and songs' too, and the PDF window's, which apps carry:
+    // in one folder there, so no two files have the same name.)
+    for folder in ["src/pdf", "src/media"] {
+        for path in files(&format!("{dir}/{folder}"), "bravo") {
+            list(&mut all, &path.file_stem().unwrap_or_default().to_string_lossy(), &path);
+        }
+    }
+    list(&mut all, "pdfui", std::path::Path::new(&format!("{dir}/apps/docs/src/pdfui.bravo")));
     let listed = format!("{parts}/sources.txt");
     if std::fs::read(&listed).ok().as_ref() != Some(&all) {
         std::fs::write(&listed, &all).expect("writing the parts' sources");
@@ -108,6 +148,9 @@ fn main() {
     println!("cargo:rerun-if-changed=.git/refs/heads");
     println!("cargo:rerun-if-changed=.git/packed-refs");
     println!("cargo:rerun-if-changed=src");
-    // (`theos_app` is set when kernel files are built into an app that runs separately.)
+    // (`theos_app` is set when kernel files are built into an app that runs separately;
+    // `theos_kernel` here, which leaves Bravo's compiler in Rust out of `src/bravo`.)
     println!("cargo::rustc-check-cfg=cfg(theos_app)");
+    println!("cargo::rustc-check-cfg=cfg(theos_kernel)");
+    println!("cargo:rustc-cfg=theos_kernel");
 }

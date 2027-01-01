@@ -20,6 +20,9 @@ pub const MP: [u64; 2] = [0x95a67b819a1b857e, 0xa0b61b723b6a73e0];
 pub const EXECUTABLE_FILE: [u64; 2] = [0xad97e90e83f1ed67, 0x31eb5d1c5ff23b69];
 pub const MODULE: [u64; 2] = [0x3e7e279702be32af, 0xca1c4f3bd1280cee];
 
+/// Theos's own, not one of Limine's: the key only this computer has (`ownkey.rs`).
+pub const OWN_KEY: [u64; 2] = [0x4f574e5f4b45595f, 0x8d1c5e70a93b26f4];
+
 /// A request found in the loaded kernel: where it is (its address in the loader's view of
 /// memory) and which it is.
 #[derive(Clone, Copy)]
@@ -99,6 +102,12 @@ pub const FRAMEBUFFER_MEMORY: u64 = 7;
 pub struct Value {
     pub revision: u64,
     pub value: u64,
+}
+
+#[repr(C)]
+pub struct KeyResponse {
+    pub revision: u64,
+    pub key: [u8; 32],
 }
 
 #[repr(C)]

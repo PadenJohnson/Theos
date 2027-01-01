@@ -327,8 +327,8 @@ pub fn shaders(bench: bool) {
         check("a shader with a sine in it gets no code of the processor's own, and is worked out as before", matches!(with_sine, Ok(None)), with_sine);
     }
 
-    // The dot's stage by itself on 4,000 made-up dots, summed bit by bit, as `selftest=shade`
-    // sums it inside Theos (`src/main.rs`): the sum is the same wherever the working out
+    // The dot's stage by itself on 4,000 made-up dots, summed bit by bit, as the Terminal's
+    // `selftest` sums it inside Theos (`src/shadecheck.rs`): the sum is the same wherever the working out
     // is. On a PC Theos's kernel has the processor take numbers too small to be normal
     // (below about 1e-38) as nought, where apps there, and everything on ARM, keep them,
     // and the lit shader's highlight (a 32nd power) goes that small: so there are two

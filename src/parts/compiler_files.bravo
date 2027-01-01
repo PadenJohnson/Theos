@@ -114,23 +114,8 @@ function program_of(source: text, name: text, names: list of text, texts: list o
             problem_said = problem
         end
         if problem_said is not "" then
-            -- (What's wrong with a used file's writing: its line, its column, the sentence.)
-            let parts = split(problem_said, ":")
-            var sentence = ""
-            for n from 3 to count(parts)
-                if n > 3 then
-                    sentence = sentence & ":"
-                end
-                sentence = sentence & parts[n]
-            end
-            add(
-                change wrongs,
-                Wrong(
-                    line: whole(parts[1]) or else 0,
-                    col: whole(parts[2]) or else 0,
-                    says: sentence,
-                ),
-            )
+            -- (What's wrong with a used file's writing.)
+            add(change wrongs, wrong_of(problem_said))
             skip
         end
         var said = false
@@ -164,19 +149,37 @@ function used_into(change used: Node, source: text, first_line: whole) can fail
     used = try tree_from(source, first_line)
 end
 
--- What's wrong with a program, as it's said: in the order of the lines, twenty-five at
--- the most, each with its file's name if that isn't the program's own and its line in
--- that file.
-function wrongs_said(wrongs: list of Wrong, files: list of text) returns text
+-- What's wrong with a file's writing, from the failure that said it: its line, its column
+-- and the sentence, which may have colons of its own.
+function wrong_of(said: text) returns Wrong
+    let parts = split(said, ":")
+    var sentence = ""
+    for n from 3 to count(parts)
+        if n > 3 then
+            sentence = sentence & ":"
+        end
+        sentence = sentence & parts[n]
+    end
+    return Wrong(line: whole(parts[1]) or else 0, col: whole(parts[2]) or else 0, says: sentence)
+end
+
+-- What's wrong with a program that's said of it: in the order of the lines, twenty-five
+-- at the most.
+function wrongs_first(wrongs: list of Wrong) returns list of Wrong
     var c = Checking()
     c.wrongs = wrongs
+    var out = wrongs_in_order(c)
+    while count(out) > 25
+        remove(change out, count(out))
+    end
+    return out
+end
+
+-- The same as the tools list it: a line each, with its file's name if that isn't the
+-- program's own, its line in that file and its column.
+function wrongs_said(wrongs: list of Wrong, files: list of text) returns text
     var out = ""
-    var many = 0
-    for each w in wrongs_in_order(c)
-        if many is 25 then
-            leave
-        end
-        many = many + 1
+    for each w in wrongs_first(wrongs)
         let file = w.line div 4194304
         let line = w.line mod 4194304
         if file > 0 and file < count(files) then
@@ -184,6 +187,24 @@ function wrongs_said(wrongs: list of Wrong, files: list of text) returns text
         else
             out = out & "problem {line}:{w.col}:{w.says}\n"
         end
+    end
+    return out
+end
+
+-- And as it's said to a person: the file, the line in it and the sentence.
+function wrong_told(w: Wrong, files: list of text) returns text
+    let file = w.line div 4194304
+    var name = files[1]
+    if file < count(files) then
+        name = files[file + 1]
+    end
+    return "{name}: line {w.line mod 4194304}: {w.says}"
+end
+
+function wrongs_told(wrongs: list of Wrong, files: list of text) returns list of text
+    var out: list of text = []
+    for each w in wrongs_first(wrongs)
+        add(change out, wrong_told(w, files))
     end
     return out
 end

@@ -1,0 +1,1903 @@
+-- What `tags` is asked to see that it still does what it did (src/questions.rs), and
+-- tags.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use machine
+use "tags"
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function asked_same(n: whole, b: whole) returns list of byte
+    var out: list of byte = []
+    repeat n times
+        add(change out, b)
+    end
+    return out
+end
+
+function question_1()
+    let given_1: whole = 222
+    let given_2: list of Piece = []
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 7
+    let given_2: list of Piece = [
+        Piece(at: 0, length: 7, has: true, content: [255, 219, 0, 67, 1, 1, 1]),
+    ]
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 185
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 185,
+            has: true,
+            content: asked_hex("ffd8ffe000104a46494600010100000100010000ffe100744578696600004d4d002a000000080003876900040000000100000046013200020000001400000032011200030000000100010000000000002b323032343a2b353a31372031303a31313a31000001900300020000001400000058000000003136393a31323a33312032333a35393a353900ffdb0043") & asked_same(44, 1),
+        ),
+    ]
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 358
+    let given_2: list of Piece = told_1()
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 366
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 366,
+            has: true,
+            content: asked_hex("ffd8ffe000104a46494600010100000100010000ffe100744578696600004d4d002a00000008000387690004000000010000004601320002000000140000003201120003000000010002000000000000c3a93032343a30353a31372031303a31313a3132000190030002000000140000005800000000323230303a30313a30312030303a30303a303000ffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192ffd9"),
+        ),
+    ]
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 368
+    let given_2: list of Piece = told_2()
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 550
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 550,
+            has: true,
+            content: asked_hex("ffd8ffe000104a46494600010100000100010000ffe100734578696600004d4d002a00000008000301120003000000010006000001320002000000140000003287690004000000010000004500000000323032343a3035000000000000000000000000000190030002000000140000005700000000323020343a30353a31372031303a31313a313200ffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80818283ffd9"),
+        ),
+    ]
+    let said_here = photo_date(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 81878
+    let given_2: list of Piece = []
+    let said_here = photo_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 16
+    let given_2: list of Piece = [
+        Piece(at: 0, length: 16, has: true, content: asked_hex("ffd8ffffe1006b4578696600005e4d00")),
+    ]
+    let said_here = photo_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 91
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 91,
+            has: true,
+            content: asked_hex("ffd8ffffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f0000010203040506ffd9"),
+        ),
+    ]
+    let said_here = photo_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 52
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 52,
+            has: true,
+            content: asked_hex(
+                "ffd8ffe000104a46494600010100000100010000ffe100744578696600004d4d002a000000080003010f000200000004004f4b4f",
+            ),
+        ),
+    ]
+    let said_here = photo_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 358
+    let given_2: list of Piece = told_1()
+    let said_here = photo_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 368
+    let given_2: list of Piece = told_2()
+    let said_here = photo_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_14() can fail
+    let given_1: whole = 424
+    let given_2: list of Piece = []
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_15() can fail
+    let given_1: whole = 3147
+    let given_2: list of Piece = [Piece(at: 0, length: 64, has: false, content: [])]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_16() can fail
+    let given_1: whole = 438
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330400000000012154495432000000100000004c6573204d6973e97261626c657300545045320000000400000331320054434f4e0000000b000003282835",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17() can fail
+    let given_1: whole = 2636
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "00000018667479704d3441200000000069736f6d4d344120000008d06d646174001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18() can fail
+    let given_1: whole = 2807
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f676753000000000000000000000700000000000000000000000d0526ffffffffffffffffffffae7f464c4143840000000c0000004c61766636302e332e3130",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19() can fail
+    let given_1: whole = 3028
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("6361666600010000646573630000000000000020") & asked_same(32, 0) & asked_hex("696e666f0000000000000026"),
+        ),
+        Piece(at: 8, length: 12, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20() can fail
+    let given_1: whole = 72930
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("52494646da1c010057415645666d742010") & asked_same(19, 0) & asked_hex("64617461550a0000001f3e5d7c9bbad9f81c3b5a7998b7d6f5193857"),
+        ),
+        Piece(at: 12, length: 8, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21() can fail
+    let given_1: whole = 2874
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "49443303008000000000001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89",
+            ),
+        ),
+        Piece(at: 0, length: 10, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22() can fail
+    let given_1: whole = 260
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "494433030000000000214150494300000017000000696d6167652f6a706567033f20736d696c6500ffd8ff001f3e5d7c9bbad9f81c3b5a7998b7d6f519385776",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 43,
+            has: true,
+            content: asked_hex(
+                "494433030000000000214150494300000017000000696d6167652f6a706567033f20736d696c6500ffd8ff",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23() can fail
+    let given_1: whole = 58
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330300800000006d5452434b00000002000003335450453200000019000001ff00fedc006e00ef006300f8006400e9002000052620001fde",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 119,
+            has: true,
+            content: asked_hex(
+                "4944330300800000006d5452434b00000002000003335450453200000019000001ff00fedc006e00ef006300f8006400e9002000052620001fde",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24() can fail
+    let given_1: whole = 1431
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f6767530000000000000000000007000000000000000000000007077bfffffffff701766f7262697303766f726269730c0000004c61766636302e332e313030",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000007"),
+        ),
+        Piece(at: 27, length: 7, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25() can fail
+    let given_1: whole = 2636
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "00000018667479704d3441200000000069736f6d4d344120000008d06d646174001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0",
+            ),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("000008d06d646174001f3e5d7c9bbad9"),
+        ),
+        Piece(at: 2280, length: 16, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26() can fail
+    let given_1: whole = 2746
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f67675300000000000000000000070000000000000000000000070551ffffffffff7f464c4143840000000c0000004c61766636302e332e313030030000000f",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000007"),
+        ),
+        Piece(at: 27, length: 7, has: true, content: [5, 81, 255, 255, 255, 255, 255]),
+        Piece(at: 34, length: 1361, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27() can fail
+    let given_1: whole = 1088
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("664c614300000022") & asked_same(34, 0) & asked_hex("040000bf0c0000004c61766636302e332e3130300700"),
+        ),
+        Piece(at: 4, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 42, length: 4, has: true, content: [4, 0, 0, 191]),
+        Piece(at: 46, length: 191, has: false, content: []),
+        Piece(at: 237, length: 4, has: true, content: [1, 0, 0, 60]),
+        Piece(at: 301, length: 4, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28() can fail
+    let given_1: whole = 1058
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4",
+            ),
+        ),
+        Piece(
+            at: 930,
+            length: 128,
+            has: true,
+            content: asked_hex("544147") & asked_same(30, 32) & asked_hex("3f20736d696c65") & asked_same(23, 0) & asked_hex("28313329") & asked_same(26, 0) & asked_hex("48657920d664f66e27732057616c747a") & asked_same(17, 0) & asked_hex("11ff"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29() can fail
+    let given_1: whole = 2577
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4",
+            ),
+        ),
+        Piece(
+            at: 2449,
+            length: 128,
+            has: true,
+            content: asked_hex("544147547261636b0077697468206e6f75676874000000000000000000000000003f20736d696c65") & asked_same(23, 0) & asked_hex("4d6f6f6e6c6967687420536f6e6174610000000000000000000000000000dc6eef6328313329") & asked_same(27, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_30() can fail
+    let given_1: whole = 2308
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("664c614300000022") & asked_same(34, 0) & asked_hex("01000018") & asked_same(18, 0),
+        ),
+        Piece(at: 4, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 42, length: 4, has: true, content: [1, 0, 0, 24]),
+        Piece(at: 70, length: 4, has: true, content: [6, 0, 0, 52]),
+        Piece(
+            at: 74,
+            length: 52,
+            has: true,
+            content: asked_hex("000000030000000a696d6167652f6a7065670000000af09f988020736d696c65") & asked_same(20, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_31() can fail
+    let given_1: whole = 2636
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "00000018667479704d3441200000000069736f6d4d344120000008d06d646174001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0",
+            ),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("000008d06d646174001f3e5d7c9bbad9"),
+        ),
+        Piece(
+            at: 2280,
+            length: 16,
+            has: true,
+            content: asked_hex("000000016d6f6f760000000000000164"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32() can fail
+    let given_1: whole = 2346
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("464f524d0000092241494643434f4d4d00000012") & asked_same(18, 0) & asked_hex("53534e44000008d3001f3e5d7c9bbad9f81c3b5a7998b7d6f519"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [67, 79, 77, 77, 0, 0, 0, 18]),
+        Piece(at: 38, length: 8, has: true, content: [83, 83, 78, 68, 0, 0, 8, 211]),
+        Piece(at: 2306, length: 8, has: true, content: [65, 78, 78, 79, 0, 0, 0, 0]),
+        Piece(at: 2314, length: 0, has: true, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33() can fail
+    let given_1: whole = 1121
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "494433030000000001145452434b000000050000046162630054504531000000110000020048006500790020004a00750064006554414c42000000110000034d",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 158,
+            has: true,
+            content: asked_hex("494433030000000001145452434b000000050000046162630054504531000000110000020048006500790020004a00750064006554414c42000000110000034d6f6f6e6c6967687420536f6e61746154504f5300000003000002003354434f4e000000060000004a617a7a") & asked_same(51, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34() can fail
+    let given_1: whole = 1612
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330400400000011300000006010054495432000000100000042020737061636564206f757420200054414c420000000f0000004c6573204d6973e9726162",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 157,
+            has: true,
+            content: asked_hex("4944330400400000011300000006010054495432000000100000042020737061636564206f757420200054414c420000000f0000004c6573204d6973e97261626c657354444f52000000050000043139383754504531000000040000033132005452434b00000001000004") & asked_same(50, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35() can fail
+    let given_1: whole = 1582
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("464f524d0000062641494643434f4d4d00000012") & asked_same(18, 0) & asked_hex("53534e440000056b001f3e5d7c9bbad9f81c3b5a7998b7d6f519"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [67, 79, 77, 77, 0, 0, 0, 18]),
+        Piece(at: 38, length: 8, has: true, content: [83, 83, 78, 68, 0, 0, 5, 107]),
+        Piece(at: 1434, length: 8, has: true, content: [78, 65, 77, 69, 0, 0, 0, 4]),
+        Piece(at: 1442, length: 4, has: true, content: [40, 49, 51, 41]),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36() can fail
+    let given_1: whole = 951
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330300800000006d5452434b00000002000003335450453200000019000001ff00fedc006e00ef006300f8006400e9002000052620001f66544452430000",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 119,
+            has: true,
+            content: asked_hex(
+                "4944330300800000006d5452434b00000002000003335450453200000019000001ff00fedc006e00ef006300f8006400e9002000052620001f665444524300000006000000313938370054594552000000050000020061006254414c420000000600000328313329005452434b000000040000002b3700",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37() can fail
+    let given_1: whole = 1939
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "49443302000000000056434f4d00001c00656e674d6f6f6e6c6967687420536f6e617461003f20736d696c65544f5200001901fffe32003000320034002d0030",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 96,
+            has: true,
+            content: asked_hex(
+                "49443302000000000056434f4d00001c00656e674d6f6f6e6c6967687420536f6e617461003f20736d696c65544f5200001901fffe32003000320034002d00300035002d0031003700000054524b00000f02002000350020002f002000390000",
+            ),
+        ),
+        Piece(at: 96, length: 4, has: false, content: []),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38() can fail
+    let given_1: whole = 1311
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("6361666600010000646573630000000000000020") & asked_same(32, 0) & asked_hex("696e666f000000000000002d"),
+        ),
+        Piece(at: 8, length: 12, has: true, content: [100, 101, 115, 99, 0, 0, 0, 0, 0, 0, 0, 32]),
+        Piece(
+            at: 52,
+            length: 12,
+            has: true,
+            content: [105, 110, 102, 111, 0, 0, 0, 0, 0, 0, 0, 45],
+        ),
+        Piece(
+            at: 64,
+            length: 45,
+            has: true,
+            content: asked_hex(
+                "000000027265636f72646564206461746500323030310061727469737400c39664c3b66e27732057616c747a00",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39() can fail
+    let given_1: whole = 1203
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330400000000011c544452430000000d000001fffe320030003000310000005450453100000013000001feffd83dde0000200073006d0069006c00655450",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 166,
+            has: true,
+            content: asked_hex("4944330400000000011c544452430000000d000001fffe320030003000310000005450453100000013000001feffd83dde0000200073006d0069006c0065545045310000000200000000415049430000000600000300034100ff54504532000000100000032020737061636564206f75742020") & asked_same(51, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40() can fail
+    let given_1: whole = 537
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "494433030000000001595452434b0000000400000430330054504f53000000090000020033ee2f0031003254444f5200000012000000313939392d31322d3331",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 227,
+            has: true,
+            content: asked_hex("494433030000000001595452434b0000000400000430330054504f53000000090000020033ee2f0031003254444f5200000012000000313939392d31322d33315431303a30300054444f520000000500000332303031545045310000001f000002002000200073007000610063006500640020006f0075007400200020") & asked_same(102, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41() can fail
+    let given_1: whole = 2186
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("464f524d0000088241494646434f4d4d00000012") & asked_same(18, 0) & asked_hex("53534e4400000838001f3e5d7c9bbad9f81c3b5a7998b7d6f519"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [67, 79, 77, 77, 0, 0, 0, 18]),
+        Piece(at: 38, length: 8, has: true, content: [83, 83, 78, 68, 0, 0, 8, 56]),
+        Piece(at: 2150, length: 8, has: true, content: [65, 85, 84, 72, 0, 0, 0, 10]),
+        Piece(
+            at: 2158,
+            length: 10,
+            has: true,
+            content: [240, 159, 152, 128, 32, 115, 109, 105, 108, 101],
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_42() can fail
+    let given_1: whole = 1426
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330200000000013d54503200000104545945000002030054414c00001501feff0048006500790020004a0075006400650000545945000004043230005454",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 199,
+            has: true,
+            content: asked_hex("4944330200000000013d54503200000104545945000002030054414c00001501feff0048006500790020004a007500640065000054594500000404323000545432000010032020737061636564206f7574202000545432000009003f20736d696c65") & asked_same(101, 0),
+        ),
+        Piece(at: 199, length: 4, has: true, content: [102, 76, 97, 67]),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_43() can fail
+    let given_1: whole = 3024
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("52494646c80b000057415645666d742010") & asked_same(19, 0) & asked_hex("646174617b0b0000001f3e5d7c9bbad9f81c3b5a7998b7d6f5193857"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [100, 97, 116, 97, 123, 11, 0, 0]),
+        Piece(at: 2984, length: 8, has: true, content: [76, 73, 83, 84, 32, 0, 0, 0]),
+        Piece(
+            at: 2992,
+            length: 32,
+            has: true,
+            content: asked_hex("494e464f4941525400000000495346540c000000d664f66e27732057616c747a"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_44() can fail
+    let given_1: whole = 3306
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330200800000016c434f4d00003602656e6700d6006400f6006e00270073002000570061006c0074007a000000d6006400f6006e00270073002000570061",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 246,
+            has: true,
+            content: asked_hex("4944330200800000016c434f4d00003602656e6700d6006400f6006e00270073002000570061006c0074007a000000d6006400f6006e00270073002000570061006c0074007a54594500000901ff00fe61006200000054503100000300313254414c000013020048006500790020004a007500640065000054503200001301ff00fe48006500790020004a007500640065") & asked_same(101, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_45() can fail
+    let given_1: whole = 3099
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("6361666600010000646573630000000000000020") & asked_same(32, 0) & asked_hex("696e666f0000000000000053"),
+        ),
+        Piece(at: 8, length: 12, has: true, content: [100, 101, 115, 99, 0, 0, 0, 0, 0, 0, 0, 32]),
+        Piece(
+            at: 52,
+            length: 12,
+            has: true,
+            content: [105, 110, 102, 111, 0, 0, 0, 0, 0, 0, 0, 83],
+        ),
+        Piece(
+            at: 64,
+            length: 83,
+            has: true,
+            content: asked_hex(
+                "0000000567656e7265004c6573204d6973c3a97261626c657300616c62756d0000636f6d6d656e747300313200656e636f6465720028313329007265636f72646564206461746500323032342d30352d313700",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_46() can fail
+    let given_1: whole = 1190
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("524946469e04000057415645666d742010") & asked_same(19, 0) & asked_hex("4c4953545c000000494e464f494152540e0000004c6573204d6973e9"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [76, 73, 83, 84, 92, 0, 0, 0]),
+        Piece(
+            at: 44,
+            length: 92,
+            has: true,
+            content: asked_hex(
+                "494e464f494152540e0000004c6573204d6973e97261626c65734950525404000000332f3132494e414d0e0000002020737061636564206f75742020494e414d020000003132494152540e0000004c6573204d6973e97261626c6573",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_47() can fail
+    let given_1: whole = 1018
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("52494646f203000057415645666d742010") & asked_same(19, 0) & asked_hex("6a756e6b03000000010101004c49535436000000494e464f49434d54"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [106, 117, 110, 107, 3, 0, 0, 0]),
+        Piece(at: 48, length: 8, has: true, content: [76, 73, 83, 84, 54, 0, 0, 0]),
+        Piece(
+            at: 56,
+            length: 54,
+            has: true,
+            content: asked_hex(
+                "494e464f49434d540200000031324954524b04000000332f3132495052540200000030334954524b01000000330049474e5200000000",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_48() can fail
+    let given_1: whole = 2428
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("524946467409000057415645666d742010") & asked_same(19, 0) & asked_hex("646174610f090000001f3e5d7c9bbad9f81c3b5a7998b7d6f5193857"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [100, 97, 116, 97, 15, 9, 0, 0]),
+        Piece(at: 2364, length: 8, has: true, content: [76, 73, 83, 84, 56, 0, 0, 0]),
+        Piece(
+            at: 2372,
+            length: 56,
+            has: true,
+            content: asked_hex(
+                "494e464f49505244000000004950524401000000410049474e52070000003f20736d696c6500494e414d0000000049435244020000003132",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_49() can fail
+    let given_1: whole = 1708
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "49443302008000000203434f4d00001802656e670048006500790020004a0075006400650000004154503200000e00d664f66e27732057616c747a0054524b00",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 269,
+            has: true,
+            content: asked_hex("49443302008000000203434f4d00001802656e670048006500790020004a0075006400650000004154503200000e00d664f66e27732057616c747a0054524b00001101feff00002000350020002f00200039000054594500000600323030310054414c00000901ff00fe310032000000434f4d00001804656e67547261636b0077697468206e6f75676874003132504943000015034a5047034c6573204d6973c3a97261626c6573") & asked_same(101, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_50() can fail
+    let given_1: whole = 3039
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("664c614300000022") & asked_same(34, 0) & asked_hex("0400008b0c0000004c61766636302e332e3130300600"),
+        ),
+        Piece(at: 4, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 42, length: 4, has: true, content: [4, 0, 0, 139]),
+        Piece(
+            at: 46,
+            length: 139,
+            has: true,
+            content: asked_hex(
+                "0c0000004c61766636302e332e313030060000000e000000545241434b4e554d4245523d2b370e000000444953434e554d4245523d61626305000000444154453d190000004e4f455155414c53547261636b0077697468206e6f75676874150000006172746973743d2020737061636564206f7574202010000000416c62756d3df09f988020736d696c65",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_51() can fail
+    let given_1: whole = 1684
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("524946468c06000057415645666d742010") & asked_same(19, 0) & asked_hex("64617461e0050000001f3e5d7c9bbad9f81c3b5a7998b7d6f5193857"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [100, 97, 116, 97, 224, 5, 0, 0]),
+        Piece(at: 1548, length: 8, has: true, content: [105, 100, 51, 32, 111, 0, 0, 0]),
+        Piece(
+            at: 1556,
+            length: 111,
+            has: true,
+            content: asked_hex(
+                "49443304000000000065544954320000000f0000032020737061636564206f75742020544954320000000f0000032020737061636564206f75742020544452430000002900c50000002501fffe31003900390039002d00310032002d00330031005400310030003a00300030000000",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_52() can fail
+    let given_1: whole = 99388
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "49443303008000000046434f4d4d0000000a000001656e67ff00fe0000ff00fe544452430000000700000200610062000054504f530000001500000200340032",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 80,
+            has: true,
+            content: asked_hex(
+                "49443303008000000046434f4d4d0000000a000001656e67ff00fe0000ff00fe544452430000000700000200610062000054504f53000000150000020034003200390034003900360037003200390036",
+            ),
+        ),
+        Piece(at: 80, length: 4, has: true, content: [102, 76, 97, 67]),
+        Piece(at: 84, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 122, length: 4, has: true, content: [6, 0, 0, 43]),
+        Piece(
+            at: 126,
+            length: 43,
+            has: true,
+            content: asked_hex("000000030000000a696d6167652f6a706567") & asked_same(23, 0) & asked_hex("01ff"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_53() can fail
+    let given_1: whole = 3276
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("464f524d00000cc441494646434f4d4d00000012") & asked_same(18, 0) & asked_hex("53534e4400000bb7001f3e5d7c9bbad9f81c3b5a7998b7d6f519"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [67, 79, 77, 77, 0, 0, 0, 18]),
+        Piece(at: 38, length: 8, has: true, content: [83, 83, 78, 68, 0, 0, 11, 183]),
+        Piece(at: 3046, length: 8, has: true, content: [73, 68, 51, 32, 0, 0, 0, 222]),
+        Piece(
+            at: 3054,
+            length: 222,
+            has: true,
+            content: asked_hex("494433030000000001545458585800000004000000313200544452430000000d000001fffe31003900380037000000544452430000000b000001feff0031003900e900395450453100000013000002d83dde0000200073006d0069006c00650000545858580000000f0000032020737061636564206f75742020") & asked_same(100, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_54() can fail
+    let given_1: whole = 948
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("664c614300000022") & asked_same(34, 0) & asked_hex("040000e50c0000004c61766636302e332e3130300800"),
+        ),
+        Piece(at: 4, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 42, length: 4, has: true, content: [4, 0, 0, 229]),
+        Piece(
+            at: 46,
+            length: 229,
+            has: true,
+            content: asked_hex("0c0000004c61766636302e332e31303008000000530000004d455441444154415f424c4f434b5f504943545552453d4141414141774141414170706257466e5a5339716347566e") & asked_same(31, 65) & asked_hex("422f773d3d07000000594541523d32300d000000444953434e554d4245523d2b3710000000414c42554d4152544953543d2831332917000000414c42554d204152544953543df09f988020736d696c650c000000444953434e554d4245523d300f000000444154453d323032342d30352d3137080000006172746973743d41"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_55() can fail
+    let given_1: whole = 623
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330300000000020c545045320000000e000000d664f66e27732057616c747a00544954320000000d000001fffe2800310033002900000054414c42000000",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 278,
+            has: true,
+            content: asked_hex("4944330300000000020c545045320000000e000000d664f66e27732057616c747a00544954320000000d000001fffe2800310033002900000054414c4200000014000004c39c6ec3af63c3b864c3a920e2988520e6989f5450453100000009000002002800310033002954434f4e0000000d000001fffe2800310033002900000054414c42000000000003283133290054444f5200000012000003313939392d31322d33315431303a30300054444f5200000004000000616200415049430000001f000003696d6167652f706e6700034c6573204d6973c3a97261626c657300ffd8ff") & asked_same(51, 0),
+        ),
+        Piece(at: 278, length: 4, has: true, content: [31, 62, 93, 124]),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_56() can fail
+    let given_1: whole = 2160
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("664c614300000022") & asked_same(34, 0) & asked_hex("040000320c0000004c61766636302e332e3130300200"),
+        ),
+        Piece(at: 4, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 42, length: 4, has: true, content: [4, 0, 0, 50]),
+        Piece(
+            at: 46,
+            length: 50,
+            has: true,
+            content: asked_hex(
+                "0c0000004c61766636302e332e313030020000000e000000414c42554d4152544953543d3132080000006172746973743d41",
+            ),
+        ),
+        Piece(at: 96, length: 4, has: true, content: [4, 0, 0, 121]),
+        Piece(
+            at: 100,
+            length: 121,
+            has: true,
+            content: asked_hex("0c0000004c61766636302e332e31303001000000610000004d455441444154415f424c4f434b5f504943545552453d4141414141774141414170706257466e5a5339716347566e414141414345686c6553424b6457526c") & asked_same(26, 65) & asked_hex("502f3250383dc328"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_57() can fail
+    let given_1: whole = 1453
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "00000018667479704d3441200000000069736f6d4d344120000004a86d646174001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0",
+            ),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("000004a86d646174001f3e5d7c9bbad9"),
+        ),
+        Piece(
+            at: 1216,
+            length: 16,
+            has: true,
+            content: asked_hex("000000ed6d6f6f760000006c6d766864"),
+        ),
+        Piece(
+            at: 1224,
+            length: 229,
+            has: true,
+            content: asked_hex("0000006c6d766864") & asked_same(103, 0) & asked_hex("7975647461000000716d657461000000000000000168646c720000000000000029") & asked_same(28, 0) & asked_hex("3c696c737400000018a9746f6f000000106461746100000001000000000000001c6469736b0000001464617461000000010000000000000012"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_58() can fail
+    let given_1: whole = 2569
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "494433020080000001095450320000040031320054503100000300313254585800000904486579204a756465545032000011044d6f6f6e6c6967687420536f6e",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 147,
+            has: true,
+            content: asked_hex("494433020080000001095450320000040031320054503100000300313254585800000904486579204a756465545032000011044d6f6f6e6c6967687420536f6e617461544f5200000b01feff0000320030003000315459450000060432303031") & asked_same(51, 0),
+        ),
+        Piece(at: 147, length: 4, has: true, content: [102, 76, 97, 67]),
+        Piece(at: 151, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 189, length: 4, has: true, content: [134, 0, 0, 59]),
+        Piece(
+            at: 193,
+            length: 59,
+            has: true,
+            content: asked_hex("000000030000000a696d6167652f6a706567000000104d6f6f6e6c6967687420536f6e617461") & asked_same(19, 0) & asked_hex("06ff"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_59() can fail
+    let given_1: whole = 1290
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330300400000027800000006000000000000434f4d4d00000026000002656e6700410000004c006500730020004d0069007300e9007200610062006c0065",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 386,
+            has: true,
+            content: asked_hex("4944330300400000027800000006000000000000434f4d4d00000026000002656e6700410000004c006500730020004d0069007300e9007200610062006c006500730000545945520000000b004003323032342d30352d31375452434b0000000500000200300033545858580000000d000000d664f66e27732057616c747a434f4d4d0000001c000003656e67486579204a75646500c39664c3b66e27732057616c747a0054444f52000000030000033230434f4d4d00000036000001656e67fffe54007200610063006b000000770069007400680020006e006f0075006700680074000000feff002800310033002900005452434b00000006000004332f31320054414c4200000012000003547261636b0077697468206e6f75676874") & asked_same(100, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_60() can fail
+    let given_1: whole = 2806
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "49443303000000000220545045310000001900000200d6006400f6006e00270073002000570061006c0074007a54594552000000070000033139c3a93900434f",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 298,
+            has: true,
+            content: asked_hex(
+                "49443303000000000220545045310000001900000200d6006400f6006e00270073002000570061006c0074007a54594552000000070000033139c3a93900434f4d4d0000001a000004656e67313200c39c6ec3af63c3b864c3a920e2988520e6989f4150494300000018000000696d6167652f6a70656703dc6eef63f864e9203f203f0054444f5200000005000002003200305450453100000009000001fffe3100320000005452434b000000080000002035202f203900545045320000000100000254504531000000110000044c6573204d6973c3a97261626c6573005449543200000021000002004d006f006f006e006c006900670068007400200053006f006e0061007400615452434b00000017008001feff0034003200390034003900360037003200390036",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_61() can fail
+    let given_1: whole = 895
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("00000018667479704d3441200000000069736f6d4d3441200000014d6d6f6f760000006c6d766864") & asked_same(24, 0),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("0000014d6d6f6f760000006c6d766864"),
+        ),
+        Piece(
+            at: 32,
+            length: 325,
+            has: true,
+            content: asked_hex("0000006c6d766864") & asked_same(103, 0) & asked_hex("d975647461000000d16d657461000000000000002168646c72") & asked_same(28, 0) & asked_hex("a4696c73740000001861415254000000106461746100007b00010000000000000019a96e616d00000011646174610000000100000000410000501b74726b6e000000136461746100000001000000000000000000001c6469736b000000146461746100000001000000a10000000e0000001b6469736b0000001364617461000000010000000000000000000019636f767200000011646174610000000100000000"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_62() can fail
+    let given_1: whole = 563
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "494433030040000002750000000600000000000054414c4200000009000000486579204a7564655444524300000023000001fffe31003900390039002d003100",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 383,
+            has: true,
+            content: asked_hex("494433030040000002750000000600000000000054414c4200000009000000486579204a7564655444524300000023000001fffe31003900390039002d00310032002d00330031005400310030003a0030003000545045310000001000e0044c6573204d6973c3a97261626c657354504532000000120000004d6f6f6e6c6967687420536f6e61746100c6444f520000000500c0003139e93954504f530000001700000200340032003900340039003600370032003900360000545858580000001d000001fffed6006400f6006e00270073002000570061006c0074007a000000544954320000001b000001fffedc006e00ef006300f8006400e9002000052620001f6600005452434b0000000b002001fffe310032002f") & asked_same(103, 0),
+        ),
+        Piece(at: 383, length: 4, has: true, content: [0, 31, 62, 93]),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_63() can fail
+    let given_1: whole = 2846
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "494433020000000002415450410000030433005049430000df024a504703d83dde0000200073006d0069006c00650000ffd8ffe0030a11181f262d343b424950",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 331,
+            has: true,
+            content: asked_hex("494433020000000002415450410000030433005049430000df024a504703d83dde0000200073006d0069006c00650000ffd8ffe0030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a515854585800001b01feff00d6006400f6006e00270073002000570061006c0074007a") & asked_same(50, 0),
+        ),
+        Piece(at: 331, length: 4, has: true, content: [0, 31, 62, 93]),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_64() can fail
+    let given_1: whole = 275
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("00000018667479704d3441200000000069736f6d4d344120000001686d6f6f760000006c6d766864") & asked_same(24, 0),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("000001686d6f6f760000006c6d766864"),
+        ),
+        Piece(
+            at: 32,
+            length: 352,
+            has: true,
+            content: asked_hex("0000006c6d766864") & asked_same(102, 0) & asked_hex("f475647461000000ec6d657461000000000000002168646c72") & asked_same(28, 0) & asked_hex("bf696c737400000001676e72650000000000000022000012646174610000000100000000000100000018a94152540000001064617461000000010000000000000028a967656e00000020646174610000"),
+        ),
+        Piece(
+            at: 147,
+            length: 128,
+            has: true,
+            content: asked_hex("000000ec6d657461000000000000002168646c72") & asked_same(28, 0) & asked_hex("bf696c737400000001676e72650000000000000022000012646174610000000100000000000100000018a94152540000001064617461000000010000000000000028a967656e00000020646174610000"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_65() can fail
+    let given_1: whole = 2676
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("6361666600010000646573630000000000000020") & asked_same(32, 0) & asked_hex("696e666f0000000000000059"),
+        ),
+        Piece(at: 8, length: 12, has: true, content: [100, 101, 115, 99, 0, 0, 0, 0, 0, 0, 0, 32]),
+        Piece(
+            at: 52,
+            length: 12,
+            has: true,
+            content: [105, 110, 102, 111, 0, 0, 0, 0, 0, 0, 0, 89],
+        ),
+        Piece(
+            at: 64,
+            length: 89,
+            has: true,
+            content: asked_hex(
+                "000000057469746c65004c6573204d6973c3a97261626c657300616c62756d00486579204a75646500747261636b206e756d6265720030330067656e726500f09f988020736d696c65007265636f7264656420646174650000",
+            ),
+        ),
+        Piece(
+            at: 153,
+            length: 12,
+            has: true,
+            content: [100, 97, 116, 97, 0, 0, 0, 0, 0, 0, 9, 106],
+        ),
+        Piece(
+            at: 2575,
+            length: 12,
+            has: true,
+            content: [105, 110, 102, 111, 0, 0, 0, 0, 0, 0, 0, 89],
+        ),
+        Piece(
+            at: 2587,
+            length: 89,
+            has: true,
+            content: asked_hex(
+                "000000057469746c65004c6573204d6973c3a97261626c657300616c62756d00486579204a75646500747261636b206e756d6265720030330067656e726500f09f988020736d696c65007265636f7264656420646174650000",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_66() can fail
+    let given_1: whole = 3004
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("52494646b40b000057415645666d742010") & asked_same(19, 0) & asked_hex("4c4953544c000000494e464f49474e520c000000d664f66e27732057"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [76, 73, 83, 84, 76, 0, 0, 0]),
+        Piece(
+            at: 44,
+            length: 76,
+            has: true,
+            content: asked_hex(
+                "494e464f49474e520c000000d664f66e27732057616c747a494352440b000000dc6eef63f864e9203f203f0049434d540000000049435244100000004d6f6f6e6c6967687420536f6e617461",
+            ),
+        ),
+        Piece(at: 120, length: 8, has: true, content: [106, 117, 110, 107, 5, 0, 0, 0]),
+        Piece(at: 134, length: 8, has: true, content: [100, 97, 116, 97, 45, 11, 0, 0]),
+        Piece(
+            at: 2876,
+            length: 128,
+            has: true,
+            content: asked_hex(
+                "a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a3900",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_67() can fail
+    let given_1: whole = 2264
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("00000018667479704d3441200000000069736f6d4d344120000001b36d6f6f760000006c6d766864") & asked_same(24, 0),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("000001b36d6f6f760000006c6d766864"),
+        ),
+        Piece(
+            at: 32,
+            length: 427,
+            has: true,
+            content: asked_hex("0000006c6d766864") & asked_same(102, 0) & asked_hex("013f75647461000001376d657461000000000000002168646c72") & asked_same(27, 0) & asked_hex("010a696c73740000002ba9636d7400000023646174610000000100000000c39c6ec3af63c3b864c3a920e2988520e6989f000000196141525400000011646174610000000100000000410000002ba9636d7400000023646174610000000100000000c39c6ec3af63c3b864c3a920e2988520e6989f00000031a9636d74000000016461746100000000000000290000000100000000547261636b0077697468206e6f75676874000000206469736b000000186461746100000001000000000000000d000c00000000001c6469736b000000146461746100000001000000000000000b00000026a967656e0000001e6461746100000001000000002020737061636564206f75742020"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_68() can fail
+    let given_1: whole = 2018
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("00000018667479704d3441200000000069736f6d4d344120000001c76d6f6f760000006c6d766864") & asked_same(24, 0),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("000001c76d6f6f760000006c6d766864"),
+        ),
+        Piece(
+            at: 32,
+            length: 447,
+            has: true,
+            content: asked_hex("0000006c6d766864") & asked_same(102, 0) & asked_hex("015375647461000000016d657461000000000000014b000000000000002168646c72") & asked_same(27, 0) & asked_hex("0116696c737400000001a9415254000000000000002a0000001a646174610000000100000000f09f988020736d696c650000001b74726b6e0000001364617461000000010000000000000000000028a964617900000020646174610000000100000000313939392d31322d33315431303a3030000000286469736b0000000164617461000000000000002000000001000000000000001b000c000000000018636f76720000001064617461000000010000000000000018a96e616d00000010646174610000000100000000000000156469736b0000000d6461746100000001000000001c74726b6e000000146461746100000001000000000000001a00000018a9616c6200000010646174610000000100000000"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_69() can fail
+    let given_1: whole = 700
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("464f524d000002b441494643434f4d4d00000012") & asked_same(18, 0) & asked_hex("53534e440000018a001f3e5d7c9bbad9f81c3b5a7998b7d6f519"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [67, 79, 77, 77, 0, 0, 0, 18]),
+        Piece(at: 38, length: 8, has: true, content: [83, 83, 78, 68, 0, 0, 1, 138]),
+        Piece(at: 440, length: 8, has: true, content: [73, 68, 51, 32, 0, 0, 0, 251]),
+        Piece(
+            at: 448,
+            length: 251,
+            has: true,
+            content: asked_hex("4944330400100000017154412e4200000023000002004d006f006f006e006c006900670068007400200053006f006e006100740061000054504f5300000003000001fffe5450453200000013000001fffe3dd800de200073006d0069006c006500434f4d4d00000026000002656e67d83dde0000200073006d0069006c00650000d83dde0000200073006d0069006c00655459455200000003000004323054594552000000210000020031003900390039002d00310032002d00330031005400310030003a00300030") & asked_same(50, 0),
+        ),
+        Piece(
+            at: 572,
+            length: 128,
+            has: true,
+            content: asked_hex("6c00650000d83dde0000200073006d0069006c00655459455200000003000004323054594552000000210000020031003900390039002d00310032002d00330031005400310030003a00300030") & asked_same(51, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_70() can fail
+    let given_1: whole = 3356
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "00000018667479704d3441200000000069736f6d4d34412000000b506d646174001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0",
+            ),
+        ),
+        Piece(at: 0, length: 16, has: true, content: asked_hex("00000018667479704d34412000000000")),
+        Piece(
+            at: 24,
+            length: 16,
+            has: true,
+            content: asked_hex("00000b506d646174001f3e5d7c9bbad9"),
+        ),
+        Piece(
+            at: 2920,
+            length: 16,
+            has: true,
+            content: asked_hex("000001b46d6f6f76000000016d766864"),
+        ),
+        Piece(
+            at: 2928,
+            length: 428,
+            has: true,
+            content: asked_hex("000000016d7668640000000000000074") & asked_same(102, 0) & asked_hex("013875647461000001306d657461000000000000002168646c72") & asked_same(27, 0) & asked_hex("0103696c737400000001a9616c62000000000000003300000023646174610000000100000000c39c6ec3af63c3b864c3a920e2988520e6989f0000001aa96461790000001264617461000000010000000032300000001b636f767200000013646174610000000100000000ffd8ff000000156469736b0000000d64617461000000010000000022676e72650000000164617461000000000000001a000000010000000000010000001ca96e616d000000146461746100000001000000002831332900000018a96461790000001064617461000000010000000000000028a9415254000000206461746100000001000000004d6f6f6e6c6967687420536f6e617461"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_71() can fail
+    let given_1: whole = 3300621
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f676753000200000000000000008d1fcf9a00000000c6fd055e01134f707573486561640101380180bb00000000004f676753000000000000000000008d1fcf",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f676753000200000000000000008d1fcf9a00000000c6fd055e01"),
+        ),
+        Piece(at: 27, length: 1, has: true, content: [19]),
+        Piece(
+            at: 28,
+            length: 19,
+            has: true,
+            content: asked_hex("4f707573486561640101380180bb0000000000"),
+        ),
+        Piece(
+            at: 47,
+            length: 27,
+            has: true,
+            content: asked_hex("4f676753000000000000000000008d1fcf9a01000000d81fc28102"),
+        ),
+        Piece(at: 74, length: 2, has: true, content: [255, 66]),
+        Piece(
+            at: 76,
+            length: 321,
+            has: true,
+            content: asked_hex(
+                "4f707573546167730c0000004c61766636312e372e313033080000001d000000656e636f6465723d4c61766336312e31392e313031206c69626f707573160000007469746c653d52686170736f647920696e20426c7565160000006172746973743d47656f72676520476572736877696e1b000000414c42554d4152544953543d566172696f7573206172746973747316000000616c62756d3d536f6c6f6e2044656d6f20536f6e677309000000646174653d313932340f000000545241434b4e554d4245523d372f37730000004445534352495054494f4e3d5061756c2057686974656d616e20616e642068697320436f6e63657274204f726368657374726120776974682047656f72676520476572736877696e2c207069616e6f2028566963746f722035353232352c2031393234293b207075626c696320646f6d61696e",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_72() can fail
+    let given_1: whole = 2722
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("524946469a0a000057415645666d742010") & asked_same(19, 0) & asked_hex("6461746153080000001f3e5d7c9bbad9f81c3b5a7998b7d6f5193857"),
+        ),
+        Piece(at: 12, length: 8, has: true, content: [102, 109, 116, 32, 16, 0, 0, 0]),
+        Piece(at: 36, length: 8, has: true, content: [100, 97, 116, 97, 83, 8, 0, 0]),
+        Piece(at: 2176, length: 8, has: true, content: [73, 68, 51, 32, 26, 2, 0, 0]),
+        Piece(
+            at: 2184,
+            length: 538,
+            has: true,
+            content: asked_hex("4944330300800000041041504943000000da000002696d6167652f6a70656703003100320000ffd8ff00e0030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a5158545858580000001f000002004c006500730020004d0069007300e9007200610062006c006500730000415049430000000e000002696d6167652f706e6700030000434f4d4d00000024006001656e67ff00fed6006400f6006e00270073002000570061006c0074007a000000feff00000054495432000000060000002831332900434f4d4d00000011000000656e674100dc6eef63f864e9203f203f54504532000000120000044d6f6f6e6c6967687420536f6e61746100545045310000000200000400545045310000000f000004c39664c3b66e27732057616c747a54414c42000000120000004d6f6f6e6c6967687420536f6e617461") & asked_same(51, 0),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_73() can fail
+    let given_1: whole = 1046
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4944330400100000033854504f53000000150000020034003200390034003900360037003200390036434f4d4d00000036000001656e67fffedc006e00ef0063",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 460,
+            has: true,
+            content: asked_hex(
+                "4944330400100000033854504f53000000150000020034003200390034003900360037003200390036434f4d4d00000036000001656e67fffedc006e00ef006300f8006400e9002000052620001f660000ffdc006e00ef006300f8006400e9002000052620001f6654504531000000100000032020737061636564206f7574202000415049430000015d00e70000015803696d6167652f6a7065670003313200ffd8ff00e0030a11181f262d343b424950575e656c737a81888f969da4abb2b9c0c7ced5dce3eaf1f8ff060d141b222930373e454c535a61686f767d848b9299a0a7aeb5bcc3cad1d8dfe6edf4fb020910171e252c333a41484f565d646b727980878e959ca3aab1b8bfc6cdd4dbe2e9f0f7fe050c131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a5158545045320000002a00830000002501ff00fe4d006f006f006e006c006900670068007400200053006f006e0061007400610000005444524300000006000003323030310054434f4e0000000a0000042828352929526f636b664c614300000022000000",
+            ),
+        ),
+        Piece(at: 460, length: 4, has: true, content: [0, 0, 0, 0]),
+        Piece(
+            at: 918,
+            length: 128,
+            has: true,
+            content: asked_hex(
+                "dbe2e9f0f7fe050c131a21282f363d444b525960676e757c838a91989fa6adb4bbc2c9d0d7dee5ecf3fa01080f161d242b323940474e555c636a71787f868d949ba2a9b0b7bec5ccd3dae1e8eff6fd040b121920272e353c434a51585f666d747b828990979ea5acb3bac1c8cfd6dde4ebf2f900070e151c232a31383f464d54",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_74() can fail
+    let given_1: whole = 846
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f676753000000000000000000000700000000000000000000000508abffff7d4f707573486561644f707573546167730c0000004c61766636302e332e313030",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000005"),
+        ),
+        Piece(at: 27, length: 5, has: true, content: [8, 171, 255, 255, 125]),
+        Piece(
+            at: 32,
+            length: 814,
+            has: true,
+            content: asked_hex("4f707573486561644f707573546167730c0000004c61766636302e332e3130300300000018000000454e434f4445523d4d6f6f6e6c6967687420536f6e617461570000004d455441444154415f424c4f434b5f504943545552453d4141414141774141414170706257466e5a5339716347566e41414141415545") & asked_same(26, 65) & asked_hex("2f2f592f773d3d14000000414c42554d4152544953543d486579204a756465001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c"),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_75() can fail
+    let given_1: whole = 2544
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex("664c614300000022") & asked_same(34, 0) & asked_hex("040000700c0000004c61766636302e332e3130300500"),
+        ),
+        Piece(at: 4, length: 4, has: true, content: [0, 0, 0, 34]),
+        Piece(at: 42, length: 4, has: true, content: [4, 0, 0, 112]),
+        Piece(
+            at: 46,
+            length: 112,
+            has: true,
+            content: asked_hex(
+                "0c0000004c61766636302e332e3130300500000006000000416c62756d3d0d000000414c42554d204152544953543d15000000594541523d313939392d31322d33315431303a30300a000000434f5645524152543d2116000000416c62756d3d4d6f6f6e6c6967687420536f6e617461",
+            ),
+        ),
+        Piece(at: 158, length: 4, has: true, content: [6, 0, 0, 45]),
+        Piece(
+            at: 162,
+            length: 45,
+            has: true,
+            content: asked_hex("000000030000000a696d6167652f6a706567000000023132") & asked_same(19, 0) & asked_hex("06ff"),
+        ),
+        Piece(at: 207, length: 4, has: true, content: [4, 0, 0, 117]),
+        Piece(
+            at: 211,
+            length: 117,
+            has: true,
+            content: asked_hex(
+                "0c0000004c61766636302e332e31303005000000080000006172746973743d4109000000594541523d3139383715000000444154453d313939392d31322d33315431303a303012000000434f4d4d454e543df09f988020736d696c65150000005449544c453d4c6573204d6973c3a97261626c6573",
+            ),
+        ),
+        Piece(at: 328, length: 4, has: true, content: [132, 0, 1, 149]),
+        Piece(
+            at: 332,
+            length: 405,
+            has: true,
+            content: asked_hex(
+                "0c0000004c61766636302e332e3130300500000014000000416c62756d3d2020737061636564206f7574202015000000444953434e554d4245523d3432393439363732393619000000434f4d4d454e543d4c6573204d6973c3a97261626c6573c3281600000047454e52453d4d6f6f6e6c6967687420536f6e61746115010000434f5645524152543d2f396a2f34414d4b455267664a6930304f304a4a554664655a57787a656f47496a356164704b7579756344487a745863342b72782b5038474452516249696b774e7a354654464e6159576876646e324569354b5a6f4b657574627a4479744859332b62743950734343524158486955734d7a70425345395758575272636e6d41683436566e4b4f717362692f78733355322b4c703850662b425177544769456f4c7a5939524574535757426e626e5638673471526d4a2b6d7262533777736e513139376c37505036415167504668306b4b7a49355145644f5656786a616e46346634614e6c4a7569716243337673584d30397268364f2f322f51514c45686b674a79343150454e4b5556673d",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_76() can fail
+    let given_1: whole = 1029
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f67675300000000000000000000070000000000000000000000060872ffffff6d4f707573486561644f707573546167730c0000004c61766636302e332e3130",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000006"),
+        ),
+        Piece(at: 27, length: 6, has: true, content: [8, 114, 255, 255, 255, 109]),
+        Piece(
+            at: 33,
+            length: 996,
+            has: true,
+            content: asked_hex(
+                "4f707573486561644f707573546167730c0000004c61766636302e332e313030050000000d000000434f5645524152543d2f773d3d09000000444154453d6162c3280800000047454e52453d31320f000000444953434e554d4245523d332f313215000000416c62756d3d4c6573204d6973c3a97261626c6573001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afce",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_77() can fail
+    let given_1: whole = 2746
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f67675300000000000000000000070000000000000000000000070551ffffffffff7f464c4143840000000c0000004c61766636302e332e313030030000000f",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000007"),
+        ),
+        Piece(at: 27, length: 7, has: true, content: [5, 81, 255, 255, 255, 255, 255]),
+        Piece(
+            at: 34,
+            length: 1361,
+            has: true,
+            content: asked_hex(
+                "7f464c4143840000000c0000004c61766636302e332e313030030000000f000000444154453d323032342d30352d31370d000000434f5645524152543d2f396a2f110000006172746973743df09f988020736d696c65001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f5193857",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_78() can fail
+    let given_1: whole = 1431
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f6767530000000000000000000007000000000000000000000007077bfffffffff701766f7262697303766f726269730c0000004c61766636302e332e313030",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000007"),
+        ),
+        Piece(at: 27, length: 7, has: true, content: [7, 123, 255, 255, 255, 255, 247]),
+        Piece(
+            at: 34,
+            length: 1397,
+            has: true,
+            content: asked_hex(
+                "01766f7262697303766f726269730c0000004c61766636302e332e31303005000000070000006172746973743d0e000000444953434e554d4245523d6162631f0000004445534352495054494f4e3dc39c6ec3af63c3b864c3a920e2988520e6989f08000000416c62756d3d313210000000416c62756d3df09f988020736d696c65001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_79() can fail
+    let given_1: whole = 1496
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 64,
+            has: true,
+            content: asked_hex(
+                "4f676753000000000000000000000700000000000000000000000805ff25ffffffff907f464c4143840000000c0000004c61766636302e332e31303009000000",
+            ),
+        ),
+        Piece(
+            at: 0,
+            length: 27,
+            has: true,
+            content: asked_hex("4f6767530000000000000000000007000000000000000000000008"),
+        ),
+        Piece(at: 27, length: 8, has: true, content: [5, 255, 37, 255, 255, 255, 255, 144]),
+        Piece(
+            at: 35,
+            length: 1461,
+            has: true,
+            content: asked_hex("7f464c4143840000000c0000004c61766636302e332e313030090000000a0000005449544c453d283133290e000000545241434b4e554d4245523d2b3707000000594541523d61620c000000545241434b4e554d4245523d670000004d455441444154415f424c4f434b5f504943545552453d4141414141774141414170706257466e5a5339716347566e414141414556527959574e724148647064476767626d39315a326830") & asked_same(26, 65) & asked_hex("553d15000000414c42554d204152544953543d486579204a7564651d000000414c42554d204152544953543d4d6f6f6e6c6967687420536f6e6174611f0000004445534352495054494f4e3d547261636b00776974687f6e6f75676874c32805000000444154453d001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91dc75b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f73a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e70b2a496887a6c5e40827466584a3c2e10524436281a0bfde0221405f7e9dbcdbfa1e3d5c7b9ab9d8f71b3a597897b6d5f41837567594b3d2f11534537291b0cfee1231506f8eadcceb0f2e4d6c8baac9e80c2b4a6988a7c6e50928476685a4c3e20625446382a1c0df032241607f9ebddc001f3e5d7c9bbad9f81c3b5a7998b7d6f51938577695b4d3f21635547392b1d0ef133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e74a0b2a496887a6c5e40827466584a3c2e10524436281a0"),
+        ),
+        Piece(
+            at: 1368,
+            length: 128,
+            has: true,
+            content: asked_hex(
+                "133251708faecdec102f4e6d8cabcae90d2c4b6a89a8c7e60a29486786a5c4e30726456483a2c1e004234261809fbedd01203f5e7d9cbbdaf91d3c5b7a99b8d7f61a39587796b5d4f31736557493b2d1f01433527190afceed11304f6e8daccbea0e2d4c6b8aa9c8e74a0b2a496887a6c5e40827466584a3c2e10524436281a0",
+            ),
+        ),
+    ]
+    let said_here = try song_tags(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: whole = 340
+    let given_2: list of Piece = []
+    let said_here = tiff_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: whole = 116
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 116,
+            has: true,
+            content: asked_hex(
+                "4d4d002a000008000301120003000000010003000001320002000000140000003287690004000000010000004500000000323032343a3035000000000000000000000000000190040002000000140000005700000000323230303a30313a303130303a30303a303000ffdb004301010101010101",
+            ),
+        ),
+    ]
+    let said_here = tiff_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: whole = 345
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 345,
+            has: true,
+            content: asked_hex("49492a0008000000030069870400010000004600000032010200140000003200000012010300010000000800000000000000323032313a30363a33322030303a30303a303000010004900200140000005800000000000000323139393a31323a33312030303a30303a303000ffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9bffd9"),
+        ),
+    ]
+    let said_here = tiff_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: whole = 349
+    let given_2: list of Piece = [
+        Piece(
+            at: 0,
+            length: 349,
+            has: true,
+            content: asked_hex("4d4d002a00000008000301120003000000010009000001320002000000140000003287690004000000010000003d00000000323032343a30353a313700000190030002000000140000004f00000000323032313a30363a33322030303a30303a303000ffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6a7a8ffd9"),
+        ),
+    ]
+    let said_here = tiff_turn(given_1, given_2)
+    show "{said_here}"
+end
+
+function told_1() returns list of Piece
+    return [
+        Piece(
+            at: 0,
+            length: 358,
+            has: true,
+            content: asked_hex("ffd8ffffe1007445786966000049492a0008000000030069870400010000004600000032010200140000003200000012010300010000000800000000000000323032313a30363a33322030303a30303a303000010004900200140000005800000000000000323139393a31323a33312030303a30303a303000ffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9bffd9"),
+        ),
+    ]
+end
+
+function told_2() returns list of Piece
+    return [
+        Piece(
+            at: 0,
+            length: 368,
+            has: true,
+            content: asked_hex("ffd8ffe1007445786966000049492a000800000003003201020014000000320000006987040001000000460000000f010200040000004f4b4f0000000000323139393a31323a33312030303a30303a303000010003900200140000005800000000000000323230303a30313a30312030303a30303a303000ffdb0043") & asked_same(65, 1) & asked_hex("ffda0008010100003f00000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9fa0a1a2a3a4a5a6ffd9"),
+        ),
+    ]
+end

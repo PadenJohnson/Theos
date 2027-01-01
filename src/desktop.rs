@@ -5296,11 +5296,11 @@ impl Desktop {
         c.round_rect(b.x, b.y, b.w, b.h, 12, rgb(255, 255, 255));
         c.text(b.x + 24, b.y + 20, "Use parts of Theos built here?", Size::Medium, true, rgb(40, 44, 52));
         let lines = [
-            "The Terminal asks to use parts of Theos that are built on this",
-            "computer, from files that were changed here. Such a part is Theos",
+            "Theos's parts can be built on this computer, with `build` in the",
+            "Terminal, from files that were changed here. Such a part is Theos",
             "itself: it sees what Theos sees. Allow it only if you, or somebody",
             "you trust, changed those files. It's for this computer alone, and",
-            "`build off` in the Terminal puts every part back.",
+            "turning it off in Settings (This PC) puts every part back.",
         ];
         for (i, l) in lines.iter().enumerate() {
             c.text(b.x + 24, b.y + 62 + i as i32 * 24, l, Size::Small, false, rgb(90, 96, 106));

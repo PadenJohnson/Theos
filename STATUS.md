@@ -33,16 +33,20 @@ has to be carried back by hand. So the goal is measured from that side too:
    else. (Measure: lines of Rust left. 308,000 today.)
 2. **Built where it runs.** A change to Theos is made, built and started on Theos.
    (Measure: what still has to be built on another system. All of it at first; since 31
-   December a part in Bravo can be changed and built on Theos, by the Rust compiler in it.)
+   December a part in Bravo can be changed and built on Theos, and since 1 January 2027 by
+   Theos's own compiler, which can be changed and built there too.)
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi; for a part changed
    on Theos with `build`, 5 milliseconds and up.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,595 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 51 checks, and since 1 January 2027
+   `build test`: some 3,900 questions to 48 parts and 257 programs of the language's tests.
+   1,711 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
-   wherever it's built, so a build can be trusted without trusting the builder.
+   wherever it's built, so a build can be trusted without trusting the builder. (Since 1
+   January 2027 `build check` shows it on Theos for 48 parts in Bravo and the compiler.)
 
 (That this is what the sentence about AI means is my reading; the goal itself is as asked.)
 
@@ -239,6 +243,43 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: what's built is sealed, a switch in Settings, and the apps'
+  parts** (1 January 2027). What was left of step 2 of the road. With Secure Boot on, what
+  `build` keeps is sealed with a key that only this computer has: made by the boot loader, kept
+  in the firmware where nothing that runs later can read it. A part changed on the stick by
+  somebody else, or built on another computer, isn't used; nor is anything kept where there's
+  no such key, since an older loader would otherwise be a way around it. Settings > This PC has
+  the switch (**Parts built on this computer**). And the parts that apps carry, the PDF
+  reader, its window and the films' reader, are built by `build` like the kernel's: 48 in
+  all. Walked through in the test machine, an emulated PC with Secure Boot among them; the
+  seal not yet on a real computer, and it needs the new boot loader, which the stick gets
+  when its owner says so. (`loader/src/ownkey.rs`, `src/own.rs`, `src/partrun.rs`.)
+- **Theos building itself: a part tried on Theos before it's used, and the language's tests
+  run there** (1 January 2027). Step 3 begun. Theos carries some 3,900 questions for its 48
+  parts in Bravo, picked from what their checks ask so that they take the most ways through
+  each part, with the answers. `build` asks them of a changed part: one that stops is refused,
+  one that answers otherwise is used and the difference shown; a changed compiler has to get
+  257 programs of the language's tests right too. `build test` asks everything in use (14
+  seconds on the Pi 5), `build anyway` overrules. They find 63 in a hundred of planted
+  mistakes, where the whole checks on Linux find nine in ten. (`src/questions.rs`,
+  `src/parts/questions/`, `tools/bravotest/src/questioncheck.rs`, `tools/share.py questions`.)
+- **Calls that change a record's field, in machine code** (1 January 2027). `add(change
+  board.cells, 5)` and a call of a function of one's own handed a field or a list's item to
+  change were the interpreter's: machine code stopped there, 17 million times while the
+  compiler compiled everything. Now both makers, the Rust and the Bravo one, hand the field
+  over themselves. The compiler in Bravo is a sixth quicker by it (itself in 2.5 seconds from
+  3.0, every Bravo file in 36.6 from 40); any part that keeps what it knows in a record gains
+  the same way. Found on the way, and mended: in a program of more than 256 values written
+  out, machine code on ARM looked at the wrong one's kind before reading the right one, and
+  left the work to the interpreter for nothing (no answer was ever wrong). (`src/bravo/maker.rs`, `compiler_make.bravo`.)
+- **Theos building itself: what Theos builds with is its own compiler, and the Rust one
+  leaves the kernel** (1 January 2027). `build` in the Terminal makes Theos's parts with the
+  compiler written in Bravo, carried in the kernel as one more part, and 16,600 lines of
+  Rust are no longer in the kernel. The compiler can be changed on Theos like any other part:
+  a changed one is used once it has made itself the same twice over. New: `build check`, which
+  makes all 45 parts and the compiler itself again from the sources Theos carries and holds
+  every byte to what's in use (9 seconds on the Pi 5). A build goes on beside everything
+  else, and Esc stops it. (`src/own.rs`, `src/parts/compiler.bravo`, `src/bravo/maker.rs`.)
 - **Theos building itself: machine code made by the compiler in Bravo, and the compiler
   compiling itself** (31 December, night): **step 1 of the road is done.** The third and
   last stage, seven pieces and 8,038 lines: ARM's instructions and a PC's as bytes, what
@@ -1206,7 +1247,7 @@ Newest first; each has its account, with figures, in
   on numbers: the one form any chip can be made code for, and the form the processor now
   works out. The 3D core's lit shader, written in Bravo, gives the picture the Rust one
   gives bit for bit (36 pictures, 662,684 dots), in the tool and inside Theos on both
-  kinds of computer (`selftest=shade`). It isn't quick enough yet to take the Rust
+  kinds of computer (the Terminal's `selftest`). It isn't quick enough yet to take the Rust
   shaders' place: 1.4 to 1.6 times their time where triangles are big, 2.4 to 3.2 times
   on a finely made ball, where most of the time goes on telling instructions apart.
   Nothing of Theos draws with one yet, and no chip's driver takes the form yet.
@@ -1829,20 +1870,26 @@ building itself", which says where it stands). Step 1, the compiler in Bravo, an
 version of step 2, `build` in the Terminal, were finished on 31 December. In this order
 from here:
 
-1. **The compiler in Bravo builds Theos's parts on Theos.** The kernel carries it as one
-   more part, made ready and with machine code, and `build` asks it, with the Rust one
-   beside it at first to hold each answer to. Then the Bravo app and the Terminal's `run`.
-   Then the Rust compiler goes from the kernel: some 20,000 lines less, and the first large
-   piece of Theos that's Bravo through and through.
-2. **Its speed**, which decides how soon that can be: it takes six times as long as
-   the Rust does (40 seconds for every Bravo file there is, 3.0 for itself). First a call
-   that hands over a record's field to be changed, which the interpreter still does, 17
-   million times there: machine code for it is a gain for every part. Counting what its
-   machine code asks of Rust says where to begin.
-3. **Step 3, begun**: the language's own tests run on Theos by `test`, so that `build` can
-   hold a part to its checks before using it.
-4. What's left of step 2: the parts the apps carry, what's kept signed for Secure Boot's
-   sake, a row in Settings.
+1. *Done 1 January 2027:* **the compiler in Bravo builds Theos's parts on Theos**, and the
+   Rust one is out of the kernel. Left of it: the Bravo app and the Terminal's `run` and
+   `check`, which still carry the Rust one (it's what makes them quick: six times), and the
+   formulas in Documents.
+2. **Its speed**, which decides how soon that can be: it takes some five times as long as
+   the Rust does (37 seconds for every Bravo file there is, 2.5 for itself). *Done 1 January
+   2027:* calls that hand over a record's field to be changed, which were the interpreter's.
+   What's left there is 1.2 million times out of machine code where it was 17 million, in
+   many small kinds; counting them says which is next.
+3. *Done 1 January 2027:* **step 3, begun**: a changed part is asked what the one before it
+   was asked, before `build` uses it, and `build test` runs the language's tests on Theos. Left:
+   better questions for the parts that read long data (fonts, listening, exFAT, songs, MPEG),
+   and the parts' whole checks.
+4. *Done 1 January 2027:* what was left of step 2: the parts the apps carry, a seal for Secure
+   Boot's sake, a switch in Settings. Left: the seal tried on a real computer (it needs the new
+   boot loader on the stick), and the programs Theos ships.
+5. **Step 4: the sources kept, compared and carried on Theos.** What's changed there has no
+   history and no way to another computer yet but copying the folder.
+6. **Step 5a: every instruction as machine code**, the first piece of Bravo with no Rust under
+   it, and the 1.2 million above with it.
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
@@ -2068,13 +2115,13 @@ possible or much cheaper. Sizes are the Rust that's replaced, in lines, on 30 De
 2026. The account of each finished step goes in [docs/development.md](docs/development.md)
 under "Theos building itself".
 
-**Where it stands: step 1 done on 31 December 2026, and step 2's first version with it.
+**Where it stands: steps 1 and 2 done (31 December 2026 and 1 January 2027) and step 3 begun.
 The compiler in Bravo takes a program from its text to its machine code, for ARM's
 processors and for a PC's, and what it makes is the same bytes as the Rust's, for every
 program in the repository (itself among them: it compiles itself) and for some 64,000 made
-up. And a part of Theos can be changed, built and used on the computer Theos runs on. Next:
-the compiler in Bravo doing that building, in place of the Rust one (step 2's first line
-of what's left).**
+up. Any of 48 parts of Theos, the compiler among them, can be changed on the computer Theos
+runs on, built there by that compiler, tried, and used. Next: step 4, and the first piece of
+step 5.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -2246,18 +2293,23 @@ of what's left).**
    point at which Theos sustains itself, for the 86,000 lines that are Bravo, and it
    doesn't wait for the Rust to be gone.** **First version done 31 December 2026**
    (`src/own.rs`; "a part changed, built and used on the computer it runs on" in
-   docs/development.md): all of that, for the kernel's 45 parts that are asked by name,
-   compiled by the Rust compiler the kernel has in it, off until the person allows it. Left:
-   the compiler of step 1 in that one's place; the parts the apps carry (the PDF reader's,
-   the films') and the programs Theos ships; what's kept signed with a key of the
-   computer's own, for Secure Boot's sake; a row in Settings; a part's own checks run
-   before it's used (step 3).
+   docs/development.md): all of that, for the 45 parts the kernel asks by name,
+   off until the person allows it; **since 1 January 2027 compiled by the compiler of step 1**,
+   itself one of the parts that can be changed, and the Rust one gone from the kernel. **The
+   same day**: the parts the apps carry (the PDF reader's two and the films'), so 48; what's
+   kept sealed with a key of the computer's own, for Secure Boot's sake; a switch in Settings; a
+   part asked before it's used (step 3). Left: the programs Theos ships; the seal tried on a
+   real computer.
 3. **The checks run on Theos.** `tools/bravotest` is 28,000 lines of Rust on Linux. The
    language's tests and each part's own checks become programs in Bravo that the
    Terminal runs (`selftest` today), with the files they read (made-up volumes, songs, films,
    fonts) on the stick or made by a Bravo program there. *Done when:* that command on Theos
    runs every check `bravotest` runs, and says the same. First: the language's 1,126 and
-   the compiler's own (step 1's), so that step 2's `build` can refuse what doesn't pass.
+   the compiler's own (step 1's), so that step 2's `build` can refuse what doesn't pass. **Begun 1 January 2027** ("a part tried
+   on Theos before it's used" in docs/development.md): some 3,900 questions picked from the
+   parts' checks, and 257 programs of the language's tests, asked by `build` and `build test`.
+   They find 63 of 100 planted mistakes. Left: the parts that read long data, and the
+   checks' own made-up files and references.
 4. **Sources kept, compared and carried on Theos.** Writing Theos on Theos needs what git
    gives: what changed, since when, and the way back. A part of Theos in Bravo that keeps
    every saved state of the source tree, shows what differs between two, goes back to one,

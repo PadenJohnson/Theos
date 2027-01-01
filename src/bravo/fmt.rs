@@ -11,6 +11,7 @@ use alloc::format;
 use alloc::string::String;
 
 use super::ast::*;
+use super::lex::quoted;
 
 pub fn program(p: &Program) -> String {
     let mut w = Writer { out: String::new() };
@@ -53,21 +54,6 @@ fn ty(t: &TypeExpr) -> String {
         TypeExpr::List(t) => format!("list of {}", ty(t)),
         TypeExpr::Table(k, v) => format!("table of {} to {}", ty(k), ty(v)),
         TypeExpr::Maybe(t) => format!("maybe {}", ty(t)),
-    }
-}
-
-/// A text's letters as they're written between quotes.
-pub(crate) fn quoted(s: &str, out: &mut String) {
-    for c in s.chars() {
-        match c {
-            '\n' => out.push_str("\\n"),
-            '\t' => out.push_str("\\t"),
-            '\r' => out.push_str("\\r"),
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '{' => out.push_str("\\{"),
-            _ => out.push(c),
-        }
     }
 }
 

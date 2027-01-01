@@ -53,8 +53,9 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// 1, 2 or 4 bytes written out are sums that machine code does, as `unsigned` is; 18 and
 /// 19: a number read out of bytes with how many in a place of its own, and `text_at`, are
 /// sums of their own; 20: a record's fields and what a case holds are in one piece of
-/// memory with their count).
-const FORMAT: u16 = 20;
+/// memory with their count; 21: machine code hands over a record's field to be changed, which
+/// the interpreter has to know how to put back).
+const FORMAT: u16 = 21;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -772,6 +773,32 @@ fn with_header(code: &Code, machine: Option<&[u8]>, processor: u8, lay: [u8; sup
         None => 0usize.put(&mut w),
     }
     w.0
+}
+
+/// Whether a program's bytes with its machine code among them (`inside`: as the compiler in
+/// Bravo gives them) are the same program, byte for byte, as `made` with its machine code kept
+/// apart (`to_bytes_for`'s `apart`).
+#[allow(dead_code)]
+pub fn same_apart(inside: &[u8], made: &[u8], machine: &[u8]) -> bool {
+    if machine.is_empty() {
+        return inside == made;
+    }
+    let mut len = Out(Vec::new());
+    machine.len().put(&mut len);
+    let Some(head) = made.len().checked_sub(len.0.len() + 8).filter(|head| *head >= HEADER && inside.len() == *head + len.0.len() + machine.len()) else { return false };
+    let (one, other) = (&inside[..head], &made[..head]);
+    one[..13] == other[..13] && one[13] == 1 && other[13] == 2 && one[14..] == other[14..] && inside[head..head + len.0.len()] == len.0[..] && made[head..head + len.0.len()] == len.0[..] && inside[head + len.0.len()..] == *machine
+}
+
+/// The same where the machine code kept apart isn't at hand: by its length and its sum, which
+/// `made` ends with.
+#[allow(dead_code)]
+pub fn same_summed(inside: &[u8], made: &[u8]) -> bool {
+    if made.len() < HEADER + 9 || made[13] == 0 {
+        return inside == made;
+    }
+    let head = made.len() - 8;
+    made[13] == 2 && inside.len() > head && inside[13] == 1 && inside[..13] == made[..13] && inside[14..head] == made[14..head] && sum_of(&inside[head..]).to_le_bytes() == made[head..]
 }
 
 /// A program made ready, from its bytes: its machine code (if it has some, and it's for

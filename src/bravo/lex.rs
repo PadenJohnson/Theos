@@ -416,3 +416,18 @@ fn text(c: &[char], line: u32, col: u32) -> Result<(Vec<TextPart>, usize), Probl
     }
     Ok((parts, j))
 }
+
+/// A text's letters as they're written between quotes.
+pub(crate) fn quoted(s: &str, out: &mut String) {
+    for c in s.chars() {
+        match c {
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '\r' => out.push_str("\\r"),
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '{' => out.push_str("\\{"),
+            _ => out.push(c),
+        }
+    }
+}

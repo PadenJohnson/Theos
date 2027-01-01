@@ -9,15 +9,19 @@ real = { path = "../../src/math/real" }
 
 # `watched`: a build in which the interpreter looks, at every instruction it carries out, at
 # what each working place of the frame really holds against what the maker of machine code
-# would go by there (src/bravo/native.rs: `Believed`). `bravotest watched` runs the programs
+# would go by there (src/bravo/maker.rs: `Believed`). `bravotest watched` runs the programs
 # of tests/run and the kernel's parts' checks so; a build without it answers that it isn't one.
 [features]
 watched = []
 # `counted`: a build that counts how many times each instruction was asked of Rust by
-# machine code (src/bravo/native.rs: `asked`), and says the most asked as the tool ends
+# machine code (src/bravo/maker.rs: `asked`), and says the most asked as the tool ends
 # (`ASKED=N`: the N most; 40 as it's left). For finding what to teach the makers of machine
 # code next; acpitest and doctest have the same.
 counted = []
 
 [profile.release]
 overflow-checks = true
+
+# (Set only in the kernel's own build, which leaves the compiler out of src/bravo.)
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(theos_kernel)"] }

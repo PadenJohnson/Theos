@@ -633,12 +633,17 @@ end
 -- with their sign), one without a sign, and back. (How far on is counted in numbers.)
 function arm_load_sized(change a: Asm, r: whole, base: whole, at: whole, size: whole)
     var op = 0x3940_0000
+    var from = arm_reg(base)
     if size is 2 then
         op = 0x7980_0000
     else if size is 4 then
         op = 0xb980_0000
+    else if at >= 4096 then
+        -- (Further than a byte's load reaches: the twelve bits above added first.)
+        arm_put(change a, 0x9140_0000 + bits_and(at div 4096, 4095) * 1024 + from * 32 + arm_t)
+        from = arm_t
     end
-    arm_put(change a, op + bits_and(at div size, 4095) * 1024 + arm_reg(base) * 32 + arm_reg(r))
+    arm_put(change a, op + bits_and(at div size, 4095) * 1024 + from * 32 + arm_reg(r))
 end
 
 function arm_load_wide(change a: Asm, r: whole, base: whole, at: whole, size: whole)

@@ -1,0 +1,1046 @@
+-- What `udf` is asked to see that it still does what it did (src/questions.rs), and
+-- udf.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use drive
+use machine
+use "udf"
+
+function put_there(place: whole, b: list of byte)
+    if not write_drive(place, b) then
+        show "it can't be put there"
+    end
+end
+
+function that_is_all()
+    if not flush_drive() then
+        show "the drive isn't ready"
+    end
+end
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function asked_same(n: whole, b: whole) returns list of byte
+    var out: list of byte = []
+    repeat n times
+        add(change out, b)
+    end
+    return out
+end
+
+function question_1() can fail
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let given_2: list of whole = [0, 2]
+    let given_3: whole = 2
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_2() can fail
+    let given_1: Volume = told_1()
+    let given_2: list of whole = [1, 234897663]
+    let given_3: whole = 234897663
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_3() can fail
+    put_there(
+        530432,
+        asked_hex("05010200b70000002d79a800020000000000000004000000010000040000000000003002ffffffffffffffffa51400000200000000000000e4000000000000000100000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(31, 0) & asked_hex("08000000e400000003") & asked_same(1867, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let given_2: list of whole = [0, 2]
+    let given_3: whole = 2
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_4() can fail
+    put_there(
+        550912,
+        asked_hex("05010200ba000000af4fa8000c0000000000000004000000010000040000000000003002ffffffffffffffffa51400000200000000000000a4440000000000000900000000000000d41eea070c1717122e000000d41eea070c1717122e000000d41eea070c1717122e00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0d010000000000000000000008000000a44400000d") & asked_same(1867, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let given_2: list of whole = [0, 12]
+    let given_3: whole = 12
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_5() can fail
+    put_there(
+        532480,
+        asked_hex("0a010300e7000100b92cf0000300000000000000040000000100000400000000000001ffe400000000000000a53c00000100000000000000280000000000000028000000000000000000000000000000101fea070c0217161b020015101fea070c0217161b020015101fea070c0217161b020015101fea070c0217161b02001501") & asked_same(40, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(18, 0) & asked_hex("28000000010103004e00010063ca18000300000001000a000008000003") & asked_same(1807, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 7480)], vat: [], meta: [])
+    let given_2: list of whole = [0, 3]
+    let given_3: whole = 3
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_6() can fail
+    put_there(
+        532480,
+        asked_hex("0a010300e7000100b92cf0000300000000000000040000000100000400000000000003000000000000000000a53c00000100000000000000280000000000000028000000000000000000000000000000101fea070c0217161b020015101fea070c0217161b020015101fea070c0217161b020015101fea070c0217161b02001501") & asked_same(40, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(18, 0) & asked_hex("28000000010103004e00010000ff18000300000001000a000008000003") & asked_same(1807, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 7480)], vat: [], meta: [])
+    let given_2: list of whole = [0, 3]
+    let given_3: whole = 3
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_7() can fail
+    put_there(
+        2752512,
+        asked_hex("0a0103008c0001001a43f0003000000000000000040000000100000400000000000003000000000000000000a53c000001000000000000002800eeff1000000028000000000000000000000000000000101fea070c0217160c145210101fea070c0217160c145210101fea070c0217160c145210101fea070c0217160c14521001") & asked_same(40, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(18, 0) & asked_hex("2800000001010300c5000100304718003000000001000a000008000030") & asked_same(1807, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 1296, length: 6432)], vat: [], meta: [])
+    let given_2: list of whole = [0, 48]
+    let given_3: whole = 48
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_8() can fail
+    put_there(
+        528384,
+        asked_hex("0a010300ec000100b339f0000100000000000000040000000100000400000000000003000000000000000000a53c00000100000000000000280000000000000028000000000000000000000000000000101fea070c0217160c100320101fea070c0217160c100320101fea070c0217160c100320101fea070c0217160c10032001") & asked_same(40, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(18, 0) & asked_hex("2800000001010300270001007f8918000100000001000a00000800000100000001") & asked_same(1803, 0),
+    )
+    that_is_all()
+    let given_1: Volume = told_1()
+    let given_2: list of whole = [1, 1]
+    let given_3: whole = 1
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_9() can fail
+    put_there(
+        10760192,
+        asked_hex("05010200f4000000a599a800060000000000000004000000010000040000000000003002ffffffffffffffffa5140000010000000000000028000000000000000100000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("070100000000000000000000080000002800000007") & asked_same(1867, 0),
+    )
+    put_there(
+        10762240,
+        asked_hex(
+            "01010200cc000000476218000700000001000a000008000002000000010000000000000000000000",
+        ),
+    )
+    that_is_all()
+    let given_1: Volume = told_2()
+    let given_2: list of whole = [1, 6]
+    let given_3: whole = 6
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_10() can fail
+    put_there(
+        542720,
+        asked_hex("050102003a000000bac8a800080000000000000004000000010000040000000000003002ffffffffffffffffa5140000020000000000000054000000000000000100000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("090100000000000000000000080000005400000009") & asked_same(1867, 0),
+    )
+    put_3()
+    put_4()
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let given_2: list of whole = [0, 8]
+    let given_3: whole = 8
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_11() can fail
+    put_4()
+    put_there(
+        548864,
+        asked_hex(
+            "01010200bc000000c3d218000b00000001000a0000080000080000000000000009010000000000000101020079000000003238000b0000000100001f0008000020000000000000002101000000001000300031002020130020005300740069006e006b00660069007300740020000000",
+        ),
+    )
+    put_there(
+        591872,
+        asked_hex("05010200a4000000fcd8a800200000000000000004000000010000050000000000003002ffffffffffffffff84100000010000000000000002000000000000000100000000000000d41eea070c1717122e000000d41eea070c1717122e000000d41eea070c1717122e00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("2101000000000000000000000800000002000000fc06") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let given_2: list of whole = [0, 10]
+    let given_3: whole = 10
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_12() can fail
+    put_there(
+        15798272,
+        asked_hex("05010200b70000008c79a800020000000000000004000000010000040000000000003002ffffffffffffffffa51400000200000000000000e4000000000000000100000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(31, 0) & asked_hex("08000000e400000003") & asked_same(1867, 0),
+    )
+    put_there(
+        15800320,
+        asked_hex(
+            "01010200c8000000476218000300000001000a00000800000200000001000000000000000000000001010200150000007c62300003000000010000170008000006000000010000000701000000000830312054686520456e7465727461696e65722e6d703300000001010200fd000000ddf52400030000000100020e0008000004000000010000000501000000000846616d696c792050686f746f7301010200390000005b9f3800030000000100001f000800000700000001000000080100000000085265756e696f6e206e6f74657320666f722065766572796f6e652e747874000000",
+        ),
+    )
+    put_there(
+        15806464,
+        asked_hex("05010200aa000000e90ba800060000000000000004000000010000050000000000003002ffffffffffffffff84100000010000000000000043554b00000000006b09000000000000d41eea070b1e0e172b000000d41eea070b1e0e172b000000d41eea070b1e0e172b00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0701000000000000000000000800000043554b0013") & asked_same(1867, 0),
+    )
+    put_there(
+        15802368,
+        asked_hex("0501020071000000d5e8a800040000000000000004000000010000040000000000003002ffffffffffffffffa5140000010000000000000024010000000000000100000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("050100000000000000000000080000002401000005") & asked_same(1867, 0),
+    )
+    put_there(
+        15808512,
+        asked_hex("050102003100000089f1a800070000000000000004000000010000050000000000003002ffffffffffffffff8410000001000000000000002f000000000000000100000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("080100000000000000000000080000002f0000007e09") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(
+        maps: [Map(kind: 1, start: 257, length: 7467), Map(kind: 3, start: 0, length: 7466)],
+        vat: [],
+        meta: [15794176, 3116, 15798272, 18205, 8171520, 7622314],
+    )
+    let given_2: list of whole = [1, 2]
+    let given_3: whole = 2
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_13() can fail
+    put_there(
+        534528,
+        asked_hex("0501020071000000d5e8a800040000000000000004000000010000040000000000003002ffffffffffffffffa5140000010000000000000000010000000000000100000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("050100000000000000000000080000002401000005") & asked_same(1867, 0),
+    )
+    put_there(
+        536576,
+        asked_hex(
+            "01010200ca000000476218000500000001000a000008000002000000000000000000000000000000010102009f0000001f532400050000000100000b00080000080000000000000009010000000008617574756d6e2e6a706700000001010200af0000000b7b2000050000000100000a0008000009000000000000000a0100000000086669656c642e6a7067010102000d00000068782400050000000100000b000800000a000000000000000b010000000008666f726573742e6a7067000000010102006800000053ec20000500000001000009000800000b000000000000000c010000000008736e6f772e6a70670001010200d0000000792a240005000000",
+        ),
+    )
+    put_there(
+        542720,
+        asked_hex("05010200b2000000b248a800080000000000000004000000010000050000000000003002ffffffffffffffff8430790001000000000000008f3f050000000000a800000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("090100000000000000000000080000008f3f05007f09") & asked_same(1866, 0),
+    )
+    put_5()
+    put_6()
+    put_7()
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let given_2: list of whole = [0, 4]
+    let given_3: whole = 4
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_14() can fail
+    put_8()
+    put_there(
+        536576,
+        asked_hex(
+            "01010200ca000000476218000500000001000a000008000002000000000000000000000000000000010102009f0000001f532400050000000100000b00080000080000000000000009010000000008617574756d6e2e6a706700000001010200af0000000b7b2000050000000100000a0008000009000000000000000a0100000000086669656c642e6a7067010102000d00000068782400050000000100000b000800000a000000000000000b010000000008666f726573742e6a7067000000010102006800000053ec20000500000001000009000800000b000000000000000c010000000008736e6f772e6a70670001010200d0000000792a2400050000000100000b000800000c000000000000000d8100015e000873756e7365742e6a7067000000",
+        ),
+    )
+    put_9()
+    put_5()
+    put_6()
+    put_7()
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let given_2: list of whole = [0, 4]
+    let given_3: whole = 4
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_15() can fail
+    put_8()
+    put_there(
+        536576,
+        asked_hex(
+            "01010200ca000000476218000500000001000a000008000002000000000000000000000000000000010102009f0000001f532400050000000100000b00080000080000000000000009010000000008617574756d6e2e6a706700000001010200af0000000b7b2000050000000100000a0008000009000000000000000a0100000000086669656c642e6a7067010102000d00000068782400050000000100000b000800000a000000000000000b010000000008666f726573742e6a7067000000010102006800000053ec20000500000001000009000800007d980000000000000c010000000008736e6f772e6a70670001010200d0000000792a2400050000000100000b000800000c000000000000000d01000000000873756e7365742e6a7067000000",
+        ),
+    )
+    put_9()
+    put_5()
+    put_6()
+    put_10()
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let given_2: list of whole = [0, 4]
+    let given_3: whole = 4
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_16() can fail
+    put_8()
+    put_there(
+        536576,
+        asked_hex(
+            "01010200ca000000476218000500000001000a000008000002000000000000000000000000000000010102009f0000001f532400050000000100000b00080000080000000000000009010000000008617574756d6e2e6a706700000001010200af0000000b7b2000050000000100000a0008000009000000000000000a0100000000086669656c642e6a7067010102000d00000068782400050000000100000b000800000a000000000000000b010000000008666f726573742e6a7067000000010102006800000053ec20000500000001000009000800000b000000000000000c010000000008736e6f772e6a70670001010200d0000000792a2400050000000100000b000800000c000000000000000d01000000000873756e7365742e6a7067000000",
+        ),
+    )
+    put_9()
+    put_5()
+    put_6()
+    put_there(
+        548864,
+        asked_hex("05010200360000005e1da8000b0000000000000004000000010000050000000000003002ffffffffffffffff84100000010000000000000065c90400000000009a00000000000000d41eea070b1e0e172a000000d41ed305ff1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0c01000000000000000000000800000065c90400910c") & asked_same(1866, 0),
+    )
+    put_10()
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let given_2: list of whole = [0, 4]
+    let given_3: whole = 4
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_17() can fail
+    put_there(
+        630784,
+        asked_hex("050102003a000000bac8a800080000000000000004000000010000040000000000003002ffffffffffffffffa5140000020000000000000054000000000000000100000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("090100000000000000000000080000005400000009") & asked_same(1867, 0),
+    )
+    put_3()
+    put_there(
+        888832,
+        asked_hex("050102001d0000002142a8000a0000000000000004000000010000040000000000003002ffffffffffffffffa5140000010000000000000070000000000000000100000000000000d41eea070c1717122e000000d41eea070c1717122e000000d41eea070c1717122e00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0b010000000000000000000008000000700000000b") & asked_same(1867, 0),
+    )
+    that_is_all()
+    let given_1: Volume = told_11()
+    let given_2: list of whole = [0, 8]
+    let given_3: whole = 8
+    let given_4: whole = 0
+    let said_here = try entries(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_18() can fail
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_19() can fail
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 3583)], vat: [], meta: [])
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_20() can fail
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 7480)], vat: [], meta: [])
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_21() can fail
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 1296, length: 6432)], vat: [], meta: [])
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_22() can fail
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 1312, length: 6400)], vat: [], meta: [])
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_23() can fail
+    let given_1: Volume = told_1()
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_24() can fail
+    let given_1: Volume = Volume(
+        maps: [Map(kind: 1, start: 288, length: 7712), Map(kind: 2, start: 288, length: 0)],
+        vat: [0, 0, 0, 0, 1, 0, 0, 0],
+        meta: [],
+    )
+    let said_here = try free(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800080fa5600000080000030") & asked_same(2019, 0),
+    )
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    put_there(524288, asked_same(2048, 0))
+    put_there(
+        4093952,
+        asked_same(1536, 0) & asked_hex("0200030091000100df5df0013f1f0000002000006000000000200000a01e") & asked_same(482, 0),
+    )
+    put_there(3569664, asked_same(2048, 0))
+    that_is_all()
+    let given_1: whole = 2000
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_14()
+    put_there(
+        71680,
+        asked_hex("060002000800000046e8ae012300000003000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0300ff0000002a4f5354412055444620436f6d706c69616e74000000000201030000000000001000000000000000000000000000000600000001000000002a67656e69736f696d616765") & asked_same(148, 0) & asked_hex("10000040000000010601") & asked_same(1605, 0),
+    )
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_14()
+    put_there(
+        71680,
+        asked_hex("060002000800000046e8ae012300000003000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b00080000002a4f5354412055444620436f6d706c69616e74000000000201030000000000001000c901ff000000000000000000000600000001000000002a67656e69736f696d616765") & asked_same(148, 0) & asked_hex("10000040000000010601") & asked_same(1605, 0),
+    )
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_there(
+        69632,
+        asked_hex("05000200f1000000f3e4f0ffff08ff000200000001000000022b4e53523032") & asked_same(153, 0) & asked_hex("0100000001010000ff0d0000002a67656e69736f696d616765") & asked_same(1839, 0),
+    )
+    put_15()
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_30()
+    put_there(
+        524288,
+        asked_hex("02000300f1000100dd1cf00100010000008000006000000000800000e0") & asked_same(2019, 0),
+    )
+    put_there(
+        196608,
+        asked_hex("010003007f00010059d0f0016000000001000000000000000855444620322e353020626472") & asked_same(18, 0) & asked_hex("0d0100010002000300010000000100000008366231306565636530633238346266394c696e7578554446") & asked_same(102, 0) & asked_hex("19004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("4f53544120436f6d7072657373656420556e69636f6465") & asked_same(57, 0) & asked_hex("2a4c696e7578206d6b756466667320322e3300000000000000000000000000101fea070c0217172a03414d002a4c696e757820554446465300000000000000000000000405") & asked_same(74, 0) & asked_hex("01") & asked_same(1559, 0),
+    )
+    put_there(
+        198656,
+        asked_hex("06000300c10001007becee016100000002000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("0855444620322e353020626472") & asked_same(114, 0) & asked_hex("0d00080000002a4f5354412055444620436f6d706c69616e74000000005002000000000000000800000000000001000000000000004600000002000000002a4c696e757820554446465300000000000000000000000405") & asked_same(135, 0) & asked_hex("080000800000004400daff000002400000002a554446205669727475616c20506172746974696f6e00500204050000000001") & asked_same(1565, 0),
+    )
+    put_16()
+    put_17()
+    put_18()
+    put_there(
+        206848,
+        asked_hex("08000300620001000000f00165") & asked_same(1726, 0) & asked_hex("02ff89") & asked_same(306, 0),
+    )
+    that_is_all()
+    let given_1: whole = 320
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_31()
+    put_there(
+        524288,
+        asked_hex("02000300ad000100dcd9f00100010000008000006000000000800000a01e") & asked_same(2018, 0),
+    )
+    put_19()
+    put_20()
+    put_there(
+        200704,
+        asked_hex("050003008a0001006cc2f001620000000300000001000000002b4e53523033") & asked_same(34, 0) & asked_hex("08") & asked_same(118, 0) & asked_hex("04000000c0ff000020190000002a4c696e757820554446465300000000000000000000000405") & asked_same(1826, 0),
+    )
+    put_there(
+        202752,
+        asked_hex("070003005a000100d9cb4800630000000400000008000000006002001400000000580000750000000080030000000000007800000101000000780000301e000000000300401e000000000400b01e000000500000351f") & asked_same(1962, 0),
+    )
+    put_21()
+    put_there(206848, asked_hex("08000300620001000000f00165") & asked_same(2035, 0))
+    that_is_all()
+    let given_1: whole = 8000
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_14()
+    put_there(
+        71680,
+        asked_hex("060002000800000046e8ae012300000003000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b00080000002a4f5354412055444620436f6d706c69616e74000000000201030000000000001000000000000000000000000000000600000001000200002a67656e69736f696d616765") & asked_same(148, 0) & asked_hex("10000040000000010601") & asked_same(1605, 0),
+    )
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    put_22()
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_14()
+    put_there(
+        71680,
+        asked_hex("060002000800000046e8ae012300000003000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d69ff7d") & asked_same(116, 0) & asked_hex("0b00080000002a4f5354412055444620436f6d706c69616e74000000000201030000000000001000000000000000000000000000000600000001000000002a67656e69736f696d616765") & asked_same(148, 0) & asked_hex("10000040000000010601") & asked_same(1605, 0),
+    )
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    put_22()
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_there(
+        65536,
+        asked_hex("0100020002000000effff001200000000000000000000000085544462046616d696c79") & asked_same(20, 0) & asked_hex("ff0fffff000200020001000000010000000836423130454536393030303033323446") & asked_same(110, 0) & asked_hex("11004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("4f53544120436f6d7072657373656420556e69636f6465") & asked_same(88, 0) & asked_hex("d41eea070c02171601000000002a67656e69736f696d616765") & asked_same(1647, 0),
+    )
+    put_13()
+    put_14()
+    put_15()
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    put_22()
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    put_there(
+        8169472,
+        asked_hex("020002007100000001d7f001950f000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_14()
+    put_15()
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    put_22()
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000097d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_there(
+        8169472,
+        asked_hex("020002007100000001d7f001950f000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_14()
+    put_15()
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    put_22()
+    that_is_all()
+    let given_1: whole = 3990
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37()
+    put_there(
+        524288,
+        asked_hex("02000200ce00000001d7f0010001000000800000200000000080000030") & asked_same(2019, 0),
+    )
+    put_12()
+    put_13()
+    put_there(
+        69632,
+        asked_hex("05000200f1000000f3e4f001220000000200000001000000022b4e53523032") & asked_same(153, 0) & asked_hex("01000000010100002b1d0000002a67656e69736f696d616765") & asked_same(1839, 0),
+    )
+    put_there(
+        71680,
+        asked_hex("060002000800000046e8ae012300000003000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b00080000002a4f5354412055444620436f6d706c69616e74000000000201030000000000001000000000000001000000000000004600000002000000002a67656e69736f696d616765") & asked_same(148, 0) & asked_hex("1000004000000001060100000002400000002a554446204d6574616461746120506172746974696f6e0000000000000000010000002a1d") & asked_same(1560, 0),
+    )
+    put_there(73728, asked_hex("07000200b10000006d0f08002400000004") & asked_same(2031, 0))
+    put_there(75776, asked_hex("08000200200000000000f00125") & asked_same(2035, 0))
+    put_there(
+        15816704,
+        asked_hex("0501020008") & asked_same(22, 0) & asked_hex("fa") & asked_same(29, 0) & asked_hex("a874") & asked_same(113, 0) & asked_hex("180000002c0c00001f1d00001d470000211d0000aa4e7400950e") & asked_same(1850, 0),
+    )
+    put_there(
+        15794176,
+        asked_hex("0001020012000000f628f00100000000d41eea070c021716010000000300030001000000010000000000000000000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(20, 0) & asked_hex("0b") & asked_same(65, 0) & asked_hex("080000020000000100000000000000002a4f5354412055444620436f6d706c69616e7400000000020103") & asked_same(1605, 0),
+    )
+    that_is_all()
+    let given_1: whole = 7724
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38()
+    put_there(
+        524288,
+        asked_hex("02000300ad000100dcd9f00100010000008000006000000000800000a01e") & asked_same(2018, 0),
+    )
+    put_19()
+    put_20()
+    put_there(
+        200704,
+        asked_hex("050003008a0001006cc2f001620000000300000001000000002b4e53523033") & asked_same(34, 0) & asked_hex("08") & asked_same(118, 0) & asked_hex("040000001005000020190000002a4c696e757820554446465300000000000000000000000405") & asked_same(1826, 0),
+    )
+    put_there(
+        202752,
+        asked_hex("070003005a000100d9cb4800630000000400000008000000006002001400000000580000750000000080030090000000007800000101000000780000301e000000000300401e000000000400b01e000000500000351f") & asked_same(1962, 0),
+    )
+    put_21()
+    put_there(206848, asked_hex("08000300620001000000f00165") & asked_same(2035, 0))
+    put_there(
+        2686976,
+        asked_hex("0001030065000100cf00b00110000000101fea070c0217160c1452100300030001000000010000000000000000000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("084456445257") & asked_same(121, 0) & asked_hex("06004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("084c696e7578554446") & asked_same(22, 0) & asked_hex("0908436f70797269676874") & asked_same(21, 0) & asked_hex("0a084162737472616374") & asked_same(22, 0) & asked_hex("0900080000300000000000000000000000002a4f5354412055444620436f6d706c69616e74000000000102") & asked_same(23, 0) & asked_hex("08000020") & asked_same(281, 0) & asked_hex("ffff0094") & asked_same(1294, 0),
+    )
+    that_is_all()
+    let given_1: whole = 8000
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39()
+    put_there(
+        524288,
+        asked_hex("02000300dc000100a143f00100010000008000006000000000800000f0") & asked_same(2019, 0),
+    )
+    put_there(
+        196608,
+        asked_hex("0100030066000100bd53f001600000000100000000000000085641542064697363") & asked_same(22, 0) & asked_hex("090100010002000300010000000100000008366231306565373464363535316465374c696e7578554446") & asked_same(102, 0) & asked_hex("19004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("4f53544120436f6d7072657373656420556e69636f6465") & asked_same(57, 0) & asked_hex("2a4c696e7578206d6b756466667320322e3300000000000000000000000000101fea070c0217160c100320002a4c696e757820554446465300000000000000000000000405") & asked_same(74, 0) & asked_hex("01") & asked_same(1559, 0),
+    )
+    put_there(
+        198656,
+        asked_hex("06000300f50001004952ee016100000002000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("5641542064697363") & asked_same(118, 0) & asked_hex("0900080000002a4f5354412055444620436f6d706c69616e74000000000102000000000000000800000000000001000000000000004600000002000000002a4c696e757820554446465300000000000000000000000405") & asked_same(135, 0) & asked_hex("0800008000000001060100000002400000002a554446205669727475616c20506172746974696f6e00010204050000000001") & asked_same(1565, 0),
+    )
+    put_there(
+        200704,
+        asked_hex("05000300c4000100d296f001620000000300000001000000002b4e53523033") & asked_same(153, 0) & asked_hex("02000000010100009f0e0000002a4c696e757820554446465300000000000000000000000405") & asked_same(1826, 0),
+    )
+    put_there(
+        202752,
+        asked_hex("07000300a70001009c7d2000630000000400000003000000006002001400000000800000700000000078030081") & asked_same(2003, 0),
+    )
+    put_there(
+        204800,
+        asked_hex("040003008f0001005cd6f0016400000005000000002a554446204c5620496e666f00000000000000000000000102040500000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085641542064697363") & asked_same(118, 0) & asked_hex("09") & asked_same(109, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(1670, 0),
+    )
+    put_there(206848, asked_hex("08000300620001000000f00165") & asked_same(2035, 0))
+    put_there(
+        612352,
+        asked_hex("0a0103004e000100cddf68012a0000000000000004000000010000f800000000000003000000000000000000a57c00000000000000000000a000000000000000a0000000000000000000000000000000101fea070c0217160c100320101fea070c0217160c100320101fea070c0217160c100320101fea070c0217160c10032001") & asked_same(40, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405000000000000100000000000000000000000a000000098000000085641542064697363") & asked_same(118, 0) & asked_hex("09ffffffff000000000100000001020102010200000000000001") & asked_same(1675, 0),
+    )
+    put_there(
+        526336,
+        asked_hex("00010300f8000100bc46f00100000000101fea070c0217160c1003200300030001000000010000000000000000000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085641542064697363") & asked_same(118, 0) & asked_hex("09004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("084c696e7578554446") & asked_same(22, 0) & asked_hex("0908436f70797269676874") & asked_same(21, 0) & asked_hex("0a084162737472616374") & asked_same(22, 0) & asked_hex("0900080000010000000100000000000000002a4f5354412055444620436f6d706c69616e74000000000102") & asked_same(1606, 0),
+    )
+    that_is_all()
+    let given_1: whole = 300
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40()
+    put_there(
+        524288,
+        asked_hex("02000300f1000100dd1cf00100010000008000006000000000800000e0") & asked_same(2019, 0),
+    )
+    put_there(
+        196608,
+        asked_hex("010003007f00010059d0f0016000000001000000000000000055444620322e353020626472") & asked_same(18, 0) & asked_hex("0d0100010002000300010000000100000008366231306565636530633238346266394c696e7578554446") & asked_same(102, 0) & asked_hex("19004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("4f53544120436f6d7072657373656420556e69636f6465") & asked_same(57, 0) & asked_hex("2a4c696e7578206d6b756466667320322e3300000000000000000000000000101fea070c0217172a03414d002a4c696e757820554446465300000000000000000000000405") & asked_same(74, 0) & asked_hex("01") & asked_same(1559, 0),
+    )
+    put_there(
+        198656,
+        asked_hex("06000300c10001007becee016100000002000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("0855444620322e353020626472") & asked_same(114, 0) & asked_hex("0d00080000002a4f5354412055444620436f6d706c69616e74000000005002000000000000000800000000000001000000000000004600000002000000002a4c696e757820554446465300000000000000000000000405") & asked_same(135, 0) & asked_hex("0800008000000001060100000002400000002a554446205669727475616c20506172746974696f6e00500204050000000001") & asked_same(1565, 0),
+    )
+    put_16()
+    put_17()
+    put_18()
+    put_there(206848, asked_hex("08000300620001000000f00165") & asked_same(2035, 0))
+    put_there(
+        653312,
+        asked_hex("0a010300370001006e3268011f0000000000000004000000010000f800000000000003000000000000000000a57c00000000000000000000a000000000000000a0000000000000000000000000000000101fea070c0217172a03414d101fea070c0217172a03414d101fea070c0217172a03414d101fea070c0217172a03414d01") & asked_same(40, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405000000000000100000000000000000000000a0000000980000000855444620322e353020626472") & asked_same(114, 0) & asked_hex("0dffffffff000000000100000050025002500200000000000001") & asked_same(1675, 0),
+    )
+    put_there(
+        589824,
+        asked_hex("00010300350001000a35f00100000000101fea070c0217172a03414d0300030001000000010000000000000000000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("0855444620322e353020626472") & asked_same(114, 0) & asked_hex("0d004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("084c696e7578554446") & asked_same(22, 0) & asked_hex("0908436f70797269676874") & asked_same(21, 0) & asked_hex("0a084162737472616374") & asked_same(22, 0) & asked_hex("0900080000010000000100000000000000002a4f5354412055444620436f6d706c69616e74000000005002") & asked_same(1606, 0),
+    )
+    that_is_all()
+    let given_1: whole = 320
+    let given_2: whole = 2048
+    let said_here = mounted(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41()
+    let said_here = recognised()
+    show "{said_here}"
+end
+
+function question_42()
+    put_there(
+        32768,
+        asked_hex("01434430303101004c494e5558") & asked_same(27, 32) & asked_hex("4344524f4d") & asked_same(27, 32) & asked_hex("00000000000000000f0300000000030f") & asked_same(32, 0) & asked_hex("0100000101000001000808001e0000000000001e130000000000000000000015000000002200170000000000001700b000000000b0007e0c1717122eec020000010000010100") & asked_same(384, 32) & asked_hex("47454e49534f494d4147452049534f20393636302f4846532046494c4553595354454d2043524541544f5220284329203139393320452e594f554e4744414c452028432920313939372d32303036204a2e50454152534f4e2f4a2e534348494c4c494e472028432920323030362d32303037204344524b4954205445414d") & asked_same(113, 32) & asked_hex("32303236313232333233313834373030ec32303236313232333233313834373030ec") & asked_same(16, 48) & asked_hex("0032303236313232333233313834373030ec0100") & asked_same(512, 32) & asked_same(653, 0),
+    )
+    put_there(34816, asked_hex("ff434430303101") & asked_same(2041, 0))
+    put_there(36864, asked_same(2048, 0))
+    put_there(
+        38912,
+        asked_hex("010017000000010000000b002d000000010053756d6d65722032303139") & asked_same(2019, 0),
+    )
+    that_is_all()
+    let said_here = recognised()
+    show "{said_here}"
+end
+
+function question_43()
+    put_there(
+        32768,
+        asked_hex("01434430303101004c494e5558") & asked_same(27, 32) & asked_hex("414c4c5f4344") & asked_same(26, 32) & asked_hex("0000000000000000df0a000000000adf") & asked_same(32, 0) & asked_hex("010000010100000100080800660000000000006609020000000000000000020b000000002200110200000000021100080000000008007e0c1717122eec020000010000010100") & asked_same(384, 32) & asked_hex("47454e49534f494d4147452049534f20393636302f4846532046494c4553595354454d2043524541544f5220284329203139393320452e594f554e4744414c452028432920313939372d32303036204a2e50454152534f4e2f4a2e534348494c4c494e472028432920323030362d32303037204344524b4954205445414d") & asked_same(113, 32) & asked_hex("32303236313232333233313834373030ec32303236313232333233313834373030ec") & asked_same(16, 48) & asked_hex("0032303236313232333233313834373030ec0100") & asked_same(512, 32) & asked_same(653, 0),
+    )
+    put_there(
+        34816,
+        asked_hex("0243443030310100004c0049004e00550058002000200020002000200020002000200020002000200041004c004c005f0043004400200020002000200020002000200020002000200000000000000000df0a000000000adf252f45") & asked_same(29, 0) & asked_hex("0100000101000001000808009e0000000000009e0d020000000000000000020f0000000022002a0200000000022a00080000000008007e0c1717122eec02000001000001010000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000200020002000470045004e00490053004f0049004d004100470045002000490053004f00200039003600360030005f004800460053002000460049004c004500530059005300540045004d002000430052004500410054004f005200200028004300290020003100390039003300200045002e0059004f0055004e004700440041004c004500200020002000200020002000200020002000200020002000200020002000200020002000002000200020002000200020002000200020002000200020002000200020002000200020000020002000200020002000200020002000200020002000200020002000200020002000200032303236313232333233313834373030ec32303236313232333233313834373030ec") & asked_same(16, 48) & asked_hex("0032303236313232333233313834373030ec0100") & asked_same(512, 32) & asked_same(653, 0),
+    )
+    put_there(36864, asked_hex("ff434430303101") & asked_same(2041, 0))
+    put_there(38912, asked_hex("00424541303101") & asked_same(2041, 0))
+    put_there(40960, asked_hex("004e5352303201") & asked_same(2041, 0))
+    that_is_all()
+    let said_here = recognised()
+    show "{said_here}"
+end
+
+function question_44() can fail
+    put_there(
+        581632,
+        asked_hex("05010200920000009433a8001b0000000000000004000000010000050000000000003002ffffffffffffffff84100000010000000000000002000000000000000100000000000000d41eea070c1717122e000000d41eea070c1717122e000000d41eea070c1717122e00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("1c010000000000000000000008000000020000007fe8") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let given_2: list of whole = [0, 27]
+    let given_3: whole = 27
+    let given_4: whole = 2
+    let said_here = try runs(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_45() can fail
+    put_there(
+        608256,
+        asked_hex("05010200fe000000170fa800280000000000000004000000010000050000000000003002ffffffffffffffff841000000100000000000000c5060000000000000100000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("290100000000000000000000ff000000c50600002a09") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let given_2: list of whole = [0, 40]
+    let given_3: whole = 40
+    let given_4: whole = 1733
+    let said_here = try runs(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_46() can fail
+    put_there(
+        616448,
+        asked_hex("050102006000000088fca8002c0000000000000004000000010000050000000000003002ffffffffffffffff841000000100000000000000421c0000000000000400000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("2d010000000000000000000000800000421c00005b08") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = Volume(maps: [Map(kind: 1, start: 257, length: 2376)], vat: [], meta: [])
+    let given_2: list of whole = [0, 44]
+    let given_3: whole = 44
+    let given_4: whole = 7234
+    let said_here = try runs(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_47() can fail
+    put_there(
+        10833920,
+        asked_hex("050102009e00000005bfa8002a0000000000000004000000010000050000000000003002ffffffffffffffff8410000001000000000000006b0c0000000000000200000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("2b0100000000000000000000080000006b0c0000b407") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = told_2()
+    let given_2: list of whole = [1, 42]
+    let given_3: whole = 42
+    let given_4: whole = 3179
+    let said_here = try runs(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_48() can fail
+    put_there(
+        694272,
+        asked_hex("050102004b000000ca89a800480000000000000004000000010000050000000000003002ffffffffffffffff8410000001000000000000009b060000000000000100000000000000d41eea070c1717122d000000d41eea070c1717122d000000d41eea070c1717122d00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("490100000000000000000000080000009b060000ab07") & asked_same(1866, 0),
+    )
+    that_is_all()
+    let given_1: Volume = told_11()
+    let given_2: list of whole = [0, 72]
+    let given_3: whole = 72
+    let given_4: whole = 1691
+    let said_here = try runs(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function put_19()
+    put_there(
+        196608,
+        asked_hex("0100030082000100d05cf001600000000100000000000000084456445257") & asked_same(25, 0) & asked_hex("060100010002000300010000000100000008366231306565373461333231353263624c696e7578554446") & asked_same(102, 0) & asked_hex("19004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("4f53544120436f6d7072657373656420556e69636f6465") & asked_same(57, 0) & asked_hex("2a4c696e7578206d6b756466667320322e3300000000000000000000000000101fea070c0217160c145210002a4c696e757820554446465300000000000000000000000405") & asked_same(74, 0) & asked_hex("01") & asked_same(1559, 0),
+    )
+end
+
+function put_20()
+    put_there(
+        198656,
+        asked_hex("06000300b000010080dce8016100000002000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("084456445257") & asked_same(121, 0) & asked_hex("0600080000002a4f5354412055444620436f6d706c69616e74000000000102000000000000000800001000000000000000000000004000000001000000002a4c696e757820554446465300000000000000000000000405") & asked_same(135, 0) & asked_hex("8000008000000002400000002a554446205370617261626c6520506172746974696f6e010204050000000001000000100002003802000070000000301f") & asked_same(1554, 0),
+    )
+end
+
+function put_16()
+    put_there(
+        200704,
+        asked_hex("05000300940001003701f001620000000300000001000000002b4e53523033") & asked_same(153, 0) & asked_hex("0200000020010000201e0000002a4c696e757820554446465300000000000000000000000405") & asked_same(1826, 0),
+    )
+end
+
+function put_17()
+    put_there(
+        202752,
+        asked_hex("07000300c5000100988f30006300000004000000050000000060020014000000008000007000000000f802008100000000800000f000000000f800000101") & asked_same(1986, 0),
+    )
+end
+
+function put_18()
+    put_there(
+        204800,
+        asked_hex("040003008a000100230af0016400000005000000002a554446204c5620496e666f00000000000000000000005002040500000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("0855444620322e353020626472") & asked_same(114, 0) & asked_hex("0d") & asked_same(109, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(1670, 0),
+    )
+end
+
+function put_21()
+    put_there(
+        204800,
+        asked_hex("04000300d20001005c19f0016400000005000000002a554446204c5620496e666f00000000000000000000000102040500000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("084456445257") & asked_same(121, 0) & asked_hex("06") & asked_same(109, 0) & asked_hex("2a4c696e757820554446465300000000000000000000000405") & asked_same(1670, 0),
+    )
+end
+
+function put_22()
+    put_there(
+        526336,
+        asked_hex("0001020012000000f628f00100000000d41eea070c021716010000000300030001000000010000000000000000000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(20, 0) & asked_hex("0b") & asked_same(65, 0) & asked_hex("080000020000000000000000000000002a4f5354412055444620436f6d706c69616e7400000000020103") & asked_same(1605, 0),
+    )
+end
+
+function put_8()
+    put_there(
+        534528,
+        asked_hex("0501020071000000d5e8a800040000000000000004000000010000040000000000003002ffffffffffffffffa5140000010000000000000024010000000000000100000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("050100000000000000000000080000002401000005") & asked_same(1867, 0),
+    )
+end
+
+function put_9()
+    put_there(
+        542720,
+        asked_hex("05010200b2000000b248a800080000000000000004000000010000050000000000003002ffffffffffffffff8410000001000000000000008f3f050000000000a800000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("090100000000000000000000080000008f3f05007f09") & asked_same(1866, 0),
+    )
+end
+
+function put_3()
+    put_there(
+        544768,
+        asked_hex(
+            "01010200ce000000476218000900000001000a000008000002000000000000000000000000000000010102009600000088e51c000900000001000206000800000a000000000000000b010000000008c66e696d61",
+        ),
+    )
+end
+
+function put_5()
+    put_there(
+        544768,
+        asked_hex("050102002f000000caaca800090000000000000004000000010000050000000000003002ffffffffffffffff8410000001000000000000004f4d0900000000002a01000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0a0100000000000000000000080000004f4d0900270a") & asked_same(1866, 0),
+    )
+end
+
+function put_4()
+    put_there(
+        546816,
+        asked_hex("050102001d0000002142a8000a0000000000000004000000010000040000000000003002ffffffffffffffffa5140000010000000000000070000000000000000100000000000000d41eea070c1717122e000000d41eea070c1717122e000000d41eea070c1717122e00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0b010000000000000000000008000000700000000b") & asked_same(1867, 0),
+    )
+end
+
+function put_6()
+    put_there(
+        546816,
+        asked_hex("050102003e000000f78da8000a0000000000000004000000010000050000000000003002ffffffffffffffff84100000010000000000000052f80900000000004001000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0b01000000000000000000000800000052f80900510b") & asked_same(1866, 0),
+    )
+end
+
+function put_7()
+    put_there(
+        548864,
+        asked_hex("05010200360000005e1da8000b0000000000000004000000010000050000000000003002ffffffffffffffff84100000010000000000000065c90400000000009a00000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0c01000000000000000000000800000065c90400910c") & asked_same(1866, 0),
+    )
+end
+
+function put_10()
+    put_there(
+        550912,
+        asked_hex("05010200800000007e46a8000c0000000000000004000000010000050000000000003002ffffffffffffffff841000000100000000000000c190060000000000d300000000000000d41eea070b1e0e172a000000d41eea070b1e0e172a000000d41eea070b1e0e172a00000001") & asked_same(20, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(19, 0) & asked_hex("0d010000000000000000000008000000c19006002b0d") & asked_same(1866, 0),
+    )
+end
+
+function put_12()
+    put_there(
+        65536,
+        asked_hex("0100020002000000effff001200000000000000000000000085544462046616d696c79") & asked_same(20, 0) & asked_hex("0b010001000200020001000000010000000836423130454536393030303033323446") & asked_same(110, 0) & asked_hex("11004f53544120436f6d7072657373656420556e69636f6465") & asked_same(41, 0) & asked_hex("4f53544120436f6d7072657373656420556e69636f6465") & asked_same(88, 0) & asked_hex("d41eea070c02171601000000002a67656e69736f696d616765") & asked_same(1647, 0),
+    )
+end
+
+function put_13()
+    put_there(
+        67584,
+        asked_hex("04000200a60000005b33f0012100000001000000002a554446204c5620496e666f00000000000000000000000201000000000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b") & asked_same(109, 0) & asked_hex("2a67656e69736f696d616765") & asked_same(1683, 0),
+    )
+end
+
+function put_14()
+    put_there(
+        69632,
+        asked_hex("05000200f1000000f3e4f001220000000200000001000000022b4e53523032") & asked_same(153, 0) & asked_hex("0100000001010000ff0d0000002a67656e69736f696d616765") & asked_same(1839, 0),
+    )
+end
+
+function put_15()
+    put_there(
+        71680,
+        asked_hex("060002000800000046e8ae012300000003000000004f53544120436f6d7072657373656420556e69636f6465") & asked_same(40, 0) & asked_hex("085544462046616d696c79") & asked_same(116, 0) & asked_hex("0b00080000002a4f5354412055444620436f6d706c69616e74000000000201030000000000001000000000000000000000000000000600000001000000002a67656e69736f696d616765") & asked_same(148, 0) & asked_hex("10000040000000010601") & asked_same(1605, 0),
+    )
+end
+
+function told_1() returns Volume
+    return Volume(
+        maps: [Map(kind: 1, start: 257, length: 3743), Map(kind: 2, start: 257, length: 0)],
+        vat: [0, 0, 0, 0, 1, 0, 0, 0],
+        meta: [],
+    )
+end
+
+function told_2() returns Volume
+    return Volume(
+        maps: [Map(kind: 1, start: 257, length: 5053), Map(kind: 3, start: 0, length: 5052)],
+        vat: [],
+        meta: [10747904, 43694, 10792960, 79192, 5699584, 5047141],
+    )
+end
+
+function told_11() returns Volume
+    return Volume(
+        maps: [Map(kind: 2, start: 257, length: 0), Map(kind: 1, start: 257, length: 2533)],
+        vat: asked_hex(
+            "6300000001000000f200000003000000380000000500000028000000070000003300000009000000b10000000b000000de0000000d0000000e0000000f0000001000000011000000120000001300000014000000150000008d00000017000000bb000000240000003f0000008c000000e40000008700000074000000600000002b00000002000000790000004c0000004f000000f80000005c000000360000005e000000d90000001e000000e10000007e000000df000000420000002c000000b00000009300000049000000d800000058000000350000004700000082000000a30000002e000000710000006f0000005a000000f90000005900000006010000f70000006a0000001c0000009200000090000000aa00000050000000ed00000052000000c000000067000000e600000066000000b70000009d0000007a00000016000000d2000000ae000000b6000000640000007c000000230000003a000000fa0000006d000000dc00000018000000ba00000091000000d7000000ea000000010100003d00000086000000d6000000b2000000e7000000f60000007f000000570000006c000000cd0000004b000000a00000008f00000004010000720000000001000026000000750000001a000000210000008400000045000000d0000000bc000000c10000003c000000800000005b000000ac000000a4000000200000002d000000e8000000db000000440000009b0000005d000000f30000007d000000ab000000d4000000c50000005f000000830000004a000000480000009c000000e9000000b9000000e0000000c900000032000000370000001d0000001900000095000000fd0000008e00000027000000ca0000004d000000dd000000c8000000850000008b0000009600000088000000c3000000eb0000006e000000510000009900000056000000b4000000ef00000040000000ce000000bd000000390000007b00000008000000c200000053000000da000000e3000000980000009e000000be000000a200000003010000a80000004600000006000000940000000a00000030000000cc000000a1000000af0000009a0000003b00000069000000070100007300000077000000fe0000002f000000ff000000d5000000f5000000d10000009f000000a5000000b8000000b5000000c60000004e0000006b00000068000000f0000000bf00000089000000fb0000000c000000c400000081000000c70000007600000031000000a9000000e50000000000000002010000a6000000ad000000cf000000f4000000610000007800000041000000e20000001f00000022000000a7000000f1000000550000006200000097000000540000002a0000001b000000290000003e00000065000000cb0000002500000043000000fc0000007000000005010000ec0000003400000004000000d3000000b30000008a000000ee00000008010000090100000a0100000b0100000c0100000d0100000e0100000f010000100100001101000012010000130100001401000015010000160100001701000018010000190100001a0100001b0100001c0100001d0100001e0100001f010000200100002101000022010000230100002401000025010000260100002701000028010000290100002a0100002b0100002c0100002d0100002e0100002f010000300100003101000032010000330100003401000035010000360100003701000038010000390100003a0100003b0100003c0100003d0100003e0100003f010000400100004101000042010000430100004401000045010000460100004701000048010000490100004a0100004b0100004c0100004d0100004e0100004f010000500100005101000052010000530100005401000055010000560100005701000058010000590100005a0100005b0100005c0100005d0100005e0100005f010000600100006101000062010000630100006401000065010000660100006701000068010000690100006a0100006b0100006c0100006d0100006e0100006f010000700100007101000072010000730100007401000075010000760100007701000078010000790100007a0100007b0100007c0100007d0100007e0100007f010000800100008101000082010000830100008401000085010000860100008701000088010000890100008a0100008b0100008c0100008d0100008e0100008f010000900100009101000092010000930100009401000095010000960100009701000098010000990100009a0100009b0100009c0100009d0100009e0100009f010000a0010000a1010000a2010000a3010000a4010000a5010000a6010000a7010000a8010000a9010000aa010000ab010000ac010000ad010000ae010000af010000b0010000b1010000b2010000b3010000b4010000b5010000b6010000b7010000b8010000b9010000ba010000bb010000bc010000bd010000be010000bf010000c0010000c1010000c2010000c3010000c4010000c5010000c6010000c7010000c8010000c9010000ca010000cb010000cc010000cd010000ce010000cf010000d0010000d1010000d2010000d3010000d4010000d5010000d6010000d7010000d8010000d9010000da010000db010000dc010000dd010000de010000df010000e0010000e1010000e2010000e3010000e4010000e5010000e6010000e7010000e8010000e9010000ea010000eb010000ec010000ed010000ee010000ef010000f0010000f1010000f2010000f3010000f4010000f5010000f6010000f7010000f8010000f9010000fa010000fb010000fc010000fd010000fe010000ff010000000200000102000002020000030200000402000005020000060200000702000008020000090200000a0200000b0200000c0200000d0200000e0200000f020000100200001102000012020000130200001402000015020000160200001702000018020000190200001a0200001b0200001c0200001d0200001e0200001f020000200200002102000022020000230200002402000025020000260200002702000028020000290200002a0200002b0200002c0200002d0200002e0200002f020000300200003102000032020000330200003402000035020000360200003702000038020000390200003a0200003b0200003c0200003d0200003e0200003f020000400200004102000042020000430200004402000045020000460200004702000048020000490200004a0200004b0200004c0200004d0200004e0200004f020000500200005102000052020000530200005402000055020000560200005702000058020000590200005a0200005b0200005c0200005d0200005e0200005f020000600200006102000062020000630200006402000065020000660200006702000068020000690200006a0200006b0200006c0200006d0200006e0200006f020000700200007102000072020000730200007402000075020000760200007702000078020000790200007a0200007b0200007c0200007d0200007e0200007f020000800200008102000082020000830200008402000085020000860200008702000088020000890200008a0200008b0200008c0200008d0200008e0200008f020000900200009102000092020000930200009402000095020000960200009702000098020000990200009a0200009b0200009c0200009d0200009e0200009f020000a0020000a1020000a2020000a3020000a4020000a5020000a6020000a7020000a8020000a9020000aa020000ab020000ac020000ad020000ae020000af020000b0020000b1020000b2020000b3020000b4020000b5020000b6020000b7020000b8020000b9020000ba020000bb020000bc020000bd020000be020000bf020000c0020000c1020000c2020000c3020000c4020000c5020000c6020000c7020000c8020000c9020000ca020000cb020000cc020000cd020000ce020000cf020000d0020000d1020000d2020000d3020000d4020000d5020000d6020000d7020000d8020000d9020000da020000db020000dc020000dd020000de020000df020000e0020000e1020000e2020000e3020000e4020000e5020000e6020000e7020000e8020000e9020000ea020000eb020000ec020000ed020000ee020000ef020000f0020000f1020000f2020000f3020000f4020000f5020000f6020000f7020000f8020000f9020000fa020000fb020000fc020000fd020000fe020000ff020000000300000103000002030000030300000403000005030000060300000703000008030000090300000a0300000b0300000c0300000d0300000e0300000f030000100300001103000012030000130300001403000015030000160300001703000018030000190300001a0300001b0300001c0300001d0300001e0300001f030000200300002103000022030000230300002403000025030000260300002703000028030000290300002a0300002b0300002c0300002d0300002e0300002f030000300300003103000032030000330300003403000035030000360300003703000038030000390300003a0300003b0300003c0300003d0300003e0300003f030000400300004103000042030000430300004403000045030000460300004703000048030000490300004a0300004b0300004c0300004d0300004e0300004f030000500300005103000052030000530300005403000055030000560300005703000058030000590300005a0300005b0300005c0300005d0300005e0300005f030000600300006103000062030000630300006403000065030000660300006703000068030000690300006a0300006b0300006c0300006d0300006e0300006f030000700300007103000072030000730300007403000075030000760300007703000078030000790300007a0300007b0300007c0300007d0300007e0300007f030000800300008103000082030000830300008403000085030000860300008703000088030000890300008a0300008b0300008c0300008d0300008e0300008f030000900300009103000092030000930300009403000095030000960300009703000098030000990300009a0300009b0300009c0300009d0300009e0300009f030000a0030000a1030000a2030000a3030000a4030000a5030000a6030000a7030000a8030000a9030000aa030000ab030000ac030000ad030000ae030000af030000b0030000b1030000b2030000b3030000b4030000b5030000b6030000b7030000b8030000b9030000ba030000bb030000bc030000bd030000be030000bf030000c0030000c1030000c2030000c3030000c4030000c5030000c6030000c7030000c8030000c9030000ca030000cb030000cc030000cd030000ce030000cf030000d0030000d1030000d2030000d3030000d4030000d5030000d6030000d7030000d8030000d9030000da030000db030000dc030000dd030000de030000df030000e0030000e1030000e2030000e3030000e4030000e5030000e6030000e7030000e8030000e9030000ea030000eb030000ec030000ed030000ee030000ef030000f0030000f1030000f2030000f3030000f4030000f5030000f6030000f7030000f8030000f9030000fa030000fb030000fc030000fd030000fe030000ff030000000400000104000002040000030400000404000005040000060400000704000008040000090400000a0400000b0400000c0400000d0400000e0400000f040000100400001104000012040000130400001404000015040000160400001704000018040000190400001a0400001b0400001c0400001d0400001e0400001f040000200400002104000022040000230400002404000025040000260400002704000028040000290400002a0400002b0400002c0400002d0400002e0400002f040000300400003104000032040000330400003404000035040000360400003704000038040000390400003a0400003b0400003c0400003d0400003e0400003f040000400400004104000042040000430400004404000045040000460400004704000048040000490400004a0400004b0400004c0400004d0400004e0400004f040000500400005104000052040000530400005404000055040000560400005704000058040000590400005a0400005b0400005c0400005d0400005e0400005f040000600400006104000062040000630400006404000065040000660400006704000068040000690400006a0400006b0400006c0400006d0400006e0400006f040000700400007104000072040000730400007404000075040000760400007704000078040000790400007a0400007b0400007c0400007d0400007e0400007f040000800400008104000082040000830400008404000085040000860400008704000088040000890400008a0400008b0400008c0400008d0400008e0400008f040000900400009104000092040000930400009404000095040000960400009704000098040000990400009a0400009b0400009c0400009d0400009e0400009f040000a0040000a1040000a2040000a3040000a4040000a5040000a6040000a7040000a8040000a9040000aa040000ab040000ac040000ad040000ae040000af040000b0040000b1040000b2040000b3040000b4040000b5040000b6040000b7040000b8040000b9040000ba040000bb040000bc040000bd040000be040000bf040000c0040000c1040000c2040000c3040000c4040000c5040000c6040000c7040000c8040000c9040000ca040000cb040000cc040000cd040000ce040000cf040000d0040000d1040000d2040000d3040000d4040000d5040000d6040000d7040000d8040000d9040000da040000db040000dc040000dd040000de040000df040000e0040000e1040000e2040000e3040000e4040000e5040000e6040000e7040000e8040000e9040000ea040000eb040000ec040000ed040000ee040000ef040000f0040000f1040000f2040000f3040000f4040000f5040000f6040000f7040000f8040000f9040000fa040000fb040000fc040000fd040000fe040000ff040000000500000105000002050000030500000405000005050000060500000705000008050000090500000a0500000b0500000c0500000d0500000e0500000f050000100500001105000012050000130500001405000015050000160500001705000018050000190500001a0500001b0500001c0500001d0500001e0500001f050000200500002105000022050000230500002405000025050000260500002705000028050000290500002a0500002b0500002c0500002d0500002e0500002f050000300500003105000032050000330500003405000035050000360500003705000038050000390500003a0500003b0500003c0500003d0500003e0500003f050000400500004105000042050000430500004405000045050000460500004705000048050000490500004a0500004b0500004c0500004d0500004e0500004f050000500500005105000052050000530500005405000055050000560500005705000058050000590500005a0500005b0500005c0500005d0500005e0500005f050000600500006105000062050000630500006405000065050000660500006705000068050000690500006a0500006b0500006c0500006d0500006e0500006f050000700500007105000072050000730500007405000075050000760500007705000078050000790500007a0500007b0500007c0500007d0500007e0500007f050000800500008105000082050000830500008405000085050000860500008705000088050000890500008a0500008b0500008c0500008d0500008e0500008f050000900500009105000092050000930500009405000095050000960500009705000098050000990500009a0500009b0500009c0500009d0500009e0500009f050000a0050000a1050000a2050000a3050000a4050000a5050000a6050000a7050000a8050000a9050000aa050000ab050000ac050000ad050000ae050000af050000b0050000b1050000b2050000b3050000b4050000b5050000b6050000b7050000b8050000b9050000ba050000bb050000bc050000bd050000be050000bf050000c0050000c1050000c2050000c3050000c4050000c5050000c6050000c7050000c8050000c9050000ca050000cb050000cc050000cd050000ce050000cf050000d0050000d1050000d2050000d3050000d4050000d5050000d6050000d7050000d8050000d9050000da050000db050000dc050000dd050000de050000df050000e0050000e1050000e2050000e3050000e4050000e5050000e6050000e7050000e8050000e9050000ea050000eb050000ec050000ed050000ee050000ef050000f0050000f1050000f2050000f3050000f4050000f5050000f6050000f7050000f8050000f9050000fa050000fb050000fc050000fd050000fe050000ff050000000600000106000002060000030600000406000005060000060600000706000008060000090600000a0600000b0600000c0600000d0600000e0600000f060000100600001106000012060000130600001406000015060000160600001706000018060000190600001a0600001b0600001c0600001d0600001e0600001f060000200600002106000022060000230600002406000025060000260600002706000028060000290600002a0600002b0600002c0600002d0600002e0600002f060000300600003106000032060000330600003406000035060000360600003706000038060000390600003a0600003b0600003c0600003d0600003e0600003f060000400600004106000042060000430600004406000045060000460600004706000048060000490600004a0600004b0600004c0600004d0600004e0600004f060000500600005106000052060000530600005406000055060000560600005706000058060000590600005a0600005b0600005c0600005d0600005e0600005f060000600600006106000062060000630600006406000065060000660600006706000068060000690600006a0600006b0600006c0600006d0600006e0600006f060000700600007106000072060000730600007406000075060000760600007706000078060000790600007a0600007b0600007c0600007d0600007e0600007f060000800600008106000082060000830600008406000085060000860600008706000088060000890600008a0600008b0600008c0600008d0600008e0600008f060000900600009106000092060000930600009406000095060000960600009706000098060000990600009a0600009b0600009c0600009d0600009e0600009f060000a0060000a1060000a2060000a3060000a4060000a5060000a6060000a7060000a8060000a9060000aa060000ab060000ac060000ad060000ae060000af060000b0060000b1060000b2060000b3060000b4060000b5060000b6060000b7060000b8060000b9060000ba060000bb060000bc060000bd060000be060000bf060000c0060000c1060000c2060000c3060000c4060000c5060000c6060000c7060000c8060000c9060000ca060000cb060000cc060000cd060000ce060000cf060000d0060000d1060000d2060000d3060000d4060000d5060000d6060000d7060000d8060000d9060000da060000db060000dc060000dd060000de060000df060000e0060000e1060000e2060000e3060000e4060000e5060000e6060000e7060000e8060000e9060000ea060000eb060000ec060000ed060000ee060000ef060000f0060000f1060000f2060000f3060000f4060000f5060000f6060000f7060000f8060000f9060000fa060000fb060000fc060000fd060000fe060000ff060000000700000107000002070000030700000407000005070000060700000707000008070000090700000a0700000b0700000c0700000d0700000e0700000f070000100700001107000012070000130700001407000015070000160700001707000018070000190700001a0700001b0700001c0700001d0700001e0700001f070000200700002107000022070000230700002407000025070000260700002707000028070000290700002a0700002b0700002c0700002d0700002e0700002f070000300700003107000032070000330700003407000035070000360700003707000038070000390700003a0700003b0700003c0700003d0700003e0700003f070000400700004107000042070000430700004407000045070000460700004707000048070000490700004a0700004b0700004c0700004d0700004e0700004f070000500700005107000052070000530700005407000055070000560700005707000058070000590700005a0700005b0700005c0700005d0700005e0700005f070000600700006107000062070000630700006407000065070000660700006707000068070000690700006a0700006b0700006c0700006d0700006e0700006f070000700700007107000072070000730700007407000075070000760700007707000078070000790700007a0700007b0700007c0700007d0700007e0700007f070000800700008107000082070000830700008407000085070000860700008707000088070000890700008a0700008b0700008c0700008d0700008e0700008f070000900700009107000092070000930700009407000095070000960700009707000098070000990700009a0700009b0700009c0700009d0700009e0700009f070000a0070000a1070000a2070000a3070000a4070000a5070000a6070000a7070000a8070000a9070000aa070000ab070000ac070000ad070000ae070000af070000b0070000b1070000b2070000b3070000b4070000b5070000b6070000b7070000b8070000b9070000ba070000bb070000bc070000bd070000be070000bf070000c0070000c1070000c2070000c3070000c4070000c5070000c6070000c7070000c8070000c9070000ca070000cb070000cc070000cd070000ce070000cf070000d0070000d1070000d2070000d3070000d4070000d5070000d6070000d7070000d8070000d9070000da070000db070000dc070000dd070000de070000df070000e0070000e1070000e2070000e3070000e4070000e5070000e6070000e7070000e8070000e9070000ea070000eb070000ec070000ed070000ee070000ef070000f0070000f1070000f2070000f3070000f4070000f5070000f6070000f7070000f8070000f9070000fa070000fb070000fc070000fd070000fe070000ff070000000800000108000002080000030800000408000005080000060800000708000008080000090800000a0800000b0800000c0800000d0800000e0800000f080000100800001108000012080000130800001408000015080000160800001708000018080000190800001a0800001b0800001c0800001d0800001e0800001f080000200800002108000022080000230800002408000025080000260800002708000028080000290800002a0800002b0800002c0800002d0800002e0800002f080000300800003108000032080000330800003408000035080000360800003708000038080000390800003a0800003b0800003c0800003d0800003e0800003f080000400800004108000042080000430800004408000045080000460800004708000048080000490800004a0800004b0800004c0800004d0800004e0800004f080000500800005108000052080000530800005408000055080000560800005708000058080000590800005a0800005b0800005c0800005d0800005e0800005f080000600800006108000062080000630800006408000065080000660800006708000068080000690800006a0800006b0800006c0800006d0800006e0800006f080000700800007108000072080000730800007408000075080000760800007708000078080000790800007a0800007b0800007c0800007d0800007e0800007f080000800800008108000082080000830800008408000085080000860800008708000088080000890800008a0800008b0800008c0800008d0800008e0800008f080000900800009108000092080000930800009408000095080000960800009708000098080000990800009a0800009b0800009c0800009d0800009e0800009f080000a0080000a1080000a2080000a3080000a4080000a5080000a6080000a7080000a8080000a9080000aa080000ab080000ac080000ad080000ae080000af080000b0080000b1080000b2080000b3080000b4080000b5080000b6080000b7080000b8080000b9080000ba080000bb080000bc080000bd080000be080000bf080000c0080000c1080000c2080000c3080000c4080000c5080000c6080000c7080000c8080000c9080000ca080000cb080000cc080000cd080000ce080000cf080000d0080000d1080000d2080000d3080000d4080000d5080000d6080000d7080000d8080000d9080000da080000db080000dc080000dd080000de080000df080000e0080000e1080000e2080000e3080000e4080000e5080000e6080000e7080000e8080000e9080000ea080000eb080000ec080000ed080000ee080000ef080000f0080000f1080000f2080000f3080000f4080000f5080000f6080000f7080000f8080000f9080000fa080000fb080000fc080000fd080000fe080000ff080000000900000109000002090000030900000409000005090000060900000709000008090000090900000a0900000b0900000c0900000d0900000e0900000f090000100900001109000012090000130900001409000015090000160900001709000018090000190900001a0900001b0900001c0900001d0900001e0900001f090000200900002109000022090000230900002409000025090000260900002709000028090000290900002a0900002b0900002c0900002d0900002e0900002f090000300900003109000032090000330900003409000035090000360900003709000038090000390900003a0900003b0900003c0900003d0900003e0900003f090000400900004109000042090000430900004409000045090000460900004709000048090000490900004a0900004b0900004c0900004d0900004e0900004f090000500900005109000052090000530900005409000055090000560900005709000058090000590900005a0900005b0900005c0900005d0900005e0900005f090000600900006109000062090000630900006409000065090000660900006709000068090000690900006a0900006b0900006c0900006d0900006e0900006f090000700900007109000072090000730900007409000075090000760900007709000078090000790900007a0900007b0900007c0900007d0900007e0900007f090000800900008109000082090000830900008409000085090000860900008709000088090000890900008a0900008b0900008c0900008d0900008e0900008f090000900900009109000092090000930900009409000095090000960900009709000098090000990900009a0900009b0900009c0900009d0900009e0900009f090000a0090000a1090000a2090000a3090000a4090000a5090000a6090000a7090000a8090000a9090000aa090000ab090000ac090000ad090000ae090000af090000b0090000b1090000b2090000b3090000b4090000b5090000b6090000b7090000b8090000b9090000ba090000bb090000bc090000bd090000be090000bf090000c0090000c1090000c2090000c3090000c4090000c5090000c6090000c7090000c8090000c9090000ca090000cb090000cc090000cd090000ce090000cf090000d0090000d1090000d2090000d3090000d4090000d5090000d6090000d7090000d8090000d9090000da090000db090000dc090000dd090000",
+        ),
+        meta: [],
+    )
+end

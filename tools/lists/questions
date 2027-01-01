@@ -1,0 +1,15 @@
+#!/bin/bash
+# What the checks of Theos's parts in Bravo ask them, noted on every computer, for the
+# questions a part is asked where Theos runs (src/questions.rs) to be picked from:
+#   tools/share.py questions [GROUP...]       (the groups of `bravotest parts`; none: all)
+#   bravotest questions make FOLDER [PART...] (then: FOLDER as it's said below)
+# With a build of the tool that counts, kept apart from the usual one.
+cd "$(dirname "$0")/../bravotest" || exit 1
+host=$(uname -m)-unknown-linux-gnu; mine=${QUESTIONS_AT:-theos-share/questions}
+tool=tools/bravotest/target/counted/$host/release/bravotest
+echo "before :: cd tools/bravotest && CARGO_TARGET_DIR=target/counted cargo build -q --release --features counted --target $host --bin bravotest"
+echo "built :: $tool"
+all=$(grep -o 'seen::group(score, "[a-z0-9]*"' src/main.rs | sed 's/.*"\(.*\)"/\1/' | sort -u | grep -v '^compiler$\|^questions$')
+for g in ${@:-$all}; do
+    echo "asks-$g minutes=4 :: mkdir -p \$SHARED/$mine; QUESTIONS=\$SHARED/$mine BRAVOTEST_FRESH=1 BRAVO_CORES=1 BRAVO_SLOW=10 BRAVOTEST_GROUPS=$g timeout 1500 $tool parts"
+done

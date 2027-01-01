@@ -1,0 +1,151 @@
+1: []
+2: [0]
+3: [0]
+4: [0, 1]
+5: [0]
+6: [0, 1]
+7: [0, 1]
+8: [1, 0]
+9: [0, 1]
+10: [1, 0]
+11: [0, 1]
+12: [0, 1]
+13: [0, 1, 2]
+14: [0, 1, 2]
+15: no interrupt routes from the firmware
+16: 1 interrupt routes on 1 bridge(s) (1 straight to the I/O APIC, 0 through link devices); e.g. \_SB_.PC00 device 0xc INTB -> 3
+17: 1 interrupt routes on 1 bridge(s) (0 straight to the I/O APIC, 1 through link devices); e.g. \_SB_.PC00 device 0xae INTE -> 5
+18: 1 interrupt routes on 1 bridge(s) (1 straight to the I/O APIC, 0 through link devices); e.g. \_SB_.PC00 device 0x18 INTB -> 0
+19: 1 interrupt routes on 1 bridge(s) (1 straight to the I/O APIC, 0 through link devices); e.g. \_SB_.PC00 device 0x1f INTA -> 3
+20: 1 interrupt routes on 1 bridge(s) (1 straight to the I/O APIC, 0 through link devices); e.g. \_SB_.PC00 device 0x3a INTD -> 1
+21: 1 interrupt routes on 1 bridge(s) (0 straight to the I/O APIC, 1 through link devices); e.g. \_SB_.PC00 device 0xc INTD -> 1170167
+22: 1 interrupt routes on 1 bridge(s) (0 straight to the I/O APIC, 1 through link devices); e.g. \_SB_.PCI0.RP01 device 0xe INTD -> 2405520003
+23: 2 interrupt routes on 2 bridge(s) (0 straight to the I/O APIC, 2 through link devices); e.g. \_SB_.PC00 device 0x5 INTC -> 12, \_SB_.PCI0.RP01 device 0x0 INTE -> 1414469
+24: 2 interrupt routes on 2 bridge(s) (1 straight to the I/O APIC, 1 through link devices); e.g. \_SB_.PCI0 device 0x13 INTE -> 3853484854, \_SB_.PC00 device 0x7 INTE -> 1670487
+25: 3 interrupt routes on 2 bridge(s) (2 straight to the I/O APIC, 1 through link devices); e.g. \_SB_.PC00 device 0x1b INTE -> 3, \_SB_.PCI0 device 0x3 INTE -> 8, \_SB_.PCI0 device 0x14 INTA -> 0
+26: 3 interrupt routes on 2 bridge(s) (1 straight to the I/O APIC, 2 through link devices); e.g. \_SB_.PCI0 device 0x2 INTC -> 18, \_SB_.PC00 device 0x7 INTB -> ?, \_SB_.PC00 device 0x2c INTA -> 0
+27: 3 interrupt routes on 3 bridge(s) (2 straight to the I/O APIC, 1 through link devices); e.g. \_SB_.PC00 device 0x5 INTA -> 3, \_SB_.PCI0.RP01 device 0x1f INTB -> 1, \_SB_.PCI0 device 0x19 INTD -> 16
+28: 3 interrupt routes on 2 bridge(s) (0 straight to the I/O APIC, 3 through link devices); e.g. \_SB_.PC00 device 0xd INTC -> 20, \_SB_.PC00 device 0x10 INTC -> 15, \_SB_.PCI0 device 0xa INTC -> ?
+29: 3 interrupt routes on 2 bridge(s) (1 straight to the I/O APIC, 2 through link devices); e.g. \_SB_.PCI0 device 0x0 INTB -> 22, \_SB_.PC00 device 0x1c INTD -> 644754, \_SB_.PCI0 device 0xe INTA -> ?
+30: PNP0A03
+31: PNP0C0A
+32: PNP0C0C
+33: ^^V740C
+34: PNP0C0F
+35: QT^6E1D
+36: DXI542C
+37: R^_9A3F
+38: GHRC63F
+39: XHWD44E
+40: OUH1D52
+41: MGSDF62
+42: UPY2177
+43: []
+44: []
+45: ["PNP0A03"]
+46: ["INT33C3"]
+47: ["SYNA3602"]
+48: []
+49: ["PNP0C0D"]
+50: ["PNP0C0A", "PNP0C50"]
+51: ["PNP0C0C", "INT33C3"]
+52: ["PNP0C0A", "INT33C3"]
+53: ["INT33C3", "PNP0C50"]
+54: ["PNP0C0A"]
+55: ["PNP0C0D", "PNP0C0C"]
+56: ["SYNA3602", "PNP0C0E"]
+57: 0
+58: 0
+59: 0
+60: 0
+61: 1
+62: 0
+63: 4
+64: 0
+65: 4
+66: 2
+67: 1
+68: 2
+69: 0
+70: 3
+71: 4
+72: 0
+73: 1
+74: 4
+75: nothing
+76: nothing
+77: nothing
+78: nothing
+79: nothing
+80: nothing
+81: nothing
+82: nothing
+83: 12
+84: nothing
+85: nothing
+86: 7
+87: nothing
+88: nothing
+89: nothing
+90: 14
+91: 60
+92: nothing
+93: 18
+94: nothing
+95: nothing
+96: nothing
+97: Resources(bus: nothing, attention: nothing, memory: nothing)
+98: Resources(bus: nothing, attention: nothing, memory: nothing)
+99: Resources(bus: nothing, attention: nothing, memory: nothing)
+100: Resources(bus: nothing, attention: nothing, memory: nothing)
+101: Resources(bus: nothing, attention: nothing, memory: nothing)
+102: Resources(bus: nothing, attention: nothing, memory: nothing)
+103: Resources(bus: nothing, attention: nothing, memory: nothing)
+104: Resources(bus: nothing, attention: nothing, memory: nothing)
+105: Resources(bus: nothing, attention: nothing, memory: nothing)
+106: Resources(bus: nothing, attention: nothing, memory: nothing)
+107: Resources(bus: nothing, attention: nothing, memory: nothing)
+108: Resources(bus: nothing, attention: nothing, memory: nothing)
+109: Resources(bus: nothing, attention: Attention(gpio: false, controller: "", pin: 0, active_low: false, irq: 207), memory: nothing)
+110: Resources(bus: Bus(controller: "", address: 44, speed: 1000000), attention: nothing, memory: nothing)
+111: Resources(bus: nothing, attention: Attention(gpio: true, controller: "\\«_SB.I2XA", pin: 103, active_low: true, irq: 0), memory: nothing)
+112: Resources(bus: nothing, attention: nothing, memory: nothing)
+113: Resources(bus: Bus(controller: "", address: 74, speed: 400000), attention: Attention(gpio: false, controller: "", pin: 0, active_low: false, irq: 6), memory: nothing)
+114: Resources(bus: nothing, attention: Attention(gpio: true, controller: "", pin: 35, active_low: true, irq: 0), memory: Memory(base: 4265611264, size: 4096))
+115: Resources(bus: Bus(controller: "\\_SB.I2éCA", address: 16, speed: 1000000), attention: Attention(gpio: false, controller: "", pin: 0, active_low: false, irq: 37), memory: Memory(base: 4265648128, size ... (208 letters, 90ec2e95452f1f0a)
+116: Resources(bus: Bus(controller: "\\_SB.GPO0", address: 16, speed: 1000000), attention: Attention(gpio: false, controller: "", pin: 0, active_low: false, irq: 154), memory: nothing)
+117: Resources(bus: nothing, attention: Attention(gpio: true, controller: "\\_SB.GPO0", pin: 129, active_low: true, irq: 0), memory: Memory(base: 4265615360, size: 4096))
+118: Resources(bus: Bus(controller: "", address: 18944, speed: 2048557056), attention: Attention(gpio: false, controller: "", pin: 0, active_low: false, irq: 38), memory: Memory(base: 4265648128, size: 409 ... (203 letters, 7e043f8cb22d2506)
+119: Resources(bus: nothing, attention: Attention(gpio: true, controller: "", pin: 22784, active_low: false, irq: 0), memory: Memory(base: 4265648128, size: 4096))
+120: Route(device: 25, pin: 3, irq: 3)
+121: Route(device: 6, pin: 1, irq: 12)
+122: Route(device: 7, pin: 1, irq: nothing)
+123: Route(device: 10, pin: 2, irq: 12)
+124: nothing
+125: Route(device: 23, pin: 2, irq: nothing)
+126: Route(device: 28, pin: 3, irq: 25)
+127: Route(device: 4, pin: 1, irq: 3)
+128: nothing
+129: Route(device: 16, pin: 2, irq: 1)
+130: Route(device: 31, pin: 1, irq: 3)
+131: Route(device: 22, pin: 3, irq: 1)
+132: Route(device: 25, pin: 0, irq: 0)
+133: Route(device: 0, pin: 1, irq: nothing)
+134: nothing
+135: Route(device: 17, pin: 3, irq: nothing)
+136: Route(device: 29, pin: 4, irq: 960902)
+137: Route(device: 9, pin: 0, irq: nothing)
+138: true
+139: false
+140: false
+141: false
+142: true
+143: true
+144: true
+145: true
+146: false
+147: true
+148: true
+149: true
+150: true
+151: true

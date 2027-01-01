@@ -1,0 +1,945 @@
+-- What `keys` is asked to see that it still does what it did (src/questions.rs), and
+-- keys.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "keys"
+
+function question_1()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 0
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 1
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 2
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 4
+    let given_4: whole = 5
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 7
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 9
+    let given_2: text = ""
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 10
+    let given_4: whole = 4
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 14
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 15
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 16
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 2
+    let given_4: whole = 26
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 24
+    let given_4: whole = 9
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 28
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 29
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 3
+    let given_4: whole = 18
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 31
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 40
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 42
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 48
+    let given_4: whole = 6
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 51
+    let given_4: whole = 8
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 53
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 54
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 55
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 56
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 57
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 58
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 59
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 60
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 61
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 62
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 63
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 64
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 65
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 66
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 67
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 68
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 71
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 72
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 73
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 74
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 75
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 77
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 78
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 78
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 79
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 80
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 81
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 83
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 87
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 88
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 93
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 96
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: whole = 18
+    let given_2: text = ""
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: whole = 9
+    let given_2: text = ""
+    let given_3: whole = 58
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: whole = 99
+    let given_2: text = ""
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 12
+    let given_4: whole = 32
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 157
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 170
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 18
+    let given_4: whole = 23
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 18
+    let given_4: whole = 40
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 182
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 184
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 20
+    let given_4: whole = 24
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 224
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 241
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 25
+    let given_4: whole = 27
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 26
+    let given_4: whole = 19
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 35
+    let given_4: whole = 33
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 37
+    let given_4: whole = 13
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 39
+    let given_4: whole = 39
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 43
+    let given_4: whole = 25
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 45
+    let given_4: whole = 36
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 48
+    let given_4: whole = 28
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 51
+    let given_4: whole = 30
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 51
+    let given_4: whole = 35
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 52
+    let given_4: whole = 22
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 53
+    let given_4: whole = 14
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: whole = 0
+    let given_2: text = ""
+    let given_3: whole = 53
+    let given_4: whole = 38
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: whole = 0
+    let given_2: text = "̂"
+    let given_3: whole = 5
+    let given_4: whole = 7
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: whole = 18
+    let given_2: text = ""
+    let given_3: whole = 57
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: whole = 36
+    let given_2: text = ""
+    let given_3: whole = 53
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: whole = 36
+    let given_2: text = ""
+    let given_3: whole = 56
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: whole = 9
+    let given_2: text = ""
+    let given_3: whole = 51
+    let given_4: whole = 37
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: whole = 0
+    let given_2: text = "̀"
+    let given_3: whole = 41
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: whole = 0
+    let given_2: text = "̀"
+    let given_3: whole = 57
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: whole = 0
+    let given_2: text = "̀"
+    let given_3: whole = 6
+    let given_4: whole = 21
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: whole = 0
+    let given_2: text = "̂"
+    let given_3: whole = 6
+    let given_4: whole = 12
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: whole = 0
+    let given_2: text = "̃"
+    let given_3: whole = 5
+    let given_4: whole = 29
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: whole = 0
+    let given_2: text = "̛"
+    let given_3: whole = 57
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: whole = 0
+    let given_2: text = "̨"
+    let given_3: whole = 47
+    let given_4: whole = 3
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: whole = 36
+    let given_2: text = ""
+    let given_3: whole = 184
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: whole = 54
+    let given_2: text = ""
+    let given_3: whole = 184
+    let given_4: whole = 1
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: whole = 0
+    let given_2: text = "́"
+    let given_3: whole = 47
+    let given_4: whole = 20
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: whole = 0
+    let given_2: text = "̃"
+    let given_3: whole = 51
+    let given_4: whole = 31
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_97()
+    let given_1: whole = 0
+    let given_2: text = "̈"
+    let given_3: whole = 19
+    let given_4: whole = 34
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_98()
+    let given_1: whole = 0
+    let given_2: text = "̋"
+    let given_3: whole = 19
+    let given_4: whole = 16
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_99()
+    let given_1: whole = 0
+    let given_2: text = "̧"
+    let given_3: whole = 49
+    let given_4: whole = 17
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_100()
+    let given_1: whole = 0
+    let given_2: text = "̧"
+    let given_3: whole = 53
+    let given_4: whole = 15
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: whole = 0
+    let given_2: text = "̨"
+    let given_3: whole = 45
+    let given_4: whole = 11
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: whole = 63
+    let given_2: text = "̆"
+    let given_3: whole = 56
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_103()
+    let given_1: whole = 117
+    let given_2: text = "̋"
+    let given_3: whole = 24
+    let given_4: whole = 2
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_104()
+    let given_1: whole = 18
+    let given_2: text = "̉"
+    let given_3: whole = 36
+    let given_4: whole = 10
+    let said_here = feed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_105()
+    let said_here = layout_names()
+    show "{said_here}"
+end

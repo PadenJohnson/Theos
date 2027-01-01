@@ -1,0 +1,946 @@
+-- What `alarms` is asked to see that it still does what it did (src/questions.rs), and
+-- alarms.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "alarms"
+
+function question_1()
+    let given_1: text = ""
+    let given_2: whole = 0
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: text = ""
+    let given_2: whole = 2
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: text = ""
+    let given_2: whole = 6
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: text = " "
+    let given_2: whole = 0
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: text = "0"
+    let given_2: whole = 0
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: text = "1"
+    let given_2: whole = 1
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: text = "3"
+    let given_2: whole = 2
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: text = "3"
+    let given_2: whole = 4
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: text = "7"
+    let given_2: whole = 6
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: text = "9"
+    let given_2: whole = 5
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: text = "xx"
+    let given_2: whole = 5
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: text = "-9x"
+    let given_2: whole = 3
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: text = "alarm 07:00 1 on \n"
+    let given_2: whole = 0
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: text = "alarm 07:00 13 on \n"
+    let given_2: whole = 5
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: text = "alarm 0:700 1 on \n"
+    let given_2: whole = 2
+    let given_3: whole = 23
+    let given_4: whole = 59
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: text = "alarm 07:00 591 on 12-alarm\n"
+    let given_2: whole = 1
+    let given_3: whole = 6
+    let given_4: whole = 59
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: text = "alarm 07:00 0 on Up\ntimer going 90 1 2\ntab 2\n"
+    let given_2: whole = 1
+    let given_3: whole = 7
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: text = "alarm 23:59 0 on Last thing\r\nalarm 00:00 1 on Midnight  \r\n"
+    let given_2: whole = 0
+    let given_3: whole = 23
+    let given_4: whole = 59
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: text = "alarm 06:30 2 on Work\nalarm 07:15 1 off Gym\nalarm 08:00 0 on Pills\nalarm 08:00 3 on Lie in\n"
+    let given_2: whole = 0
+    let given_3: whole = 8
+    let given_4: whole = 0
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: text = "alarm 06:30 2 on Work\nalarm 07:15 1 off Gym\nalarm 08:00 0 on Pills\nalarm 08:00 3 on Lie in\n"
+    let given_2: whole = 0
+    let given_3: whole = 6
+    let given_4: whole = 30
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "alarm 06:30 2 on Work\nalarm 07:15 1 off Gym\nalarm 08:00 0 on Pills\nalarm 08:00 3 on Lie in\n"
+    let given_2: whole = 1
+    let given_3: whole = 6
+    let given_4: whole = 30
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = "# my alarms\n\nalarm 7:5 1 on\nalarm 25:70 9 on Odd\nalarm x:y z on Bad\nalarm 300:-5 1 on Big\nalarm 12 1 on No minutes\nalarm\nalarm 07:30:00 1 on Seconds\n alarm 09:00 1 on Indented\nalarmed 09:00 1 on Not one\n"
+    let given_2: whole = 0
+    let given_3: whole = 7
+    let given_4: whole = 4
+    let said_here = due(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: whole = 1970
+    let given_2: whole = 1
+    let given_3: whole = 1
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: whole = 1970
+    let given_2: whole = 1
+    let given_3: whole = 2
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: whole = 1970
+    let given_2: whole = 1
+    let given_3: whole = 4
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: whole = 1970
+    let given_2: whole = 1
+    let given_3: whole = 8
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: whole = 1970
+    let given_2: whole = 2
+    let given_3: whole = 1
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: whole = 1970
+    let given_2: whole = 3
+    let given_3: whole = 1
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 1970
+    let given_2: whole = 3
+    let given_3: whole = 5
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 1970
+    let given_2: whole = 4
+    let given_3: whole = 7
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 1970
+    let given_2: whole = 5
+    let given_3: whole = 8
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 1971
+    let given_2: whole = 8
+    let given_3: whole = 5
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 1973
+    let given_2: whole = 3
+    let given_3: whole = 9
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 1974
+    let given_2: whole = 4
+    let given_3: whole = 1
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 1974
+    let given_2: whole = 7
+    let given_3: whole = 7
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: whole = 1976
+    let given_2: whole = 2
+    let given_3: whole = 9
+    let given_4: whole = 23
+    let given_5: whole = 59
+    let given_6: whole = 58
+    let said_here = moment(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = ""
+    let given_2: whole = 10000
+    let given_3: number = 1.0
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: text = "timer paused 300 20\n"
+    let given_2: whole = 10000
+    let given_3: number = 1.0
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = "alarm 07:00 1 on Up\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = "alarm 07:00 1 on Up\nwtch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "alarm 07:00 1 on Up\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 10300 5300.25\nwatch going 1.5 9000 4000\ntab 2\n"
+    let given_2: whole = 10120
+    let given_3: number = 20.0
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = "alarm 07:00 1 on Up\nwatch goig 12.5 1797260800 1100\n\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: text = "a\nlarm 07:00 1 on Up\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: text = "alarm 07:00 1 on Up\nwatc\rh going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: text = "alarm 07:00 1 on Up\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab0  3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: text = "alarm 07:00 1 on Up\nwatch going12inf.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 10300 5300.25\nwatch going 1.5 9000 4000\ntab 2\n"
+    let given_2: whole = 10060
+    let given_3: number = 5060.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 10300 5300.25\nwatch going 1.5 9000 4000\ntab 2\n"
+    let given_2: whole = 10250
+    let given_3: number = 5010.0
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: text = "alarm 07:00 1 on Up\nwatch going 12.5 179726080 1100\nlapslaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "alarm 07:00 1 on Up\nwatch …going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 00 797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "alarm 07:00 1 on p\ntimer going 3009 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "alarm 07:00 1 on U\ntimer going 30017972\n60885 1240.5\nwatch going 1inf2.5 1797260800 1100\naps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = ringing(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 90 10300 5300.25\nwatch going 1.5 9000 4000\ntab 2\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 00 797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 12405\nwatch going 12.5 1797260800 100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = "alar 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = "alarm 07.:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 12 10.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 1.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 1012\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 11.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 197260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer  going 300 179.260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 11.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer g9oing 300 1797260885 1240.5\nwatc going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 125 17972608000 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: text = "al0arm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: text = "alarm 07:00 1 eon Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 17972608001100\nlaps 1.2 1091.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: text = "alarm 07:00 1 on U\ntimer going 30017972\n60885 1240.5\nwatch going 1inf2.5 1797260800 1100\naps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: text = "alarm 07:00 1 on U9p\ntimer going\n 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: text = "alarm 07:00 1 on Up\nti\rmer going 300 1797260885 1240.5\nwatch go…ingnan 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3"
+    let said_here = rung(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: text = "alarm 0:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch gong 12.5 1797260800 1100\nlaps 1.2 101.2\nta 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: text = "alrm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 177260800 1100\nlaps 1. 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 179720885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab \n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: text = "alar 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: text = "alarm 0:00 1 on p\ntimer going 300 1797260885 1240.5\nwatch go9ing 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 125 17972\r60800 1100\nlaps 1.2 101.2\nta 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer oing 300 1797260885 1240.5\nwatch going 12.5 797260800 1100\nlaps 10.2 101.2\ntab -3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps e1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going. 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer- go0ing 00 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: text = "alarm 07:090 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: text = "alarm 07:00 1  on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 30\n"
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: text = told_1()
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: text = told_2()
+    let said_here = tab_in(given_1)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: text = "alarm 0:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch gong 12.5 1797260800 1100\nlaps 1.2 101.2\nta 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: text = "alrm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 177260800 1100\nlaps 1. 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 00 797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 179720885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab \n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: text = "alar 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: text = "alarm 0:00 1 on p\ntimer going 300 1797260885 1240.5\nwatch go9ing 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer  going 300 179.260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 11.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_97()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps e1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_98()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going. 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_99()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer- go0ing 00 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_100()
+    let given_1: text = "alarm 07:00 1 on U\ntimer going 30017972\n60885 1240.5\nwatch going 1inf2.5 1797260800 1100\naps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: text = told_1()
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: text = told_2()
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = timer_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_103()
+    let given_1: text = "alarm 0:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch gong 12.5 1797260800 1100\nlaps 1.2 101.2\nta 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_104()
+    let given_1: text = "alrm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 177260800 1100\nlaps 1. 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_105()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 179720885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab \n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: text = "alar 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_107()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_108()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_109()
+    let given_1: text = "alarm 0:00 1 on p\ntimer going 300 1797260885 1240.5\nwatch go9ing 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_110()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps e1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_111()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going. 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_112()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer- go0ing 00 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_113()
+    let given_1: text = "alarm 07:090 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_114()
+    let given_1: text = "alarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nw atch going 12.5 17972608laps00 1100\nlaps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_115()
+    let given_1: text = "altimerarm 07:00 1 on Up\ntimer going 300 1797260885 1240.5\nwatch going 12\n.5 1797260800 1100\nlps 1.2 101.2\ntab 3\n"
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_116()
+    let given_1: text = told_1()
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_117()
+    let given_1: text = told_2()
+    let given_2: whole = 1797260900
+    let given_3: number = 1255.5
+    let said_here = watch_in(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function told_1() returns text
+    return "alarm 07:00 timer1 on  Upnan\ntimer going -300 1797260885 1240.5\nwatch going 12.5 1797260800 1100\nlaps 1.2 101.2\nta-b 3\n"
+end
+
+function told_2() returns text
+    return "alarm 07:00 …1 on Up\ntmer going 300 1797260885 1240.5\nwatch going 12.1e9995 1797260800laps 1100\nlaps 1.1e9992 101.2\ntab 3\n"
+end

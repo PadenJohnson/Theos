@@ -1,0 +1,897 @@
+-- What `audiocd` is asked to see that it still does what it did (src/questions.rs), and
+-- audiocd.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use machine
+use "audiocd"
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function question_1()
+    let given_1: list of byte = [0, 0, 0, 0, 129, 0, 0, 0, 67, 97, 102, 233, 0]
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: list of byte = asked_hex(
+        "00000000800100000000436166e900a06f646485bdde80ef010f0043",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: list of byte = asked_hex(
+        "0000000080010000576861742f657665723a20220ac280a501006974223f00",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: list of byte = asked_hex(
+        "0000000080000000a06f6464850000000000000025bf8f0000000000000000000000",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of byte = asked_hex(
+        "0000000080fa0000436166e900436f6d6520546f2b3980b1010f6765746865720000000000006e4a",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of byte = asked_hex(
+        "0000000080000010436f6d6520546f6765746865f4cb804001107200436f6d6520546f676574fc2180f10200686572",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of byte = asked_hex(
+        "0000000080030010a06f646485002073706163653af0806d0100732000413c423e7c432a00a02b91806002806f6464850000000000000000185c",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: list of byte = asked_hex(
+        "0000000080fa000f436166e900436166e900436119c1809a010066e900416262657920526f61a2ef800002006400207370616365732000437e0c80",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: list of byte = asked_hex(
+        "0000000080000080576861742f657665723a20227e80807f01106974223f00436f6d6520546fd4a9807802106765746865720000436166e9852680fc0300002073",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: list of byte = asked_hex(
+        "3300000080030000436166e900413c423e7c432a83c48081010000416262657920526f616400f98880330200436f6d6520546f6765746865965f80eb03007200a06f6464850057",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: list of byte = asked_hex(
+        "00000000800000000900576861742f657665723aa6e7804e010020226974223f00576861742f5e9e80090200657665723a20226974223f00c83b81fa0010413c423e7c432a00090000",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: list of byte = asked_hex(
+        "0000000081010000000900436f6d6520546f67657e528164010074686572000900436166e9000c5a816a0200a06f64648500413c423e7c4315f9815203802a0000000000000000000000",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: list of byte = asked_hex(
+        "0000000081fa00002073706163657320000900201028818201107370616365732000413c423ef9d8817702007c432a00000900413c423e7c1fa781da0300432a000000000000000000009bfe",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: list of byte = asked_hex(
+        "0000000082000080576861742f657665723a2022582c82e801006974223f00000020737061630d2b820b0200657320003800436166e900419e6982a903006262657920526f6164000900bb50",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of byte = asked_hex(
+        "00000000808100000900090000000000000000000ed281fa0000436f6d6520546f6765746865731f815f0100720020737061636573200043cc2381f702006f6d6520546f676574686572006281de0300000000000000000000000000afae",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of byte = asked_hex(
+        "00000000818100000900000000000000000000001430820300000900207370616365732000a043bf821e01006f646485000900a06f6464851e628296020000436166e900413c423e7c433e64825203002a000000000000000000000058f0",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of byte = asked_hex(
+        "000000008000000f20737061636573200009004144e2809701103c423e7c432a00a06f6464851b8b802c02000000000000000000000000003e6882810080416262657920526f61640000fceb82ac0100000900413c423e7c432a004147ef825c02803c423e7c432a00000000000059db",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of byte = asked_hex(
+        "000000008000000000416262657920526f616400c9a080d10100090000207370616365732000711380fd0200436f6d6520546f67657468655309801b030f720000000000000000000000449c81000000a06f6464850000000000000014108f030000413c423e7c432a00a06f64649fa88fed01008500436f6d6520546f676574bd428f9c020f6865720020737061636573200d698f5303000000000000000000000000003bab",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of byte = asked_hex(
+        "0000000080810010576861742f657665723a20224d4180d301006974223f00a06f6464850009d926805002000009000900090000436f6d659add801a031020546f67657468657200a06faca980160400646485000000413c423e7c433d1b80c505002a00207370616365732000091bcd80a0060f00207370616365732000a06f93e88055070064648500416262657920526f802180090800616400a06f64648500413c428051802f09003e7c432a00436166e900a06f6bfb80de0a0f64648500436166e900207370de8980e20b00616365732000a06f64648500232f808b0c00416262657920526f61640009d948804a0d8000a06f64648500a06f646485409680970e0f00413c423e7c432a00207370356580110f10616365732000436f6d6520541fb3809610806f676574686572005768617414e0809711002f657665723a20226974223fa712803a120f0000416262657920526f616447cf80121300000900416262657920526f61efe6802f14006400a06f646485000900436f022280f815006d6520546f67657468657200fec780541600413c423e7c432a00000000a004a880c9170f6f64648500090020737061638d16806c180065732000436f6d6520546f678df8801b1900657468657200436f6d652054e58280331a006f6765746865720041626265aaeb807e1b007920526f6164004162626579625a803e1c8020526f61640000416262657943cb800e1d0020526f616400416262657920852080641e10526f616400576861742f6576c24380891f0065723a20226974223f00207308ca800f200070616365732000a06f646485d91e8074210000a06f64648500a06f64648583628034220f0020737061636573200000435799800e23006f6d6520546f6765746865726e9a80eb240000436166e900090057686174f70c80ba25002f657665723a20226974223fa97a80e0260000436166e9000009005768617b5780a92700742f657665723a20226974222e64803628803f000900436f6d6520546f67b43b80992900657468657200090057686174cc65809d2a802f657665723a20226974223f3cac800d2b0000413c423e7c432a00004361d73e80622c8066e90000a06f64648500a06f855880162d0064648500a06f64648500416285ce809b2e0062657920526f616400436f6de4c580c22f806520546f6765746865720043e9e2808130106166e900413c423e7c432a006880804b3100436f6d6520546f6765746865c1ba8049320f7200436f6d6520546f676574c78c809733806865720000413c423e7c432a188680af34000009000000436f6d6520546f9f808089350067657468657200436f6d652075bd80243680546f6765746865720043616679e380463700e9002073706163657320004323ef803038806f6d6520546f6765746865725fc98088398000436f6d6520546f67657468323280e43a80657200436166e900002073707afa80933b00616365732000413c423e7c4303d980943c002a00207370616365732000417bc580203d003c423e7c432a002073706163529280133e0065732000436f6d6520546f67bbec80c33f00657468657200a06f6464850063cd80d24080416262657920526f61640009059780f0410000576861742f657665723a20deb3802a4280226974223f00576861742f656a54801843807665723a20226974223f00436878801444006f6d6520546f6765746865728a5f805d450000207370616365732000413c7905807d4680423e7c432a00436166e90000e2cf8022470f207370616365732000416262e60380f14810657920526f616400416262658e3d800d49007920526f6164000900436f6d474f80e94a006520546f6765746865720043e5a480d14b0f6166e900416262657920526ffad580344c00616400a06f64648500004162402280224d8062657920526f61640057686115eb80164e10742f657665723a20226974220d81801a4f003f00436f6d6520546f676574ca4180db500068657200436f6d6520546f6706d2803f51106574686572000041626265797e3680ba528020526f616400416262657920a9ac80615310526f6164002073706163657369c5808454102000436166e900576861742f9c81804a550f657665723a20226974223f00d64d80b15600436f6d6520546f6765746865c4bd809857807200a06f64648500413c423eb7d8800158007c432a00416262657920526fc5ce80275980616400576861742f657665723e3080045a003a20226974223f00413c423e7fc980a25b807c432a00413c423e7c432a00494b806b5c0f436f6d6520546f6765746865bb3c80ec5d0f7200a06f64648500436166e9696380f15e0000413c423e7c432a00413c42233180455f103e7c432a00413c423e7c432a754f8039600000a06f64648500413c423e7c15cb80066100432a0000413c423e7c432a00f40181810000413c423e7c432a00436166e9765681fc0180000900416262657920526f61d13881fe02006400436f6d6520546f676574594381d3030068657200576861742f65766580a181e2040f723a20226974223f00000000232180000000000900416262657920526f611c8c801301006400436f6d6520546f6765740cea8011020f68657200a06f646485004162a55680c2038062657920526f616400576861827380f3040f742f657665723a2022697422b6ff8028050f3f00416262657920526f6164f0af802c068000413c423e7c432a0057686158d280cd0710742f657665723a2022697422c72e80dc08803f00416262657920526f6164745280c4090000436f6d6520546f67657468eff480e90a10657200416262657920526f61a44f809f0b106400436166e9000900436166218980f20c00e900413c423e7c432a000900785a802c0d00436166e90000436166e90041013580ef0e006262657920526f6164000041a635803f0f803c423e7c432a00436f6d6520481e80561000546f67657468657200436f6d69ab8026110f6520546f6765746865720041f297804812106262657920526f6164000900db4280da130000413c423e7c432a000041626bb580e0140f62657920526f616400090020f2f3809e15007370616365732000413c423eae9380b016007c432a002073706163657320833a80a4170000413c423e7c432a0009004112f8809918003c423e7c432a00576861742f20988001190f657665723a20226974223f0071f180021a00a06f64648500413c423e7c43b79a80ef1b802a00416262657920526f616441a5806a1c0000416262657920526f616400f3b6800d1d10576861742f657665723a20225e7c80741e106974223f00a06f6464850000f15e80fa1f0000576861742f657665723a20c71480cc200f226974223f0009004162626588db808221007920526f61640000576861749c0980b522002f657665723a20226974223f834e80fc230000a06f646485002073706163a7768038240065732000436166e900436166219580f0250fe900436f6d6520546f676574801980d5260068657200413c423e7c432a006c7a802c2700a06f64648500a06f64648500807780b12800a06f64648500436f6d6520544711800b290f6f6765746865720057686174723080d82a102f657665723a20226974223f1c3c807c2b0000576861742f657665723a209928804c2c00226974223f00436f6d652054a9a680952d006f6765746865720000a06f64651d80932e0f64850000576861742f657665d48980dc2f0f723a20226974223f00416262f53280c23000657920526f616400436f6d6514e880b5311020546f67657468657200416208ac8031320062657920526f61640000413cc02d808d3300423e7c432a00a06f64648500b94080663410436f6d6520546f67657468657cc680313500720000a06f64648500a06f6414e880833600648500090000a06f64648500180480063700413c423e7c432a00207370615bf3802a38006365732000436f6d6520546f6bfd80e0390f67657468657200436166e9006a5080463a00416262657920526f616400a00d9580903b806f64648500436f6d6520546fe64b80f33c006765746865720000413c423e49e580f83d007c432a00436166e900a06f6400f6806f3e10648500090000576861742f6580f980943f007665723a20226974223f00439673809740006f6d6520546f676574686572b27580a9410f00413c423e7c432a00576861533380cd4280742f657665723a20226974224c9c802143803f000000a06f64648500413c9c0780654400423e7c432a000009002073709f76802c4510616365732000576861742f65cee780f046107665723a20226974223f0041699f809447806262657920526f616400a06f034d8017488064648500a06f64648500207304fc808f490070616365732000436f6d6520dd7e80084a10546f67657468657200a06f64c72c80044b00648500416262657920526f61c7a6802d4c806400207370616365732000090ddd801e4d0000a06f6464850000436f6d65ed48802a4e0020546f67657468657200a06f1a0880fe4f0064648500413c423e7c432a00126e805e500000436166e900416262657920afce80075100526f61640009002073706163c48f807a521065732000436f6d6520546f67942980c55300657468657200436166e90043173b80b754006166e9000900416262657920104e80045500526f616400a06f6464850057a99880ad560f6861742f657665723a2022690b758041571074223f00436166e900005768eb76801e580f61742f657665723a2022697467a5805e5910223f00436f6d6520546f67651044801e5a007468657200436166e900a06fe16080c45b0f64648500576861742f657665f47f80055c80723a20226974223f004361660af480e95d00e900436f6d6520546f676574b3a080555e0068657200436166e9000000094c3680be5f1000576861742f657665723a2023c980d26080226974223f004162626579205d4f80ab6180526f616400a06f64648500005d0f",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of byte = asked_hex(
+        "00000000800000100900413c423e7c432a0020737286800f010070616365732000576861742fa05780b10280657665723a20226974223f00319180380380576861742f657665723a20220ba9802e04006974223f00576861742f65764480804d050065723a20226974223f0000005a9e81000010413c423e7c432a00413c423e5b87817a01007c432a00413c423e7c432a00541081280210207370616365732000436166edec81a5030fe900416262657920526f61640a9c8119040000416262657920526f616400a4378131050f436f6d6520546f6765746865d8178183060072000900576861742f6576658c4781790710723a20226974223f00a06f6436ba81fd0810648500436166e90041626265a41781ab09007920526f6164000900207370984381810a0f616365732000436166e90043e9ae81af0b0f6f6d6520546f6765746865727f03811d0c0000a06f6464850000576861742769811f0d802f657665723a20226974223fab7e81920e0f00a06f64648500576861742ffc6b811d0f00657665723a20226974223f00e26f81411000436166e90000a06f6464850091b081d31100576861742f657665723a20225cec81cd120f6974223f0000576861742f65cb80813913807665723a20226974223f004328d081a714006166e900436166e90009004331c3810815006166e9002073706163657320ab80817d1680000900576861742f6576657269e1813817103a20226974223f0020737061768e81df18006365732000576861742f657665198173191065723a20226974223f002073a19a81191a0070616365732000436f6d652009d1819e1b00546f67657468657200413c424c6681f81c0f3e7c432a00576861742f6576b5de812f1d8065723a20226974223f00436170c081b51e1066e900436f6d6520546f6765ae29816b1f007468657200413c423e7c432addae81e1200f0000a06f64648500207370611d0b814b2100636573200020737061636573f77681302200200020737061636573200000790381392380207370616365732000576861807d81312400742f657665723a20226974220d07815325803f00576861742f657665723a9ffe8165260f20226974223f00413c423e7cf9d4817d270f432a00413c423e7c432a0043811681f428006166e9000900576861742f65964381f729807665723a20226974223f0009eaeb81cc2a0000436f6d6520546f676574680f7d81772b006572000000413c423e7c432a1b7d81552c1000416262657920526f61640049f381ca2d0f207370616365732000436166962181c92e00e90000416262657920526f617b9f81b42f806400436166e900436f6d6520a0f781923000546f6765746865720043616637f5818e3100e900a06f64648500207370613123810132006365732000576861742f657661ed8114330065723a20226974223f004162598d819a340062657920526f616400207370f7cc81913500616365732000436166e900433f49812d36106166e900436166e900416262a18081d33700657920526f61640020737061f15881b438106365732000436f6d6520546f67bf81a0398067657468657200436f6d6520358581be3a00546f67657468657200436f6d613f81753b006520546f67657468657200434589814c3c106f6d6520546f676574686572c6e781763d1000576861742f657665723a200f1d81753e00226974223f00436166e900572cd481e93f006861742f657665723a2022690daf81da400074223f00416262657920526f01b5812c4100616400576861742f65766572ff3281ec42103a20226974223f00576861744a24819c43002f657665723a20226974223f45638153448000413c423e7c432a000900418f26819445006262657920526f616400a06f1525812f460f64648500413c423e7c432a00def981a64700416262657920526f6164005722c2813348806861742f657665723a2022694e84819b490074223f0000576861742f6576296981c54a0065723a20226974223f004162187881c84b0062657920526f616400436f6d15df81c44c006520546f676574686572000072d881e94d00413c423e7c432a00436166e93b61811d4e800009002073706163657320007ba381d64f10416262657920526f616400099647813b500f000900413c423e7c432a004327a981b2510f6166e900436f6d6520546f67b8918100520f657468657200207370616365973c815e531073200000436f6d6520546f679bf081c7540f657468657200000900576861bb2c8176550f742f657665723a20226974225167817b56803f0020737061636573200009724e8174571000a06f64648500413c423e7c83ae817d5810432a00413c423e7c432a0041537f81a1590f6262657920526f61640043610ea6814f5a8066e900a06f64648500413c428b7e815a5b003e7c432a00436f6d6520546f3f0381555c006765746865720009000900009a3b81775d000900416262657920526f6164151f814d5e1000576861742f657665723a2095dc81015f00226974223f00436166e90009e0f58130600000576861742f657665723a20f5a481d96100226974223f00090009000020986181dd6200737061636573200000436f6df70881ae630f6520546f676574686572004320ca817f64106f6d6520546f6765746865729f2281ae650000576861742f657665723a205e4e81606600226974223f00a06f64648500e35c81666700436f6d6520546f67657468656cda8179680072002073706163657320004300ce81dd69106166e9000000000000000000d79a81000000413c423e7c432a0009000900920d81f70100436f6d6520546f6765746865a2d3819a020f7200436166e9002073706163cfae81a903806573200000436166e9004162b88581da040062657920526f616400a06f64715f81c90500648500576861742f6576657269cf810e06003a20226974223f0000a06f643b17815b0700648500436166e900576861742b45812d08002f657665723a20226974223fdd4281920900000000416262657920526f615fe581300a006400002073706163657320002a12817c0b80a06f64648500413c423e7c43d72081c20c802a000900436f6d6520546f67850e817e0d00657468657200416262657920c5ec81df0e00526f616400413c423e7c432a3afa81010f1000436f6d6520546f67657468fb4a818c101065720000576861742f657665177f81611100723a20226974223f00413c42dd86810912103e7c432a00413c423e7c432a56968149130000a06f64648500a06f646485020081c6148000576861742f657665723a20794581a31510226974223f00436f6d652054654d81ef160f6f67657468657200413c423e299d817a17007c432a00413c423e7c432a00edb6816d1800413c423e7c432a00416262658c298109190f7920526f6164000900436166aebd819a1a0fe90009002073706163657320fe9d81ee1b0000436166e9004162626579203c6c81781c10526f616400207370616365733a8e81db1d00200020737061636573200020f7bc81491e007370616365732000436166e9e8b981de1f0000436f6d6520546f6765746870aa81b5200065720000413c423e7c432a00327881422100576861742f657665723a2022782681a422006974223f004162626579205248fa818323006f616400004162626579205237c7815e24006f6164000900207370616365632581a72500732000436f6d6520546f67652eb681b12600746865720041626265792052193781bf270f6f616400436f6d6520546f6752fe819f28006574686572000900436f6d65cb2481f4290f20546f676574686572002073c704813a2a80706163657320000900000041f980810d2b803c423e7c432a00413c423e7cce0581c12c00432a00436166e900005768611812813e2d00742f657665723a20226974228e8781a02e003f00416262657920526f61648c1d81172f8000416262657920526f616400448e81613080436166e900a06f64648500a08eb3810031106f64648500436166e900576879b981a2328061742f657665723a20226974ca6381913300223f002073706163657320002e0e81ae340000207370616365732000413c0c6481723500423e7c432a00a06f646485002b1d81533680436f6d6520546f6765746865ad4481883700720020737061636573200041ddf6816f38006262657920526f616400a06fe70481aa390f64648500576861742f657665faf781c63a00723a20226974223f00a06f64e00781093b00648500a06f6464850043616658d281233c80e900436f6d6520546f676574f0af81303d0068657200436f6d6520546f67820581ef3e0f657468657200436166e90000e4af819a3f00413c423e7c432a00436166e9470181e1400000436166e900207370616365a263812f41807320000900436166e900a06f027a81cc420f64648500207370616365732035f58108438000436166e900000000a06f64d728817e440f648500207370616365732000a9c081f54500413c423e7c432a005768617492cf811646002f657665723a20226974223f13138147470000576861742f657665723a20e124818c4880226974223f00413c423e7c43756381e149002a00436166e90020737061631ed6814f4a8065732000002073706163657374dc81d54b002000207370616365732000579d9881394c006861742f657665723a202269867981bb4d0f74223f00436f6d6520546f677da781fc4e00657468657200436f6d652054132181db4f106f6765746865720057686174336b81f950002f657665723a20226974223f3175819f510f00a06f64648500436f6d6520618981e05200546f67657468657200207370f5b081b753006163657320000900436166e9a1ee81b7540000a06f6464850041626265790e8481a1550f20526f616400413c423e7c43a81781a756802a00416262657920526f6164818c81bb570f00436f6d6520546f676574681925817f5800657200416262657920526f612ac6816b591064002073706163657320004101d7812c5a103c423e7c432a00436f6d6520709e81a95b0f546f67657468657200090041613b81dd5c006262657920526f6164002073511b81df5d007061636573200009002073705de9817a5e80616365732000413c423e7c43a09381fa5f0f2a00a06f64648500a06f646431f781b060008500000000a06f6464850057c88581ca61006861742f657665723a202269c27f812b628074223f00000000000000000020b4",
+    )
+    let said_here = cd_text(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: Disc = Disc(
+        tracks: [Track(number: 1, start: 36, sectors: 8)],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let given_2: whole = 36
+    let given_3: whole = 13268
+    let given_4: whole = 1229
+    let given_5: whole = 71769
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: Disc = told_1()
+    let given_2: whole = 254
+    let given_3: whole = 75362
+    let given_4: whole = 65
+    let given_5: whole = 2724
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 13, sectors: 8),
+            Track(number: 2, start: 21, sectors: 21),
+            Track(number: 3, start: 44, sectors: 20019),
+            Track(number: 4, start: 20065, sectors: 112),
+            Track(number: 5, start: 20179, sectors: 39),
+        ],
+        album: "",
+        artist: "",
+        titles: [Words(number: 2, title: "Naïve €", who: "")],
+    )
+    let given_2: whole = 13
+    let given_3: whole = 18898
+    let given_4: whole = 163
+    let given_5: whole = 301512
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 36, sectors: 55),
+            Track(number: 2, start: 93, sectors: 20022),
+            Track(number: 3, start: 20115, sectors: 40),
+            Track(number: 4, start: 20156, sectors: 49),
+            Track(number: 5, start: 20205, sectors: 5),
+            Track(number: 6, start: 20210, sectors: 3011),
+            Track(number: 7, start: 23223, sectors: 3024),
+        ],
+        album: "",
+        artist: "",
+        titles: [Words(number: 2, title: "", who: "")],
+    )
+    let given_2: whole = 20205
+    let given_3: whole = 11842
+    let given_4: whole = 90
+    let given_5: whole = 2740
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 291, sectors: 12),
+            Track(number: 2, start: 305, sectors: 13),
+            Track(number: 3, start: 318, sectors: 3007),
+            Track(number: 4, start: 3327, sectors: 20036),
+            Track(number: 5, start: 23365, sectors: 34),
+            Track(number: 6, start: 23401, sectors: 25),
+            Track(number: 7, start: 23427, sectors: 3037),
+            Track(number: 8, start: 26465, sectors: 50),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let given_2: whole = 305
+    let given_3: whole = 30658
+    let given_4: whole = 32803
+    let given_5: whole = 1197
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Disc = told_2()
+    let given_2: whole = 400214
+    let given_3: whole = 65938
+    let given_4: whole = 59
+    let given_5: whole = 2356
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Disc = told_2()
+    let given_2: whole = 400214
+    let given_3: whole = 65938
+    let given_4: whole = 74
+    let given_5: whole = 2989
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Disc = told_2()
+    let given_2: whole = 403396
+    let given_3: whole = 940835362
+    let given_4: whole = 5
+    let given_5: whole = 4994
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 153, sectors: 29),
+            Track(number: 99, start: 184, sectors: 400004),
+            Track(number: 3, start: 400190, sectors: 3005),
+            Track(number: 4, start: 403196, sectors: 9),
+            Track(number: 5, start: 403207, sectors: 20035),
+            Track(number: 6, start: 423243, sectors: 400017),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 11, title: "e Together", who: ""),
+            Words(number: 12, title: "Abbey Road", who: ""),
+        ],
+    )
+    let given_2: whole = 400190
+    let given_3: whole = 7067842
+    let given_4: whole = 111
+    let given_5: whole = 68439
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: Disc = told_2()
+    let given_2: whole = 187
+    let given_3: whole = 940858882
+    let given_4: whole = 929758724
+    let given_5: whole = 4112
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: Disc = told_2()
+    let given_2: whole = 187
+    let given_3: whole = 940858882
+    let given_4: whole = 940859019
+    let given_5: whole = 5545
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Disc = told_2()
+    let given_2: whole = 187
+    let given_3: whole = 940858882
+    let given_4: whole = 441217022
+    let given_5: whole = 71858
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Disc = told_2()
+    let given_2: whole = 400243
+    let given_3: whole = 7086658
+    let given_4: whole = 4702464
+    let given_5: whole = 301920
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 216, sectors: 58),
+            Track(number: 2, start: 275, sectors: 27),
+            Track(number: 99, start: 302, sectors: 103),
+            Track(number: 4, start: 406, sectors: 3),
+            Track(number: 5, start: 411, sectors: 102),
+            Track(number: 6, start: 514, sectors: 122),
+            Track(number: 7, start: 636, sectors: 112),
+        ],
+        album: "",
+        artist: "Café",
+        titles: [
+            Words(number: 2, title: "", who: "Nobody"),
+            Words(number: 3, title: "Later", who: ""),
+        ],
+    )
+    let given_2: whole = 302
+    let given_3: whole = 242356
+    let given_4: whole = 221082
+    let given_5: whole = 72241
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 140, sectors: 38),
+            Track(number: 99, start: 179, sectors: 27),
+            Track(number: 99, start: 208, sectors: 3027),
+            Track(number: 99, start: 3236, sectors: 40),
+            Track(number: 5, start: 3278, sectors: 113),
+            Track(number: 6, start: 3393, sectors: 400003),
+            Track(number: 7, start: 403396, sectors: 40),
+            Track(number: 8, start: 403436, sectors: 117),
+        ],
+        album: "",
+        artist: "",
+        titles: [Words(number: 64, title: "r", who: "")],
+    )
+    let given_2: whole = 208
+    let given_3: whole = 7119590
+    let given_4: whole = 7115129
+    let given_5: whole = 300115
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 151, sectors: 20017),
+            Track(number: 2, start: 20168, sectors: 3000),
+            Track(number: 3, start: 23168, sectors: 1),
+            Track(number: 99, start: 23169, sectors: 11),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 122, title: "Abbey Road", who: ""),
+            Words(number: 123, title: "Abbey Road", who: ""),
+            Words(number: 124, title: "Come Together", who: ""),
+            Words(number: 125, title: "What/ever: \"it\"?", who: ""),
+            Words(number: 126, title: "What/ever: \"it\"?", who: ""),
+            Words(number: 127, title: "Abd", who: ""),
+        ],
+    )
+    let given_2: whole = 23168
+    let given_3: whole = 0
+    let given_4: whole = 0
+    let given_5: whole = 3864
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 109, sectors: 108),
+            Track(number: 2, start: 219, sectors: 3036),
+            Track(number: 3, start: 3256, sectors: 4),
+            Track(number: 4, start: 3261, sectors: 48),
+            Track(number: 5, start: 3311, sectors: 43),
+            Track(number: 6, start: 3354, sectors: 124),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 2, title: "Abbey Road", who: ""),
+            Words(number: 3, title: "A<B>|C*", who: "Abbey Road"),
+            Words(number: 4, title: "What/ever: \"it\"?", who: "What/ever: \"it\"?"),
+            Words(number: 5, title: "spaces", who: "spaces"),
+            Words(number: 1, title: "Naïve €", who: ""),
+        ],
+    )
+    let given_2: whole = 3256
+    let given_3: whole = 9510
+    let given_4: whole = 6934
+    let given_5: whole = 1726
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: Disc = told_3()
+    let given_2: whole = 3040
+    let given_3: whole = 256476
+    let given_4: whole = 182002
+    let given_5: whole = 1532
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: Disc = told_4()
+    let given_2: whole = 400287
+    let given_3: whole = 42418
+    let given_4: whole = 44000
+    let given_5: whole = 300804
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: Disc = Disc(
+        tracks: [],
+        album: "",
+        artist: "spaces",
+        titles: [Words(number: 53, title: "ome Together", who: "")],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 109, sectors: 38),
+            Track(number: 99, start: 148, sectors: 20031),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: Disc = Disc(
+        tracks: [],
+        album: "",
+        artist: "Café",
+        titles: [
+            Words(number: 3, title: "Abbey Road", who: "odd"),
+            Words(number: 4, title: "A<B>|C*", who: "Café"),
+            Words(number: 5, title: "What/ever: \"it\"?", who: "spaces"),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 274, sectors: 400021),
+            Track(number: 2, start: 400295, sectors: 15),
+            Track(number: 3, start: 400311, sectors: 40),
+        ],
+        album: "",
+        artist: "",
+        titles: [Words(number: 3, title: "Twice", who: "")],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 238, sectors: 3012),
+            Track(number: 2, start: 3252, sectors: 59),
+            Track(number: 3, start: 3311, sectors: 31),
+            Track(number: 4, start: 3342, sectors: 59),
+        ],
+        album: "",
+        artist: "spaces",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: Disc = told_1()
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 33, sectors: 17),
+            Track(number: 2, start: 50, sectors: 54),
+            Track(number: 3, start: 106, sectors: 20022),
+            Track(number: 4, start: 20130, sectors: 13),
+            Track(number: 5, start: 20143, sectors: 38),
+            Track(number: 6, start: 20181, sectors: 56),
+        ],
+        album: "Abbey Road",
+        artist: "A<B>|C*",
+        titles: [Words(number: 1, title: "A<B>|C*", who: "spaces")],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: Disc = told_2()
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 99, start: 288, sectors: 59),
+            Track(number: 2, start: 348, sectors: 125),
+            Track(number: 3, start: 475, sectors: 18),
+            Track(number: 4, start: 494, sectors: 66),
+            Track(number: 5, start: 561, sectors: 3026),
+            Track(number: 6, start: 3588, sectors: 5),
+            Track(number: 7, start: 3595, sectors: 109),
+            Track(number: 8, start: 3704, sectors: 32),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 125, title: "gether", who: ""),
+            Words(number: 126, title: "odd", who: ""),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 116, sectors: 3002),
+            Track(number: 2, start: 3118, sectors: 26),
+            Track(number: 3, start: 3145, sectors: 41),
+            Track(number: 4, start: 3186, sectors: 31),
+            Track(number: 5, start: 3218, sectors: 103),
+            Track(number: 6, start: 3321, sectors: 12),
+            Track(number: 99, start: 3334, sectors: 33),
+            Track(number: 8, start: 3368, sectors: 29),
+            Track(number: 9, start: 3397, sectors: 400016),
+            Track(number: 10, start: 403413, sectors: 400026),
+            Track(number: 11, start: 803441, sectors: 23),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 39, sectors: 18),
+            Track(number: 2, start: 59, sectors: 3014),
+            Track(number: 3, start: 3073, sectors: 3012),
+            Track(number: 4, start: 6087, sectors: 65),
+            Track(number: 5, start: 6152, sectors: 3010),
+            Track(number: 6, start: 9164, sectors: 40),
+            Track(number: 7, start: 9204, sectors: 20014),
+            Track(number: 8, start: 29220, sectors: 20014),
+            Track(number: 9, start: 49236, sectors: 35),
+            Track(number: 10, start: 49273, sectors: 20021),
+            Track(number: 11, start: 69296, sectors: 3016),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 40, sectors: 28),
+            Track(number: 2, start: 68, sectors: 119),
+            Track(number: 3, start: 187, sectors: 12),
+            Track(number: 4, start: 201, sectors: 20014),
+            Track(number: 5, start: 20216, sectors: 54),
+            Track(number: 6, start: 20270, sectors: 400008),
+            Track(number: 7, start: 420278, sectors: 44),
+            Track(number: 8, start: 420323, sectors: 105),
+            Track(number: 9, start: 420429, sectors: 34),
+            Track(number: 10, start: 420464, sectors: 32),
+            Track(number: 11, start: 420498, sectors: 400024),
+            Track(number: 12, start: 820524, sectors: 35),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 240, sectors: 10),
+            Track(number: 2, start: 252, sectors: 400035),
+            Track(number: 3, start: 400287, sectors: 20034),
+            Track(number: 4, start: 420323, sectors: 33),
+            Track(number: 5, start: 420357, sectors: 15),
+            Track(number: 6, start: 420372, sectors: 3025),
+            Track(number: 7, start: 423399, sectors: 400034),
+            Track(number: 8, start: 823434, sectors: 47),
+            Track(number: 9, start: 823482, sectors: 20038),
+            Track(number: 10, start: 843520, sectors: 27),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 2, title: "spaces", who: ""),
+            Words(number: 3, title: "Café", who: ""),
+            Words(number: 4, title: "Come Together", who: ""),
+            Words(number: 6, title: "A<B>|C*", who: ""),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: Disc = told_3()
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: Disc = told_4()
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 2, sectors: 138),
+            Track(number: 2, start: 142, sectors: 58),
+            Track(number: 99, start: 201, sectors: 19),
+            Track(number: 4, start: 222, sectors: 20013),
+            Track(number: 99, start: 20237, sectors: 20027),
+            Track(number: 6, start: 40264, sectors: 20033),
+            Track(number: 7, start: 60298, sectors: 36),
+            Track(number: 8, start: 60334, sectors: 65),
+            Track(number: 9, start: 60400, sectors: 22),
+            Track(number: 10, start: 60424, sectors: 20008),
+            Track(number: 11, start: 80432, sectors: 20010),
+            Track(number: 12, start: 100443, sectors: 28),
+            Track(number: 13, start: 100471, sectors: 106),
+        ],
+        album: "Café",
+        artist: "",
+        titles: [
+            Words(number: 1, title: "What/ev", who: ""),
+            Words(number: 3, title: "", who: "Somebody"),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 72, sectors: 47),
+            Track(number: 2, start: 119, sectors: 3021),
+            Track(number: 3, start: 3142, sectors: 2),
+            Track(number: 4, start: 3144, sectors: 20017),
+            Track(number: 5, start: 23161, sectors: 3014),
+            Track(number: 6, start: 26175, sectors: 20037),
+            Track(number: 7, start: 46213, sectors: 20038),
+            Track(number: 8, start: 66252, sectors: 4),
+            Track(number: 9, start: 66256, sectors: 10),
+            Track(number: 10, start: 66268, sectors: 44),
+            Track(number: 11, start: 66312, sectors: 50),
+            Track(number: 12, start: 66363, sectors: 112),
+            Track(number: 13, start: 66475, sectors: 3028),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 115, title: "C*", who: ""),
+            Words(number: 116, title: "odd", who: ""),
+            Words(number: 120, title: "odd", who: ""),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 276, sectors: 44),
+            Track(number: 2, start: 322, sectors: 40),
+            Track(number: 3, start: 362, sectors: 122),
+            Track(number: 4, start: 484, sectors: 400011),
+            Track(number: 5, start: 400496, sectors: 33),
+            Track(number: 6, start: 400530, sectors: 8),
+            Track(number: 7, start: 400538, sectors: 23),
+            Track(number: 99, start: 400562, sectors: 5),
+            Track(number: 9, start: 400569, sectors: 34),
+            Track(number: 10, start: 400605, sectors: 51),
+            Track(number: 11, start: 400657, sectors: 128),
+        ],
+        album: "",
+        artist: "What/ever: \"fé",
+        titles: [
+            Words(number: 5, title: "", who: "Nobody"),
+            Words(number: 2, title: "What/ever: \"it\"?", who: ""),
+            Words(number: 4, title: "odd", who: ""),
+            Words(number: 5, title: "Café", who: ""),
+            Words(number: 6, title: "odd", who: ""),
+            Words(number: 2, title: "Later", who: ""),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function told_3() returns Disc
+    return Disc(
+        tracks: [
+            Track(number: 1, start: 12, sectors: 3028),
+            Track(number: 2, start: 3040, sectors: 109),
+            Track(number: 99, start: 3149, sectors: 20039),
+            Track(number: 4, start: 23188, sectors: 20031),
+            Track(number: 5, start: 43220, sectors: 400003),
+            Track(number: 6, start: 443223, sectors: 9),
+            Track(number: 7, start: 443234, sectors: 37),
+        ],
+        album: "Café",
+        artist: "Café",
+        titles: [
+            Words(number: 1, title: "Come Together", who: "Café"),
+            Words(number: 2, title: "Café", who: ""),
+            Words(number: 3, title: "Come Together", who: ""),
+            Words(number: 4, title: "A<B>|C*", who: ""),
+            Words(number: 6, title: "spaces", who: ""),
+            Words(number: 11, title: "Café", who: ""),
+            Words(number: 12, title: "A<B>|C*ome Together", who: ""),
+        ],
+    )
+end
+
+function told_2() returns Disc
+    return Disc(
+        tracks: [
+            Track(number: 1, start: 187, sectors: 400025),
+            Track(number: 2, start: 400214, sectors: 28),
+            Track(number: 3, start: 400243, sectors: 3013),
+            Track(number: 4, start: 403257, sectors: 119),
+            Track(number: 5, start: 403378, sectors: 16),
+            Track(number: 6, start: 403396, sectors: 400015),
+            Track(number: 7, start: 803411, sectors: 114),
+            Track(number: 8, start: 803527, sectors: 43),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+end
+
+function told_1() returns Disc
+    return Disc(
+        tracks: [
+            Track(number: 1, start: 254, sectors: 32),
+            Track(number: 2, start: 286, sectors: 8),
+            Track(number: 3, start: 296, sectors: 51),
+        ],
+        album: "spaces",
+        artist: "",
+        titles: [
+            Words(number: 2, title: "", who: "Nobody"),
+            Words(number: 4, title: "Later", who: ""),
+        ],
+    )
+end
+
+function told_4() returns Disc
+    return Disc(
+        tracks: [
+            Track(number: 99, start: 80, sectors: 400027),
+            Track(number: 99, start: 400108, sectors: 137),
+            Track(number: 3, start: 400247, sectors: 38),
+            Track(number: 4, start: 400287, sectors: 18),
+            Track(number: 5, start: 400306, sectors: 400016),
+            Track(number: 6, start: 800322, sectors: 53),
+            Track(number: 7, start: 800375, sectors: 15),
+            Track(number: 8, start: 800392, sectors: 58),
+            Track(number: 9, start: 800452, sectors: 57),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 4, title: "", who: "Nobody"),
+            Words(number: 69, title: "it\"?", who: ""),
+            Words(number: 70, title: "Café", who: ""),
+            Words(number: 71, title: "CaAbbey Road", who: ""),
+            Words(number: 72, title: "C", who: ""),
+            Words(number: 1, title: "Later", who: ""),
+        ],
+    )
+end

@@ -853,7 +853,7 @@ pub struct Chunk {
     /// The questions in it that can be shared out over the cores.
     pub shares: Vec<Share>,
     /// What each of the function's named places holds, by its type (`Kind`; the working
-    /// places hold different things at different times: `native.rs` follows them); and for
+    /// places hold different things at different times: `maker.rs` follows them); and for
     /// each instruction, the kind of value it reads or works out, where the types say.
     pub kinds: Vec<Kind>,
     pub reads: Vec<Kind>,
@@ -861,7 +861,7 @@ pub struct Chunk {
     /// takes, where it's a list of numbers of a size, by its type (1, 2 or 4: a byte, a
     /// 16-bit or a 32-bit number, which machine code reads as such; 0: a list of values).
     pub bytes: Vec<u8>,
-    /// With machine code made (`native.rs`): the instructions again, with `Ins::Native`
+    /// With machine code made (`maker.rs`): the instructions again, with `Ins::Native`
     /// where machine code can be gone into (empty: there's none); and where this chunk's
     /// machine code is in memory.
     pub fast: Vec<Ins>,

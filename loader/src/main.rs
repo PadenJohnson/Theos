@@ -21,6 +21,7 @@ mod bootentry;
 mod conf;
 mod ed25519;
 mod elf;
+mod ownkey;
 mod proto;
 mod sha512;
 mod signed;
@@ -843,6 +844,13 @@ pub extern "efiapi" fn efi_main(image: Handle, st: *mut SystemTable) -> Status {
     if let Some(r) = wants(CMDLINE) {
         let (_, v) = arena.put(Value { revision: 0, value: cmdline_v });
         r.set_response(v);
+    }
+    // (A key of this computer's own, for a kernel that seals what's built on it.)
+    if let Some(r) = wants(proto::OWN_KEY).filter(|_| secure) {
+        if let Some(key) = ownkey::key() {
+            let (_, v) = arena.put(proto::KeyResponse { revision: 0, key });
+            r.set_response(v);
+        }
     }
     if let Some(r) = wants(RSDP) {
         if let Some(a) = e.config_table(&ACPI_20).or_else(|| e.config_table(&ACPI_10)) {

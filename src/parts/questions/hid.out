@@ -1,0 +1,177 @@
+1: 0
+2: 0
+3: 0
+4: 0
+5: Opened(name: "gamepad", longest: 0, finger_mode: [], fields: 0, about: About(fields: [], settings: [], numbered: false, apps: [65540]), held: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gest ... (485 letters, 24709464b4877389)
+6: Opened(name: "media keys", longest: 3, finger_mode: [], fields: 1, about: About(fields: [Field(report: 2, at: 0, size: 16, many: 1, usages: [786432, 786433, 786434, 786435, 786436, 786437, 786438, 786 ... (8797 letters, d2a30546409ec833)
+7: Opened(name: "keyboard", longest: 15, finger_mode: [], fields: 2, about: About(fields: [Field(report: 1, at: 0, size: 1, many: 8, usages: [458976, 458977, 458978, 458979, 458980, 458981, 458982, 45898 ... (1608 letters, 708b0c885b867e9b)
+8: Opened(name: "mouse", longest: 4, finger_mode: [], fields: 2, about: About(fields: [Field(report: 0, at: 0, size: 1, many: 3, usages: [589825, 589826, 589827], low: 0, high: 1, singly: true, movement: ... (756 letters, f57b8c0fe657ca42)
+9: Opened(name: "touch screen", longest: 8, finger_mode: [], fields: 5, about: About(fields: [Field(report: 4, at: 0, size: 1, many: 1, usages: [852034], low: 0, high: 1, singly: true, movement: false, a ... (1110 letters, 35254e8ab0864023)
+10: Opened(name: "touch screen or drawing tablet", longest: 6, finger_mode: [], fields: 4, about: About(fields: [Field(report: 7, at: 0, size: 1, many: 4, usages: [852034, 852036, 852037, 852028], low: 0, ... (1036 letters, 60cc3fdf78081829)
+11: Opened(name: "tablet (absolute pointer)", longest: 6, finger_mode: [], fields: 3, about: About(fields: [Field(report: 0, at: 0, size: 1, many: 3, usages: [589825, 589826, 589827], low: 0, high: 1, sin ... (895 letters, 3457e452144635bb)
+12: Opened(name: "keyboard with media keys", longest: 9, finger_mode: [], fields: 3, about: About(fields: [Field(report: 1, at: 0, size: 1, many: 8, usages: [458976, 458977, 458978, 458979, 458980, 458981 ... (3027 letters, 9fbb28308e38fb70)
+13: Opened(name: "unknown", longest: 1, finger_mode: [], fields: 1, about: About(fields: [Field(report: 0, at: 0, size: 8, many: 1, usages: [786482, 786483, 786484, 786485, 786486, 786487, 786488, 786489, ... (1542 letters, f46b1f129f2e8236)
+14: Opened(name: "gamepad", longest: 33, finger_mode: [], fields: 3, about: About(fields: [Field(report: 4, at: 0, size: 16, many: 14, usages: [852049, 852034], low: 0, high: 2147483647, singly: true, mov ... (1102 letters, 406905754b797c91)
+15: Opened(name: "touch screen or drawing tablet", longest: 30, finger_mode: [], fields: 2, about: About(fields: [Field(report: 2, at: 0, size: 32, many: 3, usages: [4278255618], low: -127, high: 127, sin ... (775 letters, e230d1e21c37406a)
+16: Opened(name: "touchpad", longest: 11, finger_mode: [3, 3], fields: 8, about: About(fields: [Field(report: 1, at: 0, size: 1, many: 1, usages: [852034], low: 0, high: 1, singly: true, movement: false,  ... (1737 letters, bb4089d27c4a2448)
+17: Opened(name: "touchpad", longest: 18, finger_mode: [3], fields: 1, about: About(fields: [Field(report: 0, at: 128, size: 16, many: 1, usages: [458756, 458796, 458753], low: 1, high: 8, singly: true, m ... (769 letters, 64f6e4078869bcc1)
+18: Opened(name: "touchpad", longest: 13, finger_mode: [], fields: 3, about: About(fields: [Field(report: 0, at: 8, size: 3, many: 8, usages: [786543, 786613], low: 0, high: 65535, singly: true, movement: ... (877 letters, 25f95f1d8ae4a6ef)
+19: Opened(name: "mouse", longest: 26, finger_mode: [], fields: 6, about: About(fields: [Field(report: 2, at: 0, size: 2, many: 2, usages: [458753, 1, 4278255617], low: 3, high: 90, singly: true, movement ... (1301 letters, bac0e86a83bdd872)
+20: Opened(name: "gamepad", longest: 2, finger_mode: [2, 3], fields: 3, about: About(fields: [Field(report: 3, at: 0, size: 4, many: 1, usages: [4278255618, 851969], low: 0, high: 2147483647, singly: true ... (1142 letters, b14d184db0781106)
+21: [0, 224, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0]
+22: []
+23: []
+24: [0, 224, 0, 0, 0, 0, 0, 184, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0]
+25: [0, 158, 0, 0, 0, 0, 0, 48, 0, 0, 0, 0]
+26: [0, 29, 0, 0, 0, 0, 0, 224, 0, 0, 0, 0, 0, 56, 0, 0, 0, 0]
+27: []
+27: Pad(alps: true, rushmore: true, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 1138, y: 936)], time: 10, has_scanned: false, scanned: 0, since: 10, most: 1, moved: 0, pressed: false, s ... (455 letters, 11d5b77248b333d9)
+28: []
+28: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 5226, y: -3169)], time: 10, has_scanned: false, scanned: 0, since: 10, most: 1, moved: 0, pressed: fals ... (465 letters, 7bbf2d12cff86337)
+29: [1, 0, 0, 4, 0, 0]
+29: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [], time: 9726, has_scanned: false, scanned: 0, since: 9712, most: 1, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_ ... (435 letters, 7c23bcbdc869b635)
+30: []
+30: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [], time: 31040, has_scanned: false, scanned: 0, since: 14322, most: 4, moved: 807, pressed: false, scroll: 0, rest_x: 0, re ... (436 letters, 02af1d0e1eea20fe)
+31: []
+31: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 1895, y: -557), Finger(id: 1, x: 1895, y: -557), Finger(id: 2, x: 1895, y: -557)], time: 37368, has_sca ... (536 letters, 859aa366e7dcce23)
+32: []
+32: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [], time: 26674, has_scanned: false, scanned: 0, since: 10, most: 4, moved: 1016, pressed: false, scroll: 57, rest_x: 0, res ... (437 letters, e02a4555acd648e9)
+33: []
+33: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [], time: 62980, has_scanned: false, scanned: 0, since: 62936, most: 1, moved: 0, pressed: false, scroll: 0, rest_x: 0, r ... (439 letters, 5923da4b24397696)
+34: [2, 0, 0, 0, 0, 0]
+34: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 711, y: 669), Finger(id: 1, x: 711, y: 669), Finger(id: 2, x: 711, y: 669)], time: 5378, has_scanned: fal ... (522 letters, 74fd691bfbe19ea7)
+35: [2, -2, 0, 0, 0, 0]
+35: Pad(alps: true, rushmore: false, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 1450, y: 928)], time: 22, has_scanned: false, scanned: 0, since: 10, most: 1, moved: 40, pressed: false, ... (559 letters, ed6d5d93f7d27fbc)
+36: [2, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0]
+36: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [], time: 9726, has_scanned: false, scanned: 0, since: 9712, most: 1, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_ ... (435 letters, 6246cbb24d816b3d)
+37: [1, -15, -2, 0, 0, 0]
+37: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 1174, y: 1828)], time: 7684, has_scanned: false, scanned: 0, since: 7684, most: 1, moved: 0, pressed: fal ... (466 letters, 4d2447c4a7314cee)
+38: []
+38: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 975, y: 662), Finger(id: 1, x: 975, y: 662), Finger(id: 2, x: 975, y: 662)], time: 3524, has_scanned: fals ... (562 letters, c29b88ada1637e74)
+39: [2, 603, -650, 0, 0, 0]
+39: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 5220, y: -3163)], time: 4238, has_scanned: false, scanned: 0, since: 3238, most: 1, moved: 3106, presse ... (575 letters, 482611c4300f87b7)
+40: []
+40: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 1714, y: 436)], time: 8580, has_scanned: false, scanned: 0, since: 3222, most: 4, moved: 332, pressed: fal ... (509 letters, 45cbe1ba8802f1f4)
+41: [1, 5, 0, 5, 0, 0]
+41: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 312, y: 719), Finger(id: 1, x: 312, y: 719)], time: 26962, has_scanned: false, scanned: 0, since: 21402,  ... (497 letters, 84c2667e6f3c5db9)
+42: []
+42: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 874, y: 329), Finger(id: 1, x: 874, y: 329)], time: 57232, has_scanned: false, scanned: 0, since: 46154,  ... (497 letters, 55d23d7d8051e895)
+43: []
+43: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 544, y: 812)], time: 14278, has_scanned: false, scanned: 0, since: 12110, most: 1, moved: 25, pressed: fa ... (504 letters, db338ec8b462728d)
+44: [2, 0, 0, 1, 0, 0]
+44: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [], time: 3208, has_scanned: false, scanned: 0, since: 10, most: 1, moved: 33, pressed: false, scroll: 0, rest_x: 0, rest ... (475 letters, 1831b8f0df32b30c)
+45: []
+45: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 526, y: 787), Finger(id: 1, x: 526, y: 787)], time: 22512, has_scanned: false, scanned: 0, since: 16268, m ... (534 letters, 42685ca05d3ddda0)
+46: [1, 0, 4, 3, 0, 0]
+46: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 671, y: 940), Finger(id: 1, x: 671, y: 940)], time: 6708, has_scanned: false, scanned: 0, since: 3524, mos ... (534 letters, 2661b7b600ddf193)
+47: [2, 10, 0, 0, 0, 0]
+47: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 404, y: 0)], time: 48224, has_scanned: false, scanned: 0, since: 46176, most: 1, moved: 401, pressed: fal ... (569 letters, 23acecbeedbfc6fc)
+48: [2, 0, 0, 2, 0, 0]
+48: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 2680, y: -7708), Finger(id: 1, x: 2680, y: -7708)], time: 11722, has_scanned: false, scanned: 0, since: ... (606 letters, 15dcfc7de0a4b283)
+49: [1, -183, -153, 6, 0, 0]
+49: Pad(alps: false, rushmore: false, stick_says: false, gesture: Gesture(fingers: [Finger(id: 0, x: 5214, y: -3581)], time: 40408, has_scanned: false, scanned: 0, since: 33848, most: 1, moved: 21264, pre ... (575 letters, 6c64a2cb034c1607)
+50: [2, 0, 0, 0, 1, 0]
+50: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 937, y: 10), Finger(id: 1, x: 937, y: 10)], time: 21444, has_scanned: false, scanned: 0, since: 21402, mo ... (593 letters, 103a5450a06f2f24)
+51: [1, -33, 102, 7, 0, 0]
+51: Pad(alps: true, rushmore: false, stick_says: true, gesture: Gesture(fingers: [Finger(id: 0, x: 740, y: 245), Finger(id: 1, x: 740, y: 245), Finger(id: 2, x: 740, y: 245)], time: 17668, has_scanned: fa ... (625 letters, 95cb4b174fa02ef5)
+52: [2, 0, 0, 0, 0, 0]
+52: Pad(alps: true, rushmore: true, stick_says: true, gesture: Gesture(fingers: [], time: 48438, has_scanned: false, scanned: 0, since: 48408, most: 3, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest ... (533 letters, 70b86f3f42a8593d)
+53: Pad(alps: true, rushmore: true, stick_says: false, gesture: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0,  ... (407 letters, ed1e3ab601cdd4b5)
+54: []
+54: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+55: [1, 0, 0, 0, 0, 0]
+55: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+56: [1, 0, 0, 0, -125, 0]
+56: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+57: [1, 0, -128, 0, 0, 0]
+57: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+58: [1, -78, 0, 6, 127, 0]
+58: Held(keys: [], media: [], pad: [], buttons: 6, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 3fd6e770a5d70d14)
+59: []
+59: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+60: []
+60: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+61: []
+61: Held(keys: [], media: [], pad: [], buttons: 1, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 51105636e96da43b)
+62: [3, 65535, 510, 1, 0, 0]
+62: Held(keys: [], media: [], pad: [], buttons: 1, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 51105636e96da43b)
+63: []
+63: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 8, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 1779c68a8b97fe6a)
+64: [0, 54, 0, 0, 0, 0, 0, 72, 0, 0, 0, 0, 0, 75, 0, 0, 0, 0, 0, 80, 0, 0, 0, 0]
+64: Held(keys: [], media: [], pad: [54, 72, 75, 80], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, res ... (356 letters, 5e9bc8c58ba0ce62)
+65: [0, 72, 0, 0, 0, 0, 0, 75, 0, 0, 0, 0]
+65: Held(keys: [], media: [], pad: [72, 75], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0,  ... (348 letters, dc074940c312a1c7)
+66: [0, 200, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 54, 0, 0, 0, 0, 0, 57, 0, 0, 0, 0, 0, 77, 0, 0, 0, 0]
+66: Held(keys: [], media: [], pad: [1, 28, 42, 54, 57, 75, 77], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, res ... (367 letters, 065630d7270b971a)
+67: [0, 42, 0, 0, 0, 0, 0, 54, 0, 0, 0, 0, 0, 75, 0, 0, 0, 0]
+67: Held(keys: [], media: [], pad: [42, 54, 75], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: ... (352 letters, e57a750c18455c21)
+68: [0, 208, 0, 0, 0, 0, 0, 77, 0, 0, 0, 0]
+68: Held(keys: [], media: [], pad: [54, 57, 77], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: ... (352 letters, 336672debedffca9)
+69: [0, 157, 0, 0, 0, 0, 0, 185, 0, 0, 0, 0, 0, 205, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 72, 0, 0, 0, 0]
+69: Held(keys: [], media: [], pad: [1, 28, 42, 54, 72], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0,  ... (359 letters, f494faf441a0d93d)
+70: []
+70: Held(keys: [], media: [], pad: [1, 28, 29, 42, 54, 57, 75, 80], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, ... (371 letters, 12c4cbdd7eac6f41)
+71: [4, 0, 0, 0, 0, 0]
+71: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+72: [4, 0, 0, 0, 0, 0]
+72: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+73: [4, 1, 65535, 65535, 0, 0]
+73: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+74: [3, 0, 0, 0, 0, 0]
+74: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+75: [3, 0, 65535, 1, 0, 0]
+75: Held(keys: [], media: [], pad: [], buttons: 1, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 51105636e96da43b)
+76: []
+76: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+77: [0, 224, 0, 0, 0, 0, 0, 184, 0, 0, 0, 0]
+77: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 320, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, butt ... (344 letters, 03687475f1466af9)
+78: [0, 176, 0, 0, 0, 0, 0, 174, 0, 0, 0, 0, 0, 161, 0, 0, 0, 0, 0, 162, 0, 0, 0, 0, 0, 177, 0, 0, 0, 0, 0, 152, 0, 0, 0, 0, 0, 148, 0, 0, 0, 0, 0, 175, 0, 0, 0, 0, 0, 138, 0, 0, 0, 0, 0, 156, 0, 0, 0, 0, ... (1312 letters, b68399d81d473253)
+78: Held(keys: [224, 225, 226, 227, 228, 229, 230, 231, 7, 8, 11, 12, 14, 15, 19, 20, 21, 22, 24, 26, 27, 28, 29, 31, 33, 34, 36, 37, 39, 42, 44, 47, 52, 53, 56, 59, 61, 63, 64, 65, 66, 68, 69, 70, 72, 75 ... (572 letters, a58e52088c378b54)
+79: [4, 0, 0, 0, 0, 0]
+79: Held(keys: [], media: [], pad: [], buttons: 2, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 031d9b7e9ad7a9b8)
+80: []
+80: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 24, has_scanned: true, scanned: 13824, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, bu ... (346 letters, 17f29ff25055489f)
+81: [2, 0, 0, 1, 0, 0]
+81: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 209, has_scanned: true, scanned: 48995, since: 0, most: 0, moved: 0, pressed: true, scroll: 0, rest_x: 0, rest_y: 0, bu ... (346 letters, 3016407d181b2ed3)
+82: []
+82: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 8, has_scanned: true, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button: ... (341 letters, e4988417359752b9)
+83: []
+83: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 1848, has_scanned: true, scanned: 0, since: 412, most: 1, moved: 16416, pressed: true, scroll: 0, rest_x: 679, rest_y:  ... (386 letters, 62d22d53e38e4677)
+84: []
+84: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [Finger(id: 211, x: 63518, y: 14637)], time: 1912, has_scanned: true, scanned: 58439, since: 1711, most: 1, moved: 0, pressed: tr ... (419 letters, 07eeef395b4ceb3f)
+85: [2, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0]
+85: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 3289, has_scanned: false, scanned: 0, since: 3281, most: 1, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0,  ... (382 letters, a300ec1b5ead0e0c)
+86: [3, 0, 18724, 6, 0, 0]
+86: Held(keys: [224], media: [111, 111], pad: [], buttons: 6, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y ... (353 letters, 24689032e4b547d0)
+87: [5, 2, 0, 0, 0, 0, 5, 4, 0, 0, 0, 0, 5, 5, 0, 0, 0, 0]
+87: Held(keys: [224, 226, 228, 229, 233], media: [233, 226, 181, 182], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false ... (383 letters, 03af1027cebf59e6)
+88: [5, 0, 0, 0, 0, 0, 5, 3, 0, 0, 0, 0, 5, 9, 0, 0, 0, 0]
+88: Held(keys: [224, 227, 231, 105, 95, 249, 96, 14, 150], media: [233, 205, 50], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pre ... (394 letters, 4253e5af0ca6e61c)
+89: [5, 1, 0, 0, 0, 0, 5, 4, 0, 0, 0, 0]
+89: Held(keys: [224, 229, 255, 128, 63, 34, 25, 12], media: [233, 234, 181], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: ... (389 letters, 16a057298d92a8e9)
+90: [5, 3, 0, 0, 0, 0, 5, 4, 0, 0, 0, 0, 5, 5, 0, 0, 0, 0, 5, 7, 0, 0, 0, 0, 5, 9, 0, 0, 0, 0]
+90: Held(keys: [227, 228, 229, 230, 231, 4, 18, 255, 107, 59], media: [205, 181, 182, 111, 50], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, ... (408 letters, 2c1854bb27483e2e)
+91: [4, 2, 27790, 65535, 65535, 65535]
+91: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [], time: 0, has_scanned: false, scanned: 0, since: 0, most: 0, moved: 0, pressed: false, scroll: 0, rest_x: 0, rest_y: 0, button ... (342 letters, 042b5ceff734f3d2)
+92: [2, 0, 0, 0, 0, 0]
+92: Held(keys: [], media: [], pad: [], buttons: 0, touch: Gesture(fingers: [Finger(id: 195, x: 40439, y: 2308), Finger(id: 17, x: 21358, y: 20659)], time: 874, has_scanned: false, scanned: 0, since: 860,  ... (418 letters, 4f00b03317a90bdc)
+93: []
+93: [1, 28, 42, 57, 72, 75, 77]
+94: [0, 42, 0, 0, 0, 0]
+94: [42]
+95: []
+95: [42, 54, 57]
+96: []
+96: [1, 28, 42, 80]
+97: []
+97: [29, 42, 72, 75]
+98: [0, 77, 0, 0, 0, 0]
+98: [29, 54, 57, 75, 77]
+99: [0, 203, 0, 0, 0, 0, 0, 28, 0, 0, 0, 0]
+99: [28, 29, 77, 80]
+100: [0, 72, 0, 0, 0, 0]
+100: [28, 29, 42, 72, 77, 80]
+101: []
+101: [28, 42, 54, 75, 80]
+102: []
+102: [1, 28, 29, 42, 54, 72]

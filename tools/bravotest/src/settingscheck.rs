@@ -282,6 +282,8 @@ fn facts(d: &mut Dice, s: &rs::Settings, towns: Vec<sf::Town>, layouts: Vec<Stri
         memory_kept: words(d),
         memory_used: words(d),
         secure_boot: d.below(4) as i64,
+        own_parts: b(d),
+        own_said: words(d),
         a_pc: b(d),
         memory_hidden: b(d),
         hidden_why: words(d),
@@ -496,6 +498,7 @@ fn asked(a: old::Act) -> sf::Act {
         ),
         AskRemove(id) => n(70, id as i64),
         OwnBooks => n(71, 0),
+        OwnParts => n(72, 0),
     }
 }
 
@@ -592,6 +595,7 @@ fn press_same(app: &old::SettingsApp, f: &sf::Facts, s: &rs::Settings, r: kernel
             _ => return wrong("what People is asked"),
         },
         old::Did::CheckComputer => (Asked::Check, *s),
+        old::Did::OwnParts => (Asked::OwnParts, *s),
         old::Did::RemoveWord(i) => (Asked::RemoveWord(*i), *s),
         old::Did::BtSearch => (Asked::BtSearch, *s),
         old::Did::BtPair(address) => (Asked::BtPair(*address), *s),

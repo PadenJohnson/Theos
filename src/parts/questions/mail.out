@@ -1,0 +1,87 @@
+1: attachment 3.dat
+2: attachment 2.gif
+3: attachment 5.png
+4: attachment 1.jpg
+5: attachment 10.pdf
+6: 
+7: a@b
+8: a@b
+9: q" "r
+10: Bob
+11: Ada Lovelace
+12: Head(from: "plain@addr.net", name: "plain@addr.net", to: "", cc: "", subject: "a =?utf-8?q?word= b", message_id: "", date: "Fri,+ 13 Feb 2009 23:31:30 EST", epoch: 0)
+13: Head(from: "<only@addr.net>", name: "only@addr.net", to: "\"\" <empty@x>", cc: "", subject: "=?UTF-8?Q?no end folded on", message_id: "<abc.123@mail.example.com>", date: "5 Mar", epoch: 0)
+14: Head(from: "plain@addr.net\rSubject: Hello", name: "plain@addr.net\rSubject: Hello", to: "", cc: "", subject: "", message_id: "<abc.12@mail.exam;ple.com>", date: "31 Decembaer 1999 23:59:59 +1400", ep ... (215 letters, 2673b4d0526fc048)
+15: Head(from: "plain@addr.net", name: "plain@addr.net", to: "", cc: "", subject: "Hello", message_id: "<abc.123@mail.example.com>", date: "31 December 1999 23:59:59 +1400", epoch: 946634399)
+16: Head(from: "<only@addr.net>", name: "only@addr.net", to: "", cc: "", subject: "������", message_id: "<abc.123@mail.example.com>", date: "Sat, 29 Feb 2020 12:00:00 PDT", epoch: 1583002800)
+17: Head(from: "<on|ly@addr", name: "<on|ly@addr", to: "Smith, Jo\" <jo@x.org>", cc: "", subject: "Ünïcödé rawDate: Thu, 5 Mar 2026", message_id: "<abc\\.123@mail.example.com>", date: "", epoch: 0)
+18: Head(from: "\"Smith, Jo\" <jo@x.org>", name: "Smith, Jo", to: "", cc: "", subject: "Hello", message_id: "<abc.123@mail.example.com>", date: "Sun, 7 Jun 2026 08:00:00 +05:30", epoch: 1780801200)
+19: Head(from: "Bob <bob@x>, Carol <c@x>", name: "Bob", to: "", cc: "", subject: "日本語です folded on", message_id: "<abc.123@mail.example.com>", date: "garbage", epoch: 0)
+20: Head(from: "\"Smith, Jo\" <jo@x.rg>", name: "Smith, Jo", to: "plain@addr.net", cc: "", subject: "日本語です", message_id: "<abc.123@mail.example.com>", date: "1 Jan - 0:0:0 +0000", epoch: 0)
+21: Head(from: "Étienne <ea@x.fr>", name: "Étienne", to: "<only@addr.net>", cc: "", subject: "=?UTF-8?7?", message_id: "<abc.123@mail.examplecom>", date: "garbage", epoch: 0)
+22: Head(from: "Jörg Müller <j@x.de>", name: "Jörg Müller", to: "", cc: "", subject: "������", message_id: "<abc.123@mail.example.com>", date: "1 jan 2000 00:00:00 UT", epoch: 946684800)
+23: Head(from: "\"\" <empty@x>", name: "empty@x", to: "", cc: "", subject: "Tab\tin it", message_id: "<abc.123@mail.example.com>", date: "+3 Mar 202\t4 +1:+2:+3 -0130", epoch: -55787428920)
+24: Head(from: "Bob <bob@x>, Carol <c@x>", name: "Bob", to: "", cc: "", subject: "Ünïcödé raw", message_id: "", date: "Mon,-01 Jan 1970 00:00:00 GMT", epoch: -172800)
+25: Head(from: "\"Smith, Jo\" <jo9@x.org>", name: "Smith, Jo", to: "", cc: "", subject: "=UTF-8?X?bad?= folded on", message_id: "<abc.13@mail.example.com>", date: "Tue, 3 Dec 2024 14:05:09 +01", epoch: 17 ... (209 letters, 1e57412bb86d0f7a)
+26: Head(from: "Jörg Müller <j@x.de>", name: "Jörg Müller", to: "", cc: "", subject: "Cfé tonigßt", message_id: "<abc.123@mail.example.com>", date: "", epoch: 0)
+27: Head(from: "Jörg ÃMül\rler <j@x.de>", name: "Jörg ÃMül\rler", to: "", cc: "", subject: "������", message_id: "<abc.123@mail.example.com>", date: "1 Jan -5 0:0:0 +0000", epoch: 788918400)
+28: Head(from: "Bob <bob@x>, Carol <c@x>", name: "Bob", to: "", cc: "", subject: "Tab\tin it folded on", message_id: "<abc.123@mail.example.com>", date: "Tue, 3 Dec 2024 14:05:09 +0100", epoch: 1733231109 ... (201 letters, 1ae85d095c07d6c5)
+29: Head(from: "", name: "", to: "", cc: "", subject: "Re: “quoted” text", message_id: "<abc.123@mail.example.com>", date: "Wed, 2 Feb 99 1:2:3 Z", epoch: 917917323)
+30: Head(from: "Étienne <e@x.fr>", name: "Étienne", to: "", cc: "", subject: "Re: “quoted” text", message_id: "<abc.123@mail.example.com>", date: "Wed, 2 Feb 99 1:2:3 Z", epoch: 917917323)
+31: Head(from: "Étienne <e@x.fr>", name: "Étienne", to: "", cc: "", subject: "Re: “quoted” text", message_id: "", date: "Wed, 2 Feb 99 1:2:3 Z", epoch: 917917323)
+32: Head(from: "Bob <bob@x>, Carol <c@x>", name: "Bob", to: "\"Smith, Jo\" <jo@x.o|rg>", cc: "", subject: "������", message_id: "<abc.123@mail.example.com>", date: "1 jan 2000 00:00:00 UT", epoch: 9466848 ... (203 letters, ac38463e0aaaf29e)
+33: Head(from: "<only@addr.net>", name: "only@addr.net", to: "", cc: "\"Smith, o\" <jo@x.org>, \"Smith, Jo\" <jo@x.org>", subject: "a =?utf-8?q", message_id: "", date: "1 Jan -5 0:0:0 +0000", epoch: 78891 ... (205 letters, 13de781792502187)
+34: Head(from: "Étienne <e@x.fr>", name: "Étienne", to: "", cc: "", subject: "Re: “quoted” text", message_id: "<abc.123@mail.\txample.com>", date: "Wed, 2 Feb 99 1:2:3. Z", epoch: 917917320)
+35: Head(from: "Bob <bob@x>, Carol <c@x>", name: "Bob", to: "", cc: "", subject: "a word b folded on", message_id: "<abc.123@mail.example.com>", date: "31 December 199 23a:59:59 +1400", epoch: -5585591880 ... (202 letters, 6c4140ba394dcf47)
+36: Head(from: "J=Â F6rg Müller <j@x.d>", name: "J=Â F6rg Müller", to: "", cc: "", subject: "", message_id: "<abc.123@mail.example.com>", date: "Mon, 32 Foo 2024 10:00 +0000", epoch: 0)
+37: Head(from: "\"\" <empty@x>", name: "empty@x", to: "\"Smith, Jo\" <jo@x.org>", cc: "", subject: "������ folded on", message_id: "<abc.123@mail.example.com>", date: "3 Dec 24 14:05 -0500", epoch: 173325 ... (205 letters, 7f5021471edd54dd)
+38: Head(from: "Ada Lovelace <ada@example.com>", name: "Ada Lovelace", to: "", cc: "Jörg Müller <j@x.de>, Étienne <e@x.fr>", subject: "a word b", message_id: "<abc.123@mail.example.com>", date: "+3 Mar 20 ... (237 letters, 3c477807d4e9ba64)
+39: Head(from: "Jörg Müller <j@x.de>", name: "Jörg Müller", to: "plain@addr.net", cc: "Ada Loelace <ada@example.com>, ", subject: "=?", message_id: "", date: "+3 Mar 2024 +1:+2:+3 -0130", epoch: 170943312 ... (202 letters, c952c1e04a0f14d4)
+40: Head(from: "J=F,rg Müller <j@x.de>", name: "J=F,rg Müller", to: "\"Smith, Jo\" <jo@x.org>", cc: "", subject: "������", message_id: "<abc.123@mail.example.com>", date: "1 Mai 2024 10:00:00 XYZ", epoch: ... (203 letters, 403be7bf970f1356)
+41: Head(from: "\"Smith, Jo\" <jo@x.org>", name: "Smith, Jo", to: "<only@addr.net>", cc: "", subject: "������ folded on", message_id: "<abc.123@mail.example.com>", date: "Thu, 5 Mar 2026", epoch: 17726688 ... (203 letters, 304435b4e587b009)
+42: Head(from: "Étienne <e@x.fr>", name: "Étienne", to: "", cc: "Jörg Müller <j@x.de>, \"Smith, Jo\" <jo@x.org>", subject: "Tab\tin it", message_id: "<abc.123@mail.example.com>", date: "Fri, 13 Feb 2009 2 ... (232 letters, a8202cf6c93817a9)
+43: Head(from: "<only@addr.net>", name: "only@addr.net", to: "", cc: "Jörg Müller <j@x.de>, \"\" <empty@x>", subject: "=?UTF-8?X?bad?= folded on", message_id: "<abc.123@mail.example.com>", date: "Wed, 2 F ... (233 letters, 1512dc2bc2fa062a)
+44: Head(from: "?iso0;8859-1?Q?J=F6rg_M=FCller?= <j@x.de>", name: "?iso0;8859-1?Q?J=F6rg_M=FCller?=", to: "", cc: "Ada Lovelace <ada@example.com>, \"Smith, Jo\" <jo@x.org>", subject: "Ünïcödé raw folded o ... (291 letters, f547a9de7c03d2dc)
+45: Head(from: "Ada Lovelace <ad@example.com>", name: "Ada Lovelace", to: "plain@addr.net", cc: "", subject: "Re: “quoted” t9xt", message_id: "<abc.123@mail.example.com>", date: "1 jan 200 -0:00:00 UT", e ... (219 letters, 2e7742f0b945efca)
+46: Head(from: "\"\" <empty@x>", name: "empty@x", to: "", cc: "", subject: "旾本語 =?utf-8?B:44Gn44GZ?=", message_id: "<abc.123@mail.example.com>", date: "31 December 1999 23:59:59 +1400", epoch: 946634399)
+47: Head(from: "Ada Lovelace <ada@ex-mple.com>", name: "Ada Lovelace", to: "", cc: "Jörg Müller <j@x.de>, Jörg Müller <j@x.de>", subject: "日本語です", message_id: "abc.123@mail.example.com>", date: "31 Decemb ... (242 letters, 94d69a66163253ac)
+48: Head(from: "plain@addr.net", name: "plain@addr.net", to: "", cc: "Bob <bob@x>, Carol <c@x>, Bob <bob@x>, Carol <c@x>", subject: "a word b folded on", message_id: "<abc.123@mail.examßle.com>", date: "3 ... (251 letters, df54fb0c804d22ef)
+49: Head(from: "", name: "", to: "Étienne <e@x.fr>", cc: "", subject: "Re: “quoted” text folded on", message_id: "<abc.123@mail.example.com>", date: "1 Jan -5 0:0:0 +0000", epoch: 788918400)
+50: Head(from: "Étienne <e@x.fr>", name: "Étienne", to: "", cc: "Jörg Müller <j@x.de>, Étienne <e@x.fr>ZSubject: Re: ©quoted” text", subject: "", message_id: "<abc.123@mail.example.com>", date: "Wed, 2 Fe ... (232 letters, 51d30bcaabe0ff86)
+51: Head(from: "<only@addr.net>", name: "only@addr.net", to: "", cc: "J=+6rg Müller <j@x.de>, Jörg Müller <j@x.de>", subject: "������", message_id: "<abc.123@mail.example.com>", date: "1 jan 2-00 00:0:00  ... (214 letters, e5effa81ae8612dd)
+52: Head(from: "\"\" <empty@x>", name: "empty@x", to: "\"\" <empty@x>", cc: "Étienne <e@x.fr>, Jörg Müller <j@x.de>", subject: "Caf=C� tonight", message_id: "<abc.123@mail.example.com>", date: "Sat, 29 Fe ... (240 letters, 9ff332069ab83e1d)
+53: Head(from: "plai+n@addr.net", name: "plai+n@addr.net", to: "\"Smith, Jo\" <jo@x.org>", cc: "\"Smith, Jo\" <jo@x.org>, Bob <bob@x>, Carol<c@x>", subject: "日本語 =?utf-8?\rB?44Gn44GZ?=", message_id: "<abc ... (271 letters, 5a0e391a4d1a39d0)
+54: Part(mime: "image/jpeg", encoding: "", disposition: "", filename: "€ prices.jpg", charset: "", boundary: nothing)
+55: Part(mime: "image/jp", encoding: "", disposition: "", filename: nothing, charset: "", boundary: nothing)
+56: Part(mime: "image/png", encoding: "", disposition: "", filename: "caf�%A", charset: "", boundary: nothing)
+57: Part(mime: "text/plain", encoding: "", disposition: "", filename: nothing, charset: "utf-8", boundary: nothing)
+58: Part(mime: "image/png", encoding: "", disposition: "", filename: "café", charset: "", boundary: nothing)
+59: Part(mime: "text/plain", encoding: "", disposition: ":inline", filename: nothing, charset: "", boundary: nothing)
+60: Part(mime: "image/png", encoding: "", disposition: "", filename: "café", charset: "", boundary: nothing)
+61: Part(mime: "text/plain", encoding: "", disposition: "attachment; filename=\"  \"", filename: "  ", charset: "", boundary: nothing)
+62: Part(mime: "image/jpeg", encoding: "", disposition: "", filename: "�82%C prices.jpg", charset: "", boundary: nothing)
+63: Part(mime: "text/plain", encoding: "base64", disposition: "", filename: nothing, charset: "", boundary: nothing)
+64: Part(mime: "multipart/mixd", encoding: "", disposition: "", filename: nothing, charset: "", boundary: "----=_Part_1")
+65: Part(mime: "application/octet-stream", encoding: "", disposition: "", filename: "Été.pdf", charset: "", boundary: nothing)
+66: Part(mime: "application/octet-strem", encoding: "", disposition: "", filename: "Été.sA�", charset: "", boundary: nothing)
+67: Part(mime: "text/plain", encoding: "", disposition: "", filename: nothing, charset: "", boundary: nothing)
+68: Part(mime: "text/plain", encoding: "", disposition: "", filename: nothing, charset: "", boundary: nothing)
+69: Part(mime: "text/html", encoding: "", disposition: "inline", filename: nothing, charset: "ISO-8859-1", boundary: nothing)
+70: Part(mime: "image/jpeg", encoding: "", disposition: "", filename: "€%0prices.jpg", charset: "", boundary: nothing)
+71: Part(mime: "application/octet-stream", encoding: "base64", disposition: "", filename: "Été.pdf", charset: "", boundary: nothing)
+72: Part(mime: "application/octt-stream", encoding: "base64", disposition: "", filename: "Été.pdf", charset: "", boundary: nothing)
+73: Part(mime: "text/plain", encoding: "", disposition: "", filename: nothing, charset: "", boundary: nothing)
+74: Part(mime: "text/plain", encoding: "quoted-printable", disposition: "attachment; ßfilename=  \"", filename: nothing, charset: "", boundary: nothing)
+75: Part(mime: "multipart/mixed", encoding: "", disposition: "attchment; filena;e=\"plain.txt\"", filename: nothing, charset: "", boundary: "----=_Part_1")
+76: Part(mime: "image/png", encoding: "quoted-printable", disposition: "", filename: "utf-", charset: "", boundary: nothing)
+77: Part(mime: "image/png", encoding: "", disposition: "attachment; filename=\"plain.tt\"", filename: "café", charset: "", boundary: nothing)
+78: Part(mime: "multipart/mixed", encoding: "", disposition: "attachment; filename=\"  \"", filename: "  ", charset: "", boundary: "----=_Part_1")
+79: Part(mime: "text/html", encoding: "quoted-printable", disposition: "", filename: nothing, charset: "", boundary: nothing)
+80: Part(mime: "multipart/mixed", encoding: "quoted-printable", disposition: "attachment: filename=\"=?utf-8?q?=c3=a9t=c3=a9.doc?=\"", filename: nothing, charset: "", boundary: "----=_Part_1")
+81: Part(mime: "image/jpeg", encoding: "", disposition: "attachment; filename=\"  \"", filename: "€ prices.jpg", charset: "", boundary: nothing)
+82: Part(mime: "multipa rt/alternative", encoding: "", disposition: "attachment; filename=\"=?ut;-8?q?=c3=a9t=c3=a9.doc?=\"", filename: "\"=?UT", charset: "", boundary: "b1_abc")
+83: attachment
+84: attachment
+85: üß
+86: c.txt
+87: y.doc

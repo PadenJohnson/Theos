@@ -1,0 +1,77 @@
+1: (it fails: it can't be written to)
+2: (it fails: it can't be written to)
+3: 2048
+4: (it fails: it can't be written to)
+5: (it fails: a file that goes on past the volume's end)
+6: (it fails: it can't be read)
+7: [Entry(name: "8CHARS12.ABC", folder: false, size: 0, first: 0, place: [2125824, 2125856, 2125888, 0], changed: 1519083520)]
+8: []
+9: [Entry(name: "日本語のファイル.txt", folder: false, size: 4096, first: 67, place: [2359296, 2359328, 2359360, 1], changed: 1519083520), Entry(name: "with space 14", folder: true, size: 4096, first: 68, place: ... (376 letters, b4fddbeddd441526)
+10: [Entry(name: "dots.in.the.name.tar.gz", folder: false, size: 511, first: 5, place: [2105440, 2105472, 2105504, 2105536, 1], changed: 1519083520), Entry(name: "😀 smile.png", folder: false, size: 100, f ... (1468 letters, 499e43024bbd21a5)
+11: [Entry(name: "conzzzzzzzzzzzzzzzzzzzzzz 0", folder: false, size: 3, first: 5, place: [154208, 154240, 154272, 154304, 1], changed: 1519083520), Entry(name: "LONGERTHAN8.TXT 35 2", folder: false, size: ... (5874 letters, 30b552c911e49755)
+12: [Entry(name: "with space 1", folder: false, size: 3, first: 1659, place: [1710592, 1710624, 1710656, 1], changed: 1519083520), Entry(name: "MiXeD.tXtzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz 2", folder: fal ... (7887 letters, 0fccf158563d9e4a)
+13: (it fails: it's full)
+14: [27, 8]
+15: [23, 4]
+16: [15, 2, 21, 1, 29, 7]
+17: [31, 3]
+18: [2, 2, 7, 11, 34, 4, 42, 8]
+19: [31, 10]
+20: exfat: formatted 256 clusters of 4 KiB, label ""
+20: done
+21: exfat: formatted 256 clusters of 4 KiB, label "x"
+21: done
+22: (it fails: it can't be written)
+23: (it fails: it's full)
+24: exfat: formatted 256 clusters of 4 KiB, label "Theos"
+24: done
+25: exfat: formatted 5632 clusters of 4 KiB, label "Theos"
+25: done
+26: exfat: formatted 9536 clusters of 32 KiB, label "Theos"
+26: done
+27: (it fails: it's full)
+28: exfat: formatted 5632 clusters of 4 KiB, label "Ünï ★"
+28: done
+29: exfat: formatted 256 clusters of 4 KiB, label "A label far too long"
+29: done
+30: false
+31: false
+32: false
+33: false
+34: false
+35: false
+36: false
+37: false
+38: false
+39: true
+40: true
+41: true
+42: true
+43: true
+44: done
+44: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 1, 0, 0,  ... (65551 letters, affe6b843fc19775)
+45: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 5, fat_start: 24, heap_start: 45, clusters: 40, root_cluster: 3, sectors: 1329), ready: false, bits: [], bits_in: [], capital_of ... (383 letters, dda00d66c3238e66)
+46: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 1, fat_start: 48, heap_start: 69, clusters: 208, root_cluster: 4, sectors: 487), ready: false, bits: [], bits_in: [], capital_of ... (383 letters, ef44eef371f2a0ba)
+47: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 5632, root_cluster: 4, sectors: 49152), ready: false, bits: [], bits_in: [], capi ... (395 letters, 1984277437ebc523)
+48: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 1536, root_cluster: 4, sectors: 16384), ready: false, bits: [], bits_in: [], capi ... (394 letters, 70f2f30edaca9324)
+49: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 1536, root_cluster: 4, sectors: 16384), ready: false, bits: [], bits_in: [], capi ... (389 letters, 252fa11d5ee9f61c)
+50: false
+51: false
+52: false
+53: false
+54: false
+55: false
+56: false
+57: false
+58: (it fails: it can't be written to)
+59: 15
+60: 26
+61: 31
+62: 0
+63: [-2, 3]
+64: [2162688, 200000]
+65: [-2, 3]
+66: [163328, 4096, 732672, 1]
+67: [1449984, 131072, 2105344, 262144, 7741440, 7]
+68: [104448, 2048, -2, 97]
+69: [255, 255, 97, 0, 65, 0, 66, 0, 67, 0, 68, 0, 69, 0, 70, 0, 71, 0, 72, 0, 73, 0, 74, 0, 75, 0, 76, 0, 77, 0, 78, 0, 79, 0, 80, 0, 81, 0, 82, 0, 83, 0, 84, 0, 85, 0, 86, 0, 87, 0, 88, 0, 89, 0, 90, 0,  ... (219 letters, f3def6f69f58cca0)

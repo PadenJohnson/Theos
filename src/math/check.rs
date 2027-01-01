@@ -449,6 +449,24 @@ impl Sha256 {
     }
 }
 
+/// What shows that `data` comes from somebody who has the key, and hasn't been changed
+/// since (HMAC with SHA-256, RFC 2104).
+pub fn hmac_sha256(key: &[u8], data: &[u8]) -> [u8; 32] {
+    let mut k = [0u8; 64];
+    if key.len() > 64 {
+        k[..32].copy_from_slice(&sha256(key));
+    } else {
+        k[..key.len()].copy_from_slice(key);
+    }
+    let with = |pad: u8, data: &[u8]| {
+        let mut s = Sha256::new();
+        s.update(&k.map(|b| b ^ pad));
+        s.update(data);
+        s.finish()
+    };
+    with(0x5c, &with(0x36, data))
+}
+
 /// SHA-256 of `data`.
 pub fn sha256(data: &[u8]) -> [u8; 32] {
     let mut s = Sha256::new();

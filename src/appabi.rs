@@ -285,9 +285,14 @@ pub mod call {
     pub const PART: u64 = 75;
     /// Parts of Theos built on this computer (`own`; the Terminal alone may): the request's
     /// address and length (a byte for what's asked, then what goes with it, as `wire` has it),
-    /// and where the answer goes and how much room there is: a byte (1: done), then text.
-    /// Answers the answer's length, cut short where the room ends, or `NONE`.
+    /// and where the answer goes and how much room there is: a byte (1: done; 0: not; 2: it's
+    /// going on, `own::GO`), then text. Answers the answer's length, cut short where the room ends, or `NONE`.
     pub const OWN: u64 = 76;
+    /// A part the app carries, built anew on this computer (`own.rs`): a and b = its name, c and
+    /// d = where its bytes made ready go and how much room there is. Answers how many they are
+    /// (put there if they fit; 0 or `NONE`: there's no such part built here). Or b = its name, a new
+    /// line and why it stopped: nobody is given it any more.
+    pub const BUILT: u64 = 77;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
@@ -296,9 +301,13 @@ pub mod call {
 /// What `call::OWN` can be asked (`own.rs`), and what goes with it. `LIST`: the sources
 /// Theos carries, a line each: its name and a sum of its bytes, in hexadecimal. `SOURCE`
 /// (a name): its text. `BUILD` (how many, 32 bits, then a name and a text for each): these
-/// in place of the ones carried, none putting every part back; what was done or what's
-/// wrong, a line each. `STATE`: how things stand, a line each. `ASK`: Theos asks the person
-/// whether parts built here may be used on this computer. `OFF`: they may not any more.
+/// in place of the ones carried, none putting every part back. `CHECK`: every part made again
+/// from the sources Theos carries, and held to the one it carries, byte for byte. `ANYWAY`: as
+/// `BUILD`, and used whatever comes of trying them. `TEST`: every part in use asked what it
+/// was held to, and the language's tests made and run. These go on by themselves for as long as somebody asks after them: what's answered is how far it is
+/// in hundredths and what was made last, and `GO` asks again; then what was done or what's
+/// wrong, a line each. `STOP`: it isn't wanted any more. `STATE`: how things stand, a line
+/// each. `ASK`: Theos asks the person whether parts built here may be used on this computer. `OFF`: they may not any more.
 pub mod own {
     pub const LIST: u8 = 1;
     pub const SOURCE: u8 = 2;
@@ -306,6 +315,11 @@ pub mod own {
     pub const STATE: u8 = 4;
     pub const ASK: u8 = 5;
     pub const OFF: u8 = 6;
+    pub const CHECK: u8 = 7;
+    pub const GO: u8 = 8;
+    pub const STOP: u8 = 9;
+    pub const ANYWAY: u8 = 10;
+    pub const TEST: u8 = 11;
 
     /// A sum of a text's bytes (FNV-1a, 64 bits): to tell one from another.
     pub fn sum(b: &[u8]) -> u64 {

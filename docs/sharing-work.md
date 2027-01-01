@@ -17,6 +17,9 @@ the job it should have next; nobody decides beforehand what goes where.
                                          200 planted mistakes, giving way to anything else
     ... PLANT_THEN=COMPILER_FILES=all    those a quick check doesn't find tried once more
                                          with a larger one
+    ... PLANT_LINES=40-60,112            only in those of its lines: new work in an old file
+    tools/share.py questions             what the parts' checks ask them noted, for the
+                                         questions asked on Theos (`bravotest questions make`)
     tools/share.py --plan suite          what would go where, and about how long
     tools/share.py --computers           who is there
 

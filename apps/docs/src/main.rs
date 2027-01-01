@@ -70,6 +70,7 @@ mod html;
 mod icons;
 #[allow(dead_code)]
 mod paint;
+#[allow(dead_code)]
 #[path = "../../../src/partrun.rs"]
 mod partrun;
 #[allow(dead_code, unused_imports)]

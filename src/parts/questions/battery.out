@@ -1,0 +1,134 @@
+1: nothing
+2: nothing
+3: nothing
+4: nothing
+5: 10
+6: nothing
+7: 35
+8: nothing
+9: 0
+10: nothing
+11: nothing
+12: nothing
+13: 38
+14: nothing
+15: nothing
+16: nothing
+17: nothing
+18: 279
+19: nothing
+20: nothing
+21: nothing
+22: nothing
+23: nothing
+24: nothing
+25: nothing
+26: 0
+27: 43
+28: nothing
+29: 100
+30: 100
+31: 100
+32: 100
+33: nothing
+34: 43
+35: nothing
+36: nothing
+37: 100
+38: nothing
+39: nothing
+40: nothing
+41: 82
+42: nothing
+43: nothing
+44: nothing
+45: nothing
+46: 100
+47: nothing
+48: nothing
+49: nothing
+50: 32
+51: nothing
+52: nothing
+53: 72
+54: nothing
+55: nothing
+56: nothing
+57: nothing
+58: Info(mwh: false, design: 73262, full: 1223217799, voltage: nothing, cycles: nothing, model: "Ünicode", serial: "LION", chemistry: "", maker: "")
+59: Info(mwh: false, design: nothing, full: 1, voltage: 4, cycles: nothing, model: "DELL 1234", serial: "LION", chemistry: "", maker: "Ünicode")
+60: Info(mwh: false, design: 50935, full: nothing, voltage: nothing, cycles: nothing, model: "", serial: "LION", chemistry: "SMP", maker: "")
+61: Info(mwh: false, design: 51947, full: nothing, voltage: nothing, cycles: nothing, model: "SMP", serial: "Ünicode", chemistry: "LION", maker: "LION")
+62: Info(mwh: false, design: 3040622946, full: nothing, voltage: 2446588124, cycles: nothing, model: "", serial: "LION", chemistry: "Ünicode", maker: "SMP")
+63: Info(mwh: false, design: nothing, full: 1, voltage: nothing, cycles: 46113, model: "LION", serial: "SMP", chemistry: "Ünicode", maker: "SMP")
+64: nothing
+65: nothing
+66: nothing
+67: 0
+68: 0
+69: 0
+70: 98
+71: nothing
+72: nothing
+73: nothing
+74: 0
+75: nothing
+76: 66
+77: 35
+78: nothing
+79: nothing
+80: nothing
+81: 13
+82: 201
+83: nothing
+84: nothing
+85: false
+86: false
+87: true
+88: true
+89: true
+90: false
+91: false
+92: false
+93: false
+94: true
+95: true
+96: false
+97: false
+98: false
+99: false
+100: true
+101: 0
+102: 79
+103: 0
+104: nothing
+105: 100
+106: 76
+107: 82
+108: nothing
+109: 44
+110: nothing
+111: 100
+112: nothing
+113: nothing
+114: 100
+115: nothing
+116: 100
+117: 100
+118: nothing
+119: State(charging: false, discharging: true, critical: false, remaining: 2147483648, rate: nothing, voltage: 7)
+120: State(charging: false, discharging: false, critical: true, remaining: nothing, rate: 80072, voltage: 3431018213)
+121: State(charging: false, discharging: true, critical: true, remaining: nothing, rate: nothing, voltage: 77751)
+122: State(charging: false, discharging: false, critical: false, remaining: 84916, rate: 0, voltage: 0)
+123: State(charging: false, discharging: true, critical: false, remaining: 13065, rate: 41446, voltage: 7)
+124: State(charging: false, discharging: false, critical: false, remaining: nothing, rate: 77899, voltage: nothing)
+125: State(charging: false, discharging: true, critical: true, remaining: nothing, rate: nothing, voltage: 526)
+126: State(charging: false, discharging: true, critical: true, remaining: nothing, rate: 5, voltage: 4)
+127: State(charging: true, discharging: false, critical: true, remaining: 66943, rate: nothing, voltage: 2895548254)
+128: State(charging: false, discharging: true, critical: true, remaining: nothing, rate: 48444, voltage: 0)
+129: State(charging: false, discharging: false, critical: false, remaining: 79026, rate: 10124, voltage: 13921)
+130: State(charging: false, discharging: false, critical: false, remaining: nothing, rate: nothing, voltage: 9459)
+131: State(charging: false, discharging: false, critical: false, remaining: 72484, rate: nothing, voltage: 44083)
+132: State(charging: false, discharging: false, critical: false, remaining: 35454, rate: nothing, voltage: 96290)
+133: State(charging: false, discharging: false, critical: false, remaining: 77516, rate: nothing, voltage: nothing)
+134: State(charging: false, discharging: false, critical: false, remaining: nothing, rate: 3, voltage: 3066663050)

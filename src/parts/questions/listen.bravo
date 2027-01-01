@@ -1,0 +1,21 @@
+-- What `listen` is asked to see that it still does what it did (src/questions.rs), and
+-- listen.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "listen"
+
+function question_1()
+    let given_1: whole = 1
+    let said_here = brisk_enough(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 100000
+    let said_here = brisk_enough(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let said_here = sums_tried()
+    show "{said_here}"
+end

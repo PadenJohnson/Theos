@@ -1,5 +1,6 @@
-//! A shader written in Bravo held to the Rust it stands for, inside Theos: for the kernel's
-//! boot option `selftest=shade` and, where apps run, for the Terminal's `selftest`.
+//! A shader written in Bravo held to the Rust it stands for, inside Theos: for the Terminal's
+//! `selftest`. (The kernel had it as a boot option, `selftest=shade`, until it had no compiler
+//! in Rust to make a shader with.)
 //!
 //! `g3d/shaders/lit.bravo` is made into instructions by this Theos's own Bravo
 //! (`bravo/shade.rs`) and worked out by this processor (`g3d/shade.rs`), and three solids

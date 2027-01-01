@@ -1,0 +1,61 @@
+1: -73.2 °C
+2: -73.1 °C
+3: -72.9 °C
+4: -72.5 °C
+5: -71.7 °C
+6: -70.1 °C
+7: -66.9 °C
+8: -63.6 °C
+9: -60.5 °C
+10: -53.9 °C
+11: -47.7 °C
+12: -44.2 °C
+13: -34.5 °C
+14: 0.0 °C
+15: 0 thermal zone(s); 2 fan(s)
+16: 1 thermal zone(s); \_TZ.TZ00 (critical 52.2 °C, passive 64.8 °C, fans (1) at 84.5 °C)
+17: 1 thermal zone(s); \_TZ.TZ00 (critical 94.3 °C, fans (2) at 95.4 °C)
+18: 1 thermal zone(s); \_TZ.TZ00 (critical 105.7 °C, hot 96.4 °C, fans (2) at 83.9 °C, fans (0) at 65.2 °C, fans (1) at 52.9 °C); 2 fan(s)
+19: 2 thermal zone(s); \_TZ.TZ00 (critical 79.7 °C, hot 84.4 °C); \_TZ.TZ01 (hot 88.6 °C, passive 87.0 °C)
+20: 2 thermal zone(s); \_TZ.TZ00 (hot 86.5 °C, passive 55.9 °C); \_TZ.TZ01 (critical 83.8 °C, passive 76.3 °C, fans (0) at 78.7 °C, fans (2) at 74.8 °C); 1 fan(s)
+21: 2 thermal zone(s); \_TZ.TZ00 (critical 65.7 °C, passive 81.5 °C, fans (0) at 90.9 °C, fans (0) at 80.4 °C); \_TZ.TZ01 (critical 49.8 °C, hot 106.4 °C, fans (1) at 88.5 °C)
+22: 2 thermal zone(s); \_TZ.TZ00 (critical 97.0 °C, fans (2) at 83.1 °C); \_TZ.TZ01 (critical 53.4 °C, hot 104.1 °C, passive 71.8 °C, fans (1) at 95.7 °C, fans (1) at 86.6 °C)
+23: 2 thermal zone(s); \_TZ.TZ00 (passive 80.6 °C, fans (2) at 83.7 °C, fans (2) at 69.2 °C, fans (0) at 58.2 °C); \_TZ.TZ01
+24: 2 thermal zone(s); \_TZ.TZ00 (critical 88.6 °C, hot 100.5 °C, fans (2) at 87.3 °C, fans (2) at 84.5 °C); \_TZ.TZ01 (passive 58.6 °C, fans (0) at 88.5 °C, fans (1) at 78.6 °C); 1 fan(s)
+25: 2 thermal zone(s); \_TZ.TZ00 (passive 75.3 °C, fans (1) at 78.8 °C, fans (0) at 71.0 °C, fans (1) at 58.4 °C); \_TZ.TZ01 (hot 103.9 °C, fans (1) at 91.9 °C, fans (0) at 84.2 °C, fans (1) at 78.3 °C)
+26: 3 thermal zone(s); \_TZ.TZ00 (critical 75.7 °C, hot 63.8 °C, passive 77.1 °C, fans (1) at 80.3 °C, fans (1) at 70.2 °C, fans (1) at 65.4 °C); \_TZ.TZ01 (critical 70.4 °C, hot 80.2 °C, fans (1) at 90.0 ... (309 letters, 6cdcdd7acd4de7e5)
+27: Look(switches: [], cooling: Cooling(fans_on: [], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+28: Look(switches: [Switch(zone: 0, level: 0, on: false)], cooling: Cooling(fans_on: [[false]], over_critical: 6, was_hot: false, passive: 3), too_hot: 0, passive_changed: false, lines: ["thermal: \\_TZ.T ... (231 letters, 415122cb005a5db6)
+29: Look(switches: [], cooling: Cooling(fans_on: [[true]], over_critical: 9, was_hot: false, passive: 3), too_hot: 0, passive_changed: false, lines: [])
+30: Look(switches: [], cooling: Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+31: Look(switches: [], cooling: Cooling(fans_on: [[false]], over_critical: 1, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+32: Look(switches: [], cooling: Cooling(fans_on: [[false]], over_critical: 2, was_hot: false, passive: 0), too_hot: 2, passive_changed: false, lines: ["thermal: past the critical temperature twice in a ro ... (217 letters, a4125f9f85968321)
+33: Look(switches: [Switch(zone: 0, level: 0, on: true)], cooling: Cooling(fans_on: [[true]], over_critical: 8, was_hot: false, passive: 3), too_hot: 0, passive_changed: false, lines: ["thermal: \\_TZ.TZ0 ... (228 letters, cc57809387d19fbf)
+34: Look(switches: [], cooling: Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+35: Look(switches: [], cooling: Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+36: Look(switches: [], cooling: Cooling(fans_on: [[false, false]], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+37: Look(switches: [], cooling: Cooling(fans_on: [[false, false, false]], over_critical: 0, was_hot: true, passive: 3), too_hot: 1, passive_changed: false, lines: ["thermal: past the hot temperature: goin ... (213 letters, ff6e5d3342f29712)
+38: Look(switches: [], cooling: Cooling(fans_on: [[false, false, false]], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+39: Look(switches: [], cooling: Cooling(fans_on: [[], [false, false]], over_critical: 0, was_hot: false, passive: 0), too_hot: 0, passive_changed: false, lines: [])
+40: Look(switches: [Switch(zone: 1, level: 0, on: true)], cooling: Cooling(fans_on: [[false], [true]], over_critical: 4, was_hot: true, passive: 3), too_hot: 0, passive_changed: false, lines: ["thermal: \ ... (236 letters, db8e9c85dc5d4355)
+41: Look(switches: [], cooling: Cooling(fans_on: [[false, false], []], over_critical: 0, was_hot: true, passive: 3), too_hot: 0, passive_changed: false, lines: [])
+42: Look(switches: [], cooling: Cooling(fans_on: [[], [false, false]], over_critical: 0, was_hot: false, passive: 2), too_hot: 0, passive_changed: false, lines: [])
+43: Look(switches: [], cooling: Cooling(fans_on: [[], [false, false]], over_critical: 0, was_hot: false, passive: 1), too_hot: 0, passive_changed: true, lines: ["thermal: past the passive limit: the proce ... (225 letters, 42a7adcc5d0e7e99)
+44: Look(switches: [], cooling: Cooling(fans_on: [[], [false, false]], over_critical: 0, was_hot: false, passive: 2), too_hot: 0, passive_changed: true, lines: ["thermal: below the passive limit: the proc ... (222 letters, 3e63061685a3e39a)
+45: Look(switches: [], cooling: Cooling(fans_on: [[], [false, false, false]], over_critical: 0, was_hot: true, passive: 3), too_hot: 1, passive_changed: true, lines: ["thermal: past the hot temperature: g ... (284 letters, 3247fcef7299f2c1)
+46: Look(switches: [Switch(zone: 0, level: 1, on: true)], cooling: Cooling(fans_on: [[false, true, true], [false, false], [false, false]], over_critical: 1, was_hot: true, passive: 0), too_hot: 0, passive ... (272 letters, 4e0027a43f84c8ef)
+47: nothing
+48: nothing
+49: nothing
+50: nothing
+51: nothing
+52: nothing
+53: nothing
+54: nothing
+55: 2000
+56: 2027
+57: 2093
+58: 2155
+59: 2190
+60: 2287
+61: nothing

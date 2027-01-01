@@ -1,0 +1,101 @@
+1: []
+1: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1079 letters, 6e005942859711dd)
+2: []
+2: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1083 letters, debec8c55b66ccdf)
+3: []
+3: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1100 letters, ed64d2b75ee49adb)
+4: []
+4: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1136 letters, 9ef565f44d02d579)
+5: []
+5: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1212 letters, 48fc87a0b6f7dbe2)
+6: []
+6: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1381 letters, acca86fb21ed0849)
+7: []
+7: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (3909 letters, 58a3ff146eb06617)
+8: []
+8: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (9061 letters, 9a2c8dcb46f6dae6)
+9: []
+9: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (41536 letters, 94885efad7938584)
+10: Ear(taps: [0.0000414458, 0.000241718, 0.0003534421, 0.0000921643, -0.0005569333, -0.0011028371, -0.0008079866, 0.0005788651, 0.0022256105, 0.0025250319, 0.000429244, -0.0031510832, -0.0053510651, -0.0 ... (1077 letters, 7798d97a3f021e52)
+11: Writing(sentence: true, line_start: true, ended_with: "")
+12: false
+13: 
+13: Writing(sentence: false, line_start: false, ended_with: "")
+14:  new
+14: Writing(sentence: false, line_start: false, ended_with: "")
+15:  full
+15: Writing(sentence: false, line_start: false, ended_with: "")
+16:  Question
+16: Writing(sentence: false, line_start: false, ended_with: "")
+17: \n
+17: Writing(sentence: true, line_start: true, ended_with: "")
+18:  exclamation
+18: Writing(sentence: false, line_start: false, ended_with: "")
+19:  Yes, it is
+19: Writing(sentence: false, line_start: false, ended_with: "")
+20: Hello how are you
+20: Writing(sentence: false, line_start: false, ended_with: "")
+21: \n\nNext
+21: Writing(sentence: false, line_start: false, ended_with: "")
+22:  That's all.
+22: Writing(sentence: true, line_start: false, ended_with: "")
+23:  wow!
+23: Writing(sentence: true, line_start: false, ended_with: "")
+24: Is it so?
+24: Writing(sentence: true, line_start: false, ended_with: "")
+25:  a period of rest.
+25: Writing(sentence: true, line_start: false, ended_with: "")
+26:  Is that so?
+26: Writing(sentence: true, line_start: false, ended_with: "")
+27:  I think I'm fine.
+27: Writing(sentence: true, line_start: false, ended_with: "")
+28:  And I'll say so! I did
+28: Writing(sentence: false, line_start: false, ended_with: "")
+29: 
+29: Writing(sentence: false, line_start: false, ended_with: "")
+30:  new
+30: Writing(sentence: false, line_start: false, ended_with: "")
+31:  full
+31: Writing(sentence: false, line_start: false, ended_with: "")
+32: 
+32: Writing(sentence: true, line_start: false, ended_with: ".")
+33:  Question
+33: Writing(sentence: false, line_start: false, ended_with: "")
+34: 350 degrees.
+34: Writing(sentence: false, line_start: false, ended_with: ".")
+35: Dear Paddon,
+35: Writing(sentence: false, line_start: false, ended_with: ",")
+36: 
+36: Writing(sentence: true, line_start: false, ended_with: "?")
+37: \n\n
+37: Writing(sentence: true, line_start: true, ended_with: "")
+38:  spaced out
+38: Writing(sentence: false, line_start: false, ended_with: "")
+39:  A period of rest
+39: Writing(sentence: false, line_start: false, ended_with: "")
+40: !
+40: Writing(sentence: true, line_start: false, ended_with: "!")
+41: Hello, how are you?
+41: Writing(sentence: false, line_start: false, ended_with: "?")
+42: Two cups, 350 degrees.
+42: Writing(sentence: false, line_start: false, ended_with: ".")
+43:  It was good.
+43: Writing(sentence: true, line_start: false, ended_with: ".")
+44:  The Victorian period.
+44: Writing(sentence: false, line_start: false, ended_with: ".")
+45: , and bought milk.
+45: Writing(sentence: false, line_start: false, ended_with: ".")
+46: The stew was lovely (truly).
+46: Writing(sentence: false, line_start: false, ended_with: ".")
+47:  Is that so?
+47: Writing(sentence: true, line_start: false, ended_with: "?")
+48: \n"So," she said
+48: Writing(sentence: false, line_start: false, ended_with: "")
+49: I had a difficult period last year.
+49: Writing(sentence: false, line_start: false, ended_with: ".")
+50:  Hello, how are you?
+50: Writing(sentence: true, line_start: false, ended_with: "?")
+51:  that's all! And more
+51: Writing(sentence: false, line_start: false, ended_with: "")
+52:  I'm fine.\nTwo cups of flour.
+52: Writing(sentence: false, line_start: false, ended_with: ".")

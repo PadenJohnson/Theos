@@ -1360,7 +1360,8 @@ for its apps, and for the test tool. A program's text goes through:
 | `check.rs` | makes sure it means something, and turns it into `code.rs`: the same program with every name looked up and every operation settled by its types |
 | `lower.rs` | turns that into instructions: each function a list of simple steps (go to, call, add, compare...), with only the values that are merely worked out left as trees |
 | `run.rs` | carries the instructions out: a loop, a stack of frames for each task (`Stack`: the room past the last frame kept holding nothing, so machine code's frames cost what's put in them), and the tasks taking turns |
-| `native.rs` | makes machine code from the instructions that a processor can do directly: follows what kind of value each place of a frame holds at each instruction, and writes the code through one of two small assemblers, `arm64.rs` (a Raspberry Pi's processor) and `x64.rs` (a PC's) |
+| `maker.rs` | makes machine code from the instructions that a processor can do directly: follows what kind of value each place of a frame holds at each instruction, and writes the code through one of two small assemblers, `arm64.rs` (a Raspberry Pi's processor) and `x64.rs` (a PC's) |
+| `native.rs` | what that machine code needs as it runs: what it's handed beside its frame, the things it asks of Rust (`help`), and how values are laid out in memory, as this build of Theos has them (`Layout`) |
 | `pure.rs` | finds which functions only work values out, and which questions can be shared out over the cores |
 | `image.rs` | a program made ready (instructions, what they name, machine code with the places of its parts) as bytes and back, so it can be kept and run again without being made again; its machine code put anywhere |
 | `cores.rs` | shares such work out: a machine without a host on each core, a round's worth of work at a time |
@@ -1368,9 +1369,16 @@ for its apps, and for the test tool. A program's text goes through:
 | `kit.rs` | the sub-languages: each one's words, what each takes and gives (all the checker needs), and the doing of those anybody can do (`data`); the rest whoever runs the program does (`Host::kit`: in Theos, `apps/docs/src/bravorun.rs`, with `paper.rs` for the drawing) |
 | `play.rs` | the `game` and `game3d` words handed to the game layer (`src/game`: a world of things on the mathematics core's solid bodies, flat and in space, and scenes as words), which whoever runs the program keeps; only `draw` is the host's own |
 | `keep.rs` | a value written as words and read back as a value of a type (`store`'s `keep` and `kept`), so whoever runs the program only ever handles a file's name and words |
-| `mod.rs` | reading, formatting and `compile`; `compile_with` for a program in several files: whoever runs it gives each used file's text, a line's number says which file it's in (its high bits), and what's handed out (`Problem`, `Stopped`) has the file's name apart again |
+| `compile.rs` | reading, formatting and `compile`; `compile_with` for a program in several files: whoever runs it gives each used file's text, a line's number says which file it's in (its high bits), and what's handed out (`Problem`, `Stopped`) has the file's name apart again |
 | `step.rs` | going through a program a line at a time: which lines it can stop at, and (`Stepper`) whether it stops at the one it has come to, given what was asked for last (the next line, into a call, out of this function, on) and the lines marked |
 | `ui.rs` | what an app's window holds (columns, rows, labels, buttons, fields, ticks) and what a person can do to it; the interpreter makes the first from the window's description and takes the second from whoever runs the program (`Host::window`) |
+
+Theos's kernel carries only what runs a program (`code`, `run`, `native`, `share`, `cores`,
+`kit`, `keep`, `image`, `play`, `ui`, `step`, and `lex` for the words in what's kept): since
+1 January 2027 what makes one ready there is the compiler written in Bravo
+(`../src/parts/compiler*.bravo`, 8,000 lines and the same byte for byte), made into machine
+code by this one as Theos is built. The apps that make the person's own programs ready (Bravo,
+the Terminal, Documents' formulas) still carry the files above.
 
 In Theos, `apps/docs/src/bravoedit.rs` is the editor (the Text Editor's own editing, with a
 program's colours, the checker's marks, Run, Step, Check and Tidy round it; `bravoseen.rs`
@@ -1412,7 +1420,7 @@ decides which step is next have instructions of their own. `tools/bravotest ins 
 prints a program's.
 
 **Machine code.** When a program is about to run on Theos, machine code is made for the
-parts of it a processor can do in an instruction or two of its own (`native.rs`): sums
+parts of it a processor can do in an instruction or two of its own (`maker.rs`): sums
 and comparisons of whole numbers, numbers and truths; which instruction is next; loops
 that count (`repeat`, `for ... from ... to`, `while`), and `for each` over a list of such
 values; reading and writing such values as a list's items and a record's fields. Those
@@ -1457,7 +1465,7 @@ handed a list is called and comes back without the interpreter.
 **What's written once** (24 December 2026). A dozen things are done at every turn by every
 function: letting go of what a place holds, one more holder, the note of a call, putting an
 answer where it's wanted, asking Rust. Each is a piece of code at the front of the program's
-machine code (`native.rs`: `Shared`), gone to and come back from, not written out at each of
+machine code (`maker.rs`: `Shared`), gone to and come back from, not written out at each of
 the thousands of places that need it.
 
 **What isn't asked of Rust** (24 December 2026). Rust still does for machine code what has no
@@ -1626,7 +1634,7 @@ wrong in the same words on the same line.
 
 What it has to know for that is what kind of value each place of a frame holds. For a
 function's own names the checker says (their types). The places the instructions work in
-are used for different things at different times, so `native.rs` follows them
+are used for different things at different times, so `maker.rs` follows them
 (`follow`): along every way the instructions can be gone through, what each working place
 holds at each instruction, and where two ways meet, only what's true of both. Every
 instruction that puts anything anywhere is gone through there by name, with no catch-all,

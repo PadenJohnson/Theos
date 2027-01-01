@@ -139,6 +139,7 @@ let act_deep_sleep = 68
 let act_person = 69
 let act_ask_remove = 70
 let act_own_books = 71
+let act_own_parts = 72
 
 -- What `act_person` asks for (its number; removing someone is 4 and eight times who).
 let person_add = 0
@@ -393,6 +394,8 @@ record Computer
     memory_kept: text
     memory_used: text
     secure_boot: whole
+    own_parts: truth
+    own_said: text
     a_pc: truth
     memory_hidden: truth
     hidden_why: text
@@ -2291,6 +2294,9 @@ function security_card(change page: Page, c: Computer)
     else
         said(change page, "Secure Boot", "Not told (an older boot loader on this stick)")
     end
+    -- (Turned on, Theos asks first, in a window of its own.)
+    let own = row(change page, "Parts built on this computer", c.own_said, row_tall + 8)
+    switch(change page, own, c.own_parts, act_own_parts)
     if c.a_pc then
         if c.memory_hidden then
             said(
@@ -3286,6 +3292,8 @@ let ask_pair = 13
 let ask_forget = 14
 -- Started again in the resolution numbered `value` among the modes.
 let ask_resolution = 15
+-- Parts built on this computer allowed (Theos asks the person itself), or no longer.
+let ask_own_parts = 16
 
 -- A grown-up PIN that hasn't been chosen yet, as the settings keep it.
 let no_pin_yet = 10000
@@ -3357,7 +3365,7 @@ function asked_of(it: Item) returns Act
         return nothing_asked()
     end
     let a = it.act
-    if a.kind < act_layout_list or a.kind > act_own_books then
+    if a.kind < act_layout_list or a.kind > act_own_parts then
         return nothing_asked()
     end
     if a.kind is act_page and a.value >= pages then
@@ -3658,6 +3666,9 @@ function pressed(f: Facts, shown: Shown, s: Settings, window: Rect, x: whole, y:
     end
     if kind is act_check then
         return leaves(now, s, true, ask_check, 0)
+    end
+    if kind is act_own_parts then
+        return leaves(now, s, true, ask_own_parts, 0)
     end
     if kind is act_remove_word then
         return leaves(now, s, true, ask_remove_word, natural)
@@ -4016,7 +4027,7 @@ let page_lines = [
 
 -- What an act's kind is, if it's one a press can ask (0 if not).
 function kind_asked(a: Act) returns whole
-    if a.kind < act_layout_list or a.kind > act_own_books then
+    if a.kind < act_layout_list or a.kind > act_own_parts then
         return no_act
     end
     if a.kind is act_page and a.value >= pages then

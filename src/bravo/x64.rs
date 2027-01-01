@@ -1,4 +1,4 @@
-//! Machine code for the PC's processors (x86-64): what `native.rs` asks for, as the
+//! Machine code for the PC's processors (x86-64): what `maker.rs` asks for, as the
 //! processor's own instructions.
 //!
 //! The frame's address stays in rdi, as it arrives. The `Ctx`'s arrives in rdx, which

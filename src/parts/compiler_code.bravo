@@ -10,7 +10,7 @@
 -- from one instruction to the next, 11 for where a record's fields are; 12 and 13 hold where
 -- the frame and the `Ctx` are, and are only ever addresses; and 0 and 1 for numbers with a
 -- fraction. What's asked of a processor, one function for each thing, is
--- `Asm` in `src/bravo/native.rs`, and these files are held to `arm64.rs` and `x64.rs` byte
+-- `Asm` in `src/bravo/maker.rs`, and these files are held to `arm64.rs` and `x64.rs` byte
 -- for byte (`bravotest compiler`).
 
 use machine

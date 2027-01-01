@@ -1,0 +1,195 @@
+-- Calls that hand a record's fields over to be changed, made by machine code itself: every
+-- sort of field, a field of a record in a record, two fields of one record at once, a record
+-- held somewhere else too (which gets a copy first), the record itself handed beside its
+-- field, failures caught several calls up with what was changed before them kept, callees
+-- that go back to the interpreter part way, and answers put in the record they came from.
+
+choice Shape
+    dot
+    line(length: whole)
+end
+
+record Inner
+    n: whole = 0
+    notes: list of text = []
+end
+
+record Outer
+    n: whole = 0
+    size: number = 1.5
+    on: truth = false
+    name: text = "o"
+    seen: list of whole = []
+    inner: Inner = Inner()
+    shape: Shape = dot
+    last: maybe whole = nothing
+    ages: table of text to whole = [:]
+end
+
+record Whole
+    outer: Outer = Outer()
+    other: Outer = Outer()
+    runs: whole = 0
+end
+
+function bump(change n: whole, by: whole) returns whole
+    n = n + by
+    return n * 2
+end
+
+function halved(change x: number, change on: truth)
+    x = x / 2
+    on = not on
+end
+
+function named(change t: text, k: whole)
+    t = "{t}{k}"
+end
+
+function noted(change l: list of whole, k: whole)
+    add(change l, k)
+    if k > 0 then
+        noted(change l, k - 1)
+    end
+end
+
+function inside(change i: Inner, k: whole)
+    let was = bump(change i.n, k)
+    add(change i.notes, "{was}")
+end
+
+function longer(change s: Shape, change last: maybe whole)
+    when s
+        is dot
+            s = line(1)
+        is line(length)
+            s = line(length * 2)
+            last = length
+    end
+end
+
+function aged(change ages: table of text to whole, who: text)
+    ages[who] = (ages[who] or else 0) + 1
+end
+
+function outer_all(change o: Outer, k: whole)
+    let twice = bump(change o.n, k)
+    halved(change o.size, change o.on)
+    named(change o.name, k)
+    noted(change o.seen, 2)
+    inside(change o.inner, twice)
+    named(change o.inner.notes[1], k)
+    longer(change o.shape, change o.last)
+    aged(change o.ages, "{k mod 2}")
+end
+
+function shown(o: Outer) returns text
+    var s = "dot"
+    when o.shape
+        is dot
+            s = "none"
+        is line(length)
+            s = "line {length}"
+    end
+    return "{o.n} {o.size} {o.on} {o.name} {o.seen} {o.inner.n} {o.inner.notes} {s} {o.last or else -1} {o.ages}"
+end
+
+function both(change a: whole, change b: list of whole, by: whole)
+    a = a + by
+    add(change b, a)
+end
+
+-- What it's handed beside the field is the record the field is in, as it was.
+function beside(change l: list of whole, all: Outer) returns whole
+    add(change l, count(all.seen))
+    add(change l, all.n)
+    return count(l) * 100 + count(all.seen)
+end
+
+function careful(change l: list of whole, change n: whole, k: whole) can fail
+    n = n + 100
+    add(change l, k)
+    if k > 2 then
+        fail "too big: {k}"
+    end
+    add(change l, k * 10)
+end
+
+function through(change w: Whole, k: whole) can fail
+    w.runs = w.runs + 1
+    try careful(change w.outer.seen, change w.outer.n, k)
+    w.runs = w.runs + 10
+end
+
+function remade(change o: Outer) returns Whole
+    o.n = o.n + 1
+    return Whole(other: o, runs: 7)
+end
+
+function deep(change w: Whole, n: whole)
+    if n is 0 then
+        return
+    end
+    inside(change w.other.inner, n)
+    deep(change w, n - 1)
+end
+
+function main()
+    var o = Outer()
+    for k from 1 to 3
+        outer_all(change o, k)
+        show shown(o)
+    end
+
+    -- Two fields of one record; of one in it; one in each of two.
+    var w = Whole(outer: o)
+    both(change w.runs, change w.outer.seen, 5)
+    both(change w.outer.n, change w.outer.seen, 1)
+    both(change w.outer.inner.n, change w.other.seen, 9)
+    show "{w.runs} {w.outer.n} {w.outer.inner.n} {w.outer.seen} {w.other.seen}"
+    -- (The record it was made of is as it was: it was held twice.)
+    show shown(o)
+
+    -- Held somewhere else too: whole, and only what's inside.
+    let kept = w
+    let inner = w.outer.inner
+    inside(change w.outer.inner, 1)
+    noted(change w.other.seen, 1)
+    show "{kept.outer.inner.n} {inner.n} {w.outer.inner.n} {count(inner.notes)} {count(w.outer.inner.notes)}"
+    show "{kept.other.seen} {w.other.seen}"
+    var rows = [o.inner, o.inner]
+    o.inner = rows[1]
+    inside(change o.inner, 3)
+    for each change row in rows
+        inside(change row, 4)
+        let was = bump(change row.n, 1)
+        named(change row.notes[1], was)
+    end
+    show "{o.inner.n} {rows[1].n} {rows[2].n} {o.inner.notes} {rows[2].notes}"
+
+    -- The record itself beside its own field; the answer into the record, a field or whole.
+    o.n = beside(change o.seen, o)
+    show "{o.n} {o.seen}"
+    o.inner.n = bump(change o.inner.n, 2)
+    show "{o.inner.n}"
+    w = remade(change w.outer)
+    show "{w.runs} {w.other.n} {w.outer.n}"
+
+    -- Failures, caught here: what was changed before each is changed.
+    for k from 1 to 4
+        try through(change w, k) else
+            show "caught: {problem}"
+        end
+        show "{k}: {w.runs} {w.outer.n} {w.outer.seen}"
+    end
+
+    -- Calls inside each other, and the same fields over and over.
+    deep(change w, 300)
+    show "{w.other.inner.n} {count(w.other.inner.notes)} {w.other.inner.notes[300]}"
+    var total = 0
+    for i from 1 to 3000
+        total = (total + bump(change w.other.n, i mod 7)) mod 100003
+        both(change w.runs, change w.outer.seen, i mod 3)
+    end
+    show "{total} {w.other.n} {w.runs} {count(w.outer.seen)}"
+end

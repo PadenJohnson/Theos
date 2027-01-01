@@ -108,6 +108,18 @@ fn why(p: &Part, function: &str, s: run::Stopped) -> String {
     alloc::format!("{} stopped at line {}: {}", function, s.line, s.message)
 }
 
+/// (One built on this computer: an app asks for it, `partrun.rs`. The kernel's own are put in
+/// their places as they're built.)
+pub fn built(_name: &str) -> Option<Vec<u8>> {
+    None
+}
+
+pub fn place(_machine: &[u8]) -> Option<usize> {
+    None
+}
+
+pub fn built_stopped(_name: &str, _why: &str) {}
+
 /// Every part the kernel carries here.
 pub fn all() -> [&'static Part; 45] {
     [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING, &HID, &BITLOCKER, &AUDIOCD, &SETTINGSUI, &FILESUI, &LISTEN, &DICTATION, &TTF, &DOCKUI, &MENUUI]

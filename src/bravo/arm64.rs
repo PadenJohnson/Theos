@@ -1,4 +1,4 @@
-//! Machine code for 64-bit ARM processors (a Raspberry Pi's): what `native.rs` asks for,
+//! Machine code for 64-bit ARM processors (a Raspberry Pi's): what `maker.rs` asks for,
 //! as the processor's own instructions, four bytes each.
 //!
 //! The frame's address stays in x0 and the `Ctx`'s in x2, as they arrive. The four
@@ -929,8 +929,16 @@ impl Asm for Arm64 {
     }
 
     fn load_byte_at(&mut self, r: u8, base: u8, at: u32) {
-        // ldrb w, [base, #at]
-        self.put(0x3940_0000 | (at & 0xFFF) << 10 | x(base) << 5 | x(r));
+        // ldrb w, [base, #at]; from 4096 on, add x13, base, #(the twelve bits above), lsl #12
+        // first. (Until 1 January 2027 those were left off: what a program's 257th constant
+        // and those after it are was read where another one's is, and the work left to the
+        // interpreter for it.)
+        let mut base = x(base);
+        if at >> 12 != 0 {
+            self.put(0x9140_0000 | (at >> 12 & 0xFFF) << 10 | base << 5 | T);
+            base = T;
+        }
+        self.put(0x3940_0000 | (at & 0xFFF) << 10 | base << 5 | x(r));
     }
 
     fn sound(&self) -> bool {

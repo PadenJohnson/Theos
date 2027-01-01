@@ -12,3 +12,7 @@ real = { path = "../../src/math/real" }
 # never here. (Nor one that counts what machine code asks of Rust, `counted`.)
 watched = []
 counted = []
+
+# (Set only in the kernel's own build, which leaves the compiler out of src/bravo.)
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(theos_kernel)"] }

@@ -11,7 +11,7 @@
 -- (register 4 is the first of them); places, and the instructions others go to, are the
 -- numbers the instructions say, from 0.
 --
--- This is the first half of `Maker` in `src/bravo/native.rs`, and held to it
+-- This is the first half of `Maker` in `src/bravo/maker.rs`, and held to it
 -- (`bravotest compiler`).
 
 use machine

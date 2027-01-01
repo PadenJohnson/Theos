@@ -1,0 +1,1090 @@
+-- What `notes` is asked to see that it still does what it did (src/questions.rs), and
+-- notes.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "notes"
+
+function question_1()
+    let given_1: list of Note = []
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: list of Note = [
+        Note(
+            text: "Call Ann at 5",
+            colour: 5,
+            year: 2027,
+            month: 1,
+            day: 71,
+            hour: 4,
+            minute: 20,
+            pinned: false,
+        ),
+    ]
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: list of Note = told_1()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: list of Note = told_2()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of Note = [
+        Note(text: "", colour: 1, year: 2026, month: 1, day: 1, hour: 0, minute: 0, pinned: false),
+        Note(text: "", colour: 1, year: 2026, month: 1, day: 1, hour: 0, minute: 0, pinned: false),
+        Note(text: "", colour: 1, year: 2026, month: 1, day: 1, hour: 0, minute: 0, pinned: true),
+    ]
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of Note = told_3()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of Note = told_4()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: list of Note = told_5()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: list of Note = told_6()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: list of Note = told_7()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: list of Note = told_8()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: list of Note = [
+        Note(
+            text: "",
+            colour: 3,
+            year: 2016,
+            month: 11,
+            day: 30,
+            hour: 9,
+            minute: 47,
+            pinned: true,
+        ),
+        Note(
+            text: "",
+            colour: 5,
+            year: 2001,
+            month: 1,
+            day: 7,
+            hour: 23,
+            minute: 44,
+            pinned: false,
+        ),
+        Note(
+            text: "\t\nShopping list\n\n\n- [x] bread",
+            colour: 5,
+            year: 2001,
+            month: 11,
+            day: 9,
+            hour: 9,
+            minute: 5,
+            pinned: false,
+        ),
+        Note(
+            text: "~~~ x",
+            colour: 0,
+            year: 64669,
+            month: 0,
+            day: 31,
+            hour: 2,
+            minute: 48,
+            pinned: false,
+        ),
+    ]
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: list of Note = told_9()
+    let said_here = in_order(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: list of Note = []
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of Note = [
+        Note(
+            text: "Call Ann at 5",
+            colour: 5,
+            year: 2027,
+            month: 1,
+            day: 71,
+            hour: 4,
+            minute: 20,
+            pinned: false,
+        ),
+    ]
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of Note = told_1()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of Note = told_2()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of Note = told_10()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of Note = told_3()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of Note = told_4()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: list of Note = told_5()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: list of Note = told_6()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of Note = told_7()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of Note = told_8()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of Note = told_9()
+    let said_here = notes_text(given_1)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: text = ""
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: text = " "
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: text = "\\"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: text = "77\rZ"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: text = "’é"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: text = "~~~ note 137 2027-01-71 04:20\nCall Ann at 5\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: text = "~~~ note 300 70000-300-1 1:2:3\n\r\n  \r\nText\r\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: text = "~~~ note 2 2026-11-21 14:30 pin\nShopping\n\nMilk\n\n\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: text = "~~~ note 5 2049-09-16 15:48 pin\na\rb\n~~~ note 0 2040-03-15 21:55\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: text = "~~~ note\nNo date\n~~~ note 9 x-y 25:99\nOdd\n~~~ notebook 3\nNot quite\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: text = "Before any note\n~~~ note 1 +2026-+3-+4 +5:+6 pin extra\n\\~~~ kept\n\\x\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = "~~~ note 5 1991’-09-03 03:02\na\rb\n- x] bread Shoppngß lis\nt\n\t\n  \n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: text = "~~~ note 121 2043-10-06 13:29\n\n\\~~~ x\nMilk\nMilk\n~~~ note 161 1996-01-14 10:58\n  \n\\~~~ note\n\\~~~ note\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = "~~~ note+3 2013-03-31 13:15 pin\nCall Ann a 5\n\n\\~~ x\nSho,piang list\n~~~ note 4 20379-01-07 14:00 pin\n\\~~~ x\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = "~~~ note 2 45934-09-31 17:19 pin\n\n~~~ note 4 2038-06-13 06:29\nÜnïcödé 李\nhopping list\n- [ ] egs\n~~~ note 3 1993-02-704’ 18:30 ain\nShopping list\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "~~~ note 1 35491-04-04 07:46\n- [x] bread\n\\~~~ note\n~~~ note 220227-02-19 04:57\nMilk\n\\~~~ note\n~~~ no\te 5 19055-04-21 13:27\nShopping list\n\\~~~ not a note line\n~~~ note\n\\~~~ x\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "~~~ note 235 2012-04-28 16:18 pin\nCall Ann at 5\nÜnïcödé 李\n- [ ] eggs\n\t\n- [x] bread\n~~~ note 164 2047-12-14 03:35\nCall Ann at 5\n- [x] bread\nShopping list\n~~~ note 2 2033-03-09 09:41 pin\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = "~~~ note 4 201603-23 05:14\nShopping list\n\nÜnïcödé 李\nMilk\nMilk\n~~~ note 245 1994-00-16 20:01\nCall Ann at 5\n\\~~~ not\n- [x] bread\n\n  \n~~~ note 2 0189-02-a28 12:30 pin\nMilk\n\t\n\\~~~ note\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: text = "~~~ note 4 2016-03-23 05:14\nShopping list\n\nÜnïcödé 李\nMilk\nMilk\n~~~ note 245 1994-70-16 20:01\nCall Ann at 5\n\\~~~ note\n-[x] bread\n\n  \n~~~ note 2 0189-02-28 é12:30 pin\nMilk\n\t\n\\~~~ noe\n"
+    let said_here = read_notes(given_1)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: list of Note = []
+    let given_2: text = "s"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: list of Note = []
+    let given_2: text = "  "
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: list of Note = []
+    let given_2: text = "lbo"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: list of Note = []
+    let given_2: text = "f1é"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: list of Note = []
+    let given_2: text = "r李"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: list of Note = []
+    let given_2: text = "ttrec"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: list of Note = []
+    let given_2: text = "taßß"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: list of Note = []
+    let given_2: text = "trphes"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: list of Note = []
+    let given_2: text = "phesaph"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: list of Note = []
+    let given_2: text = "cßßcö"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: list of Note = []
+    let given_2: text = "oéöbö"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: list of Note = []
+    let given_2: text = "ssßß李"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: list of Note = []
+    let given_2: text = "n李cßéß"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: list of Note = [
+        Note(
+            text: "Shopping\n\nMilk",
+            colour: 2,
+            year: 2026,
+            month: 11,
+            day: 21,
+            hour: 14,
+            minute: 30,
+            pinned: true,
+        ),
+    ]
+    let given_2: text = "hSahopping Milk"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: list of Note = [
+        Note(
+            text: ":nï7ödé 李\nShopping list\nÜnïcödé 李\n0\rb",
+            colour: 1,
+            year: 2021,
+            month: 6,
+            day: 11,
+            hour: 16,
+            minute: 34,
+            pinned: true,
+        ),
+    ]
+    let given_2: text = "  "
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: list of Note = [
+        Note(
+            text: "Ü ïcödé 李Shopping list\nÜnïcödé 李\na\n ",
+            colour: 1,
+            year: 202,
+            month: 6,
+            day: 11,
+            hour: 16,
+            minute: 34,
+            pinned: true,
+        ),
+    ]
+    let given_2: text = "李öal李a"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: list of Note = [
+        Note(
+            text: "~~~ note9~~~ note 76 2023-06-09 21:55\n\t\n~~~ not a note line\nMilk\n ",
+            colour: 0,
+            year: 0,
+            month: 1,
+            day: 1,
+            hour: 0,
+            minute: 0,
+            pinned: false,
+        ),
+    ]
+    let given_2: text = "ntoe note9~~~"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: list of Note = told_2()
+    let given_2: text = "azh"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: list of Note = told_10()
+    let given_2: text = "ßln"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: list of Note = [
+        Note(
+            text: "\\~-~ note",
+            colour: 0,
+            year: 203,
+            month: 8,
+            day: 21,
+            hour: 23,
+            minute: 4,
+            pinned: false,
+        ),
+        Note(
+            text: "\t\n\t\n~~~ nte\nCall Ann at 5\n~~~ not 2 32937-03-04 09:44",
+            colour: 5,
+            year: 2036,
+            month: 9,
+            day: 21,
+            hour: 11,
+            minute: 58,
+            pinned: false,
+        ),
+    ]
+    let given_2: text = "~~~"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: list of Note = [
+        Note(
+            text: "\t\nShopping list\n  ",
+            colour: 2,
+            year: 2009,
+            month: 4,
+            day: 29,
+            hour: 10,
+            minute: 20,
+            pinned: false,
+        ),
+        Note(text: "", colour: 0, year: 2014, month: 6, day: 8, hour: 21, minute: 6, pinned: false),
+        Note(
+            text: "",
+            colour: 3,
+            year: 2018,
+            month: 1,
+            day: 17,
+            hour: 21,
+            minute: 57,
+            pinned: true,
+        ),
+    ]
+    let given_2: text = "Shoppagn list"
+    let said_here = shown(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: Note = Note(
+        text: "",
+        colour: 1,
+        year: 2026,
+        month: 1,
+        day: 1,
+        hour: 0,
+        minute: 0,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: Note = Note(
+        text: "  ",
+        colour: 5,
+        year: 2034,
+        month: 7,
+        day: 26,
+        hour: 5,
+        minute: 23,
+        pinned: true,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: Note = Note(
+        text: "",
+        colour: 0,
+        year: 2040,
+        month: 3,
+        day: 15,
+        hour: 21,
+        minute: 55,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: Note = Note(
+        text: "",
+        colour: 5,
+        year: 2023,
+        month: 11,
+        day: 19,
+        hour: 15,
+        minute: 24,
+        pinned: true,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: Note = Note(
+        text: "a\rb",
+        colour: 4,
+        year: 2015,
+        month: 4,
+        day: 14,
+        hour: 8,
+        minute: 0,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: Note = Note(
+        text: "~~~ note",
+        colour: 1,
+        year: 5025,
+        month: 2,
+        day: 0,
+        hour: 19,
+        minute: 40,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: Note = Note(
+        text: "Call Ann at 5",
+        colour: 5,
+        year: 2001,
+        month: 7,
+        day: 10,
+        hour: 21,
+        minute: 41,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: Note = Note(
+        text: "\t\n- [ ] eggs",
+        colour: 1,
+        year: 2041,
+        month: 0,
+        day: 19,
+        hour: 8,
+        minute: 45,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: Note = Note(
+        text: "Call Ann at 5\n\t",
+        colour: 0,
+        year: 2004,
+        month: 8,
+        day: 8,
+        hour: 3,
+        minute: 18,
+        pinned: true,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: Note = Note(
+        text: "Shopping list\na",
+        colour: 0,
+        year: 1999,
+        month: 2,
+        day: 31,
+        hour: 0,
+        minute: 6,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: Note = Note(
+        text: "~~~ x\nMilk\nMilk",
+        colour: 5,
+        year: 2043,
+        month: 10,
+        day: 6,
+        hour: 13,
+        minute: 29,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: Note = Note(
+        text: "  \n~~~ note\n~~~ note",
+        colour: 5,
+        year: 1996,
+        month: 1,
+        day: 14,
+        hour: 10,
+        minute: 58,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: Note = Note(
+        text: "- [ ] eggs\n- [x] bread",
+        colour: 0,
+        year: 6667,
+        month: 8,
+        day: 26,
+        hour: 6,
+        minute: 32,
+        pinned: false,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: Note = Note(
+        text: "~~~ x\nCall Ann at 5\n\t",
+        colour: 4,
+        year: 2022,
+        month: 11,
+        day: 4,
+        hour: 23,
+        minute: 9,
+        pinned: true,
+    )
+    let said_here = title(given_1)
+    show "{said_here}"
+end
+
+function told_3() returns list of Note
+    return [
+        Note(
+            text: "",
+            colour: 2,
+            year: 45934,
+            month: 9,
+            day: 31,
+            hour: 17,
+            minute: 19,
+            pinned: true,
+        ),
+        Note(
+            text: "Ünïcödé 李\nhopping list\n- [ ] egs",
+            colour: 4,
+            year: 2038,
+            month: 6,
+            day: 13,
+            hour: 6,
+            minute: 29,
+            pinned: false,
+        ),
+        Note(
+            text: "Shopping list",
+            colour: 3,
+            year: 1993,
+            month: 2,
+            day: 0,
+            hour: 18,
+            minute: 30,
+            pinned: false,
+        ),
+    ]
+end
+
+function told_4() returns list of Note
+    return [
+        Note(
+            text: "- [x] bread\n~~~ note",
+            colour: 1,
+            year: 35491,
+            month: 4,
+            day: 4,
+            hour: 7,
+            minute: 46,
+            pinned: false,
+        ),
+        Note(
+            text: "Milk\n~~~ note\n~~~ no\te 5 19055-04-21 13:27\nShopping list\n~~~ not a note line",
+            colour: 0,
+            year: 0,
+            month: 1,
+            day: 1,
+            hour: 0,
+            minute: 0,
+            pinned: false,
+        ),
+        Note(
+            text: "~~~ x",
+            colour: 0,
+            year: 0,
+            month: 1,
+            day: 1,
+            hour: 0,
+            minute: 0,
+            pinned: false,
+        ),
+    ]
+end
+
+function told_8() returns list of Note
+    return [
+        Note(
+            text: "Call Ann at 5\n~~~ not a note line\nMilk",
+            colour: 5,
+            year: 2044,
+            month: 3,
+            day: 4,
+            hour: 1,
+            minute: 2,
+            pinned: true,
+        ),
+        Note(
+            text: "~~~ note\n  \n~~~ note\n~~~ x",
+            colour: 5,
+            year: 2009,
+            month: 8,
+            day: 24,
+            hour: 11,
+            minute: 1,
+            pinned: false,
+        ),
+        Note(
+            text: "~~~ note\n~~~ not a note line\na\rb\n- [ ] eggs\n- [ ] eggs",
+            colour: 4,
+            year: 1992,
+            month: 6,
+            day: 12,
+            hour: 14,
+            minute: 56,
+            pinned: true,
+        ),
+    ]
+end
+
+function told_6() returns list of Note
+    return [
+        Note(
+            text: "Call Ann at 5\nÜnïcödé 李\n- [ ] eggs\n\t\n- [x] bread",
+            colour: 5,
+            year: 2012,
+            month: 4,
+            day: 28,
+            hour: 16,
+            minute: 18,
+            pinned: true,
+        ),
+        Note(
+            text: "Call Ann at 5\n- [x] bread\nShopping list",
+            colour: 5,
+            year: 2047,
+            month: 12,
+            day: 14,
+            hour: 3,
+            minute: 35,
+            pinned: false,
+        ),
+        Note(text: "", colour: 2, year: 2033, month: 3, day: 9, hour: 9, minute: 41, pinned: true),
+    ]
+end
+
+function told_5() returns list of Note
+    return [
+        Note(
+            text: "Shopping list\n\nÜnïcödé 李\nMilk\nMilk",
+            colour: 4,
+            year: 0,
+            month: 23,
+            day: 1,
+            hour: 5,
+            minute: 14,
+            pinned: false,
+        ),
+        Note(
+            text: "Call Ann at 5\n~~~ not\n- [x] bread\n\n  ",
+            colour: 5,
+            year: 1994,
+            month: 0,
+            day: 16,
+            hour: 20,
+            minute: 1,
+            pinned: false,
+        ),
+        Note(
+            text: "Milk\n\t\n~~~ note",
+            colour: 2,
+            year: 189,
+            month: 2,
+            day: 0,
+            hour: 12,
+            minute: 30,
+            pinned: true,
+        ),
+    ]
+end
+
+function told_7() returns list of Note
+    return [
+        Note(
+            text: "Shopping list\n\nÜnïcödé 李\nMilk\nMilk",
+            colour: 4,
+            year: 2016,
+            month: 3,
+            day: 23,
+            hour: 5,
+            minute: 14,
+            pinned: false,
+        ),
+        Note(
+            text: "Call Ann at 5\n~~~ note\n- [x] bread\n\n  ",
+            colour: 5,
+            year: 1994,
+            month: 0,
+            day: 16,
+            hour: 20,
+            minute: 1,
+            pinned: false,
+        ),
+        Note(
+            text: "Milk\n\t\n~~~ note",
+            colour: 2,
+            year: 189,
+            month: 2,
+            day: 28,
+            hour: 12,
+            minute: 30,
+            pinned: true,
+        ),
+    ]
+end
+
+function told_9() returns list of Note
+    return [
+        Note(
+            text: "Shopping list\na\rb\n\t\nCall Ann at 5\nShopping list",
+            colour: 4,
+            year: 2009,
+            month: 10,
+            day: 20,
+            hour: 10,
+            minute: 29,
+            pinned: false,
+        ),
+        Note(
+            text: "- [x] bread\n- [ ] eggs\n\t\nMilk",
+            colour: 0,
+            year: 2025,
+            month: 7,
+            day: 17,
+            hour: 11,
+            minute: 6,
+            pinned: false,
+        ),
+        Note(
+            text: "  \n- [x] bread\n\t\n\t\nShopping list",
+            colour: 3,
+            year: 2026,
+            month: 11,
+            day: 29,
+            hour: 16,
+            minute: 35,
+            pinned: false,
+        ),
+        Note(
+            text: "Milk\nÜnïcödé 李\nÜnïcödé 李\na\rb\na\rb",
+            colour: 1,
+            year: 18155,
+            month: 2,
+            day: 1,
+            hour: 17,
+            minute: 39,
+            pinned: true,
+        ),
+    ]
+end
+
+function told_2() returns list of Note
+    return [
+        Note(
+            text: "a\rb",
+            colour: 5,
+            year: 2049,
+            month: 9,
+            day: 16,
+            hour: 15,
+            minute: 48,
+            pinned: true,
+        ),
+        Note(
+            text: "",
+            colour: 0,
+            year: 2040,
+            month: 3,
+            day: 15,
+            hour: 21,
+            minute: 55,
+            pinned: false,
+        ),
+    ]
+end
+
+function told_1() returns list of Note
+    return [
+        Note(
+            text: "a\rb\n- x] bread Shoppngß lis\nt\n\t\n  ",
+            colour: 5,
+            year: 0,
+            month: 9,
+            day: 3,
+            hour: 3,
+            minute: 2,
+            pinned: false,
+        ),
+    ]
+end
+
+function told_10() returns list of Note
+    return [
+        Note(
+            text: "~~~ x\nMilk\nMilk",
+            colour: 5,
+            year: 2043,
+            month: 10,
+            day: 6,
+            hour: 13,
+            minute: 29,
+            pinned: false,
+        ),
+        Note(
+            text: "  \n~~~ note\n~~~ note",
+            colour: 5,
+            year: 1996,
+            month: 1,
+            day: 14,
+            hour: 10,
+            minute: 58,
+            pinned: false,
+        ),
+    ]
+end

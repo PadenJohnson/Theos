@@ -1,5 +1,5 @@
 -- Bravo's compiler, written in Bravo: what's asked of a processor, whichever it is. The
--- first and second pieces of the third stage: this is `Asm` in `src/bravo/native.rs`, one
+-- first and second pieces of the third stage: this is `Asm` in `src/bravo/maker.rs`, one
 -- function for each thing asked, done by the maker for the code that's being written
 -- (`compiler_arm`, `compiler_pc`).
 --

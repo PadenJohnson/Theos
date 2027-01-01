@@ -99,7 +99,7 @@ fn key(k: &Key, out: &mut String) {
 
 fn text(t: &str, out: &mut String) {
     out.push('"');
-    super::fmt::quoted(t, out);
+    lex::quoted(t, out);
     out.push('"');
 }
 

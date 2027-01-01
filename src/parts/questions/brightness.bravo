@@ -1,0 +1,206 @@
+-- What `brightness` is asked to see that it still does what it did (src/questions.rs), and
+-- brightness.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "brightness"
+
+function question_1()
+    let given_1: list of maybe whole = []
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: list of maybe whole = [74]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: list of maybe whole = [nothing]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: list of maybe whole = [3, 6, 1, 2, 6, 25]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of maybe whole = [119, 3, 34, 101, 63]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of maybe whole = [18, 5218120194341250498]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of maybe whole = [36, 111, 34, 23, 84, 113]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: list of maybe whole = [6228994583553831984, 45, 87]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: list of maybe whole = [1, 2, nothing, 65, 99, 58, 129]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: list of maybe whole = [26, 42, 30, 54, nothing, nothing, 71]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: list of maybe whole = [117, 2, -6102820867017324749, 92, 124]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: list of maybe whole = [92, 100, 88, 43, -3261006045156288593]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: list of maybe whole = [35, 3466162517131091255, 0, 114, 20, 94, 75]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: list of maybe whole = [
+        26,
+        nothing,
+        111,
+        -6862963695473383637,
+        -3111399597627430306,
+        40,
+        nothing,
+        6423473198134626585,
+        6074197763296522095,
+        22,
+        61,
+        14,
+        22,
+        12,
+        123,
+        71,
+        nothing,
+        93,
+        2,
+    ]
+    let said_here = levels(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of whole = []
+    let given_2: whole = 0
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of whole = []
+    let given_2: whole = 16
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of whole = []
+    let given_2: whole = 85
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of whole = [31]
+    let given_2: whole = 3
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of whole = [92]
+    let given_2: whole = 8
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of whole = []
+    let given_2: whole = 116
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: list of whole = []
+    let given_2: whole = 137
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: list of whole = []
+    let given_2: whole = 154
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of whole = []
+    let given_2: whole = 158
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of whole = []
+    let given_2: whole = 175
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of whole = []
+    let given_2: whole = 205
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of whole = []
+    let given_2: whole = 219
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: list of whole = []
+    let given_2: whole = 228
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: list of whole = [12, 27, 29, 59, 65, 74, 84, 98]
+    let given_2: whole = 49
+    let said_here = nearest(given_1, given_2)
+    show "{said_here}"
+end

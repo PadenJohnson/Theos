@@ -1,0 +1,988 @@
+-- What `contacts` is asked to see that it still does what it did (src/questions.rs), and
+-- contacts.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "contacts"
+
+function question_1()
+    let given_1: whole = 1
+    let given_2: whole = 1
+    let given_3: whole = 0
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 1
+    let given_2: whole = 1
+    let given_3: whole = 0
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 6
+    let given_2: whole = 1
+    let given_3: whole = 0
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 12
+    let given_2: whole = 1
+    let given_3: whole = 0
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 12
+    let given_2: whole = 31
+    let given_3: whole = 0
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 0
+    let given_2: whole = 4
+    let given_3: whole = 2026
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 1
+    let given_2: whole = 1
+    let given_3: whole = 1945
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 1
+    let given_2: whole = 1
+    let given_3: whole = 1945
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 1
+    let given_2: whole = 1
+    let given_3: whole = 2026
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 1
+    let given_2: whole = 1
+    let given_3: whole = 2030
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 1
+    let given_2: whole = 4
+    let given_3: whole = 1945
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 1
+    let given_2: whole = 4
+    let given_3: whole = 1945
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 6
+    let given_2: whole = 1
+    let given_3: whole = 1945
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: whole = 1
+    let given_2: whole = 31
+    let given_3: whole = 2026
+    let given_4: whole = 2026
+    let given_5: whole = 1
+    let given_6: whole = 1
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: whole = 6
+    let given_2: whole = 31
+    let given_3: whole = 1945
+    let given_4: whole = 2026
+    let given_5: whole = 6
+    let given_6: whole = 4
+    let said_here = birthday_text(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: text = "  "
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: text = "1-2-3"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: text = "12-25"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: text = "31/12"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: text = "31/12"
+    let given_2: whole = 2050
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "June 4"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = "June 4"
+    let given_2: whole = 2050
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: text = "sept 9"
+    let given_2: whole = 2050
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: text = "1/1/1849"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: text = "1/1/2201"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: text = "6/4/1945"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: text = "December"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: text = "jun 4 45"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: text = "jun 4 45"
+    let given_2: whole = 2050
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: text = "1945-06-04"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: text = "1945-06-04"
+    let given_2: whole = 2050
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: text = "4 June 1945"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: text = "4 June 1945"
+    let given_2: whole = 2050
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: text = "99999999999/1"
+    let given_2: whole = 2026
+    let said_here = read_birthday(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: text = "BEGIN:VCARD\nFN:A\nBEGIN:VCARD\nFN:B\nEND:VCARD\nEND:VCARD\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: text = "BEGIN:VCARD\nN:;;;;\nEND:VCARD\nBEGIN:VCARD\nTEL:1\nEND:VCARD\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = "BEGIN:VCARD\nFN:Bday\nBDAY:19450604T000000\nBDAY:--13\nEND:VCARD\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: text = "begin:vcard\nversion:4.0\nfn:Lower Case\nbday:--0604\nar;type=work:;;1 Downng St;London;;SW1A 2AA;UK\nEND:vCard\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nitem1.TEL;type=pref:tel:+1-555-0100\r\nitem2.TEL:555 2\r\nitem3.TEL;TYPE=HOME:555 3\r\nBDAY:1990-02-28\r\nNOTE:first\\nsecond\r\n line folded\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL:TYPE=CELL:07700 900123\r\nTEL;TY’PE=HOME:+1 555 0100\r\nEMAIL:an@example.com\r\nNOTE:Line one\\nline two\r\nEND:VC.RD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:07700 900123\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--0509\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:BergDr. Zoë von;;;\r\nTEL;TYPE=CELL:ael:+44 20 79\\6 0000\r\nTEL;TYPE=HOME:555\\;0100\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 ;龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nEMAIL:\nann@example.com\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:1984-09-11\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:1928-08-19\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYßPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;\r\nBDAY:-1217\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN’;;;;\r\nTEL;TYPE=CELL:07700 9900123\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:ann@example.com\r\nBDAY:--1001\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:OBrien\\, Pat\\; jr\r\nN:ér;O'Brien\\, Pat\\;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:1966-04-10\r\nEND:VCARD\r\nBEGIN:VCARD\\\n\tVERSION:3.+0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--0521\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:07700 900123\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:1927-09-28\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:j\\,o\\;e@x\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:555\\;0100\r\nEMAIL:ann@example.com\r\nBDAY:--0817\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\n:;;;;\r\nAR;TYPE=HOME:;;a\\;b\\|c;;;;\r\nBDAY:1940-03-17\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:1940-03-17\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nEMAILj\\,o\\;e@x\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\\\nVERaSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTE+;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:anné@example.com\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:1998-09-06\r\nEND:VCARD\r\nBEGIN:,VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nBDAY:2013-02-30\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:+1 555 0100\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--1112\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 55 0100\r\nEMAIL:ann@example.com\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:\rCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\n\\TEL;TYPE=CEL7L:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nBDAY:2013-02-30\r\nNOTE:back\\\\slas\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:+1 555 0100\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--1112\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nN TELine one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nBDAY:2013-02-30\r\nNOTE:b-ack\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TY\tPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:+1 555 0100\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--1112\r\nNOTE:Line one\\nl;ine two\r\nEND:VCARD:\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "BEGIN:VC9ARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE7=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nBDAY:2013-02-30\r\nNOTE\r:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 000\r\nTEL;TYPE=éHOME:+1 555 010:0\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--1112\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nF:O'Brien\\, Pat\\; |r\r\nN:jr;O'Brien\\, Pat\\;;;;\r\nTEL;TYPE=HOME:555\\;0100\r\nEMAIL:ann@example.com\r\nBDAY:1925-06-26\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:O'Brien\\, Pat\\; jr\r\nN:jr;O'Brien\\, Pat\\;;;;\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:555\\;0100\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:1943-06-13\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:O'Brien\\, Pat\\; jr\r\nN:jr;O'Brien\\, Pat\\;;;;\r\nZTEL;TYPE=HOME:555\\;0100\r\nEMAIL:ann@example.com\r\nBDAY:1925-06-26\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:O'Brien\\, Pat\\; jr\r\nN:jr;O'Brien\\, Pat\\;;;;\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCAR\tD\r\nBE GIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:555\\;0100\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY,1943-06-13\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = "\tBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nEMAIL:ann@example.com\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSIO:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nEMAIL:j\\,o\\;e@x\r\nBDAY:1964-06-17\r\nNOTE:Line one\\nlaine two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:+1 55Z5 0100\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:--0723\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:555\\;0100\r\nEMAIL:ann@examp;e.com\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:tel:+44 20. 7946 0000\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:--0302\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:V0CARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:07700 900123\r\r\nADR;TßPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--0220\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:07700 900123\\\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:1998-01-05\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:--1020\rEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Smith\r\nN:Smith;Ann;;;\r\nTEL;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:ann@example.com\r\nBDAY:--0819\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTE\t;TYPE=HOME:07700 900123\r\nEMAIL:ann@example.com\r\nBDAY:1932-10-02\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Smith\r\nN:Smith;Ann;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nEMAIL:ann@example.com\r\nBDAY:--0625\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:--1130\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nBDAY:2006-05-24\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:1996-01-05\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Smith\r\nN:Smith;Ann;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTL;TYPE=HOME:07700 900123\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nBDAY:1952-07-06\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r-\nBEGIN:VCA,D\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:tel:+4420 7946 0000\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nEMAIL:j\\,o\\;e@x,\r\nBDAY:1959-05-16\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:O'Brien\\, Pat\\; jr\r\nN:jr;O'Brien\\, Pat\\;;;;\r\nTEL;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: text = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nBDAY:1906-08-03\r\nNOTE:back\\\\s\nash\\, co\rma\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:An\\n Smith\r\nN:Smith;Ann;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;’\nBDAY:--0422\r\nNOTE:back\\\\slash\\, com|a\\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:O'Brien\\, Pat\\; jr\r\nN:jr;O'Brien\\, Pat\\;;;;\r\nTEL;TYPE=CELL:tel:+44 20 7946 0000\r\nTEL;TYPE=HOME:555\\;0100\r\nEMAIL:j\\,o\\;e@x\r\nADR;TYPE=HOME:;;1 High St\\, Bath;;;;\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:555\\;0100\r\nTEL;TYPE=HOME:tel:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\\;b\\\\c;;;;\r\nBDAY:2011-08-28\r\nNOTE:back\\\\slash\\, comma\\; semi\r\nEND:VCARD\r\n"
+    let said_here = read_vcard(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: list of Contact = []
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Lower Case",
+            mobile: "",
+            home: "",
+            email: "",
+            address: "",
+            born: true,
+            month: 6,
+            day: 4,
+            year: 0,
+            notes: "",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: list of Contact = [
+        Contact(
+            name: "  ",
+            mobile: "07700 900123",
+            home: "",
+            email: "j,o;e@x",
+            address: "1 High St, Bath",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: list of Contact = [
+        Contact(
+            name: "  ",
+            mobile: "07700 900123",
+            home: "+44 20 7946 0000",
+            email: "",
+            address: "a, b\\c",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "back\\slash, comma; semi",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: list of Contact = [
+        Contact(
+            name: "李 小龍",
+            mobile: "",
+            home: "07700 900123",
+            email: "",
+            address: "a, b\\c",
+            born: true,
+            month: 9,
+            day: 11,
+            year: 1984,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "",
+            mobile: "+44 20 7946 0000",
+            home: "",
+            email: "ann@example.com",
+            address: "1 High St, Bath",
+            born: true,
+            month: 8,
+            day: 19,
+            year: 1928,
+            notes: "back\\slash, comma; semi",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Dr. Zoë von Berg",
+            mobile: "+44 20 7946 0000",
+            home: "",
+            email: "",
+            address: "a, b\\c",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "李 小龍",
+            mobile: "+44 20 7946 0000",
+            home: "+1 555 0100",
+            email: "ann@example.com",
+            address: "",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: list of Contact = [
+        Contact(
+            name: "李 小龍",
+            mobile: "+1 555 0100",
+            home: "07700 900123",
+            email: "",
+            address: "1 High St, Bath",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "back\\slash, comma; semi",
+        ),
+        Contact(
+            name: "",
+            mobile: "07700 9900123",
+            home: "07700 900123",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 10,
+            day: 1,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Joe",
+            mobile: "07700 900123",
+            home: "",
+            email: "ann@example.com",
+            address: "1 High St, Bath",
+            born: true,
+            month: 9,
+            day: 28,
+            year: 1927,
+            notes: "",
+        ),
+        Contact(
+            name: "Joe",
+            mobile: "",
+            home: "07700 900123",
+            email: "j,o;e@x",
+            address: "",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "",
+        ),
+        Contact(
+            name: "  ",
+            mobile: "+1 555 0100",
+            home: "555;0100",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 8,
+            day: 17,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Ann Smith",
+            mobile: "07700 900123",
+            home: "07700 900123",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 8,
+            day: 19,
+            year: 0,
+            notes: "",
+        ),
+        Contact(
+            name: "  ",
+            mobile: "+1 555 0100",
+            home: "",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 10,
+            day: 2,
+            year: 1932,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "Ann Smith",
+            mobile: "+1 555 0100",
+            home: "",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 6,
+            day: 25,
+            year: 0,
+            notes: "",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Joe",
+            mobile: "555;0100",
+            home: "+1 555 0100",
+            email: "ann@example.com",
+            address: "",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "Joe",
+            mobile: "555;0100",
+            home: "+1 555 0100",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 2,
+            day: 30,
+            year: 2013,
+            notes: "back\\slash, comma; semi",
+        ),
+        Contact(
+            name: "",
+            mobile: "+44 20 7946 0000",
+            home: "+1 555 0100",
+            email: "",
+            address: "1 High St, Bath",
+            born: true,
+            month: 11,
+            day: 12,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: list of Contact = [
+        Contact(
+            name: "  ",
+            mobile: "+44 20 7946 0000",
+            home: "",
+            email: "",
+            address: "1 High St, Bath",
+            born: true,
+            month: 5,
+            day: 2,
+            year: 0,
+            notes: "back\\slash, comma; semi",
+        ),
+        Contact(
+            name: "Dr. Zoë von Berg",
+            mobile: "",
+            home: "+1 555 0100",
+            email: "j,o;e@x",
+            address: "1 High St, Bath",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "李 小龍",
+            mobile: "+44 20 7946 0000",
+            home: "07700 900123",
+            email: "",
+            address: "a, b\\c",
+            born: true,
+            month: 11,
+            day: 2,
+            year: 2015,
+            notes: "back\\slash, comma; semi",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: list of Contact = [
+        Contact(
+            name: "李 小龍",
+            mobile: "+1 555 0100",
+            home: "+44 20 7946 0000",
+            email: "j,o;e@x",
+            address: "a, b\\c",
+            born: true,
+            month: 4,
+            day: 28,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "Joe",
+            mobile: "+1 555 0100",
+            home: "+44 20 7946 0000",
+            email: "",
+            address: "1 High St, Bath",
+            born: true,
+            month: 5,
+            day: 31,
+            year: 0,
+            notes: "",
+        ),
+        Contact(
+            name: "Dr. Zoë von Berg",
+            mobile: "555;0100",
+            home: "+44 20 7946 0000",
+            email: "j,o;e@x",
+            address: "1 High St, Bath",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "back\\slash, comma; semi",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: list of Contact = [
+        Contact(
+            name: "李 小龍",
+            mobile: "+1 555 0100",
+            home: "+4 20 7946 0000",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 12,
+            day: 9,
+            year: 0,
+            notes: "back\\slash, comma; semi",
+        ),
+        Contact(
+            name: "Joe",
+            mobile: "555;0100",
+            home: "07700 900123",
+            email: "ann@example.com",
+            address: "",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "\rDr. Zoë von Berg",
+            mobile: "555;0100",
+            home: "+44 20 7946 0000",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 11,
+            day: 30,
+            year: 2000,
+            notes: "Line one\nline two",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Joe",
+            mobile: "+44 20 7946 0000",
+            home: "07700 900123",
+            email: "ann@example.com",
+            address: "a, b\\c",
+            born: true,
+            month: 10,
+            day: 20,
+            year: 0,
+            notes: "",
+        ),
+        Contact(
+            name: "Ann Smith",
+            mobile: "07700 900123",
+            home: "07700 900123",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 8,
+            day: 19,
+            year: 0,
+            notes: "",
+        ),
+        Contact(
+            name: "  ",
+            mobile: "+1 555 0100",
+            home: "07700 900123",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 10,
+            day: 2,
+            year: 1932,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "Ann Smith",
+            mobile: "+1 555 0100",
+            home: "",
+            email: "ann@example.com",
+            address: "",
+            born: true,
+            month: 6,
+            day: 25,
+            year: 0,
+            notes: "",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: list of Contact = [
+        Contact(
+            name: "Joe",
+            mobile: "555;0100",
+            home: "07700 900123",
+            email: "",
+            address: "1 High St, Bath",
+            born: true,
+            month: 2,
+            day: 4,
+            year: 0,
+            notes: "",
+        ),
+        Contact(
+            name: "O'Brien, Pat; jr",
+            mobile: "07700 900123",
+            home: "07700 900123",
+            email: "j,o;e@x",
+            address: "1 High St, Bath",
+            born: true,
+            month: 11,
+            day: 21,
+            year: 1922,
+            notes: "Line one\nline two",
+        ),
+        Contact(
+            name: "",
+            mobile: "07700 900123",
+            home: "07700 900123",
+            email: "",
+            address: "a, b\\c",
+            born: true,
+            month: 3,
+            day: 26,
+            year: 1992,
+            notes: "back\\slash, comma; semi",
+        ),
+        Contact(
+            name: "Ann Smith",
+            mobile: "+1 555 0100",
+            home: "+44 20 7946 0000",
+            email: "ann@example.com",
+            address: "",
+            born: false,
+            month: 0,
+            day: 0,
+            year: 0,
+            notes: "",
+        ),
+    ]
+    let said_here = vcard(given_1)
+    show "{said_here}"
+end

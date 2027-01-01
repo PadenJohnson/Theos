@@ -1,0 +1,1171 @@
+-- What Bravo's compiler in Bravo makes of a program at each of its stages, listed as text and
+-- as numbers: for holding each stage to the compiler in Rust's (`tools/bravotest`), and for
+-- its clock. Theos itself doesn't carry this file's functions: what its `build` asks is
+-- `compiler.bravo`, which everything here is about.
+
+use machine
+use "compiler"
+use "compiler_form"
+use "compiler_files"
+use "compiler_native"
+use "compiler_image"
+use "compiler_steps"
+
+-- A text with what would break a line of a listing written out.
+function on_a_line(t: text) returns text
+    return replace(
+        replace(replace(replace(t, "\\", "\\\\"), "\n", "\\n"), "\r", "\\r"),
+        "\t",
+        "\\t",
+    )
+end
+
+-- A program's words, a line each: where it stands, its kind and what it says; or the one
+-- line that says what's wrong with it. (What the compiler in Rust is asked for the same
+-- way, and the two compared.)
+function words_said(source: text) returns text
+    let w = try words_of(source, 1, 1) else Words(kinds: [], values: [], more: [], lines: [], cols: [], says: [], reals: [], pieces: [])
+    if count(w.kinds) is 0 then
+        return words_wrong(source)
+    end
+    var out = ""
+    for k from 1 to count(w.kinds)
+        let kind = w.kinds[k]
+        out = out & "{w.lines[k]}:{w.cols[k]} "
+        if kind is a_name then
+            out = out & "name {w.says[w.more[k]]}\n"
+        else if kind is a_type then
+            out = out & "type {w.says[w.more[k]]}\n"
+        else if kind is a_whole then
+            out = out & "whole {w.values[k]} {w.says[w.more[k]]}\n"
+        else if kind is a_number then
+            out = out & "number {hex_text(unsigned(double_bytes(w.reals[w.values[k]]), 1, 8), 16)} {w.says[w.more[k]]}\n"
+        else if kind is a_text then
+            out = out & "text {w.more[k]}\n"
+            for n from w.values[k] to w.values[k] + w.more[k] - 1
+                let p = w.pieces[n]
+                if p.worked_out then
+                    out = out & "    worked out at {p.line}:{p.col} {on_a_line(p.words)}\n"
+                else
+                    out = out & "    plain {on_a_line(p.words)}\n"
+                end
+            end
+        else if kind is a_key then
+            out = out & "key {w.values[k]} {key_names[w.values[k]]}\n"
+        else if kind is a_sign then
+            out = out & "sign {w.values[k]} {sign_names[w.values[k]]}\n"
+        else if kind is a_line_end then
+            out = out & "line end\n"
+        else if kind is a_comment then
+            out = out & "comment {on_a_line(w.says[w.more[k]])}\n"
+        else
+            out = out & "end\n"
+        end
+    end
+    return out
+end
+
+function words_tried(source: text) can fail
+    let w = try words_of(source, 1, 1)
+end
+
+-- The one line that says what's wrong with a program's words.
+function words_wrong(source: text) returns text
+    try words_tried(source) else
+        return "problem {problem}\n"
+    end
+    return ""
+end
+
+-- How many words a program has (0 if it can't be read): the reading by itself, for timing.
+function words_counted(source: text) returns whole
+    let w = try words_of(source, 1, 1) else Words(kinds: [], values: [], more: [], lines: [], cols: [], says: [], reals: [], pieces: [])
+    return count(w.kinds)
+end
+
+-- A tree as a listing, a line a node from the top down and each node's inside after it:
+-- its kind, where it stands, its flag and number, how many things are inside it and how
+-- many notes before and after, and its words; then its notes.
+function tree_into(change out: text, n: Node)
+    var flag = 0
+    if n.flag then
+        flag = 1
+    end
+    out = out & "{n.kind} {n.line}:{n.col} {flag} {n.value} k{count(n.kids)} l{count(lead_of(n))} t{count(tail_of(n))} [{on_a_line(n.says)}] [{on_a_line(n.more)}]"
+    if n.kind is k_number then
+        out = out & " r{hex_text(unsigned(double_bytes(n.real), 1, 8), 16)}"
+    end
+    out = out & "\n"
+    for each note in lead_of(n)
+        if note.blank then
+            out = out & "  lead blank\n"
+        else
+            out = out & "  lead comment {on_a_line(note.words)}\n"
+        end
+    end
+    if have words = n.trail then
+        out = out & "  trail {on_a_line(words)}\n"
+    end
+    for each note in tail_of(n)
+        if note.blank then
+            out = out & "  tail blank\n"
+        else
+            out = out & "  tail comment {on_a_line(note.words)}\n"
+        end
+    end
+    for each kid in n.kids
+        tree_into(change out, kid)
+    end
+end
+
+function tree_said_into(change out: text, source: text) can fail
+    tree_into(change out, try tree_of(source))
+end
+
+-- A program's tree as that listing; or the one line that says what's wrong with it.
+function tree_said(source: text) returns text
+    var out = ""
+    try tree_said_into(change out, source) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- How many things a program holds (0 if it can't be read): the reading by itself, for
+-- timing.
+function tree_counted(source: text) returns whole
+    let top = try tree_of(source) else none()
+    return count(top.kids)
+end
+
+function form_said_into(change out: text, source: text) can fail
+    out = form_of(try tree_of(source))
+end
+
+-- A program in the standard form; or the one line that says what's wrong with it.
+function form_said(source: text) returns text
+    var out = ""
+    try form_said_into(change out, source) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- A sort as the listing of what a program declares says it.
+function sort_listed(c: Checking, t: Sort) returns text
+    if t.what is s_list then
+        return "list of {sort_listed(c, t.inside[1])}"
+    else if t.what is s_table then
+        return "table of {sort_listed(c, t.inside[1])} to {sort_listed(c, t.inside[2])}"
+    else if t.what is s_maybe then
+        return "maybe {sort_listed(c, t.inside[1])}"
+    else if t.what is s_any then
+        return "any#{t.which}"
+    end
+    return sort_said(c, t)
+end
+
+-- What the checker found a program to declare, listed.
+function declared_listed(change out: text, c: Checking)
+    for each r in c.records
+        out = out & "record {r.name}\n"
+        for k from 1 to count(r.fields)
+            out = out & "  {r.fields[k]}: {sort_listed(c, r.sorts[k])}\n"
+        end
+    end
+    for each ch in c.choices
+        out = out & "choice {ch.name}\n"
+        for each case_known in ch.cases
+            out = out & "  case {case_known.name}\n"
+            for k from 1 to count(case_known.fields)
+                out = out & "    {case_known.fields[k]}: {sort_listed(c, case_known.sorts[k])}\n"
+            end
+        end
+    end
+    for each f in c.functions
+        out = out & "function {f.name}\n"
+        for k from 1 to count(f.takes)
+            var changed = ""
+            if f.changes[k] then
+                changed = "change "
+            end
+            out = out & "  takes {changed}{sort_listed(c, f.sorts[k])}\n"
+        end
+        out = out & "  gives {sort_listed(c, f.gives)}\n"
+    end
+end
+
+function declared_said_into(change out: text, source: text) can fail
+    let top = try tree_of(source)
+    var c = Checking()
+    check_declared(change c, top)
+    check_main(change c)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, [""])
+        return
+    end
+    declared_listed(change out, c)
+end
+
+function program_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    check_declared(change c, top)
+    check_main(change c)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out, c)
+end
+
+-- What a program in several files declares (`names` and `texts`: the files beside it, each
+-- name without `.bravo` and in small letters); or everything that's wrong, a line each,
+-- with the file's name before the line where that isn't the program's own.
+function program_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try program_said_into(change out, source, name, names, texts) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- What a program declares: its records, its choices and what its functions take and give,
+-- listed; or everything that's wrong with it, a line each; or the one line that says why
+-- it can't be read.
+function declared_said(source: text) returns text
+    var out = ""
+    try declared_said_into(change out, source) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- What a call is handed, listed: values, and places to be changed.
+function handed_listed(c: Checking, kids: list of Made, wrapped: truth) returns text
+    var out = ""
+    for k from 1 to count(kids)
+        if k > 1 then
+            out = out & ", "
+        end
+        let m = kids[k]
+        if m.what is m_change then
+            out = out & "Change({place_listed(c, m.kids[1])})"
+        else if wrapped then
+            out = out & "Value({made_listed(c, m)})"
+        else
+            out = out & made_listed(c, m)
+        end
+    end
+    return out
+end
+
+-- A place to be changed, listed.
+function place_listed(c: Checking, m: Made) returns text
+    if m.what is m_at_local then
+        return "Local({m.n})"
+    else if m.what is m_at_field then
+        return "Field({place_listed(c, m.kids[1])}, {m.n - 1})"
+    else if m.what is m_at_item then
+        return "Item({place_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+    end
+    return "Entry({place_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+end
+
+-- What the checker made of a value, listed (as the compiler in Rust's is listed, to be held
+-- to it): each thing by its name, with what's inside it in brackets.
+function made_listed(c: Checking, m: Made) returns text
+    if m.what is m_none then
+        return "-"
+    else if m.what is m_whole then
+        return "Whole({m.n})"
+    else if m.what is m_number then
+        return "Number({hex_text(unsigned(double_bytes(m.real), 1, 8), 16)})"
+    else if m.what is m_truth then
+        if m.n is 1 then
+            return "Truth(true)"
+        end
+        return "Truth(false)"
+    else if m.what is m_text then
+        return "Text(\"{on_a_line(m.says)}\")"
+    else if m.what is m_nothing then
+        return "Nothing"
+    else if m.what is m_local then
+        return "Local({m.n})"
+    else if m.what is m_take then
+        return "Take({m.n})"
+    else if m.what is m_constant then
+        return "Constant({m.n - 1})"
+    else if m.what is m_field then
+        return "Field({made_listed(c, m.kids[1])}, {m.n - 1})"
+    else if m.what is m_item then
+        return "Item({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+    else if m.what is m_entry then
+        return "Entry({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_call then
+        return "Call({m.n - 1}, [{handed_listed(c, m.kids, true)}], {m.line})"
+    else if m.what is m_own then
+        return "Builtin({own_made[m.n + 1]}, [{handed_listed(c, m.kids, true)}], {m.line})"
+    else if m.what is m_kit then
+        return "Kit({m.n - 1}, {m.m - 1}, [{handed_listed(c, m.kids, false)}], {m.line})"
+    else if m.what is m_kept then
+        var sort = "?"
+        if have t = m.sort then
+            sort = sort_listed(c, t)
+        end
+        return "Kept({made_listed(c, m.kids[1])}, {sort}, {m.line})"
+    else if m.what is m_from then
+        return "From({m.n}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {made_listed(c, m.kids[3])}, {made_listed(c, m.kids[4])}, {m.line})"
+    else if m.what is m_colour then
+        return "Colour({m.n})"
+    else if m.what is m_record then
+        return "Record({m.n - 1}, [{handed_listed(c, m.kids, false)}])"
+    else if m.what is m_case then
+        return "Case({m.n - 1}, {m.m - 1}, [{handed_listed(c, m.kids, false)}])"
+    else if m.what is m_list then
+        return "List([{handed_listed(c, m.kids, false)}])"
+    else if m.what is m_table then
+        var out = ""
+        for k from 1 to count(m.kids)
+            if k > 1 then
+                out = out & ", "
+            end
+            out = out & "({made_listed(c, m.kids[k].kids[1])}, {made_listed(c, m.kids[k].kids[2])})"
+        end
+        return "Table([{out}])"
+    else if m.what is m_minus then
+        if m.n is 1 then
+            return "Neg({made_listed(c, m.kids[1])}, true, {m.line})"
+        end
+        return "Neg({made_listed(c, m.kids[1])}, false, {m.line})"
+    else if m.what is m_not then
+        return "Not({made_listed(c, m.kids[1])})"
+    else if m.what is m_two then
+        return "Binary({op_listed(m.n mod 100, m.n div 100)}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.line})"
+    else if m.what is m_and then
+        return "And({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_or then
+        return "Or({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_pieces then
+        var out = ""
+        for k from 1 to count(m.kids)
+            if k > 1 then
+                out = out & ", "
+            end
+            let piece = m.kids[k]
+            if piece.what is m_worked then
+                out = out & "Code({made_listed(c, piece.kids[1])})"
+            else
+                out = out & "Lit(\"{on_a_line(piece.says)}\")"
+            end
+        end
+        return "Pieces([{out}])"
+    else if m.what is m_or_else then
+        return "OrElse({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_try then
+        return "Try({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {m.n})"
+    end
+    return "?"
+end
+
+function values_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    check_declared(change c, top)
+    check_constants(change c, top)
+    check_main(change c)
+    if count(c.wrongs) > 0 then
+        out = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out, c)
+    for k from 1 to count(c.constants)
+        out = out & "let {c.constant_lines[k]}: {sort_listed(c, c.constants[k].sort)} = {made_listed(c, c.constant_values[k])}\n"
+    end
+    for r from 1 to count(c.records)
+        for k from 1 to count(c.firsts[r].values)
+            let first = c.firsts[r].values[k]
+            if first.what is not m_none then
+                out = out & "first {c.records[r].name}.{c.records[r].fields[k]} = {made_listed(c, first)}\n"
+            end
+        end
+    end
+end
+
+-- What a program declares, the value of each of its `let`s outside the functions and what
+-- each record's fields start as, as the checker made them, listed; or everything that's
+-- wrong, a line each.
+function values_said(source: text, name: text, names: list of text, texts: list of text) returns text
+    var out = ""
+    try values_said_into(change out, source, name, names, texts) else
+        return "problem {problem}\n"
+    end
+    return out
+end
+
+-- A block of lines as the checker made it, listed: each with its line.
+function lines_listed(c: Checking, m: Made) returns text
+    if m.what is m_none then
+        return "-"
+    end
+    var out = "["
+    for k from 1 to count(m.kids)
+        if k > 1 then
+            out = out & ", "
+        end
+        out = out & "({m.kids[k].line}, {line_listed(c, m.kids[k])})"
+    end
+    return out & "]"
+end
+
+-- One statement as the checker made it, listed.
+function line_listed(c: Checking, m: Made) returns text
+    if m.what is m_let then
+        return "Let({m.n}, {made_listed(c, m.kids[1])})"
+    else if m.what is m_assign then
+        return "Assign({place_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])})"
+    else if m.what is m_if then
+        var out = ""
+        let last = count(m.kids)
+        for k from 1 to last - 1
+            if k > 1 then
+                out = out & ", "
+            end
+            let asked = m.kids[k].kids[1]
+            if asked.what is m_have then
+                out = out & "(Have({asked.n}, {made_listed(c, asked.kids[1])}), "
+            else
+                out = out & "(Expr({made_listed(c, asked)}), "
+            end
+            out = out & lines_listed(c, m.kids[k].kids[2]) & ")"
+        end
+        return "If([{out}], {lines_listed(c, m.kids[last])})"
+    else if m.what is m_while then
+        return "While({made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_repeat then
+        return "Repeat({made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])}, {m.line})"
+    else if m.what is m_for_each then
+        return "ForEach({m.n}, {made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_for_entry then
+        return "ForEachEntry({m.n}, {m.m}, {made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_for_change then
+        return "ForEachChange({m.n}, {place_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_for_range then
+        return "ForRange({m.n}, {made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {made_listed(c, m.kids[3])}, {lines_listed(c, m.kids[4])}, {m.line})"
+    else if m.what is m_when then
+        var out = ""
+        let last = count(m.kids)
+        for k from 2 to last - 1
+            if k > 2 then
+                out = out & ", "
+            end
+            var matches = ""
+            for each p in m.kids[k].kids[1].kids
+                if matches is not "" then
+                    matches = matches & ", "
+                end
+                if p.what is m_is_case then
+                    var slots = ""
+                    for each s in p.kids
+                        if slots is not "" then
+                            slots = slots & ", "
+                        end
+                        slots = slots & "{s.n}"
+                    end
+                    matches = matches & "Case({p.n - 1}, [{slots}])"
+                else if p.what is m_is_whole then
+                    matches = matches & "Whole({p.n})"
+                else if p.what is m_is_text then
+                    matches = matches & "Text(\"{on_a_line(p.says)}\")"
+                else if p.n is 1 then
+                    matches = matches & "Truth(true)"
+                else
+                    matches = matches & "Truth(false)"
+                end
+            end
+            out = out & "([{matches}], {lines_listed(c, m.kids[k].kids[2])})"
+        end
+        return "When({made_listed(c, m.kids[1])}, [{out}], {lines_listed(c, m.kids[last])})"
+    else if m.what is m_return then
+        return "Return({made_listed(c, m.kids[1])})"
+    else if m.what is m_leave then
+        return "Leave"
+    else if m.what is m_skip then
+        return "Skip"
+    else if m.what is m_show then
+        return "Show({made_listed(c, m.kids[1])})"
+    else if m.what is m_fail then
+        return "Fail({made_listed(c, m.kids[1])})"
+    else if m.what is m_line_call then
+        return "Expr({made_listed(c, m.kids[1])})"
+    else if m.what is m_try_lines then
+        return "Try({made_listed(c, m.kids[1])}, {m.n}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_together then
+        var out = ""
+        for each s in m.kids
+            if out is not "" then
+                out = out & ", "
+            end
+            var into = "-"
+            if s.m >= 0 then
+                into = "{s.m}"
+            end
+            out = out & "Started({s.n - 1}, [{handed_listed(c, s.kids, false)}], {into}, {s.line})"
+        end
+        return "Together([{out}])"
+    else if m.what is m_column then
+        return "Column({lines_listed(c, m.kids[1])})"
+    else if m.what is m_row then
+        return "Row({lines_listed(c, m.kids[1])})"
+    else if m.what is m_label then
+        return "Label({made_listed(c, m.kids[1])})"
+    else if m.what is m_button then
+        return "Button({made_listed(c, m.kids[1])}, {m.n}, {m.m})"
+    else if m.what is m_typing then
+        return "Field({made_listed(c, m.kids[1])}, {m.n}, {m.m})"
+    else if m.what is m_tick then
+        return "Tick({made_listed(c, m.kids[1])}, {m.n})"
+    else if m.what is m_slider then
+        var whole = "false"
+        if m.m is 1 then
+            whole = "true"
+        end
+        return "Slider({made_listed(c, m.kids[1])}, {made_listed(c, m.kids[2])}, {made_listed(c, m.kids[3])}, {m.n}, {whole})"
+    else if m.what is m_space then
+        return "Space"
+    else if m.what is m_every then
+        return "Every({made_listed(c, m.kids[1])}, {m.n}, {m.m})"
+    else if m.what is m_pick then
+        return "Pick({made_listed(c, m.kids[1])}, {m.n})"
+    else if m.what is m_canvas then
+        var held = ""
+        for k from 2 to 5
+            if k > 2 then
+                held = held & ", "
+            end
+            let h = m.kids[k]
+            if h.what is m_none then
+                held = held & "-"
+            else
+                held = held & "({h.n}, {h.m}, {h.kids[1].n})"
+            end
+        end
+        return "Canvas({m.n}, {m.m}, {lines_listed(c, m.kids[1])}, [{held}])"
+    else if m.what is m_typed then
+        return "Typed({m.n}, {m.m}, {m.kids[1].n})"
+    else if m.what is m_opened then
+        return "Opened({m.n}, {m.m}, {m.kids[1].n})"
+    else if m.what is m_closing then
+        return "Closing({m.n}, {m.m})"
+    else if m.what is m_window then
+        return "Window({made_listed(c, m.kids[1])}, {m.kids[3].n}, {m.kids[4].n}, {lines_listed(c, m.kids[2])}, {m.n}, {m.m})"
+    else if m.what is m_dialog then
+        return "Dialog({made_listed(c, m.kids[1])}, {lines_listed(c, m.kids[2])})"
+    else if m.what is m_menu then
+        var items = ""
+        for k from 2 to count(m.kids)
+            if k > 2 then
+                items = items & ", "
+            end
+            let item = m.kids[k]
+            items = items & "({item.line}, {made_listed(c, item.kids[1])}, {item.n}, {item.m})"
+        end
+        return "Menu({made_listed(c, m.kids[1])}, [{items}])"
+    end
+    return "?"
+end
+
+-- An app as the checker made it, listed: what its state starts as, its window, what the
+-- things on its screen do, and its frame's places and names.
+function app_listed(change out: text, c: Checking, app: AppMade)
+    if not app.found then
+        return
+    end
+    var sorts = ""
+    for each t in app.sorts
+        if sorts is not "" then
+            sorts = sorts & ", "
+        end
+        sorts = sorts & sort_listed(c, t)
+    end
+    out = out & "app \"{on_a_line(app.name)}\" {app.line} size {app.wide} {app.tall} slots {app.slots} [{sorts}]\n"
+    out = out & "  title {made_listed(c, app.title)}\n"
+    for k from 1 to count(app.state)
+        var fresh = "kept"
+        if app.fresh[k] then
+            fresh = "fresh"
+        end
+        out = out & "  state {app.state_lines[k]} {fresh} {made_listed(c, app.state[k])}\n"
+    end
+    for each n in app.names
+        out = out & "  name {n.name} {n.slot} {n.from} {n.to}\n"
+    end
+    out = out & "  body {lines_listed(c, app.body)}\n"
+    for k from 1 to count(app.does)
+        out = out & "  does {k - 1} {lines_listed(c, app.does[k])}\n"
+    end
+end
+
+-- The functions as the checker made them, listed: each with its frame's places and their
+-- sorts, its names and the lines each is in sight for, and its lines.
+function functions_listed(change out: text, c: Checking, made: list of FunctionMade)
+    for each f in made
+        var changes = ""
+        for each changed in f.changes
+            if changes is not "" then
+                changes = changes & ", "
+            end
+            if changed then
+                changes = changes & "true"
+            else
+                changes = changes & "false"
+            end
+        end
+        var sorts = ""
+        for each t in f.sorts
+            if sorts is not "" then
+                sorts = sorts & ", "
+            end
+            sorts = sorts & sort_listed(c, t)
+        end
+        out = out & "made {f.name} {f.line} ({changes}) slots {f.slots} [{sorts}] returns {sort_listed(c, f.gives)}\n"
+        for each n in f.names
+            out = out & "  name {n.name} {n.slot} {n.from} {n.to}\n"
+        end
+        out = out & "  body {lines_listed(c, f.body)}\n"
+    end
+end
+
+-- A program read with its other files and not checked (for the clock: what checking it
+-- through costs is that much less): how many things it holds outside its functions.
+function program_counted(source: text, name: text, names: list of text, texts: list of text) returns whole
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs) else none()
+    return count(top.kids)
+end
+
+-- A program checked through with nothing listed (for the clock): how many functions it
+-- has, or, with something wrong, how many things below nought.
+function checked_counted(source: text, name: text, names: list of text, texts: list of text) returns whole
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs) else none()
+    if top.kind is k_none then
+        return -1
+    else if count(wrongs) > 0 then
+        return 0 - count(wrongs)
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        return 0 - count(c.wrongs)
+    end
+    return count(made)
+end
+
+-- Every value in a place to be changed, a value and a block, in the order they're written
+-- (a value before what's inside it): for listing what's asked of each.
+function values_in_place(p: Made, change out: list of Made)
+    if p.what is m_at_field then
+        values_in_place(p.kids[1], change out)
+    else if p.what is m_at_item or p.what is m_at_entry then
+        values_in_place(p.kids[1], change out)
+        values_in(p.kids[2], change out)
+    end
+end
+
+function values_in(e: Made, change out: list of Made)
+    add(change out, e)
+    if e.what is m_field or e.what is m_not or e.what is m_minus or e.what is m_kept then
+        values_in(e.kids[1], change out)
+    else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        values_in(e.kids[1], change out)
+        values_in(e.kids[2], change out)
+    else if e.what is m_call or e.what is m_own then
+        for each a in e.kids
+            if a.what is m_change then
+                values_in_place(a.kids[1], change out)
+            else
+                values_in(a, change out)
+            end
+        end
+    else if e.what is m_kit or e.what is m_record or e.what is m_case or e.what is m_list then
+        for each v in e.kids
+            values_in(v, change out)
+        end
+    else if e.what is m_table then
+        for each pair in e.kids
+            values_in(pair.kids[1], change out)
+            values_in(pair.kids[2], change out)
+        end
+    else if e.what is m_pieces then
+        for each piece in e.kids
+            if piece.what is m_worked then
+                values_in(piece.kids[1], change out)
+            end
+        end
+    else if e.what is m_from then
+        for each part in e.kids
+            if part.what is not m_none then
+                values_in(part, change out)
+            end
+        end
+    end
+end
+
+function values_in_lines(b: Made, change out: list of Made)
+    for each s in b.kids
+        if s.what is m_let or s.what is m_show or s.what is m_fail or s.what is m_line_call or s.what is m_label or s.what is m_pick or s.what is m_tick or s.what is m_typing or s.what is m_button or s.what is m_every then
+            values_in(s.kids[1], change out)
+        else if s.what is m_assign then
+            values_in_place(s.kids[1], change out)
+            values_in(s.kids[2], change out)
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                var asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    asked = asked.kids[1]
+                end
+                values_in(asked, change out)
+                values_in_lines(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                values_in_lines(s.kids[last], change out)
+            end
+        else if s.what is m_while or s.what is m_repeat or s.what is m_for_each or s.what is m_for_entry or s.what is m_try_lines or s.what is m_dialog or s.what is m_window then
+            values_in(s.kids[1], change out)
+            values_in_lines(s.kids[2], change out)
+        else if s.what is m_for_change then
+            values_in_place(s.kids[1], change out)
+            values_in_lines(s.kids[2], change out)
+        else if s.what is m_for_range then
+            for k from 1 to 3
+                if s.kids[k].what is not m_none then
+                    values_in(s.kids[k], change out)
+                end
+            end
+            values_in_lines(s.kids[4], change out)
+        else if s.what is m_when then
+            values_in(s.kids[1], change out)
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                values_in_lines(s.kids[k].kids[2], change out)
+            end
+            if s.kids[last].what is not m_none then
+                values_in_lines(s.kids[last], change out)
+            end
+        else if s.what is m_return then
+            if s.kids[1].what is not m_none then
+                values_in(s.kids[1], change out)
+            end
+        else if s.what is m_together then
+            for each started in s.kids
+                for each v in started.kids
+                    values_in(v, change out)
+                end
+            end
+        else if s.what is m_column or s.what is m_row or s.what is m_canvas then
+            values_in_lines(s.kids[1], change out)
+        else if s.what is m_slider then
+            values_in(s.kids[1], change out)
+            values_in(s.kids[2], change out)
+            values_in(s.kids[3], change out)
+        else if s.what is m_menu then
+            values_in(s.kids[1], change out)
+            for k from 2 to count(s.kids)
+                values_in(s.kids[k].kids[1], change out)
+            end
+        end
+    end
+end
+
+function digit_of(t: truth) returns text
+    if t then
+        return "1"
+    end
+    return "0"
+end
+
+function op_listed(op: whole, which: whole) returns text
+    if op < 0 then
+        return "-"
+    else if op is op_maths then
+        return "Maths({which})"
+    end
+    return op_names[op + 1]
+end
+
+-- What's asked of every value in a block, listed in a line: for each, ten answers (does
+-- working it out need instructions of its own, does it hand something over to be
+-- changed, is it plain, written out in full, an empty list, reachable, a count of
+-- something reachable, something a record can be made of as it stands, apart from the
+-- frame's first name, a plain index), the kind it's sure to be, and what more there is
+-- to say of a number written out, a sub-language's word and a question.
+function asked_listed(c: Checking, b: Made, locals: whole, sorts: list of Sort, constants: list of Sort, pure: list of truth) returns text
+    var nodes: list of Made = []
+    values_in_lines(b, change nodes)
+    var out = ""
+    for each e in nodes
+        if out is not "" then
+            out = out & " "
+        end
+        out = out & digit_of(busy(e)) & digit_of(changes(e)) & digit_of(plain(e)) & digit_of(simple(e)) & digit_of(empty_list(e)) & digit_of(reachable(e)) & digit_of(counted(e)) & digit_of(made_of(e)) & digit_of(apart(e, 0)) & digit_of(plain_index(e))
+        out = out & "k{tree_kind(c, e, locals, sorts, constants)}"
+        let little = small(e)
+        if little.what is m_whole then
+            out = out & "s{little.n}"
+        end
+        if short(e) then
+            out = out & "f{hex_text(unsigned(float_bytes(e.real), 1, 4), 8)}"
+        end
+        if e.what is m_kit then
+            let sum = word_sum(e.n, e.m)
+            if sum.found then
+                out = out & "o{op_listed(sum.op, sum.which)}/"
+                if sum.alone then
+                    out = out & "{sum.other}"
+                else
+                    out = out & "-"
+                end
+            end
+            if read_op(e) >= 0 then
+                out = out & "r{op_listed(read_op(e), 0)}"
+            end
+            if read_many_op(e) >= 0 then
+                out = out & "R{op_listed(read_many_op(e), 0)}"
+            end
+            out = out & "K{kit_kind(e.n, e.m)}"
+        else if e.what is m_from then
+            var reads = ""
+            for each s in question_reads(e)
+                if reads is not "" then
+                    reads = reads & ","
+                end
+                reads = reads & "{s}"
+            end
+            out = out & "q{digit_of(question_pure(e, pure))}w{question_weight(e)}[{reads}]"
+        end
+    end
+    return out
+end
+
+function numbers_listed(numbers: list of whole, less: whole) returns text
+    var out = ""
+    for each n in numbers
+        if out is not "" then
+            out = out & ","
+        end
+        out = out & "{n - less}"
+    end
+    return out
+end
+
+-- What's asked of a program before its instructions are made, listed: of each function
+-- (does it only work values out, how big it is if it can be written into its callers,
+-- the names it changes, the room what's written into it takes, the functions it calls)
+-- and of every value in it and in the app.
+function asked_of(c: Checking, made: list of FunctionMade, app: AppMade) returns text
+    var out = ""
+    var constants: list of Sort = []
+    for each known in c.constants
+        add(change constants, known.sort)
+    end
+    let pure = pure_functions(made)
+    var callees: list of Callee = []
+    for k from 1 to count(made)
+        add(change callees, inlinable(made[k], k))
+    end
+    for k from 1 to count(made)
+        let f = made[k]
+        var changed: list of whole = []
+        changed_names(f.body, change changed)
+        var calls: list of whole = []
+        calls_in(f.body, change calls)
+        var inline = "-"
+        if callees[k].found then
+            inline = "{callees[k].size}"
+        end
+        out = out & "f {f.name} pure={digit_of(pure[k])} inline={inline} changed=[{numbers_listed(changed, 0)}] room={inline_room(f.body, made, callees, 0)} calls=[{numbers_listed(calls, 1)}]\n"
+        out = out & asked_listed(c, f.body, f.slots, f.sorts, constants, pure) & "\n"
+    end
+    if app.found then
+        out = out & "a body\n" & asked_listed(c, app.body, app.slots, app.sorts, constants, pure) & "\n"
+        for k from 1 to count(app.does)
+            out = out & "a does {k - 1}\n" & asked_listed(c, app.does[k], app.slots, app.sorts, constants, pure) & "\n"
+        end
+    end
+    return out
+end
+
+-- Everything the compiler makes of a program, for holding it to another compiler: what's
+-- wrong with it, a line each; or what the checker made of it (`listing`), what was
+-- asked of it before its instructions were made, and its image, as Theos keeps it (no
+-- machine code), made to be stepped through and made to be quick.
+record Everything
+    listing: text = ""
+    asked: text = ""
+    stepped: list of byte = []
+    quick: list of byte = []
+    flows: list of whole = []
+    arm: list of byte = []
+    pc: list of byte = []
+end
+
+-- What machine code has to know of a program's instructions, a row of numbers for each
+-- function (`maker.rs`'s `flows` has the same): nought if it can't have any; or how many
+-- instructions and places it has, then for each 64 of its places which may be read again as
+-- each instruction begins, after it, and which may hold something as it's come to; what each
+-- working place holds then; how many bytes each name's list's items take; its loops; and the
+-- loop each instruction is innermost in.
+function flows_of(p: Coding) returns list of whole
+    var out: list of whole = []
+    for k from 1 to count(p.chunks)
+        let l = p.chunks[k]
+        var followed = false
+        if can_code(l) then
+            if have holds = holds_followed(p, k) then
+                followed = true
+                let many = count(l.kinds)
+                let places = max(l.most, l.frame)
+                let f = flow_of(p, k, holds)
+                let filled = fills(l, f.loops)
+                add(change out, many)
+                add(change out, places)
+                for part from 0 to (places + 63) div 64 - 1
+                    var those = -1
+                    if places - part * 64 < 64 then
+                        those = bits_xor(shift_left(-1, places - part * 64), -1)
+                    end
+                    for at from 1 to many
+                        add(change out, bits_and(f.live_in[part * many + at], those))
+                        add(change out, bits_and(f.live_out[part * many + at], those))
+                        add(change out, bits_and(filled[part * (many + 1) + at], those))
+                    end
+                end
+                for each held in f.holds
+                    add(change out, held)
+                end
+                for each size in f.sizes
+                    add(change out, size)
+                end
+                add(change out, count(f.loops))
+                for each one in f.loops
+                    add(change out, one.top)
+                    add(change out, one.last)
+                    add(change out, count(one.pins))
+                    for each pin in one.pins
+                        add(change out, pin)
+                    end
+                end
+                for each one in f.inner
+                    add(change out, one)
+                end
+            end
+        end
+        if not followed then
+            add(change out, 0)
+        end
+    end
+    return out
+end
+
+function everything_into(change out: Everything, source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth, layout: list of whole) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out.listing = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        out.listing = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out.listing, c)
+    functions_listed(change out.listing, c, made)
+    app_listed(change out.listing, c, app)
+    if asked then
+        out.asked = asked_of(c, made, app)
+    end
+    if images then
+        let slowly = making_of(c, made, true)
+        out.stepped = image_of(
+            slowly,
+            made,
+            app,
+            program_steps(slowly, made, app),
+            files,
+            processor,
+            Machine(),
+        )
+        let quickly = making_of(c, made, false)
+        let program = program_steps(quickly, made, app)
+        out.quick = image_of(quickly, made, app, program, files, processor, Machine())
+        let coding = coding_of(quickly, program, count(made))
+        out.flows = flows_of(coding)
+        if count(layout) > 0 then
+            let lay = layout_of(layout)
+            let arm = machine_of(coding, lay, false)
+            out.arm = image_of(quickly, made, app, program, files, 1, arm)
+            let pc = machine_of(coding, lay, true)
+            out.pc = image_of(quickly, made, app, program, files, 2, pc)
+        end
+    end
+end
+
+function everything(source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth, layout: list of whole) returns Everything
+    var out = Everything()
+    try everything_into(
+        change out,
+        source,
+        name,
+        names,
+        texts,
+        processor,
+        images,
+        asked,
+        layout,
+    ) else
+        out.listing = "problem {problem}\n"
+    end
+    return out
+end
+
+-- What's asked of each sum and comparison there is, listed: the kind it gives, whether
+-- it has an instruction of its own, compares, is worked on whole numbers, on numbers, and
+-- what it is with a text written out on one side, and with its sides changed over.
+function sums_said() returns text
+    var out = ""
+    for op from 0 to count(op_names) - 1
+        out = out & "op {op_listed(op, 0)} {kind_names[op_kind(op) + 1]} {digit_of(op_sums(op))}{digit_of(op_compares(op))}{digit_of(op_of_wholes(op))}{digit_of(op_of_numbers(op))} {op_listed(op_with_constant(op), 0)} {op_listed(op_turned(op), 0)}\n"
+    end
+    return out
+end
+
+-- An instruction as it's listed: its kind's name and what it holds, as `step_shapes` says
+-- (`at`: which, from 1).
+function step_listed(l: Steps, at: whole) returns text
+    let shape = split(step_shapes[l.kinds[at] + 1], ":")
+    let numbers = [l.a[at], l.b[at], l.c[at], l.d[at]]
+    var next = 1
+    var out = ""
+    for each letter in bytes_of_text(shape[2])
+        if out is not "" then
+            out = out & ", "
+        end
+        if letter is 111 then
+            out = out & op_listed(l.ops[at] mod 100, l.ops[at] div 100)
+        else if letter is 107 then
+            out = out & "{l.ops[at]}"
+        else if letter is 70 then
+            out = out & "#" & hex_text(unsigned(double_bytes(l.reals[at]), 1, 8), 16)
+        else if letter is 102 then
+            out = out & "#" & hex_text(unsigned(float_bytes(l.reals[at]), 1, 4), 8)
+        else
+            if letter is 116 then
+                if numbers[next] is 1 then
+                    out = out & "true"
+                else
+                    out = out & "false"
+                end
+            else
+                out = out & "{numbers[next]}"
+            end
+            next = next + 1
+        end
+    end
+    if shape[2] is "" then
+        return shape[1]
+    end
+    return "{shape[1]}({out})"
+end
+
+-- A function's instructions as they were made, listed: a line for each with the line of
+-- the program it's for, then the trees and the places they name.
+function steps_listed(change out: text, c: Checking, l: Steps)
+    for at from 1 to count(l.kinds)
+        out = out & "  {l.lines[at]} {step_listed(l, at)}\n"
+    end
+    for k from 1 to count(l.trees)
+        out = out & "  tree {k - 1} {made_listed(c, l.trees[k])}\n"
+    end
+    for k from 1 to count(l.places)
+        out = out & "  place {k - 1} {place_listed(c, l.places[k])}\n"
+    end
+end
+
+function steps_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text, stepping: truth) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out = "wrong\n"
+        return
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        out = "wrong\n"
+        return
+    end
+    let program = program_steps(making_of(c, made, stepping), made, app)
+    for each l in program.chunks
+        var changes_said = ""
+        for each changed in l.changes
+            if changes_said is not "" then
+                changes_said = changes_said & ", "
+            end
+            changes_said = changes_said & digit_of(changed)
+        end
+        var gives = "-"
+        if l.gives >= 0 then
+            gives = kind_names[l.gives + 1]
+        end
+        out = out & "chunk {l.name} slots={max(l.most, l.frame)} locals={l.locals} params={l.params} changes=[{changes_said}] gives={gives} part={digit_of(l.part)}\n"
+        steps_listed(change out, c, l)
+        for each q in l.shares
+            out = out & "  share {q.chunk} {q.slot} [{numbers_listed(q.reads, 0)}] {digit_of(q.sorted)} {q.weight} {q.after}\n"
+        end
+        for each n in l.names
+            out = out & "  name {n.name} {n.slot} {n.from} {n.to}\n"
+        end
+    end
+    if app.found then
+        out = out & "app {program.app_at} frame {program.app_frame}\n"
+    end
+end
+
+-- The instructions of a program (`stepping`: made to be stepped through), listed: every
+-- function's, its app's parts' and its questions' own; "wrong" if something's wrong with
+-- it.
+function steps_said(source: text, name: text, names: list of text, texts: list of text, stepping: truth) returns text
+    var out = ""
+    try steps_said_into(change out, source, name, names, texts, stepping) else
+        return "wrong\n"
+    end
+    return out
+end
+
+-- A program's bytes made ready by themselves (none, with something wrong).
+function made_ready(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, layout: list of whole) returns list of byte
+    return built(source, name, names, texts, processor, stepping, layout).image
+end

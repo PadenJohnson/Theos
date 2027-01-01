@@ -1,0 +1,83 @@
+1: 0
+2: 0
+3: 0
+4: 0
+5: 0
+6: 0
+7: 0
+8: 8
+9: 174.169172975904
+10: 337.325803489584
+11: 1221.57965393717
+12: 1477.00769071084
+13: 1309.46499265995
+14: 583.023050339112
+15: 2461043.5
+16: 2461381.5
+17: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:20, sunset 20:27", moon_line: "Waxing gibbous, 78% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:19, sunset 20:28", moon_line: " ... (3391 letters, 958d6eba2d5ece39)
+18: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:20, sunset 20:27", moon_line: "Last quarter, 57% lit"), Day(holiday: "", moon_event: 3, sun_line: "Sunrise 05:19, sunset 20:27", moon_line: "Las ... (3392 letters, 1b69cb70e462c457)
+19: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:20, sunset 20:26", moon_line: "Waxing gibbous, 92% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:19, sunset 20:27", moon_line: " ... (3390 letters, f2f7710ab3077c10)
+20: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:20, sunset 20:26", moon_line: "Waning crescent, 13% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:19, sunset 20:27", moon_line:  ... (3394 letters, 9a30f13ef77ed33d)
+21: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:20 AM, sunset 8:27 PM", moon_line: "Waxing gibbous, 78% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:19 AM, sunset 8:28 PM", moon ... (3511 letters, 0bd6fea1c21c90dd)
+22: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:20 AM, sunset 8:27 PM", moon_line: "Last quarter, 57% lit"), Day(holiday: "", moon_event: 3, sun_line: "Sunrise 5:19 AM, sunset 8:27 PM", moon_li ... (3512 letters, 4938588d665ae743)
+23: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:20 AM, sunset 8:26 PM", moon_line: "Waxing crescent, 4% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:19 AM, sunset 8:27 PM", moon ... (3501 letters, 9953178e1a70a4d8)
+24: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:09, sunset 20:28", moon_line: "Waning crescent, 28% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:09, sunset 20:28", moon_line:  ... (3395 letters, 898e1135e7a4d936)
+25: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:46, sunset 20:28", moon_line: "Waning gibbous, 73% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:46, sunset 20:28", moon_line: " ... (3387 letters, 009be01e84131509)
+26: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 05:37, sunset 20:39", moon_line: "Waxing gibbous, 63% lit"), Day(holiday: "Republic Day", moon_event: -1, sun_line: "Sunrise 05:37, sunset 20:40",  ... (3382 letters, 06870e42c527b184)
+27: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:18 AM, sunset 8:44 PM", moon_line: "Waxing gibbous, 78% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:17 AM, sunset 8:45 PM", moon ... (3501 letters, 2c3b43edce541e22)
+28: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:18 AM, sunset 8:44 PM", moon_line: "Last quarter, 57% lit"), Day(holiday: "", moon_event: 3, sun_line: "Sunrise 5:17 AM, sunset 8:45 PM", moon_li ... (3502 letters, e0fef897411e7ec2)
+29: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:17 AM, sunset 8:44 PM", moon_line: "Waning crescent, 28% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:17 AM, sunset 8:45 PM", moo ... (3505 letters, 5937cdf823d45199)
+30: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:37 AM, sunset 8:39 PM", moon_line: "Waxing gibbous, 75% lit"), Day(holiday: "Republic Day", moon_event: -1, sun_line: "Sunrise 5:37 AM, sunset 8: ... (3506 letters, b7647de4b6d0e2f2)
+31: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 5:37 AM, sunset 8:39 PM", moon_line: "Waning gibbous, 59% lit"), Day(holiday: "Republic Day", moon_event: 3, sun_line: "Sunrise 5:37 AM, sunset 8:4 ... (3505 letters, be4f4889a7bef3d6)
+32: [Day(holiday: "", moon_event: -1, sun_line: "Sunrise 7:39 AM, sunset 5:43 PM", moon_line: "Waxing gibbous, 78% lit"), Day(holiday: "", moon_event: -1, sun_line: "Sunrise 7:39 AM, sunset 5:42 PM", moon ... (3489 letters, 16a464214b2008cf)
+33: -1
+34: -1
+35: 2
+36: -1
+37: -1
+38: 2
+39: -1
+40: -1
+41: -1
+42: -1
+43: -1
+44: -1
+45: 0
+46: -1
+47: 0
+48: New moon
+49: Waxing crescent
+50: First quarter
+51: Waxing gibbous
+52: Full moon
+53: Waning gibbous
+54: Last quarter
+55: Waning crescent
+56: Sky(rise: 445.202532516275, set: 991.841663558079, noon: 718.448860724966, dawn: 413.189788959584, dusk: 1023.85616010329, up_all_day: false, elongation: 73.986118206245, lit: 0.362064877450536)
+57: Sky(rise: 389.816954373644, set: 1065.2824740497, noon: 727.215783801759, dawn: 361.539324353594, dusk: 1093.60101447207, up_all_day: false, elongation: 77.1774672436877, lit: 0.389034010884385)
+58: Sky(rise: 396.416728185492, set: 1161.68738223747, noon: 778.670701108652, dawn: 367.929812816625, dusk: 1190.2576207185, up_all_day: false, elongation: 92.9713625059521, lit: 0.525918408074895)
+59: Sky(rise: 445.206193435443, set: 991.849288590781, noon: 718.454278530444, dawn: 413.193642644999, dusk: 1023.86359799987, up_all_day: false, elongation: 243.385482363199, lit: 0.723992817382874)
+60: Sky(rise: 432.091342745381, set: 1047.57891182903, noon: 739.61234351988, dawn: 403.960096744115, dusk: 1075.72084231785, up_all_day: false, elongation: 229.96116192441, lit: 0.821653363477387)
+61: Sky(rise: 397.926953176117, set: 1079.01992229992, noon: 738.178437384536, dawn: 371.176586819288, dusk: 1105.80331067428, up_all_day: false, elongation: 194.125301355743, lit: 0.984882171146394)
+62: Sky(rise: 444.913549919459, set: 1198.26538915379, noon: 821.317608154274, dawn: 419.837731261792, dusk: 1223.39370020537, up_all_day: false, elongation: 175.030804551017, lit: 0.99812070629868)
+63: Sky(rise: 330.367436924259, set: 1182.8781585091, noon: 756.229558596443, dawn: 298.520647741389, dusk: 1214.85897476485, up_all_day: false, elongation: 131.619552631528, lit: 0.832090682958652)
+64: Sky(rise: 309.783385605649, set: 1214.98538919667, noon: 762.194273967737, dawn: 275.845486618118, dusk: 1249.00667730729, up_all_day: false, elongation: 123.756478199924, lit: 0.777832120171732)
+65: Sky(rise: 311.535551701048, set: 1224.80258064147, noon: 768.280691359551, dawn: 276.975558073436, dusk: 1259.3114911506, up_all_day: false, elongation: 118.05320957271, lit: 0.735145668983011)
+66: Sky(rise: 367.030255037762, set: 1235.98082697991, noon: 801.841831269847, dawn: 334.911260539347, dusk: 1267.97610294961, up_all_day: false, elongation: 91.758420866754, lit: 0.515342708090589)
+67: Sky(rise: 416.070811584723, set: 1196.25362210124, noon: 806.484307777002, dawn: 388.969461322319, dusk: 1223.28000667948, up_all_day: false, elongation: 63.6597217755625, lit: 0.278149349917392)
+68: Sky(rise: 442.665428757296, set: 1006.31354299404, noon: 724.327226767519, dawn: 411.414604972117, dusk: 1037.56990649638, up_all_day: false, elongation: 245.520909801329, lit: 0.707180564671092)
+69: Sky(rise: 389.509314151281, set: 1007.04889722889, noon: 698.551337400381, dawn: 360.112807798313, dusk: 1036.42567988398, up_all_day: false, elongation: 191.81456712482, lit: 0.989407682585765)
+70: Sky(rise: 412.631381515649, set: 1046.30427522314, noon: 729.172249886641, dawn: 383.654942346875, dusk: 1075.30594960948, up_all_day: false, elongation: 266.857577749441, lit: 0.527409061290781)
+71: Sky(rise: 426.113426025251, set: 1142.06337001166, noon: 783.728027302311, dawn: 398.035953557885, dusk: 1170.19956386969, up_all_day: false, elongation: 260.736458211599, lit: 0.58048791825659)
+72: Sky(rise: 372.874714708896, set: 1177.68523045044, noon: 774.894613475354, dawn: 343.516947727667, dusk: 1207.14669939923, up_all_day: false, elongation: 278.15641633686, lit: 0.429062004454008)
+73: Sky(rise: 449.205722666239, set: 1067.35657628282, noon: 758.554178459301, dawn: 419.825582810024, dusk: 1096.71680252207, up_all_day: false, elongation: 316.03537314375, lit: 0.140115735052341)
+74: Sky(rise: 407.181759003321, set: 991.797620206543, noon: 699.707738116398, dawn: 376.747626706468, dusk: 1022.22129519926, up_all_day: false, elongation: 6.6978070349578, lit: 0.00341244283973841)
+75: Sky(rise: 370.175967123344, set: 1141.0200789457, noon: 755.741106940382, dawn: 347.065982050362, dusk: 1164.09019668041, up_all_day: false, elongation: 318.570802237591, lit: 0.125113015176908)
+76: Sky(rise: 402.736313365911, set: 1239.13017518661, noon: 820.359629963494, dawn: 366.509872898499, dusk: 1275.55258960406, up_all_day: false, elongation: 35.9609848342807, lit: 0.0952914724540282)
+77: Sky(rise: 406.455781369858, set: 1074.98934683822, noon: 740.978746782289, dawn: 380.235506055021, dusk: 1101.18711689598, up_all_day: false, elongation: 270.459290510436, lit: 0.495991977110016)
+78: Sky(rise: 424.566980123477, set: 1066.87113510511, noon: 745.496158070886, dawn: 397.832223660682, dusk: 1093.61930135589, up_all_day: false, elongation: 253.857385690688, lit: 0.639014582821804)
+79: Sky(rise: 424.898401333239, set: 1064.818485082, noon: 744.627610976023, dawn: 397.815152921102, dusk: 1091.91641366786, up_all_day: false, elongation: 308.418571345115, lit: 0.189299116459114)
+80: Sky(rise: 406.082221070016, set: 1074.05331720052, noon: 740.333906016201, dawn: 379.539245846211, dusk: 1100.5718037405, up_all_day: false, elongation: 292.40062303812, lit: 0.309459785048574)
+81: Sky(rise: 523.740479611295, set: 986.916293263527, noon: 755.390229273874, dawn: 482.419054146925, dusk: 1028.23459673942, up_all_day: false, elongation: 32.5401487874187, lit: 0.0784926311914336)
+82: Sky(rise: 355.818172687664, set: 1235.99716865594, noon: 795.846490469711, dawn: 325.133806868271, dusk: 1266.70686562882, up_all_day: false, elongation: 253.949755393973, lit: 0.638240106301363)
+83: Sky(rise: 352.244682255502, set: 1238.29778737774, noon: 795.210427445645, dawn: 320.960044335856, dusk: 1269.6080613656, up_all_day: false, elongation: 305.25552994512, lit: 0.211387996939509)

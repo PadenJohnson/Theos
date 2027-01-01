@@ -13,7 +13,7 @@
 -- of the one before: a place's bit at an instruction is in number
 -- `place div 64 * (how many instructions) + (which instruction, from 1)`.
 --
--- This is `src/bravo/native.rs` from `cond_of` to `follow`, and held to it
+-- This is `src/bravo/maker.rs` from `cond_of` to `follow`, and held to it
 -- (`bravotest compiler`).
 
 use machine

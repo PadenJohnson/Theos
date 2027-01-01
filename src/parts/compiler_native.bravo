@@ -7,7 +7,7 @@
 -- to memory first what was only in registers; the ways to instructions that put registers
 -- right; and where machine code is worth going into from the interpreter.
 --
--- This is the end of `src/bravo/native.rs`, and held to it (`bravotest compiler`): the same
+-- This is the end of `src/bravo/maker.rs`, and held to it (`bravotest compiler`): the same
 -- bytes, for ARM's processors and for a PC's.
 
 use machine
@@ -603,8 +603,8 @@ end
 
 -- Is the way back from an instruction one where the interpreter's own code does it from here,
 -- and machine code goes on? Only where coming here is something a program does in the ordinary
--- way, and often: a field or an item set in something held twice, something added to a list, a
--- text's letters counted, a place emptied. And a tree done for what it does that machine code
+-- way, and often: a field or an item set in something held twice (an item of a field's list
+-- among them), something added to a list, a text's letters counted, a place emptied. And a tree done for what it does that machine code
 -- does itself only when things are as they usually are.
 function done_from_here(l: Steps, at: whole) returns whole
     let kind = l.kinds[at]
@@ -613,7 +613,7 @@ function done_from_here(l: Steps, at: whole) returns whole
         if mostly_here(e) and worked_by_help(e) then
             return help_tree
         end
-    else if kind is i_set_field or kind is i_set_item or kind is i_push or kind is i_count or kind is i_clear then
+    else if kind is i_set_field or kind is i_set_item or kind is i_put or kind is i_push or kind is i_count or kind is i_clear then
         return help_step
     end
     return 0

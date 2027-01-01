@@ -1,0 +1,1364 @@
+-- What `dates` is asked to see that it still does what it did (src/questions.rs), and
+-- dates.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "dates"
+
+function question_1()
+    let given_1: whole = 2
+    let given_2: whole = 2026
+    let given_3: whole = 2
+    let given_4: whole = 2
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 3
+    let given_2: whole = 2022
+    let given_3: whole = 1
+    let given_4: whole = 3
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 3
+    let given_2: whole = 2026
+    let given_3: whole = 4
+    let given_4: whole = 6
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 3
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 4
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 4
+    let given_2: whole = 2026
+    let given_3: whole = 2
+    let given_4: whole = 2
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 4
+    let given_2: whole = 2030
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 5
+    let given_2: whole = 2023
+    let given_3: whole = 6
+    let given_4: whole = 4
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 0
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 25
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 15
+    let given_2: whole = 2026
+    let given_3: whole = 6
+    let given_4: whole = 8
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 15
+    let given_2: whole = 2026
+    let given_3: whole = 9
+    let given_4: whole = 6
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 16
+    let given_2: whole = 2026
+    let given_3: whole = 6
+    let given_4: whole = 1
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 3
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 25
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 5
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 31
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: whole = 6
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 14
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: whole = 6
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 25
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: whole = 0
+    let given_2: whole = 2026
+    let given_3: whole = 11
+    let given_4: whole = 26
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: whole = 11
+    let given_2: whole = 2026
+    let given_3: whole = 6
+    let given_4: whole = 19
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: whole = 14
+    let given_2: whole = 2026
+    let given_3: whole = 2
+    let given_4: whole = 23
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: whole = 15
+    let given_2: whole = 2026
+    let given_3: whole = 1
+    let given_4: whole = 26
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: whole = 2
+    let given_2: whole = 2026
+    let given_3: whole = 11
+    let given_4: whole = 16
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: whole = 3
+    let given_2: whole = 2026
+    let given_3: whole = 12
+    let given_4: whole = 28
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: whole = 11
+    let given_2: whole = 2026
+    let given_3: whole = 10
+    let given_4: whole = 31
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: whole = 16
+    let given_2: whole = 2026
+    let given_3: whole = 10
+    let given_4: whole = 26
+    let said_here = holiday(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let given_4: whole = 1
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let given_4: whole = 2
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let given_4: whole = 4
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let given_4: whole = 8
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 3
+    let given_4: whole = 5
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 4
+    let given_4: whole = 7
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 5
+    let given_4: whole = 8
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 0
+    let given_2: whole = 1951
+    let given_3: whole = 8
+    let given_4: whole = 5
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 0
+    let given_2: whole = 1953
+    let given_3: whole = 3
+    let given_4: whole = 9
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 0
+    let given_2: whole = 1954
+    let given_3: whole = 4
+    let given_4: whole = 1
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 0
+    let given_2: whole = 1954
+    let given_3: whole = 7
+    let given_4: whole = 7
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: whole = 0
+    let given_2: whole = 1956
+    let given_3: whole = 2
+    let given_4: whole = 9
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 2
+    let given_4: whole = 8
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: whole = 4
+    let given_2: whole = 1950
+    let given_3: whole = 4
+    let given_4: whole = 2
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: whole = 4
+    let given_2: whole = 1950
+    let given_3: whole = 6
+    let given_4: whole = 5
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 4
+    let given_4: whole = 13
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: whole = 1
+    let given_2: whole = 1952
+    let given_3: whole = 3
+    let given_4: whole = 17
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: whole = 1
+    let given_2: whole = 1954
+    let given_3: whole = 11
+    let given_4: whole = 2
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 1
+    let given_2: whole = 1955
+    let given_3: whole = 3
+    let given_4: whole = 10
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 1
+    let given_2: whole = 1961
+    let given_3: whole = 11
+    let given_4: whole = 5
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 1
+    let given_2: whole = 1996
+    let given_3: whole = 3
+    let given_4: whole = 10
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 2
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let given_4: whole = 14
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 2
+    let given_2: whole = 1950
+    let given_3: whole = 3
+    let given_4: whole = 19
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 2
+    let given_2: whole = 1950
+    let given_3: whole = 5
+    let given_4: whole = 22
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: whole = 3
+    let given_2: whole = 1950
+    let given_3: whole = 11
+    let given_4: whole = 5
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: whole = 3
+    let given_2: whole = 1950
+    let given_3: whole = 2
+    let given_4: whole = 22
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: whole = 3
+    let given_2: whole = 1950
+    let given_3: whole = 4
+    let given_4: whole = 27
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: whole = 3
+    let given_2: whole = 1950
+    let given_3: whole = 6
+    let given_4: whole = 30
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: whole = 3
+    let given_2: whole = 1952
+    let given_3: whole = 10
+    let given_4: whole = 9
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: whole = 4
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let given_4: whole = 28
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: whole = 4
+    let given_2: whole = 1952
+    let given_3: whole = 9
+    let given_4: whole = 14
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: whole = 1
+    let given_2: whole = 1951
+    let given_3: whole = 11
+    let given_4: whole = 10
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: whole = 2
+    let given_2: whole = 1951
+    let given_3: whole = 10
+    let given_4: whole = 16
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: whole = 4
+    let given_2: whole = 1950
+    let given_3: whole = 10
+    let given_4: whole = 11
+    let said_here = in_dst(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 2
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 3
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 5
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 6
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 7
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 9
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: whole = 0
+    let given_2: whole = 1951
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: whole = 0
+    let given_2: whole = 1952
+    let given_3: whole = 2
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: whole = 0
+    let given_2: whole = 1952
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: whole = 0
+    let given_2: whole = 1953
+    let given_3: whole = 1
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: whole = 0
+    let given_2: whole = 1954
+    let given_3: whole = 1
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: whole = 0
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: whole = 0
+    let given_2: whole = 1958
+    let given_3: whole = 1
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: whole = 0
+    let given_2: whole = 1960
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: whole = 0
+    let given_2: whole = 1966
+    let given_3: whole = 2
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: whole = 0
+    let given_2: whole = 1971
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: whole = 0
+    let given_2: whole = 1974
+    let given_3: whole = 3
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: whole = 0
+    let given_2: whole = 2000
+    let given_3: whole = 2
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 1
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 3
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 5
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 6
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 7
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 9
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: whole = 1
+    let given_2: whole = 1960
+    let given_3: whole = 2
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: whole = 1
+    let given_2: whole = 2000
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: whole = 2
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: whole = 2
+    let given_2: whole = 1960
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: whole = 3
+    let given_2: whole = 1984
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: whole = 3
+    let given_2: whole = 2000
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: whole = 3
+    let given_2: whole = 2011
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: whole = 4
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: whole = 4
+    let given_2: whole = 1960
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: whole = 5
+    let given_2: whole = 1952
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_97()
+    let given_1: whole = 5
+    let given_2: whole = 1963
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_98()
+    let given_1: whole = 6
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_99()
+    let given_1: whole = 7
+    let given_2: whole = 1952
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_100()
+    let given_1: whole = 7
+    let given_2: whole = 1963
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: whole = 8
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: whole = 8
+    let given_2: whole = 1960
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_103()
+    let given_1: whole = 9
+    let given_2: whole = 1952
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_104()
+    let given_1: whole = 9
+    let given_2: whole = 1963
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_105()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 10
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 11
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_107()
+    let given_1: whole = 0
+    let given_2: whole = 1950
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_108()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 10
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_109()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 11
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_110()
+    let given_1: whole = 1
+    let given_2: whole = 1950
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_111()
+    let given_1: whole = 10
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_112()
+    let given_1: whole = 10
+    let given_2: whole = 1960
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_113()
+    let given_1: whole = 11
+    let given_2: whole = 1963
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_114()
+    let given_1: whole = 13
+    let given_2: whole = 1952
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_115()
+    let given_1: whole = 13
+    let given_2: whole = 1963
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_116()
+    let given_1: whole = 14
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_117()
+    let given_1: whole = 14
+    let given_2: whole = 1960
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_118()
+    let given_1: whole = 15
+    let given_2: whole = 1963
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_119()
+    let given_1: whole = 15
+    let given_2: whole = 1984
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_120()
+    let given_1: whole = 15
+    let given_2: whole = 2048
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_121()
+    let given_1: whole = 16
+    let given_2: whole = 1955
+    let given_3: whole = 4
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_122()
+    let given_1: whole = 17
+    let given_2: whole = 1952
+    let given_3: whole = 8
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_123()
+    let given_1: whole = 2
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_124()
+    let given_1: whole = 3
+    let given_2: whole = 2021
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_125()
+    let given_1: whole = 4
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_126()
+    let given_1: whole = 5
+    let given_2: whole = 2053
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_127()
+    let given_1: whole = 6
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_128()
+    let given_1: whole = 7
+    let given_2: whole = 1957
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_129()
+    let given_1: whole = 8
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_130()
+    let given_1: whole = 9
+    let given_2: whole = 1957
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_131()
+    let given_1: whole = 10
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_132()
+    let given_1: whole = 11
+    let given_2: whole = 1957
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_133()
+    let given_1: whole = 12
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_134()
+    let given_1: whole = 13
+    let given_2: whole = 1957
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_135()
+    let given_1: whole = 14
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_136()
+    let given_1: whole = 15
+    let given_2: whole = 2005
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_137()
+    let given_1: whole = 15
+    let given_2: whole = 2021
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_138()
+    let given_1: whole = 16
+    let given_2: whole = 1965
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_139()
+    let given_1: whole = 17
+    let given_2: whole = 1957
+    let given_3: whole = 12
+    let said_here = month_holidays(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_140()
+    let given_1: whole = 1952
+    let given_2: whole = 3
+    let given_3: whole = 8
+    let given_4: whole = 2
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_141()
+    let given_1: whole = 1953
+    let given_2: whole = 3
+    let given_3: whole = 9
+    let given_4: whole = 4
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_142()
+    let given_1: whole = 1964
+    let given_2: whole = 3
+    let given_3: whole = 8
+    let given_4: whole = 7
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_143()
+    let given_1: whole = 1950
+    let given_2: whole = 11
+    let given_3: whole = 5
+    let given_4: whole = 0
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_144()
+    let given_1: whole = 1950
+    let given_2: whole = 11
+    let given_3: whole = 6
+    let given_4: whole = 7
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_145()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 11
+    let given_4: whole = 0
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_146()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 11
+    let given_4: whole = 1
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_147()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 11
+    let given_4: whole = 3
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_148()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 11
+    let given_4: whole = 7
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_149()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 12
+    let given_4: whole = 0
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_150()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 12
+    let given_4: whole = 7
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_151()
+    let given_1: whole = 1951
+    let given_2: whole = 3
+    let given_3: whole = 12
+    let given_4: whole = 1
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_152()
+    let given_1: whole = 1952
+    let given_2: whole = 11
+    let given_3: whole = 2
+    let given_4: whole = 3
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_153()
+    let given_1: whole = 1953
+    let given_2: whole = 11
+    let given_3: whole = 0
+    let given_4: whole = 7
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_154()
+    let given_1: whole = 1953
+    let given_2: whole = 3
+    let given_3: whole = 7
+    let given_4: whole = 4
+    let given_5: truth = false
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_155()
+    let given_1: whole = 1954
+    let given_2: whole = 11
+    let given_3: whole = 7
+    let given_4: whole = 6
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_156()
+    let given_1: whole = 1954
+    let given_2: whole = 3
+    let given_3: whole = 13
+    let given_4: whole = 5
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_157()
+    let given_1: whole = 1955
+    let given_2: whole = 3
+    let given_3: whole = 14
+    let given_4: whole = 7
+    let given_5: truth = true
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_158()
+    let given_1: whole = 1950
+    let given_2: whole = 3
+    let given_3: whole = 12
+    let given_4: whole = 0
+    let given_5: truth = false
+    let said_here = us_dst(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end

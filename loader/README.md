@@ -106,6 +106,17 @@ The deciding is in `src/starts.rs` alone, with no firmware in it, and has its ow
 `rustc --test loader/src/starts.rs`. The BIOS loader doesn't do any of this (it never
 writes to the boot partition): it starts `boot/kernel`.
 
+### A key of this computer's own
+
+With Secure Boot on, and only then, the loader answers one request that isn't Limine's: a key of
+32 bytes that only this computer has (`src/ownkey.rs`), with which the kernel seals what's built
+on the computer itself (`build` in the Terminal). It's made the first time a kernel asks, from
+the firmware's random numbers (its RNG protocol) and the processor's (`RDRAND`), and kept in the
+firmware's variable `OwnPartsKey`, which can be read only until the loader leaves the firmware.
+With neither source of random numbers, or a firmware that doesn't keep it, there's no answer, and
+the kernel uses nothing that was built there at a start. A kernel that doesn't ask is told
+nothing. Resetting the firmware's settings may lose it: then what was built is made again.
+
 ### On a PC
 
 The other cores are left as the firmware has them: Theos starts them itself from the ACPI

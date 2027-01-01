@@ -20,7 +20,6 @@ mod apps;
 mod backup;
 mod bootscreen;
 mod g3d;
-mod shadecheck;
 mod math;
 // Experiments and the Guide run as the tools program (apps/tools builds these same files);
 // the kernel keeps only the screensavers, the Guide's targets and icon, and the self-test.
@@ -45,6 +44,7 @@ mod mediapart;
 mod own;
 mod partrun;
 mod parts;
+mod questions;
 mod places;
 mod holidays;
 #[allow(dead_code)]
@@ -269,8 +269,8 @@ use core::sync::atomic::Ordering::Relaxed;
 
 use alloc::string::String;
 use handover::{
-    BaseRevision, ExecutableCmdlineRequest, ExecutableFileRequest, FramebufferRequest, HhdmRequest, MemoryMapRequest, ModuleRequest, MpRequest, RequestsEndMarker,
-    RequestsStartMarker, RsdpRequest, SmbiosRequest, StackSizeRequest,
+    BaseRevision, ExecutableCmdlineRequest, ExecutableFileRequest, FramebufferRequest, HhdmRequest, MemoryMapRequest, ModuleRequest, MpRequest, OwnKeyRequest,
+    RequestsEndMarker, RequestsStartMarker, RsdpRequest, SmbiosRequest, StackSizeRequest,
 };
 #[cfg(target_arch = "aarch64")]
 use handover::DateAtBootRequest;
@@ -334,6 +334,11 @@ static MP_REQUEST: MpRequest = MpRequest::new();
 #[used]
 #[link_section = ".requests"]
 static SMBIOS_REQUEST: SmbiosRequest = SmbiosRequest::new();
+
+/// A key only this computer has, to seal what's built on it with.
+#[used]
+#[link_section = ".requests"]
+static OWN_KEY_REQUEST: OwnKeyRequest = OwnKeyRequest::new();
 
 /// The kernel file itself, which tells us which disk we booted from.
 #[used]
@@ -427,6 +432,9 @@ extern "C" fn kernel_main() -> ! {
         }
     };
     reached(4);
+    if let Some(r) = OWN_KEY_REQUEST.get_response() {
+        own::keyed(r.take());
+    }
 
     let mmap = MEMORY_MAP_REQUEST.get_response().expect("no memory map");
     let hhdm = HHDM_REQUEST.get_response().expect("no HHDM").offset();
@@ -1274,16 +1282,6 @@ extern "C" fn kernel_main() -> ! {
     if cmdline.split_whitespace().any(|w| w == "selftest=rays") {
         let (same, hits) = g3d::rt::check_tree(2000);
         kprintln!("selftest: rays {} ({} of 2000 rays found the same nearest triangle as trying every one; {} hit)", if same == 2000 && hits > 200 { "PASSED" } else { "FAILED" }, same, hits);
-    }
-    // Boot option "selftest=shade": the 3D core's lit shader written in Bravo, made into
-    // instructions here and worked out by this processor, against the one written in Rust.
-    if cmdline.split_whitespace().any(|w| w == "selftest=shade") {
-        // (The kernel has nowhere to put code made as it runs: the processor's own code for
-        // a shader is tried where apps run, by the Terminal's `selftest`.)
-        match shadecheck::check(None, 3, 0, None) {
-            Ok(said) => kprintln!("selftest: shade PASSED ({})", said),
-            Err(why) => kprintln!("selftest: shade FAILED: {}", why),
-        }
     }
     // Boot option "selftest=grain": the 3D core's grain filter, four pixels at a time with the
     // processor's vector instructions, against one at a time.

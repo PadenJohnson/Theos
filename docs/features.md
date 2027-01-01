@@ -1567,10 +1567,13 @@ Kids mode.
     December 2026): many of Theos's parts are Bravo programs, and it carries their sources.
     `build sources` puts them in a folder called Theos source, at the top of Theos storage;
     `edit menuui.bravo` opens one; `build` makes the changed parts anew in about the time it
-    takes to say so, and Theos uses them from that moment and at every start after.
+    takes to say so, and Theos uses them from that moment and at every start after. The PDF
+    reader, its window and the films' reader, which apps carry, are among them (new, 1 January
+    2027): an app uses a changed one the next time it's opened.
     - **Off until you allow it, on each computer.** `build allow` has Theos ask, in a window
       of its own that no app can answer for you. In kids mode nothing can be built or
-      allowed. `build off` puts every part back to the one Theos came with.
+      allowed. `build off` puts every part back to the one Theos came with. Settings > This
+      PC has a switch for both (new, 1 January 2027), which says what's in use.
     - **A mistake isn't used.** One the compiler finds is said with its line, and the same
       goes for a part that no longer takes and gives what the rest of Theos hands it:
       nothing is changed then.
@@ -1584,6 +1587,31 @@ Kids mode.
     - **A newer Theos.** Where it has changed the same file, its own is used, and `build
       sources` puts it beside yours to settle which it's to be; files you didn't change are
       brought up to date.
+    - **`build check`** (new, 1 January 2027) has Theos make every one of its parts in Bravo,
+      and the compiler that makes them, again from the sources it carries, and holds each to
+      the one in use, byte for byte: some ten seconds on a Raspberry Pi 5. It changes nothing
+      and needs no permission.
+    - **The compiler is one of them** (new, 1 January 2027): it's written in Bravo too, so it
+      can be changed like any other part. A changed one is made by the one Theos carries, then
+      by itself twice, and is used only if the last two are the same; every part it makes
+      otherwise is made anew with it.
+    - **Tried before it's used** (new, 1 January 2027): Theos carries questions for its parts
+      in Bravo, picked from what they're checked with as Theos is made, and what each
+      answered. `build` asks them of a changed part. Where it stops and Theos's own didn't,
+      nothing is used; where it only answers otherwise, which may be what the change is for,
+      the question is shown with both answers. A changed compiler has to get some 250 test
+      programs of the language right as well, and the parts it makes have to answer exactly as
+      they did. `build anyway` uses what was built whatever came of that.
+    - **`build test`** tries everything in use in the same way, on the computer it runs on:
+      every part is asked its questions, and the language's tests are made and run. It changes
+      nothing and needs no permission.
+    - **With Secure Boot on** (new, 1 January 2027), what you build is kept sealed with a key that
+      only this computer has, in the firmware's own memory, out of reach of every program:
+      parts that somebody else put on the stick aren't used, nor parts from another computer.
+      This needs the new boot loader and a computer that can make such a key. Without them what
+      you build is used until the computer is turned off, and `build state` says why.
+    - **Theos can be used meanwhile.** Building goes on beside everything else, the Terminal
+      says how far it is, and Esc stops it with nothing changed.
   - Names don't need their capitals or all their letters (`go doc` goes into Documents if
     nothing else there starts that way), a name with spaces needs no quotes after a
     one-name command (`go My Photos`), and Tab finishes a name. Up and Down bring earlier

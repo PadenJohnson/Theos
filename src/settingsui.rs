@@ -192,6 +192,10 @@ impl SettingsApp {
             Asked::Person(a) => return SettingsAction::People(a),
             Asked::TrySpeech => return SettingsAction::TrySpeech,
             Asked::Check => return SettingsAction::CheckComputer,
+            Asked::OwnParts => {
+                crate::own::turned();
+                return SettingsAction::Redraw;
+            }
             Asked::RemoveWord(i) => {
                 if let Some(w) = crate::spell::user_words().get(i) {
                     crate::spell::remove(w);
@@ -546,6 +550,8 @@ fn facts(page: Page, s: &Settings, screen: (usize, usize), saved: bool, own_pict
                 Some("bios") => 3,
                 _ => 0,
             },
+            own_parts: crate::own::allowed(),
+            own_said: crate::own::in_short(),
             a_pc: cfg!(target_arch = "x86_64"),
             memory_hidden,
             hidden_why,

@@ -467,6 +467,35 @@ impl SmbiosResponse {
     }
 }
 
+/// A key that only this computer has, from Theos's own loader and only with Secure Boot on
+/// (`loader/src/ownkey.rs`); Limine doesn't know the request and leaves it.
+pub type OwnKeyRequest = Request<OwnKeyResponse>;
+
+impl OwnKeyRequest {
+    pub const fn new() -> OwnKeyRequest {
+        Request::with([0x4f574e5f4b45595f, 0x8d1c5e70a93b26f4], 0, ())
+    }
+}
+
+#[repr(C)]
+pub struct OwnKeyResponse {
+    revision: u64,
+    key: [u8; 32],
+}
+
+impl OwnKeyResponse {
+    /// The key, which isn't left where the loader put it.
+    pub fn take(&self) -> [u8; 32] {
+        let at = &raw const self.key as *mut [u8; 32];
+        // SAFETY: memory the loader gave the kernel for this answer, looked at nowhere else.
+        unsafe {
+            let key = at.read_volatile();
+            at.write_volatile([0; 32]);
+            key
+        }
+    }
+}
+
 /// The date and time when the computer started, from the firmware (seconds since 1970).
 #[allow(dead_code)]
 pub type DateAtBootRequest = Request<DateAtBootResponse>;

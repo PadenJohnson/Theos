@@ -1,0 +1,1310 @@
+-- What `extwrite` is asked to see that it still does what it did (src/questions.rs), and
+-- extwrite.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use machine
+use "extwrite"
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function asked_same(n: whole, b: whole) returns list of byte
+    var out: list of byte = []
+    repeat n times
+        add(change out, b)
+    end
+    return out
+end
+
+function question_1()
+    let given_1: Geometry = told_1()
+    let given_2: list of byte = asked_hex(
+        "9b001a34446e986de3688c1f09fb141ad23b8d5ab481a4cb5e4cba4137ad463c7a901b8f12d44b632773b1c28d047e847f1d71dd76203ef0adc0095f29cf469c4dffa6b9d0a7443a4e9467935642d25faf020640066ceccf5efe0babf6a7385aaafdf21dd5e28978181436d80d83f44d45cfbea9a0edf0f372faa18aa9542e3a66ae2feb5cfaa55000ae41ed184afaad624a3ae85de52ea86717bf6c004094a50034a20d4ba72680450f150939c9facdfe6549a3f25d4513933c00048e659d5a4e48609641738d786e3e10bc514fa5704a32b04761e70a4498895842f001e380b5f8f13ee8d39e21b54e10f2bf78c445bfe4378d740c565c68a0fdc65db18475",
+    )
+    let given_3: list of whole = []
+    let given_4: list of whole = []
+    let said_here = block_map(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: Geometry = told_1()
+    let given_2: list of byte = asked_hex(
+        "3be534283880b5720c2e905717c9548245ffd0a386fb6c62f6cd9e39636327dfb4a11684f148784e9c5b2f07d9621054b011f32270dea3c6871cdec5e881ac475fd7ec65234fc7ceefe407270fc34c68f4e32640c279d18669737563d9be7b57a18e459968726c2e3abc65c57c4a80170971d3a24f7d956c58d2215be1bcabba91948d7ef8c162f01791b8a7fe057757cf2ed2cb5088d1b605a56c54a66f4dd9a871e7f8f7a67551531d3d6ffdc00fe3dcedd2cb16e8afca8d344008bc73fb54e8b1a68feacf243a762256da010be5f4bbea953ebcc3c429c946c64b7ba1bcafda1da3b07d05e722c0f940c43b57cf0e824b095765a93ecad560ba116bf5e8a9",
+    )
+    let given_3: list of whole = [5000, 269]
+    let given_4: list of whole = [2000, 2]
+    let said_here = block_map(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: Geometry = told_1()
+    let given_2: list of byte = asked_hex(
+        "b48d3c368a4dc9bc6f15554351ab3cfa0d7f493907e1881967f720b42703456f33a3ae45a3469afd6e366e86d180a9de694db5aa4f654b7959f3822fe71ececd5c38b637e5b261c5903f3f6919db46ac6ddfb6c798050bfda6377b7fc32430a2477d9f98e3d4ef325a927393e499ccbb5e5cf2e1de29e768a06d6bfb0c1ce077017593bc678fb08324b0450105093913b53a1e94390da3821d615b57bb8e8320dc498b42ac4583f04d39390b570307dd9c2fadaacdfaa92844ea07c192f9c84513094d4de57ec4c5dee18afba4d594370f1b9bce073ddfa4e1044a98a1705c1eea3753f302c0e1c07db78815fbde754de9608a372dfbfaed90631d6befc683aa",
+    )
+    let given_3: list of whole = [5000, 300]
+    let given_4: list of whole = [2000, 3]
+    let said_here = block_map(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: Geometry = told_1()
+    let given_2: list of byte = asked_hex(
+        "3ad4a5f80dc722caad2ab41139312983cc35bd0668d6773ffdae691bb918c0b564923bdf02f2d98087c2f1bcbdd21db5c6a3e0bf3cfc1f45f7d01b7d3f59f75a4ac89ba6154395e6edb21fc7d6c3f2ef226ae6fb78fec9780820b63725cd2498c9a89b7c2460e8e98c5f376b51d9d2bb4c78b4418b3c2cc4f34ce671e1a0551bd73a700c822d87b62fefe2e1bab7a04145f7524246ee1357074399fc6543dfac5f21d5caa39475fd7a704afcb7a473b1aecf3e9af5220ece8beeb33afe0737d93874b877a748caf910fcdbb865e3aa03732105954e967171f1febd9e9b52744a28009a779b3a5ef0af46f07f3d494fbde6bb0e928d5686512f13030d4fd3ee07",
+    )
+    let given_3: list of whole = [5000, 26708, 87436, 22365, 946661, 16732]
+    let given_4: list of whole = [2000, 3, 2100, 258]
+    let said_here = block_map(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: Geometry = told_2()
+    let given_2: list of byte = told_3()
+    let given_3: whole = 1428622146
+    let given_4: list of byte = asked_hex(
+        "ac79513329cb10522c949d245a6c460cda4371237d1147c990dbb8b3ae393b2b597f1f3dcddcdf4220eedb6e047e10e043153977cb105a1a6476aee9948f9871",
+    )
+    let given_5: list of byte = asked_same(19, 255) & asked_hex("3f") & asked_same(25, 0) & asked_hex("f8ff3f0000feff1fffffffffffffffff3f0000000000000000000000380000000000000000e0ff01") & asked_same(57, 0) & asked_hex("c0") & asked_same(19, 255) & asked_hex("7ff8") & asked_same(33, 255) & asked_hex("3f0000c0ffffffffffffffffffffffffffff01") & asked_same(19, 0) & asked_hex("80ff0300fc1f00fe") & asked_same(26, 255) & asked_hex("0f") & asked_same(36, 0) & asked_hex("c0ff7f00000000000000000000c0") & asked_same(27, 255) & asked_hex("3f") & asked_same(35, 0) & asked_hex("c0ffffff1f") & asked_same(34, 0) & asked_same(60, 255) & asked_hex("0300000000000000000000000000007e") & asked_same(27, 0) & asked_hex("feffffffff07") & asked_same(71, 0) & asked_hex("f8ffff07") & asked_same(25, 0) & asked_hex("f0") & asked_same(24, 255) & asked_hex("07") & asked_same(65, 0) & asked_hex("18") & asked_same(86, 0) & asked_hex("f0ff3f") & asked_same(31, 255) & asked_hex("7ffeffffffffffffffffffffffff1f") & asked_same(36, 0) & asked_hex("e0") & asked_same(43, 255) & asked_hex("fe") & asked_same(31, 255) & asked_hex("01") & asked_same(16, 0) & asked_hex("e00000000000040000fe") & asked_same(27, 255)
+    let given_6: whole = 4
+    let given_7: whole = 255
+    let given_8: whole = 12
+    let given_9: list of whole = [1272, 7]
+    let said_here = blocks_taken(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+    )
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: Geometry = told_2()
+    let given_2: list of byte = told_3()
+    let given_3: whole = 1428622146
+    let given_4: list of byte = asked_hex(
+        "d643a936e2f9b4dfdaeb543eae49775515ed7a4eca2f1533a5dc993cdebb84615f6f2f3541b91604aaad107a92d574aed15e224e44e2916092c5121caa8b70de",
+    )
+    let given_5: list of byte = asked_same(26, 0) & asked_hex("c0") & asked_same(37, 255) & asked_hex("1f00000400f0") & asked_same(25, 255) & asked_hex("e7") & asked_same(67, 255) & asked_hex("0fc08ffe") & asked_same(30, 255) & asked_hex("0c00feffffffffffffffffff7f70fc") & asked_same(59, 255) & asked_hex("7f") & asked_same(17, 0) & asked_hex("3e") & asked_same(32, 0) & asked_same(33, 255) & asked_hex("3f000000f8") & asked_same(40, 255) & asked_hex("0f00fc") & asked_same(32, 255) & asked_hex("3f") & asked_same(33, 0) & asked_hex("c0ffffffffffffffffff030600f0") & asked_same(56, 255) & asked_hex("00000000000000000000007efcffffffffffffffffffffff0308") & asked_same(20, 0) & asked_hex("e0ffffffffffffff010000000000fe1d0000000000000000000000000000e0") & asked_same(68, 255) & asked_hex("1f") & asked_same(56, 0) & asked_hex("38") & asked_same(20, 0) & asked_hex("f0ffffffffffffffffffffffffffffff7f") & asked_same(20, 0) & asked_hex("fc") & asked_same(64, 255) & asked_hex("3ffeffffffffffffffffff03") & asked_same(37, 0) & asked_hex("f8") & asked_same(32, 255) & asked_hex("1f") & asked_same(16, 0) & asked_hex("fcffffff07") & asked_same(16, 0) & asked_hex("f7ffffffffffcf01") & asked_same(24, 0) & asked_hex("f8ffffffffffffff")
+    let given_6: whole = 31
+    let given_7: whole = 0
+    let given_8: whole = 1
+    let given_9: list of whole = []
+    let said_here = blocks_taken(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+    )
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: Geometry = told_2()
+    let given_2: list of byte = told_3()
+    let given_3: whole = 1428622146
+    let given_4: list of byte = asked_hex(
+        "67437d11bb0226c40fc7d8654f3757a31ed6657531037d7f07676bbb4492376735694145ebc6c7a0f3665cf67361897cb2d71e682450e24d51fd76285edce948",
+    )
+    let given_5: list of byte = asked_hex("ffffffffffffffffffff01") & asked_same(63, 0) & asked_hex("80") & asked_same(32, 255) & asked_same(24, 0) & asked_hex("600000000000000000000000000000ff1fffffffffffffffff3f") & asked_same(19, 0) & asked_hex("e0") & asked_same(23, 255) & asked_hex("3ff8") & asked_same(34, 255) & asked_hex("03") & asked_same(34, 0) & asked_hex("80ffef") & asked_same(46, 255) & asked_hex("070000c0") & asked_same(102, 255) & asked_hex("f1fff7") & asked_same(24, 255) & asked_hex("1f00c0") & asked_same(33, 255) & asked_hex("3f80") & asked_same(30, 255) & asked_hex("00003c0000000000000000000000000000f8ffffffffff03000070000000000000000000000000010000e0ffffffffffffffffffff0700c0") & asked_same(23, 255) & asked_hex("3f") & asked_same(27, 0) & asked_hex("fc") & asked_same(27, 255) & asked_hex("3f0000000000000000000000000000fe") & asked_same(61, 255) & asked_hex("07ffffffffffffffffffffffff03000080") & asked_same(23, 255) & asked_hex("07000080") & asked_same(22, 255) & asked_hex("07") & asked_same(69, 0) & asked_hex("c0") & asked_same(16, 255) & asked_hex("3f") & asked_same(42, 0) & asked_hex("f8ffffff01") & asked_same(38, 0) & asked_hex("feffffffffffffffffffff1f") & asked_same(26, 0) & asked_hex("f0ffffffffffffffffffffffffff")
+    let given_6: whole = 13
+    let given_7: whole = 256
+    let given_8: whole = 5000
+    let given_9: list of whole = []
+    let said_here = blocks_taken(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+    )
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: Geometry = told_2()
+    let given_2: list of byte = told_3()
+    let given_3: whole = 1428622146
+    let given_4: list of byte = asked_hex(
+        "50c2ad7252c8b9526854981dd536eaebe4d3f07d630319731baf40920f27613d35cf865551d5bce924ac5f5323a780e1b62f27b35014062c8671b132d89bee63",
+    )
+    let given_5: list of byte = asked_hex("000000f89fffffff030000000000f0ffffffffdf") & asked_same(35, 255) & asked_hex("03f8ffff1f000000000000000000000000000000e0") & asked_same(37, 255) & asked_hex("0f") & asked_same(28, 0) & asked_hex("fc") & asked_same(28, 255) & asked_hex("3f80ff1f") & asked_same(22, 0) & asked_hex("80") & asked_same(53, 255) & asked_hex("3f") & asked_same(31, 0) & asked_hex("f001") & asked_same(36, 0) & asked_hex("fe") & asked_same(29, 255) & asked_hex("0f") & asked_same(19, 0) & asked_hex("80") & asked_same(81, 255) & asked_hex("01") & asked_same(38, 0) & asked_hex("7000c07f") & asked_same(19, 255) & asked_hex("01feff0180") & asked_same(30, 255) & asked_hex("01000000000000000000fc") & asked_same(26, 255) & asked_hex("bffffff3") & asked_same(31, 255) & asked_hex("87e30f") & asked_same(40, 255) & asked_hex("3f") & asked_same(32, 0) & asked_hex("c0") & asked_same(37, 255) & asked_hex("fe3f") & asked_same(30, 0) & asked_hex("80") & asked_same(30, 255) & asked_hex("03000000000000000000000000e0ff0180c3ffff") & asked_same(29, 0) & asked_hex("fe") & asked_same(35, 255) & asked_hex("7f800f00c0") & asked_same(42, 255) & asked_hex("03") & asked_same(25, 0) & asked_hex("fcff00000000000000000080ffff07000000000000feff3f00f8") & asked_same(34, 255) & asked_hex("00000000f8ffff")
+    let given_6: whole = 7
+    let given_7: whole = 97
+    let given_8: whole = 5000
+    let given_9: list of whole = [1883, 7]
+    let said_here = blocks_taken(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+    )
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: list of byte = []
+    let given_2: whole = 0
+    let given_3: list of whole = [0, 0, 0, 0]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: list of byte = [107, 111, 116]
+    let given_2: whole = 3
+    let given_3: list of whole = [3586821363, 672292640, 3123220345, 2738714023]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: list of byte = [177, 104, 108, 132, 4, 78]
+    let given_2: whole = 0
+    let given_3: list of whole = [484850668, 2183462722, 0, 2495063838]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: list of byte = [195, 169, 230, 151, 165, 230, 156, 172, 240, 159, 152, 128, 120]
+    let given_2: whole = 1
+    let given_3: list of whole = [0, 0, 0, 0]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: list of byte = [111, 113, 112, 113, 110, 118, 102, 114, 113, 121]
+    let given_2: whole = 4
+    let given_3: list of whole = [3592816750, 0, 1107480487, 3123994239]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: list of byte = asked_hex("3265a0d0e0a283fae92ec823c73fc3002d7d89d336f4d3a94096")
+    let given_2: whole = 2
+    let given_3: list of whole = [0, 0, 221674694, 3743598012]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of byte = asked_hex(
+        "737978616c636d6b7777736a6661746d696d7a66786e73756e6d6d666d626a70",
+    )
+    let given_2: whole = 2
+    let given_3: list of whole = [0, 2683924393, 1136742936, 1575299857]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of byte = asked_hex(
+        "c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e6",
+    )
+    let given_2: whole = 1
+    let given_3: list of whole = [1240656179, 836007457, 1697815840, 331180538]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of byte = asked_hex(
+        "c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e69cacf09f988078c3a9e697a5e6",
+    )
+    let given_2: whole = 4
+    let given_3: list of whole = [0, 0, 0, 832440606]
+    let said_here = dirhash(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of byte = told_4()
+    let given_2: whole = 2
+    let said_here = enough_free(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of byte = asked_hex("0018000000600000cc0400004354000034130000010000000000000000000000002000000020000000080000000000006edd2a6b0000ffff53ef0100010000006edd2a6b000000000000000001000000000000000b0000000001000018000000020000000300000011fe3269cc3840ca8309ff94391894c5") & asked_same(86, 0) & asked_hex("5f") & asked_same(29, 0) & asked_hex("d608c3474d654c4e9bd95c83c87a75b8010000000c000000000000006edd2a6b") & asked_same(80, 0) & asked_hex("2000200002") & asked_same(231, 0) & asked_hex("c906") & asked_same(438, 0)
+    let said_here = ext_geometry(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of byte = told_5()
+    let said_here = ext_geometry(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: list of byte = told_6()
+    let said_here = ext_geometry(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: list of byte = asked_same(64, 0)
+    let given_2: whole = 0
+    let given_3: whole = 4
+    let given_4: whole = 0
+    let given_5: whole = 833825
+    let said_here = extent_added(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of byte = asked_hex("0000010000000000000000000000000002000000af7801") & asked_same(41, 0)
+    let given_2: whole = 0
+    let given_3: whole = 4
+    let given_4: whole = 2
+    let given_5: whole = 96433
+    let said_here = extent_added(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of byte = asked_hex("00000100000000000000000000000000010000004e9b03") & asked_same(41, 0)
+    let given_2: whole = 0
+    let given_3: whole = 4
+    let given_4: whole = 2
+    let given_5: whole = 236367
+    let said_here = extent_added(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of byte = asked_hex("0000010000000000000000000000000000800000649702") & asked_same(41, 0)
+    let given_2: whole = 0
+    let given_3: whole = 4
+    let given_4: whole = 32768
+    let given_5: whole = 202596
+    let said_here = extent_added(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of byte = asked_hex(
+        "00000400000000000000000000000000008000001f1c0a0000800000640000001f9c1a006580000001000000839c2a006880000001000000849c3a0000000000",
+    )
+    let given_2: whole = 0
+    let given_3: whole = 4
+    let given_4: whole = 32873
+    let given_5: whole = 4298808453
+    let said_here = extent_added(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = told_6()
+    let given_3: list of whole = [169305432, 32769]
+    let said_here = file_plan(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 3152379290
+    let given_3: whole = 2096943672
+    let given_4: whole = 3192825244
+    let given_5: list of byte = asked_hex(
+        "054549014f450f11cbba63ebc60d1dc3fc1901c92c426ec02bbdec2dfdb0a582b1225a723c00161a40f6a756785c46a6c988e34a24a0d7bafbfc8b788ecd74f2f9c4994a1a06e031e378363c84350f17c3aefbce3f476ded78d2bd82c17a3eec8d8c93ac197911755d2f8d844df3020cf4853454b83b757b7189f0d158c253b988cd42dcbdaccfd4718d1434b66931c9c0171d672b3127adc45795aaa5980d3f25693db15efe85d4f5625210f8a372304ce8e1345068b277f93c1a98273faf50ece9942917e1b4bd7218d0b3cabf1c5036a0d7eef3f0fd6cfe1b315f3359830e0cd6694db9641e0c02c2710b49e946dae368fcfb1e98df946575bf086ae0adea5d036bed18d4b994b74a04dc0dfd4e9011498bcc81f47d4769dd6852c0bbb80d13a910348c2fa1466abecfae5fa79ae3e023290fef3caac50eeefdf46bfdfafdf8dfc68b3e8ed7428691c855d3f6f5780acc6309bbdcadf251fd1e88b54a78ea17e504bc4549617dfd3cdaa5728447e912d67fd5ea73e1e6a568cc81de55e91cca5d871898ddde6fe176362cb48910826733afde198baad31ccc33e7baf99cb98c4bffb21b791d7d0fe1247ecae32eae8faac152ee6f17a10e9495b83ffd0e26f627f93cdeafc8eb5c6e88cf021a1c4a3e2a8c7381340ef8bf4e3294d3c2ddca9b6c0e98419ddcb7e29f82dfc085e40121532b0183ae135bcbc805058f72d489b829a1663c3c3a06f443b5fe8da44d53bd089ee3b26de3127862c4c3cc05035db91c24bc1101b1beb93eea85ca11b9f01943d1d2394f077b9110fecb4c08881317d3f6af12fe7de7520af49772106cee85445c20228ac5be717157d95ab8cf1830127606846b179f0c6084c544584a4e88c318ae5177a52ec81f97a84ffff217a31012b04df5b24193e455a34448a899405aeeb97ce2513d1d850e5e96c91cf007530f89c0bdac0be37262e87d0b13293d07b1f879effaa1c0a1c6e56cfc733941cf30ace164b8fbbac37a8ce5782e4c285c604848eec1c2492d65bd8413d59c6ba76a2e0c5ae06d7d1bdf420aac6191288a5b75af529cbb50f8610b558daaf386a3cac12c1e94499718bc1f43e1684a9a13c5466022266076ea3b4b559de87f155fc74aa08730f2052d0b61b71e62ac1d8306c0ff44ac1f77cd20e045f1ee8d94196fcb6efe7307bd5876868bb03fc318ccc93a68fa6f2dbb30e2c570e4d56a44ca177fe7086a40e60f1511931270522e223c7c02e45f514d25598f140c4ca86161f3045c566eb2a318b625adcef17682258542586e629e4df7d4b78047e5fa81a2b904280818a615b91e1ed2af9427d38203b3c2b364fe1981d6b770c013fb24a45983e425a732b847b3a4cda6e77eb0199504c027a3663adae9126ec88bd25bc5e6c7b407473fdf3494a1b8b5b885200cda05d38af362ecc58cc5185c6460",
+    )
+    let said_here = folder_sealed(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: list of byte = told_6()
+    let given_2: list of byte = asked_hex(
+        "6f6bab042204dc9524548e1501b7301cce0fa9e00b3d63416d714110fac5828bd8a13e1ace4ba98823d1cc7de72832fc01db3e6688c554b029e9d4cfc4138ddcd59cdf6c24a46991f80b45b944ea9fe00f59b1a48fcc5f5191f86dcb8853fdeae5d465cf1056ccf30c6220feed14e8cb30ec0961c1e061e1f2cfc63325e55a10321ea03535dfe22533ab4040383214a0f792277165a5447c2490a7fa6565f33c182eeeb9a2656529413931ebae0fd1ba3f6f513fd77c68be6d2db798a9fe954e5852b479c5dcd95af2a762fe85781e9243530b677b6d55619f145a00e60167572307ed0e38da3f031b059d22a499f69d6a7c0c9cc94246ea53b9ae7b7d3981a2",
+    )
+    let given_3: whole = 454514317
+    let given_4: truth = true
+    let said_here = folder_touched(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: list of byte = told_6()
+    let given_2: list of byte = asked_hex(
+        "0339033333b1c457470f3569c75472d0950e983d250b3f5375c5e7fdbb9869d5accf8c299134ce654b57dd30da091fc7224064e2854404be95e415cd38c221675b114b4d1d6be1041ebad5485a36e2b952f00b2b51f1f8f154e45153edb6138b30a42949e1f829bb443240644c26c439916ca4b5a28d0c8ab794e3f85bdd66b61139b9d6355315ff0c986f1133d11ee6c53aae67fb3450782cf2d14ef63119d524bead3e00042890fb02ba49d95e7872ee8dbc55b3b829c34a9e81966b5557a9ceb7a62503f1389ca9a233bf1ec45175cf6ad2739bcca1901b0369fd0e24c8290fdf0210a82b1d4d9bd681b26399168c45e9d42dcb24ac1131e9e24de5e62341",
+    )
+    let given_3: whole = 1279099281
+    let given_4: truth = true
+    let said_here = folder_touched(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: list of byte = told_6()
+    let given_2: list of byte = asked_hex(
+        "0612924d4f47b5b87d5db73e56e06d79dfcab35ed42f29f13470e8fd5cbee91062e26b055fd9c2cf12b6cf864f6b5f7185c01f0bdba44bad9cd776048445614dfbbcc150e0b18a0daf5e22049093061a6810daa93aba253111c1e8a944fcd9de45c766ac6979196b33b58eefd09fbc25616f031dd91c1e8497fc8f1a14304a8285503c7e04928f28dc477769899865d748ee294f3f2fdb2e9ced4aae7f5945dfe0398938b0cb32b295327422729c5707fbc061afe2ef42e2478d1808a80911d3ac273151a56276ce2b8f3662522c3cc489b22f895cded5b8217da3fee59e5bc17a5850aac7f22b639538d2a7dca168929f7a00d4ffca9dc869f3c6570501bb94",
+    )
+    let given_3: whole = 351852579
+    let given_4: truth = false
+    let said_here = folder_touched(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Geometry = told_9()
+    let given_2: list of byte = told_10()
+    let given_3: whole = 1
+    let given_4: list of byte = asked_hex("0221000003210000042100007f190008") & asked_same(16, 0)
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Geometry = told_9()
+    let given_2: list of byte = told_10()
+    let given_3: whole = 2
+    let given_4: list of byte = asked_hex("014000000240000003400000fe1d0008") & asked_same(16, 0)
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: Geometry = told_9()
+    let given_2: list of byte = told_10()
+    let given_3: whole = 7
+    let given_4: list of byte = asked_hex("02e1000003e1000004e10000fc1c0008") & asked_same(16, 0)
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: Geometry = Geometry(
+        block: 1024,
+        inode_size: 256,
+        inodes_per_group: 16,
+        blocks_per_group: 256,
+        first_data_block: 1,
+        desc_size: 64,
+        incompat: 210,
+        ro_compat: 123,
+        first_meta_bg: 0,
+        groups: 32,
+        blocks: 8193,
+        size: 8389632,
+        label: "",
+        unclean: false,
+        version: 4,
+    )
+    let given_2: list of byte = asked_hex("00020000012000009901000010110000ec01000001000000000000000000000000010000000100001000000000000000cfea2a6b0000ffff53ef010001000000cfea2a6b000000000000000001000000000000000b000000000100002c100000d20000007b0000003f748699175d4fb7a5cb379f166f5e17") & asked_same(104, 0) & asked_hex("0800000000000000000000008a71743c0eef46afb3cc17e668e79f65010140000c00000000000000cfea2a6b0af301000400010000000000000000002212000000000000fa000000f9000000080f0000f3010000f900000008100000ec020000f90000000811000000000000000010000000000000000000000000002000200002") & asked_same(23, 0) & asked_hex("410a") & asked_same(206, 0) & asked_hex("cf04") & asked_same(54, 0) & asked_hex("0c") & asked_same(383, 0)
+    let given_3: whole = 30
+    let given_4: list of byte = asked_hex("011e0000021e0000031e0000fa0010000000030000000000000000001000b7c1") & asked_same(32, 0)
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: Geometry = told_11()
+    let given_2: list of byte = told_12()
+    let given_3: whole = 0
+    let given_4: list of byte = asked_hex("030000001300000023000000000000020c00000000000000ec0cf90b0002ce5e") & asked_same(24, 0) & asked_hex("783b445d00000000")
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: Geometry = told_11()
+    let given_2: list of byte = told_12()
+    let given_3: whole = 1
+    let given_4: list of byte = asked_hex("040000001400000023020000000000080000010000000000ec0c00000008724c") & asked_same(24, 0) & asked_hex("783b000000000000")
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: Geometry = told_11()
+    let given_2: list of byte = told_12()
+    let given_3: whole = 15
+    let given_4: list of byte = asked_hex("120000002200000003200000fe1f00080000010000000000546600000008a36e") & asked_same(24, 0) & asked_hex("f4ee000000000000")
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: Geometry = Geometry(
+        block: 1024,
+        inode_size: 256,
+        inodes_per_group: 256,
+        blocks_per_group: 1024,
+        first_data_block: 1,
+        desc_size: 64,
+        incompat: 41682,
+        ro_compat: 1131,
+        first_meta_bg: 0,
+        groups: 96,
+        blocks: 98304,
+        size: 100663296,
+        label: "many groups",
+        unclean: false,
+        version: 4,
+    )
+    let given_2: list of byte = told_5()
+    let given_3: whole = 25
+    let given_4: list of byte = asked_hex("0b4000001b40000062420000ff03000100000100000000006f41000000019538") & asked_same(24, 0) & asked_hex("c995000000000000")
+    let said_here = fresh_block_bitmap(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "2e1ae27da57c9095aa752901d5e2ad98b12cb4376f4d1bedbc4b1b7d0d7d2db3c88df6e9e8f54464748a0500c3c602004119551f17eb529611296b71b53e00a841434dd7f00721b97a4e380e906fb7ea351bebceb3b8e7262616044caa05017b198b2a0c56205a905b914228d0d5daab26e69d1c041072e01fc57662ca6f01bf1a0018380036487e4c7a72c26331adce19df2a78ccbff6cf34d4cd2252e0a5380c0efe35db82e34c20e001b7ce7d9752264890ffc6852282fbfc759912c475e9a44fc1dc07fba8e7c867492dbf982bfdfe251fa9c85be7fcbd2c5cc617a32c84a95a78a2f3f897c8f5402a2220666c181004a42703f1e09938b4811690dbfa15",
+    )
+    let given_3: whole = 0
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "a3989f9e5b89aa210da336befbc283808f08e2b994272329d16ef4f1e6a5622a04365c56905dd1fc1b8901009add0200b475f5d8e150aaa9a41f6dfb6c9841f16ebc4569f94864dc8bb4e9ba491d5d0b034ff3a2352579ed2270be9510ce95727cb62b7fab8c21ef909f6ac0254919dd229e17fdb8b3826b55cb2cc0079310b24d03e3cc657571ab42c427851654bc81fac954ec6f775b7b211de75484ffe0077d4d55772f1b072fdd167894e926e4bdecf7a84117db94b904ecd5b84d8bc2570f53531f33f7d0bde44315a9ac871e9c33774123b7965141cd46f4c58cc38c3105afaced52d4cd9263ff32a49f20fa4101f12654b22917678ddefbca35a78ad7",
+    )
+    let given_3: whole = 0
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "a479459fa6c36a50ae7f37a16cd259f9e4bb1652ea299b581acc89e21995144cb0a51a92d9727aba2d7f000027970100006222cc9f06020a0a3ee48f6e94170b7f295fa13e8ac5a2c5b287b4fb50b871892efe4dfbfae5068c5dd15ab2cfbe67c746ce7757b774d83fad5e98af70ca0d11b5f895f423178f62f6c3b2d17870a2f168c649175d4371438dfab3b49120043a3826e0296d2161b722c83dcd10eeed1e6eb845ef4ca64551bb6690aba2d18c973caed552d6c56654381ef0c386a9c04bfbaa4503936094e77e62ca6bb376ba5767e54a0678e489601cb62f339732fa312b85dec18c41e59635652ba118c8e9c6f762887d7f33e1544c9a235dcd365e",
+    )
+    let given_3: whole = 0
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "b9588ce944f2edb0d3942b599f02ae87629a2faf3e6a284e26d6777b21311b7135b1dcf192dd7ca0297702007a4201004620244e285c5e9c43abc293feaf0cb2358d740684691d6dcd6474d8199574b87f0b8f18ce5f6fa508f0af0088bf9e35f1c8bdda95aa9d9c7bdf5652385aa2ab3cdec576b8ddb08f28ac85388cd960be9780556baf58ee81f4d50872fc6765a152ec8f5c74d25b0979d95afe619504f08d78aeb90c881b9fbadbd01b59f7480a6cf0e70008b645f5b4c3ba1553f174c059eb987df31cd6ebac4399482a86a11ea4cd4a767ce4919cab8c1739f5b4f53cd043113529179d54f4034b63f514d4ad187efebb5c4e72b43fabc60159c3665e",
+    )
+    let given_3: whole = 0
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "c8211f51455d37fbf8c904c041216b83fa99144e1aeaa94ca6fd0cd0c348da1f3d4f1b618d88a30e4af605005450010070b0edd09554889710ccc3103a7aa099c24ffb525446a619137f93b6f5022e9e5fb98a8380e1b4254373c7505ea2b1baa17258dc953e620efa898221adac95d809336fc9829546e42907e54ea833a1d225b39ab5e8110f211d51bd0670aacf66fe33576bf744987945cbea615b279b5e3adc538b5856327e188299dc27416b9756baf566dcb93aac2b85ec4d0fbdb0f594cb4ae21b27d3cecd6a36ca19e9183a08e4c3ec3beb6eee7bdbe6ed8e07fd84d1c41bf582ef5a62b8cf16f673d5ea9fec2b3dd9248aa5006cd8db26f80773d3",
+    )
+    let given_3: whole = 0
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "8faa7127adfa47f73696f7fcc16a8e01793f8fbcb76e0a521428ce536b6b8572725cb88376985767873000005ae6000068801d43c134d855651975218b9cfbe0fd264068a483b09788bfa4079f64f6e36e30ec1fe19ee9c63b413bb37ce47f2d35f326dce35c5824766a98dbaa451b771591a2276727e9385ea21f1b0747019baab9903d41f57454bc49d79c4135d9002a1c26a6d3b4df10f8ede8479330189819b16c384ea4231b6f9bb2d1ce17a39445a14e166044a86bc7c6eda06b495bb9f47db17e3092cd68a64959edcab10ea88d26a89f1430eaf396c170d8494ddd1660e81f7dc34c362c2248cefb262206c099463472aec968fa97c8cf4afe89cad9",
+    )
+    let given_3: whole = 12
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = asked_hex(
+        "44b2810a469c115fcdd6b7647c8235a3a0c1fac39297aa7db54010c82731efb667dbf487fe516b99b4390200293b02002599704838e03b3d3f270d435323e1266244dc6dc31a462042b87b150b3d85b4cb8217dfac79a14ea6a7eaa16a98412df984ad38aa41e19c97b249eb90bd42fc979a3593b669a5c4e9a2c5328c7177838219454d6b5f334d2b5bb16a7078f0697bc75a045212d283a82bff8e1723a75eeaf586bb346646a69d28e44317d150f6bdaa99928fe23dfd2af4bfaa916ed61d29e918945be5964df784e520ba39e5c8d97668eae1a4ebe07df3f6c7e8cf7218f05745d3bcf3e697b09382ef5e3a488c57d934744ec071bf0446c85f4331b5c4",
+    )
+    let given_3: whole = 1036
+    let said_here = growable(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: Geometry = Geometry(
+        block: 4096,
+        inode_size: 256,
+        inodes_per_group: 10240,
+        blocks_per_group: 32768,
+        first_data_block: 0,
+        desc_size: 64,
+        incompat: 706,
+        ro_compat: 1131,
+        first_meta_bg: 0,
+        groups: 1,
+        blocks: 10240,
+        size: 41943040,
+        label: "",
+        unclean: false,
+        version: 4,
+    )
+    let given_2: list of byte = told_4()
+    let given_3: whole = 5312
+    let said_here = has_room(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 187248385
+    let given_3: whole = 4165434713
+    let given_4: whole = 33916387
+    let given_5: list of byte = asked_hex(
+        "271b03432f1349717e000100f5dcc52ac4a3f0b5acb770c07bc3907f47a14a98d108c8576729e1783ca62feb5a000c8c33452337c99835190f134b137d0987285c08d6cf40c02933f1e4e114a82fc1709c75e9440c5c38c8a79655db12d45f4957278bf06983bcfb02c29dce6fdf127e9eb3f80d31f1c09568e01707b120c84589f075756113bd341806cc5f17151fa54202401ee0d9d4b5208447f56a00f8611b33eb3222d887386cd21585709e831a805f43c9320848e6f5da5d63dfd2a3dcd3567c30e2e9265240c6e1f659abaa914676ee6927b79c9df2259142e6798f784220f673631f1f8f54ca151547ef8ad326343a80e14e628665974a36faf72cce8d10cc7735c10ca433fd6066fa234b876e34909398cbdc01bb0426e8516d058df04b11b3129475156987fa0b9740e2dd1ef493daf782b3aa9bc8d7b4251fcbc0d9647898b9b2d5d8a16efc81b845b76cca6bb5ac5d1d6945aff0c59a338914786cce3dfddcb1982f3973e7ce9f243896e3483e5e9e170b05e3c6bbaa17b364868d980dfd5c36f6477f51d5f8e508b0dffce95c3ca61f6baf6a224a74064cc6bd64f45987f807e30028eccdc07ffb24e4d5bc73b950529699eecb3a12584ad8450f67efd6b1a241476b455d716d135ff3e819e160fab5fcf120acc73a8a75b93a64f4f738cc03091b51658b0674027862686ea269b988232715ed92f56698c104325e5ed67fe1269c5daf926d2dd5c0318f9e7bb7fad1368c776b471d550b7bdd82cbca9d047e9af53672de15ff18f6a102a6c5129e1bc326d8af543ac6cdea7b375f4d7dcfba519faa21b1406a942143ff9a630f9152c405bdeedbbe0b576d49c7ea47e9a8e5700eecc526141a04e611e99629b3fea9823bf7a825018d662004fa05458daed7aa81f239470bf32e3adee3e6c33c424c1472844bdd34947511dff6a72e1c7cccb1fab3947bc1ca77e7be97aca304008425bd46bc393161d536643ae8cfbcc542f62feba6d746d28b566c2af623f790bde035a98ea1fe75b738d8b5d4591d23bbc62b3dc7866f1b19cb78d867051929bbc6bdd08d48a479b9f84d1f7fbb64bae3362ebed1d67b550f31b11eaa5197d0c72892c5da1bcfdeadd81909b544d497405e345a06282aa0ed7e704cdc1d95e4f5c6b9d4a1cae9e6450789dea542cad74cbcd1a4c1b6c79a9930f885101c92d1043ea0ed9cd90aac4b3175fffc214bc7f693868db8711f5bbb02ead1865b7365a5663e0a8c5b01970a7058aa8f9c11c7b61567a9b8e9246e3c200cf42793ee0d614f9542083cf845771585e0c11c84db94dd1cb6e55c6a3ce60d8dced56c62a0ff5862ea7533e758e80975a3ccbd9ee966f6e99e0755658b54d27bdd4286c35c181ae22db1ce592de594a79c574fe716a409f59ca3c2c5eea12458f053ef149071ad50221206e837d7028a",
+    )
+    let given_6: whole = 8
+    let said_here = index_sealed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 3152379290
+    let given_3: whole = 2096943672
+    let given_4: whole = 3192825244
+    let given_5: list of byte = asked_hex(
+        "054549014f450f11cbba63ebc60d1dc3fc1901c92c426ec02bbdec2dfdb0a5827b0007003c00161a40f6a756785c46a6c988e34a24a0d7bafbfc8b788ecd74f2f9c4994a1a06e031e378363c84350f17c3aefbce3f476ded78d2bd82c17a3eec8d8c93ac197911755d2f8d844df3020cf4853454b83b757b7189f0d158c253b988cd42dcbdaccfd4718d1434b66931c9c0171d672b3127adc45795aaa5980d3f25693db15efe85d4f5625210f8a372304ce8e1345068b277f93c1a98273faf50ece9942917e1b4bd7218d0b3cabf1c5036a0d7eef3f0fd6cfe1b315f3359830e0cd6694db9641e0c02c2710b49e946dae368fcfb1e98df946575bf086ae0adea5d036bed18d4b994b74a04dc0dfd4e9011498bcc81f47d4769dd6852c0bbb80d13a910348c2fa1466abecfae5fa79ae3e023290fef3caac50eeefdf46bfdfafdf8dfc68b3e8ed7428691c855d3f6f5780acc6309bbdcadf251fd1e88b54a78ea17e504bc4549617dfd3cdaa5728447e912d67fd5ea73e1e6a568cc81de55e91cca5d871898ddde6fe176362cb48910826733afde198baad31ccc33e7baf99cb98c4bffb21b791d7d0fe1247ecae32eae8faac152ee6f17a10e9495b83ffd0e26f627f93cdeafc8eb5c6e88cf021a1c4a3e2a8c7381340ef8bf4e3294d3c2ddca9b6c0e98419ddcb7e29f82dfc085e40121532b0183ae135bcbc805058f72d489b829a1663c3c3a06f443b5fe8da44d53bd089ee3b26de3127862c4c3cc05035db91c24bc1101b1beb93eea85ca11b9f01943d1d2394f077b9110fecb4c08881317d3f6af12fe7de7520af49772106cee85445c20228ac5be717157d95ab8cf1830127606846b179f0c6084c544584a4e88c318ae5177a52ec81f97a84ffff217a31012b04df5b24193e455a34448a899405aeeb97ce2513d1d850e5e96c91cf007530f89c0bdac0be37262e87d0b13293d07b1f879effaa1c0a1c6e56cfc733941cf30ace164b8fbbac37a8ce5782e4c285c604848eec1c2492d65bd8413d59c6ba76a2e0c5ae06d7d1bdf420aac6191288a5b75af529cbb50f8610b558daaf386a3cac12c1e94499718bc1f43e1684a9a13c5466022266076ea3b4b559de87f155fc74aa08730f2052d0b61b71e62ac1d8306c0ff44ac1f77cd20e045f1ee8d94196fcb6efe7307bd5876868bb03fc318ccc93a68fa6f2dbb30e2c570e4d56a44ca177fe7086a40e60f1511931270522e223c7c02e45f514d25598f140c4ca86161f3045c566eb2a318b625adcef17682258542586e629e4df7d4b78047e5fa81a2b904280818a615b91e1ed2af9427d38203b3c2b364fe1981d6b770c013fb24a45983e425a732b847b3a4cda6e77eb0199504c027a3663adae9126ec88bd25bc5e6c7b407473fdf3494a1b8b5b885200cda05d38af362ecc58cc5185c6460",
+    )
+    let given_6: whole = 32
+    let said_here = index_sealed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: list of byte = asked_hex("0000000000000000fe0100007801") & asked_same(4082, 0)
+    let given_2: whole = 8
+    let given_3: whole = 1248634306
+    let given_4: whole = 4096
+    let said_here = index_step(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: list of byte = asked_hex("00000000000000000600020086020000e03d05005a03") & asked_same(4074, 0)
+    let given_2: whole = 8
+    let given_3: whole = 0
+    let given_4: whole = 4096
+    let said_here = index_step(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: list of byte = asked_same(32, 0) & asked_hex("06000200a5010000e4630f000a03") & asked_same(4050, 0)
+    let given_2: whole = 32
+    let given_3: whole = 1008614
+    let given_4: whole = 4096
+    let said_here = index_step(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: list of byte = asked_hex("00000000000000000600070003020000641e09004f0100005ca51500250000001cd82b0035020000d6c5300041010000ce863e004b0100000a095b000703") & asked_same(4034, 0)
+    let given_2: whole = 8
+    let given_3: whole = 0
+    let given_4: whole = 4096
+    let said_here = index_step(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: list of byte = told_13()
+    let given_2: whole = 2359322916
+    let said_here = marked_busy(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: list of byte = told_14()
+    let given_2: whole = 1103879791
+    let said_here = marked_busy(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: list of byte = asked_hex("002800000028000000000000170000002e250000000000000200000002000000008000000080000000280000000000009654d1fc0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c60200006b040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("d41adae70000000000000000000000000c") & asked_same(379, 0) & asked_hex("446555e7")
+    let given_2: whole = 0
+    let given_3: whole = 1
+    let said_here = marked_done(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: list of byte = asked_hex("0028000000280000000000003133a6862e250000000000000200000002000000008000000080000000280000000000007f0862700000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c20240006b040000d1dd2ef41ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000010000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("64791bc10000000000000000000000000c") & asked_same(379, 0) & asked_hex("c8fa7268")
+    let given_2: whole = 0
+    let given_3: whole = 0
+    let said_here = marked_done(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: list of byte = asked_hex("00280000002800007961901ed32d4ea82e250000000000000200000002000000008000000080000000280000000000006fdecb410000ffff53ef4e240100000078e72a6b000000000000000001000000000000000b000000000100003c100000c60200006b000000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000030000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("4479824b0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 9294
+    let given_3: whole = 0
+    let said_here = marked_done(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: list of byte = []
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: list of byte = [98]
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: list of byte = [109]
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: list of byte = [112]
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: list of byte = [113]
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: list of byte = [115]
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: list of byte = [119]
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: list of byte = asked_hex(
+        "616265766c767a6e676b786875676975766d7a6666756a677865707a7473716d6b7a696261627661706a7a6d6274776b7071717061700070766d666f6b67776c74756b707a73727a6b6a6167736c696a75616e76676166626b73766d7167617565617a697a6f687377656878007a6d766d676d6f76667572756e6f686f766a6c6866736a737a6c6463746576787278686579646e726d62637877727a7a626572646361676e6a766d6f777a796a7663736362627a7872746b64727369686a6577706e647a74796e6a79757169707661757766727a676c63687179706763616874646171777564676e7872656a797a6a677a647262706e62766a69786b6578",
+    )
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: list of byte = asked_hex(
+        "6d77626f7565666f79636d7864656b706964786e6e6a716e757066777872756272646662706b7264786869627176796866686c71736c6c726a6569706c73677471656b6e7a6d646b667965696a797a6a61616a6a776f682f6f67686d676d62636b646470616470626179636c62796673707972747a7076687a64686e736f64727767647a6a6d626d67686d6d6f6e72766c647975686d766f706f6276667a6f6e6a697166687773686a646a776269612f67776b6d65656c6c647771666a75796e6e7a6f767279636d61686c756270716a687879636b70766c6c756d6a677979662f776163757476786b726c75787a616f757963717372786569696d736a79",
+    )
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: list of byte = asked_hex(
+        "61637564616e7364756c7864776c6b6a6867627179696b7178636178766f7572796b76647765756c716172767576777a75697a716c646e716e677a637765656f6166676a746d6e776f6b6870667377647261666465667478687473746b6c7173676d696b747378676c677a716e696266676e6d746c68767475776d70646165616b657561626f676a727076726f7378726b64796a636d6e77767278677a746b6d71766b72746665656178756c6b6f75696766717a6a6c766e7464746f6278717766646877696d696974646462696868696e676b646669736c6b657467626f676f67696a796a6f75706169646e6a79697767756e6d6c6c706162676b6376756c6d",
+    )
+    let said_here = name_fine(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: list of byte = asked_hex("fa06000034000401687a7568") & asked_same(40, 0) & asked_hex("570f000000040d016b6a64657a757773757263726f") & asked_same(951, 0)
+    let given_2: whole = 1024
+    let given_3: whole = 28
+    let given_4: whole = 28485
+    let given_5: list of byte = asked_hex("c8908ec37a95a3e583cab360a13d9d420d")
+    let given_6: whole = 0
+    let said_here = name_put(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: list of byte = asked_hex("b3030000200012006a72636a756f6972796c646a69647a6372730000000000005c0f00001c001201747565786e716266697a676a72786474646c00006f08000007002102727667766a706c7677636466636c6f626e6e797477737971656c646663656b6877") & asked_same(923, 0)
+    let given_2: whole = 1024
+    let given_3: whole = 12
+    let given_4: whole = 14824
+    let given_5: list of byte = [183, 248]
+    let given_6: whole = 2
+    let said_here = name_put(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: list of byte = asked_hex("0e0f000018001000747a747763696666626b68777376746ec8030000340026006e6474726676616b77716869766b7176686464696c6171786e756e74627873717962696d686b000000000000410500000004230063796e7a706b67767575776873736566666a79626c636363726d6f7764657974696f79") & asked_same(905, 0)
+    let given_2: whole = 1024
+    let given_3: whole = 12
+    let given_4: whole = 54119
+    let given_5: list of byte = [234]
+    let given_6: whole = 2
+    let said_here = name_put(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: list of byte = asked_hex("0000000028001e016a6f6a776e70686c6d66747172656a646d67727864676c657768716f76760000a70600001c001c02656f616874656e666f647a6c717a697a726d6a69590e0000100007027067696d687a7600a7110000a00314006b6b636a7a6e617563736e6d7769657263746271") & asked_same(912, 0)
+    let given_2: whole = 1012
+    let given_3: whole = 24
+    let given_4: whole = 4277
+    let given_5: list of byte = [
+        211,
+        62,
+        156,
+        51,
+        201,
+        245,
+        176,
+        159,
+        251,
+        94,
+        128,
+        106,
+        225,
+        240,
+        47,
+    ]
+    let given_6: whole = 2
+    let said_here = name_put(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: list of byte = asked_hex("9d0300001c00140174646e72757873646e707271797066667665636900000000200017026f6766706975766f62756b69767278796b677279777877001d040000480018006173676b61746877756e6c68757761786864697279696177") & asked_same(40, 0) & asked_hex("f90400001c000f0064727176766c7066697074666b6d6500000000009c0c000018000b026b676d76627165647a65750000000000cf120000180010016372726c636c7766766b7a7974646d756401000044001400727266697861636e667372647771676977686574") & asked_same(40, 0) & asked_hex("570500005400220078766277696d736c6a786369736668707071666d73626963786d6f6f737966686a74") & asked_same(46, 0) & asked_hex("3c000902647264687678727864") & asked_same(43, 0) & asked_hex("1e0b00001c001300617768726c6b78676d676a72636e6e746e6d6c000000000010000502766f646c630000003c09000014000602637574706d690000000000000000000044001301616d6f7a7a727a716467616c61646574776376") & asked_same(45, 0) & asked_hex("200016027973676a62746c6b677a6f706d6666716d6175786c6300000f000000580025026264776a6978787975726c7a646f7375796170716b676e68676e697a7471746c6d65776a65") & asked_same(43, 0) & asked_hex("8a1100001c00140163757865787a79657a63717a6a7577736b657079221000005400220067766763616d66666370647470646c6d64636e796d7468686c616276766767796978") & asked_same(42, 0) & asked_hex("5706000018000f00686476626374666e6276726a73716d00cb0b0000cc0018006563796d656a6b766f6d63667479626a6572776571766b72") & asked_same(184, 0)
+    let given_2: whole = 1012
+    let given_3: whole = 204
+    let given_4: whole = 328
+    let given_5: list of byte = asked_hex(
+        "e6a4cd9ac01f09a0eb628fbfafcacdb60d7f46baee14bfdee1d4817e5071f818cdd3514616b451c9c7f7fa98e1c29d72dd85ded6fdbeeabecbc7a6bdd09749cc98188abfbee8fafcb2d1a7c8c733b3bdecca0d852ec4869646bef54f1f8fb9fb3727d375f25847b95013a9dba35144c29c2535b5878e4687bc4dcfa91e3a2de76da9988a8999dc9d312f6c6fa569b3efb39404b2ff63f7b7a1b7da60febbd0a29aa36fc3b792a96797f1bcf5a4f7c2bfedabe1f8c53244aadbbb8317aa4d8b900c9d",
+    )
+    let given_6: whole = 1
+    let said_here = name_put(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: list of Name = []
+    let given_2: whole = 4096
+    let given_3: whole = 12
+    let said_here = names_block(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: list of Name = [
+        Name(
+            hash: 0,
+            inode: 29101,
+            kind: 7,
+            name: [118, 192, 214, 161, 203, 212, 143, 89, 195, 12, 92, 187, 189, 219, 208],
+        ),
+        Name(
+            hash: 0,
+            inode: 17621,
+            kind: 1,
+            name: asked_hex("afdd27e76c8eb7299f91e5dff6b29d6dcbc8d4b63fe2eeb2a3c6ccc183"),
+        ),
+    ]
+    let given_2: whole = 2048
+    let given_3: whole = 0
+    let said_here = names_block(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: list of byte = told_15()
+    let given_2: whole = 1
+    let given_3: whole = 1024
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: list of byte = asked_hex("0028000000280000000000003133a6862e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c20240006b040000d1dd2ef41ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000010000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("64791bc10000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 0
+    let given_3: whole = 1024
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: list of byte = asked_hex("002800000028000007000000de203e692e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef03000100000078e72a6b000000000000000002000000000000000b000000000100003c100000d20200006b040002d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000948220472000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("325558ac0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 2
+    let given_3: whole = 4096
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: list of byte = asked_hex("0028000000280000d26b0d005f7005002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c20200006b050000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("d19f28bb0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 2
+    let given_3: whole = 4096
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: list of byte = told_16()
+    let given_2: whole = 1
+    let given_3: whole = 32768
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: list of byte = asked_hex("002800000028000000000000bfaf93992e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef01000100000078e72a6b000000000000000002000000000000000b000000000100003c100000c22200006b040000d1dd2efc16c043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000020000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("b8cf9b5e0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 2
+    let given_3: whole = 4096
+    let given_4: whole = 4096
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: list of byte = asked_hex("002800000028000000000000df5d0f002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c22200006b040000d1dd2eec1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("ee4169e40000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 1
+    let given_3: whole = 1024
+    let given_4: whole = 4096
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: list of byte = told_13()
+    let given_2: whole = 1
+    let given_3: whole = 65536
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: list of byte = asked_hex("00280000002800002500000007e902002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef01000100000078e72a6b") & asked_same(16, 0) & asked_hex("0b000000000100003c100000c20200006b040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("8cfcae9d0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 2
+    let given_3: whole = 65536
+    let given_4: whole = 512
+    let said_here = refusal(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: list of byte = told_13()
+    let given_2: whole = 4096
+    let said_here = room_for_files(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: list of byte = asked_hex("00280000002800000f02e7654c0000002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c602000069040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("544a2ba60000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+    let given_2: whole = 4096
+    let said_here = room_for_files(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 187248385
+    let given_3: whole = 0
+    let given_4: list of byte = asked_hex(
+        "e9bcedf8cf4466fe533ffd5ca8a7aca922ea712d87bc93429ed19ead56aa6f2b",
+    )
+    let said_here = sealed_desc(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: list of byte = told_17()
+    let given_2: whole = 1094980300
+    let given_3: whole = 0
+    let given_4: list of byte = asked_hex(
+        "d924f25fdf9ecbfec590c18aa1ae65e90a542e627aae21a1461a3ab6efd2c348",
+    )
+    let said_here = sealed_desc(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 615262665
+    let given_3: whole = 0
+    let given_4: list of byte = asked_hex(
+        "652b65f90e4242b0b1721aa449438dccabc847c97c5c68dea7069a271b65b3149e99086cbca130069811390f31c1629c672b3133c580c57018e4f18c953c40d2",
+    )
+    let said_here = sealed_desc(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: list of byte = told_17()
+    let given_2: whole = 1563107293
+    let given_3: whole = 1
+    let given_4: list of byte = asked_hex(
+        "277b8934c4ef7480ed4a126af091f86745233ba57e427006b6b798b150fc492b1f6dcf520c9201d918a46f9172ea838c07f3d609ff44c6799918ec0b81488c9f",
+    )
+    let said_here = sealed_desc(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: list of byte = told_17()
+    let given_2: whole = 1210455987
+    let given_3: whole = 166937161
+    let given_4: list of byte = asked_hex(
+        "f285ee374d65b3aec7f22b436bf9223e70a491e03bd3c4edf8436d9dfecb36f0a1b081604c741a20404e5400549065ff8e0b25a106789677ebc061ab5484af5ea4199fa2117fa528965d29830818d0f368a6794dabc62145d7f033bbaedf242e443ace476d2b217d1911d38281482e466e8a43afe873d318f81799f22557d7a0",
+    )
+    let said_here = sealed_inode(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 2034822260
+    let given_3: whole = 986845050
+    let given_4: list of byte = asked_hex(
+        "6de540b88db2816e28567ac2830a603648c2550f7b2fd77e76bc871c9625c580e15ab2419bb42b1da90a36e689bac3a685bc332b1357fbce913000b6cde6752d09df262c5ccadf8021df92859ef97e94db7a9cbd600e54d07d5129fd1a44782abc1739abda477779034f9f769ef5c60d2b3f69430741d19633117557d7b0c764",
+    )
+    let said_here = sealed_inode(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 217596068
+    let given_3: whole = 2834097820
+    let given_4: list of byte = asked_hex(
+        "57cb96952c7a9e9b6626987553bf5a9065958ac9a843b78a9f3c1abe15231ff506e471e3227242a03303474d97fc8962f4e3ac390ffb5630d2ff368c37e9a0193537b7cc19978c17215b2d0d538f44843fbf54b843156f5ffd847741fd6020167a9ea7b0edb2b16a82af80afb4af889bd627b73c1080c108da69efbe2959911603006ada7b6b191bfd883fc1867bdf08d41dc7acf1929b00cc1f2dffdc2d4ddbc8bff6ed7472ba6d370d41932c4c84c56e7ceab1b2676163270d151979afe27f5f592531f12822500a82cdf607959867a924b6558748a479174bd3defb5ce6ffcc99f0d5ee1b7da9e64dcb3642c03fb500dae9b21d613391bc8358949f9af36a",
+    )
+    let said_here = sealed_inode(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: list of byte = told_8()
+    let given_2: whole = 3152379290
+    let given_3: whole = 4221809016
+    let given_4: list of byte = asked_hex(
+        "82636d81522abc89e8e35652a40ba5c04d3dc3a2e7b2834e24a8554d9702a04193e8c77e66c435b374c489c05179e120a225ada4455fb33a60b2e19443ab3ae813a3ac4b19250d49eb92cb9c714dadc04741d364f8a38c7de79021b5602c04780eace13654fc3329b764aec7ee5d2bd57afac9781c2cca3dfd6cb6abf2ab1aaa640062043c624a9eef6e8ef17228c4f33a9a2b7d1bc54250aabdfcd394b108c4cd6e2ad0d7421e70a89d6070c8b9fc7b73658d5aaa55ebcef5e2e9d09d34b259ed0658d62f7d877622841d71e340687c6628fced56b40b8f8089a2cb2c602e5498dfa283b6e58c11fda4a9700a8a7b6da7ee1561f368c8cf4254de231d61dfa8",
+    )
+    let said_here = sealed_inode(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: list of byte = told_13()
+    let said_here = sealed_sb(given_1)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: list of byte = told_14()
+    let said_here = sealed_sb(given_1)
+    show "{said_here}"
+end
+
+function question_97()
+    let given_1: list of byte = told_15()
+    let said_here = seed_of(given_1)
+    show "{said_here}"
+end
+
+function question_98()
+    let given_1: list of byte = told_13()
+    let said_here = seed_of(given_1)
+    show "{said_here}"
+end
+
+function question_99()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = told_6()
+    let given_3: whole = 0
+    let given_4: whole = 2
+    let given_5: whole = 1
+    let given_6: list of byte = asked_hex("000000000010") & asked_same(4090, 0)
+    let given_7: whole = 2
+    let given_8: list of whole = [3553321817, 2338391007, 41735704, 149334452]
+    let given_9: whole = 160317760
+    let given_10: whole = 60018
+    let given_11: whole = 2
+    let given_12: list of byte = asked_hex("6e616d6520313220") & asked_same(25, 120)
+    let said_here = split_block(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+        given_11,
+        given_12,
+    )
+    show "{said_here}"
+end
+
+function question_100()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = told_6()
+    let given_3: whole = 0
+    let given_4: whole = 2
+    let given_5: whole = 1
+    let given_6: list of byte = asked_hex("9d4600002c0023026e616d6520313620") & asked_same(27, 120) & asked_hex("0053be0000d40f09016e616d652031302078") & asked_same(4035, 0)
+    let given_7: whole = 5
+    let given_8: list of whole = [0, 0, 0, 0]
+    let given_9: whole = 2170638442
+    let given_10: whole = 60036
+    let given_11: whole = 1
+    let given_12: list of byte = [97, 32, 110, 101, 119, 32, 110, 97, 109, 101, 32, 51, 53, 57]
+    let said_here = split_block(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+        given_11,
+        given_12,
+    )
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: Geometry = told_7()
+    let given_2: list of byte = told_6()
+    let given_3: whole = 0
+    let given_4: whole = 2
+    let given_5: whole = 1
+    let given_6: list of byte = asked_hex("3e480000180010006e616d65203131207878787878787878f6340000200015026e616d652031372078787878787878787878787878000000668e0000180010026e616d652039207878787878787878783c080000180010026e616d65203920787878787878787878ed000000140009016e616d6520332078780000007733000014000c006e616d652031382078787878600c000018000f026e616d65203232207878787878787800437c000018000f016e616d65203232207878787878787800892200002c0023026e616d6520323120") & asked_same(27, 120) & asked_hex("006da6000024001a026e616d6520313520") & asked_same(18, 120) & asked_hex("00009b4f00002c0023026e616d6520323120") & asked_same(27, 120) & asked_hex("00f559000018000f016e616d65203232207878787878787800d179000024001a006e616d6520313520") & asked_same(18, 120) & asked_hex("000076580000200015026e616d6520313720787878787878787878787878780000000142000018000d026e616d652031362078787878780000007507000018000d026e616d65203136207878787878000000d47f0000140009016e616d652031322078000000d2810000140009006e616d65203132207800000002500000200018006e616d6520323320") & asked_same(16, 120) & asked_hex("362c0000140009006e616d652031322078000000958e0000200015006e616d652031372078787878787878787878787878000000b9830000180010006e616d652039207878787878787878788d7b0000180010026e616d652031312078787878787878780b2e00002c0023006e616d6520323120") & asked_same(27, 120) & asked_hex("00cb12000018000d026e616d65203136207878787878000000b8130000180010026e616d652030207878787878787878787bbb0000180010026e616d652030207878787878787878785d6a0000140009026e616d65203132207800000049b2000028001e016e616d65203820") & asked_same(23, 120) & asked_hex("00008e3c00002c0023026e616d6520323120") & asked_same(27, 120) & asked_hex("00eaaa000014000a006e616d652031392078780000d75d000014000a006e616d65203139207878000085c20000140009006e616d6520332078780000009e4e0000200018016e616d6520323320") & asked_same(16, 120) & asked_hex("774d000018000f026e616d6520323220787878787878780081bc0000180010026e616d65203020787878787878787878b7590000140009016e616d652031322078000000e0670000240019006e616d6520323520") & asked_same(17, 120) & asked_hex("0000002640000018000f026e616d65203133207878787878787800531b0000180010026e616d652030207878787878787878783129000018000e016e616d652035207878787878787800003a9b000028001e016e616d65203820") & asked_same(23, 120) & asked_hex("000048040000200018006e616d6520323320") & asked_same(16, 120) & asked_hex("3a140000200018016e616d6520323320") & asked_same(16, 120) & asked_hex("f41000003c0b0f006e616d652031332078787878787878") & asked_same(2853, 0)
+    let given_7: whole = 5
+    let given_8: list of whole = [0, 0, 0, 0]
+    let given_9: whole = 1969667632
+    let given_10: whole = 60092
+    let given_11: whole = 2
+    let given_12: list of byte = [97, 32, 110, 101, 119, 32, 110, 97, 109, 101, 32, 50, 51, 50]
+    let said_here = split_block(
+        given_1,
+        given_2,
+        given_3,
+        given_4,
+        given_5,
+        given_6,
+        given_7,
+        given_8,
+        given_9,
+        given_10,
+        given_11,
+        given_12,
+    )
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: list of byte = told_16()
+    let given_2: whole = 0
+    let said_here = too_long(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_103()
+    let given_1: list of byte = told_13()
+    let given_2: whole = 2147483648
+    let said_here = too_long(given_1, given_2)
+    show "{said_here}"
+end
+
+function told_2() returns Geometry
+    return Geometry(
+        block: 1024,
+        inode_size: 256,
+        inodes_per_group: 16,
+        blocks_per_group: 256,
+        first_data_block: 1,
+        desc_size: 64,
+        incompat: 8914,
+        ro_compat: 1131,
+        first_meta_bg: 0,
+        groups: 32,
+        blocks: 8193,
+        size: 8389632,
+        label: "",
+        unclean: false,
+        version: 4,
+    )
+end
+
+function told_1() returns Geometry
+    return Geometry(
+        block: 1024,
+        inode_size: 256,
+        inodes_per_group: 2048,
+        blocks_per_group: 8192,
+        first_data_block: 1,
+        desc_size: 32,
+        incompat: 2,
+        ro_compat: 3,
+        first_meta_bg: 0,
+        groups: 3,
+        blocks: 24576,
+        size: 25165824,
+        label: "",
+        unclean: false,
+        version: 2,
+    )
+end
+
+function told_9() returns Geometry
+    return Geometry(
+        block: 1024,
+        inode_size: 256,
+        inodes_per_group: 2048,
+        blocks_per_group: 8192,
+        first_data_block: 1,
+        desc_size: 32,
+        incompat: 2,
+        ro_compat: 3,
+        first_meta_bg: 0,
+        groups: 8,
+        blocks: 65536,
+        size: 67108864,
+        label: "EXT2DATA",
+        unclean: false,
+        version: 2,
+    )
+end
+
+function told_11() returns Geometry
+    return Geometry(
+        block: 1024,
+        inode_size: 256,
+        inodes_per_group: 2048,
+        blocks_per_group: 8192,
+        first_data_block: 1,
+        desc_size: 64,
+        incompat: 8914,
+        ro_compat: 1131,
+        first_meta_bg: 0,
+        groups: 16,
+        blocks: 131072,
+        size: 134217728,
+        label: "METABG",
+        unclean: false,
+        version: 4,
+    )
+end
+
+function told_7() returns Geometry
+    return Geometry(
+        block: 4096,
+        inode_size: 256,
+        inodes_per_group: 12288,
+        blocks_per_group: 32768,
+        first_data_block: 0,
+        desc_size: 64,
+        incompat: 706,
+        ro_compat: 123,
+        first_meta_bg: 0,
+        groups: 1,
+        blocks: 12288,
+        size: 50331648,
+        label: "",
+        unclean: false,
+        version: 4,
+    )
+end
+
+function told_3() returns list of byte
+    return asked_hex("00020000012000009901000057180000f101000001000000000000000000000000010000000100001000000000000000aceb2a6b0000ffff53ef010001000000aceb2a6b000000000000000001000000000000000b000000000100002c100000d22200006b040000f7c11ac9eaf649b980f4ecbfb954e3e7") & asked_same(104, 0) & asked_hex("08000000000000000000000097d44620a7834507a2a1d357613d1884010140000c00000000000000aceb2a6b0af3040004000000000000000000000000010000010e000000010000ff000000020f0000ff0100009f000000621000009e020000620100000211000000000000000010000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f402") & asked_same(206, 0) & asked_hex("cf04") & asked_same(38, 0) & asked_hex("420b27550000000000000000000000000c") & asked_same(379, 0) & asked_hex("683143fe")
+end
+
+function told_4() returns list of byte
+    return asked_hex("002800000028000000000000040000002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c202002069040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("4de385110000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_15() returns list of byte
+    return asked_hex("002800000028000000000000170000002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef00000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c60200006b040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("d41adae70000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_16() returns list of byte
+    return asked_hex("0028000000280000000000009950eae12e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef01000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c20204006b040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("4000000000000000000095a9c1272000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("aa480d5c0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_13() returns list of byte
+    return asked_hex("002800000028000000000000e38ac9ad2e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef68b40100000078e72a6b000000000000000001000000000000000b000000000100003c100000c222000069040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000010000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("981a6c500000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_17() returns list of byte
+    return asked_hex("002800000028000000020000412100002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef01000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c20200007b000000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(54, 0) & asked_hex("0c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_8() returns list of byte
+    return asked_hex("002800000028000000020000412100002e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef01000100000078e72a6b000000000000000001000000000000000b000000000100003c100000c20200007b040000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(54, 0) & asked_hex("0c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_14() returns list of byte
+    return asked_hex("00280000002800007961901ed32d4ea82e2500000000000002000000020000000080000000800000002800000000000078e72a6b0000ffff53ef4e240100000078e72a6b000000000000000001000000000000000b000000000100003c100000c60200006b000000d1dd2efc1ec043378a2bffa65fbe2ea6") & asked_same(86, 0) & asked_hex("04") & asked_same(17, 0) & asked_hex("0800000000000000000000009e8595076f254862b30829d82ea57d22010140000c0000000000000078e72a6b0af303000400000000000000000000000a0000000c0000000a0000000f0000001700000019000000e7030000a702") & asked_same(20, 0) & asked_hex("40000000000000000000030000002000200002") & asked_same(19, 0) & asked_hex("04010000f901") & asked_same(206, 0) & asked_hex("8806") & asked_same(38, 0) & asked_hex("4479824b0000000000000000000000000c") & asked_same(379, 0) & asked_hex("68da8b09")
+end
+
+function told_6() returns list of byte
+    return asked_hex("00300000003000006602000004240000332b00000000000002000000020000000080000000800000003000000000000068dd2a6b0000ffff53ef01000100000068dd2a6b000000000000000001000000000000000b000000000100003c100000c20200007b000000cc003de427e54c4a95db4c1f5e2f71b3") & asked_same(86, 0) & asked_hex("05") & asked_same(17, 0) & asked_hex("080000000000000000000000d16115683d1946a69485dbb432e66490010140000c0000000000000067dd2a6b0af303000400000000000000000000000a0000000d0000000a0000000f0000001800000019000000e70300002803") & asked_same(20, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("040000009d2e") & asked_same(206, 0) & asked_hex("0907") & asked_same(54, 0) & asked_hex("0c") & asked_same(383, 0)
+end
+
+function told_10() returns list of byte
+    return asked_hex("0040000000000100cc0c00006fca0000013a0000010000000000000000000000002000000020000000080000000000000ab8126b0000ffff53ef0100010000000ab8126b000000000000000001000000000000000b00000000010000380000000200000003000000d20499b7cc584051a8a2051a92b9ff074558543244415441") & asked_same(78, 0) & asked_hex("ff") & asked_same(29, 0) & asked_hex("8e9374aa3a754443b711a8690e7a2251010000000c000000000000000ab8126b") & asked_same(80, 0) & asked_hex("2000200002") & asked_same(231, 0) & asked_hex("1615") & asked_same(438, 0)
+end
+
+function told_5() returns list of byte
+    return asked_hex("006000000080010033130000fb1001000c56000001000000000000000000000000040000000400000001000000000000bb902a6b0000ffff53ef010001000000b7902a6b000000000000000001000000000000000b000000000100002c100000d2a200006b040000676443fcefd14d8eb25ba6a4e3ca12176d616e792067726f757073") & asked_same(93, 0) & asked_hex("080000000000000000000000431bfcb379aa447c9a80c130213a30ff010140000c00000000000000b7902a6b0af30100040000000000000000000000001000004284") & asked_same(44, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("040100001bb701") & asked_same(205, 0) & asked_hex("dd28") & asked_same(38, 0) & asked_hex("4f8e78af0000000000000000000000000c") & asked_same(379, 0) & asked_hex("c19c4ac0")
+end
+
+function told_12() returns list of byte
+    return asked_hex("00800000000002009919000057af0100007a0000010000000000000000000000002000000020000000080000000000000eb8126b0000ffff53ef0100010000000db8126b000000000000000001000000000000000b000000000100002c100000d22200006b0400002f9685d049da466db4a5752ea6f5f0034d4554414247") & asked_same(98, 0) & asked_hex("080000000000000000000000ae2dbae83c3b45c1989af5c4a91f8ade010140000c000000000000000db8126b0af301000400000000000000000000000010000001c0") & asked_same(44, 0) & asked_hex("40000000000000000000000000002000200002") & asked_same(19, 0) & asked_hex("040100003c30") & asked_same(206, 0) & asked_hex("2a30") & asked_same(38, 0) & asked_hex("919980db0000000000000000000000000c") & asked_same(379, 0) & asked_hex("fcf6323d")
+end

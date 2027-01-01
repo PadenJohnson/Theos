@@ -901,7 +901,7 @@ pub fn op_kind(op: Op) -> Kind {
 
 /// What kind of value each of a function's named places holds, by its type; and, for each
 /// instruction that reads a record's field or a list's item, the kind of what it reads
-/// (which nothing but the types can say). Machine code is made by these (`native.rs`).
+/// (which nothing but the types can say). Machine code is made by these (`maker.rs`).
 /// The kind of value a tree works out, where its shape says (a number written out, a
 /// comparison, a sum, a name, a record's field, a minus sign before one of those). `Other`
 /// wherever it isn't plain: that's always safe to say.

@@ -44,6 +44,10 @@ pub mod kernel {
             _ => None,
         }
     }
+    /// (Parts built on the computer itself: a row Theos has had since 1 January 2027.)
+    pub fn own_parts() -> (bool, String) {
+        fact(|f| (f.computer.own_parts, f.computer.own_said.clone()))
+    }
     /// (The window's Security card said more on a PC: here, where the facts say it's one.)
     pub fn a_pc() -> bool {
         fact(|f| f.computer.a_pc)
@@ -1073,6 +1077,7 @@ pub enum Act {
     Person(PersonAct),
     AskRemove(u32),
     OwnBooks,
+    OwnParts,
 }
 
 /// One thing on a page.
@@ -1868,6 +1873,9 @@ impl SettingsApp {
                 _ => "Not told (an older boot loader on this stick)",
             },
         );
+        let (on, said) = kernel::own_parts();
+        let row = ui.row("Parts built on this computer", &said, ROW + 8);
+        ui.items.push((Rect::new(row.x + row.w - 52, row.y + (row.h - 28) / 2, 52, 28), It::Toggle { on, act: Act::OwnParts }));
         if kernel::a_pc() {
             let (on, pages) = kernel::pti::state();
             let v = if on { format!("Kept out of apps' reach ({}): an app sees {} pages of it", kernel::pti::why(), pages) } else { format!("No need to hide it: {}", kernel::pti::why()) };
@@ -2383,6 +2391,7 @@ pub enum Did {
     KidsPin { then_on: bool },
     People(PersonAct),
     CheckComputer,
+    OwnParts,
     RemoveWord(usize),
     BtSearch,
     BtPair([u8; 6]),
@@ -2576,6 +2585,7 @@ impl SettingsApp {
             Act::OwnBooks => n.own_cookbooks = !n.own_cookbooks,
             Act::TrySpeech => return Did::TrySpeech,
             Act::CheckComputer => return Did::CheckComputer,
+            Act::OwnParts => return Did::OwnParts,
             Act::OneClick => n.one_click = !n.one_click,
             Act::Steady => n.steady = !n.steady,
             Act::Spell(i) => n.spelling = i,

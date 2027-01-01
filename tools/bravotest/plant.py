@@ -15,7 +15,8 @@ PLANT_SECONDS seconds, 120 unless said). The same mistakes every time (the dice 
 by FILE's name and COUNT). PLANT_SHARD=K/N: the Kth (from 0) of N shares of them, so that
 several runs plant them side by side (`tools/lists/plant`). PLANT_THEN=NAME=VALUE,...: what
 a quick check doesn't find is tried once more with these set, a larger check that would take
-too long for every mistake. `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
+too long for every mistake. PLANT_LINES=40-60,112: only in those of FILE's lines (new work
+in an old file). `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
 in FILE just once) made NEW: for seeing that a new file catches what was missed."""
 import os, random, re, resource, shutil, subprocess, sys, tempfile
 
@@ -29,6 +30,7 @@ tool = os.environ.get("BRAVOTEST", tool)
 rng = random.Random(name + str(count))
 shard, shards = map(int, os.environ.get("PLANT_SHARD", "0/1").split("/"))
 limit = int(os.environ.get("PLANT_SECONDS", "120"))
+only = [list(map(int, s.split("-"))) for s in os.environ.get("PLANT_LINES", "").split(",") if s]
 then = dict(s.split("=", 1) for s in os.environ.get("PLANT_THEN", "").split(",") if s)
 
 
@@ -55,6 +57,8 @@ for k, line in enumerate(lines):
     # (What a record's fields start as is given again by almost everything that makes one.)
     declaring = code.startswith("record ") or declaring and not code.startswith("end")
     if declaring:
+        continue
+    if only and not any(o[0] <= k + 1 <= o[-1] for o in only):
         continue
     if not code.strip() or code.lstrip().startswith(("record ", "use ", "function ", "end", "let as_", "    return nothing")):
         continue

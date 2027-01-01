@@ -1,0 +1,3501 @@
+-- What `settingsui` is asked to see that it still does what it did (src/questions.rs), and
+-- settingsui.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "settingsui"
+
+function question_1()
+    let given_1: Facts = told_1()
+    let given_2: Shown = told_2()
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let given_5: truth = false
+    let given_6: Held = told_4()
+    let said_here = drawn(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: Facts = told_1()
+    let given_2: Shown = Shown(
+        page: 2,
+        year: 2025,
+        month: 7,
+        day: 15,
+        hour: 18,
+        minute: 17,
+        edited: false,
+        calendar_year: 2027,
+        calendar_month: 2,
+        open: 7,
+        from: Rect(x: 1043, y: 882, wide: 246, tall: 38),
+        region: 0,
+        layouts: 0,
+        scrolled: 345,
+        all_outputs: false,
+        remove_asked: -1,
+        choosing: false,
+    )
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let given_5: truth = true
+    let given_6: Held = Held(
+        which: 1,
+        from_x: 566,
+        from_y: 686,
+        to_x: 861,
+        to_y: 551,
+        moved: true,
+        first: Rect(x: 440, y: 666, wide: 111, tall: 56),
+        second: Rect(x: 557, y: 660, wide: 111, tall: 59),
+    )
+    let said_here = drawn(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_6()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: truth = false
+    let given_6: Held = told_4()
+    let said_here = drawn(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_8()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: truth = false
+    let given_6: Held = told_4()
+    let said_here = drawn(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: Held = told_9()
+    let given_2: whole = 1038
+    let given_3: whole = 451
+    let given_4: Settings = Settings(
+        background: 4,
+        size: 0,
+        clock24: false,
+        show_date: false,
+        mouse: 1,
+        install_notice: false,
+        saver: 3,
+        saver_wait: 1,
+        slide_time: 0,
+        shuffle: false,
+        slide_clock: true,
+        slide_album: false,
+        slide_fill: true,
+        spelling: 2,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 1,
+        main_screen: 1,
+        side: 2,
+        align: 3,
+        dock_all: true,
+        sound_out: 0,
+        volume: 75,
+        bass: 2,
+        treble: 2,
+        voices: false,
+        even: true,
+        night: 2,
+        warmth: 2,
+        accent: 1,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 5,
+        lid_sleep: true,
+        deep_sleep: false,
+        deep_chosen: true,
+        deep_pending: false,
+        pointer: 2,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 0,
+        one_click: true,
+        steady: true,
+        pointer_speed: 8,
+        pad_speed: 9,
+        pointer_accel: false,
+        keyboard: 4,
+        keyboard2: 4,
+        scroll: 3,
+        refresh: 0,
+        place: 1,
+        voice: 0,
+        speech_speed: 2,
+        read_notices: false,
+        natural_voice: true,
+        colours: 2,
+        bold_text: true,
+        magnifier: 0,
+        kids: false,
+        kids_pin: 1234,
+        kids_apps: 43695,
+        kids_break: 2,
+        bedtime: 6,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 1,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: true,
+    )
+    let said_here = held_let_go(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: Held = told_10()
+    let given_2: whole = 499
+    let given_3: whole = 1149
+    let given_4: Settings = Settings(
+        background: 4,
+        size: 0,
+        clock24: false,
+        show_date: false,
+        mouse: 1,
+        install_notice: false,
+        saver: 0,
+        saver_wait: 1,
+        slide_time: 0,
+        shuffle: false,
+        slide_clock: false,
+        slide_album: false,
+        slide_fill: true,
+        spelling: 2,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 1,
+        main_screen: 1,
+        side: 3,
+        align: 1,
+        dock_all: true,
+        sound_out: 0,
+        volume: 50,
+        bass: 3,
+        treble: 2,
+        voices: true,
+        even: true,
+        night: 0,
+        warmth: 0,
+        accent: 1,
+        dst_auto: false,
+        dst_on: 2,
+        sleep_wait: 0,
+        lid_sleep: true,
+        deep_sleep: false,
+        deep_chosen: true,
+        deep_pending: false,
+        pointer: 2,
+        pointer_dark: true,
+        shake_find: false,
+        dbl_speed: 0,
+        one_click: true,
+        steady: true,
+        pointer_speed: 15,
+        pad_speed: 17,
+        pointer_accel: true,
+        keyboard: 3,
+        keyboard2: 2,
+        scroll: 3,
+        refresh: 7500,
+        place: 1,
+        voice: 1,
+        speech_speed: 2,
+        read_notices: true,
+        natural_voice: false,
+        colours: 0,
+        bold_text: false,
+        magnifier: 1,
+        kids: true,
+        kids_pin: 0,
+        kids_apps: 5876,
+        kids_break: 1,
+        bedtime: 2,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 1,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: true,
+    )
+    let said_here = held_let_go(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: Held = told_9()
+    let given_2: whole = 1038
+    let given_3: whole = 451
+    let said_here = held_moved(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: Held = told_10()
+    let given_2: whole = 499
+    let given_3: whole = 1149
+    let said_here = held_moved(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: Held = told_11()
+    let said_here = held_now(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: Held = told_12()
+    let given_2: whole = 2
+    let said_here = held_rest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: Held = told_13()
+    let given_2: whole = 0
+    let said_here = held_rest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: Held = told_11()
+    let given_2: whole = 0
+    let said_here = held_rest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: Held = told_14()
+    let given_2: whole = 3
+    let said_here = held_rest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: Held = told_15()
+    let given_2: whole = 3
+    let said_here = held_rest(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: Held = told_12()
+    let given_2: whole = 2
+    let said_here = held_stands(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: Held = told_13()
+    let given_2: whole = 0
+    let said_here = held_stands(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: Held = told_11()
+    let given_2: whole = 0
+    let said_here = held_stands(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: Held = told_14()
+    let given_2: whole = 3
+    let said_here = held_stands(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: Held = told_15()
+    let given_2: whole = 3
+    let said_here = held_stands(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: Shown = Shown(
+        page: 3,
+        year: 2101,
+        month: 12,
+        day: 8,
+        hour: 10,
+        minute: 45,
+        edited: false,
+        calendar_year: 2027,
+        calendar_month: 2,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 0,
+        scrolled: 0,
+        all_outputs: true,
+        remove_asked: -1,
+        choosing: false,
+    )
+    let said_here = is_live(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: Facts = told_1()
+    let given_2: Shown = Shown(
+        page: 5,
+        year: 2100,
+        month: 3,
+        day: 6,
+        hour: 0,
+        minute: 9,
+        edited: true,
+        calendar_year: 2100,
+        calendar_month: 2,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 1,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: 1,
+        choosing: false,
+    )
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: Facts = told_1()
+    let given_2: Shown = Shown(
+        page: 8,
+        year: 2029,
+        month: 2,
+        day: 21,
+        hour: 3,
+        minute: 34,
+        edited: true,
+        calendar_year: 2102,
+        calendar_month: 9,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: 3,
+        layouts: -1,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: 6,
+        choosing: false,
+    )
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: Facts = told_1()
+    let given_2: Shown = Shown(
+        page: 3,
+        year: 2026,
+        month: 6,
+        day: 9,
+        hour: 5,
+        minute: 0,
+        edited: false,
+        calendar_year: 2026,
+        calendar_month: 11,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 0,
+        scrolled: 236,
+        all_outputs: false,
+        remove_asked: 6,
+        choosing: false,
+    )
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Facts = told_1()
+    let given_2: Shown = told_16()
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Facts = told_1()
+    let given_2: Shown = told_2()
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_8()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Facts = told_5()
+    let given_2: Shown = Shown(
+        page: 2,
+        year: 2030,
+        month: 10,
+        day: 28,
+        hour: 13,
+        minute: 43,
+        edited: true,
+        calendar_year: 2027,
+        calendar_month: 8,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 1,
+        scrolled: 1016,
+        all_outputs: false,
+        remove_asked: 6,
+        choosing: false,
+    )
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_17()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_18()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_19()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: Facts = told_20()
+    let given_2: Shown = Shown(
+        page: 5,
+        year: 2024,
+        month: 11,
+        day: 5,
+        hour: 10,
+        minute: 9,
+        edited: true,
+        calendar_year: 2000,
+        calendar_month: 8,
+        open: 3,
+        from: Rect(x: 83, y: 281, wide: 253, tall: 38),
+        region: -1,
+        layouts: 0,
+        scrolled: 0,
+        all_outputs: true,
+        remove_asked: -1,
+        choosing: true,
+    )
+    let given_3: Settings = told_21()
+    let given_4: Rect = Rect(x: 46, y: 150, wide: 1707, tall: 1448)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Facts = told_20()
+    let given_2: Shown = Shown(
+        page: 4,
+        year: 2001,
+        month: 7,
+        day: 21,
+        hour: 1,
+        minute: 8,
+        edited: false,
+        calendar_year: 2100,
+        calendar_month: 2,
+        open: 2,
+        from: Rect(x: 708, y: 471, wide: 210, tall: 38),
+        region: -1,
+        layouts: 1,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: 2,
+        choosing: false,
+    )
+    let given_3: Settings = told_21()
+    let given_4: Rect = Rect(x: 46, y: 150, wide: 1707, tall: 1448)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Facts = told_20()
+    let given_2: Shown = Shown(
+        page: 8,
+        year: 2401,
+        month: 8,
+        day: 22,
+        hour: 13,
+        minute: 53,
+        edited: true,
+        calendar_year: 2002,
+        calendar_month: 2,
+        open: 0,
+        from: Rect(x: 636, y: 514, wide: 270, tall: 38),
+        region: -1,
+        layouts: -1,
+        scrolled: 1474,
+        all_outputs: true,
+        remove_asked: 4,
+        choosing: false,
+    )
+    let given_3: Settings = told_21()
+    let given_4: Rect = Rect(x: 46, y: 150, wide: 1707, tall: 1448)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: Facts = Facts(
+        labels: Labels(
+            sizes: ["Normal", "Large", "Extra large"],
+            colours: ["Normal", "Stronger", "Dark"],
+            magnifiers: ["Off", "2x", "3x", "4x"],
+            pointer_sizes: ["Normal", "Large", "Extra large"],
+            double_clicks: ["Normal", "Slow", "Very slow"],
+            scrolls: ["Half", "Normal", "Double", "Triple"],
+            kids_choices: [
+                "Photos",
+                "Photo Frame",
+                "Videos",
+                "Music",
+                "Paint",
+                "Books",
+                "Discover",
+                "Games",
+                "Calculator",
+                "Calendar",
+                "Writer",
+                "Text Editor",
+                "Show me how",
+                "Clock",
+                "Notes",
+                "Experiments",
+            ],
+            breaks: ["Off", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours"],
+            bedtimes: [
+                "Off",
+                "7:00 PM",
+                "7:30 PM",
+                "8:00 PM",
+                "8:30 PM",
+                "9:00 PM",
+                "9:30 PM",
+                "10:00 PM",
+            ],
+            volumes: ["Quiet", "Medium", "Loud", "Full"],
+            volume_values: [25, 50, 75, 100],
+            tones: ["Less", "Normal", "More", "Most"],
+            voices: ["Lower", "Higher"],
+            speech_speeds: ["Slow", "Normal", "Fast"],
+            nights: ["Off", "Evenings", "Always", "Sunset to sunrise"],
+            warmths: ["Warm", "Warmer", "Warmest"],
+            savers: [
+                "Show photos",
+                "Show the clock",
+                "Do nothing",
+                "Swirling ink",
+                "A rainy pond",
+                "Planets",
+                "Mandelbrot set",
+            ],
+            saver_waits: [
+                "1 minute",
+                "5 minutes",
+                "10 minutes",
+                "15 minutes",
+                "30 minutes",
+                "1 hour",
+            ],
+            sleep_waits: ["Never", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"],
+            slide_times: ["5 seconds", "10 seconds", "20 seconds", "30 seconds", "1 minute"],
+            screens: ["Extend", "Mirror", "Main screen only"],
+            sides: ["Left", "Right", "Above", "Below"],
+            aligns_side: ["Tops", "Middles", "Bottoms"],
+            aligns_stacked: ["Left edges", "Middles", "Right edges"],
+            brightness: ["20%", "40%", "60%", "80%", "100%"],
+            brightness_values: [20, 40, 60, 80, 100],
+            spellings: ["English (US)", "English (UK)", "Off"],
+        ),
+        screen_wide: 3840,
+        screen_tall: 1080,
+        saved: true,
+        background: "ends with a space ",
+        size_fits: [false, true, true],
+        today_year: 2026,
+        today_month: 6,
+        today_day: 23,
+        regions: [
+            "A name that goes on for rather a long time to see where it's cut short",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            "ends with a space ",
+            "a long line of words that is broken between two of them and ends with a space ",
+            "a long line of words that is broken between two of them and ends with a space ",
+            "a long line of words that is broken between two of them and ends with a space ",
+        ],
+        towns: [
+            Town(name: "two  spaces", region: 1, number: 1),
+            Town(
+                name: "a long line of words that is broken between two of them and ends with a space ",
+                region: 3,
+                number: 2,
+            ),
+            Town(name: "Thing", region: 3, number: 3),
+            Town(
+                name: "A name that goes on for rather a long time to see where it's cut short",
+                region: 1,
+                number: 4,
+            ),
+            Town(name: "Café ☺", region: 1, number: 5),
+            Town(name: "Ann", region: 2, number: 6),
+            Town(name: "Speakers", region: 3, number: 7),
+            Town(name: "Dell U2412M", region: 0, number: 8),
+            Town(name: "Dell U2412M", region: 0, number: 9),
+            Town(name: "Speakers", region: 1, number: 10),
+            Town(name: "A", region: 3, number: 11),
+            Town(name: "Speakers", region: 0, number: 12),
+            Town(
+                name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                region: 1,
+                number: 13,
+            ),
+            Town(name: "Realtek ALC892", region: 1, number: 14),
+            Town(
+                name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                region: 1,
+                number: 15,
+            ),
+            Town(name: "Realtek ALC892", region: 2, number: 16),
+            Town(name: "Thing", region: 3, number: 17),
+            Town(name: "HDMI 1", region: 1, number: 18),
+            Town(name: "two  spaces", region: 1, number: 19),
+            Town(
+                name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                region: 2,
+                number: 20,
+            ),
+            Town(
+                name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                region: 3,
+                number: 21,
+            ),
+            Town(name: "Dell U2412M", region: 0, number: 22),
+            Town(
+                name: "A name that goes on for rather a long time to see where it's cut short",
+                region: 3,
+                number: 23,
+            ),
+            Town(
+                name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                region: 1,
+                number: 24,
+            ),
+            Town(name: "HDMI 1", region: 0, number: 25),
+            Town(name: "Café ☺", region: 0, number: 26),
+            Town(name: "Café ☺", region: 1, number: 27),
+            Town(name: "HDMI 1", region: 2, number: 28),
+            Town(
+                name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                region: 3,
+                number: 29,
+            ),
+            Town(name: "A", region: 1, number: 30),
+            Town(name: "Thing", region: 0, number: 31),
+            Town(name: "two  spaces", region: 2, number: 32),
+            Town(name: "Thing", region: 3, number: 33),
+            Town(
+                name: "A name that goes on for rather a long time to see where it's cut short",
+                region: 3,
+                number: 34,
+            ),
+            Town(name: "HDMI 1", region: 3, number: 35),
+            Town(name: "ends with a space ", region: 2, number: 36),
+            Town(name: "Thing", region: 2, number: 37),
+            Town(name: "Dell U2412M", region: 0, number: 38),
+            Town(
+                name: "a long line of words that is broken between two of them and ends with a space ",
+                region: 3,
+                number: 39,
+            ),
+        ],
+        sky: nothing,
+        holidays: "two  spaces",
+        pointer_percent: 240,
+        pad_percent: 20,
+        layouts: ["HDMI 1", "HDMI 1"],
+        kids_shown: [
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            false,
+        ],
+        kids_pin_chosen: false,
+        version: "two  spaces",
+        started: "a long line of words that is broken between two of them and ends with a space ",
+        chips: [],
+        sound: Sound(
+            outputs: [
+                Output(
+                    name: "HDMI 1",
+                    place: "Dell U2412M",
+                    number: 2,
+                    monitor: true,
+                    usb: true,
+                    plugged: 2,
+                ),
+            ],
+            automatic: 0,
+            every_jack: 1,
+            now: "",
+            microphones: [
+                Microphone(
+                    name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    place: "Café ☺",
+                    plugged: 2,
+                ),
+                Microphone(
+                    name: "two  spaces",
+                    place: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    plugged: 2,
+                ),
+            ],
+            natural: 4,
+            natural_name: "Thing",
+            natural_more: "",
+            cores_used: 2,
+        ),
+        people: [
+            Person(id: 1, name: "Dell U2412M", pin: true),
+            Person(id: 2, name: "Realtek ALC892", pin: false),
+            Person(id: 3, name: "Speakers", pin: false),
+        ],
+        me: 3,
+        bluetooth: Bluetooth(
+            there: true,
+            adapter: "A",
+            problem: "ends with a space ",
+            ready: false,
+            message: "Café ☺",
+            searching: true,
+            known: [Known(address: [0, 1, 1, 1, 0, 0], name: "Ann", connected: true, sound: false)],
+            found: [],
+        ),
+        computer: Computer(
+            has_battery: true,
+            charge: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            batteries: [],
+            brand: "",
+            cores: 1,
+            threads: 2,
+            threads_used: 2,
+            fast_cores: -1,
+            small_cores: 12,
+            base: 1157,
+            boost: 5995,
+            now: 0,
+            speed_control: "a long line of words that is broken between two of them and ends with a space ",
+            heat: "Speakers",
+            chiplets: [Pair(name: "1", said: "two  spaces"), Pair(name: "2", said: "HDMI 1")],
+            intel: true,
+            milliwatts: 136819,
+            vector_unit: "Café ☺",
+            small_numbers: false,
+            voice_numbers: [],
+            firmware_speeds: [1130, 3242, 13, 2237],
+            firmware_idle: "Realtek ALC892",
+            zones: [
+                Zone(name: "Realtek ALC892", now: "Dell U2412M", critical: nothing),
+                Zone(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    now: "",
+                    critical: nothing,
+                ),
+                Zone(
+                    name: "a long line of words that is broken between two of them and ends with a space ",
+                    now: "Speakers",
+                    critical: "Dell U2412M",
+                ),
+            ],
+            fans: [Counted(name: "Thing", number: -1)],
+            has_board: true,
+            board_maker: "",
+            board_product: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            system_maker: "Speakers",
+            system_product: "HDMI 1",
+            bios_vendor: "Speakers",
+            bios_version: "A",
+            bios_date: "Ann",
+            socket: "Ann",
+            modules: [
+                Module(
+                    slot: "ends with a space ",
+                    megabytes: 0,
+                    kind: "A",
+                    speed: 1,
+                    configured: 1,
+                    maker: "HDMI 1",
+                    model: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                ),
+                Module(
+                    slot: "",
+                    megabytes: 1023,
+                    kind: "a long line of words that is broken between two of them and ends with a space ",
+                    speed: 1,
+                    configured: 1,
+                    maker: "Speakers",
+                    model: "Dell U2412M",
+                ),
+                Module(
+                    slot: "Speakers",
+                    megabytes: 1023,
+                    kind: "Ann",
+                    speed: 1,
+                    configured: 3600,
+                    maker: "Ann",
+                    model: "ends with a space ",
+                ),
+                Module(
+                    slot: "HDMI 1",
+                    megabytes: 8192,
+                    kind: "a long line of words that is broken between two of them and ends with a space ",
+                    speed: 1,
+                    configured: 2133,
+                    maker: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    model: "Dell U2412M",
+                ),
+            ],
+            memory_kept: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            memory_used: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            secure_boot: 1,
+            own_parts: false,
+            own_said: "HDMI 1",
+            a_pc: true,
+            memory_hidden: false,
+            hidden_why: "Café ☺",
+            hidden_pages: 709,
+            guards: ["no-execute"],
+            smap_offered: true,
+            felt: [Pair(name: "Realtek ALC892", said: "HDMI 1")],
+            check: 2,
+            check_step: 0,
+            check_steps: 9,
+            check_doing: "Speakers",
+            checked: [
+                Checked(title: "two  spaces", verdict: 1, said: "A"),
+                Checked(
+                    title: "Dell U2412M",
+                    verdict: 3,
+                    said: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                ),
+                Checked(
+                    title: "a long line of words that is broken between two of them and ends with a space ",
+                    verdict: 3,
+                    said: "Café ☺",
+                ),
+                Checked(title: "Speakers", verdict: 3, said: "A"),
+                Checked(title: "HDMI 1", verdict: 0, said: "Speakers"),
+                Checked(
+                    title: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    verdict: 0,
+                    said: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                ),
+                Checked(
+                    title: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    verdict: 3,
+                    said: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                ),
+            ],
+            verdicts: ["good", "worth knowing", "a problem", "stopped Theos"],
+            has_sensors: false,
+            sensor_chip: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            sensor_heat: [
+                Pair(
+                    name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    said: "Dell U2412M",
+                ),
+                Pair(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    said: "Dell U2412M",
+                ),
+            ],
+            sensor_fans: [Counted(name: "Thing", number: 2395)],
+            sensor_volts: [
+                Counted(name: "Thing", number: 99),
+                Counted(name: "two  spaces", number: 3300),
+                Counted(name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", number: 10),
+            ],
+        ),
+        screens: Screens(
+            now_wide: 1920,
+            now_tall: 768,
+            best_wide: 0,
+            best_tall: 0,
+            start_wide: 1713,
+            start_tall: 945,
+            picture_wide: 1280,
+            picture_tall: 720,
+            monitor: "Ann",
+            rate: 5994,
+            modes: [
+                Mode(wide: 3840, tall: 1200, restart: true),
+                Mode(wide: 1920, tall: 768, restart: false),
+            ],
+            at_once: true,
+            rates: [Rate(rate: 14400, words: "144 Hz"), Rate(rate: 12000, words: "120 Hz")],
+            rate_help: "Café ☺",
+            rate_now: "0 Hz",
+            brightness: 99,
+            chip: "A",
+            nvidia: "Café ☺",
+            intel: nothing,
+            support: "",
+            in_the_way: nothing,
+            engines: "Dell U2412M",
+            switched_on: 0,
+            has_connectors: false,
+            connectors: [],
+            intel_monitors: nothing,
+            second_lit: false,
+            second_waiting: false,
+            second: "two  spaces",
+            second_wide: 0,
+            second_tall: 1440,
+            intel_second: false,
+            nvidia_card: true,
+            town_chosen: true,
+            sunset: nothing,
+            sunrise: nothing,
+            arranged: [4480, 1080, 0, 38, 1920, 1024, 1920, 63, 2560, 1080],
+            can_sleep: false,
+            deep_is_new: false,
+            has_lid: false,
+        ),
+        words: ["Ann", "HDMI 1", "Realtek ALC892", "A", "Dell U2412M"],
+        accent: 13951378,
+        battery: true,
+        photos: [
+            "Thing",
+            "Dell U2412M",
+            "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            "Ann",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+        ],
+        colours: [
+            "A",
+            "Dell U2412M",
+            "Realtek ALC892",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "Realtek ALC892",
+            "two  spaces",
+        ],
+        inks: [13022815, 12274931, 14640810, 10367719, 2709314, 4756844],
+        first_photo: 6,
+        own_picture: false,
+    )
+    let given_2: Shown = Shown(
+        page: 9,
+        year: 2029,
+        month: 6,
+        day: 9,
+        hour: 2,
+        minute: 22,
+        edited: true,
+        calendar_year: 2028,
+        calendar_month: 2,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: 4,
+        layouts: 1,
+        scrolled: 298,
+        all_outputs: false,
+        remove_asked: 3,
+        choosing: false,
+    )
+    let given_3: Settings = Settings(
+        background: 4,
+        size: 2,
+        clock24: true,
+        show_date: true,
+        mouse: 1,
+        install_notice: false,
+        saver: 6,
+        saver_wait: 7,
+        slide_time: 1,
+        shuffle: false,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: true,
+        spelling: 2,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 1,
+        main_screen: 1,
+        side: 1,
+        align: 0,
+        dock_all: true,
+        sound_out: 0,
+        volume: 100,
+        bass: 2,
+        treble: 0,
+        voices: false,
+        even: false,
+        night: 1,
+        warmth: 2,
+        accent: 0,
+        dst_auto: false,
+        dst_on: 2,
+        sleep_wait: 6,
+        lid_sleep: true,
+        deep_sleep: false,
+        deep_chosen: true,
+        deep_pending: false,
+        pointer: 1,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 1,
+        one_click: true,
+        steady: false,
+        pointer_speed: 16,
+        pad_speed: 1,
+        pointer_accel: true,
+        keyboard: 3,
+        keyboard2: 0,
+        scroll: 0,
+        refresh: 0,
+        place: 38,
+        voice: 1,
+        speech_speed: 0,
+        read_notices: true,
+        natural_voice: true,
+        colours: 2,
+        bold_text: false,
+        magnifier: 0,
+        kids: true,
+        kids_pin: 10000,
+        kids_apps: 14694,
+        kids_break: 4,
+        bedtime: 1,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 2,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: false,
+    )
+    let given_4: Rect = Rect(x: 249, y: 21, wide: 726, tall: 641)
+    let said_here = items(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: Shown = Shown(
+        page: 5,
+        year: 1901,
+        month: 6,
+        day: 3,
+        hour: 2,
+        minute: 28,
+        edited: true,
+        calendar_year: 2000,
+        calendar_month: 5,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: -1,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: -1,
+        choosing: true,
+    )
+    let given_2: whole = 1
+    let said_here = keyed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: Facts = told_1()
+    let given_2: Shown = told_16()
+    let given_3: Settings = told_3()
+    let given_4: Rect = Rect(x: 144, y: 6, wide: 601, tall: 90)
+    let given_5: whole = 632
+    let given_6: whole = 216
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_6()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 811
+    let given_6: whole = 429
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_8()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 1161
+    let given_6: whole = 387
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: Facts = told_5()
+    let given_2: Shown = Shown(
+        page: 4,
+        year: 2024,
+        month: 3,
+        day: 18,
+        hour: 1,
+        minute: 23,
+        edited: true,
+        calendar_year: 2030,
+        calendar_month: 4,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: -1,
+        scrolled: 457,
+        all_outputs: false,
+        remove_asked: -1,
+        choosing: false,
+    )
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 1058
+    let given_6: whole = 314
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_17()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 322
+    let given_6: whole = 800
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_18()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 776
+    let given_6: whole = 537
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: Facts = told_5()
+    let given_2: Shown = told_19()
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 888
+    let given_6: whole = 213
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: Facts = told_5()
+    let given_2: Shown = Shown(
+        page: 10,
+        year: 2026,
+        month: 5,
+        day: 11,
+        hour: 5,
+        minute: 11,
+        edited: false,
+        calendar_year: 2101,
+        calendar_month: 12,
+        open: 2,
+        from: Rect(x: 507, y: 377, wide: 260, tall: 38),
+        region: 3,
+        layouts: -1,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: 2,
+        choosing: false,
+    )
+    let given_3: Settings = told_7()
+    let given_4: Rect = Rect(x: 82, y: 73, wide: 1036, tall: 706)
+    let given_5: whole = 591
+    let given_6: whole = 321
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: Facts = told_20()
+    let given_2: Shown = Shown(
+        page: 2,
+        year: 1900,
+        month: 1,
+        day: 20,
+        hour: 1,
+        minute: 5,
+        edited: true,
+        calendar_year: 2024,
+        calendar_month: 2,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: 2,
+        layouts: -1,
+        scrolled: 763,
+        all_outputs: true,
+        remove_asked: -1,
+        choosing: false,
+    )
+    let given_3: Settings = told_21()
+    let given_4: Rect = Rect(x: 46, y: 150, wide: 1707, tall: 1448)
+    let given_5: whole = 1023
+    let given_6: whole = 917
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: Facts = told_20()
+    let given_2: Shown = Shown(
+        page: 7,
+        year: 2103,
+        month: 8,
+        day: 4,
+        hour: 10,
+        minute: 4,
+        edited: false,
+        calendar_year: 2027,
+        calendar_month: 9,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: -1,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: 6,
+        choosing: false,
+    )
+    let given_3: Settings = told_21()
+    let given_4: Rect = Rect(x: 46, y: 150, wide: 1707, tall: 1448)
+    let given_5: whole = 1049
+    let given_6: whole = 965
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: Facts = told_20()
+    let given_2: Shown = Shown(
+        page: 10,
+        year: 2102,
+        month: 11,
+        day: 19,
+        hour: 22,
+        minute: 26,
+        edited: true,
+        calendar_year: 2100,
+        calendar_month: 10,
+        open: 2,
+        from: Rect(x: 396, y: 233, wide: 246, tall: 38),
+        region: -1,
+        layouts: -1,
+        scrolled: 382,
+        all_outputs: false,
+        remove_asked: 2,
+        choosing: false,
+    )
+    let given_3: Settings = told_21()
+    let given_4: Rect = Rect(x: 46, y: 150, wide: 1707, tall: 1448)
+    let given_5: whole = 508
+    let given_6: whole = 390
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: Facts = Facts(
+        labels: Labels(
+            sizes: ["Normal", "Large", "Extra large"],
+            colours: ["Normal", "Stronger", "Dark"],
+            magnifiers: ["Off", "2x", "3x", "4x"],
+            pointer_sizes: ["Normal", "Large", "Extra large"],
+            double_clicks: ["Normal", "Slow", "Very slow"],
+            scrolls: ["Half", "Normal", "Double", "Triple"],
+            kids_choices: [
+                "Photos",
+                "Photo Frame",
+                "Videos",
+                "Music",
+                "Paint",
+                "Books",
+                "Discover",
+                "Games",
+                "Calculator",
+                "Calendar",
+                "Writer",
+                "Text Editor",
+                "Show me how",
+                "Clock",
+                "Notes",
+                "Experiments",
+            ],
+            breaks: ["Off", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours"],
+            bedtimes: [
+                "Off",
+                "7:00 PM",
+                "7:30 PM",
+                "8:00 PM",
+                "8:30 PM",
+                "9:00 PM",
+                "9:30 PM",
+                "10:00 PM",
+            ],
+            volumes: ["Quiet", "Medium", "Loud", "Full"],
+            volume_values: [25, 50, 75, 100],
+            tones: ["Less", "Normal", "More", "Most"],
+            voices: ["Lower", "Higher"],
+            speech_speeds: ["Slow", "Normal", "Fast"],
+            nights: ["Off", "Evenings", "Always", "Sunset to sunrise"],
+            warmths: ["Warm", "Warmer", "Warmest"],
+            savers: [
+                "Show photos",
+                "Show the clock",
+                "Do nothing",
+                "Swirling ink",
+                "A rainy pond",
+                "Planets",
+                "Mandelbrot set",
+            ],
+            saver_waits: [
+                "1 minute",
+                "5 minutes",
+                "10 minutes",
+                "15 minutes",
+                "30 minutes",
+                "1 hour",
+            ],
+            sleep_waits: ["Never", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"],
+            slide_times: ["5 seconds", "10 seconds", "20 seconds", "30 seconds", "1 minute"],
+            screens: ["Extend", "Mirror", "Main screen only"],
+            sides: ["Left", "Right", "Above", "Below"],
+            aligns_side: ["Tops", "Middles", "Bottoms"],
+            aligns_stacked: ["Left edges", "Middles", "Right edges"],
+            brightness: ["20%", "40%", "60%", "80%", "100%"],
+            brightness_values: [20, 40, 60, 80, 100],
+            spellings: ["English (US)", "English (UK)", "Off"],
+        ),
+        screen_wide: 1024,
+        screen_tall: 768,
+        saved: true,
+        background: "ends with a space ",
+        size_fits: [false, false, false],
+        today_year: 2027,
+        today_month: 10,
+        today_day: 17,
+        regions: ["Speakers", "x y z w v u t s r q p o n m l k j i h g f e d c b a"],
+        towns: [Town(name: "Thing", region: 0, number: 1), Town(name: "Ann", region: 1, number: 2)],
+        sky: "Sun up 14; moon 89",
+        holidays: "Dell U2412M",
+        pointer_percent: 100,
+        pad_percent: 180,
+        layouts: [
+            "Speakers",
+            "ends with a space ",
+            "Realtek ALC892",
+            "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "ends with a space ",
+            "ends with a space ",
+            "HDMI 1",
+            "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            "HDMI 1",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "Realtek ALC892",
+            "ends with a space ",
+            "A",
+            "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            "Realtek ALC892",
+            "Dell U2412M",
+            "ends with a space ",
+        ],
+        kids_shown: [
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+        ],
+        kids_pin_chosen: true,
+        version: "HDMI 1",
+        started: nothing,
+        chips: ["Speakers"],
+        sound: Sound(
+            outputs: [
+                Output(
+                    name: "Speakers",
+                    place: "Speakers",
+                    number: 2,
+                    monitor: false,
+                    usb: false,
+                    plugged: 2,
+                ),
+                Output(
+                    name: "Café ☺",
+                    place: "Dell U2412M",
+                    number: 3,
+                    monitor: false,
+                    usb: false,
+                    plugged: 0,
+                ),
+            ],
+            automatic: 0,
+            every_jack: 1,
+            now: nothing,
+            microphones: [
+                Microphone(
+                    name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    place: "",
+                    plugged: 1,
+                ),
+                Microphone(
+                    name: "a long line of words that is broken between two of them and ends with a space ",
+                    place: "Café ☺",
+                    plugged: 1,
+                ),
+                Microphone(name: "Speakers", place: "two  spaces", plugged: 2),
+            ],
+            natural: 2,
+            natural_name: "A name that goes on for rather a long time to see where it's cut short",
+            natural_more: "A name that goes on for rather a long time to see where it's cut short",
+            cores_used: 2,
+        ),
+        people: [Person(id: 1, name: "Thing", pin: false)],
+        me: 2,
+        bluetooth: Bluetooth(
+            there: true,
+            adapter: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            problem: nothing,
+            ready: true,
+            message: nothing,
+            searching: false,
+            known: [
+                Known(
+                    address: [2, 0, 0, 0, 1, 1],
+                    name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    connected: false,
+                    sound: true,
+                ),
+                Known(
+                    address: [1, 0, 1, 2, 0, 1],
+                    name: "a long line of words that is broken between two of them and ends with a space ",
+                    connected: false,
+                    sound: true,
+                ),
+                Known(
+                    address: [0, 2, 0, 0, 1, 1],
+                    name: "two  spaces",
+                    connected: true,
+                    sound: true,
+                ),
+            ],
+            found: [],
+        ),
+        computer: Computer(
+            has_battery: true,
+            charge: "HDMI 1",
+            batteries: [
+                Battery(
+                    described: true,
+                    percent: 50,
+                    full: 36512,
+                    health: 43,
+                    design: 87133,
+                    watt_hours: true,
+                    cycles: 888,
+                    maker: "two  spaces",
+                    model: "",
+                    chemistry: "Dell U2412M",
+                ),
+                Battery(
+                    described: true,
+                    percent: 39,
+                    full: 9472,
+                    health: 110,
+                    design: 16812,
+                    watt_hours: true,
+                    cycles: 1555,
+                    maker: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    model: "a long line of words that is broken between two of them and ends with a space ",
+                    chemistry: "HDMI 1",
+                ),
+                Battery(
+                    described: true,
+                    percent: 71,
+                    full: 0,
+                    health: -1,
+                    design: -1,
+                    watt_hours: false,
+                    cycles: 517,
+                    maker: "Speakers",
+                    model: "Dell U2412M",
+                    chemistry: "",
+                ),
+            ],
+            brand: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            cores: 1,
+            threads: 5,
+            threads_used: 2,
+            fast_cores: -1,
+            small_cores: 6,
+            base: 3532,
+            boost: -1,
+            now: 4438,
+            speed_control: "",
+            heat: nothing,
+            chiplets: [],
+            intel: false,
+            milliwatts: -1,
+            vector_unit: "two  spaces",
+            small_numbers: false,
+            voice_numbers: [0, 100, 1001],
+            firmware_speeds: [908, 3180, 14, 3557],
+            firmware_idle: "",
+            zones: [
+                Zone(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    now: "Speakers",
+                    critical: nothing,
+                ),
+                Zone(
+                    name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    now: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    critical: "A",
+                ),
+            ],
+            fans: [],
+            has_board: false,
+            board_maker: "Speakers",
+            board_product: "ends with a space ",
+            system_maker: "",
+            system_product: "A",
+            bios_vendor: "a long line of words that is broken between two of them and ends with a space ",
+            bios_version: "Realtek ALC892",
+            bios_date: "Ann",
+            socket: "ends with a space ",
+            modules: [
+                Module(
+                    slot: "Café ☺",
+                    megabytes: 4096,
+                    kind: "Speakers",
+                    speed: 1,
+                    configured: 0,
+                    maker: "A",
+                    model: "ends with a space ",
+                ),
+                Module(
+                    slot: "a long line of words that is broken between two of them and ends with a space ",
+                    megabytes: 4096,
+                    kind: "ends with a space ",
+                    speed: 3200,
+                    configured: 3600,
+                    maker: "a long line of words that is broken between two of them and ends with a space ",
+                    model: "ends with a space ",
+                ),
+            ],
+            memory_kept: "A name that goes on for rather a long time to see where it's cut short",
+            memory_used: "A name that goes on for rather a long time to see where it's cut short",
+            secure_boot: 3,
+            own_parts: true,
+            own_said: "two  spaces",
+            a_pc: true,
+            memory_hidden: true,
+            hidden_why: "Café ☺",
+            hidden_pages: 849,
+            guards: [],
+            smap_offered: false,
+            felt: [],
+            check: 0,
+            check_step: 4,
+            check_steps: 3,
+            check_doing: "Dell U2412M",
+            checked: [Checked(title: "two  spaces", verdict: 0, said: "")],
+            verdicts: ["good", "worth knowing", "a problem", "stopped Theos"],
+            has_sensors: true,
+            sensor_chip: "two  spaces",
+            sensor_heat: [],
+            sensor_fans: [
+                Counted(name: "A", number: 1555),
+                Counted(name: "HDMI 1", number: 894),
+                Counted(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    number: 0,
+                ),
+            ],
+            sensor_volts: [
+                Counted(name: "ends with a space ", number: 9),
+                Counted(
+                    name: "a long line of words that is broken between two of them and ends with a space ",
+                    number: 9,
+                ),
+            ],
+        ),
+        screens: Screens(
+            now_wide: 3840,
+            now_tall: 1080,
+            best_wide: 0,
+            best_tall: 0,
+            start_wide: 1189,
+            start_tall: 955,
+            picture_wide: 0,
+            picture_tall: 1080,
+            monitor: "Café ☺",
+            rate: 7449,
+            modes: [
+                Mode(wide: 3840, tall: 1080, restart: false),
+                Mode(wide: 1024, tall: 768, restart: false),
+                Mode(wide: 2560, tall: 1200, restart: false),
+                Mode(wide: 1920, tall: 1080, restart: false),
+                Mode(wide: 1280, tall: 1080, restart: true),
+                Mode(wide: 2560, tall: 768, restart: false),
+            ],
+            at_once: true,
+            rates: [Rate(rate: 5994, words: "60 Hz"), Rate(rate: 14400, words: "144 Hz")],
+            rate_help: "a long line of words that is broken between two of them and ends with a space ",
+            rate_now: "60 Hz",
+            brightness: 30,
+            chip: "Realtek ALC892",
+            nvidia: nothing,
+            intel: nothing,
+            support: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            in_the_way: nothing,
+            engines: "ends with a space ",
+            switched_on: 1,
+            has_connectors: false,
+            connectors: [
+                Connector(label: "Thing", plugged: 1, monitor: nothing, mode: []),
+                Connector(
+                    label: "A name that goes on for rather a long time to see where it's cut short",
+                    plugged: 0,
+                    monitor: nothing,
+                    mode: [1920, 1080, 7449],
+                ),
+                Connector(label: "Ann", plugged: 2, monitor: nothing, mode: [1920, 1080, 7449]),
+            ],
+            intel_monitors: nothing,
+            second_lit: false,
+            second_waiting: false,
+            second: "Café ☺",
+            second_wide: 1280,
+            second_tall: 1440,
+            intel_second: false,
+            nvidia_card: true,
+            town_chosen: false,
+            sunset: "",
+            sunrise: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            arranged: [2, 1, 0, 0, 2, 0, 0, 1, 0, 2],
+            can_sleep: true,
+            deep_is_new: false,
+            has_lid: true,
+        ),
+        words: [
+            "A",
+            "two  spaces",
+            "ends with a space ",
+            "Thing",
+            "two  spaces",
+            "A name that goes on for rather a long time to see where it's cut short",
+        ],
+        accent: 4113246,
+        battery: true,
+        photos: ["Dell U2412M", "Thing", "Realtek ALC892", "Café ☺"],
+        colours: [
+            "Realtek ALC892",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "a long line of words that is broken between two of them and ends with a space ",
+            "Ann",
+            "Ann",
+        ],
+        inks: [4107431, 12785726, 8999310, 12574893, 7148588],
+        first_photo: 5,
+        own_picture: false,
+    )
+    let given_2: Shown = Shown(
+        page: 4,
+        year: 2027,
+        month: 12,
+        day: 27,
+        hour: 19,
+        minute: 37,
+        edited: true,
+        calendar_year: 2026,
+        calendar_month: 2,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 0,
+        scrolled: 862,
+        all_outputs: false,
+        remove_asked: -1,
+        choosing: false,
+    )
+    let given_3: Settings = Settings(
+        background: 4,
+        size: 0,
+        clock24: false,
+        show_date: false,
+        mouse: 1,
+        install_notice: false,
+        saver: 8,
+        saver_wait: 0,
+        slide_time: 1,
+        shuffle: true,
+        slide_clock: true,
+        slide_album: false,
+        slide_fill: false,
+        spelling: 2,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 0,
+        side: 1,
+        align: 2,
+        dock_all: true,
+        sound_out: 7,
+        volume: 60,
+        bass: 2,
+        treble: 2,
+        voices: false,
+        even: true,
+        night: 3,
+        warmth: 0,
+        accent: 0,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 2,
+        lid_sleep: true,
+        deep_sleep: false,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 2,
+        pointer_dark: false,
+        shake_find: false,
+        dbl_speed: 2,
+        one_click: true,
+        steady: false,
+        pointer_speed: 10,
+        pad_speed: 14,
+        pointer_accel: false,
+        keyboard: 4,
+        keyboard2: 20,
+        scroll: 2,
+        refresh: 6000,
+        place: 3,
+        voice: 0,
+        speech_speed: 1,
+        read_notices: false,
+        natural_voice: true,
+        colours: 0,
+        bold_text: false,
+        magnifier: 3,
+        kids: false,
+        kids_pin: 0,
+        kids_apps: 35182,
+        kids_break: 4,
+        bedtime: 7,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 0,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: false,
+    )
+    let given_4: Rect = Rect(x: 31, y: 84, wide: 1021, tall: 1412)
+    let given_5: whole = 667
+    let given_6: whole = 578
+    let said_here = pressed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function told_20() returns Facts
+    return Facts(
+        labels: Labels(
+            sizes: ["Normal", "Large", "Extra large"],
+            colours: ["Normal", "Stronger", "Dark"],
+            magnifiers: ["Off", "2x", "3x", "4x"],
+            pointer_sizes: ["Normal", "Large", "Extra large"],
+            double_clicks: ["Normal", "Slow", "Very slow"],
+            scrolls: ["Half", "Normal", "Double", "Triple"],
+            kids_choices: [
+                "Photos",
+                "Photo Frame",
+                "Videos",
+                "Music",
+                "Paint",
+                "Books",
+                "Discover",
+                "Games",
+                "Calculator",
+                "Calendar",
+                "Writer",
+                "Text Editor",
+                "Show me how",
+                "Clock",
+                "Notes",
+                "Experiments",
+            ],
+            breaks: ["Off", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours"],
+            bedtimes: [
+                "Off",
+                "7:00 PM",
+                "7:30 PM",
+                "8:00 PM",
+                "8:30 PM",
+                "9:00 PM",
+                "9:30 PM",
+                "10:00 PM",
+            ],
+            volumes: ["Quiet", "Medium", "Loud", "Full"],
+            volume_values: [25, 50, 75, 100],
+            tones: ["Less", "Normal", "More", "Most"],
+            voices: ["Lower", "Higher"],
+            speech_speeds: ["Slow", "Normal", "Fast"],
+            nights: ["Off", "Evenings", "Always", "Sunset to sunrise"],
+            warmths: ["Warm", "Warmer", "Warmest"],
+            savers: [
+                "Show photos",
+                "Show the clock",
+                "Do nothing",
+                "Swirling ink",
+                "A rainy pond",
+                "Planets",
+                "Mandelbrot set",
+            ],
+            saver_waits: [
+                "1 minute",
+                "5 minutes",
+                "10 minutes",
+                "15 minutes",
+                "30 minutes",
+                "1 hour",
+            ],
+            sleep_waits: ["Never", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"],
+            slide_times: ["5 seconds", "10 seconds", "20 seconds", "30 seconds", "1 minute"],
+            screens: ["Extend", "Mirror", "Main screen only"],
+            sides: ["Left", "Right", "Above", "Below"],
+            aligns_side: ["Tops", "Middles", "Bottoms"],
+            aligns_stacked: ["Left edges", "Middles", "Right edges"],
+            brightness: ["20%", "40%", "60%", "80%", "100%"],
+            brightness_values: [20, 40, 60, 80, 100],
+            spellings: ["English (US)", "English (UK)", "Off"],
+        ),
+        screen_wide: 1920,
+        screen_tall: 1080,
+        saved: false,
+        background: "Speakers",
+        size_fits: [false, false, false],
+        today_year: 2027,
+        today_month: 5,
+        today_day: 14,
+        regions: ["HDMI 1", "Ann", "Dell U2412M", "A"],
+        towns: [
+            Town(name: "ends with a space ", region: 2, number: 1),
+            Town(name: "ends with a space ", region: 2, number: 2),
+            Town(name: "HDMI 1", region: 2, number: 3),
+            Town(name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", region: 2, number: 4),
+            Town(name: "Thing", region: 2, number: 5),
+            Town(name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", region: 0, number: 6),
+            Town(name: "Thing", region: 1, number: 7),
+            Town(name: "Realtek ALC892", region: 3, number: 8),
+            Town(name: "Ann", region: 3, number: 9),
+            Town(
+                name: "a long line of words that is broken between two of them and ends with a space ",
+                region: 0,
+                number: 10,
+            ),
+            Town(
+                name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                region: 2,
+                number: 11,
+            ),
+            Town(name: "two  spaces", region: 2, number: 12),
+            Town(name: "two  spaces", region: 3, number: 13),
+        ],
+        sky: nothing,
+        holidays: "ends with a space ",
+        pointer_percent: 25,
+        pad_percent: 100,
+        layouts: [
+            "a long line of words that is broken between two of them and ends with a space ",
+            "Ann",
+            "Realtek ALC892",
+            "a long line of words that is broken between two of them and ends with a space ",
+            "Thing",
+            "Speakers",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "Thing",
+        ],
+        kids_shown: [
+            true,
+            false,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            false,
+            true,
+            false,
+            true,
+            false,
+            true,
+            true,
+            false,
+        ],
+        kids_pin_chosen: true,
+        version: "ends with a space ",
+        started: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+        chips: ["Café ☺"],
+        sound: Sound(
+            outputs: [
+                Output(
+                    name: "ends with a space ",
+                    place: "Ann",
+                    number: 2,
+                    monitor: false,
+                    usb: true,
+                    plugged: 1,
+                ),
+            ],
+            automatic: 0,
+            every_jack: 1,
+            now: nothing,
+            microphones: [
+                Microphone(
+                    name: "A",
+                    place: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    plugged: 1,
+                ),
+            ],
+            natural: 1,
+            natural_name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            natural_more: "ends with a space ",
+            cores_used: 15,
+        ),
+        people: [
+            Person(id: 1, name: "Café ☺", pin: false),
+            Person(id: 2, name: "two  spaces", pin: false),
+            Person(id: 3, name: "Realtek ALC892", pin: false),
+            Person(
+                id: 4,
+                name: "a long line of words that is broken between two of them and ends with a space ",
+                pin: true,
+            ),
+            Person(
+                id: 5,
+                name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                pin: true,
+            ),
+        ],
+        me: 6,
+        bluetooth: Bluetooth(
+            there: true,
+            adapter: "A name that goes on for rather a long time to see where it's cut short",
+            problem: nothing,
+            ready: false,
+            message: "ends with a space ",
+            searching: true,
+            known: [
+                Known(
+                    address: [1, 1, 1, 0, 1, 0],
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    connected: false,
+                    sound: false,
+                ),
+                Known(address: [2, 2, 1, 0, 0, 2], name: "Café ☺", connected: true, sound: true),
+            ],
+            found: [
+                Found(address: [1, 1, 1, 0, 1, 0], name: "Thing", kind: "", pairing: false),
+                Found(
+                    address: [1, 2, 2, 0, 1, 1],
+                    name: "two  spaces",
+                    kind: "ends with a space ",
+                    pairing: false,
+                ),
+                Found(address: [2, 2, 0, 0, 1, 1], name: "Thing", kind: "A", pairing: true),
+                Found(
+                    address: [1, 1, 1, 1, 1, 0],
+                    name: "Realtek ALC892",
+                    kind: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    pairing: false,
+                ),
+            ],
+        ),
+        computer: Computer(
+            has_battery: false,
+            charge: "ends with a space ",
+            batteries: [],
+            brand: "Café ☺",
+            cores: 3,
+            threads: 14,
+            threads_used: 15,
+            fast_cores: 0,
+            small_cores: 2,
+            base: 4778,
+            boost: 5678,
+            now: -1,
+            speed_control: nothing,
+            heat: "two  spaces",
+            chiplets: [
+                Pair(name: "1", said: "Café ☺"),
+                Pair(name: "2", said: "Speakers"),
+                Pair(
+                    name: "3",
+                    said: "A name that goes on for rather a long time to see where it's cut short",
+                ),
+            ],
+            intel: false,
+            milliwatts: 150248,
+            vector_unit: "a long line of words that is broken between two of them and ends with a space ",
+            small_numbers: false,
+            voice_numbers: [1, 100, 1],
+            firmware_speeds: [827, 3462, 6, 1502],
+            firmware_idle: "Dell U2412M",
+            zones: [],
+            fans: [],
+            has_board: true,
+            board_maker: "Ann",
+            board_product: "a long line of words that is broken between two of them and ends with a space ",
+            system_maker: "two  spaces",
+            system_product: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            bios_vendor: "Ann",
+            bios_version: "a long line of words that is broken between two of them and ends with a space ",
+            bios_date: "two  spaces",
+            socket: "Dell U2412M",
+            modules: [],
+            memory_kept: "Dell U2412M",
+            memory_used: "Realtek ALC892",
+            secure_boot: 3,
+            own_parts: false,
+            own_said: "",
+            a_pc: false,
+            memory_hidden: true,
+            hidden_why: "Café ☺",
+            hidden_pages: 591,
+            guards: ["no-execute", "SMEP"],
+            smap_offered: false,
+            felt: [
+                Pair(name: "two  spaces", said: "two  spaces"),
+                Pair(name: "HDMI 1", said: "Speakers"),
+            ],
+            check: 0,
+            check_step: 2,
+            check_steps: 0,
+            check_doing: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            checked: [
+                Checked(
+                    title: "a long line of words that is broken between two of them and ends with a space ",
+                    verdict: 3,
+                    said: "Ann",
+                ),
+            ],
+            verdicts: ["good", "worth knowing", "a problem", "stopped Theos"],
+            has_sensors: false,
+            sensor_chip: "Speakers",
+            sensor_heat: [Pair(name: "ends with a space ", said: "Speakers")],
+            sensor_fans: [Counted(name: "Realtek ALC892", number: 2121)],
+            sensor_volts: [],
+        ),
+        screens: Screens(
+            now_wide: 1024,
+            now_tall: 1200,
+            best_wide: 0,
+            best_tall: 0,
+            start_wide: 1253,
+            start_tall: 967,
+            picture_wide: 1280,
+            picture_tall: 720,
+            monitor: nothing,
+            rate: 6000,
+            modes: [
+                Mode(wide: 1280, tall: 1080, restart: true),
+                Mode(wide: 2560, tall: 1440, restart: false),
+                Mode(wide: 1024, tall: 1200, restart: false),
+                Mode(wide: 1024, tall: 1080, restart: true),
+            ],
+            at_once: true,
+            rates: [Rate(rate: 5994, words: "60 Hz")],
+            rate_help: "ends with a space ",
+            rate_now: "144 Hz",
+            brightness: 31,
+            chip: nothing,
+            nvidia: nothing,
+            intel: nothing,
+            support: "a long line of words that is broken between two of them and ends with a space ",
+            in_the_way: nothing,
+            engines: "A name that goes on for rather a long time to see where it's cut short",
+            switched_on: 0,
+            has_connectors: false,
+            connectors: [
+                Connector(
+                    label: "two  spaces",
+                    plugged: 2,
+                    monitor: "Speakers",
+                    mode: [1920, 1080, 5994],
+                ),
+                Connector(label: "Thing", plugged: 0, monitor: nothing, mode: [1920, 1080, 6000]),
+                Connector(label: "Thing", plugged: 0, monitor: nothing, mode: []),
+            ],
+            intel_monitors: nothing,
+            second_lit: false,
+            second_waiting: false,
+            second: "Ann",
+            second_wide: 2560,
+            second_tall: 1440,
+            intel_second: true,
+            nvidia_card: false,
+            town_chosen: true,
+            sunset: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            sunrise: "a long line of words that is broken between two of them and ends with a space ",
+            arranged: [1920, 1080, 0, 105, 0, 1080, 0, 262, 1920, 1080],
+            can_sleep: false,
+            deep_is_new: false,
+            has_lid: true,
+        ),
+        words: ["Ann"],
+        accent: 2821099,
+        battery: false,
+        photos: [
+            "ends with a space ",
+            "a long line of words that is broken between two of them and ends with a space ",
+        ],
+        colours: ["Thing"],
+        inks: [10518243],
+        first_photo: 1,
+        own_picture: false,
+    )
+end
+
+function told_1() returns Facts
+    return Facts(
+        labels: Labels(
+            sizes: ["Normal", "Large", "Extra large"],
+            colours: ["Normal", "Stronger", "Dark"],
+            magnifiers: ["Off", "2x", "3x", "4x"],
+            pointer_sizes: ["Normal", "Large", "Extra large"],
+            double_clicks: ["Normal", "Slow", "Very slow"],
+            scrolls: ["Half", "Normal", "Double", "Triple"],
+            kids_choices: [
+                "Photos",
+                "Photo Frame",
+                "Videos",
+                "Music",
+                "Paint",
+                "Books",
+                "Discover",
+                "Games",
+                "Calculator",
+                "Calendar",
+                "Writer",
+                "Text Editor",
+                "Show me how",
+                "Clock",
+                "Notes",
+                "Experiments",
+            ],
+            breaks: ["Off", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours"],
+            bedtimes: [
+                "Off",
+                "7:00 PM",
+                "7:30 PM",
+                "8:00 PM",
+                "8:30 PM",
+                "9:00 PM",
+                "9:30 PM",
+                "10:00 PM",
+            ],
+            volumes: ["Quiet", "Medium", "Loud", "Full"],
+            volume_values: [25, 50, 75, 100],
+            tones: ["Less", "Normal", "More", "Most"],
+            voices: ["Lower", "Higher"],
+            speech_speeds: ["Slow", "Normal", "Fast"],
+            nights: ["Off", "Evenings", "Always", "Sunset to sunrise"],
+            warmths: ["Warm", "Warmer", "Warmest"],
+            savers: [
+                "Show photos",
+                "Show the clock",
+                "Do nothing",
+                "Swirling ink",
+                "A rainy pond",
+                "Planets",
+                "Mandelbrot set",
+            ],
+            saver_waits: [
+                "1 minute",
+                "5 minutes",
+                "10 minutes",
+                "15 minutes",
+                "30 minutes",
+                "1 hour",
+            ],
+            sleep_waits: ["Never", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"],
+            slide_times: ["5 seconds", "10 seconds", "20 seconds", "30 seconds", "1 minute"],
+            screens: ["Extend", "Mirror", "Main screen only"],
+            sides: ["Left", "Right", "Above", "Below"],
+            aligns_side: ["Tops", "Middles", "Bottoms"],
+            aligns_stacked: ["Left edges", "Middles", "Right edges"],
+            brightness: ["20%", "40%", "60%", "80%", "100%"],
+            brightness_values: [20, 40, 60, 80, 100],
+            spellings: ["English (US)", "English (UK)", "Off"],
+        ),
+        screen_wide: 1920,
+        screen_tall: 1080,
+        saved: false,
+        background: "ends with a space ",
+        size_fits: [false, true, true],
+        today_year: 2026,
+        today_month: 6,
+        today_day: 4,
+        regions: ["Thing", "A", "ends with a space "],
+        towns: [
+            Town(name: "two  spaces", region: 1, number: 1),
+            Town(
+                name: "A name that goes on for rather a long time to see where it's cut short",
+                region: 3,
+                number: 2,
+            ),
+            Town(name: "Dell U2412M", region: 2, number: 3),
+            Town(
+                name: "a long line of words that is broken between two of them and ends with a space ",
+                region: 3,
+                number: 4,
+            ),
+        ],
+        sky: "Sun up 14; moon 43",
+        holidays: "A",
+        pointer_percent: 300,
+        pad_percent: 85,
+        layouts: [
+            "A",
+            "Thing",
+            "ends with a space ",
+            "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+        ],
+        kids_shown: [
+            true,
+            false,
+            true,
+            false,
+            false,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+        ],
+        kids_pin_chosen: true,
+        version: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+        started: "Realtek ALC892",
+        chips: ["A", "Café ☺"],
+        sound: Sound(
+            outputs: [
+                Output(
+                    name: "HDMI 1",
+                    place: "ends with a space ",
+                    number: 2,
+                    monitor: false,
+                    usb: false,
+                    plugged: 1,
+                ),
+                Output(
+                    name: "Speakers",
+                    place: "two  spaces",
+                    number: 3,
+                    monitor: false,
+                    usb: false,
+                    plugged: 2,
+                ),
+                Output(
+                    name: "Realtek ALC892",
+                    place: "HDMI 1",
+                    number: 4,
+                    monitor: false,
+                    usb: true,
+                    plugged: 0,
+                ),
+                Output(
+                    name: "HDMI 1",
+                    place: "Dell U2412M",
+                    number: 5,
+                    monitor: true,
+                    usb: false,
+                    plugged: 2,
+                ),
+                Output(
+                    name: "A",
+                    place: "a long line of words that is broken between two of them and ends with a space ",
+                    number: 6,
+                    monitor: false,
+                    usb: false,
+                    plugged: 1,
+                ),
+            ],
+            automatic: 0,
+            every_jack: 1,
+            now: nothing,
+            microphones: [
+                Microphone(name: "HDMI 1", place: "Ann", plugged: 0),
+                Microphone(name: "two  spaces", place: "", plugged: 0),
+            ],
+            natural: 5,
+            natural_name: "two  spaces",
+            natural_more: "",
+            cores_used: 2,
+        ),
+        people: [],
+        me: 1,
+        bluetooth: Bluetooth(
+            there: true,
+            adapter: "Ann",
+            problem: "",
+            ready: false,
+            message: nothing,
+            searching: true,
+            known: [Known(address: [0, 1, 2, 1, 2, 1], name: "Ann", connected: true, sound: true)],
+            found: [],
+        ),
+        computer: Computer(
+            has_battery: false,
+            charge: "Speakers",
+            batteries: [],
+            brand: "a long line of words that is broken between two of them and ends with a space ",
+            cores: 5,
+            threads: 2,
+            threads_used: 2,
+            fast_cores: 6,
+            small_cores: 10,
+            base: 3248,
+            boost: 4996,
+            now: -1,
+            speed_control: "Café ☺",
+            heat: nothing,
+            chiplets: [
+                Pair(
+                    name: "1",
+                    said: "a long line of words that is broken between two of them and ends with a space ",
+                ),
+                Pair(name: "2", said: "two  spaces"),
+            ],
+            intel: true,
+            milliwatts: 0,
+            vector_unit: "A name that goes on for rather a long time to see where it's cut short",
+            small_numbers: true,
+            voice_numbers: [0, 0, 1300],
+            firmware_speeds: [1035, 3145, 4, 1675],
+            firmware_idle: "Speakers",
+            zones: [],
+            fans: [],
+            has_board: true,
+            board_maker: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            board_product: "a long line of words that is broken between two of them and ends with a space ",
+            system_maker: "Dell U2412M",
+            system_product: "Realtek ALC892",
+            bios_vendor: "Café ☺",
+            bios_version: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            bios_date: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            socket: "Speakers",
+            modules: [
+                Module(
+                    slot: "Speakers",
+                    megabytes: 8192,
+                    kind: "Speakers",
+                    speed: 3200,
+                    configured: 3600,
+                    maker: "Realtek ALC892",
+                    model: "Realtek ALC892",
+                ),
+                Module(
+                    slot: "Realtek ALC892",
+                    megabytes: 1023,
+                    kind: "Speakers",
+                    speed: 0,
+                    configured: 2133,
+                    maker: "Dell U2412M",
+                    model: "HDMI 1",
+                ),
+                Module(
+                    slot: "Dell U2412M",
+                    megabytes: 4096,
+                    kind: "Café ☺",
+                    speed: 2400,
+                    configured: 3600,
+                    maker: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    model: "Speakers",
+                ),
+                Module(
+                    slot: "Ann",
+                    megabytes: 8192,
+                    kind: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    speed: 1,
+                    configured: 1,
+                    maker: "Speakers",
+                    model: "Café ☺",
+                ),
+            ],
+            memory_kept: "Speakers",
+            memory_used: "two  spaces",
+            secure_boot: 1,
+            own_parts: false,
+            own_said: "A",
+            a_pc: false,
+            memory_hidden: false,
+            hidden_why: "Dell U2412M",
+            hidden_pages: 662,
+            guards: ["SMEP", "UMIP"],
+            smap_offered: true,
+            felt: [],
+            check: 0,
+            check_step: 7,
+            check_steps: 16,
+            check_doing: "A name that goes on for rather a long time to see where it's cut short",
+            checked: [
+                Checked(
+                    title: "a long line of words that is broken between two of them and ends with a space ",
+                    verdict: 0,
+                    said: "Realtek ALC892",
+                ),
+            ],
+            verdicts: ["good", "worth knowing", "a problem", "stopped Theos"],
+            has_sensors: true,
+            sensor_chip: "HDMI 1",
+            sensor_heat: [
+                Pair(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    said: "A",
+                ),
+                Pair(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    said: "Dell U2412M",
+                ),
+            ],
+            sensor_fans: [
+                Counted(name: "Dell U2412M", number: 1706),
+                Counted(name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", number: 3755),
+            ],
+            sensor_volts: [],
+        ),
+        screens: Screens(
+            now_wide: 1920,
+            now_tall: 1080,
+            best_wide: 1920,
+            best_tall: 1440,
+            start_wide: 1451,
+            start_tall: 934,
+            picture_wide: 0,
+            picture_tall: 1080,
+            monitor: "Dell U2412M",
+            rate: 7449,
+            modes: [],
+            at_once: false,
+            rates: [Rate(rate: 6000, words: "60 Hz"), Rate(rate: 14400, words: "144 Hz")],
+            rate_help: "a long line of words that is broken between two of them and ends with a space ",
+            rate_now: "75 Hz",
+            brightness: 50,
+            chip: nothing,
+            nvidia: "Speakers",
+            intel: nothing,
+            support: "a long line of words that is broken between two of them and ends with a space ",
+            in_the_way: nothing,
+            engines: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            switched_on: 2,
+            has_connectors: true,
+            connectors: [
+                Connector(label: "two  spaces", plugged: 2, monitor: nothing, mode: []),
+                Connector(
+                    label: "ends with a space ",
+                    plugged: 1,
+                    monitor: "ends with a space ",
+                    mode: [1920, 1080, 5994],
+                ),
+            ],
+            intel_monitors: "",
+            second_lit: false,
+            second_waiting: true,
+            second: "ends with a space ",
+            second_wide: 0,
+            second_tall: 1080,
+            intel_second: true,
+            nvidia_card: true,
+            town_chosen: true,
+            sunset: nothing,
+            sunrise: "HDMI 1",
+            arranged: [3840, 1080, 0, 221, 1920, 1024, 1920, 120, 1920, 1080],
+            can_sleep: false,
+            deep_is_new: true,
+            has_lid: false,
+        ),
+        words: [
+            "two  spaces",
+            "Thing",
+            "Café ☺",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "ends with a space ",
+        ],
+        accent: 13131322,
+        battery: false,
+        photos: [],
+        colours: [
+            "Dell U2412M",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "Ann",
+            "HDMI 1",
+            "HDMI 1",
+        ],
+        inks: [3825542, 11602617, 9692908, 10025505, 615317],
+        first_photo: 5,
+        own_picture: false,
+    )
+end
+
+function told_5() returns Facts
+    return Facts(
+        labels: Labels(
+            sizes: ["Normal", "Large", "Extra large"],
+            colours: ["Normal", "Stronger", "Dark"],
+            magnifiers: ["Off", "2x", "3x", "4x"],
+            pointer_sizes: ["Normal", "Large", "Extra large"],
+            double_clicks: ["Normal", "Slow", "Very slow"],
+            scrolls: ["Half", "Normal", "Double", "Triple"],
+            kids_choices: [
+                "Photos",
+                "Photo Frame",
+                "Videos",
+                "Music",
+                "Paint",
+                "Books",
+                "Discover",
+                "Games",
+                "Calculator",
+                "Calendar",
+                "Writer",
+                "Text Editor",
+                "Show me how",
+                "Clock",
+                "Notes",
+                "Experiments",
+            ],
+            breaks: ["Off", "30 min", "45 min", "1 hour", "1.5 hours", "2 hours"],
+            bedtimes: [
+                "Off",
+                "7:00 PM",
+                "7:30 PM",
+                "8:00 PM",
+                "8:30 PM",
+                "9:00 PM",
+                "9:30 PM",
+                "10:00 PM",
+            ],
+            volumes: ["Quiet", "Medium", "Loud", "Full"],
+            volume_values: [25, 50, 75, 100],
+            tones: ["Less", "Normal", "More", "Most"],
+            voices: ["Lower", "Higher"],
+            speech_speeds: ["Slow", "Normal", "Fast"],
+            nights: ["Off", "Evenings", "Always", "Sunset to sunrise"],
+            warmths: ["Warm", "Warmer", "Warmest"],
+            savers: [
+                "Show photos",
+                "Show the clock",
+                "Do nothing",
+                "Swirling ink",
+                "A rainy pond",
+                "Planets",
+                "Mandelbrot set",
+            ],
+            saver_waits: [
+                "1 minute",
+                "5 minutes",
+                "10 minutes",
+                "15 minutes",
+                "30 minutes",
+                "1 hour",
+            ],
+            sleep_waits: ["Never", "10 minutes", "15 minutes", "30 minutes", "1 hour", "2 hours"],
+            slide_times: ["5 seconds", "10 seconds", "20 seconds", "30 seconds", "1 minute"],
+            screens: ["Extend", "Mirror", "Main screen only"],
+            sides: ["Left", "Right", "Above", "Below"],
+            aligns_side: ["Tops", "Middles", "Bottoms"],
+            aligns_stacked: ["Left edges", "Middles", "Right edges"],
+            brightness: ["20%", "40%", "60%", "80%", "100%"],
+            brightness_values: [20, 40, 60, 80, 100],
+            spellings: ["English (US)", "English (UK)", "Off"],
+        ),
+        screen_wide: 3840,
+        screen_tall: 2160,
+        saved: false,
+        background: "HDMI 1",
+        size_fits: [true, true, true],
+        today_year: 2027,
+        today_month: 3,
+        today_day: 28,
+        regions: ["A name that goes on for rather a long time to see where it's cut short"],
+        towns: [
+            Town(name: "ends with a space ", region: 0, number: 1),
+            Town(name: "ends with a space ", region: 1, number: 2),
+            Town(name: "Café ☺", region: 1, number: 3),
+            Town(name: "Realtek ALC892", region: 3, number: 4),
+        ],
+        sky: "Sun up 8; moon 84",
+        holidays: nothing,
+        pointer_percent: 270,
+        pad_percent: 130,
+        layouts: ["Realtek ALC892", "Speakers"],
+        kids_shown: [
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            true,
+            false,
+        ],
+        kids_pin_chosen: true,
+        version: "HDMI 1",
+        started: nothing,
+        chips: ["Realtek ALC892", "Ann"],
+        sound: Sound(
+            outputs: [
+                Output(
+                    name: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+                    place: "Speakers",
+                    number: 3,
+                    monitor: false,
+                    usb: false,
+                    plugged: 2,
+                ),
+                Output(
+                    name: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    place: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    number: 3,
+                    monitor: false,
+                    usb: false,
+                    plugged: 2,
+                ),
+                Output(
+                    name: "Speakers",
+                    place: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    number: 4,
+                    monitor: false,
+                    usb: false,
+                    plugged: 2,
+                ),
+            ],
+            automatic: 0,
+            every_jack: 1,
+            now: "NoSpacesAtAllInThisOneWhichIsLongEnoughToRunPastTheEdgeOfAnyRowThereIsInTheWindowAtAll",
+            microphones: [],
+            natural: 4,
+            natural_name: "ends with a space ",
+            natural_more: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            cores_used: 1,
+        ),
+        people: [
+            Person(id: 1, name: "Thing", pin: false),
+            Person(id: 2, name: "Speakers", pin: false),
+            Person(id: 3, name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", pin: true),
+        ],
+        me: 3,
+        bluetooth: Bluetooth(
+            there: true,
+            adapter: "A",
+            problem: nothing,
+            ready: true,
+            message: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            searching: true,
+            known: [
+                Known(address: [1, 1, 2, 1, 1, 2], name: "Café ☺", connected: false, sound: false),
+            ],
+            found: [],
+        ),
+        computer: Computer(
+            has_battery: false,
+            charge: "",
+            batteries: [
+                Battery(
+                    described: true,
+                    percent: -1,
+                    full: 39202,
+                    health: 53,
+                    design: 0,
+                    watt_hours: false,
+                    cycles: 759,
+                    maker: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    model: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    chemistry: "Dell U2412M",
+                ),
+            ],
+            brand: "Realtek ALC892",
+            cores: 15,
+            threads: 5,
+            threads_used: 1,
+            fast_cores: -1,
+            small_cores: 2,
+            base: 2795,
+            boost: -1,
+            now: 5371,
+            speed_control: "Ann",
+            heat: "A",
+            chiplets: [Pair(name: "1", said: "Ann"), Pair(name: "2", said: "A")],
+            intel: true,
+            milliwatts: 217079,
+            vector_unit: "A",
+            small_numbers: false,
+            voice_numbers: [0, 100, 1001],
+            firmware_speeds: [],
+            firmware_idle: "Café ☺",
+            zones: [
+                Zone(
+                    name: "A name that goes on for rather a long time to see where it's cut short",
+                    now: "a long line of words that is broken between two of them and ends with a space ",
+                    critical: "ends with a space ",
+                ),
+            ],
+            fans: [
+                Counted(name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", number: 900),
+                Counted(name: "x y z w v u t s r q p o n m l k j i h g f e d c b a", number: -1),
+            ],
+            has_board: true,
+            board_maker: "a long line of words that is broken between two of them and ends with a space ",
+            board_product: "a long line of words that is broken between two of them and ends with a space ",
+            system_maker: "A",
+            system_product: "Speakers",
+            bios_vendor: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            bios_version: "two  spaces",
+            bios_date: "HDMI 1",
+            socket: "Dell U2412M",
+            modules: [
+                Module(
+                    slot: "Dell U2412M",
+                    megabytes: 0,
+                    kind: "Dell U2412M",
+                    speed: 1,
+                    configured: 1,
+                    maker: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    model: "two  spaces",
+                ),
+            ],
+            memory_kept: "Realtek ALC892",
+            memory_used: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            secure_boot: 0,
+            own_parts: true,
+            own_said: "Realtek ALC892",
+            a_pc: true,
+            memory_hidden: true,
+            hidden_why: "two  spaces",
+            hidden_pages: 384,
+            guards: ["UMIP"],
+            smap_offered: true,
+            felt: [Pair(name: "Dell U2412M", said: "Ann"), Pair(name: "Thing", said: "HDMI 1")],
+            check: 0,
+            check_step: 7,
+            check_steps: 2,
+            check_doing: "A",
+            checked: [],
+            verdicts: ["good", "worth knowing", "a problem", "stopped Theos"],
+            has_sensors: false,
+            sensor_chip: "Realtek ALC892",
+            sensor_heat: [
+                Pair(
+                    name: "Dell U2412M",
+                    said: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                ),
+                Pair(name: "Ann", said: "ends with a space "),
+                Pair(name: "ends with a space ", said: "Café ☺"),
+            ],
+            sensor_fans: [],
+            sensor_volts: [
+                Counted(name: "Café ☺", number: 1000),
+                Counted(
+                    name: "a long line of words that is broken between two of them and ends with a space ",
+                    number: 10,
+                ),
+                Counted(
+                    name: "a long line of words that is broken between two of them and ends with a space ",
+                    number: 0,
+                ),
+            ],
+        ),
+        screens: Screens(
+            now_wide: 2560,
+            now_tall: 1200,
+            best_wide: 2560,
+            best_tall: 1440,
+            start_wide: 1458,
+            start_tall: 895,
+            picture_wide: 1920,
+            picture_tall: 1080,
+            monitor: nothing,
+            rate: 14399,
+            modes: [
+                Mode(wide: 3840, tall: 1080, restart: false),
+                Mode(wide: 1280, tall: 1200, restart: false),
+                Mode(wide: 3840, tall: 1440, restart: false),
+                Mode(wide: 1920, tall: 1080, restart: true),
+                Mode(wide: 1024, tall: 1200, restart: true),
+                Mode(wide: 1024, tall: 768, restart: false),
+                Mode(wide: 1920, tall: 1440, restart: false),
+                Mode(wide: 3840, tall: 768, restart: false),
+                Mode(wide: 2560, tall: 1080, restart: true),
+                Mode(wide: 2560, tall: 1200, restart: true),
+                Mode(wide: 1024, tall: 1080, restart: false),
+                Mode(wide: 1280, tall: 768, restart: false),
+            ],
+            at_once: true,
+            rates: [
+                Rate(rate: 14400, words: "144 Hz"),
+                Rate(rate: 7500, words: "75 Hz"),
+                Rate(rate: 12000, words: "120 Hz"),
+            ],
+            rate_help: "Realtek ALC892",
+            rate_now: "60 Hz",
+            brightness: 31,
+            chip: nothing,
+            nvidia: nothing,
+            intel: nothing,
+            support: "Realtek ALC892",
+            in_the_way: nothing,
+            engines: "two  spaces",
+            switched_on: 0,
+            has_connectors: false,
+            connectors: [
+                Connector(
+                    label: "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+                    plugged: 1,
+                    monitor: nothing,
+                    mode: [],
+                ),
+            ],
+            intel_monitors: "a long line of words that is broken between two of them and ends with a space ",
+            second_lit: false,
+            second_waiting: false,
+            second: "a long line of words that is broken between two of them and ends with a space ",
+            second_wide: 1920,
+            second_tall: 1024,
+            intel_second: false,
+            nvidia_card: true,
+            town_chosen: true,
+            sunset: "",
+            sunrise: nothing,
+            arranged: [0, 2, 1, 1, 0, 2, 2, 1, 2, 0],
+            can_sleep: false,
+            deep_is_new: false,
+            has_lid: true,
+        ),
+        words: [
+            "Dell U2412M",
+            "two  spaces",
+            "Café ☺",
+            "x y z w v u t s r q p o n m l k j i h g f e d c b a",
+            "two  spaces",
+            "ends with a space ",
+        ],
+        accent: 10200151,
+        battery: false,
+        photos: [
+            "Thing",
+            "Ann",
+            "A name that goes on for rather a long time to see where it's cut short",
+            "a long line of words that is broken between two of them and ends with a space ",
+            "a long line of words that is broken between two of them and ends with a space ",
+        ],
+        colours: [
+            "Dell U2412M",
+            "ends with a space ",
+            "Dell U2412M",
+            "ends with a space ",
+            "Speakers",
+            "two  spaces",
+        ],
+        inks: [12118648, 4720044, 14581415, 16288666, 2022413, 8143605],
+        first_photo: 6,
+        own_picture: true,
+    )
+end
+
+function told_4() returns Held
+    return Held(
+        which: 0,
+        from_x: 0,
+        from_y: 0,
+        to_x: 0,
+        to_y: 0,
+        moved: false,
+        first: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        second: Rect(x: 0, y: 0, wide: 0, tall: 0),
+    )
+end
+
+function told_9() returns Held
+    return Held(
+        which: 0,
+        from_x: 1024,
+        from_y: 416,
+        to_x: 1024,
+        to_y: 416,
+        moved: false,
+        first: Rect(x: 103, y: 436, wide: 169, tall: 219),
+        second: Rect(x: 270, y: 525, wide: 266, tall: 36),
+    )
+end
+
+function told_15() returns Held
+    return Held(
+        which: 0,
+        from_x: 1404,
+        from_y: 536,
+        to_x: 1404,
+        to_y: 537,
+        moved: true,
+        first: Rect(x: 158, y: 473, wide: 205, tall: 24),
+        second: Rect(x: 536, y: 948, wide: 39, tall: 207),
+    )
+end
+
+function told_11() returns Held
+    return Held(
+        which: 0,
+        from_x: 931,
+        from_y: 578,
+        to_x: 938,
+        to_y: 601,
+        moved: true,
+        first: Rect(x: 203, y: 328, wide: 0, tall: 2),
+        second: Rect(x: 72, y: 297, wide: 133, tall: 30),
+    )
+end
+
+function told_13() returns Held
+    return Held(
+        which: 1,
+        from_x: 28,
+        from_y: 197,
+        to_x: 1428,
+        to_y: -71,
+        moved: true,
+        first: Rect(x: 915, y: 559, wide: 1, tall: 0),
+        second: Rect(x: 412, y: 750, wide: 2, tall: 0),
+    )
+end
+
+function told_12() returns Held
+    return Held(
+        which: 1,
+        from_x: 316,
+        from_y: 693,
+        to_x: 316,
+        to_y: 693,
+        moved: false,
+        first: Rect(x: 96, y: 55, wide: 0, tall: 0),
+        second: Rect(x: 94, y: 55, wide: 0, tall: 1),
+    )
+end
+
+function told_10() returns Held
+    return Held(
+        which: 1,
+        from_x: 501,
+        from_y: 1154,
+        to_x: 1258,
+        to_y: 212,
+        moved: true,
+        first: Rect(x: 1306, y: 258, wide: 233, tall: 148),
+        second: Rect(x: 1254, y: 94, wide: 282, tall: 51),
+    )
+end
+
+function told_14() returns Held
+    return Held(
+        which: 1,
+        from_x: 891,
+        from_y: 814,
+        to_x: 886,
+        to_y: 811,
+        moved: true,
+        first: Rect(x: 462, y: 25, wide: 173, tall: 171),
+        second: Rect(x: 634, y: 34, wide: 63, tall: 156),
+    )
+end
+
+function told_21() returns Settings
+    return Settings(
+        background: 4,
+        size: 0,
+        clock24: false,
+        show_date: false,
+        mouse: 1,
+        install_notice: false,
+        saver: 7,
+        saver_wait: 6,
+        slide_time: 4,
+        shuffle: false,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: true,
+        spelling: 2,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 2,
+        main_screen: 2,
+        side: 2,
+        align: 1,
+        dock_all: true,
+        sound_out: 3,
+        volume: 50,
+        bass: 1,
+        treble: 0,
+        voices: false,
+        even: true,
+        night: 0,
+        warmth: 0,
+        accent: 0,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 6,
+        lid_sleep: true,
+        deep_sleep: false,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 1,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 0,
+        one_click: true,
+        steady: false,
+        pointer_speed: 2,
+        pad_speed: 10,
+        pointer_accel: false,
+        keyboard: 0,
+        keyboard2: 0,
+        scroll: 1,
+        refresh: 14400,
+        place: 5,
+        voice: 1,
+        speech_speed: 0,
+        read_notices: true,
+        natural_voice: true,
+        colours: 2,
+        bold_text: false,
+        magnifier: 0,
+        kids: true,
+        kids_pin: 1234,
+        kids_apps: 55249,
+        kids_break: 2,
+        bedtime: 2,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 0,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: false,
+    )
+end
+
+function told_7() returns Settings
+    return Settings(
+        background: 4,
+        size: 0,
+        clock24: true,
+        show_date: true,
+        mouse: 1,
+        install_notice: false,
+        saver: 2,
+        saver_wait: 5,
+        slide_time: 3,
+        shuffle: false,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: true,
+        spelling: 2,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 1,
+        side: 2,
+        align: 0,
+        dock_all: true,
+        sound_out: 3,
+        volume: 75,
+        bass: 1,
+        treble: 1,
+        voices: false,
+        even: true,
+        night: 0,
+        warmth: 2,
+        accent: 0,
+        dst_auto: false,
+        dst_on: 2,
+        sleep_wait: 7,
+        lid_sleep: true,
+        deep_sleep: true,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 2,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 2,
+        one_click: false,
+        steady: false,
+        pointer_speed: 17,
+        pad_speed: 12,
+        pointer_accel: true,
+        keyboard: 0,
+        keyboard2: 4,
+        scroll: 1,
+        refresh: 5994,
+        place: 1,
+        voice: 0,
+        speech_speed: 1,
+        read_notices: true,
+        natural_voice: true,
+        colours: 1,
+        bold_text: false,
+        magnifier: 2,
+        kids: true,
+        kids_pin: 0,
+        kids_apps: 30006,
+        kids_break: 0,
+        bedtime: 4,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 1,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: true,
+    )
+end
+
+function told_3() returns Settings
+    return Settings(
+        background: 4,
+        size: 2,
+        clock24: true,
+        show_date: false,
+        mouse: 1,
+        install_notice: false,
+        saver: 0,
+        saver_wait: 6,
+        slide_time: 4,
+        shuffle: true,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: true,
+        spelling: 1,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 0,
+        side: 2,
+        align: 1,
+        dock_all: true,
+        sound_out: 5,
+        volume: 25,
+        bass: 2,
+        treble: 2,
+        voices: true,
+        even: false,
+        night: 3,
+        warmth: 1,
+        accent: 0,
+        dst_auto: false,
+        dst_on: 2,
+        sleep_wait: 2,
+        lid_sleep: true,
+        deep_sleep: true,
+        deep_chosen: true,
+        deep_pending: false,
+        pointer: 1,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 2,
+        one_click: true,
+        steady: false,
+        pointer_speed: 18,
+        pad_speed: 9,
+        pointer_accel: false,
+        keyboard: 2,
+        keyboard2: 6,
+        scroll: 3,
+        refresh: 7500,
+        place: 3,
+        voice: 1,
+        speech_speed: 1,
+        read_notices: true,
+        natural_voice: true,
+        colours: 0,
+        bold_text: true,
+        magnifier: 2,
+        kids: true,
+        kids_pin: 0,
+        kids_apps: 54188,
+        kids_break: 1,
+        bedtime: 1,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 2,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: false,
+    )
+end
+
+function told_6() returns Shown
+    return Shown(
+        page: 0,
+        year: 2001,
+        month: 4,
+        day: 8,
+        hour: 11,
+        minute: 47,
+        edited: true,
+        calendar_year: 2000,
+        calendar_month: 6,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 1,
+        scrolled: 0,
+        all_outputs: true,
+        remove_asked: 6,
+        choosing: false,
+    )
+end
+
+function told_2() returns Shown
+    return Shown(
+        page: 1,
+        year: 2025,
+        month: 1,
+        day: 14,
+        hour: 13,
+        minute: 21,
+        edited: false,
+        calendar_year: 2000,
+        calendar_month: 2,
+        open: 2,
+        from: Rect(x: 961, y: 638, wide: 261, tall: 38),
+        region: -1,
+        layouts: 0,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: 5,
+        choosing: false,
+    )
+end
+
+function told_8() returns Shown
+    return Shown(
+        page: 1,
+        year: 2026,
+        month: 8,
+        day: 10,
+        hour: 5,
+        minute: 21,
+        edited: true,
+        calendar_year: 2029,
+        calendar_month: 5,
+        open: -1,
+        from: Rect(x: 0, y: 0, wide: 0, tall: 0),
+        region: -1,
+        layouts: 0,
+        scrolled: 1170,
+        all_outputs: true,
+        remove_asked: -1,
+        choosing: true,
+    )
+end
+
+function told_17() returns Shown
+    return Shown(
+        page: 3,
+        year: 1901,
+        month: 3,
+        day: 10,
+        hour: 10,
+        minute: 30,
+        edited: true,
+        calendar_year: 2000,
+        calendar_month: 12,
+        open: 7,
+        from: Rect(x: 233, y: 925, wide: 284, tall: 38),
+        region: 2,
+        layouts: 1,
+        scrolled: 0,
+        all_outputs: true,
+        remove_asked: 2,
+        choosing: false,
+    )
+end
+
+function told_18() returns Shown
+    return Shown(
+        page: 5,
+        year: 2103,
+        month: 4,
+        day: 10,
+        hour: 15,
+        minute: 25,
+        edited: false,
+        calendar_year: 2000,
+        calendar_month: 2,
+        open: 4,
+        from: Rect(x: 697, y: 452, wide: 145, tall: 38),
+        region: -1,
+        layouts: 1,
+        scrolled: 0,
+        all_outputs: true,
+        remove_asked: 6,
+        choosing: true,
+    )
+end
+
+function told_19() returns Shown
+    return Shown(
+        page: 9,
+        year: 2001,
+        month: 6,
+        day: 15,
+        hour: 14,
+        minute: 54,
+        edited: true,
+        calendar_year: 2026,
+        calendar_month: 7,
+        open: 9,
+        from: Rect(x: 884, y: 133, wide: 220, tall: 38),
+        region: -1,
+        layouts: 0,
+        scrolled: 0,
+        all_outputs: false,
+        remove_asked: -1,
+        choosing: false,
+    )
+end
+
+function told_16() returns Shown
+    return Shown(
+        page: 9,
+        year: 2024,
+        month: 7,
+        day: 21,
+        hour: 22,
+        minute: 3,
+        edited: false,
+        calendar_year: 2100,
+        calendar_month: 2,
+        open: 0,
+        from: Rect(x: 389, y: 316, wide: 108, tall: 38),
+        region: -1,
+        layouts: 0,
+        scrolled: 0,
+        all_outputs: true,
+        remove_asked: 1,
+        choosing: false,
+    )
+end

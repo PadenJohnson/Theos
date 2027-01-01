@@ -4081,6 +4081,13 @@ fn check_checks() {
     ];
     let bad: Vec<_> = sha.iter().filter(|(d, h)| hex(sha256(d)) != *h).map(|(d, _)| d.len()).collect();
     check("check: SHA-256 gives FIPS 180-2's answers (empty, \"abc\", 56 bytes, a million a's)", bad.is_empty(), bad);
+    let keyed = [
+        (vec![0x0b; 20], &b"Hi There"[..], "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"),
+        (b"Jefe".to_vec(), &b"what do ya want for nothing?"[..], "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"),
+        (vec![0xaa; 131], &b"Test Using Larger Than Block-Size Key - Hash Key First"[..], "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"),
+    ];
+    let bad: Vec<_> = keyed.iter().filter(|(k, d, h)| hex(hmac_sha256(k, d)) != *h).map(|(k, _, _)| k.len()).collect();
+    check("check: a keyed sum (HMAC with SHA-256) gives RFC 4231's answers (keys of 4, 20 and 131 bytes)", bad.is_empty(), bad);
     // Speed over 16 MiB.
     let big: Vec<u8> = (0..16 << 20).map(|i: u32| (i.wrapping_mul(2_654_435_761) >> 13) as u8).collect();
     let mb = big.len() as f64 / 1e6;

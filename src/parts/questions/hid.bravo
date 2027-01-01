@@ -1,0 +1,5317 @@
+-- What `hid` is asked to see that it still does what it did (src/questions.rs), and
+-- hid.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use machine
+use "hid"
+
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
+function question_1()
+    let given_1: whole = 0
+    let said_here = code_of(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 1
+    let said_here = code_of(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 3
+    let said_here = code_of(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 232
+    let said_here = code_of(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of byte = asked_hex("05010904a10116008026ff7f75109d020930093181")
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of byte = asked_hex("050c0901a1018502150026ff0319002aff03751095018100c0")
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of byte = asked_hex(
+        "05010906a1018501050719e029e7150025017501950881021900296795688102c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: list of byte = asked_hex(
+        "05010902a1010901a1000509190129031500250195037501810295017505810305010930093109381581257f750895038106c0c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: list of byte = asked_hex(
+        "050d0904a1018504050d0922a102150025017501950109428102950781037508257f9501095181020501751026e8030930810226e80309318102c0050d0954250a750895018102c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: list of byte = asked_hex(
+        "050d0902a10185070920a100094209440945093c1500250175019504810295018103093281029502810305010930751095012610578102093124b836810205b2093026ff1f8102c0c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: list of byte = asked_hex(
+        "05010902a1010901a10005091901290315002501950375018102950175058101050109300931150026ff7f350046ff7f751095028102050109381581257f35004500750895018106c0c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: list of byte = asked_hex(
+        "05010906a1018501050719e029e71500250175019508810295017508810395057501050819012905910295017503910395067508150026ff00050719002aff008100c0050c0901a1018502150025017501950809e909ea09e209cd09b509b6096f09328102c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: list of byte = asked_hex(
+        "0700ff00000901a101b4050c19322a8500150025017508970100000080050909021501270800000075039501b102a40509190429051781ffffff257f751095008142a4050d0b30000000095215002501752895028103050909110b1100090016008026ff7f750095018101050d0b47000000094709301500250775089503b100c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: list of byte = asked_hex(
+        "05010904a1018501050709010b010009001701000000250875019501b100c005010906a1018503a100fe02330707050d19522ac700150025077541950280c0c0070c0000000901a1018504050d095109421427ff0000947510950e8102070100000019392945150026ffff751095018142a10105010b3800000009320931142501750c91018100c0c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of byte = asked_hex(
+        "050c0981a1018502050d09561503255a7520950081030601ff09021781ffffff257f7520950380050d095114250175289703000000810205010931142507751095018102a405010b310000000b3200090009311503255a750195038101050d1930293f15002501750c95058103a405011932297f15012508751095055e02c0050d0902a1018502a101",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of byte = asked_hex(
+        "050d0905a1018501050d0922a10215002501750195010942810209478102950681037508257f9501095181020501751026e8030930810226e80309318102c0050d27ffff00007510950109568102257f7508095481020509090125017501810295078103050d85020955250f75089501b102c0050d090ea10185030922a10209521500250a75089501b102c0c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of byte = asked_hex(
+        "050d0905a101050d0b5400000009520947170080ffff26ff7f750c95008103050119392a920016008026ff7f751095088101c005010901a101050d093009560b4700000016008026ff7f750097010000008102fe02330707050d0956094709521500250175029501b14205070904092c090115012508751095018142050d19542a8a001503275a0000007510948102c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of byte = asked_hex(
+        "050d0905a101050709040ae000150025017495018106050909020901090315012708000000750295038101050d0b56000000142401750895018101050c096f0ab500150026ffff7503950881020601ff0b02000000150026ff00750195038106c0050109022101a102a100050d195629751501250875017c0181020701000000093009310b30000900150027ff0f0000752095028102c0c0c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of byte = asked_hex(
+        "0700ff00000901a10185020601ff0b010007000b0100000009011503255a75029502810207090000000b0a000000090a0b0200090015da255a75039708000000830200000005011b300000002935142501770800000095038102c005010902a1018502050d0b420009000b300007001500270700d200f501950e8102b4a4010d19522bbc0000001503255a750895038103fe02330707b40601ff09011581257f75029501810205070b040000000965090115012708000000750495018102c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of byte = asked_hex(
+        "07010000000905a1018502050d0b47000000095409541426ff0f7510950081020509090a09041581257f770300000097020000008101a100c0c005010906a1018502050d0b5400010009521581277f00000075089501b10205070904092c1427ffffff7f750c948142b4c005010b06000000a101870300000005010938093009301581257f77100000009501b103fe02330707a40601ff09020b01000d00150027ffffff7f75049501810205010939150026ffff750195028106050d09521781ffffff277f000000750295018102c0",
+    )
+    let said_here = opened(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: list of byte = [0, 0, 0, 0, 0, 0, 0, 0]
+    let given_2: list of byte = [64, 0, 0, 0, 0, 0, 0, 0]
+    let said_here = plain_keys(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: list of byte = [132, 4, 1, 4, 0, 4, 3, 0]
+    let given_2: list of byte = [132, 4, 1, 4, 0, 4, 3, 0]
+    let said_here = plain_keys(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of byte = [64, 0, 0, 0, 0, 0, 0, 0]
+    let given_2: list of byte = [64, 0, 0, 101, 0, 0, 0, 0]
+    let said_here = plain_keys(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of byte = [94, 0, 230, 0, 30, 5, 101, 3]
+    let given_2: list of byte = [94, 0, 5, 0, 30, 5, 40, 3]
+    let said_here = plain_keys(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of byte = [106, 3, 4, 40, 0, 230, 1, 30]
+    let given_2: list of byte = [106, 3, 5, 40, 0, 230, 1, 30]
+    let said_here = plain_keys(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of byte = [64, 101, 0, 101, 0, 0, 0, 0]
+    let given_2: list of byte = [80, 101, 0, 101, 230, 0, 0, 0]
+    let said_here = plain_keys(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: -1,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [175, 71, 58, 0, 8, 40]
+    let given_3: whole = 2945255037
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_28()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: -1,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [144, 196, 60, 208, 106, 97]
+    let given_3: whole = 1289256463
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_29()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [],
+            time: 9726,
+            has_scanned: false,
+            scanned: 0,
+            since: 9712,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1217.0,
+                y: 1396.0,
+                speed: 0.0,
+                middle_x: 1217.0,
+                middle_y: 1396.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1849787368,
+        waiting: false,
+        x: 707,
+        y: 652,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [252, 3, 33]
+    let given_3: whole = 1849787368
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_30()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [],
+            time: 31040,
+            has_scanned: false,
+            scanned: 0,
+            since: 14322,
+            most: 4,
+            moved: 807,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1318.0,
+                y: 935.0,
+                speed: 0.0,
+                middle_x: 1318.0,
+                middle_y: 935.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 507280853,
+        waiting: false,
+        x: 1179,
+        y: 252,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [185, 234, 37, 85, 159, 72]
+    let given_3: whole = 507280853
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_31()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [],
+            time: 36368,
+            has_scanned: false,
+            scanned: 0,
+            since: 36268,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.0075,
+                radius: 10.0,
+                x: 1791.0,
+                y: -7948.0,
+                speed: 0.0,
+                middle_x: 1791.0,
+                middle_y: -7948.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1289428865,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [128, 39, 60, 196, 103, 45]
+    let given_3: whole = 1289433865
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_32()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [],
+            time: 26674,
+            has_scanned: false,
+            scanned: 0,
+            since: 10,
+            most: 4,
+            moved: 1016,
+            pressed: false,
+            scroll: 57,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1307.0,
+                y: 1926.0,
+                speed: 0.0,
+                middle_x: 1307.0,
+                middle_y: 1926.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 3291474634,
+        waiting: false,
+        x: 1971,
+        y: 16,
+        buttons: 7,
+        sent: 7,
+    )
+    let given_2: list of byte = [108, 136, 165, 104, 22, 128]
+    let given_3: whole = 3291474694
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_33()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [],
+            time: 62980,
+            has_scanned: false,
+            scanned: 0,
+            since: 62936,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.0075,
+                radius: 10.0,
+                x: 7018.0,
+                y: -5720.0,
+                speed: 0.0,
+                middle_x: 7018.0,
+                middle_y: -5720.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1289560523,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [143, 208, 3, 159, 208, 237]
+    let given_3: whole = 1289560523
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_34()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 806, y: 606)],
+            time: 5348,
+            has_scanned: false,
+            scanned: 0,
+            since: 5282,
+            most: 3,
+            moved: 4,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 806.0,
+                y: 606.0,
+                speed: 0.0,
+                middle_x: 806.0,
+                middle_y: 606.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1849756966,
+        waiting: true,
+        x: 711,
+        y: 669,
+        buttons: 0,
+        sent: 5,
+    )
+    let given_2: list of byte = [207, 0, 0, 0, 0, 2]
+    let given_3: whole = 1849756996
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_35()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 1489, y: 929)],
+            time: 10,
+            has_scanned: false,
+            scanned: 0,
+            since: 10,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1489.0,
+                y: 929.0,
+                speed: 0.0,
+                middle_x: 1489.0,
+                middle_y: 929.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1849731598,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [175, 90, 58, 0, 32, 40]
+    let given_3: whole = 1849731610
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_36()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 1217, y: 1396)],
+            time: 9712,
+            has_scanned: false,
+            scanned: 0,
+            since: 9712,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1217.0,
+                y: 1396.0,
+                speed: 0.0,
+                middle_x: 1217.0,
+                middle_y: 1396.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1849787354,
+        waiting: false,
+        x: 707,
+        y: 652,
+        buttons: 7,
+        sent: 7,
+    )
+    let given_2: list of byte = [143, 0, 0, 0, 0, 0]
+    let given_3: whole = 1849787368
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_37()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 1174, y: 1828)],
+            time: 7684,
+            has_scanned: false,
+            scanned: 0,
+            since: 7684,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1174.0,
+                y: 1828.0,
+                speed: 0.0,
+                middle_x: 1174.0,
+                middle_y: 1828.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1849767302,
+        waiting: false,
+        x: 707,
+        y: 652,
+        buttons: 5,
+        sent: 5,
+    )
+    let given_2: list of byte = [239, 3, 17, 0, 16, 63]
+    let given_3: whole = 1849772302
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_38()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [],
+            time: 2524,
+            has_scanned: false,
+            scanned: 0,
+            since: 10,
+            most: 1,
+            moved: 51,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1135.8026570197235,
+                y: 936.6232294414126,
+                speed: 128.67135593596032,
+                middle_x: 1138.0,
+                middle_y: 936.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 2945270551,
+        waiting: true,
+        x: 975,
+        y: 662,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [143, 0, 0, 0, 0, 73]
+    let given_3: whole = 2945275551
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_39()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 3726, y: -1551)],
+            time: 3238,
+            has_scanned: false,
+            scanned: 0,
+            since: 3238,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.0075,
+                radius: 10.0,
+                x: 3726.0,
+                y: -1551.0,
+                speed: 0.0,
+                middle_x: 3726.0,
+                middle_y: -1551.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1289271691,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 3,
+        sent: 3,
+    )
+    let given_2: list of byte = [144, 196, 60, 208, 100, 91]
+    let given_3: whole = 1289276691
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_40()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 1714, y: 436)],
+            time: 8580,
+            has_scanned: false,
+            scanned: 0,
+            since: 3222,
+            most: 4,
+            moved: 332,
+            pressed: false,
+            scroll: 0,
+            rest_x: 950,
+            rest_y: -1900,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1705.757370518108,
+                y: 436.8205302594365,
+                speed: 93.3945628289407,
+                middle_x: 1702.0,
+                middle_y: 437.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 507169255,
+        waiting: false,
+        x: 422,
+        y: 513,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = []
+    let given_3: whole = 507169285
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_41()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 312, y: 719), Finger(id: 1, x: 312, y: 719)],
+            time: 26962,
+            has_scanned: false,
+            scanned: 0,
+            since: 21402,
+            most: 2,
+            moved: 1799,
+            pressed: false,
+            scroll: 29,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 268.0,
+                y: 273.0,
+                speed: 0.0,
+                middle_x: 268.0,
+                middle_y: 273.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1017729631,
+        waiting: false,
+        x: 312,
+        y: 719,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [207, 45, 6, 5, 16, 63]
+    let given_3: whole = 1017729643
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_42()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 874, y: 329), Finger(id: 1, x: 874, y: 329)],
+            time: 57232,
+            has_scanned: false,
+            scanned: 0,
+            since: 46154,
+            most: 2,
+            moved: 750,
+            pressed: false,
+            scroll: 72,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 442.0,
+                y: 1502.0,
+                speed: 0.0,
+                middle_x: 442.0,
+                middle_y: 1502.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1017872101,
+        waiting: false,
+        x: 874,
+        y: 329,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [143, 54, 20, 0, 102, 40]
+    let given_3: whole = 1017872115
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_43()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 544, y: 812)],
+            time: 14278,
+            has_scanned: false,
+            scanned: 0,
+            since: 12110,
+            most: 1,
+            moved: 25,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 542.5144702663015,
+                y: 812.0699142316859,
+                speed: 35.29010286839034,
+                middle_x: 540.0,
+                middle_y: 811.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1849807920,
+        waiting: false,
+        x: 707,
+        y: 652,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [223, 127, 127, 5, 127, 63]
+    let given_3: whole = 1849807930
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_44()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 5222, y: -3164)],
+            time: 3198,
+            has_scanned: false,
+            scanned: 0,
+            since: 10,
+            most: 1,
+            moved: 33,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.0075,
+                radius: 10.0,
+                x: 5222.011983577835,
+                y: -3164.643173979115,
+                speed: 23.082529847852822,
+                middle_x: 5226.0,
+                middle_y: -3169.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 1289271651,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [149, 180, 25, 145, 100, 42]
+    let given_3: whole = 1289271661
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_45()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 528, y: 785), Finger(id: 1, x: 528, y: 785)],
+            time: 22512,
+            has_scanned: false,
+            scanned: 0,
+            since: 16268,
+            most: 4,
+            moved: 30,
+            pressed: false,
+            scroll: -1,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1135.8026570197235,
+                y: 936.6232294414126,
+                speed: 128.67135593596032,
+                middle_x: 1138.0,
+                middle_y: 936.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 2945366601,
+        waiting: true,
+        x: 526,
+        y: 787,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [143, 0, 0, 0, 0, 65]
+    let given_3: whole = 2945366601
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_46()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 671, y: 940), Finger(id: 1, x: 671, y: 940)],
+            time: 6708,
+            has_scanned: false,
+            scanned: 0,
+            since: 3524,
+            most: 4,
+            moved: 197,
+            pressed: false,
+            scroll: 94,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1135.8026570197235,
+                y: 936.6232294414126,
+                speed: 128.67135593596032,
+                middle_x: 1138.0,
+                middle_y: 936.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+        last: 2945290749,
+        waiting: false,
+        x: 671,
+        y: 940,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [255, 127, 89, 3, 16, 63]
+    let given_3: whole = 2945290763
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_47()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 363, y: 0)],
+            time: 48224,
+            has_scanned: false,
+            scanned: 0,
+            since: 46176,
+            most: 1,
+            moved: 360,
+            pressed: false,
+            scroll: 0,
+            rest_x: 1050,
+            rest_y: -500,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 292.1741673016467,
+                y: 1.1787601776895231,
+                speed: 1393.5246927099652,
+                middle_x: 287.18725532028907,
+                middle_y: 1.5402970225500123,
+                begun: true,
+            ),
+            over_x: 0.18725532028906855,
+            over_y: -0.45970297744998767,
+        ),
+        last: 3374331197,
+        waiting: false,
+        x: 245,
+        y: 1787,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [143, 25, 0, 0, 16, 40]
+    let given_3: whole = 3374331197
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_48()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 6000, y: -2420)],
+            time: 11712,
+            has_scanned: false,
+            scanned: 0,
+            since: 3238,
+            most: 1,
+            moved: 27925,
+            pressed: false,
+            scroll: 0,
+            rest_x: 3750,
+            rest_y: 2450,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.0075,
+                radius: 10.0,
+                x: 5999.72729447296,
+                y: -2420.533464888203,
+                speed: 22320.844680940045,
+                middle_x: 5994.79498479874,
+                middle_y: -2429.23244881034,
+                begun: true,
+            ),
+            over_x: 0.7949847987401881,
+            over_y: 0.7675511896600256,
+        ),
+        last: 1289312179,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [2, 234, 183, 98, 120, 28]
+    let given_3: whole = 1289312189
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_49()
+    var handed_1: Pad = Pad(
+        alps: false,
+        rushmore: false,
+        stick_says: false,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 5214, y: -3581)],
+            time: 40408,
+            has_scanned: false,
+            scanned: 0,
+            since: 33848,
+            most: 1,
+            moved: 21264,
+            pressed: false,
+            scroll: 0,
+            rest_x: 2850,
+            rest_y: 3000,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.0075,
+                radius: 10.0,
+                x: 5212.784516501552,
+                y: -3593.829783709743,
+                speed: 6089.97587078803,
+                middle_x: 5211.85491271764,
+                middle_y: -3603.7864817972086,
+                begun: true,
+            ),
+            over_x: 0.854912717640218,
+            over_y: 0.21351820279141975,
+        ),
+        last: 3529323053,
+        waiting: false,
+        x: 0,
+        y: 0,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [12, 22, 242, 53, 73, 153]
+    let given_3: whole = 3529323083
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_50()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [Finger(id: 0, x: 910, y: 84), Finger(id: 1, x: 910, y: 84)],
+            time: 21432,
+            has_scanned: false,
+            scanned: 0,
+            since: 21402,
+            most: 2,
+            moved: 97,
+            pressed: false,
+            scroll: -74,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 174.04141710850087,
+                y: 980.1712147990588,
+                speed: 2254.837110824123,
+                middle_x: 179.0158137993281,
+                middle_y: 980.676563750069,
+                begun: true,
+            ),
+            over_x: -0.9841862006718998,
+            over_y: -0.3234362499309782,
+        ),
+        last: 1017703981,
+        waiting: true,
+        x: 937,
+        y: 10,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [207, 0, 0, 0, 0, 1]
+    let given_3: whole = 1017703993
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_51()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: false,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [
+                Finger(id: 0, x: 740, y: 245),
+                Finger(id: 1, x: 740, y: 245),
+                Finger(id: 2, x: 740, y: 245),
+            ],
+            time: 17668,
+            has_scanned: false,
+            scanned: 0,
+            since: 15552,
+            most: 3,
+            moved: 20,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 544.8139392854451,
+                y: 804.7242482496669,
+                speed: 148.13505681716933,
+                middle_x: 541.8092161674379,
+                middle_y: 808.7207015502963,
+                begun: true,
+            ),
+            over_x: 0.8092161674378531,
+            over_y: -0.2792984497036741,
+        ),
+        last: 1849823354,
+        waiting: false,
+        x: 740,
+        y: 245,
+        buttons: 0,
+        sent: 0,
+    )
+    let given_2: list of byte = [55, 223, 154]
+    let given_3: whole = 1849823368
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_52()
+    var handed_1: Pad = Pad(
+        alps: true,
+        rushmore: true,
+        stick_says: true,
+        gesture: Gesture(
+            fingers: [
+                Finger(id: 0, x: 1080, y: 1384),
+                Finger(id: 1, x: 1080, y: 1384),
+                Finger(id: 2, x: 1080, y: 1384),
+            ],
+            time: 48408,
+            has_scanned: false,
+            scanned: 0,
+            since: 48408,
+            most: 3,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.015,
+                radius: 5.0,
+                x: 1994.1310160619685,
+                y: 279.41184396010203,
+                speed: 126.03671263092366,
+                middle_x: 1995.2351630339717,
+                middle_y: 274.535281701275,
+                begun: true,
+            ),
+            over_x: -0.7648369660282697,
+            over_y: 0.5352817012749824,
+        ),
+        last: 2945498647,
+        waiting: false,
+        x: 1080,
+        y: 1384,
+        buttons: 7,
+        sent: 7,
+    )
+    let given_2: list of byte = [143, 0, 0, 0, 0, 0]
+    let given_3: whole = 2945498677
+    let said_here = ps2_packet(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_53()
+    let given_1: truth = true
+    let given_2: truth = true
+    let said_here = ps2_pad(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 46,
+                size: 12,
+                many: 14,
+                usages: [65586, 65592, 65592],
+                low: -32768,
+                high: 32767,
+                singly: true,
+                movement: false,
+                app: 851970,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [851970],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_55()
+    let given_1: About = told_2()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 7,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [0, 0, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_56()
+    let given_1: About = told_2()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [0, 0, 0, 125]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_57()
+    let given_1: About = told_2()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [0, 0, 128, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_58()
+    let given_1: About = told_2()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 6,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [230, 178, 0, 128]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_59()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 2,
+                at: 0,
+                size: 32,
+                many: 3,
+                usages: [4278255618],
+                low: -127,
+                high: 127,
+                singly: false,
+                movement: false,
+                app: 786561,
+            ),
+            Field(
+                report: 2,
+                at: 216,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 7,
+                singly: true,
+                movement: false,
+                app: 786561,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [786561, 851970, 0],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = asked_hex(
+        "029473777688bd7efa0fc13a2fa46b1f2dc7da1b5175a38609b1bd8c",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_60()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 265,
+                size: 8,
+                many: 1,
+                usages: [],
+                low: 1,
+                high: 8,
+                singly: false,
+                movement: false,
+                app: 5,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 0,
+                at: 120,
+                size: 16,
+                many: 1,
+                usages: [4278255618, 589825, 4278255618],
+                low: -127,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 5,
+            ),
+        ],
+        numbered: false,
+        apps: [4278190081, 5],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = asked_hex(
+        "43033907232d59cd1ce013cdb21dff3420e45d41910ee6eb241e20069e5115f39e27c5",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_61()
+    let given_1: About = told_3()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 1,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [49, 27, 159, 190]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_62()
+    let given_1: About = told_3()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [145, 0, 236, 255, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_63()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 8,
+                size: 3,
+                many: 8,
+                usages: [786543, 786613],
+                low: 0,
+                high: 65535,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 0,
+                at: 32,
+                size: 1,
+                many: 3,
+                usages: [2],
+                low: 0,
+                high: 255,
+                singly: true,
+                movement: true,
+                app: 851973,
+            ),
+            Field(
+                report: 0,
+                at: 35,
+                size: 32,
+                many: 2,
+                usages: [852016, 852017, 589872],
+                low: 0,
+                high: 4095,
+                singly: true,
+                movement: false,
+                app: 0,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [851973],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 0, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_64()
+    let given_1: About = told_4()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [128, 0, 0, 0, 219]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_65()
+    let given_1: About = told_4()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [0, 192, 231, 68, 145]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_66()
+    let given_1: About = told_4()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [72, 75],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [235, 127, 2, 0, 74]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_67()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 16,
+                many: 2,
+                usages: [65584, 65585],
+                low: -32768,
+                high: 32767,
+                singly: true,
+                movement: false,
+                app: 65540,
+            ),
+            Field(
+                report: 0,
+                at: 32,
+                size: 4,
+                many: 1,
+                usages: [65593],
+                low: 1,
+                high: 8,
+                singly: true,
+                movement: false,
+                app: 65540,
+            ),
+            Field(
+                report: 0,
+                at: 36,
+                size: 1,
+                many: 12,
+                usages: [
+                    589825,
+                    589826,
+                    589827,
+                    589828,
+                    589829,
+                    589830,
+                    589831,
+                    589832,
+                    589833,
+                    589834,
+                    589835,
+                    589836,
+                ],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65540,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [65540],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [16, 128, 0, 0, 0, 9]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_68()
+    let given_1: About = told_4()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [54, 57, 80],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [129, 0, 29, 237, 202]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_69()
+    let given_1: About = told_4()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [29, 54, 57, 77],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [242, 119, 29, 177, 36]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_70()
+    let given_1: About = told_4()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [1, 28, 29, 42, 54, 57, 75, 80],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [191, 50, 4, 8, 215]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_71()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 3,
+                at: 38,
+                size: 16,
+                many: 5,
+                usages: [458752, 458752],
+                low: 0,
+                high: 7,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 3,
+                at: 118,
+                size: 4,
+                many: 14,
+                usages: [65585, 852024],
+                low: 1,
+                high: 8,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 3,
+                at: 174,
+                size: 1,
+                many: 2,
+                usages: [852049, 852050],
+                low: 1,
+                high: 8,
+                singly: true,
+                movement: true,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 320,
+                size: 12,
+                many: 1,
+                usages: [4278255617, 1],
+                low: -127,
+                high: 127,
+                singly: false,
+                movement: false,
+                app: 786433,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [65537, 851972, 786433],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = asked_hex(
+        "03602c9e1e4f213a829a6776a501081c043a2af49988837f627a0106e2d7deaf388f251960048a6d1f0448",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_72()
+    let given_1: About = told_5()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [4, 0, 0, 0, 0, 229, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_73()
+    let given_1: About = told_5()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [4, 1, 228, 64, 71, 229, 129, 188]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_74()
+    let given_1: About = told_6()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [7, 16, 0, 0, 0, 0, 0, 255]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_75()
+    let given_1: About = told_6()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [7, 255, 0, 0, 0, 234, 3, 132]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_76()
+    let given_1: About = told_7()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = [1, 240, 255, 0, 0, 0, 0, 0, 0, 0, 64, 0, 0, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_77()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 16,
+                many: 1,
+                usages: [458982, 458853],
+                low: 0,
+                high: 2147483647,
+                singly: true,
+                movement: false,
+                app: 5,
+            ),
+            Field(
+                report: 0,
+                at: 18,
+                size: 1,
+                many: 3,
+                usages: [65586],
+                low: 0,
+                high: 4095,
+                singly: true,
+                movement: false,
+                app: 65538,
+            ),
+            Field(
+                report: 0,
+                at: 21,
+                size: 8,
+                many: 1,
+                usages: [4278255617, 4278255617],
+                low: -32768,
+                high: 32767,
+                singly: false,
+                movement: false,
+                app: 65538,
+            ),
+            Field(
+                report: 0,
+                at: 29,
+                size: 4,
+                many: 1,
+                usages: [852050],
+                low: 0,
+                high: 4095,
+                singly: false,
+                movement: false,
+                app: 65538,
+            ),
+            Field(
+                report: 0,
+                at: 73,
+                size: 8,
+                many: 1,
+                usages: [65584, 50, 65585],
+                low: 1,
+                high: 8,
+                singly: true,
+                movement: true,
+                app: 851973,
+            ),
+            Field(
+                report: 0,
+                at: 81,
+                size: 3,
+                many: 1,
+                usages: [
+                    4278255617,
+                    4278255618,
+                    4278255619,
+                    4278255620,
+                    4278255621,
+                    4278255622,
+                    4278255623,
+                    4278255624,
+                    4278255625,
+                    4278255626,
+                    4278255627,
+                    4278255628,
+                    4278255629,
+                ],
+                low: 0,
+                high: 7,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 0,
+                at: 86,
+                size: 4,
+                many: 5,
+                usages: [65585, 65585],
+                low: 3,
+                high: 90,
+                singly: true,
+                movement: true,
+                app: 851973,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [786666],
+                low: -127,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 65538,
+            ),
+        ],
+        numbered: false,
+        apps: [5, 65538, 0, 0, 851973],
+    )
+    var handed_2: Held = Held(
+        keys: [230],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 312,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_78()
+    let given_1: About = told_7()
+    var handed_2: Held = Held(
+        keys: [
+            224,
+            228,
+            231,
+            5,
+            6,
+            9,
+            10,
+            17,
+            18,
+            23,
+            25,
+            27,
+            28,
+            29,
+            34,
+            38,
+            39,
+            40,
+            43,
+            48,
+            50,
+            51,
+            54,
+            55,
+            57,
+            59,
+            61,
+            66,
+            67,
+            69,
+            71,
+            72,
+            73,
+            74,
+            77,
+            78,
+            80,
+            84,
+            85,
+            97,
+            98,
+            99,
+            101,
+            102,
+            103,
+        ],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [
+        1,
+        255,
+        129,
+        217,
+        120,
+        189,
+        182,
+        148,
+        48,
+        169,
+        119,
+        137,
+        26,
+        152,
+        145,
+    ]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_79()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 16,
+                many: 1,
+                usages: [4278255617, 4278255617],
+                low: 1,
+                high: 8,
+                singly: false,
+                movement: false,
+                app: 65542,
+            ),
+            Field(
+                report: 0,
+                at: 16,
+                size: 8,
+                many: 3,
+                usages: [589826],
+                low: 1,
+                high: 8,
+                singly: true,
+                movement: true,
+                app: 65542,
+            ),
+            Field(
+                report: 0,
+                at: 40,
+                size: 8,
+                many: 1,
+                usages: [589841],
+                low: -1,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65542,
+            ),
+            Field(
+                report: 0,
+                at: 248,
+                size: 4,
+                many: 2,
+                usages: [589828],
+                low: 3,
+                high: 90,
+                singly: true,
+                movement: false,
+                app: 65541,
+            ),
+            Field(
+                report: 0,
+                at: 256,
+                size: 3,
+                many: 1,
+                usages: [],
+                low: 0,
+                high: 255,
+                singly: true,
+                movement: false,
+                app: 65541,
+            ),
+            Field(
+                report: 0,
+                at: 259,
+                size: 1,
+                many: 1,
+                usages: [
+                    852016,
+                    852017,
+                    852018,
+                    852019,
+                    852020,
+                    852021,
+                    852022,
+                    852023,
+                    852024,
+                    852025,
+                    852026,
+                    852027,
+                    852028,
+                    852029,
+                    852030,
+                    852031,
+                    852032,
+                    852033,
+                    852034,
+                    852035,
+                    852036,
+                    852037,
+                    852038,
+                    852039,
+                    852040,
+                    852041,
+                    852042,
+                    852043,
+                    852044,
+                    852045,
+                    852046,
+                    852047,
+                    852048,
+                    852049,
+                    852050,
+                    852051,
+                    852052,
+                    852053,
+                    852054,
+                    852055,
+                    852056,
+                    852057,
+                    852058,
+                    852059,
+                    852060,
+                ],
+                low: 3,
+                high: 90,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 0,
+                at: 260,
+                size: 16,
+                many: 5,
+                usages: [65593, 67640, 65584],
+                low: -1,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 3,
+                many: 1,
+                usages: [787000, 786658, 786637],
+                low: -1,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65541,
+            ),
+        ],
+        numbered: false,
+        apps: [65542, 65541, 851972],
+    )
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 2,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex(
+        "00007f80200000000000801300000000408000000000000010d300000000000000e41f00c000cf00002000",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_80()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 1,
+                at: 0,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 1,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 8,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 16,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 1231,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 32,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 731,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 243,
+                size: 16,
+                many: 1,
+                usages: [],
+                low: 0,
+                high: 1231,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 259,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 731,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 275,
+                size: 16,
+                many: 1,
+                usages: [852054],
+                low: 0,
+                high: 65535,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 291,
+                size: 8,
+                many: 1,
+                usages: [852052],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 299,
+                size: 1,
+                many: 1,
+                usages: [589825],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 2,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852053],
+                low: 0,
+                high: 15,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 3,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852050],
+                low: 0,
+                high: 10,
+                singly: true,
+                movement: false,
+                app: 851982,
+            ),
+        ],
+        numbered: true,
+        apps: [851973, 851982],
+    )
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 16,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex(
+        "018572e4559bbd2ab6abf0afb827db7a14942f55d542e807917f79b1e013451b7b559900b03937",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_81()
+    let given_1: About = told_8()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 9,
+            has_scanned: true,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex("01e4338f7640aa59a96638a04d63bfb6bb")
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_82()
+    let given_1: About = told_8()
+    var handed_2: Held = told_1()
+    let given_3: list of byte = asked_hex("0101000000000000000000000000000000")
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_83()
+    let given_1: About = told_8()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 1848,
+            has_scanned: true,
+            scanned: 0,
+            since: 412,
+            most: 1,
+            moved: 16416,
+            pressed: true,
+            scroll: 0,
+            rest_x: 679,
+            rest_y: 395,
+            button: 0,
+            smooth: Smoothing(
+                id: 88,
+                rising: 0.024370430544272948,
+                radius: 3.0775,
+                x: 38385.0,
+                y: 63566.0,
+                speed: 0.0,
+                middle_x: 38385.0,
+                middle_y: 63566.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex("010f000000100000000000800000000000")
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_84()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 1,
+                at: 0,
+                size: 1,
+                many: 1,
+                usages: [66],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 1,
+                size: 1,
+                many: 1,
+                usages: [71],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 8,
+                size: 8,
+                many: 1,
+                usages: [81],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 16,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 1231,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 32,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 731,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 48,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 49,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 56,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 64,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 1231,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 80,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 731,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 96,
+                size: 16,
+                many: 1,
+                usages: [852054],
+                low: 0,
+                high: 65535,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 112,
+                size: 8,
+                many: 1,
+                usages: [852052],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 120,
+                size: 1,
+                many: 1,
+                usages: [589825],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 2,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852053],
+                low: 0,
+                high: 15,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 3,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852050],
+                low: 0,
+                high: 89,
+                singly: true,
+                movement: false,
+                app: 851982,
+            ),
+        ],
+        numbered: true,
+        apps: [851973, 851982],
+    )
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [Finger(id: 211, x: 63518, y: 14637)],
+            time: 1911,
+            has_scanned: true,
+            scanned: 58439,
+            since: 1711,
+            most: 1,
+            moved: 0,
+            pressed: true,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 1,
+            smooth: Smoothing(
+                id: 211,
+                rising: 0.024370430544272948,
+                radius: 3.0775,
+                x: 63518.0,
+                y: 14637.0,
+                speed: 0.0,
+                middle_x: 63518.0,
+                middle_y: 14637.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex("01a8ab1ef82d391fd3aceb123447e40b87")
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_85()
+    let given_1: About = told_8()
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [Finger(id: 228, x: 12433, y: 58800)],
+            time: 3281,
+            has_scanned: true,
+            scanned: 36338,
+            since: 3281,
+            most: 1,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 228,
+                rising: 0.024370430544272948,
+                radius: 3.0775,
+                x: 12433.0,
+                y: 58800.0,
+                speed: 0.0,
+                middle_x: 12433.0,
+                middle_y: 58800.0,
+                begun: true,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [1, 130, 199, 216, 247, 184, 3, 255, 228, 147]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_86()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 3,
+                many: 2,
+                usages: [786543, 786544],
+                low: 0,
+                high: 4095,
+                singly: false,
+                movement: false,
+                app: 65537,
+            ),
+            Field(
+                report: 0,
+                at: 6,
+                size: 1,
+                many: 1,
+                usages: [458976, 458982, 458753],
+                low: 0,
+                high: 1,
+                singly: false,
+                movement: false,
+                app: 65537,
+            ),
+            Field(
+                report: 0,
+                at: 7,
+                size: 2,
+                many: 5,
+                usages: [
+                    65584,
+                    65585,
+                    65586,
+                    65587,
+                    65588,
+                    65589,
+                    65590,
+                    65591,
+                    65592,
+                    65593,
+                    65594,
+                    65595,
+                    65596,
+                    65597,
+                    65598,
+                    65599,
+                    65600,
+                    65601,
+                    65602,
+                    65603,
+                    65604,
+                    65605,
+                    65606,
+                    65607,
+                    65608,
+                    65609,
+                    65610,
+                    65611,
+                    65612,
+                    65613,
+                    65614,
+                    65615,
+                    65616,
+                    65617,
+                    65618,
+                    65619,
+                    65620,
+                    65621,
+                    65622,
+                    65623,
+                    65624,
+                    65625,
+                    65626,
+                    65627,
+                    65628,
+                    65629,
+                    65630,
+                    65631,
+                    65632,
+                    65633,
+                    65634,
+                    65635,
+                    65636,
+                    65637,
+                    65638,
+                ],
+                low: 1,
+                high: 8,
+                singly: true,
+                movement: false,
+                app: 65537,
+            ),
+            Field(
+                report: 0,
+                at: 31,
+                size: 2,
+                many: 5,
+                usages: [
+                    589826,
+                    589827,
+                    589828,
+                    589829,
+                    589830,
+                    589831,
+                    589832,
+                    589833,
+                    589834,
+                    589835,
+                    589836,
+                    589837,
+                    589838,
+                    589839,
+                    589840,
+                    589841,
+                    589842,
+                    589843,
+                    589844,
+                    589845,
+                    589846,
+                    589847,
+                    589848,
+                    589849,
+                    589850,
+                    589851,
+                    589852,
+                    589853,
+                    589854,
+                    589855,
+                    589856,
+                    589857,
+                    589858,
+                    589859,
+                    589860,
+                    589861,
+                    589862,
+                    589863,
+                    589864,
+                    589865,
+                    589866,
+                    589867,
+                    589868,
+                    589869,
+                    589870,
+                    589871,
+                    589872,
+                    589873,
+                    589874,
+                    589875,
+                    589876,
+                    589877,
+                    589878,
+                    589879,
+                    589880,
+                    589881,
+                    589882,
+                    589883,
+                    589884,
+                    589885,
+                    589886,
+                    589887,
+                    589888,
+                    589889,
+                    589890,
+                    589891,
+                    589892,
+                    589893,
+                    589894,
+                    589895,
+                    589896,
+                    589897,
+                    589898,
+                    589899,
+                    589900,
+                    589901,
+                    589902,
+                    589903,
+                    589904,
+                    589905,
+                    589906,
+                    589907,
+                    589908,
+                    589909,
+                    589910,
+                    589911,
+                    589912,
+                    589913,
+                    589914,
+                    589915,
+                    589916,
+                    589917,
+                    589918,
+                    589919,
+                    589920,
+                    589921,
+                    589922,
+                    589923,
+                    589924,
+                    589925,
+                    589926,
+                    589927,
+                    589928,
+                    589929,
+                    589930,
+                    589931,
+                    589932,
+                    589933,
+                    589934,
+                    589935,
+                    589936,
+                    589937,
+                    589938,
+                    589939,
+                ],
+                low: 0,
+                high: 2147483647,
+                singly: true,
+                movement: false,
+                app: 65537,
+            ),
+            Field(
+                report: 0,
+                at: 41,
+                size: 16,
+                many: 5,
+                usages: [],
+                low: -127,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 65537,
+            ),
+            Field(
+                report: 0,
+                at: 121,
+                size: 2,
+                many: 1,
+                usages: [
+                    65592,
+                    65593,
+                    65594,
+                    65595,
+                    65596,
+                    65597,
+                    65598,
+                    65599,
+                    65600,
+                    65601,
+                    65602,
+                    65603,
+                    65604,
+                    65605,
+                    65606,
+                    65607,
+                    65608,
+                    65609,
+                    65610,
+                    65611,
+                    65612,
+                    65613,
+                    65614,
+                    65615,
+                    65616,
+                    65617,
+                    65618,
+                    65619,
+                    65620,
+                    65621,
+                    65622,
+                    65623,
+                    65624,
+                    65625,
+                    65626,
+                ],
+                low: 3,
+                high: 90,
+                singly: true,
+                movement: false,
+                app: 65537,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [65537, 0, 65537],
+    )
+    var handed_2: Held = Held(
+        keys: [224],
+        media: [111, 111],
+        pad: [],
+        buttons: 6,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex("001e00f9ff2801000000080019010080")
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_87()
+    let given_1: About = told_9()
+    var handed_2: Held = Held(
+        keys: [224, 226, 228, 229, 233],
+        media: [233, 205, 50],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [2, 53, 214, 237, 0, 64, 0, 102, 1]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_88()
+    let given_1: About = told_9()
+    var handed_2: Held = Held(
+        keys: [224, 227, 231, 105, 95, 249, 96, 14, 150],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [2, 137, 212, 105, 95, 249, 96, 1, 150]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_89()
+    let given_1: About = told_9()
+    var handed_2: Held = Held(
+        keys: [224, 229, 255, 128, 63, 34, 25, 12],
+        media: [233, 182],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [2, 19, 0, 255, 230, 63, 34, 25, 117]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_90()
+    let given_1: About = told_9()
+    var handed_2: Held = Held(
+        keys: [227, 228, 229, 230, 231, 4, 18, 255, 107, 59],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = [2, 248, 0, 4, 18, 255, 107, 57, 0]
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_91()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 4,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 8,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 24,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 40,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 41,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 48,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 56,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 72,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 88,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 89,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 91,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 99,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 115,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 131,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 132,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 139,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 147,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 163,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 179,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 180,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 187,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 195,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 211,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 227,
+                size: 8,
+                many: 1,
+                usages: [852052],
+                low: 0,
+                high: 10,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [851972],
+    )
+    var handed_2: Held = told_1()
+    let given_3: list of byte = asked_hex(
+        "04ad81b0551f57fff47fc9e166f11e08d6afc4682a3891fd1422063e738ffc",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_92()
+    let given_1: About = About(
+        fields: [
+            Field(
+                report: 1,
+                at: 0,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 1,
+                size: 1,
+                many: 1,
+                usages: [852161],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 72,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 80,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 96,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 112,
+                size: 1,
+                many: 77,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 195,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 203,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 219,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 235,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 236,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 243,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 251,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 267,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 283,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 284,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 291,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 299,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 315,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 331,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 332,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 339,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 347,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 3200,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 363,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 2000,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 379,
+                size: 16,
+                many: 1,
+                usages: [852054],
+                low: 0,
+                high: 65535,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 395,
+                size: 8,
+                many: 1,
+                usages: [852052],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 403,
+                size: 1,
+                many: 1,
+                usages: [589825],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 2,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852053],
+                low: 0,
+                high: 15,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 3,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852050],
+                low: 0,
+                high: 10,
+                singly: true,
+                movement: false,
+                app: 851982,
+            ),
+        ],
+        numbered: true,
+        apps: [851973, 851982],
+    )
+    var handed_2: Held = Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [Finger(id: 195, x: 40439, y: 2308), Finger(id: 17, x: 21358, y: 20659)],
+            time: 866,
+            has_scanned: true,
+            scanned: 22883,
+            since: 860,
+            most: 2,
+            moved: 4560,
+            pressed: true,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 2,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+    let given_3: list of byte = asked_hex(
+        "01a9db16e25d23bb44da09bb8e9456789adbcaa30aecf9e8931cbeef2448b88d709b9a85aab93402e2ef3424ee21d996",
+    )
+    let said_here = reported(given_1, change handed_2, given_3)
+    show "{said_here}"
+    show "{handed_2}"
+end
+
+function question_93()
+    var handed_1: list of whole = [1, 28, 42, 57, 72, 75, 77]
+    let given_2: list of byte = [0, 20, 93, 61]
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_94()
+    var handed_1: list of whole = []
+    let given_2: list of byte = asked_hex("00140000a8000000000000000000000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_95()
+    var handed_1: list of whole = [42, 54, 57]
+    let given_2: list of byte = asked_hex("0003001ddba8592000e200340000000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_96()
+    var handed_1: list of whole = [1, 28, 42, 80]
+    let given_2: list of byte = asked_hex("001480a9040789ef9a80b50f9510000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_97()
+    var handed_1: list of whole = [29, 42, 72, 75]
+    let given_2: list of byte = asked_hex("01144540b825bf3d0151b80350e9000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_98()
+    var handed_1: list of whole = [29, 54, 57, 75]
+    let given_2: list of byte = asked_hex("001444527f11796cbf24dfc98f83000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_99()
+    var handed_1: list of whole = [29, 75, 77, 80]
+    let given_2: list of byte = asked_hex("00145a407170325e062e07571a97000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_100()
+    var handed_1: list of whole = [28, 29, 42, 77, 80]
+    let given_2: list of byte = asked_hex("00148ac5ed7cb4371063455e1087000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_101()
+    var handed_1: list of whole = [28, 42, 54, 75, 80]
+    let given_2: list of byte = asked_hex("00144283164a498c9ac0a90d883e000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function question_102()
+    var handed_1: list of whole = [1, 28, 29, 42, 54, 72]
+    let given_2: list of byte = asked_hex("0014b1c51ad644c7e4e373c89a78000000000000")
+    let said_here = xbox_reported(change handed_1, given_2)
+    show "{said_here}"
+    show "{handed_1}"
+end
+
+function told_4() returns About
+    return About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 1,
+                many: 12,
+                usages: [
+                    589825,
+                    589826,
+                    589827,
+                    589828,
+                    589829,
+                    589830,
+                    589831,
+                    589832,
+                    589833,
+                    589834,
+                    589835,
+                    589836,
+                ],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65541,
+            ),
+            Field(
+                report: 0,
+                at: 16,
+                size: 4,
+                many: 1,
+                usages: [65593],
+                low: 0,
+                high: 7,
+                singly: true,
+                movement: false,
+                app: 65541,
+            ),
+            Field(
+                report: 0,
+                at: 24,
+                size: 8,
+                many: 2,
+                usages: [65584, 65585],
+                low: 0,
+                high: 255,
+                singly: true,
+                movement: false,
+                app: 65541,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [65541],
+    )
+end
+
+function told_3() returns About
+    return About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 1,
+                many: 3,
+                usages: [589825, 589826, 589827],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65538,
+            ),
+            Field(
+                report: 0,
+                at: 8,
+                size: 16,
+                many: 2,
+                usages: [65584, 65585],
+                low: 0,
+                high: 32767,
+                singly: true,
+                movement: false,
+                app: 65538,
+            ),
+            Field(
+                report: 0,
+                at: 40,
+                size: 8,
+                many: 1,
+                usages: [65592],
+                low: -127,
+                high: 127,
+                singly: true,
+                movement: true,
+                app: 65538,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [65538],
+    )
+end
+
+function told_2() returns About
+    return About(
+        fields: [
+            Field(
+                report: 0,
+                at: 0,
+                size: 1,
+                many: 3,
+                usages: [589825, 589826, 589827],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65538,
+            ),
+            Field(
+                report: 0,
+                at: 8,
+                size: 8,
+                many: 3,
+                usages: [65584, 65585, 65592],
+                low: -127,
+                high: 127,
+                singly: true,
+                movement: true,
+                app: 65538,
+            ),
+        ],
+        settings: [],
+        numbered: false,
+        apps: [65538],
+    )
+end
+
+function told_8() returns About
+    return About(
+        fields: [
+            Field(
+                report: 1,
+                at: 0,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 1,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 8,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 16,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 1231,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 32,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 731,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 48,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 49,
+                size: 1,
+                many: 1,
+                usages: [852039],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 56,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 64,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 1231,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 80,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 731,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 96,
+                size: 16,
+                many: 1,
+                usages: [852054],
+                low: 0,
+                high: 65535,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 112,
+                size: 8,
+                many: 1,
+                usages: [852052],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 1,
+                at: 120,
+                size: 1,
+                many: 1,
+                usages: [589825],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+        ],
+        settings: [
+            Field(
+                report: 2,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852053],
+                low: 0,
+                high: 15,
+                singly: true,
+                movement: false,
+                app: 851973,
+            ),
+            Field(
+                report: 3,
+                at: 0,
+                size: 8,
+                many: 1,
+                usages: [852050],
+                low: 0,
+                high: 10,
+                singly: true,
+                movement: false,
+                app: 851982,
+            ),
+        ],
+        numbered: true,
+        apps: [851973, 851982],
+    )
+end
+
+function told_9() returns About
+    return About(
+        fields: [
+            Field(
+                report: 1,
+                at: 0,
+                size: 1,
+                many: 8,
+                usages: [458976, 458977, 458978, 458979, 458980, 458981, 458982, 458983],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65542,
+            ),
+            Field(
+                report: 1,
+                at: 16,
+                size: 8,
+                many: 6,
+                usages: [
+                    458752,
+                    458753,
+                    458754,
+                    458755,
+                    458756,
+                    458757,
+                    458758,
+                    458759,
+                    458760,
+                    458761,
+                    458762,
+                    458763,
+                    458764,
+                    458765,
+                    458766,
+                    458767,
+                    458768,
+                    458769,
+                    458770,
+                    458771,
+                    458772,
+                    458773,
+                    458774,
+                    458775,
+                    458776,
+                    458777,
+                    458778,
+                    458779,
+                    458780,
+                    458781,
+                    458782,
+                    458783,
+                    458784,
+                    458785,
+                    458786,
+                    458787,
+                    458788,
+                    458789,
+                    458790,
+                    458791,
+                    458792,
+                    458793,
+                    458794,
+                    458795,
+                    458796,
+                    458797,
+                    458798,
+                    458799,
+                    458800,
+                    458801,
+                    458802,
+                    458803,
+                    458804,
+                    458805,
+                    458806,
+                    458807,
+                    458808,
+                    458809,
+                    458810,
+                    458811,
+                    458812,
+                    458813,
+                    458814,
+                    458815,
+                    458816,
+                    458817,
+                    458818,
+                    458819,
+                    458820,
+                    458821,
+                    458822,
+                    458823,
+                    458824,
+                    458825,
+                    458826,
+                    458827,
+                    458828,
+                    458829,
+                    458830,
+                    458831,
+                    458832,
+                    458833,
+                    458834,
+                    458835,
+                    458836,
+                    458837,
+                    458838,
+                    458839,
+                    458840,
+                    458841,
+                    458842,
+                    458843,
+                    458844,
+                    458845,
+                    458846,
+                    458847,
+                    458848,
+                    458849,
+                    458850,
+                    458851,
+                    458852,
+                    458853,
+                    458854,
+                    458855,
+                    458856,
+                    458857,
+                    458858,
+                    458859,
+                    458860,
+                    458861,
+                    458862,
+                    458863,
+                    458864,
+                    458865,
+                    458866,
+                    458867,
+                    458868,
+                    458869,
+                    458870,
+                    458871,
+                    458872,
+                    458873,
+                    458874,
+                    458875,
+                    458876,
+                    458877,
+                    458878,
+                    458879,
+                    458880,
+                    458881,
+                    458882,
+                    458883,
+                    458884,
+                    458885,
+                    458886,
+                    458887,
+                    458888,
+                    458889,
+                    458890,
+                    458891,
+                    458892,
+                    458893,
+                    458894,
+                    458895,
+                    458896,
+                    458897,
+                    458898,
+                    458899,
+                    458900,
+                    458901,
+                    458902,
+                    458903,
+                    458904,
+                    458905,
+                    458906,
+                    458907,
+                    458908,
+                    458909,
+                    458910,
+                    458911,
+                    458912,
+                    458913,
+                    458914,
+                    458915,
+                    458916,
+                    458917,
+                    458918,
+                    458919,
+                    458920,
+                    458921,
+                    458922,
+                    458923,
+                    458924,
+                    458925,
+                    458926,
+                    458927,
+                    458928,
+                    458929,
+                    458930,
+                    458931,
+                    458932,
+                    458933,
+                    458934,
+                    458935,
+                    458936,
+                    458937,
+                    458938,
+                    458939,
+                    458940,
+                    458941,
+                    458942,
+                    458943,
+                    458944,
+                    458945,
+                    458946,
+                    458947,
+                    458948,
+                    458949,
+                    458950,
+                    458951,
+                    458952,
+                    458953,
+                    458954,
+                    458955,
+                    458956,
+                    458957,
+                    458958,
+                    458959,
+                    458960,
+                    458961,
+                    458962,
+                    458963,
+                    458964,
+                    458965,
+                    458966,
+                    458967,
+                    458968,
+                    458969,
+                    458970,
+                    458971,
+                    458972,
+                    458973,
+                    458974,
+                    458975,
+                    458976,
+                    458977,
+                    458978,
+                    458979,
+                    458980,
+                    458981,
+                    458982,
+                    458983,
+                    458984,
+                    458985,
+                    458986,
+                    458987,
+                    458988,
+                    458989,
+                    458990,
+                    458991,
+                    458992,
+                    458993,
+                    458994,
+                    458995,
+                    458996,
+                    458997,
+                    458998,
+                    458999,
+                    459000,
+                    459001,
+                    459002,
+                    459003,
+                    459004,
+                    459005,
+                    459006,
+                    459007,
+                ],
+                low: 0,
+                high: 255,
+                singly: false,
+                movement: false,
+                app: 65542,
+            ),
+            Field(
+                report: 2,
+                at: 0,
+                size: 1,
+                many: 8,
+                usages: [786665, 786666, 786658, 786637, 786613, 786614, 786543, 786482],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 786433,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [65542, 786433],
+    )
+end
+
+function told_7() returns About
+    return About(
+        fields: [
+            Field(
+                report: 1,
+                at: 0,
+                size: 1,
+                many: 8,
+                usages: [458976, 458977, 458978, 458979, 458980, 458981, 458982, 458983],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65542,
+            ),
+            Field(
+                report: 1,
+                at: 8,
+                size: 1,
+                many: 104,
+                usages: [
+                    458752,
+                    458753,
+                    458754,
+                    458755,
+                    458756,
+                    458757,
+                    458758,
+                    458759,
+                    458760,
+                    458761,
+                    458762,
+                    458763,
+                    458764,
+                    458765,
+                    458766,
+                    458767,
+                    458768,
+                    458769,
+                    458770,
+                    458771,
+                    458772,
+                    458773,
+                    458774,
+                    458775,
+                    458776,
+                    458777,
+                    458778,
+                    458779,
+                    458780,
+                    458781,
+                    458782,
+                    458783,
+                    458784,
+                    458785,
+                    458786,
+                    458787,
+                    458788,
+                    458789,
+                    458790,
+                    458791,
+                    458792,
+                    458793,
+                    458794,
+                    458795,
+                    458796,
+                    458797,
+                    458798,
+                    458799,
+                    458800,
+                    458801,
+                    458802,
+                    458803,
+                    458804,
+                    458805,
+                    458806,
+                    458807,
+                    458808,
+                    458809,
+                    458810,
+                    458811,
+                    458812,
+                    458813,
+                    458814,
+                    458815,
+                    458816,
+                    458817,
+                    458818,
+                    458819,
+                    458820,
+                    458821,
+                    458822,
+                    458823,
+                    458824,
+                    458825,
+                    458826,
+                    458827,
+                    458828,
+                    458829,
+                    458830,
+                    458831,
+                    458832,
+                    458833,
+                    458834,
+                    458835,
+                    458836,
+                    458837,
+                    458838,
+                    458839,
+                    458840,
+                    458841,
+                    458842,
+                    458843,
+                    458844,
+                    458845,
+                    458846,
+                    458847,
+                    458848,
+                    458849,
+                    458850,
+                    458851,
+                    458852,
+                    458853,
+                    458854,
+                    458855,
+                ],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 65542,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [65542],
+    )
+end
+
+function told_5() returns About
+    return About(
+        fields: [
+            Field(
+                report: 4,
+                at: 0,
+                size: 1,
+                many: 1,
+                usages: [852034],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 8,
+                size: 8,
+                many: 1,
+                usages: [852049],
+                low: 0,
+                high: 127,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 16,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 1000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 32,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 1000,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+            Field(
+                report: 4,
+                at: 48,
+                size: 8,
+                many: 1,
+                usages: [852052],
+                low: 0,
+                high: 10,
+                singly: true,
+                movement: false,
+                app: 851972,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [851972],
+    )
+end
+
+function told_6() returns About
+    return About(
+        fields: [
+            Field(
+                report: 7,
+                at: 0,
+                size: 1,
+                many: 4,
+                usages: [852034, 852036, 852037, 852028],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851970,
+            ),
+            Field(
+                report: 7,
+                at: 5,
+                size: 1,
+                many: 1,
+                usages: [852018],
+                low: 0,
+                high: 1,
+                singly: true,
+                movement: false,
+                app: 851970,
+            ),
+            Field(
+                report: 7,
+                at: 8,
+                size: 16,
+                many: 1,
+                usages: [65584],
+                low: 0,
+                high: 22288,
+                singly: true,
+                movement: false,
+                app: 851970,
+            ),
+            Field(
+                report: 7,
+                at: 24,
+                size: 16,
+                many: 1,
+                usages: [65585],
+                low: 0,
+                high: 14008,
+                singly: true,
+                movement: false,
+                app: 851970,
+            ),
+            Field(
+                report: 7,
+                at: 40,
+                size: 16,
+                many: 1,
+                usages: [852016],
+                low: 0,
+                high: 8191,
+                singly: true,
+                movement: false,
+                app: 851970,
+            ),
+        ],
+        settings: [],
+        numbered: true,
+        apps: [851970],
+    )
+end
+
+function told_1() returns Held
+    return Held(
+        keys: [],
+        media: [],
+        pad: [],
+        buttons: 0,
+        touch: Gesture(
+            fingers: [],
+            time: 0,
+            has_scanned: false,
+            scanned: 0,
+            since: 0,
+            most: 0,
+            moved: 0,
+            pressed: false,
+            scroll: 0,
+            rest_x: 0,
+            rest_y: 0,
+            button: 0,
+            smooth: Smoothing(
+                id: 0,
+                rising: 0.03,
+                radius: 2.5,
+                x: 0.0,
+                y: 0.0,
+                speed: 0.0,
+                middle_x: 0.0,
+                middle_y: 0.0,
+                begun: false,
+            ),
+            over_x: 0.0,
+            over_y: 0.0,
+        ),
+    )
+end

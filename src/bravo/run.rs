@@ -1040,6 +1040,8 @@ fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits
     if chunk.params as usize != args.len() {
         return stopped(format!("`{}` takes {} values, to be called this way", name, chunk.params));
     }
+    #[cfg(feature = "counted")]
+    super::native::asked::heard(code, k, &args, &mut *host);
     let handed: Vec<usize> = if changing { chunk.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k).collect() } else { Vec::new() };
     let limits = if code.stepping { Limits { native: false, share: false, ..limits } } else { limits };
     let mut m = Machine::new(code, host, limits);
@@ -1590,7 +1592,7 @@ pub const FIRST_ROOM: usize = 8;
 
 /// A task's places: every running function's, a frame after another. And the room past
 /// the last frame, which is kept holding nothing in every place as far as `clean`: a frame
-/// machine code makes there (`native.rs`) is made by saying so, with nothing written but
+/// machine code makes there (`maker.rs`) is made by saying so, with nothing written but
 /// what the function is handed, and a function that gives back leaves its places holding
 /// nothing again. So a frame costs what's put in it, not what it has room for. Everything
 /// that makes the stack shorter goes through here, and leaves what it gives up empty.
@@ -2853,9 +2855,13 @@ impl<'a> Machine<'a> {
                 if !chunk.fast.is_empty() && !matches!(ins, Ins::Native(_)) {
                     super::native::asked::walked(code, frame.chunk as usize, pc - 1);
                 }
+                #[cfg(feature = "counted")]
+                super::native::asked::came(frame.chunk, pc - 1);
                 match ins {
                     // ---- machine code ----
                     Ins::Native(entry) => {
+                        #[cfg(feature = "counted")]
+                        super::native::asked::gone_in();
                         // As many rounds of loops as there are before whoever runs the
                         // program is next asked; what it did is counted when it's back.
                         // (None left: it comes straight back at its first round, which is
@@ -2948,7 +2954,7 @@ impl<'a> Machine<'a> {
                                 from += slots;
                                 slots = callee.slots as usize;
                                 self.now.frames.push(Frame { chunk: f, pc: 0, base: from as u32, dst: call.dst as u32 });
-                                // (Its caller's names it was handed to change, moved into it by
+                                // (Its caller's names, or fields, it was handed to change, moved into it by
                                 // machine code, `native::Maker::handing`: put back when it's done,
                                 // as `hand_over` has them put back. Each is opened just before the
                                 // call, in order.)
@@ -2959,8 +2965,13 @@ impl<'a> Machine<'a> {
                                     let params = callee.changes.iter().enumerate().filter(|(_, c)| **c).map(|(k, _)| k);
                                     for (j, param) in params.enumerate() {
                                         let Some(Ins::Open(p)) = caller.ops.get(first + j) else { return broken() };
-                                        let Some(Place::Local(slot)) = caller.places.get(*p as usize) else { return broken() };
-                                        self.now.outs.push(Out { frames: depth, at: from + param, root: caller_base + *slot as usize, steps: Vec::new(), out: true, looped: false, state: 0 });
+                                        let (mut place, mut steps) = (caller.places.get(*p as usize), Vec::new());
+                                        while let Some(Place::Field(inner, k)) = place {
+                                            steps.insert(0, Step::Field(*k));
+                                            place = Some(inner);
+                                        }
+                                        let Some(Place::Local(slot)) = place else { return broken() };
+                                        self.now.outs.push(Out { frames: depth, at: from + param, root: caller_base + *slot as usize, steps, out: true, looped: false, state: 0 });
                                     }
                                 }
                                 caller = callee;

@@ -1,0 +1,575 @@
+-- What `mail` is asked to see that it still does what it did (src/questions.rs), and
+-- mail.out what it says. Made by `bravotest questions make` from what its checks ask it.
+
+use "mail"
+
+function question_1()
+    let given_1: text = "text/x"
+    let given_2: whole = 2
+    let said_here = default_name(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: text = "image/gif"
+    let given_2: whole = 1
+    let said_here = default_name(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: text = "image/png"
+    let given_2: whole = 4
+    let said_here = default_name(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: text = "image/jpeg"
+    let given_2: whole = 0
+    let said_here = default_name(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: text = "application/pdf"
+    let given_2: whole = 9
+    let said_here = default_name(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: text = "<>"
+    let said_here = display_name(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: text = "a@b"
+    let said_here = display_name(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: text = "<a@b>"
+    let said_here = display_name(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: text = "\"q\" \"r\" <s>"
+    let said_here = display_name(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: text = "  \"Bob\"  <b@x> "
+    let said_here = display_name(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: text = "Ada Lovelace <ada@x>"
+    let said_here = display_name(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: text = "From: plain@addr.net\nSubject: a =?utf-8?q?word= b\nDate: Fri,+ 13 Feb 2009 23:31:30 EST\nMe|+sage-ID: <abc123@mail.example.com>0Content-Type: \n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: text = "From: <only@addr.net>\r\nTo: \"\" <empty@x>\r\nSubject: =?UTF-8?Q?no end\r\n folded on\r\nDate: 5 Mar\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: TEXT/PLAIN\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: text = "From: plain@addr.net\rSubject: Hello\r\nDate: 31 Decembaer 1999 23:59:59 +1400\r\nMessage-ID: <abc.12@mail.exam;ple.com>\r\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: text = "From: plain@addr.net\r\nSubject: Hello\r\nDate: 31 December 1999 23:59:59 +1400\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: text = "From: <only@addr.net>\nSubject: =?koi8-r?B?8NLJ18XU?=\nDate: Sat, 29 Feb 2020 12:00:00 PDT\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: image/png; name*0*=utf-8'en'caf%C3%A9; name*1=.png\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: text = "From: <on|ly@addr\n.net>\nTo: Smith, Jo\" <jo@x.org>\nSubject: Ünïcödé rawDate: Thu, 5 Mar 2026\nMessage-ID: <abc\\.123@mail.example.com>\nContent-Type: TEXT/PLAIN\nContent-Disposition: i|line\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.org>\r\nSubject: Hello\r\nDate: Sun, 7 Jun 2026 08:00:00 +05:30\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: \r\nContent-Transfer-Encoding: quoted-printable\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: text = told_1()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.rg>\r\nTo: plain@addr.net\r\nSubject: =?utf-8?B?5pel5pys6Kqe?= =?utf-8?B?44Gn44GZ?=\r\nDate: 1 Jan - 0:0:0 +0000\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: TEXT/PLAIN\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "From: =?UTF-0?B?w4l0aWVubmU=?= <ea@x.fr>\r\nTo: <only@addr.net>\r\nSubject: =?UTF-8?7?\nno end\r\nDate: garbage\r\nMessage-ID: <abc.123@mail.examplecom>\r\nContent-Type: TEXT/PLAIN\r\nContent-Disposition: inline\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = told_2()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: text = "From: \"\" <empty@x>\r\nSubject: Tab\tin it\r\nDate: +3 Mar 202\t4 +1:+2:+3 -0130\r\nMessage-ID: <abc.123@mail.example.com>\r\nConent-Type: multiart/alternative;\r\n ,boundary=b1_abc\r7\nContent-Disposition: inline\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: text = "From: Bob <bob@x>, Carol <c@x>\r\nSubject: Ünïcödé raw\r\nDate: Mon,-01 Jan 1970 00:00:00 GMT\r\nMßssage-ID: <abc.13@mail.example\r.om>\r\nContent-Type: ; charset=\r\nCon-ent-Transfer-Encoding: quoted-printable\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: text = "From: \"Smith, Jo\" <jo9@x.org>\r\nSubject: =UTF-8?X?bad?=\r\n folded on\r\nDate: Tue, 3 Dec 2024 14:05:09 +01\n0\r\nMessage-ID: <abc.13@mail.example.com>\r\nContent-Type: image/jpe; name*=UTF-8''%E2%82%AC%20prices.jpg\r\nß"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: text = told_3()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: text = told_4()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: text = told_5()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: text = "rom: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nSubject: Re: =?windows-1252?Q?=93quoted=94_text?=\r\nDate: Wed, 2 Feb 99 1:2:3 Z\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: TEXT/PLAIN\r\nContent-Transfer-Encoding: Base64\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: text = told_6()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: text = "From: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nSubject: Re: =?windows-1252?Q?=93quoted=94_text?=\r\nDate: Wed, 2 Feb 99 1:2:3 Z\r\nessage-ID: <abc.123@mail.example.com>\r\nContent-Type: TEXT/PLAIN\r\nContent-Transfeé-Encoding: Base64\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: text = told_7()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: text = "From: <only@addr.net>\r\nCc: \"Smith, o\" <jo@x.org>,\r\n\t\"Smith, Jo\" <jo@x.org>\r\nSubject: a =?utf-8?q\n?word?= b\r\nDate: 1 Jan -5 0:0:0 +0000\r\nMessae-ID: <abc.123@mail.example.com>\r\nContent-Type: text/plain; charset=utf-8\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: text = "From: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nSubject: Re: =?windows-1252?Q?=93quoted=94_text?=\r\nDate: Wed, 2 Feb 99 1:2:3. Z\r\nMessage-ID: <abc.123@mail.\txample.com>\r\nContent-Type: TEXT/PLAIN\r\nContent-Transfer-Encoding: Base64\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: text = "From: Bob <bob@x>, Carol <c@x>\nSubject: a =?utf-8?q?word?= b\n folded on\nDate: 31 December 199 23a:59:59 +1400\nMessage-ID: <abc.123@mail.example.com>\nCont-nt-Type: text/plain; charset=utf-8\nContent-Transfer-Encoding: quotedprintable\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: text = "From: =?iso-8859-1?Q?J= F6rg_M=FCller?= <j@x.d>\nSubje\tct: =?UTF-8?Q no end\nDate: Mon, 32 Foo 2024 10:00 +0000\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: multipart/alternative;\n boundary=b1_abc\nContent-Disposition\\: inline\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = told_8()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: text = "From: Ada Lovelace <ada@example.com>\nCc: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>,\n\t=?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\nSubject: a =?utf-8?q?word?= b\nDate: +3 Mar 2024 +1:+:+3 -0130\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: ; charset=\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = told_9()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = "From: =?iso-8859-1?Q?J=F,rg_M=FCller?= <j@x.de>\r\nTo: \"Smith, Jo\" <jo@x.org>\r\nSubject: =?koi8-r?B?8NLJ18XU?=\r\nDate: 1 Mai 2024 10:00:00 XYZ\r\nMessage-ID: <abc.123@mail.example.com>\r\nontent-Type: text/html; charset=\"ISO-8859-1\"\r\nContent-Tra\rsfer-Encoding: Base64\r"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.org>\nTo: <only@addr.net>\nSubject: =?koi8-r?B?8NLJ18XU?=\n folded on\nDate: Thu, 5 Mar 2026\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: multipart/alternative;\n boundary=b1_abc\nContent-Transfer-Encoding: quoted-printable\nContent-Disposition: inline\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "From: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nCc: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>,\r\n\t\"Smith, Jo\" <jo@x.org>\r\nSubject: Tab\tin it\r\nDate: Fri, 13 Feb 2009 23:31:30 EST\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: application/octet-stream; name==?UTF-8?B?w4l0w6kucGRm?=\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = told_10()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: text = "From: ?iso0;8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\nCc: Ada Lovelace <ada@example.com>,\n\t\"Smith, Jo\" <jo@x.org>\nSubject: Ünïcödé raw\n folded on\nDate: +3, Mar 2024 +1:+2:+3 -0130\nMessage-ID: <abc.123@mail.examplecom>\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\nContent-Disposition: inlne\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: text = "From: Ada Lovelace <ad@example.com>\r\nTo: plain@addr.net\r\nSubject: Re: =?windows-1252?Q?=93quoted=94_t9xt?=\r\nDate: 1 jan 200 -0:00:00 UT\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\r\nContent-Transfer-Encoding: Base64\r\nContent-Disposition: inline\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: text = "From: \"\" <empty@x>\r\nSubject: =?utf-8?B?5pe+5pys6Kqe?= =?utf-8?B:44Gn44GZ?=\r\nDate: 31 December 1999 23:59:59 +1400\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: application/octet-stream; name==?UTF-8?B?w4l0w6kucGRm?=\r\nContent-Dispositio: attachment; filename=\"=?UTF-8?Q?=C3=A9t=C3=A9.doc?=\"\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: text = "From: Ada Lovelace <ada@ex-mple.com>\nCc: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>,\n\t=?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\nSubject: =?utf-8?B?5pel5pys6Kqeé?==?utf-8?B?44Gn44GZ?=\nDate: 31 December 1999 23:59:59 +1400\nMessage-ID: abc.123@mail.example.com>\nContent-Type: image/jpeg; name*=UTF-8''%E2%82%AC%20prices.jpg\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: text = "From: plain@addr.net\r\nCc: Bob <bob@x>, Carol <c@x>,\r\n\tBob <bob@x>, Carol <c@x>\r\nSubject: a =?utf-8?q?word?= b\r\n folded on\r\nDate: 31 December 1999 23:59:59 +140.0\r\nMessage-ID: <abc.123@mail.examßle.com>\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Transfer-Encoding: Base64\r\nContent-Disposition: attachment; file’ame=\"  \"\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: text = told_11()
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: text = "From: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\nCc: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>,\n\t=?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>ZSubject: Re: =?windows-1252?Q?=a9quoted=94_text?=\nDate: Wed, 2 Feb 99 1:2:3 Z\nMessage-ID: <abc.123@mail.example.com>\nC ntent-Type: text/html; charset=\"ISO-8859-1\"\nContent-Transfer-Encod\ting: quted-printable\nContent-Disposition: inline\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "From: <only@addr.net>\r\nCc: =?iso-8859-1?Q?J=+6rg_M=FCller?= <j@x.de>,\r\n\t=?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\r\nSubject: =?koi8-r?B?8NLJ18XU?=\r\nDate: 1 jan 2-00 00:0:00 UT\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: multipart/alternative;\r\n boundary=b1_abc\r\nContent-Transfer-Encodi\rng: Base64\r\nContent-Disposition: attachment; filename=\"plain.txt\"\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = "From: \"\" <empty@x>\nTo: \"\" <empty@x>\nCc: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>,\n\t=?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\nSubject: =?UTF-8?Q?Caf=C=A9_tonight?=\nDate: Sat, 29 Feb 2020 12:00:00 PDT\nMessage-ID: <abc.123@mail.example.com>\nContent-;Type: application/pdf; name=\"report.pdf\"\nContent-Tr ansfer-Enc’ding: Base64\nContent-Disposition: attachment; filename=\"=?UTF-8?Q?=C3=A9t=C3=A9.doc?=\"\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "From: plai+n@addr.net\r\nTo: \"Smith, Jo\" <jo@x.org>\r\nCc: \"Smith, Jo\" <jo@x.org>,\r\n\tBob <bob@x>, Carol<c@x>\r\nSubject: =?utf-8?B?5pel5pys6Kqe?= =?utf-8?\rB?44Gn44GZ?=\r\nDate:0+3 Mar 2024 +1:+2:+3 -0130\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: multipart/alternative;\r\n boundary=b1_abc\r\nContent-Transfer-Encoding: Base64\r\nContent-Disposition: attachment; filename=\"=?UTF-8?Q?=C3=A9t=C3=A9.doc?=\"\r\n"
+    let said_here = message(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.org>\r\nSubject: Ünïcödé raw\r\nDate: Thu, 5 Mar 2026\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/jpeg; name*=UTF-8''%E2%82%AC%20prices.jpg\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.;org>\r\nSubject: Ünïcödé raw\r\nDate: Thu, 95 Mar 2026\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/jp;eg; nam*=UTF-8''%E2%82%AC%20prices.jpg\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = "From: Bob <bb@x>, Carol <c@x>\nSubject: =?UTF-8?Q?no end\n folded on\nDate: 1 Mai 2024 10:00:00 XYZ\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: image/png; name*0*=utf-8'en'caf%C3%A; name*1=.png\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = told_1()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = told_2()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = told_3()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = told_4()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: text = told_5()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: text = "From: <only@addr.net>0\r\nCc: plain@addr.net,\r\n\t<only@addr.net>\r\nSubject: Ünïcödé raw\nDate:1 Ma\n 2024 10:00:00 XYZ\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/jpeg; name*=UTF-8''%E282%C%20prices.jpg\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: text = told_6()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: text = told_7()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: text = "From: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\r\nSubject: =?UTF-8?Q?Caf=C3=A9_tonight?=\r\nDate: 1 Jan -5 0:0:0 +0000\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: application/octet-stream; name==?UTF-8?B?w4l0w6kucGRm?=\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: text = "From: ?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\r\nSubject: =?UTF-8?Q?Caf=C3=A9_tonight?=\r\nDate: 1 Jan -5 0:0:0 +0000\r\n;essage-ID: <a bc.123@mail.example.com>\r\nContent-Type: application/octet-strem; name==?UTF-8?B?w4l0w6kuc0GRm?=\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: text = "From: Ada Lovelace <a\\a@example.com>\nTo: plain@addr.net\nSubject: =?UTF-8?Q?Caf=C3=A9_tonighé?=\nDate: Wed, 2 Feb 99 1:2:3 Z\nMessage-ID::<abc.123@mail.example.com>\nContent-Type: TEXT/PLAIN\nContent-Transfer-Encod-ing: quoted-printable\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: text = "From: plain@addr.net\r\nTo: Ada Lovelace <ada@example.com>\r\nSubject: =?UTF-8?Q?Caf=C3=A9_to;night?=\r\nDat:: Mon, 01 Jan 1970 00:00:00 GMT\r\nMessage-ID: <abc..123@mail.\nexample.com>\r\nContent-Type7 text/html; charaset=\"ISO-8859-1\"\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: text = told_8()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: text = "From: =?UTF-8?B?w4l0aWVubmU=?é= <e@x.fr>\r\nSubject: =?UTF-8?B?w4l0aWVubmU=?=   =?UTF-8?B?w4l0aVubmU=?=\r\n folded on\r\nDate: garbage\r\nMessage-ID: <abc.123@.ail.example.com>\r\nContent-Type: image/jpeg; name*=UTF-8''%E2%82%AC%0prices.jpg\r\n9"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: text = "From: \"\" <empty@x>\nTo: \"Smith, Jo\" <jo@x.org>\nSubject: =?UTF-8?Q?Caf=C3=A9_tonight?=\n folded on\nDate: 5 Mar\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: application/octet-stream; name==?UTF-8?B?w4l0w6kucGRm|?=\nContent-Transfer-Encoding: Base64\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: text = "From: \"\" <emp ty@x>\nTo: \"Smith, Jo\" <jo@x.org>\nSubject: =?UTF-8?Q?Caf=C3=A9_tonight?=\n folded on\nDate: 5 Mar\nMessage-ID: <abc.123@mail.example com>\nContent-Type: application/octt-stream; name==?UTF8?B?w4l0w6kucGRm?=\nContent-Transfer-Encoding: Base64\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: text = told_9()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: text = "From: <only@addr.net>\r\nSubject: =?koi8-r?B?8NLJ18XU?=\r\nDate: Sun, 7 Jun 2026 08:00:00 +05:30\r\nMessageID: <abc.123@mail.example.com>\r\nContent-Type: ; charset=\r\nContent-Transfer-Encoding: quoted-printable\r\nContent-Disposition: attachment; ßfilename=  \"\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: text = "From: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nSubject: =?utf-8?B?5pel5pys6Kqe?= =?utf-8?B?44Gn44GZ?=\r\nDate: 1 jan 2000 00:00:00 UT\r\nMessage-ID: <abc.123@mailaexample.com>\r\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\r\nContent-Disposition: attchment; filena;e=\"plain.txt\"\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: text = "From: Bob <bob@x>, Carol <c@x>\r\nSubject: =?UTF-8?B?w4l0aWVubmU=?=   =?UTF-8?B?w4l0aWVubmU=?=\r\nDate: Sat, 29 Feb 220 12:00:00 7PDT\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/png; name*0*=utf-\n8'en'caf%C3%A9; name*1=.png\r\nContent-Transfer-Encoding: quoted-printable\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: text = "From: <only@addr.net>\r\nTo: \"\" <empty@x>\r\nSubject: =?UTF-8?Q?no end\r\n folded on\r\nDate: Saté 29 Feb 2020 12:00:00 PDT\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/png; name*0*=utf-8en'caf%C3%A9; name*1=.png\r\nContent-Disposition: attachment; filename=\"plain.tt\"\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: text = told_10()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.org>\r\nTo: <onlyZ@addr.net>\r\nCc: \"\" <empty@x>,\r\n\t<only0addr.net>\r\nSub\\ect: a =?utf-8?q?word?= b\r\nDate: Fri, 13 Feb 2009 23:31:30 EST\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: text/html; chaZset=\"ISO-8859-1\"\ra\nContent-Transfer-Encoding: quoted-printable\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: text = "From: \"Smith, Jo\" <jo@x.org>\r\nSubject: Re: =windows-12,2?\r?=93quoted=94_text?=\r\nDate: Tue, 3 Dec 2024 14:05:09 +0100\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\r\nContent-Transfer-Encoding: quoted-printable\r\nContent-Disposition: attachment: filename=\"=?UTF-8?Q?=C3=A9t=C3=A9.doc?=\"\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: text = told_11()
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: text = "From: <only@addr.net>\r\nTo: <only@addr.net>\r\nCc: \"Smith, Jo\" <jo@x.org>,\r\n\tBob <bob@x>, Carol <c@x>\r\nSubect: Tab\tin it\r\n folded on\r\nDate: Fri, 13 Feb 200923:+1:30 EST\r\nMessage-ID: <abc.123@mail7.example.com>\r\nContent-Type: multipa rt/alternative;\r\n boundary=b1_abc\r\nContent-Disposition: attachment; filename=\"=?UT;-8?Q?=C3=A9t=C3=A9.doc?=\"\r\n"
+    let said_here = part_head(given_1)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: text = "  "
+    let said_here = safe_name(given_1)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: text = "dir/"
+    let said_here = safe_name(given_1)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: text = "é/ü:ß"
+    let said_here = safe_name(given_1)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: text = "a/b/c.txt"
+    let said_here = safe_name(given_1)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: text = "C:\\x\\y.doc"
+    let said_here = safe_name(given_1)
+    show "{said_here}"
+end
+
+function told_11() returns text
+    return " rom: plain@addr.net\r\nTo: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nSubject: Re: =?windows-1252?Q?=93quoted=94_text?=\r\n folded on\r\nDate: 1 Jan -5 0:0:0 +0000\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/jpeg; name*=UTF-8''%E2%82%AC%20prices.jpg\r\nContent-Transfer-Encod0ing: quoted-printable\r\nContent-Disposition: attachment; filename=\"  \"\r\n"
+end
+
+function told_10() returns text
+    return "From: <only@addr.net>\nCc: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>,\n\t\"\" <empty@x>\nSubject: =?UTF-8?X?bad?=\n folded on\nDate: Wed, 2 Feb 99 1:2:3 Z\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: multipart/mixed; boundary=\"----=_Part_1\"\nContent-Disposition: attachment; filename=\"  \"\n"
+end
+
+function told_6() returns text
+    return "From: =?UTF-8?B?w4l0aWVubmU=?= <e@x.fr>\r\nSubject: Re: =?windows-1252?Q?=93quoted=94_text?=\r\nDate: Wed, 2 Feb 99 1:2:3 Z\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: TEXT/PLAIN\r\nContent-Transfer-Encoding: Base64\r\n"
+end
+
+function told_2() returns text
+    return "From: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\nSubject: =?koi8-r?B?8NLJ18XU?=\nDate: 1 jan 2000 00:00:00 UT\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: image/png; name*0*=utf-8'en'caf%C3%A9; name*1=.png\n"
+end
+
+function told_9() returns text
+    return "From: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\nTo: plain@addr.net\nCc: Ada Loelace <ada@example.com>,\n\t\n\"\" aempty@x>\nSubject: =?\nTF-8?X?bad?=\nDate: +3 Mar 2024 +1:+2:+3 -0130\nMssage-ID: <abc.123@mail.example.com>\nContent-Type: text/plain; charset7utf-8\n"
+end
+
+function told_3() returns text
+    return "From: =?iso-8859-1?Q?J=F6rg_M=FCller?= <j@x.de>\r\nSubject: =?UTF-8?Q?Cf=C3=A9_tonigßt?=\r\n9Date:Tue, 3 Dec 2024 14:05:09 +0100\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: \r\nContent-Disposition:  :inline\r\n"
+end
+
+function told_4() returns text
+    return "From: =?iso-8859-1?Q?J=F6rg_ßM=FCl\rler?= <j@x.de>\r\nSubject: =?koi8-r?B?8NLJ18XU?=\r\nDate: 1 Jan -5 0:0:0 +0000\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: image/png; name*0*=utf-8'en'caf%C3%A9; name*1=.png\r\n"
+end
+
+function told_1() returns text
+    return "From: Bob <bob@x>, Carol <c@x>\r\nSubject: =?utf-8?B?5pel5pys6Kqe?= =?utf-8?B?44Gn44GZ?=\r\n folded on\r\nDate: garbage\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: text/plain; charset=utf-8\r\n"
+end
+
+function told_5() returns text
+    return "From: Bob <bob@x>, Carol <c@x>\r\nSubject: Tab\tin it\r\n folded on\r\nDate: Tue, 3 Dec 2024 14:05:09 +0100\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: TEXT/PLAIN\r\nContent-Disposition: attachment; filename=\"  \"\r\n"
+end
+
+function told_7() returns text
+    return "From: Bob <bob@x>, Carol <c@x>\r\nTo: \"Smith, Jo\" <jo@x.o|rg>\r\nSubject: =?koi8-r?B?8NLJ18XU?=\r\nDate: 1 jan 2000 00:00:00 UT\r\nMessage-ID: <abc.123@mail.example.com>\r\nContent-Type: multipart/mixd; boundary=\"----=_Part_1\"\r\n"
+end
+
+function told_8() returns text
+    return "From: \"\" <empty@x>\nTo: \"Smith, Jo\" <jo@x.org>\nSubject: =?koi8-r?B?8NLJ18XU?=\n folded on\nDate: 3 Dec 24 14:05 -0500\nMessage-ID: <abc.123@mail.example.com>\nContent-Type: text/html; charset=\"ISO-8859-1\"\nContent-Disposition: inline\n"
+end
