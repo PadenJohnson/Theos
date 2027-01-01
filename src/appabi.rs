@@ -283,9 +283,34 @@ pub mod call {
     /// again with that much), or `NONE` (no such function an app may ask for, or what it was
     /// handed isn't what it takes).
     pub const PART: u64 = 75;
+    /// Parts of Theos built on this computer (`own`; the Terminal alone may): the request's
+    /// address and length (a byte for what's asked, then what goes with it, as `wire` has it),
+    /// and where the answer goes and how much room there is: a byte (1: done), then text.
+    /// Answers the answer's length, cut short where the room ends, or `NONE`.
+    pub const OWN: u64 = 76;
 
     /// What `READ` and `WRITE` answer when they can't.
     pub const NONE: u64 = u64::MAX;
+}
+
+/// What `call::OWN` can be asked (`own.rs`), and what goes with it. `LIST`: the sources
+/// Theos carries, a line each: its name and a sum of its bytes, in hexadecimal. `SOURCE`
+/// (a name): its text. `BUILD` (how many, 32 bits, then a name and a text for each): these
+/// in place of the ones carried, none putting every part back; what was done or what's
+/// wrong, a line each. `STATE`: how things stand, a line each. `ASK`: Theos asks the person
+/// whether parts built here may be used on this computer. `OFF`: they may not any more.
+pub mod own {
+    pub const LIST: u8 = 1;
+    pub const SOURCE: u8 = 2;
+    pub const BUILD: u8 = 3;
+    pub const STATE: u8 = 4;
+    pub const ASK: u8 = 5;
+    pub const OFF: u8 = 6;
+
+    /// A sum of a text's bytes (FNV-1a, 64 bits): to tell one from another.
+    pub fn sum(b: &[u8]) -> u64 {
+        b.iter().fold(0xCBF2_9CE4_8422_2325, |h, x| (h ^ *x as u64).wrapping_mul(0x0000_0100_0000_01B3))
+    }
 }
 
 /// What `call::ABOUT` can be asked: how many bytes of memory Theos has to give out, how

@@ -684,6 +684,8 @@ pub struct Desktop {
     /// not this kernel's to say), and how often that has been tried.
     prove_at: Option<u64>,
     prove_tries: u8,
+    /// Since when Theos has been asking whether parts of it built here may be used (`own.rs`).
+    own_asking: Option<u64>,
     /// A new screen resolution being tried: the one to go back to, and when.
     display_trial: Option<(Option<(u32, u32)>, u64)>,
     display_checked: bool,
@@ -971,6 +973,7 @@ impl Desktop {
             install_notice: false,
             prove_at: None,
             prove_tries: 0,
+            own_asking: None,
             display_trial: None,
             display_checked: false,
             installed_disk: None,
@@ -1052,6 +1055,8 @@ impl Desktop {
         if matches!(r, Some(PowerRequest::DeepSleep | PowerRequest::Hibernate | PowerRequest::ShutDown | PowerRequest::Restart)) {
             // A drive whose real size is being checked gets back what was in its empty space first.
             self.disks.wind_up(&mut self.usb);
+            // (A start that gets this far has reached the desktop, however soon it's over.)
+            crate::own::prove(&mut self.storage, &mut self.usb);
         }
         r
     }
@@ -2084,7 +2089,7 @@ impl Desktop {
         let edges = match &self.resize {
             Some(r) => r.edges,
             None => {
-                let busy = self.apps_menu.is_some() || self.dock_menu.is_some() || self.desk_menu.is_some() || self.power_menu || self.install_notice || self.display_trial.is_some();
+                let busy = self.apps_menu.is_some() || self.dock_menu.is_some() || self.desk_menu.is_some() || self.power_menu || self.install_notice || self.own_asking.is_some() || self.display_trial.is_some();
                 if busy || self.drag.is_some() || self.capture || self.sb_drag.is_some() || self.full_video() {
                     return Shape::Arrow;
                 }
@@ -2820,6 +2825,7 @@ impl Desktop {
             || self.desk_menu.is_some()
             || self.dock_menu.is_some()
             || self.install_notice
+            || self.own_asking.is_some()
             || self.display_trial.is_some()
             || self.show_log
             || self.handoff.is_some()
@@ -3128,6 +3134,7 @@ impl Desktop {
         self.settle_volume(now);
         let mut redraw = self.close_failed(now);
         self.tick_prove(now);
+        redraw |= self.tick_own(now);
         // (A touch screen used for the first time since start, and that touch over: the
         // taskbar offers the on-screen keyboard from now on, `touch::settle`.)
         redraw |= crate::touch::settle();
@@ -5250,6 +5257,66 @@ impl Desktop {
         Rect::new(o.x - 12 - 110, o.y, 110, 38)
     }
 
+    // ---- parts of Theos built on this computer (`own.rs`) ----------------------------------
+
+    /// What's to be kept is written, parts that stopped are said, and the question is shown
+    /// once the Terminal has Theos ask it.
+    fn tick_own(&mut self, now: u64) -> bool {
+        let said = crate::own::tick(&mut self.storage, &mut self.usb, self.settings.kids);
+        let mut redraw = said.is_some();
+        if let Some(words) = said {
+            self.toast = Some((words, now + 12 * HZ));
+        }
+        if crate::own::asking() != self.own_asking.is_some() {
+            self.own_asking = crate::own::asking().then_some(now);
+            if self.own_asking.is_some() {
+                kprintln!("theos: asking whether parts built on this computer may be used");
+            }
+            redraw = true;
+        }
+        redraw
+    }
+
+    /// The question's box, and its two buttons: allowed, and not.
+    fn own_box(&self) -> (Rect, Rect, Rect) {
+        let m = self.main_screen();
+        let w = 620.min(m.w - 40);
+        let b = Rect::new(m.x + (m.w - w) / 2, m.y + (m.h - 290) / 2, w, 290);
+        let yes = Rect::new(b.x + b.w - 24 - 190, b.y + b.h - 58, 190, 38);
+        (b, yes, Rect::new(yes.x - 12 - 120, yes.y, 120, 38))
+    }
+
+    fn draw_own_asking(&self, c: &mut Canvas) {
+        if self.own_asking.is_none() {
+            return;
+        }
+        c.fill_rect_alpha(0, 0, self.w, self.h, 0, 130);
+        let (b, yes, no) = self.own_box();
+        c.round_rect_alpha(b.x + 3, b.y + 6, b.w, b.h, 12, 0, 90);
+        c.round_rect(b.x, b.y, b.w, b.h, 12, rgb(255, 255, 255));
+        c.text(b.x + 24, b.y + 20, "Use parts of Theos built here?", Size::Medium, true, rgb(40, 44, 52));
+        let lines = [
+            "The Terminal asks to use parts of Theos that are built on this",
+            "computer, from files that were changed here. Such a part is Theos",
+            "itself: it sees what Theos sees. Allow it only if you, or somebody",
+            "you trust, changed those files. It's for this computer alone, and",
+            "`build off` in the Terminal puts every part back.",
+        ];
+        for (i, l) in lines.iter().enumerate() {
+            c.text(b.x + 24, b.y + 62 + i as i32 * 24, l, Size::Small, false, rgb(90, 96, 106));
+        }
+        c.round_rect(yes.x, yes.y, yes.w, yes.h, 8, rgb(230, 233, 238));
+        c.text_centered(yes.x + yes.w / 2, yes.y + 10, "Allow on this computer", Size::Small, true, rgb(40, 44, 52));
+        c.round_rect(no.x, no.y, no.w, no.h, 8, crate::gfx::accent());
+        c.text_centered(no.x + no.w / 2, no.y + 10, "Don't allow", Size::Small, true, rgb(255, 255, 255));
+    }
+
+    fn answer_own(&mut self, yes: bool) {
+        self.own_asking = None;
+        crate::own::allow(yes);
+        self.toast = Some((String::from(if yes { "Parts of Theos built on this computer may be used on it" } else { "Theos goes on with the parts it came with" }), Self::now() + 5 * HZ));
+    }
+
     // ---- screen resolution ---------------------------------------------------------------
 
     /// The monitor's own resolution as the one Theos starts in, when nobody has chosen one:
@@ -5865,6 +5932,11 @@ impl Desktop {
                 self.prove_at = Some(Self::now() + 30 * HZ);
             }
         }
+        if let Some(words) = crate::own::notice() {
+            kprintln!("own: {}", words);
+            self.toast = Some((words, Self::now() + 20 * HZ));
+            self.draw_soon = true;
+        }
     }
 
     /// A key was pressed or a button clicked: somebody sees a desktop and uses it.
@@ -5880,6 +5952,7 @@ impl Desktop {
         }
         self.prove_at = None;
         self.prove_tries += 1;
+        crate::own::prove(&mut self.storage, &mut self.usb);
         // (Whether the loader said this kernel is on trial. Where it said nothing, the file is
         // looked at all the same, for a stick whose loader is an older one; and if the boot
         // partition can't be reached then, there's nothing to say and nobody to tell.)
@@ -6718,6 +6791,7 @@ impl Desktop {
         if self.install_notice {
             self.draw_install_notice(c);
         }
+        self.draw_own_asking(c);
         self.draw_display_trial(c);
         self.draw_screen_time(c);
         let power = self.fade(Fade::Power, now).map(|a| (a, Saved::take(c, self.main_screen())));
@@ -7243,7 +7317,7 @@ impl Desktop {
 
         // Right button: games use it (flags in Mines), editors show spelling suggestions.
         let rpressed = buttons & 2 != 0 && prev & 2 == 0;
-        if rpressed && self.apps_menu.is_none() && !self.power_menu && !self.install_notice && !self.settings.kids {
+        if rpressed && self.apps_menu.is_none() && !self.power_menu && !self.install_notice && self.own_asking.is_none() && !self.settings.kids {
             // On a taskbar: its menu of personal options.
             if let Some(k) = self.dock_strip_at(x, y) {
                 if self.dock_layout_on(self.screens[k]).0.contains(x, y) {
@@ -7421,6 +7495,13 @@ impl Desktop {
                 self.end_display_trial(true);
             } else if back.contains(x, y) {
                 self.end_display_trial(false);
+            }
+            return true;
+        }
+        if self.own_asking.is_some() {
+            let (_, yes, no) = self.own_box();
+            if yes.contains(x, y) || no.contains(x, y) {
+                self.answer_own(yes.contains(x, y));
             }
             return true;
         }
@@ -7771,6 +7852,15 @@ impl Desktop {
         }
         if self.screen_time_shown() {
             return false;
+        }
+        // (Y only once it's been there a moment: what's being typed as it comes up is no answer.)
+        if let Some(since) = self.own_asking {
+            match sc {
+                0x01 => self.answer_own(false),
+                0x15 if Self::now() > since + 2 * HZ => self.answer_own(true),
+                _ => return false,
+            }
+            return true;
         }
         if self.install_notice && sc & 0x80 == 0 {
             match sc {

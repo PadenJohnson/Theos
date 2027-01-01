@@ -56,7 +56,7 @@ use pc as arch;
 #[path = "arch/aarch64/user.rs"]
 mod arch;
 
-pub use arch::{init, init_core};
+pub use arch::{code_written, init, init_core};
 #[cfg(target_arch = "aarch64")]
 pub use arch::from_app;
 #[cfg(target_arch = "x86_64")]
@@ -1314,6 +1314,14 @@ impl Process {
             call::PART => {
                 let answer = part_asked(&self.mem, a, b, c, d);
                 self.regs.answer(answer);
+            }
+            call::OWN => {
+                let request = (self.program.name == "Terminal" && b <= 8 << 20).then(|| self.mem.lock().read(a, b as usize)).flatten();
+                let answer = request.and_then(|r| crate::own::asked(&r)).map(|mut out| {
+                    out.truncate(d as usize);
+                    if self.mem.lock().write(c, &out) { out.len() as u64 } else { call::NONE }
+                });
+                self.regs.answer(answer.unwrap_or(call::NONE));
             }
             call::DAYS => {
                 let (y, m) = ((a >> 8) as u16, (a & 255) as u8);

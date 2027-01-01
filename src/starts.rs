@@ -97,9 +97,8 @@ pub fn in_short(s: &Started) -> Option<&'static str> {
 /// is all that's read; the rest is for a person who opens it.
 pub const NEW: &str = "new 0\r\n(Theos keeps count here. An update wrote \"new 0\"; the boot loader counts this version's starts in that digit; Theos writes \"good\" once it has reached the desktop. A version that doesn't get there is followed by the one before it, boot/lastgood.)\r\n";
 pub const GOOD: &str = "good\r\n(Theos keeps count here. This version has reached the desktop. The one before it, if an update kept it, is boot/lastgood: hold the Down arrow or Space as Theos starts to choose it.)\r\n";
-/// The file, and the name it's written under before it's switched in.
+/// The file.
 pub const FILE: &str = "starts.txt";
-const STAGED: &str = "starts.new";
 
 /// Whether the file says a new kernel is still unproven (`new` and a digit).
 pub fn unproven(text: &[u8]) -> bool {
@@ -120,20 +119,25 @@ pub fn read(vol: &mut fs::Volume, dev: &mut dyn fs::BlockDev, dir: &fs::DirEntry
     }
 }
 
-/// `boot/starts.txt` replaced safely: written beside, read back, then switched in (or made,
-/// where there was none).
+/// `boot/starts.txt` replaced safely (or made, where there was none).
 pub fn write(vol: &mut fs::Volume, dev: &mut dyn fs::BlockDev, dir: &fs::DirEntry, text: &str) -> Result<(), String> {
-    let data = text.as_bytes();
-    let there = vol.find(dev, dir, FILE).map_err(|e| String::from(e.message()))?.is_some();
-    let name = if there { STAGED } else { FILE };
-    let _ = vol.fat_delete(dev, dir, STAGED);
-    let made = vol.create_file(dev, dir, name, data).map_err(|e| format!("writing {}: {}", FILE, e.message()))?;
+    replace(vol, dev, dir, FILE, text.as_bytes())
+}
+
+/// A file in the `boot` folder replaced safely: written beside (under the same name with
+/// `.new` for its ending), read back, then switched in; or made, where there was none.
+pub fn replace(vol: &mut fs::Volume, dev: &mut dyn fs::BlockDev, dir: &fs::DirEntry, file: &str, data: &[u8]) -> Result<(), String> {
+    let staged = format!("{}.new", file.split('.').next().unwrap_or(file));
+    let there = vol.find(dev, dir, file).map_err(|e| String::from(e.message()))?.is_some();
+    let name = if there { staged.as_str() } else { file };
+    let _ = vol.fat_delete(dev, dir, &staged);
+    let made = vol.create_file(dev, dir, name, data).map_err(|e| format!("writing {}: {}", file, e.message()))?;
     if vol.read_file(dev, &made).map_err(|e| String::from(e.message()))? != data {
         let _ = vol.fat_delete(dev, dir, name);
-        return Err(format!("{} didn't read back as written", FILE));
+        return Err(format!("{} didn't read back as written", file));
     }
     if there {
-        vol.fat_swap_in(dev, dir, FILE, STAGED).map_err(|e| format!("switching {}: {}", FILE, e.message()))?;
+        vol.fat_swap_in(dev, dir, file, &staged).map_err(|e| format!("switching {}: {}", file, e.message()))?;
     }
     Ok(())
 }

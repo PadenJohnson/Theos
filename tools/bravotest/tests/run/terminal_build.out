@@ -1,0 +1,19 @@
+Fetched:
+  same dock
+  keep menu
+  write menuui
+  beside sky
+  same dates
+  write keys
+  beside hid
+Built:
+  yours menu
+  older menuui
+  clash sky
+  clash hid
+  older gone
+  yours mine
+Into an empty folder: ["write dock", "write menu", "write menuui", "write sky", "write dates", "write keys", "write hid"]
+From an empty folder: []
+From one nobody has changed: []
+From one with no from.txt: ["clash menu", "yours mine"]

@@ -1551,7 +1551,8 @@ Kids mode.
     `ls`), `go` (`cd`), `up`, `home`, `where`, `show` (`type`, `cat`), `open`, `edit`,
     `copy ... to ...` (`cp`), `move ... to ...` (`mv`), `rename ... to ...` (`ren`), `delete`
     (`del`, `rm`), `undo`, `folder` (`mkdir`, `md`), `find`, `space`, `date`, `clear`
-    (`cls`), `drives`, `drive`, `help`, `close`. `help` lists them with what each does.
+    (`cls`), `drives`, `drive`, `tests`, `test`, `build`, `help`, `close`. `help` lists them with what
+    each does.
   - **Theos's tests of itself, listed and found** (new, 28 December 2026): `tests` lists
     them in groups with how many each holds and what it holds Theos to (programs that must
     be stopped, machine code against the interpreter, the shaders: 46 in all); `tests
@@ -1562,6 +1563,27 @@ Kids mode.
     programs of your own put in a folder called Tests, at the top of Theos storage, are
     listed with them (the group `yours`) and run by `test` and a name or number. The
     listing, finding and picking is itself a Bravo program the Terminal carries.
+  - **Parts of Theos itself, changed and built on the computer it runs on** (new, 31
+    December 2026): many of Theos's parts are Bravo programs, and it carries their sources.
+    `build sources` puts them in a folder called Theos source, at the top of Theos storage;
+    `edit menuui.bravo` opens one; `build` makes the changed parts anew in about the time it
+    takes to say so, and Theos uses them from that moment and at every start after.
+    - **Off until you allow it, on each computer.** `build allow` has Theos ask, in a window
+      of its own that no app can answer for you. In kids mode nothing can be built or
+      allowed. `build off` puts every part back to the one Theos came with.
+    - **A mistake isn't used.** One the compiler finds is said with its line, and the same
+      goes for a part that no longer takes and gives what the rest of Theos hands it:
+      nothing is changed then.
+    - **A part of yours can't keep Theos from starting.** One that stops while it's used is
+      put back to Theos's own there and then, with a notice. If a start with your parts
+      doesn't reach the desktop, the next one leaves them out and says so, and for two
+      seconds as it starts, Esc leaves them out too.
+    - **Theos says so.** Each start says which parts are your own, and `build state` does at
+      any time. What's kept is the sources' text, so a stick taken to another computer runs
+      nothing there until it's allowed there too.
+    - **A newer Theos.** Where it has changed the same file, its own is used, and `build
+      sources` puts it beside yours to settle which it's to be; files you didn't change are
+      brought up to date.
   - Names don't need their capitals or all their letters (`go doc` goes into Documents if
     nothing else there starts that way), a name with spaces needs no quotes after a
     one-name command (`go My Photos`), and Tab finishes a name. Up and Down bring earlier

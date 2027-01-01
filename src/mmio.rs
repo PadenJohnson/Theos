@@ -60,6 +60,12 @@ pub fn map_mmio(phys: u64, size: u64) -> u64 {
     map_with(phys, size, page::PRESENT | page::WRITABLE | page::NO_CACHE | page::WRITE_THROUGH)
 }
 
+/// Map memory of Theos's own a second time, where it can be run and not written (the machine
+/// code of a part built on this computer: `own.rs`). Returns the virtual address.
+pub fn map_code(phys: u64, size: u64) -> u64 {
+    map_with(phys, size, page::PRESENT)
+}
+
 fn map_with(phys: u64, size: u64, flags: u64) -> u64 {
     let first = phys & !0xFFF;
     let pages = ((phys + size + 0xFFF) & !0xFFF) / 4096 - first / 4096;

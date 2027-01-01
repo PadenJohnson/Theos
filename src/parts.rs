@@ -25,7 +25,7 @@ use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Limits};
 pub use crate::bravo::run::Value;
 use crate::bravo::share::Counted;
-use crate::partrun::{from_val, part, to_val, with, Part};
+use crate::partrun::{from_val, part, stopped, to_val, with, Part};
 pub use crate::appabi::bravo_values::Val;
 
 part!(EDID, "edid", theos_part_edid, theos_part_edid_end);
@@ -95,14 +95,27 @@ fn run_it(part: &Part, code: &Code, kept: &mut run::Kept, function: &str, args: 
         Ok(v) => Some(v),
         Err(s) => {
             kprintln!("parts: {}'s `{}` stopped at line {}: {}", part.name, function, s.line, s.message);
+            stopped(part, &s.message);
             None
         }
     }
 }
 
+/// Why a part stopped, in words (and if it was one built on this computer, the one carried is
+/// asked from now on: `own.rs`).
+fn why(p: &Part, function: &str, s: run::Stopped) -> String {
+    stopped(p, &s.message);
+    alloc::format!("{} stopped at line {}: {}", function, s.line, s.message)
+}
+
+/// Every part the kernel carries here.
+pub fn all() -> [&'static Part; 45] {
+    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING, &HID, &BITLOCKER, &AUDIOCD, &SETTINGSUI, &FILESUI, &LISTEN, &DICTATION, &TTF, &DOCKUI, &MENUUI]
+}
+
 /// The parts that can be asked for by name (`ask`).
 fn named(name: &str) -> Option<&'static Part> {
-    [&EDID, &ALARMS, &DATES, &SKY, &KEYS, &SMBIOS, &LATER, &PEOPLE, &CONTACTS, &HWMON, &BATTERY, &SPELL, &FUZZY, &SEARCH, &NOTES, &CALENDAR, &PROCESSOR, &THERMAL, &BRIGHTNESS, &DEVICES, &TABLES, &NETWORK, &MAIL, &SETTINGS, &TAGS, &FATDRIVE, &EXFAT, &NTFS, &LINUX, &ACPI, &ISO, &UDF, &MAC, &PARTITIONS, &SPEAKING, &HID, &BITLOCKER, &AUDIOCD, &SETTINGSUI, &FILESUI, &LISTEN, &DICTATION, &TTF, &DOCKUI, &MENUUI].into_iter().find(|p| p.name == name)
+    all().into_iter().find(|p| p.name == name)
 }
 
 /// One of a part's functions called with Bravo's own values and a host that answers its
@@ -111,7 +124,7 @@ fn named(name: &str) -> Option<&'static Part> {
 pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
     let p = named(part).ok_or_else(|| alloc::format!("there's no part called {}", part))?;
     with(p, |code, kept| {
-        run::call_keeping(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept).map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message))
+        run::call_keeping(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept).map_err(|s| why(p, function, s))
     })
     .unwrap_or_else(|| Err(alloc::format!("{} couldn't be read back", part)))
 }
@@ -122,7 +135,7 @@ pub fn run_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Hos
 pub fn ask_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn Host) -> Result<Value, String> {
     let p = named(part).ok_or_else(|| alloc::format!("there's no part called {}", part))?;
     with(p, |code, kept| {
-        let mut v = run::call_keeping(code, function, args, host, Limits { share: false, ..Limits::default() }, kept).map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message))?;
+        let mut v = run::call_keeping(code, function, args, host, Limits { share: false, ..Limits::default() }, kept).map_err(|s| why(p, function, s))?;
         v.own(0).then_some(v).ok_or_else(|| alloc::format!("{} gave back something too deep", function))
     })
     .unwrap_or_else(|| Err(alloc::format!("{} couldn't be read back", part)))
@@ -135,7 +148,7 @@ pub fn run_changing(part: &str, function: &str, args: Vec<Value>, host: &mut dyn
     let Some(p) = named(part) else { return (Err(alloc::format!("there's no part called {}", part)), Vec::new()) };
     with(p, |code, kept| {
         let (said, changed) = run::call_changing(code, function, args, host, Limits { share: false, depth: 100_000, ..Limits::default() }, kept);
-        (said.map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message)), changed)
+        (said.map_err(|s| why(p, function, s)), changed)
     })
     .unwrap_or_else(|| (Err(alloc::format!("{} couldn't be read back", part)), Vec::new()))
 }
@@ -148,7 +161,7 @@ pub fn change_with(part: &str, function: &str, args: Vec<Value>, host: &mut dyn 
         let (mut said, changed) = run::call_changing(code, function, args, host, Limits { share: false, ..Limits::default() }, kept);
         let owned = said.as_mut().map_or(true, |v| v.own(0));
         let first = changed.into_iter().next().and_then(|mut v| v.own(0).then_some(v));
-        let said = said.map_err(|s| alloc::format!("{} stopped at line {}: {}", function, s.line, s.message));
+        let said = said.map_err(|s| why(p, function, s));
         (if owned { said } else { Err(alloc::format!("{} gave back something too deep", function)) }, first)
     })
     .unwrap_or_else(|| (Err(alloc::format!("{} couldn't be read back", part)), None))
@@ -181,8 +194,15 @@ pub fn record_of(part: &str, record: &str) -> Option<u32> {
 /// such function, or it stopped.
 pub fn ask(part: &str, function: &str, args: Vec<Val>) -> Option<Val> {
     let p = named(part)?;
+    crate::partrun::twice(p, args, &mut |args| ask_once(p, function, args))
+}
+
+fn ask_once(p: &Part, function: &str, args: Vec<Val>) -> Option<Val> {
     with(p, |code, kept| {
-        let f = code.functions.iter().find(|f| f.name == function)?;
+        let Some(f) = code.functions.iter().find(|f| f.name == function) else {
+            stopped(p, "it hasn't a function it was asked for");
+            return None;
+        };
         if args.len() != f.params.len() || f.params.iter().any(|c| *c) || f.types.len() != args.len() {
             return None;
         }

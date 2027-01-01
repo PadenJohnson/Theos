@@ -1498,6 +1498,16 @@ pub mod parts {
     }
 }
 
+/// Parts of Theos built on this computer (`call::OWN`; the Terminal alone may ask): whether
+/// it was done, and what was said. (`request`: as `abi::own` has it.)
+pub fn own(request: &[u8]) -> Option<(bool, alloc::string::String)> {
+    let mut out = alloc::vec![0u8; 1 << 20];
+    let len = sys4(call::OWN, request.as_ptr() as u64, request.len() as u64, out.as_mut_ptr() as u64, out.len() as u64).0;
+    let said = out.get(..len as usize).filter(|_| len != call::NONE)?;
+    let (done, text) = said.split_first()?;
+    Some((*done == 1, alloc::string::String::from_utf8_lossy(text).into_owned()))
+}
+
 /// One of the functions of Theos's parts in Bravo, asked for by name with what it's handed
 /// (`call::PART`): what it gives back, or None (not one an app may ask for, or it didn't take
 /// what it was handed).

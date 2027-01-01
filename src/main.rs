@@ -42,6 +42,7 @@ mod bravo;
 #[allow(dead_code)]
 mod game;
 mod mediapart;
+mod own;
 mod partrun;
 mod parts;
 mod places;
@@ -847,6 +848,29 @@ extern "C" fn kernel_main() -> ! {
     let hibernate_note = if boot_option("nohibernate") { None } else { come_back(&mut storage, &mut usb, &screen) };
     #[cfg(not(target_arch = "x86_64"))]
     let hibernate_note: Option<&'static str> = None;
+
+    // Parts of Theos built on this computer, in place of the ones carried (`own.rs`): made
+    // ready here, before the settings are read, which is the first of them asked for much.
+    {
+        let words = EXECUTABLE_CMDLINE_REQUEST.get_response().and_then(|r| r.cmdline().to_str().ok()).unwrap_or("");
+        own::at_start(&mut storage, &mut usb, starts::told(words).is_some_and(|s| s.last), &mut |said, usb| {
+            bootscreen::step(&screen, 80, 82, said);
+            let until = TICKS.load(Relaxed) + 2 * HZ;
+            while TICKS.load(Relaxed) < until {
+                usb.poll();
+                while let Some(ev) = ps2::pop() {
+                    if matches!(ev, Event::Key(0x01)) {
+                        return true;
+                    }
+                }
+                let t = cpu::now_us() + 1000;
+                while cpu::now_us() < t {
+                    core::hint::spin_loop();
+                }
+            }
+            false
+        });
+    }
 
     // Settings (saved in the library), then the display scale they ask for.
     bootscreen::step(&screen, 80, 86, "Opening your settings...");

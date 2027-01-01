@@ -44,6 +44,21 @@ fn main() {
         Ok(s) if s.success() => {}
         other => panic!("making the kernel's parts in Bravo ready (src/parts) failed: {other:?}"),
     }
+    // Their sources, for building them where Theos runs (`src/own.rs`): each a line with its
+    // name and how long it is, then its text.
+    let mut names: Vec<_> = std::fs::read_dir(format!("{dir}/src/parts")).map(|d| d.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|e| e == "bravo")).collect()).unwrap_or_default();
+    names.sort();
+    let mut all = Vec::new();
+    for path in names {
+        let text = std::fs::read(&path).unwrap_or_default();
+        all.extend_from_slice(format!("{} {}\n", path.file_stem().unwrap_or_default().to_string_lossy(), text.len()).as_bytes());
+        all.extend_from_slice(&text);
+        all.push(b'\n');
+    }
+    let listed = format!("{parts}/sources.txt");
+    if std::fs::read(&listed).ok().as_ref() != Some(&all) {
+        std::fs::write(&listed, &all).expect("writing the parts' sources");
+    }
     println!("cargo:rustc-env=THEOS_PARTS={parts}");
     println!("cargo:rerun-if-changed=tools/bravotest/src");
     // The separate apps (apps/): programs of their own for the same kind of computer,

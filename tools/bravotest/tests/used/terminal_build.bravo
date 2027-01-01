@@ -1,0 +1,76 @@
+-- What the Terminal's `build` does with each file of the folder Theos source, where the
+-- sources of Theos's parts are changed by the person at the computer. The Terminal carries
+-- this file and asks it (apps/docs/src/build.rs); `run/terminal_build.bravo` here holds it
+-- to what it should say.
+--
+-- Both functions are given three lists of files, each line a name, a space and a sum of the
+-- file's bytes: the ones Theos carries itself (`theos`); what Theos carried when `build
+-- sources` last filled the folder (`noted`, the folder's from.txt); and what's in the folder
+-- now (`here`). From these it can be told who changed what since: the person, a newer Theos,
+-- or both.
+
+-- The sum that goes with a name, or nothing.
+function sum_of(name: text, files: list of text) returns text
+    for each line in files
+        if starts_with(line, "{name} ") then
+            return part(line, count(name) + 2, count(line))
+        end
+    end
+    return ""
+end
+
+function name_in(line: text) returns text
+    return part(line, 1, (find(line, " ") or else count(line) + 1) - 1)
+end
+
+-- `build sources`: each file Theos carries, with what to do about it before its name.
+--   write   it isn't in the folder, or is there as an older Theos had it
+--   same    it's there as Theos has it
+--   keep    the person changed it, and Theos hasn't since: theirs stays
+--   beside  both changed it: theirs stays, and Theos's is put beside it
+function to_fetch(theos: list of text, noted: list of text, here: list of text) returns list of text
+    var out: list of text = []
+    for each line in theos
+        let name = name_in(line)
+        let now = sum_of(name, theos)
+        let was = sum_of(name, noted)
+        let there = sum_of(name, here)
+        if there is "" then
+            add(change out, "write {name}")
+        else if there is now then
+            add(change out, "same {name}")
+        else if there is was then
+            add(change out, "write {name}")
+        else if was is now then
+            add(change out, "keep {name}")
+        else
+            add(change out, "beside {name}")
+        end
+    end
+    return out
+end
+
+-- `build`: the files in the folder that aren't as Theos has them.
+--   yours   the person changed it, or it's a new one of theirs: it's built
+--   older   it's there as an older Theos had it, and Theos's own newer one is used
+--   clash   the person changed it, and so has Theos since: nothing is built until it's
+--           been settled which of the two it's to be
+function to_build(theos: list of text, noted: list of text, here: list of text) returns list of text
+    var out: list of text = []
+    for each line in here
+        let name = name_in(line)
+        let now = sum_of(name, theos)
+        let was = sum_of(name, noted)
+        let there = sum_of(name, here)
+        if there is not now then
+            if there is was then
+                add(change out, "older {name}")
+            else if now is "" or was is now then
+                add(change out, "yours {name}")
+            else
+                add(change out, "clash {name}")
+            end
+        end
+    end
+    return out
+end

@@ -1,0 +1,34 @@
+-- What the Terminal's `build` does with each file of the folder Theos source
+-- (`used/terminal_build.bravo`, which the Terminal carries): a folder with one file of every
+-- kind there can be, with what's fetched into it and what's built from it.
+
+use "terminal_build"
+
+function main()
+    -- (A name that begins another's: `menu` and `menuui`.)
+    let theos = ["dock 1a", "menu 2a", "menuui 3b", "sky 4b", "dates 5b", "keys 6a", "hid 7a"]
+    let noted = ["dock 1a", "menu 2a", "menuui 3a", "sky 4a", "dates 5a", "keys 6a", "gone 8a"]
+    let here = [
+        "dock 1a",
+        "menu 2c",
+        "menuui 3a",
+        "sky 4c",
+        "dates 5b",
+        "hid 7c",
+        "gone 8a",
+        "mine 9c",
+    ]
+    show "Fetched:"
+    for each line in to_fetch(theos, noted, here)
+        show "  {line}"
+    end
+    show "Built:"
+    for each line in to_build(theos, noted, here)
+        show "  {line}"
+    end
+    let none: list of text = []
+    show "Into an empty folder: {to_fetch(theos, none, none)}"
+    show "From an empty folder: {to_build(theos, none, none)}"
+    show "From one nobody has changed: {to_build(theos, theos, theos)}"
+    show "From one with no from.txt: {to_build(theos, none, ["dock 1a", "menu 2c", "mine 9c"])}"
+end

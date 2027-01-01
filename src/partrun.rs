@@ -7,6 +7,7 @@
 
 use alloc::string::String;
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicU8, Ordering::SeqCst};
 
 use crate::bravo::code::Code;
 use crate::bravo::run::{self, Host, Limits, Value};
@@ -22,7 +23,18 @@ pub struct Part {
     pub made: &'static [u8],
     pub code: fn() -> &'static [u8],
     pub ready: Mutex<Option<Option<(Code, run::Kept)>>>,
+    /// Whose program `ready` is: the one carried, or one built on this computer in its place
+    /// (`own.rs`), which may have stopped since.
+    pub own: AtomicU8,
 }
+
+const CARRIED: u8 = 0;
+const OWN: u8 = 1;
+const STOPPED: u8 = 2;
+
+/// The parts built on this computer that stopped and were gone back from, and why, until
+/// they're asked for.
+static GONE_BACK: Mutex<Vec<(&'static str, String)>> = Mutex::new(Vec::new());
 
 /// One carried: its program's bytes among the data here, and its machine code among the code
 /// (`.text`), on a sixteen-byte boundary, between two marks.
@@ -54,6 +66,7 @@ macro_rules! part {
                 }
             },
             ready: $crate::sync::Mutex::new(None),
+            own: core::sync::atomic::AtomicU8::new(0),
         };
     };
 }
@@ -78,7 +91,63 @@ pub fn with<R>(part: &Part, f: impl FnOnce(&Code, &mut run::Kept) -> R) -> Optio
         *ready = Some(code.map(|c| (c, run::Kept::default())));
     }
     let (code, kept) = ready.as_mut()?.as_mut()?;
-    Some(f(code, kept))
+    let said = f(code, kept);
+    if part.own.load(SeqCst) == STOPPED {
+        // (One built here stopped: the next to ask gets the one carried, read back then.)
+        *ready = None;
+        part.own.store(CARRIED, SeqCst);
+    }
+    Some(said)
+}
+
+/// A part stopped while it was asked something (or hasn't what it was asked): if it's one
+/// built on this computer, the one carried takes its place again. (Said from inside `with`.)
+pub fn stopped(part: &Part, why: &str) {
+    if part.own.compare_exchange(OWN, STOPPED, SeqCst, SeqCst).is_ok() {
+        GONE_BACK.lock().push((part.name, String::from(why)));
+    }
+}
+
+/// Those that stopped since this was last asked.
+#[allow(dead_code)]
+pub fn gone_back() -> Vec<(&'static str, String)> {
+    core::mem::take(&mut *GONE_BACK.lock())
+}
+
+/// The program that's carried, read back afresh, whatever is in its place.
+#[allow(dead_code)]
+pub fn carried(part: &Part) -> Option<Code> {
+    crate::bravo::image::from_bytes_apart(part.made, (part.code)(), &mut |m| Some(m.as_ptr() as usize))
+}
+
+/// One built on this computer in place of the one carried, or of the one built before it;
+/// and the one carried back in its place.
+#[allow(dead_code)]
+pub fn put_own(part: &Part, code: Code) {
+    let mut ready = part.ready.lock();
+    *ready = Some(Some((code, run::Kept::default())));
+    part.own.store(OWN, SeqCst);
+}
+
+#[allow(dead_code)]
+pub fn go_back(part: &Part) {
+    let mut ready = part.ready.lock();
+    if part.own.swap(CARRIED, SeqCst) != CARRIED {
+        *ready = None;
+    }
+}
+
+/// Where the machine code is gone into of one built on this computer, if that's what is asked.
+#[allow(dead_code)]
+pub fn own_enter(part: &Part) -> Option<usize> {
+    if part.own.load(SeqCst) == CARRIED {
+        return None;
+    }
+    let ready = part.ready.lock();
+    if part.own.load(SeqCst) == CARRIED {
+        return None;
+    }
+    ready.as_ref()?.as_ref().map(|(code, _)| code.enter)
 }
 
 /// One of a carried program's functions asked for by name, with values as an app hands them
@@ -88,8 +157,25 @@ pub fn with<R>(part: &Part, f: impl FnOnce(&Code, &mut run::Kept) -> R) -> Optio
 /// held to the function's parameters' types first: None if it isn't, or there's no such
 /// function, or it stopped (which is logged).
 pub fn ask_hosted(part: &Part, function: &str, args: Vec<Val>, host: &mut dyn Host) -> Option<Val> {
+    twice(part, args, &mut |args| ask_once(part, function, args, host))
+}
+
+/// A part asked something; and if it's one built on this computer and stopped, the one that's
+/// back in its place asked the same.
+pub fn twice(part: &Part, args: Vec<Val>, ask: &mut dyn FnMut(Vec<Val>) -> Option<Val>) -> Option<Val> {
+    let again = (part.own.load(SeqCst) == OWN).then(|| args.clone());
+    match (ask(args), again) {
+        (None, Some(args)) if part.own.load(SeqCst) == CARRIED => ask(args),
+        (said, _) => said,
+    }
+}
+
+fn ask_once(part: &Part, function: &str, args: Vec<Val>, host: &mut dyn Host) -> Option<Val> {
     with(part, |code, kept| {
-        let f = code.functions.iter().find(|f| f.name == function)?;
+        let Some(f) = code.functions.iter().find(|f| f.name == function) else {
+            stopped(part, "it hasn't a function it was asked for");
+            return None;
+        };
         if args.len() != f.params.len() || f.params.iter().any(|c| *c) || f.types.len() != args.len() {
             return None;
         }
@@ -101,6 +187,7 @@ pub fn ask_hosted(part: &Part, function: &str, args: Vec<Val>, host: &mut dyn Ho
             Ok(v) => Some(to_val(code, &v)),
             Err(s) => {
                 kprintln!("parts: {}'s `{}` stopped at line {}: {}", part.name, function, s.line, s.message);
+                stopped(part, &s.message);
                 None
             }
         }

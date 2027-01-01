@@ -349,4 +349,4 @@ impl Drop for Dma {
 
 // ---- MMIO mapping: in `mmio.rs` (one for PCs, one for ARM) ------------------------
 
-pub use crate::mmio::{caching_of, map_framebuffer, map_mmio, map_wc};
+pub use crate::mmio::{caching_of, map_code, map_framebuffer, map_mmio, map_wc};

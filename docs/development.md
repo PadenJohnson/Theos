@@ -167,6 +167,7 @@ may point the other way now.)
 - [Theos building itself: values into instructions (2026-12-31, midday)](#theos-building-itself-values-into-instructions-2026-12-31-midday)
 - [Theos building itself: stage B done, a program made ready the same byte for byte (2026-12-31, evening)](#theos-building-itself-stage-b-done-a-program-made-ready-the-same-byte-for-byte-2026-12-31-evening)
 - [A record in one piece of memory (2026-12-31, night)](#a-record-in-one-piece-of-memory-2026-12-31-night)
+- [Theos building itself: a part changed, built and used on the computer it runs on (2026-12-31, night)](#theos-building-itself-a-part-changed-built-and-used-on-the-computer-it-runs-on-2026-12-31-night)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10855,6 +10856,106 @@ machine code would still have to ask for the memory. The largest single thing le
 piece of code that counts one more holder, which read a field of a tree's node, and then the
 count of what it holds, when neither is in the cache. That's the size of what's worked on
 and not work that can be left out.
+
+## Theos building itself: a part changed, built and used on the computer it runs on (2026-12-31, night)
+
+Step 2 of the road (STATUS.md, "Theos building itself"), its first version: **a Bravo part
+of Theos is changed on Theos, `build` is typed in the Terminal, and Theos uses the changed
+part, then and at every start after, with no other computer involved.** That's what the
+step is to be done by, for the 45 parts of the kernel's that are asked by name. What's compiled with is still
+the Rust compiler the kernel has in it; the one in Bravo takes its place later, and
+nothing here changes when it does.
+
+Decided by Theos's owner the same day: **parts built on the computer itself aren't allowed
+unless the person allows them**, on each computer.
+
+### How it goes
+
+| Typed | What it does |
+|---|---|
+| `build sources` | Puts the sources of Theos's parts (80 files, 2.3 MB, carried in the kernel's file) into the folder Theos source of Theos storage |
+| `build allow` | Theos asks, in a window of its own, whether parts built here may be used on this computer |
+| `build` | Makes every part that uses a changed file, and uses them |
+| `build state` | Which parts are the computer's own, whether they're kept, and why not if not |
+| `build off` | Every part back to the one Theos came with |
+
+- **The kernel does the making** (`src/own.rs`, asked through `call::OWN`): the Terminal
+  hands it the changed files' text and gets back what was done or what's wrong. Only the
+  Terminal may ask, and never in kids mode.
+- **What's kept is text.** `boot/parts.own`, on the partition Theos started from, has the
+  changed files and, for each, a sum of the one it was made from. Not machine code: what a
+  part can do is then what Bravo lets it do, whoever wrote the file, and the same stick does
+  for a PC and a Raspberry Pi. A part is made anew at each start: the menu's, the one that
+  was tried, in 5 ms on the Raspberry Pi 5's cores.
+- **What to do with each file** when the person has changed it, or a newer Theos has, or
+  both, is a Bravo program of its own (`terminal_build`, among the language's tests, where
+  what it should say is written down for every case).
+
+### What a part built here is held to
+
+- It passes the checker, as every Bravo program does.
+- **Whatever the kernel asks it by name is there and takes and gives what it did**: sorts of
+  things compared down to their fields' names and order, since that's how machine code finds
+  them. A function the kernel doesn't ask may change as it likes.
+- For the ten parts whose values the kernel holds between two questions (an open drive, a
+  keyboard: `HOLDS`), the records and choices stay as they are, in their order. Otherwise a
+  drive opened by one part would be read by the other at the wrong places.
+- All of it or none: one file wrong, and nothing is changed.
+
+### What can't happen because of it
+
+- **Theos not starting.** As a start begins to use such parts it writes `trying` into
+  `boot/parts.try`, and `good` at the desktop. A start that finds `trying` leaves them out,
+  says so, and goes on so until `build` is typed again. For two seconds before they're made
+  ready, Esc leaves them out. The version before the newest (`lastgood`) never uses them.
+- **A part that stops** is put back to Theos's own there and then and asked again, so what
+  was being drawn or read is there after all (`partrun::twice`).
+- **A stick changed at one computer running something at another**: what's allowed is allowed
+  for one computer, known by a sum of what its firmware says it is. Elsewhere the parts are
+  left out, which the log and `build state` say.
+- **An older change undoing a newer Theos.** A file is used only while the one Theos carries
+  is the one it was made from. When an update brings a newer one, that's used, and `build
+  sources` puts it beside the person's, as a text file, to settle which it's to be.
+
+### What was tried
+
+On the Raspberry Pi 5, in the test machine for ARM, a stick and a disk of its own, the
+Applications menu's part changed (the words in its search box):
+
+| What was done | What happened |
+|---|---|
+| Sources fetched, `menuui` changed, `build` before it's allowed | Refused, with what to type |
+| `build allow`, No; then Yes | Asked in Theos's own window; `build` refused after No |
+| `build` | In use in the same moment, the menu with the changed words; kept |
+| Started again | Made ready in 5 ms, the menu still so, and the desktop says which part is its own |
+| A name that isn't there | `menuui: line 302: there's no function called ...`; nothing changed |
+| A function the kernel asks, given another thing to take | Refused, saying what it was and what it is now |
+| A part that stops as it's asked | Theos's own back at once, the menu there, a notice |
+| Ended as it starts, before the desktop | The next start without it, and why; `build` tries it again; the one after that with it |
+| The same stick in another computer | Left out: not allowed there |
+| `build off` | Theos's own, then and after starting again |
+| Esc as it starts | Left out at that start, and said; used again at the next |
+| A Theos with a newer `menuui` | Its own used, and said; `build sources` leaves the changed one and says so |
+| `volume`, a file ten parts use, every kind of drive among them, changed while Theos's own drive was open | All ten made anew in 0.8 seconds and used at once; a file copied then was read back, and again after starting again with them |
+| The part that reads keyboards, changed while typing with one | Made anew in 33 ms; what was typed after that was read by it |
+| The same on a PC (emulated, on the Raspberry Pi 4) | Allowed, built, in use, and in use again after starting again |
+
+Two things this brought out: the menu was left empty by a part that stopped once (it's asked
+twice now, the second time the part Theos carries), and the sentence for a changed function
+gave whole records where three words do.
+
+### What isn't there yet
+
+- **With Secure Boot on**, the kernel is signed and what's in `boot/parts.own` isn't:
+  somebody who has the stick in their hands can write a part into it, allowed for a
+  computer they know. It's said at every start which parts are the computer's own, a part
+  is Bravo and no more than that, and such a person can as well put another stick in; but
+  it's less than what Secure Boot promises elsewhere, and a sum made with a key only that
+  computer has would close it.
+- Settings has no row for it: `build state` and `build off` are the Terminal's.
+- The apps' own Bravo (the PDF reader's parts, the films') and the programs Theos ships
+  aren't built by it: those are in the apps' files.
+- No check is run on a part before it's used, beyond what's above: that's step 3.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

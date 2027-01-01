@@ -173,6 +173,14 @@ pub fn map_framebuffer(phys: u64, size: u64) -> u64 {
     }
 }
 
+/// Map memory of Theos's own a second time, where it can be run and not written (the machine
+/// code of a part built on this computer: `own.rs`). Returns the virtual address.
+pub fn map_code(phys: u64, size: u64) -> u64 {
+    // (Cached as memory is, read-only (AP[2]), run by the kernel and not by apps (UXN).)
+    let i = attr_index(&[NORMAL_WB]).unwrap_or(0);
+    map_with(phys, size, (leaf(i, true) | 1 << 7) & !(1 << 53))
+}
+
 /// How memory at a virtual address is cached, by its page-table entry and MAIR: "WB", "NC"
 /// (normal, not cached), "Device"... (None if it isn't mapped).
 pub fn caching_of(virt: u64) -> Option<&'static str> {

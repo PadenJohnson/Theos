@@ -75,6 +75,9 @@ enum Job {
     Copy { from: Drive, file: DirEntry, to: Pending, at: u64, name: String },
     /// (`top`: the folder it starts in is its drive's top.)
     Find { words: Vec<String>, todo: Vec<(String, DirEntry)>, drive: Drive, top: bool, seen: usize, found: usize },
+    /// `build sources`; and `build`, made once its words have been drawn.
+    Fetch(crate::build::Fetch),
+    Build(crate::build::Build, u8),
     /// `test`: which of the tests it's on, that test's program running, the most stack so
     /// far; the tests still to come, and how many lines of `ok` and of `FAIL` so far.
     Test { at: usize, runner: Option<Runner>, worst: usize, todo: alloc::collections::VecDeque<usize>, good: u32, bad: u32 },
@@ -172,7 +175,7 @@ const TESTS_FINDER: [(&str, &str); 1] = [("terminal_tests", include_str!("../../
 
 /// The commands: every name each goes by (the first is the one `help` shows), what follows
 /// it, and what it does.
-const COMMANDS: [(&[&str], &str, &str); 27] = [
+const COMMANDS: [(&[&str], &str, &str); 28] = [
     (&["help", "?"], "", "this list"),
     (&["list", "dir", "ls"], "[folder]", "what's in this folder, or in another"),
     (&["go", "cd"], "folder", "into a folder (`go ..` back out, `go /` to the drive's top)"),
@@ -199,6 +202,7 @@ const COMMANDS: [(&[&str], &str, &str); 27] = [
     (&["date", "time"], "", "today's date and the time"),
     (&["tests"], "[group or words]", "the tests Theos runs on itself, in groups (`tests find words`)"),
     (&["test"], "what", "run tests: `test all`, a group, a number, or words in their names"),
+    (&["build"], "[sources, state...]", "parts of Theos itself, changed and built here (`build help`)"),
     (&["clear", "cls"], "", "wipe the screen"),
 ];
 
@@ -777,11 +781,53 @@ impl Terminal {
                 const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
                 self.say(&format!("{} {} {}, {:02}:{:02}", d, MONTHS[(m as usize).clamp(1, 12) - 1], y, h, min), INK);
             }
+            "build" => self.build(one(rest).to_lowercase().as_str(), io)?,
             "clear" => {
                 self.lines.clear();
                 self.scroll = 0;
             }
             _ => return Err(format!("there's no command called `{}`", command)),
+        }
+        Ok(())
+    }
+
+    /// `build` and what follows it (`build.rs`).
+    fn build(&mut self, what: &str, io: &mut Io) -> Result<(), String> {
+        match what {
+            "" => {
+                let b = crate::build::Build::new(io)?;
+                for n in &b.notes {
+                    self.say(n, DIM);
+                }
+                let words = if b.names.is_empty() { format!("nothing in {} is changed: every part as Theos has it ...", crate::build::FOLDER) } else { format!("building what uses {} ...", b.names.join(", ")) };
+                self.say(&words, DIM);
+                self.job = Some(Job::Build(b, 2));
+            }
+            "sources" | "source" => {
+                let f = crate::build::Fetch::new(io)?;
+                self.say("fetching Theos's sources ...", DIM);
+                self.job = Some(Job::Fetch(f));
+            }
+            "state" => self.say(&crate::build::state()?, INK),
+            "allow" => {
+                crate::build::allow()?;
+                self.say("Theos asks you itself, in its own window (if it isn't allowed already).", DIM);
+            }
+            "off" => {
+                crate::build::off()?;
+                self.say("every part is the one Theos came with again, and none built here is used", GOOD);
+            }
+            "help" => {
+                self.say("Theos is made of parts, and many are Bravo programs you can read and change.", INK);
+                self.say(&format!("  build sources   puts their sources into the folder {} (`go {}`)", crate::build::FOLDER, crate::build::FOLDER), INK);
+                self.say("  build allow     Theos asks whether parts built here may be used on this computer", INK);
+                self.say("  build           builds what you changed there, and uses it now and from the next start", INK);
+                self.say("  build state     which parts are your own, and whether they're kept", INK);
+                self.say("  build off       every part back to the one Theos came with", INK);
+                self.say("If Theos doesn't start with one of yours, it starts without it the next time; Esc as it", DIM);
+                self.say("says it's making them ready does the same. A part of yours that stops is put back at once.", DIM);
+            }
+            _ => return Err(format!("`build {}` isn't anything (`build help`)", what)),
         }
         Ok(())
     }
@@ -1014,6 +1060,42 @@ impl Terminal {
                     copied = Some(failed);
                 }
             }
+            Job::Fetch(f) => match f.step(io) {
+                Ok(false) => {
+                    let words = format!("fetching Theos's sources ... {}%", f.percent());
+                    if let Some(last) = self.lines.last_mut() {
+                        last.0 = words;
+                    }
+                }
+                done => {
+                    self.lines.pop();
+                    match done {
+                        Ok(_) => f.said().iter().for_each(|l| self.say(l, GOOD)),
+                        Err(why) => self.say(&why, BAD),
+                    }
+                    keep = false;
+                }
+            },
+            // (Two turns first, for the words that say so to be seen: it may take seconds.)
+            Job::Build(b, wait) => {
+                if *wait > 0 {
+                    *wait -= 1;
+                } else {
+                    match b.make() {
+                        Ok(said) => {
+                            if !said.is_empty() {
+                                self.say(&said, INK);
+                            }
+                            self.say(if b.names.is_empty() { "every part is the one Theos came with" } else { "in use now, and from the next start on (`build state`)" }, GOOD);
+                        }
+                        Err(wrong) => {
+                            self.say(&wrong, BAD);
+                            self.say("nothing was changed: Theos goes on with the parts it has", DIM);
+                        }
+                    }
+                    keep = false;
+                }
+            }
             Job::Test { at, runner, worst, todo, good, bad } => {
                 let (was, said) = (*at, self.lines.len());
                 keep = self.selftest_step(at, runner, worst);
@@ -1221,7 +1303,7 @@ impl Terminal {
                 let _ = io.storage.abort_file(io.usb, to);
                 self.say(&format!("stopped: {} wasn't copied", file.name), BAD);
             }
-            Some(Job::Find { .. }) | Some(Job::Test { .. }) => self.say("stopped", BAD),
+            Some(Job::Find { .. }) | Some(Job::Test { .. }) | Some(Job::Fetch(_)) | Some(Job::Build(..)) => self.say("stopped", BAD),
             None => {}
         }
     }
@@ -1456,6 +1538,8 @@ impl Terminal {
             Some(Job::Copy { .. }) => "copying (Esc stops it)".chars().collect(),
             Some(Job::Find { .. }) => "looking (Esc stops it)".chars().collect(),
             Some(Job::Test { .. }) => "testing (Esc stops it)".chars().collect(),
+            Some(Job::Fetch(_)) => "fetching (Esc stops it)".chars().collect(),
+            Some(Job::Build(..)) => "building".chars().collect(),
         };
         let cursor = prompt.chars().count() + self.cur;
         // Gathered from the newest back until the window is full, after the rows scrolled past.

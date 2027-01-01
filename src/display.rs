@@ -569,6 +569,30 @@ pub fn write_config(storage: &mut Storage, usb: &mut Usb, text: &str) -> Result<
     })
 }
 
+/// A file in the boot partition's `boot` folder (None if it isn't there or can't be read).
+pub fn read_boot(storage: &mut Storage, usb: &mut Usb, name: &str) -> Option<Vec<u8>> {
+    with_boot_esp(storage, usb, |vol, dev| {
+        let dir = crate::starts::boot_dir(vol, dev)?;
+        let f = vol.find(dev, &dir, name).map_err(|e| String::from(e.message()))?.ok_or("not there")?;
+        vol.read_file(dev, &f).map_err(|e| String::from(e.message()))
+    })
+    .ok()
+}
+
+/// Files in the boot partition's `boot` folder replaced safely (or made): each written
+/// beside, read back, then switched in.
+pub fn write_boot(storage: &mut Storage, usb: &mut Usb, files: &[(&str, &[u8])]) -> Result<(), String> {
+    forget_boot_volume();
+    with_boot_esp(storage, usb, |vol, dev| {
+        vol.enable_writes(dev).map_err(|e| String::from(e.message()))?;
+        let dir = crate::starts::boot_dir(vol, dev)?;
+        for (name, data) in files {
+            crate::starts::replace(vol, dev, &dir, name, data)?;
+        }
+        Ok(())
+    })
+}
+
 /// Write files to the top of the boot partition (the Theos stick or the installed disk's),
 /// replacing ones with the same names: the diagnostics saved with F12, S.
 pub fn write_boot_files(storage: &mut Storage, usb: &mut Usb, files: &[(&str, &[u8])]) -> Result<(), String> {
