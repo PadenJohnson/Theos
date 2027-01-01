@@ -1,15 +1,18 @@
--- Bravo's compiler, written in Bravo: a program made ready, as bytes.
--- The first piece of the second stage (instructions): what the checker made of a program
--- (its records and choices, its functions' names and places, its `let`s, its app, its
--- files) written as Theos keeps a program made ready, with no instructions in it yet.
--- Every number the later pieces write with is settled here: a sort's, a sum's, a word's
--- of Theos's own, a value's, a place's.
+-- Bravo's compiler, written in Bravo: a program made ready, as bytes. The first and the
+-- sixth pieces of the second stage.
 --
--- This is the writer of `src/bravo/image.rs`, as far as what the checker makes, and held
--- to it byte for byte (`bravotest compiler`).
+-- What Theos keeps of a program made ready to run: its records and choices, its
+-- functions' names and what they take, its `let`s, its app, its files, and its
+-- instructions, each function's with the trees and the places they name and the tables
+-- machine code is made by (the kind of value each place holds and each instruction
+-- reads). Every number written here is settled here: a sort's, a sum's, a word's of
+-- Theos's own, a value's, a place's.
+--
+-- This is the writer of `src/bravo/image.rs`, and `kinds` of `src/bravo/lower.rs`, and held
+-- to them byte for byte (`bravotest compiler`).
 
 use machine
-use "compiler_apps"
+use "compiler_body"
 
 -- The format's number (`image.rs`'s `FORMAT`: changed there whenever what's written is).
 let image_format = 19
@@ -138,6 +141,14 @@ function put_maybe(change out: list of byte, m: Made)
     end
 end
 
+-- A sum or a comparison: its number, and which of `maths`'s words, if it's one.
+function put_op(change out: list of byte, op: whole)
+    add(change out, op mod 100)
+    if op mod 100 is op_maths then
+        put_number(change out, op div 100)
+    end
+end
+
 -- A value as the checker made it: its kind's number in the image, then what it holds.
 function put_value(change out: list of byte, m: Made)
     if m.what is m_whole then
@@ -241,7 +252,7 @@ function put_value(change out: list of byte, m: Made)
         put_value(change out, m.kids[1])
     else if m.what is m_two then
         add(change out, 23)
-        add(change out, m.n)
+        put_op(change out, m.n)
         put_value(change out, m.kids[1])
         put_value(change out, m.kids[2])
         put_number(change out, m.line)
@@ -277,11 +288,326 @@ function put_value(change out: list of byte, m: Made)
     end
 end
 
--- A program as the checker made it, written as Theos keeps one made ready, with no
--- instructions and no machine code: the header (for which processor is handed in, as
--- the Rust finds it out from what it's built for), then the records, the choices, the
--- functions (not their lines), the `let`s, where it starts, its app, and its files.
-function image_of(c: Checking, made: list of FunctionMade, app: AppMade, files: list of text, processor: whole) returns list of byte
+-- ---- the tables beside the instructions -----------------------------------------------
+
+-- What machine code is made by, a number an instruction: the kind of value it reads or
+-- works out, where the sorts say, and how many bytes each item of the list it reads or
+-- changes takes, where that's a list of numbers of a size (nought: it isn't).
+record Tables
+    reads: list of whole = []
+    bytes: list of whole = []
+end
+
+-- Where an instruction goes, if it goes anywhere but to the next (-1: it doesn't).
+function goes_to(l: Steps, at: whole) returns whole
+    let kind = l.kinds[at]
+    if kind is i_jump or kind is i_change_next or kind is i_try then
+        return l.a[at]
+    else if kind is i_if or kind is i_unless or kind is i_if_nothing or kind is i_if_some or kind is i_entry_next or kind is i_repeat_next or kind is i_range_step or kind is i_if_op_f or kind is i_unless_op_f then
+        return l.b[at]
+    else if kind is i_if_op or kind is i_unless_op or kind is i_if_op_k or kind is i_unless_op_k or kind is i_each_next or kind is i_range_next or kind is i_unless_case or kind is i_change_next_in then
+        return l.c[at]
+    end
+    return -1
+end
+
+-- The kind of value one of the function's named places holds (a working place holds
+-- different things at different times; and a place nothing is ever put in, nothing).
+function named_kind(l: Steps, place: whole) returns whole
+    if place < l.locals and place < count(l.sorts) then
+        if l.sorts[place + 1].what is s_unit then
+            return 5
+        end
+        return kind_of(l.sorts[place + 1])
+    end
+    return kind_other
+end
+
+function item_bytes(t: Sort) returns whole
+    if t.what is s_list then
+        let item = t.inside[1].what
+        if item is s_byte then
+            return 1
+        else if item is s_int16 then
+            return 2
+        else if item is s_int32 then
+            return 4
+        end
+    end
+    return 0
+end
+
+-- A field's sort, of a record of a sort (`what` nought: it isn't one).
+function field_sort(w: Making, t: Sort, field: whole) returns Sort
+    if t.what is s_record then
+        if field < count(w.c.records[t.which].sorts) then
+            return w.c.records[t.which].sorts[field + 1]
+        end
+    end
+    return Sort(what: 0)
+end
+
+function item_kind(t: Sort) returns whole
+    if t.what is s_list then
+        return kind_of(t.inside[1])
+    end
+    return kind_other
+end
+
+-- The sort of the list a tree done for what it does takes an item off or empties, where
+-- machine code does that itself: `remove(change l, count(l))`, `remove(change l, n)`,
+-- `l = []` and `r.f = []`.
+function list_done_to(w: Making, l: Steps, e: Made, just_at: whole, just: Sort) returns Sort
+    if e.what is m_own and count(e.kids) is 2 then
+        if e.kids[1].what is m_change then
+            let p = e.kids[1].kids[1]
+            let v = e.kids[2]
+            if e.n is own_remove_item and p.what is m_at_local then
+                if v.what is m_local and v.n is not p.n then
+                    return place_sort(l, p.n, just_at, just)
+                else if v.what is m_own and v.n is own_count and count(v.kids) is 1 then
+                    if v.kids[1].what is m_local and v.kids[1].n is p.n then
+                        return place_sort(l, p.n, just_at, just)
+                    end
+                end
+            else if e.n is own_empty and v.what is m_list and count(v.kids) is 0 then
+                if p.what is m_at_local then
+                    return place_sort(l, p.n, just_at, just)
+                else if field_of_name(p) then
+                    return field_sort(w, place_sort(l, p.kids[1].n, just_at, just), p.n - 1)
+                end
+            end
+        end
+    end
+    return Sort(what: 0)
+end
+
+-- The sort of what a place holds: a name's, or a working place's if the instruction just
+-- before put something there whose sort is known.
+function place_sort(l: Steps, place: whole, just_at: whole, just: Sort) returns Sort
+    if place < l.locals then
+        if place < count(l.sorts) then
+            return l.sorts[place + 1]
+        end
+    else if place is just_at then
+        return just
+    end
+    return Sort(what: 0)
+end
+
+function tables_of(l: Steps, w: Making, constants: list of Sort) returns Tables
+    var out = Tables()
+    -- (Where an instruction is gone to from elsewhere, what a working place holds may have
+    -- come by something else than the one before.)
+    var aimed: list of truth = []
+    repeat count(l.kinds) + 1 times
+        add(change aimed, false)
+    end
+    for at from 1 to count(l.kinds)
+        let target = goes_to(l, at)
+        if target >= 0 and target < count(aimed) then
+            aimed[target + 1] = true
+        end
+    end
+    let unknown = Sort(what: 0)
+    var just_at = -1
+    var just = unknown
+    for at from 1 to count(l.kinds)
+        if aimed[at] then
+            just_at = -1
+        end
+        let kind = l.kinds[at]
+        let a = l.a[at]
+        let b = l.b[at]
+        var bytes = 0
+        var reads = kind_other
+        var next_at = -1
+        var next = unknown
+        if kind is i_item then
+            let t = place_sort(l, b, just_at, just)
+            bytes = item_bytes(t)
+            if bytes > 0 then
+                reads = kind_whole
+            else
+                reads = item_kind(t)
+            end
+            -- (What it is, for an item of it next.)
+            if a >= l.locals and t.what is s_list then
+                next_at = a
+                next = t.inside[1]
+            end
+        else if kind is i_field then
+            let t = field_sort(w, place_sort(l, b, just_at, just), l.c[at])
+            reads = kind_of(t)
+            if a >= l.locals and t.what is not 0 then
+                next_at = a
+                next = t
+            end
+        else if kind is i_count then
+            bytes = item_bytes(place_sort(l, b, just_at, just))
+        else if kind is i_binary or kind is i_binary_k or kind is i_binary_f then
+            let op = l.ops[at] mod 100
+            reads = op_kind(op)
+            if kind is not i_binary_f and ((op >= op_un1 and op <= op_big8) or (op >= op_si1 and op <= op_si_big_n)) then
+                bytes = item_bytes(place_sort(l, b, just_at, just))
+            end
+        else if kind is i_set_item or kind is i_push then
+            if a < l.locals then
+                bytes = item_bytes(l.sorts[a + 1])
+            end
+        else if kind is i_each_next then
+            if a < l.locals then
+                bytes = item_bytes(l.sorts[a + 1])
+                if bytes > 0 then
+                    reads = kind_whole
+                else
+                    reads = item_kind(l.sorts[a + 1])
+                end
+            else
+                -- (A loop's list is in a working place: the kind of the place its items go
+                -- to says what they are.)
+                reads = named_kind(l, b)
+            end
+        else if kind is i_put then
+            let p = l.places[a + 1]
+            if p.what is m_at_item then
+                if field_of_name(p.kids[1]) then
+                    let r = p.kids[1].kids[1].n
+                    if r < count(l.sorts) then
+                        bytes = item_bytes(field_sort(w, l.sorts[r + 1], p.kids[1].n - 1))
+                    end
+                end
+            end
+        else if kind is i_held then
+            reads = named_kind(l, a)
+        else if kind is i_do then
+            reads = item_kind(list_done_to(w, l, l.trees[a + 1], just_at, just))
+        else if kind is i_eval then
+            let e = l.trees[a + 1]
+            reads = tree_kind(w.c, e, l.locals, l.sorts, constants)
+            if b >= l.locals and e.what is m_constant and e.n <= count(constants) then
+                next_at = b
+                next = constants[e.n]
+            end
+        else if kind is i_clear and just_at >= 0 and a is not just_at then
+            -- (Another working place emptied in between: what the first holds is still
+            -- known.)
+            next_at = just_at
+            next = just
+        end
+        add(change out.reads, reads)
+        add(change out.bytes, bytes)
+        just_at = next_at
+        just = next
+    end
+    return out
+end
+
+-- ---- a function's instructions -----------------------------------------------------------
+
+function put_wholes(change out: list of byte, numbers: list of whole)
+    put_number(change out, count(numbers))
+    for each n in numbers
+        put_number(change out, n)
+    end
+end
+
+function put_truths(change out: list of byte, truths: list of truth)
+    put_number(change out, count(truths))
+    for each t in truths
+        put_truth(change out, t)
+    end
+end
+
+-- An instruction: its kind's number, then what it holds, as `step_shapes` says (`holds`:
+-- its letters).
+function put_step(change out: list of byte, l: Steps, at: whole, holds: list of byte)
+    add(change out, l.kinds[at])
+    var next = 0
+    for each letter in holds
+        if letter is 111 then
+            put_op(change out, l.ops[at])
+        else if letter is 107 then
+            put_number(change out, l.ops[at])
+        else if letter is 70 then
+            for each b in double_bytes(l.reals[at])
+                add(change out, b)
+            end
+        else if letter is 102 then
+            for each b in float_bytes(l.reals[at])
+                add(change out, b)
+            end
+        else
+            next = next + 1
+            var n = l.a[at]
+            if next is 2 then
+                n = l.b[at]
+            else if next is 3 then
+                n = l.c[at]
+            else if next is 4 then
+                n = l.d[at]
+            end
+            if letter is 105 then
+                put_signed(change out, n)
+            else
+                put_number(change out, n)
+            end
+        end
+    end
+end
+
+function put_chunk(change out: list of byte, l: Steps, w: Making, constants: list of Sort, holds: list of list of byte)
+    put_number(change out, count(l.kinds))
+    for at from 1 to count(l.kinds)
+        put_step(change out, l, at, holds[l.kinds[at] + 1])
+    end
+    put_wholes(change out, l.lines)
+    put_values(change out, l.trees)
+    put_number(change out, count(l.places))
+    for each p in l.places
+        put_place(change out, p)
+    end
+    put_number(change out, max(l.most, l.frame))
+    put_number(change out, l.locals)
+    put_number(change out, l.params)
+    put_truths(change out, l.changes)
+    put_truth(change out, l.part)
+    put_number(change out, count(l.shares))
+    for each q in l.shares
+        put_number(change out, q.chunk)
+        put_number(change out, q.slot)
+        put_wholes(change out, q.reads)
+        put_truth(change out, q.sorted)
+        put_number(change out, q.weight)
+        put_number(change out, q.after)
+    end
+    put_number(change out, l.most)
+    for place from 0 to l.most - 1
+        add(change out, named_kind(l, place))
+    end
+    let tables = tables_of(l, w, constants)
+    put_wholes(change out, tables.reads)
+    put_wholes(change out, tables.bytes)
+    -- (No machine code: no instructions the second time, and none in memory.)
+    add(change out, 0)
+    add(change out, 0)
+    if l.gives < 0 then
+        add(change out, 0)
+    else
+        add(change out, 1)
+        add(change out, l.gives)
+    end
+    put_text(change out, l.name)
+    put_names(change out, l.names)
+end
+
+-- ---- the whole of a program ----------------------------------------------------------------
+
+-- A program made ready, with no machine code: the header (for which processor is handed
+-- in, as the Rust finds it out from what it's built for), then the records, the
+-- choices, the functions, the `let`s, where it starts, its app, its files, its
+-- instructions, and which functions only work values out.
+function image_of(w: Making, made: list of FunctionMade, app: AppMade, program: ProgramMade, files: list of text, processor: whole) returns list of byte
     var out = bytes_of_text("BRAVO-MADE")
     add(change out, image_format mod 256)
     add(change out, image_format div 256)
@@ -290,22 +616,22 @@ function image_of(c: Checking, made: list of FunctionMade, app: AppMade, files: 
     repeat image_layout_bytes times
         add(change out, 0)
     end
-    put_number(change out, count(c.records))
-    for r from 1 to count(c.records)
-        let known = c.records[r]
+    put_number(change out, count(w.c.records))
+    for r from 1 to count(w.c.records)
+        let known = w.c.records[r]
         put_text(change out, known.name)
         put_number(change out, count(known.fields))
         for k from 1 to count(known.fields)
             put_text(change out, known.fields[k])
             put_sort(change out, known.sorts[k])
         end
-        put_number(change out, count(c.firsts[r].values))
-        for each first in c.firsts[r].values
+        put_number(change out, count(w.c.firsts[r].values))
+        for each first in w.c.firsts[r].values
             put_maybe(change out, first)
         end
     end
-    put_number(change out, count(c.choices))
-    for each known in c.choices
+    put_number(change out, count(w.c.choices))
+    for each known in w.c.choices
         put_text(change out, known.name)
         put_number(change out, count(known.cases))
         for each one in known.cases
@@ -320,25 +646,32 @@ function image_of(c: Checking, made: list of FunctionMade, app: AppMade, files: 
     put_number(change out, count(made))
     for each f in made
         put_text(change out, f.name)
-        put_number(change out, count(f.changes))
-        for each changed in f.changes
-            put_truth(change out, changed)
-        end
+        put_truths(change out, f.changes)
         put_number(change out, f.slots)
         put_number(change out, f.line)
-        put_sorts(change out, f.sorts)
-        put_names(change out, f.names)
+        -- (Of its places only what it takes, whose sorts are looked at when it's called
+        -- from outside; its names are with its instructions.)
+        put_number(change out, count(f.changes))
+        for k from 1 to count(f.changes)
+            put_sort(change out, f.sorts[k])
+        end
+        add(change out, 0)
         put_sort(change out, f.gives)
     end
-    put_number(change out, count(c.constant_values))
-    for k from 1 to count(c.constant_values)
-        put_number(change out, c.constant_lines[k])
-        put_value(change out, c.constant_values[k])
+    -- (Its own values, then what's written out in full in its functions, for no line.)
+    put_number(change out, count(w.c.constant_values) + count(program.kept.things))
+    for k from 1 to count(w.c.constant_values)
+        put_number(change out, w.c.constant_lines[k])
+        put_value(change out, w.c.constant_values[k])
+    end
+    for each thing in program.kept.things
+        add(change out, 0)
+        put_value(change out, thing)
     end
     -- Where it starts: which function is `main`, and whether that can fail.
     var main = 0
-    for k from 1 to count(c.functions)
-        if c.functions[k].name is "main" then
+    for k from 1 to count(w.c.functions)
+        if w.c.functions[k].name is "main" then
             main = k
             leave
         end
@@ -348,31 +681,28 @@ function image_of(c: Checking, made: list of FunctionMade, app: AppMade, files: 
     else
         add(change out, 1)
         put_number(change out, main - 1)
-        put_truth(change out, c.functions[main].can_fail)
+        put_truth(change out, w.c.functions[main].can_fail)
     end
     if app.found then
         add(change out, 1)
         put_text(change out, app.name)
-        put_number(change out, count(app.state))
-        for k from 1 to count(app.state)
-            put_number(change out, app.state_lines[k])
-            put_value(change out, app.state[k])
-        end
-        put_value(change out, app.title)
+        -- (What its state starts as and its title are instructions now.)
+        add(change out, 0)
+        add(change out, 4)
         put_number(change out, app.wide)
         put_number(change out, app.tall)
         put_number(change out, app.slots)
         put_number(change out, app.line)
-        -- (Where its instructions are, how big its frame is and how much it remembers:
-        -- nought until its instructions are made.)
-        repeat 5 times
-            add(change out, 0)
+        put_number(change out, program.app_at)
+        put_number(change out, program.app_at + 1)
+        put_number(change out, program.app_at + 2)
+        put_number(change out, program.app_frame)
+        put_number(change out, count(app.state))
+        put_truths(change out, app.fresh)
+        put_number(change out, count(app.state))
+        for k from 1 to count(app.state)
+            put_sort(change out, app.sorts[k])
         end
-        put_number(change out, count(app.fresh))
-        for each fresh in app.fresh
-            put_truth(change out, fresh)
-        end
-        put_sorts(change out, app.sorts)
         put_names(change out, app.names)
     else
         add(change out, 0)
@@ -381,10 +711,23 @@ function image_of(c: Checking, made: list of FunctionMade, app: AppMade, files: 
     for each file in files
         put_text(change out, file)
     end
-    -- No instructions yet, no function known to change nothing, not made for stepping,
-    -- no machine code.
-    repeat 4 times
-        add(change out, 0)
+    var holds: list of list of byte = []
+    for each shape in step_shapes
+        let letters = split(shape, ":")[2]
+        if letters is "" then
+            add(change holds, [])
+        else
+            add(change holds, bytes_of_text(letters))
+        end
     end
+    put_number(change out, count(program.chunks))
+    let constants = w.constants & program.kept.sorts
+    for each l in program.chunks
+        put_chunk(change out, l, w, constants, holds)
+    end
+    put_truths(change out, w.pure)
+    put_truth(change out, w.stepping)
+    -- (No machine code.)
+    add(change out, 0)
     return out
 end

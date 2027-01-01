@@ -165,6 +165,7 @@ may point the other way now.)
 - [Theos building itself: the checker finished, and stage B begun (2026-12-31, small hours)](#theos-building-itself-the-checker-finished-and-stage-b-begun-2026-12-31-small-hours)
 - [Theos building itself: what's asked before instructions are made (2026-12-31, morning)](#theos-building-itself-whats-asked-before-instructions-are-made-2026-12-31-morning)
 - [Theos building itself: values into instructions (2026-12-31, midday)](#theos-building-itself-values-into-instructions-2026-12-31-midday)
+- [Theos building itself: stage B done, a program made ready the same byte for byte (2026-12-31, evening)](#theos-building-itself-stage-b-done-a-program-made-ready-the-same-byte-for-byte-2026-12-31-evening)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -10666,6 +10667,124 @@ seconds for a run on an eighth of the made-up functions and every file, 86 for a
   yet), and a working place's value moved to another (nothing in this piece does).
 
 The made-up statements are 454 now, in 245,270 functions.
+
+## Theos building itself: stage B done, a program made ready the same byte for byte (2026-12-31, evening)
+
+The other four pieces of stage B (STATUS.md, "Theos building itself", B4 to B7), written
+one after another the same afternoon: **the compiler in Bravo makes a program ready to
+run, and what it makes is the same bytes as the Rust's**, made to be stepped through and
+made to be quick, for every right program there is to try. That's what the stage was to
+be done by. (No machine code yet: that's stage C.)
+
+| Piece | The Rust | In Bravo | Lines |
+|---|---|---|---|
+| B4, statements | `jump_if`, `block`, `stmt`: `if`, the five loops, `when`, `try` with lines under it, what a `leave`, a `skip` and a `return` close on their way out | `compiler_body.bravo` | 982 with B5 |
+| B5, questions, `together`, apps | `shared`, `query`, the window's things, `lower_app`, `lower` itself | the same file | |
+| B6, the tables and the bytes | `kinds` (`lower.rs`), `put_chunk` and the rest of the writer (`image.rs`) | `compiler_image.bravo` | 733 |
+| B7, what stepping turns off | texts and lists kept once among the constants, `loop_fields` and `fields_held`, `inlinable`'s use, `can_inline`, `inline`, the dry run that finds the room | `compiler_inline.bravo` | 631 |
+
+### How the Bravo differs
+
+- **What has to be closed on the way out** is five rows of numbers on the function's own
+  record (what kind of thing was opened, the instruction that closes it and what it
+  holds), where the Rust has a pile of `Scope`s holding their own lists of jumps. The
+  jumps of a `leave` and of a `skip` are one list each for the whole function, and a loop
+  remembers how long they were when it began: what's past that is its own, since loops
+  are inside one another.
+- **Conditions** add their jumps to a list handed to them. `and` and `or` are one piece
+  of code: `and` is to false what `or` is to true.
+- **A tree moved to other places** (a function written into its caller; a record's field
+  read from a place of its own) is one short function each, because every value, place
+  and statement is one kind of record here: the Rust has 108 and 96 lines that go
+  through every kind there is, to change a number in two or three of them.
+- **What's kept once for the whole program** is handed from function to function with
+  the record being filled, and found by a table (the text itself; for a list, a text
+  that says what's in it, a number with a fraction by its bits), where the Rust looks
+  through all of them from the start each time.
+- **The dry run** (a function with others written into it is made once to see how much
+  room that takes, and again with that much) is thrown away by not keeping it: nothing
+  it changed was anyone else's, a value in Bravo being its holder's own.
+
+### Held to the Rust
+
+The tool compares **the whole image**, both ways, and only where one differs does it list
+the instructions of each to say where. For each program the part reads and checks it
+once and makes everything from that (`compiler.bravo`'s `everything`: the checker's
+listing, what's asked before instructions, both images), where each check had the
+program read again: a third less time in all.
+
+- Each step agreed with the Rust the first time it was run, but for one byte: an app's
+  part says how many places the frame it shares has, and its table of kinds is as long
+  as the frame it needs itself.
+- **63,797 programs** with nothing wrong: 51,797 from the values', the lines' and the
+  apps' checks, the 273 right ones in the repository's files among them (every part of
+  the kernel in Bravo, every app, and the compiler itself), and 12,000 made for this.
+  2.12 million functions, parts of apps and questions, counting both ways.
+- **The 12,000 made for this** (`quick`, new; one in six an app): the planted mistakes that showed the
+  others weren't enough were the first two tried, before any real planting. A record
+  used by one to nine of its whole-number fields in a loop, with now and then something
+  that rules it out; twenty functions of every kind that can be written into a caller
+  and that can't, called in every place a value can be, some of a size or with a number
+  of names just at the limits; the same texts and lists again and again; frames near the
+  250 places machine code can reach. All of them right by the way they're made, all of
+  them the same.
+
+**430 mistakes planted** in the three files and in what the first of them gained: 364
+found, most in the first fifteen seconds of the shortest check. What the other 66 are:
+
+- Most change nothing that can be seen: a number in a column of an instruction's row that
+  its kind doesn't hold, where a jump goes before it's pointed, a limit no program comes
+  to, a guard for what the pieces before have seen to already.
+- The rest showed what wasn't being tried, and is now: a question in an app's window or in
+  what a button does, and **one that stands by itself there or in the state**: only such a
+  one has instructions of its own, and nothing had looked at how they're numbered. A loop on a record's fields with a `when`, another loop, a
+  table written out, `random`, `ask` or the clipboard inside it. The smallest number
+  thirty-two bits hold. With them added the bytes were the same still, and each of those
+  mistakes is found.
+
+### Its speed
+
+`bravotest compiler speed` has one measure more, a program's text made ready to run (the
+part's `made_ready`, which is all a caller will ever ask of it: a program's text, its other
+files, the processor, and whether it's to be stepped through). Every Bravo file there is
+with its other files, 306 programs and 3.5 MB: **32 seconds at first, 13 now, where the
+Rust takes 2.4 (5.4 times)**; of the 13, 7.7 are reading and checking. The compiler
+compiles itself in 0.8 seconds. (The 32 was timed with plantings running beside it, the
+13 with nothing: some of the difference is that.) What was mended:
+
+- **One line that copied everything** (32 seconds to 21). `read_of(l, operand(change l, ...))`
+  hands the function's record over as it is *and*, in the same call, to be changed: the
+  first holds it, so the second is given a copy of its own, every row of it, for every
+  part of every value. In two steps nothing is copied. The rule for the rest of
+  the compiler: what grows is held by one holder, and handed on, never both at once.
+- The other three weren't timed one by one (21 to 13 between them). **A function's lines
+  moved to new places again for every call it's written into**: they're kept, moved once
+  to each beginning they're wanted at.
+- **Every function with others written into it made twice**, the first time to learn
+  how much room it needs. The first try has a likely amount now, from how many calls are in
+  it, and a second is made only if that turns out short or the frame would come out other
+  than the Rust's.
+- **What's kept once for the program copied at each function's beginning**: it was given
+  to the function's record and still held by the one it came from. Handed on now.
+
+What's left is spread thin: 42 parts in a hundred are the machine code itself, 28 are
+memory asked for and given back.
+
+### The checks, made quicker to run
+
+Asked for on the way: a run of a quarter of an hour is a quarter of an hour of nothing
+else. `tools/bravotest/compiler.sh` runs the compiler's checks in shards, one for each
+core (`COMPILER_SHARD=K/N`: every Nth made-up program and file), and
+`tools/bravotest/suite.sh` runs the whole suite's groups side by side: the same checks of
+the same programs, the compiler's in 5 minutes and the whole suite's 1,562 checks in 16,
+which is 56 minutes of one core's work.
+
+Running them so brought out one slip in the tool itself: "nothing is left held when it's
+over" found 160 bytes still held after a program that shares its work out, and 160 fewer
+after the next. The tool's threads were left to Rust's `thread::scope`, which waits for
+their work to be done and not for them to be gone, and what a thread keeps for itself may
+be given back a moment later (a program of a few lines sees it 22 times in a hundred, and
+never once the threads are joined). They're joined now.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

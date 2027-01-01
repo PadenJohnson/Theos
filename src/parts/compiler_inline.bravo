@@ -1,0 +1,631 @@
+-- Bravo's compiler, written in Bravo: what makes instructions quicker, where nobody looks
+-- at the program line by line. The seventh piece of the second stage.
+--
+-- A text or a list written out in full is made once, as the program starts, and kept
+-- among its constants; a comparison with such a text is an instruction of its own. A
+-- loop that uses a record only by its whole-number fields keeps those in places of
+-- its own while it goes round. A small function is written into the functions that call
+-- it, its places given places of theirs.
+--
+-- This is `src/bravo/lower.rs`'s `text_constant`, `with_text`, `against_text`,
+-- `loop_fields`, `fields_held`, `renamed`, `can_inline` and `inline`. Held to it
+-- (`bravotest compiler`).
+
+use machine
+use "compiler_steps"
+
+-- Written into one function at most this many times outside its loops, unless it's no
+-- bigger than this.
+let inline_copies = 3
+let inline_tiny = 12
+
+-- ---- made once -------------------------------------------------------------------------
+
+-- A text written out, as one of the program's constants, each text kept once however
+-- often it's written: its number among them (from 0).
+function text_kept(change l: Steps, w: Making, e: Made) returns whole
+    if have at = l.kept.texts[e.says] then
+        return count(w.constants) + at
+    end
+    let at = count(l.kept.things)
+    l.kept.texts[e.says] = at
+    add(change l.kept.things, e)
+    add(change l.kept.sorts, sort_of(s_text))
+    return count(w.constants) + at
+end
+
+-- A list of two things or more, every one a number, a truth or a text written out?
+function written_in_full(e: Made) returns truth
+    if count(e.kids) < 2 then
+        return false
+    end
+    for each k in e.kids
+        if k.what < m_whole or k.what > m_text then
+            return false
+        end
+    end
+    return true
+end
+
+-- What tells such a list from every other: what's in it, a number with a fraction by its
+-- bits (nought and minus nought are two numbers).
+function list_key(e: Made) returns text
+    var parts: list of text = []
+    for each k in e.kids
+        if k.what is m_whole then
+            add(change parts, "w{k.n}")
+        else if k.what is m_number then
+            add(change parts, "n{hex_text(unsigned(double_bytes(k.real), 1, 8), 16)}")
+        else if k.what is m_truth then
+            add(change parts, "t{k.n}")
+        else
+            add(change parts, "x{count(k.says)}:{k.says}")
+        end
+    end
+    return join(parts, ",")
+end
+
+function list_kept(change l: Steps, w: Making, e: Made) returns whole
+    let key = list_key(e)
+    if have at = l.kept.lists[key] then
+        return count(w.constants) + at
+    end
+    let at = count(l.kept.things)
+    l.kept.lists[key] = at
+    add(change l.kept.things, e)
+    -- (Its sort, by what its items are: nothing sure where they aren't all of one.)
+    var item = s_unit
+    let first = e.kids[1].what
+    if first is m_whole then
+        item = s_whole
+    else if first is m_number then
+        item = s_number
+    else if first is m_truth then
+        item = s_truth
+    else
+        item = s_text
+    end
+    for each k in e.kids
+        if k.what is not first then
+            item = s_unit
+        end
+    end
+    add(change l.kept.sorts, list_of(sort_of(item)))
+    return count(w.constants) + at
+end
+
+-- Is this a comparison of something with a text written out, to be made the instruction
+-- for that?
+function with_text(w: Making, e: Made) returns truth
+    if w.stepping or e.n > op_ge_t then
+        return false
+    end
+    return op_with_constant(e.n) >= 0 and (e.kids[1].what is m_text or e.kids[2].what is m_text)
+end
+
+record AgainstText
+    op: whole
+    place: whole
+    constant: whole
+end
+
+-- What that instruction takes: the comparison, the place the something is in (worked out
+-- into one if need be), and the text's number among the program's constants. With the
+-- text written first, the comparison is turned round (`"m" < name` is `name > "m"`).
+function against_text(change l: Steps, w: Making, e: Made) returns AgainstText
+    var op = e.n
+    var other = e.kids[1]
+    var words = e.kids[2]
+    if words.what is not m_text then
+        op = op_turned(op)
+        other = e.kids[2]
+        words = e.kids[1]
+    end
+    let constant = text_kept(change l, w, words)
+    let place = operand(change l, w, other, false)
+    return AgainstText(op: op_with_constant(op), place: place, constant: constant)
+end
+
+-- ---- a record's fields kept in places through a loop -------------------------------------
+
+-- What a loop uses: whether there's something in it that rules this out, the names it
+-- uses as a whole, and the whole-number fields it reads or sets (which name's, which
+-- field, and whether it's set), in the order they're come to.
+record FieldsSeen
+    bad: truth = false
+    entire: list of whole = []
+    names: list of whole = []
+    fields: list of whole = []
+    set: list of truth = []
+end
+
+-- At most this many fields at a time (what's left is found the next time round).
+let most_fields = 6
+
+function whole_field(l: Steps, w: Making, name: whole, field: whole) returns truth
+    if name >= l.locals or name >= count(l.sorts) then
+        return false
+    end
+    let t = l.sorts[name + 1]
+    if t.what is not s_record then
+        return false
+    end
+    if field > count(w.c.records[t.which].sorts) then
+        return false
+    end
+    return w.c.records[t.which].sorts[field].what is s_whole
+end
+
+function field_seen(change seen: FieldsSeen, name: whole, field: whole, set: truth)
+    for k from 1 to count(seen.names)
+        if seen.names[k] is name and seen.fields[k] is field then
+            if set then
+                seen.set[k] = true
+            end
+            return
+        end
+    end
+    add(change seen.names, name)
+    add(change seen.fields, field)
+    add(change seen.set, set)
+end
+
+function seen_in_value(l: Steps, w: Making, e: Made, change seen: FieldsSeen)
+    if e.what is m_field then
+        let inner = e.kids[1]
+        if inner.what is m_local then
+            if whole_field(l, w, inner.n, e.n) then
+                field_seen(change seen, inner.n, e.n, false)
+            end
+        else
+            seen_in_value(l, w, inner, change seen)
+        end
+        return
+    else if e.what is m_local then
+        add(change seen.entire, e.n)
+        return
+    else if e.what is m_take or e.what is m_from or e.what is m_try or e.what is m_kept or e.what is m_call then
+        seen.bad = true
+        return
+    else if e.what is m_kit then
+        if not word_sum(e.n, e.m).found then
+            seen.bad = true
+        end
+    else if e.what is m_own then
+        if e.n is own_ask or e.n is own_copy or e.n is own_copied or e.n is own_random then
+            seen.bad = true
+        end
+    end
+    for each k in e.kids
+        if k.what is m_change then
+            seen_in_place(l, w, k.kids[1], change seen, true)
+        else if k.what is m_worked then
+            seen_in_value(l, w, k.kids[1], change seen)
+        else if k.what is m_pair then
+            seen_in_value(l, w, k.kids[1], change seen)
+            seen_in_value(l, w, k.kids[2], change seen)
+        else
+            seen_in_value(l, w, k, change seen)
+        end
+    end
+end
+
+-- (A place set or handed over to be changed: a field of a record set is noted; anything
+-- else set inside a record uses the record as a whole.)
+function seen_in_place(l: Steps, w: Making, p: Made, change seen: FieldsSeen, handed: truth)
+    if p.what is m_at_local then
+        add(change seen.entire, p.n)
+    else if p.what is m_at_field then
+        let inner = p.kids[1]
+        if inner.what is m_at_local and not handed then
+            if whole_field(l, w, inner.n, p.n) then
+                field_seen(change seen, inner.n, p.n, true)
+            else
+                add(change seen.entire, inner.n)
+            end
+        else
+            seen_in_place(l, w, inner, change seen, handed)
+        end
+    else
+        seen_in_place(l, w, p.kids[1], change seen, handed)
+        seen_in_value(l, w, p.kids[2], change seen)
+    end
+end
+
+-- (A name a line sets, by `let`, `have`, a loop of its own or a case's parts, is used as a
+-- whole: its fields aren't the same from one round to the next.)
+function seen_in_lines(l: Steps, w: Making, b: Made, change seen: FieldsSeen)
+    for each s in b.kids
+        if s.what is m_let then
+            add(change seen.entire, s.n)
+            seen_in_value(l, w, s.kids[1], change seen)
+        else if s.what is m_show or s.what is m_line_call then
+            seen_in_value(l, w, s.kids[1], change seen)
+        else if s.what is m_assign then
+            seen_in_place(l, w, s.kids[1], change seen, false)
+            seen_in_value(l, w, s.kids[2], change seen)
+        else if s.what is m_if then
+            let last = count(s.kids)
+            for k from 1 to last - 1
+                var asked = s.kids[k].kids[1]
+                if asked.what is m_have then
+                    add(change seen.entire, asked.n)
+                    asked = asked.kids[1]
+                end
+                seen_in_value(l, w, asked, change seen)
+                seen_in_lines(l, w, s.kids[k].kids[2], change seen)
+            end
+            if s.kids[last].what is not m_none then
+                seen_in_lines(l, w, s.kids[last], change seen)
+            end
+        else if s.what is m_while or s.what is m_repeat or s.what is m_for_each then
+            if s.what is m_for_each then
+                add(change seen.entire, s.n)
+            end
+            seen_in_value(l, w, s.kids[1], change seen)
+            seen_in_lines(l, w, s.kids[2], change seen)
+        else if s.what is m_for_range then
+            add(change seen.entire, s.n)
+            for k from 1 to 3
+                if s.kids[k].what is not m_none then
+                    seen_in_value(l, w, s.kids[k], change seen)
+                end
+            end
+            seen_in_lines(l, w, s.kids[4], change seen)
+        else if s.what is m_when then
+            seen_in_value(l, w, s.kids[1], change seen)
+            let last = count(s.kids)
+            for k from 2 to last - 1
+                for each p in s.kids[k].kids[1].kids
+                    if p.what is m_is_case then
+                        for each held in p.kids
+                            add(change seen.entire, held.n)
+                        end
+                    end
+                end
+                seen_in_lines(l, w, s.kids[k].kids[2], change seen)
+            end
+            if s.kids[last].what is not m_none then
+                seen_in_lines(l, w, s.kids[last], change seen)
+            end
+        else if s.what is not m_skip then
+            seen.bad = true
+        end
+        if seen.bad then
+            return
+        end
+    end
+end
+
+-- A tree with the fields held read and set in the places that stand for them (`place`
+-- on, in the same order). (Nothing a loop with such fields can have in it holds a field
+-- any other way.)
+function fields_held(e: Made, held: FieldsSeen, place: whole) returns Made
+    if (e.what is m_field and e.kids[1].what is m_local) or (e.what is m_at_field and e.kids[1].what is m_at_local) then
+        for k from 1 to count(held.names)
+            if held.names[k] is e.kids[1].n and held.fields[k] is e.n then
+                if e.what is m_field then
+                    return Made(what: m_local, n: place + k - 1)
+                end
+                return Made(what: m_at_local, n: place + k - 1)
+            end
+        end
+        return e
+    else if count(e.kids) is 0 then
+        return e
+    end
+    var out = e
+    for k from 1 to count(e.kids)
+        out.kids[k] = fields_held(e.kids[k], held, place)
+    end
+    return out
+end
+
+-- A loop that can keep some record's whole-number fields in places of its own while it
+-- goes round, made so; whether it is one. Only a loop with one way out, its condition (no
+-- call, `fail`, `return`, `leave` or `try` in it, nothing that waits), and only records it
+-- uses by those fields alone, so each field's own place stands for it until the loop's
+-- done, when the fields set are written back.
+function fields_loop_into(change l: Steps, w: Making, s: Made) returns truth
+    if s.what is not m_while and s.what is not m_repeat and s.what is not m_for_each and s.what is not m_for_range then
+        return false
+    end
+    let last = count(s.kids)
+    var seen = FieldsSeen()
+    if s.what is m_while then
+        seen_in_value(l, w, s.kids[1], change seen)
+    else if s.what is not m_repeat then
+        add(change seen.entire, s.n)
+    end
+    if not seen.bad then
+        seen_in_lines(l, w, s.kids[last], change seen)
+    end
+    if seen.bad then
+        return false
+    end
+    var held = FieldsSeen()
+    for k from 1 to count(seen.names)
+        if count(held.names) < most_fields and not contains(seen.entire, seen.names[k]) then
+            add(change held.names, seen.names[k])
+            add(change held.fields, seen.fields[k])
+            add(change held.set, seen.set[k])
+        end
+    end
+    let many = count(held.names)
+    if many is 0 then
+        return false
+    end
+    let place = step_temps(change l, many)
+    for k from 1 to many
+        value_into(
+            change l,
+            w,
+            Made(what: m_field, n: held.fields[k], kids: [Made(what: m_local, n: held.names[k])]),
+            place + k - 1,
+        )
+    end
+    -- (What a `for`, a `repeat` and a `for each` count to, or go through, is worked out
+    -- before the loop and reads the record as it is.)
+    var changed = s
+    if s.what is m_while then
+        changed.kids[1] = fields_held(s.kids[1], held, place)
+    end
+    changed.kids[last] = fields_held(s.kids[last], held, place)
+    any_loop_into(change l, w, changed)
+    for k from 1 to many
+        if held.set[k] then
+            line_into(
+                change l,
+                w,
+                Made(
+                    what: m_assign,
+                    kids: [
+                        Made(
+                            what: m_at_field,
+                            n: held.fields[k],
+                            kids: [Made(what: m_at_local, n: held.names[k])],
+                        ),
+                        Made(what: m_local, n: place + k - 1),
+                    ],
+                    line: s.line,
+                ),
+            )
+        end
+    end
+    return true
+end
+
+-- ---- a function written into its caller ---------------------------------------------------
+
+-- Can this call have the function written in instead (1: yes, 0: no, 2: only for want of
+-- room)? Not in a window's description, not too deep, not inside itself, if there's
+-- room, and if what it's handed to change is each one of this function's own names, no
+-- two the same (anything else is handed over the ordinary way, which checks two aren't
+-- the same thing as it goes).
+function can_inline(l: Steps, w: Making, e: Made) returns whole
+    let f = e.n
+    if l.window or l.part or l.inner or l.deep >= inline_deep or (l.deep is 1 and l.outer_of is f) or count(e.kids) is not count(w.made[f].changes) then
+        return 0
+    end
+    if w.callees[f].size > inline_tiny and l.loops is 0 then
+        for k from 1 to count(l.copies_of)
+            if l.copies_of[k] is f and l.copies[k] >= inline_copies then
+                return 0
+            end
+        end
+    end
+    var changed: list of whole = no_wholes
+    for each a in e.kids
+        if a.what is m_change then
+            let p = a.kids[1]
+            if p.what is not m_at_local then
+                return 0
+            else if p.n >= l.locals then
+                return 0
+            end
+            for each other in changed
+                if other is p.n then
+                    return 0
+                end
+            end
+            add(change changed, p.n)
+        end
+    end
+    if l.next_extra + w.made[f].slots > l.extra_end then
+        for each free in l.free_of
+            if free is f then
+                return 1
+            end
+        end
+        return 2
+    end
+    return 1
+end
+
+-- (One empty list of whole numbers for every call looked at: most add nothing to it.)
+let no_wholes: list of whole = []
+
+-- A function's lines with its places moved to where its caller has them (`places`: for
+-- each of its own, from the first, the caller's). What has no place in it is the very
+-- same thing, not a copy.
+function renamed(e: Made, places: list of whole) returns Made
+    let kind = e.what
+    var n = e.n
+    var m = e.m
+    if kind is m_local or kind is m_at_local or kind is m_try or kind is m_from or kind is m_let or kind is m_have or kind is m_for_each or kind is m_for_entry or kind is m_for_change or kind is m_for_range or kind is m_try_lines then
+        if n < count(places) then
+            n = places[n + 1]
+        end
+        if kind is m_for_entry and m < count(places) then
+            m = places[m + 1]
+        end
+    end
+    if count(e.kids) is 0 then
+        if n is e.n and m is e.m then
+            return e
+        end
+        return Made(what: kind, n: n, m: m, line: e.line)
+    end
+    var kids: list of Made = []
+    for each k in e.kids
+        add(change kids, renamed(k, places))
+    end
+    return Made(
+        what: kind,
+        n: n,
+        m: m,
+        line: e.line,
+        real: e.real,
+        says: e.says,
+        kids: kids,
+        sort: e.sort,
+    )
+end
+
+-- The same, remembered: one function is written in with its places moved the same way
+-- again and again (each call of it whose copy has the same room; and all of them once
+-- to see how much room there has to be, and once more). (`base`: where its places are, all
+-- but those that are the caller's own.)
+function body_moved(change l: Steps, w: Making, f: whole, base: whole, places: list of whole) returns Made
+    var key = "{f} {base}"
+    for k from 1 to count(places)
+        if places[k] is not base + k - 1 then
+            key = key & " {k}:{places[k]}"
+        end
+    end
+    if have at = l.moved_at[key] then
+        return l.moved[at]
+    end
+    let body = renamed(w.made[f].body, places)
+    add(change l.moved, body)
+    l.moved_at[key] = count(l.moved)
+    return body
+end
+
+-- The function written in where it's called: its places given places of this one's own (a
+-- `change` parameter is the caller's variable itself), what it's handed worked out into
+-- them, its lines, and its places let go of after (as its frame would have been). A
+-- `return` in it is a jump to its end, its answer put where the call's goes; a `fail` in
+-- it goes where the call's would, to the `try` around the call.
+function inline_into(change l: Steps, w: Making, e: Made, dst: whole)
+    let f = e.n
+    let callee = w.made[f]
+    let args = e.kids
+    if l.loops is 0 then
+        var known = false
+        for k from 1 to count(l.copies_of)
+            if l.copies_of[k] is f then
+                l.copies[k] = l.copies[k] + 1
+                known = true
+            end
+        end
+        if not known then
+            add(change l.copies_of, f)
+            add(change l.copies, 1)
+        end
+    end
+    var base = -1
+    for k from 1 to count(l.free_of)
+        if l.free_of[k] is f then
+            -- (Taken out, and the last put where it was.)
+            base = l.free_from[k]
+            let last = count(l.free_of)
+            l.free_of[k] = l.free_of[last]
+            l.free_from[k] = l.free_from[last]
+            remove(change l.free_of, last)
+            remove(change l.free_from, last)
+            leave
+        end
+    end
+    if base < 0 then
+        base = l.next_extra
+        l.next_extra = l.next_extra + callee.slots
+        l.extra_most = max(l.extra_most, l.next_extra)
+    end
+    var places: list of whole = []
+    for k from 0 to callee.slots - 1
+        add(change places, base + k)
+    end
+    -- (A value handed over that's one of this function's names, which the function never
+    -- changes, is read where it is, rather than copied, when nothing can change it while
+    -- the function runs: it isn't also handed over to be changed, and nothing else handed
+    -- over changes anything.)
+    var handed: list of whole = no_wholes
+    var quiet = true
+    for each a in args
+        if a.what is m_change then
+            if a.kids[1].what is m_at_local then
+                add(change handed, a.kids[1].n)
+            end
+        else if changes(a) then
+            quiet = false
+        end
+    end
+    for k from 1 to count(args)
+        let a = args[k]
+        if a.what is m_change then
+            places[k] = a.kids[1].n
+        else if a.what is m_local and quiet and a.n < l.locals and not contains(handed, a.n) and not contains(w.callees[f].changed, k - 1) then
+            places[k] = a.n
+        else
+            -- (The place has its sort before the value goes in, so that what may be
+            -- nothing, or else something, is worked out apart from a place that's a whole
+            -- number, a number or a truth.)
+            l.sorts[base + k] = callee.sorts[k]
+            value_into(change l, w, a, base + k - 1)
+        end
+    end
+    for k from 1 to callee.slots
+        if places[k] is base + k - 1 then
+            l.sorts[base + k] = callee.sorts[k]
+        end
+    end
+    -- (How things stand now, kept here and put back after.)
+    let line = l.line
+    let place_was = l.into_place
+    let scopes_was = l.into_scopes
+    let ends_from = count(l.ends)
+    l.deep = l.deep + 1
+    if l.deep is 1 then
+        l.outer_of = f
+    end
+    l.into_place = dst
+    l.into_scopes = count(l.scopes)
+    let body = body_moved(change l, w, f, base, places)
+    block_into(change l, w, body)
+    l.deep = l.deep - 1
+    l.into_place = place_was
+    l.into_scopes = scopes_was
+    l.line = line
+    while count(l.ends) > ends_from
+        let last = count(l.ends)
+        step_patch(change l, l.ends[last], step_here(l))
+        remove(change l.ends, last)
+    end
+    -- (Only what's counted has anything to let go of: a whole number, a number or a truth
+    -- is left where it is, to be written over.)
+    for k from 1 to callee.slots
+        if places[k] is base + k - 1 and not kind_plain(kind_of(callee.sorts[k])) then
+            let at = emit(change l, i_clear, base + k - 1, 0, 0)
+        end
+    end
+    -- (Its places are free for the next copy of it.)
+    add(change l.free_of, f)
+    add(change l.free_from, base)
+end
+
+-- A `return` in a function written in: its answer where the call's goes, and on to its
+-- end.
+function inline_return(change l: Steps, w: Making, s: Made)
+    if s.kids[1].what is not m_none then
+        if l.into_place is nowhere then
+            let t = step_temps(change l, 1)
+            value_into(change l, w, s.kids[1], t)
+            let cleared = emit(change l, i_clear, t, 0, 0)
+        else
+            value_into(change l, w, s.kids[1], l.into_place)
+        end
+    end
+    close_down_to(change l, true, l.into_scopes)
+    add(change l.ends, emit(change l, i_jump, 0, 0, 0))
+end

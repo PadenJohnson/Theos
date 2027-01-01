@@ -694,43 +694,14 @@ function checked_counted(source: text, name: text, names: list of text, texts: l
     return count(made)
 end
 
-function lines_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+-- A program compiled: made ready to run, as the bytes Theos keeps one in (no machine
+-- code), or no bytes at all if something's wrong with it (`everything` says what).
+-- `processor`: the number of the one it's for, as the image has it; `stepping`: made to
+-- be stepped through.
+function made_ready(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth) returns list of byte
     var files: list of text = []
     var wrongs: list of Wrong = []
-    let top = try program_of(source, name, names, texts, change files, change wrongs)
-    if count(wrongs) > 0 then
-        out = wrongs_said(wrongs, files)
-        return
-    end
-    var c = Checking()
-    var made: list of FunctionMade = []
-    let app = check_all(change c, top, change made)
-    if count(c.wrongs) > 0 then
-        out = wrongs_said(c.wrongs, files)
-        return
-    end
-    declared_listed(change out, c)
-    functions_listed(change out, c, made)
-    app_listed(change out, c, app)
-end
-
--- What a program declares, every function's lines and its app (if it's one) as the
--- checker made them, listed; or everything that's wrong, a line each.
-function lines_said(source: text, name: text, names: list of text, texts: list of text) returns text
-    var out = ""
-    try lines_said_into(change out, source, name, names, texts) else
-        return "problem {problem}\n"
-    end
-    return out
-end
-
--- A program made ready as far as the checker takes it, as the bytes Theos keeps one in
--- (no instructions yet); no bytes at all if something's wrong with it. `processor`: the
--- number of the processor it's for, as the image has it.
-function image_said(source: text, name: text, names: list of text, texts: list of text, processor: whole) returns list of byte
-    var files: list of text = []
-    var wrongs: list of Wrong = []
-    var nothing_made: list of byte = []
+    let nothing_made: list of byte = []
     let top = try program_of(source, name, names, texts, change files, change wrongs) else none()
     if top.kind is k_none or count(wrongs) > 0 then
         return nothing_made
@@ -741,7 +712,8 @@ function image_said(source: text, name: text, names: list of text, texts: list o
     if count(c.wrongs) > 0 then
         return nothing_made
     end
-    return image_of(c, made, app, files, processor)
+    let w = making_of(c, made, stepping)
+    return image_of(w, made, app, program_steps(w, made, app), files, processor)
 end
 
 -- Every value in a place to be changed, a value and a block, in the order they're written
@@ -942,21 +914,12 @@ function numbers_listed(numbers: list of whole, less: whole) returns text
     return out
 end
 
-function asked_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
-    var files: list of text = []
-    var wrongs: list of Wrong = []
-    let top = try program_of(source, name, names, texts, change files, change wrongs)
-    if count(wrongs) > 0 then
-        out = "wrong\n"
-        return
-    end
-    var c = Checking()
-    var made: list of FunctionMade = []
-    let app = check_all(change c, top, change made)
-    if count(c.wrongs) > 0 then
-        out = "wrong\n"
-        return
-    end
+-- What's asked of a program before its instructions are made, listed: of each function
+-- (does it only work values out, how big it is if it can be written into its callers,
+-- the names it changes, the room what's written into it takes, the functions it calls)
+-- and of every value in it and in the app.
+function asked_of(c: Checking, made: list of FunctionMade, app: AppMade) returns text
+    var out = ""
     var constants: list of Sort = []
     for each known in c.constants
         add(change constants, known.sort)
@@ -985,16 +948,67 @@ function asked_said_into(change out: text, source: text, name: text, names: list
             out = out & "a does {k - 1}\n" & asked_listed(c, app.does[k], app.slots, app.sorts, constants, pure) & "\n"
         end
     end
+    return out
 end
 
--- What's asked of a program before its instructions are made, listed: of each function
--- (does it only work values out, how big it is if it can be written into its callers,
--- the names it changes, the room what's written into it takes, the functions it calls)
--- and of every value in it and in the app; "wrong" if something's wrong with the program.
-function asked_said(source: text, name: text, names: list of text, texts: list of text) returns text
-    var out = ""
-    try asked_said_into(change out, source, name, names, texts) else
-        return "wrong\n"
+-- Everything the compiler makes of a program, for holding it to another compiler: what's
+-- wrong with it, a line each; or what the checker made of it (`listing`), what was
+-- asked of it before its instructions were made, and its image, as Theos keeps it (no
+-- machine code), made to be stepped through and made to be quick.
+record Everything
+    listing: text = ""
+    asked: text = ""
+    stepped: list of byte = []
+    quick: list of byte = []
+end
+
+function everything_into(change out: Everything, source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth) can fail
+    var files: list of text = []
+    var wrongs: list of Wrong = []
+    let top = try program_of(source, name, names, texts, change files, change wrongs)
+    if count(wrongs) > 0 then
+        out.listing = wrongs_said(wrongs, files)
+        return
+    end
+    var c = Checking()
+    var made: list of FunctionMade = []
+    let app = check_all(change c, top, change made)
+    if count(c.wrongs) > 0 then
+        out.listing = wrongs_said(c.wrongs, files)
+        return
+    end
+    declared_listed(change out.listing, c)
+    functions_listed(change out.listing, c, made)
+    app_listed(change out.listing, c, app)
+    if asked then
+        out.asked = asked_of(c, made, app)
+    end
+    if images then
+        let slowly = making_of(c, made, true)
+        out.stepped = image_of(
+            slowly,
+            made,
+            app,
+            program_steps(slowly, made, app),
+            files,
+            processor,
+        )
+        let quickly = making_of(c, made, false)
+        out.quick = image_of(
+            quickly,
+            made,
+            app,
+            program_steps(quickly, made, app),
+            files,
+            processor,
+        )
+    end
+end
+
+function everything(source: text, name: text, names: list of text, texts: list of text, processor: whole, images: truth, asked: truth) returns Everything
+    var out = Everything()
+    try everything_into(change out, source, name, names, texts, processor, images, asked) else
+        out.listing = "problem {problem}\n"
     end
     return out
 end
@@ -1062,7 +1076,7 @@ function steps_listed(change out: text, c: Checking, l: Steps)
     end
 end
 
-function steps_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text) can fail
+function steps_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text, stepping: truth) can fail
     var files: list of text = []
     var wrongs: list of Wrong = []
     let top = try program_of(source, name, names, texts, change files, change wrongs)
@@ -1077,47 +1091,39 @@ function steps_said_into(change out: text, source: text, name: text, names: list
         out = "wrong\n"
         return
     end
-    let w = making_of(c, made)
-    for each f in made
-        var plainest = true
-        for each s in f.body.kids
-            if not plainest_line(s) then
-                plainest = false
-            end
-        end
-        if not plainest then
-            skip
-        end
-        let l = plainest_steps(w, f)
+    let program = program_steps(making_of(c, made, stepping), made, app)
+    for each l in program.chunks
         var changes_said = ""
-        var any = false
-        for each changed in f.changes
-            if changed then
-                any = true
+        for each changed in l.changes
+            if changes_said is not "" then
+                changes_said = changes_said & ", "
             end
-        end
-        if any then
-            for each changed in f.changes
-                if changes_said is not "" then
-                    changes_said = changes_said & ", "
-                end
-                changes_said = changes_said & digit_of(changed)
-            end
+            changes_said = changes_said & digit_of(changed)
         end
         var gives = "-"
-        if f.gives.what is not s_unit then
-            gives = kind_names[kind_of(f.gives) + 1]
+        if l.gives >= 0 then
+            gives = kind_names[l.gives + 1]
         end
-        out = out & "chunk {f.name} slots={l.most} locals={l.locals} params={count(f.changes)} changes=[{changes_said}] gives={gives}\n"
+        out = out & "chunk {l.name} slots={max(l.most, l.frame)} locals={l.locals} params={l.params} changes=[{changes_said}] gives={gives} part={digit_of(l.part)}\n"
         steps_listed(change out, c, l)
+        for each q in l.shares
+            out = out & "  share {q.chunk} {q.slot} [{numbers_listed(q.reads, 0)}] {digit_of(q.sorted)} {q.weight} {q.after}\n"
+        end
+        for each n in l.names
+            out = out & "  name {n.name} {n.slot} {n.from} {n.to}\n"
+        end
+    end
+    if app.found then
+        out = out & "app {program.app_at} frame {program.app_frame}\n"
     end
 end
 
--- The instructions of every function of a program that's made of the plainest statements
--- only (made to be stepped through), listed; "wrong" if something's wrong with it.
-function steps_said(source: text, name: text, names: list of text, texts: list of text) returns text
+-- The instructions of a program (`stepping`: made to be stepped through), listed: every
+-- function's, its app's parts' and its questions' own; "wrong" if something's wrong with
+-- it.
+function steps_said(source: text, name: text, names: list of text, texts: list of text, stepping: truth) returns text
     var out = ""
-    try steps_said_into(change out, source, name, names, texts) else
+    try steps_said_into(change out, source, name, names, texts, stepping) else
         return "wrong\n"
     end
     return out

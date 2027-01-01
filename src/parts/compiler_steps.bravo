@@ -10,12 +10,13 @@
 -- in the order written, and the tree made over to read those.
 --
 -- This is `src/bravo/lower.rs`'s `Lower` as far as values go (`value`, `operand`, `leaf`,
--- `call` and what they ask), for a program made to be stepped through: nothing written
--- into its callers, nothing kept among the constants. Held to it (`bravotest compiler`).
+-- `call` and what they ask). Held to it (`bravotest compiler`).
 
 use machine
 use maths
 use "compiler_asked"
+use "compiler_body"
+use "compiler_inline"
 
 -- The kinds of instruction, by the number the image has for each: its name, then what it
 -- holds in order (`o` a sum, `k` a number kept where a sum would be, `u` a number, `i` one
@@ -120,6 +121,8 @@ let i_set_field = 15
 let i_set_item = 16
 let i_count = 17
 let i_push = 18
+let i_sorted = 19
+let i_shared = 20
 let i_jump = 21
 let i_if = 22
 let i_unless = 23
@@ -131,6 +134,21 @@ let i_if_op_f = 28
 let i_unless_op_f = 29
 let i_if_nothing = 30
 let i_if_some = 31
+let i_round = 32
+let i_each_next = 33
+let i_entry_next = 34
+let i_range_start = 35
+let i_range_next = 36
+let i_range_step = 37
+let i_repeat_next = 38
+let i_change_open = 39
+let i_change_next = 40
+let i_change_back = 41
+let i_change_close = 42
+let i_change_next_in = 43
+let i_change_back_in = 44
+let i_unless_case = 45
+let i_held = 46
 let i_open = 47
 let i_call = 48
 let i_return = 49
@@ -141,7 +159,26 @@ let i_tried = 53
 let i_kit = 54
 let i_ask = 55
 let i_show = 56
+let i_start = 57
+let i_join = 58
 let i_line = 60
+let i_column_open = 61
+let i_column_close = 62
+let i_label = 63
+let i_button = 64
+let i_type_on = 65
+let i_tick = 66
+let i_slider = 67
+let i_space = 68
+let i_every = 69
+let i_pick = 70
+let i_canvas_open = 71
+let i_canvas_close = 72
+let i_typed = 73
+let i_canvas_held = 74
+let i_window_close = 75
+let i_dialog_close = 76
+let i_menu_close = 77
 
 -- No place: where an instruction says where an answer goes, it's thrown away.
 let nowhere = 4294967295
@@ -180,6 +217,91 @@ record Steps
     part: truth = false
     window: truth = false
     inner: truth = false
+    -- What a `leave`, a `skip` or a `return` has to get out of on its way, innermost last:
+    -- 1 a loop, 2 a `for each change` (whose item has to go back in first), 3 something of
+    -- a window that's been opened, with the instruction that closes it (its kind and what
+    -- it holds).
+    scopes: list of whole = []
+    closes: list of whole = []
+    closes_a: list of whole = []
+    closes_b: list of whole = []
+    closes_c: list of whole = []
+    -- The jumps still to be pointed at where `leave` goes and where `skip` goes, the
+    -- innermost loop's last; and, in a window's description, a `return`'s to its end.
+    leaves: list of whole = []
+    skips: list of whole = []
+    returns_at: list of whole = []
+    -- The questions in it that can be shared out over the cores, the instructions of
+    -- each (a chunk of its own, after everything else's), and the number the first of
+    -- those will have among the program's chunks.
+    shares: list of ShareMade = []
+    extras: list of Steps = []
+    extra_at: whole = 0
+    -- Which parameters are handed over to be changed (none, if none is), how many there
+    -- are, the kind of what it gives back (-1: nothing), what it's called, and its names.
+    params: whole = 0
+    -- (An app's part: how many places the frame it shares has, which may be more than it
+    -- uses itself.)
+    frame: whole = 0
+    changes: list of truth = []
+    gives: whole = 0
+    name: text = ""
+    names: list of NameNoted = []
+    -- What's kept once for the whole program, so far (handed on from function to function).
+    kept: KeptOnce = nothing_kept
+    -- The function's places kept for what's written into it (`compiler_inline.bravo`): the
+    -- next that's free, one past the last, and one past the last used; and the places of
+    -- copies that are over, to be used again by the next copy of the same function (which
+    -- function's, and where they begin).
+    next_extra: whole = 0
+    extra_end: whole = 0
+    extra_most: whole = 0
+    free_of: list of whole = []
+    free_from: list of whole = []
+    -- The functions being written in now, at most two deep: how deep, which the outer is, and
+    -- of the innermost, where its answer goes, how many things were open before it, and
+    -- where its `return`s begin among the jumps still to be pointed at an end.
+    deep: whole = 0
+    outer_of: whole = 0
+    into_place: whole = 0
+    into_scopes: whole = 0
+    ends: list of whole = []
+    -- How many loops are open; and whether there wasn't room for a function that could
+    -- otherwise have been written in.
+    loops: whole = 0
+    no_room: truth = false
+    -- How many copies of each function have been written in outside loops.
+    copies_of: list of whole = []
+    copies: list of whole = []
+    -- The lines of functions written in, with their places moved: each by which function
+    -- it is and where its places went (`body_moved`).
+    moved: list of Made = []
+    moved_at: table of text to whole = [:]
+end
+
+-- What's written out in full in a program's functions and made once, as it starts: each
+-- text and each list, after the program's own values among its constants, with its sort;
+-- and where among them a text is, and a list by what's in it (`list_key`).
+record KeptOnce
+    things: list of Made = []
+    sorts: list of Sort = []
+    texts: table of text to whole = [:]
+    lists: table of text to whole = [:]
+end
+
+let nothing_kept = KeptOnce(things: [], sorts: [], texts: [:], lists: [:])
+
+-- A question that can be shared out over the cores: which chunk its own instructions
+-- are, the place each item has in turn, the function's places it reads, whether it's
+-- sorted, how much there is to work out for an item, and the instruction to go on from
+-- when the cores have answered.
+record ShareMade
+    chunk: whole
+    slot: whole
+    reads: list of whole
+    sorted: truth
+    weight: whole
+    after: whole = 0
 end
 
 -- What turning every function into instructions shares: the checked program (its
@@ -190,6 +312,14 @@ record Making
     constants: list of Sort = no_sorts
     gives: list of whole = []
     pure: list of truth = []
+    -- The program's to be stepped through: each line begins with `Line`.
+    stepping: truth = false
+    -- The program's functions, and each as something to be written into its callers (none,
+    -- if it's to be stepped through).
+    made: list of FunctionMade = []
+    callees: list of Callee = []
+    -- And whom each calls, in the order they're come to.
+    calls: list of list of whole = []
 end
 
 -- ---- the small things ------------------------------------------------------------------
@@ -230,12 +360,18 @@ end
 -- Point a jump at where it goes.
 function step_patch(change l: Steps, at: whole, target: whole)
     let kind = l.kinds[at + 1]
-    if kind is i_jump or kind is 40 or kind is i_try then
+    if kind is i_jump or kind is i_change_next or kind is i_try then
         l.a[at + 1] = target
-    else if kind is i_if or kind is i_unless or kind is i_if_nothing or kind is i_if_some or kind is 34 or kind is 38 or kind is 37 or kind is i_if_op_f or kind is i_unless_op_f then
+    else if kind is i_if or kind is i_unless or kind is i_if_nothing or kind is i_if_some or kind is i_entry_next or kind is i_repeat_next or kind is i_range_step or kind is i_if_op_f or kind is i_unless_op_f then
         l.b[at + 1] = target
-    else if kind is i_if_op or kind is i_unless_op or kind is i_if_op_k or kind is i_unless_op_k or kind is 33 or kind is 36 or kind is 45 or kind is 43 then
+    else if kind is i_if_op or kind is i_unless_op or kind is i_if_op_k or kind is i_unless_op_k or kind is i_each_next or kind is i_range_next or kind is i_unless_case or kind is i_change_next_in then
         l.c[at + 1] = target
+    end
+end
+
+function step_patch_all(change l: Steps, jumps: list of whole, target: whole)
+    for each at in jumps
+        step_patch(change l, at, target)
     end
 end
 
@@ -649,6 +785,17 @@ end
 -- then the call.
 function call_into(change l: Steps, w: Making, e: Made, dst: whole)
     let args = e.kids
+    if e.n <= count(w.callees) then
+        if w.callees[e.n].found then
+            let can = can_inline(l, w, e)
+            if can is 1 then
+                inline_into(change l, w, e, dst)
+                return
+            else if can is 2 then
+                l.no_room = true
+            end
+        end
+    end
     let at = step_temps(change l, count(args))
     -- (What's handed over to be changed is opened last, just before the call, where
     -- nothing worked out after it could change it. That's when every value after the
@@ -720,7 +867,10 @@ function made_of_parts(change l: Steps, w: Making, e: Made, dst: whole)
         if made_of(f) and not (f.what is m_local and hands_after[n]) then
             add(change made, f)
         else
-            add(change made, read_of(l, operand(change l, w, f, hands_after[n])))
+            -- (In two steps: `l` handed over as it is while it's being changed would be
+            -- copied, with every row it has.)
+            let place = operand(change l, w, f, hands_after[n])
+            add(change made, read_of(l, place))
         end
     end
     let tree = step_tree(change l, Made(what: e.what, n: e.n, m: e.m, kids: made))
@@ -808,6 +958,15 @@ function value_into(change l: Steps, w: Making, e: Made, dst: whole)
         let at = step_put(change l, i_number, 0, dst, 0, 0, 0, e.real)
     else if e.what is m_two and e.n is op_join then
         joined_into(change l, w, e, dst)
+    else if e.what is m_two and with_text(w, e) then
+        -- Something compared with a text written out: the text is one of the program's
+        -- constants, read where it lies, and the comparison an instruction of its own.
+        let against = against_text(change l, w, e)
+        step_at(
+            change l,
+            step_op(change l, i_binary_k, against.op, dst, against.place, against.constant),
+            e.line,
+        )
     else if e.what is m_two and (op_sums(e.n mod 100) or ((e.n is op_eq or e.n is op_ne) and worth(l, w, e.kids[1]) and worth(l, w, e.kids[2])) or two_texts(l, w, e.n, e.kids[1], e.kids[2])) then
         let op = e.n mod 100
         let little = small(e.kids[2])
@@ -932,6 +1091,14 @@ function value_into(change l: Steps, w: Making, e: Made, dst: whole)
         if t is not dst then
             let taken = emit(change l, i_take, dst, t, 0)
         end
+    else if e.what is m_text and not w.stepping then
+        -- (A text written out: one of the program's constants, made once as it starts.)
+        let tree = step_tree(change l, Made(what: m_constant, n: text_kept(change l, w, e) + 1))
+        let at = emit(change l, i_eval, tree, dst, 0)
+    else if e.what is m_list and not w.stepping and written_in_full(e) then
+        -- (And a list written out in full: made once, and only shared here.)
+        let tree = step_tree(change l, Made(what: m_constant, n: list_kept(change l, w, e) + 1))
+        let at = emit(change l, i_eval, tree, dst, 0)
     else if (e.what is m_record or e.what is m_list or e.what is m_case) and has_part_to_work(e) then
         made_of_parts(change l, w, e, dst)
     else if e.what is m_call then
@@ -960,6 +1127,10 @@ function value_into(change l: Steps, w: Making, e: Made, dst: whole)
         step_patch(change l, handler, step_here(l))
         value_into(change l, w, e.kids[2], dst)
         step_patch(change l, over, step_here(l))
+    else if e.what is m_from and not l.inner and question_pure(e, w.pure) then
+        shared_into(change l, w, e, dst)
+    else if e.what is m_from and busy_question(e) then
+        question_into(change l, w, e, dst)
     else if not busy(e) and not has_quick(l, w, e) then
         let tree = step_tree(change l, e)
         let at = emit(change l, i_eval, tree, dst, 0)
@@ -1179,29 +1350,6 @@ function emptied(change l: Steps, p: Made, e: Made, line: whole)
     let at = emit(change l, i_do, tree, 0, 0)
 end
 
--- Is a statement one of the plainest (a name made, a place set, something given back,
--- shown, a failure, a call by itself), with no question in it? Those are what this piece
--- makes instructions for.
-function plainest_line(s: Made) returns truth
-    if not (s.what is m_let or s.what is m_assign or s.what is m_return or s.what is m_show or s.what is m_fail or s.what is m_line_call) then
-        return false
-    end
-    var size = 0
-    for each part in s.kids
-        if part.what is m_none then
-            skip
-        end
-        if part.what is m_at_local or part.what is m_at_field or part.what is m_at_item or part.what is m_at_entry then
-            if not inline_place(part, 0, change size) then
-                return false
-            end
-        else if not inline_value(part, 0, change size) then
-            return false
-        end
-    end
-    return true
-end
-
 -- One of the plainest statements, into instructions.
 function line_into(change l: Steps, w: Making, s: Made)
     let line = s.line
@@ -1245,12 +1393,26 @@ function line_into(change l: Steps, w: Making, s: Made)
             let which = a_place(change l, w, p)
             let at = emit(change l, i_put, which, v, 0)
         end
+    else if s.what is m_return and l.deep > 0 then
+        inline_return(change l, w, s)
     else if s.what is m_return then
-        if s.kids[1].what is m_none then
-            let at = emit(change l, i_return_nothing, 0, 0, 0)
-        else
-            let v = operand(change l, w, s.kids[1], false)
+        var v = -1
+        if s.kids[1].what is not m_none then
+            -- (What's given back is worked out before anything is closed.)
+            if l.window or contains(l.scopes, 2) or contains(l.scopes, 3) then
+                v = step_temps(change l, 1)
+                value_into(change l, w, s.kids[1], v)
+            else
+                v = operand(change l, w, s.kids[1], false)
+            end
+        end
+        close_scopes(change l, true)
+        if l.window then
+            add(change l.returns_at, emit(change l, i_jump, 0, 0, 0))
+        else if v >= 0 then
             let at = emit(change l, i_return, v, 0, 0)
+        else
+            let at = emit(change l, i_return_nothing, 0, 0, 0)
         end
     else if s.what is m_show then
         let v = operand(change l, w, s.kids[1], false)
@@ -1313,24 +1475,8 @@ function adds_to_field(e: Made) returns truth
     return field_of_name(e.kids[1].kids[1])
 end
 
--- A function of the plainest statements only, into instructions (made to be stepped
--- through: each line begins with `Line`).
-function plainest_steps(w: Making, f: FunctionMade) returns Steps
-    var l = Steps(sorts: f.sorts, locals: f.slots, temp: f.slots, most: f.slots, line: f.line)
-    for each s in f.body.kids
-        let mark = l.temp
-        l.line = s.line
-        let began = emit(change l, i_line, 0, 0, 0)
-        line_into(change l, w, s)
-        l.temp = mark
-    end
-    l.line = f.line
-    let ends = emit(change l, i_return_nothing, 0, 0, 0)
-    return l
-end
-
 -- What making instructions shares, for a checked program.
-function making_of(c: Checking, made: list of FunctionMade) returns Making
+function making_of(c: Checking, made: list of FunctionMade, stepping: truth) returns Making
     var constants: list of Sort = []
     for each known in c.constants
         add(change constants, known.sort)
@@ -1339,5 +1485,23 @@ function making_of(c: Checking, made: list of FunctionMade) returns Making
     for each f in made
         add(change returns_kinds, kind_of(f.gives))
     end
-    return Making(c: c, constants: constants, gives: returns_kinds, pure: pure_functions(made))
+    var out = Making(
+        c: c,
+        constants: constants,
+        gives: returns_kinds,
+        pure: pure_functions(made),
+        stepping: stepping,
+        made: made,
+    )
+    if not stepping then
+        -- (Small functions are written into the functions that call them, where nothing a
+        -- person looks at depends on there being a call.)
+        for k from 1 to count(made)
+            add(change out.callees, inlinable(made[k], k))
+            var called: list of whole = []
+            calls_in(made[k].body, change called)
+            add(change out.calls, called)
+        end
+    end
+    return out
 end

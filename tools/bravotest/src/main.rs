@@ -1593,7 +1593,13 @@ mod seen {
     /// A group of checks: made, unless what came of it the last time is remembered and
     /// nothing it read has changed, in which case that's said again. (Not when expected
     /// results are being written anew.)
+    ///
+    /// `BRAVOTEST_GROUPS=fat,media`: only those of the groups (`tools/bravotest/suite.sh`,
+    /// which runs them side by side).
     pub fn group(score: &mut super::Score, group: &str, work: impl FnOnce(&mut super::Score)) {
+        if std::env::var("BRAVOTEST_GROUPS").is_ok_and(|only| !only.split(',').any(|one| one == group)) {
+            return;
+        }
         let fresh = score.bless || std::env::var_os("BRAVOTEST_FRESH").is_some();
         if !fresh {
             if let Some(passed) = remembered(group) {
@@ -2712,6 +2718,8 @@ fn work(args: Vec<String>) -> i32 {
             six::part(&mut score, &folder, "compiler_image");
             six::part(&mut score, &folder, "compiler_asked");
             six::part(&mut score, &folder, "compiler_steps");
+            six::part(&mut score, &folder, "compiler_body");
+            six::part(&mut score, &folder, "compiler_inline");
             six::part(&mut score, &folder, "compiler");
             compilercheck::exact(&mut score);
             compilercheck::exact_tree(&mut score);
@@ -2721,9 +2729,9 @@ fn work(args: Vec<String>) -> i32 {
             compilercheck::exact_values(&mut score);
             compilercheck::exact_lines(&mut score);
             compilercheck::exact_apps(&mut score);
+            compilercheck::exact_quick(&mut score);
             compilercheck::exact_image(&mut score);
             compilercheck::exact_asked(&mut score);
-            compilercheck::exact_steps(&mut score);
             score.bad as i32
         }
         // Audio CDs (25 December), by themselves.
@@ -3019,6 +3027,14 @@ fn work(args: Vec<String>) -> i32 {
         }
         // (`bravotest language`: everything but the parts, which take most of the time: for
         // the machine code of a processor that's played here, `docs/development.md`.)
+        // (`bravotest parts`: the kernel's parts and nothing else.)
+        Some("parts") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            parts_exact(&mut score);
+            println!();
+            println!("{} checks, {} failed", score.checks, score.bad);
+            (score.bad > 0) as i32
+        }
         Some("bless" | "language") | None => {
             let parts = args.is_empty();
             let mut score = Score { checks: 0, bad: 0, bless: args.first().is_some_and(|a| a == "bless") };
@@ -3065,10 +3081,16 @@ fn on_cores(n: usize, work: &(dyn Fn(usize) + Sync)) {
         work(k);
     };
     std::thread::scope(|s| {
-        for _ in 1..bravotest::math::par::threads().min(n) {
-            s.spawn(take);
-        }
+        let others: Vec<_> = (1..bravotest::math::par::threads().min(n)).map(|_| s.spawn(take)).collect();
         take();
+        // (Each waited for until it's gone altogether: left to the scope, only its work is
+        // sure to be done, and what a thread keeps for itself may be given back a moment
+        // later, which a check of the memory still held sees when the cores are busy.)
+        for other in others {
+            if let Err(stopped) = other.join() {
+                std::panic::resume_unwind(stopped);
+            }
+        }
     });
 }
 
@@ -4653,6 +4675,8 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "compiler_image");
         six::part(score, &folder, "compiler_asked");
         six::part(score, &folder, "compiler_steps");
+        six::part(score, &folder, "compiler_body");
+        six::part(score, &folder, "compiler_inline");
         six::part(score, &folder, "compiler");
         compilercheck::exact(score);
         compilercheck::exact_tree(score);
@@ -4662,9 +4686,9 @@ fn parts_exact(score: &mut Score) {
         compilercheck::exact_values(score);
         compilercheck::exact_lines(score);
         compilercheck::exact_apps(score);
+        compilercheck::exact_quick(score);
         compilercheck::exact_image(score);
         compilercheck::exact_asked(score);
-        compilercheck::exact_steps(score);
     });
     seen::group(score, "pdfui", |score| {
         six::part(score, &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/docs/src"), "pdfui");

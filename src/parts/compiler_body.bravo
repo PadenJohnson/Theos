@@ -1,0 +1,982 @@
+-- Bravo's compiler, written in Bravo: lines into instructions. The fourth and the fifth
+-- pieces of the second stage.
+--
+-- Every statement of a function: which way to go (a condition as jumps, with nothing
+-- worked out that needn't be), the five loops, `when`, `try` with lines under it,
+-- `together`; what a `leave`, a `skip` or a `return` has to close on its way out. A
+-- question asked of a list: by a loop where its parts call the program's functions, and
+-- where they only work values out, instructions of its own that a core can run an item at
+-- a time. An app: what makes its state, what describes its window, what each thing on
+-- it does.
+--
+-- This is the rest of `src/bravo/lower.rs`'s `Lower` (`jump_if`, `block`, `stmt`,
+-- `shared`, `query`, `lower_app` and `lower` itself). Held to it (`bravotest compiler`).
+
+use machine
+use "compiler_steps"
+
+-- A program's instructions: every function's in order, then the app's parts, then the
+-- questions' own; where the app's begin, and how many places the frame they share has.
+record ProgramMade
+    chunks: list of Steps = []
+    app_at: whole = 0
+    app_frame: whole = 0
+    -- The texts and the lists written out in full, made once as the program starts.
+    kept: KeptOnce = nothing_kept
+end
+
+-- The most places a frame may have for a function to have machine code.
+let most_places = 250
+
+-- ---- which way to go -------------------------------------------------------------------
+
+-- Instructions that go somewhere if a truth comes out as `sense`, and carry on if it
+-- doesn't: the jumps, to be pointed at where, are added to `jumps`.
+function jumps_if(change l: Steps, w: Making, e: Made, sense: truth, change jumps: list of whole)
+    if e.what is m_truth then
+        if (e.n is 1) is sense then
+            add(change jumps, emit(change l, i_jump, 0, 0, 0))
+        end
+        return
+    else if e.what is m_not then
+        jumps_if(change l, w, e.kids[1], not sense, change jumps)
+        return
+    else if e.what is m_and or e.what is m_or then
+        -- (`and` is false as soon as its first is, `or` true: then the second's jumps are
+        -- the same way as the first's. The other way, the first's go past the second.)
+        if (e.what is m_or) is sense then
+            jumps_if(change l, w, e.kids[1], sense, change jumps)
+            jumps_if(change l, w, e.kids[2], sense, change jumps)
+        else
+            var past: list of whole = []
+            jumps_if(change l, w, e.kids[1], not sense, change past)
+            jumps_if(change l, w, e.kids[2], sense, change jumps)
+            step_patch_all(change l, past, step_here(l))
+        end
+        return
+    end
+    -- (The kind of jump: one more for "unless" than for "if".)
+    var unless = 1
+    if sense then
+        unless = 0
+    end
+    let mark = l.temp
+    if e.what is m_two and with_text(w, e) then
+        let against = against_text(change l, w, e)
+        let at = step_op(
+            change l,
+            i_if_op_k + unless,
+            against.op,
+            against.place,
+            against.constant,
+            0,
+        )
+        step_at(change l, at, e.line)
+        l.temp = mark
+        add(change jumps, at)
+        return
+    else if e.what is m_two then
+        let op = e.n mod 100
+        let x = e.kids[1]
+        let y = e.kids[2]
+        if op_compares(op) then
+            if op_sums(op) or ((op is op_eq or op is op_ne) and worth(l, w, x) and worth(l, w, y)) or (comparable(l, w, x) and comparable(l, w, y)) or two_texts(l, w, op, x, y) then
+                let little = small(y)
+                var at = 0
+                if little.what is m_whole and (op_of_wholes(op) or op is op_eq or op is op_ne) then
+                    let a = operand(change l, w, x, false)
+                    at = step_op(change l, i_if_op_k + unless, op, a, little.n, 0)
+                else if op_of_numbers(op) and short(y) then
+                    let a = operand(change l, w, x, false)
+                    at = step_put(change l, i_if_op_f + unless, op, a, 0, 0, 0, y.real)
+                else
+                    let later = changes(y)
+                    let a = operand(change l, w, x, later)
+                    let b = operand(change l, w, y, false)
+                    at = step_op(change l, i_if_op + unless, op, a, b, 0)
+                end
+                step_at(change l, at, e.line)
+                l.temp = mark
+                add(change jumps, at)
+                return
+            end
+        end
+    end
+    let a = operand(change l, w, e, false)
+    l.temp = mark
+    add(change jumps, emit(change l, i_if + unless, a, 0, 0))
+end
+
+-- ---- questions asked of a list -----------------------------------------------------------
+
+-- A question whose parts only work values out: the cores may answer it between them. Its
+-- own instructions are made (for a core to run an item at a time), and here, the list
+-- worked out, an instruction that hands it to the cores if there's enough of it, followed
+-- by the question asked the ordinary way for when there isn't.
+function shared_into(change l: Steps, w: Making, e: Made, dst: whole)
+    let line = l.line
+    l.line = e.line
+    let from_list = step_temps(change l, 1)
+    value_into(change l, w, e.kids[1], from_list)
+    let q = Made(
+        what: m_from,
+        n: e.n,
+        kids: [Made(what: m_take, n: from_list), e.kids[2], e.kids[3], e.kids[4]],
+        line: e.line,
+    )
+    -- The question's own instructions, in a frame laid out as this function's is (so what
+    -- it reads of the function is where it always is): the two places after the function's
+    -- names are for what an item is sorted by and what's made of it.
+    var inner = Steps(
+        sorts: l.sorts,
+        locals: l.locals,
+        temp: l.locals,
+        most: l.locals,
+        line: e.line,
+        part: true,
+        inner: true,
+    )
+    inner.kept = l.kept
+    l.kept = nothing_kept
+    let key = step_temps(change inner, 2)
+    var no: list of whole = []
+    if q.kids[2].what is not m_none then
+        jumps_if(change inner, w, q.kids[2], false, change no)
+    end
+    if q.kids[3].what is not m_none then
+        value_into(change inner, w, q.kids[3], key)
+    end
+    if q.kids[4].what is not m_none then
+        value_into(change inner, w, q.kids[4], key + 1)
+    else
+        let at = emit(change inner, i_move, key + 1, q.n, 0)
+    end
+    -- (What it has kept once, everything after it finds.)
+    l.kept = inner.kept
+    inner.kept = nothing_kept
+    let yes = step_temps(change inner, 1)
+    let kept = emit(change inner, i_truth, yes, 1, 0)
+    let given = emit(change inner, i_return, yes, 0, 0)
+    step_patch_all(change inner, no, step_here(inner))
+    let ends = emit(change inner, i_return_nothing, 0, 0, 0)
+    add(
+        change l.shares,
+        ShareMade(
+            chunk: l.extra_at + count(l.extras),
+            slot: q.n,
+            reads: question_reads(q),
+            sorted: q.kids[3].what is not m_none,
+            weight: question_weight(q),
+        ),
+    )
+    add(change l.extras, inner)
+    let which = count(l.shares)
+    let handed = emit(change l, i_shared, which - 1, from_list, dst)
+    if busy_question(q) then
+        question_into(change l, w, q, dst)
+    else
+        let tree = step_tree(change l, q)
+        let at = emit(change l, i_eval, tree, dst, 0)
+    end
+    l.shares[which].after = step_here(l)
+    l.line = line
+end
+
+-- A question asked of a list, whose parts call the program's functions: a loop.
+function question_into(change l: Steps, w: Making, q: Made, dst: whole)
+    let line = l.line
+    l.line = q.line
+    -- The list and where the loop is in it; what each was sorted by; what was found.
+    let from_list = step_temps(change l, 4)
+    let keys = from_list + 2
+    let found = from_list + 3
+    value_into(change l, w, q.kids[1], from_list)
+    let start = emit(change l, i_small, from_list + 1, 0, 0)
+    let sorted = q.kids[3].what is not m_none
+    let no_keys = step_tree(change l, Made(what: m_list))
+    if sorted then
+        let at = emit(change l, i_eval, no_keys, keys, 0)
+    end
+    let none_found = step_tree(change l, Made(what: m_list))
+    let made = emit(change l, i_eval, none_found, found, 0)
+    let top = step_here(l)
+    let over = emit(change l, i_each_next, from_list, q.n, 0)
+    let mark = l.temp
+    if q.kids[2].what is not m_none then
+        var no: list of whole = []
+        jumps_if(change l, w, q.kids[2], false, change no)
+        step_patch_all(change l, no, top)
+    end
+    if sorted then
+        let t = step_temps(change l, 1)
+        value_into(change l, w, q.kids[3], t)
+        let at = emit(change l, i_push, keys, t, 0)
+    end
+    if q.kids[4].what is not m_none then
+        let t = step_temps(change l, 1)
+        value_into(change l, w, q.kids[4], t)
+        let at = emit(change l, i_push, found, t, 0)
+    else
+        let at = emit(change l, i_push, found, q.n, 0)
+    end
+    l.temp = mark
+    let again = emit(change l, i_jump, top, 0, 0)
+    step_patch(change l, over, step_here(l))
+    let item_gone = emit(change l, i_clear, q.n, 0, 0)
+    let list_gone = emit(change l, i_clear, from_list, 0, 0)
+    if sorted then
+        let at = emit(change l, i_sorted, dst, keys, found)
+    else
+        let at = emit(change l, i_take, dst, found, 0)
+    end
+    l.line = line
+end
+
+-- ---- getting out of things ---------------------------------------------------------------
+
+-- What has to be closed on the way out of everything down to the innermost loop, or
+-- (`all`), for a `return`, out of everything.
+function close_scopes(change l: Steps, all: truth)
+    close_down_to(change l, all, 0)
+end
+
+-- (The same, but only of what was opened after the first so many things.)
+function close_down_to(change l: Steps, all: truth, kept: whole)
+    var k = count(l.scopes)
+    while k > kept
+        if l.scopes[k] is 3 then
+            let at = emit(change l, l.closes[k], l.closes_a[k], l.closes_b[k], l.closes_c[k])
+        else if not all then
+            return
+        else if l.scopes[k] is 2 then
+            let back = emit(change l, i_change_back, 0, 0, 0)
+            let closed = emit(change l, i_change_close, 0, 0, 0)
+        end
+        k = k - 1
+    end
+end
+
+function scope_put(change l: Steps, what: whole, close: whole, a: whole, b: whole, c: whole)
+    if what is not 3 then
+        l.loops = l.loops + 1
+    end
+    add(change l.scopes, what)
+    add(change l.closes, close)
+    add(change l.closes_a, a)
+    add(change l.closes_b, b)
+    add(change l.closes_c, c)
+end
+
+function scope_taken(change l: Steps)
+    let last = count(l.scopes)
+    if l.scopes[last] is not 3 then
+        l.loops = l.loops - 1
+    end
+    remove(change l.scopes, last)
+    remove(change l.closes, last)
+    remove(change l.closes_a, last)
+    remove(change l.closes_b, last)
+    remove(change l.closes_c, last)
+end
+
+-- What's in something of a window that's been opened, and its closing (which a `return`
+-- on the way does too).
+function opened_into(change l: Steps, w: Making, body: Made, close: whole, a: whole, b: whole, c: whole, line: whole)
+    scope_put(change l, 3, close, a, b, c)
+    block_into(change l, w, body)
+    scope_taken(change l)
+    l.line = line
+    let at = emit(change l, close, a, b, c)
+end
+
+-- A loop's lines. Its `leave`s and `skip`s are the ones added to the function's since
+-- (`loop_ends` points them at where they go).
+function loop_into(change l: Steps, w: Making, body: Made, changing: truth)
+    if changing then
+        scope_put(change l, 2, 0, 0, 0, 0)
+    else
+        scope_put(change l, 1, 0, 0, 0, 0)
+    end
+    block_into(change l, w, body)
+    scope_taken(change l)
+end
+
+-- The jumps past the first so many, pointed at where they go, and gone from the list.
+function pointed(change l: Steps, leaving: truth, kept: whole, target: whole)
+    if leaving then
+        while count(l.leaves) > kept
+            let last = count(l.leaves)
+            step_patch(change l, l.leaves[last], target)
+            remove(change l.leaves, last)
+        end
+    else
+        while count(l.skips) > kept
+            let last = count(l.skips)
+            step_patch(change l, l.skips[last], target)
+            remove(change l.skips, last)
+        end
+    end
+end
+
+-- ---- statements ----------------------------------------------------------------------------
+
+-- In a program that's stepped through: a loop's line, begun again at each round.
+function round_line(change l: Steps, w: Making)
+    if w.stepping then
+        let at = emit(change l, i_line, 0, 0, 0)
+    end
+end
+
+function is_loop(s: Made) returns truth
+    return s.what >= m_while and s.what <= m_for_range
+end
+
+-- A block of lines: the working places a line used are free again after it.
+function block_into(change l: Steps, w: Making, b: Made)
+    for each s in b.kids
+        let mark = l.temp
+        l.line = s.line
+        -- (Stepped through: a line begins. A loop's own line begins at each round.)
+        if w.stepping and not is_loop(s) then
+            let began = emit(change l, i_line, 0, 0, 0)
+        end
+        statement_into(change l, w, s)
+        l.temp = mark
+    end
+end
+
+function statement_into(change l: Steps, w: Making, s: Made)
+    let line = s.line
+    if s.what is m_if then
+        if_into(change l, w, s)
+    else if is_loop(s) then
+        any_loop_into(change l, w, s)
+    else if s.what is m_when then
+        when_into(change l, w, s)
+    else if s.what is m_leave or s.what is m_skip then
+        close_scopes(change l, false)
+        let at = emit(change l, i_jump, 0, 0, 0)
+        if s.what is m_leave then
+            add(change l.leaves, at)
+        else
+            add(change l.skips, at)
+        end
+    else if s.what is m_try_lines then
+        let handler = emit(change l, i_try, 0, s.n, 0)
+        let t = step_temps(change l, 1)
+        value_into(change l, w, s.kids[1], t)
+        let cleared = emit(change l, i_clear, t, 0, 0)
+        let tried = emit(change l, i_tried, 0, 0, 0)
+        let over = emit(change l, i_jump, 0, 0, 0)
+        step_patch(change l, handler, step_here(l))
+        block_into(change l, w, s.kids[2])
+        step_patch(change l, over, step_here(l))
+    else if s.what is m_together then
+        together_into(change l, w, s)
+    else if s.what >= m_column then
+        screen_into(change l, w, s)
+    else
+        line_into(change l, w, s)
+    end
+end
+
+function if_into(change l: Steps, w: Making, s: Made)
+    var ends: list of whole = []
+    let last = count(s.kids)
+    for k from 1 to last - 1
+        let asked = s.kids[k].kids[1]
+        var no: list of whole = []
+        if asked.what is m_have then
+            let t = step_temps(change l, 1)
+            value_into(change l, w, asked.kids[1], t)
+            add(change no, emit(change l, i_if_nothing, t, 0, 0))
+            let taken = emit(change l, i_take, asked.n, t, 0)
+        else
+            jumps_if(change l, w, asked, false, change no)
+        end
+        block_into(change l, w, s.kids[k].kids[2])
+        l.line = s.line
+        -- (Over the branches after it, if there are any.)
+        if k < last - 1 or s.kids[last].what is not m_none then
+            add(change ends, emit(change l, i_jump, 0, 0, 0))
+        end
+        step_patch_all(change l, no, step_here(l))
+    end
+    if s.kids[last].what is not m_none then
+        block_into(change l, w, s.kids[last])
+    end
+    step_patch_all(change l, ends, step_here(l))
+end
+
+function any_loop_into(change l: Steps, w: Making, s: Made)
+    let line = s.line
+    -- (A loop that can keep some record's whole-number fields in places of its own while
+    -- it goes round: not where what's looked at has to be where it is.)
+    if not w.stepping and not l.window and not l.part then
+        if fields_loop_into(change l, w, s) then
+            return
+        end
+    end
+    let leaves = count(l.leaves)
+    let skips = count(l.skips)
+    if s.what is m_while then
+        let top = step_here(l)
+        round_line(change l, w)
+        var over: list of whole = []
+        jumps_if(change l, w, s.kids[1], false, change over)
+        let round = emit(change l, i_round, 0, 0, 0)
+        loop_into(change l, w, s.kids[2], false)
+        l.line = line
+        let again = emit(change l, i_jump, top, 0, 0)
+        step_patch_all(change l, over, step_here(l))
+        pointed(change l, true, leaves, step_here(l))
+        pointed(change l, false, skips, top)
+    else if s.what is m_repeat then
+        let left = step_temps(change l, 1)
+        value_into(change l, w, s.kids[1], left)
+        let top = step_here(l)
+        round_line(change l, w)
+        let over = emit(change l, i_repeat_next, left, 0, 0)
+        loop_into(change l, w, s.kids[2], false)
+        l.line = line
+        let again = emit(change l, i_jump, top, 0, 0)
+        step_patch(change l, over, step_here(l))
+        pointed(change l, true, leaves, step_here(l))
+        pointed(change l, false, skips, top)
+    else if s.what is m_for_each then
+        let at = step_temps(change l, 2)
+        value_into(change l, w, s.kids[1], at)
+        let start = emit(change l, i_small, at + 1, 0, 0)
+        let top = step_here(l)
+        round_line(change l, w)
+        let over = emit(change l, i_each_next, at, s.n, 0)
+        loop_into(change l, w, s.kids[2], false)
+        l.line = line
+        let again = emit(change l, i_jump, top, 0, 0)
+        step_patch(change l, over, step_here(l))
+        pointed(change l, true, leaves, step_here(l))
+        pointed(change l, false, skips, top)
+        let cleared = emit(change l, i_clear, at, 0, 0)
+    else if s.what is m_for_entry then
+        let at = step_temps(change l, 4)
+        value_into(change l, w, s.kids[1], at)
+        let start = emit(change l, i_clear, at + 1, 0, 0)
+        let top = step_here(l)
+        round_line(change l, w)
+        let over = emit(change l, i_entry_next, at, 0, 0)
+        let key = emit(change l, i_take, s.n, at + 2, 0)
+        let value = emit(change l, i_take, s.m, at + 3, 0)
+        loop_into(change l, w, s.kids[2], false)
+        l.line = line
+        let again = emit(change l, i_jump, top, 0, 0)
+        step_patch(change l, over, step_here(l))
+        pointed(change l, true, leaves, step_here(l))
+        pointed(change l, false, skips, top)
+        let cleared = emit(change l, i_clear, at, 0, 0)
+        let key_cleared = emit(change l, i_clear, at + 1, 0, 0)
+    else if s.what is m_for_change then
+        change_loop_into(change l, w, s)
+    else
+        let at = step_temps(change l, 3)
+        value_into(change l, w, s.kids[1], at)
+        value_into(change l, w, s.kids[2], at + 1)
+        if s.kids[3].what is not m_none then
+            value_into(change l, w, s.kids[3], at + 2)
+            let start = emit(change l, i_range_start, at, 0, 0)
+        else
+            let one = emit(change l, i_small, at + 2, 1, 0)
+        end
+        let top = step_here(l)
+        round_line(change l, w)
+        let over = emit(change l, i_range_next, at, s.n, 0)
+        loop_into(change l, w, s.kids[4], false)
+        l.line = line
+        let on = step_here(l)
+        let again = emit(change l, i_range_step, at, top, 0)
+        step_patch(change l, over, step_here(l))
+        pointed(change l, true, leaves, step_here(l))
+        pointed(change l, false, skips, on)
+    end
+end
+
+-- `for each change`: each item out of the list while it's changed, and back in at the
+-- round's end, or on the way out.
+function change_loop_into(change l: Steps, w: Making, s: Made)
+    let leaves = count(l.leaves)
+    let skips = count(l.skips)
+    let p = s.kids[1]
+    let which = a_place(change l, w, p)
+    -- (Three working places for how the loop stands, kept for as long as it goes round.)
+    let state = step_temps(change l, 3)
+    let began = emit(change l, i_change_open, which, s.n, state)
+    let top = step_here(l)
+    round_line(change l, w)
+    -- (Where the list is one of the function's own names, the instructions say so:
+    -- machine code can go round such a loop.)
+    let named = p.what is m_at_local and s.n < 65536 and state < 65536
+    var over = 0
+    if named then
+        over = emit(change l, i_change_next_in, p.n, s.n + state * 65536, 0)
+    else
+        over = emit(change l, i_change_next, 0, 0, 0)
+    end
+    loop_into(change l, w, s.kids[2], true)
+    l.line = s.line
+    -- A round's end (and where `skip` goes): the item back in, and round again.
+    let back = step_here(l)
+    if named then
+        let at = emit(change l, i_change_back_in, p.n, s.n + state * 65536, 0)
+    else
+        let at = emit(change l, i_change_back, 0, 0, 0)
+    end
+    let again = emit(change l, i_jump, top, 0, 0)
+    -- Where `leave` goes: the item back in, and the loop over.
+    let left = step_here(l)
+    if count(l.leaves) > leaves then
+        let item_back = emit(change l, i_change_back, 0, 0, 0)
+        let closed = emit(change l, i_change_close, 0, 0, 0)
+    end
+    step_patch(change l, over, step_here(l))
+    pointed(change l, true, leaves, left)
+    pointed(change l, false, skips, back)
+end
+
+function when_into(change l: Steps, w: Making, s: Made)
+    let subject = operand(change l, w, s.kids[1], false)
+    var ends: list of whole = []
+    let last = count(s.kids)
+    for k from 2 to last - 1
+        -- Each thing it's matched to: on to the next unless it's this one; then to the
+        -- lines.
+        var hits: list of whole = []
+        for each p in s.kids[k].kids[1].kids
+            let mark = l.temp
+            if p.what is m_is_case then
+                let next = emit(change l, i_unless_case, subject, p.n - 1, 0)
+                for i from 1 to count(p.kids)
+                    let at = emit(change l, i_held, p.kids[i].n, subject, i - 1)
+                end
+                add(change hits, emit(change l, i_jump, 0, 0, 0))
+                step_patch(change l, next, step_here(l))
+            else if p.what is m_is_whole then
+                if p.n >= -2147483648 and p.n <= 2147483647 then
+                    add(change hits, step_op(change l, i_if_op_k, op_eq, subject, p.n, 0))
+                else
+                    let t = step_temps(change l, 1)
+                    value_into(change l, w, made_whole(p.n), t)
+                    add(change hits, step_op(change l, i_if_op, op_eq, subject, t, 0))
+                end
+            else if p.what is m_is_text then
+                let t = step_temps(change l, 1)
+                value_into(change l, w, Made(what: m_text, says: p.says), t)
+                add(change hits, step_op(change l, i_if_op, op_eq, subject, t, 0))
+                let cleared = emit(change l, i_clear, t, 0, 0)
+            else if p.n is 1 then
+                add(change hits, emit(change l, i_if, subject, 0, 0))
+            else
+                add(change hits, emit(change l, i_unless, subject, 0, 0))
+            end
+            l.temp = mark
+        end
+        let next = emit(change l, i_jump, 0, 0, 0)
+        step_patch_all(change l, hits, step_here(l))
+        block_into(change l, w, s.kids[k].kids[2])
+        l.line = s.line
+        add(change ends, emit(change l, i_jump, 0, 0, 0))
+        step_patch(change l, next, step_here(l))
+    end
+    if s.kids[last].what is not m_none then
+        block_into(change l, w, s.kids[last])
+        l.line = s.line
+    end
+    step_patch_all(change l, ends, step_here(l))
+    clear_working(change l, subject)
+end
+
+-- `together`: what each is handed is worked out first, in the order written; then
+-- they're all started, and this waits for them.
+function together_into(change l: Steps, w: Making, s: Made)
+    var places: list of whole = []
+    for each started in s.kids
+        l.line = started.line
+        let at = step_temps(change l, count(started.kids))
+        for k from 1 to count(started.kids)
+            value_into(change l, w, started.kids[k], at + k - 1)
+        end
+        add(change places, at)
+    end
+    for k from 1 to count(s.kids)
+        let started = s.kids[k]
+        var into = started.m
+        if into < 0 then
+            into = nowhere
+        end
+        step_at(change l, emit(change l, i_start, started.n - 1, places[k], into), started.line)
+    end
+    l.line = s.line
+    let waits = emit(change l, i_join, 0, 0, 0)
+end
+
+-- ---- what's on a window's screen -----------------------------------------------------------
+
+function screen_into(change l: Steps, w: Making, s: Made)
+    let line = s.line
+    if s.what is m_column or s.what is m_row then
+        let began = emit(change l, i_column_open, 0, 0, 0)
+        var row = 0
+        if s.what is m_row then
+            row = 1
+        end
+        opened_into(change l, w, s.kids[1], i_column_close, row, 0, 0, line)
+    else if s.what is m_label then
+        let words = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_label, words, 0, 0)
+    else if s.what is m_button then
+        let words = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_button, words, s.n, s.m)
+    else if s.what is m_typing then
+        let words = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_type_on, words, s.n, s.m)
+    else if s.what is m_slider then
+        let words = operand(change l, w, s.kids[1], false)
+        -- (The least and the most in two places side by side; the state's place with its
+        -- highest bit saying it's a whole number's.)
+        let least = step_temps(change l, 2)
+        value_into(change l, w, s.kids[2], least)
+        value_into(change l, w, s.kids[3], least + 1)
+        let at = emit(change l, i_slider, words, least, s.n + s.m * 2147483648)
+    else if s.what is m_tick then
+        let words = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_tick, words, s.n, 0)
+    else if s.what is m_space then
+        let at = emit(change l, i_space, 0, 0, 0)
+    else if s.what is m_every then
+        let every = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_every, every, s.n, s.m)
+    else if s.what is m_pick then
+        let words = operand(change l, w, s.kids[1], false)
+        let at = emit(change l, i_pick, words, s.n, 0)
+    else if s.what is m_typed then
+        let at = emit(change l, i_typed, s.n, s.m, s.kids[1].n)
+    else if s.what is m_opened then
+        -- (The same instruction, told apart by the two highest bits.)
+        let at = emit(change l, i_typed, s.n, s.m, s.kids[1].n + 2147483648)
+    else if s.what is m_closing then
+        let at = emit(change l, i_typed, s.n, s.m, 1073741824)
+    else if s.what is m_canvas then
+        let began = emit(change l, i_canvas_open, s.n, s.m, 0)
+        var does = nowhere
+        var floor = 0
+        var place = 0
+        if s.kids[2].what is not m_none then
+            does = s.kids[2].n
+            floor = s.kids[2].m
+            place = s.kids[2].kids[1].n
+        end
+        -- (What the pointer held down and let go do is said just before the end.)
+        scope_put(change l, 3, i_canvas_close, does, floor, place)
+        block_into(change l, w, s.kids[1])
+        scope_taken(change l)
+        l.line = line
+        let which = [0, 2147483648, 1073741824]
+        for k from 1 to 3
+            let held = s.kids[k + 2]
+            if held.what is not m_none then
+                let at = emit(change l, i_canvas_held, held.n, held.m, held.kids[1].n + which[k])
+            end
+        end
+        let closed = emit(change l, i_canvas_close, does, floor, place)
+    else if s.what is m_window or s.what is m_dialog then
+        -- (The title into a place of its own, which stays until the end.)
+        let words = step_temps(change l, 1)
+        value_into(change l, w, s.kids[1], words)
+        let began = emit(change l, i_column_open, 0, 0, 0)
+        if s.what is m_dialog then
+            opened_into(change l, w, s.kids[2], i_dialog_close, words, 0, 0, line)
+        else
+            opened_into(
+                change l,
+                w,
+                s.kids[2],
+                i_window_close,
+                words,
+                s.kids[3].n * 1048576 + s.kids[4].n * 256 + s.m,
+                s.n,
+                line,
+            )
+        end
+    else if s.what is m_menu then
+        let words = step_temps(change l, 1)
+        value_into(change l, w, s.kids[1], words)
+        let began = emit(change l, i_column_open, 0, 0, 0)
+        for k from 2 to count(s.kids)
+            let item = s.kids[k]
+            let mark = l.temp
+            l.line = item.line
+            let label = operand(change l, w, item.kids[1], false)
+            let at = emit(change l, i_button, label, item.n, item.m)
+            l.temp = mark
+        end
+        l.line = line
+        let closed = emit(change l, i_menu_close, words, 0, 0)
+    end
+end
+
+-- ---- whole functions, and the app ------------------------------------------------------------
+
+-- (`room`: how many places of its own it's to have for what's written into it.)
+function function_begun(f: FunctionMade, extra_at: whole, room: whole) returns Steps
+    let locals = f.slots + room
+    var l = Steps(
+        sorts: f.sorts,
+        locals: locals,
+        temp: locals,
+        most: locals,
+        line: f.line,
+        extra_at: extra_at,
+        name: f.name,
+        names: f.names,
+        params: count(f.changes),
+        next_extra: f.slots,
+        extra_end: locals,
+        extra_most: f.slots,
+    )
+    if room > 0 then
+        let none_yet = sort_of(s_unit)
+        repeat room times
+            add(change l.sorts, none_yet)
+        end
+    end
+    return l
+end
+
+-- How many places of its own a function needs for what's written into it, as few as
+-- there can be: copies of the same function one after another share them. How many that
+-- comes to is found by turning the function into instructions once to see, and what
+-- that made is let go; then it's made again, with that many. `first`: that first time,
+-- with all the room there could be to have.
+function room_needed(f: FunctionMade, first: Steps, room: whole) returns whole
+    let used = min(max(first.extra_most, f.slots) - f.slots, room)
+    let working = max(first.most - (f.slots + room), 0)
+    -- (Copies that would make the frame too big for machine code are left as calls:
+    -- machine code for the whole function is worth more. Room for fewer copies then, and
+    -- a margin for the working places they'd have used.)
+    if f.slots + used + working > most_places then
+        return min(max(most_places - (f.slots + working + 8), 0), used)
+    end
+    return used
+end
+
+-- What's been kept once since there were only so many, let go again.
+function kept_back(change kept: KeptOnce, many: whole)
+    while count(kept.things) > many
+        let last = kept.things[count(kept.things)]
+        if last.what is m_text then
+            remove(change kept.texts, last.says)
+        else
+            remove(change kept.lists, list_key(last))
+        end
+        remove(change kept.things, count(kept.things))
+        remove(change kept.sorts, count(kept.sorts))
+    end
+end
+
+-- The most places what's written into a function could take: each call of a function to
+-- be written in, its frame, and what's written into that in turn (`inline_room`, by the
+-- calls noted once).
+function most_room(w: Making, k: whole) returns whole
+    var room = 0
+    for each f in w.calls[k]
+        if w.callees[f].found then
+            room = room + w.made[f].slots
+            for each g in w.calls[f]
+                if w.callees[g].found then
+                    room = room + w.made[g].slots
+                end
+            end
+        end
+    end
+    return room
+end
+
+-- And how many it most likely takes: room for one copy of each, since copies one after
+-- another share theirs.
+function likely_room(w: Making, k: whole) returns whole
+    var counted: list of whole = []
+    var room = 0
+    for each f in w.calls[k]
+        if w.callees[f].found and not contains(counted, f) then
+            add(change counted, f)
+            room = room + w.made[f].slots
+            for each g in w.calls[f]
+                if w.callees[g].found and not contains(counted, g) then
+                    add(change counted, g)
+                    room = room + w.made[g].slots
+                end
+            end
+        end
+    end
+    return room
+end
+
+-- (The first of these many places of room is tried: with it, if nothing went without
+-- being written in for want of more, what was made is what would have been made with all
+-- the room there is.)
+function tried_with(w: Making, f: FunctionMade, extra_at: whole, room: whole, change kept: KeptOnce) returns Steps
+    var l = function_begun(f, extra_at, room)
+    l.kept = kept
+    kept = nothing_kept
+    block_into(change l, w, f.body)
+    kept = l.kept
+    l.kept = nothing_kept
+    return l
+end
+
+-- (`k`: which function; `kept`: what's kept once for the whole program so far, which this
+-- adds to; handed over to be changed and taken into the function's own record while
+-- it's being made, so that nothing else holds it and it's never copied.)
+function function_steps(w: Making, k: whole, extra_at: whole, change kept: KeptOnce) returns Steps
+    let f = w.made[k]
+    var room = 0
+    if count(w.callees) > 0 then
+        room = most_room(w, k)
+    end
+    let many = count(kept.things)
+    if room > 0 then
+        room = min(room, likely_room(w, k))
+    end
+    var l = tried_with(w, f, extra_at, room, change kept)
+    if room > 0 then
+        if l.no_room then
+            kept_back(change kept, many)
+            room = most_room(w, k)
+            l = tried_with(w, f, extra_at, room, change kept)
+        end
+        let needed = room_needed(f, l, room)
+        if needed is not room then
+            kept_back(change kept, many)
+            let first = l
+            l = function_begun(f, extra_at, needed)
+            l.moved = first.moved
+            l.moved_at = first.moved_at
+            l.kept = kept
+            kept = nothing_kept
+            block_into(change l, w, f.body)
+            kept = l.kept
+            l.kept = nothing_kept
+        end
+    end
+    l.moved = no_mades
+    l.moved_at = [:]
+    if contains(f.changes, true) then
+        l.changes = f.changes
+    end
+    if f.gives.what is s_unit then
+        l.gives = -1
+    else
+        l.gives = kind_of(f.gives)
+    end
+    l.line = f.line
+    let ends = emit(change l, i_return_nothing, 0, 0, 0)
+    return l
+end
+
+-- One of an app's parts, begun: they share one frame.
+function part_steps(app: AppMade, extra_at: whole) returns Steps
+    return Steps(
+        sorts: app.sorts,
+        locals: app.slots,
+        temp: app.slots,
+        most: app.slots,
+        line: app.line,
+        extra_at: extra_at,
+        part: true,
+        names: app.names,
+    )
+end
+
+-- A program's instructions.
+function program_steps(w: Making, made: list of FunctionMade, app: AppMade) returns ProgramMade
+    var out = ProgramMade()
+    -- (Where the questions' own instructions will go: after everything else's.)
+    var first = count(made)
+    if app.found then
+        first = first + 2 + count(app.does)
+    end
+    var extras: list of Steps = []
+    for k from 1 to count(made)
+        var l = function_steps(w, k, first + count(extras), change out.kept)
+        extras = extras & l.extras
+        l.extras = []
+        add(change out.chunks, l)
+    end
+    if app.found then
+        out.app_at = count(made)
+        out.app_frame = app.slots
+        var parts: list of Steps = []
+        -- What makes the state: each thing worked out into its own place (into a working
+        -- place first: none of them can use another, and a failure part way mustn't
+        -- leave one half made).
+        var l = part_steps(app, first + count(extras))
+        l.name = "what the app starts with"
+        l.kept = out.kept
+        out.kept = nothing_kept
+        for k from 1 to count(app.state)
+            l.line = app.state_lines[k]
+            round_line(change l, w)
+            let mark = l.temp
+            let t = step_temps(change l, 1)
+            value_into(change l, w, app.state[k], t)
+            let at = emit(change l, i_take, k - 1, t, 0)
+            l.temp = mark
+        end
+        l.line = app.line
+        let started = emit(change l, i_return_nothing, 0, 0, 0)
+        out.kept = l.kept
+        l.kept = nothing_kept
+        extras = extras & l.extras
+        l.extras = []
+        add(change parts, l)
+        -- What describes the window, which ends by giving its title.
+        l = part_steps(app, first + count(extras))
+        l.name = "the window"
+        l.kept = out.kept
+        out.kept = nothing_kept
+        l.window = true
+        block_into(change l, w, app.body)
+        l.line = app.line
+        step_patch_all(change l, l.returns_at, step_here(l))
+        let t = step_temps(change l, 1)
+        value_into(change l, w, app.title, t)
+        let title = emit(change l, i_return, t, 0, 0)
+        out.kept = l.kept
+        l.kept = nothing_kept
+        extras = extras & l.extras
+        l.extras = []
+        add(change parts, l)
+        for each does in app.does
+            l = part_steps(app, first + count(extras))
+            l.name = "a `does` in the window"
+            l.kept = out.kept
+            out.kept = nothing_kept
+            block_into(change l, w, does)
+            l.line = app.line
+            let ends = emit(change l, i_return_nothing, 0, 0, 0)
+            out.kept = l.kept
+            l.kept = nothing_kept
+            extras = extras & l.extras
+            l.extras = []
+            add(change parts, l)
+        end
+        -- (One frame for them all: each is told the whole of it.)
+        for each part in parts
+            out.app_frame = max(out.app_frame, part.most)
+        end
+        for each change part in parts
+            part.frame = out.app_frame
+        end
+        out.chunks = out.chunks & parts
+    end
+    out.chunks = out.chunks & extras
+    return out
+end

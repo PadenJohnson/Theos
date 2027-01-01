@@ -232,10 +232,22 @@ fn fewer(all: Vec<String>) -> Vec<String> {
     all.into_iter().step_by(every).collect()
 }
 
-/// `COMPILER_QUICK=steps`: of a program with nothing wrong only its instructions are
-/// compared (for planting mistakes in what makes them, where every run counts).
-fn only_steps() -> bool {
-    std::env::var("COMPILER_QUICK").is_ok_and(|q| q == "steps")
+/// `COMPILER_QUICK=images`: of a program with nothing wrong only its images are compared,
+/// and the others aren't asked about (for planting mistakes in what makes instructions,
+/// where every run counts).
+fn only_images() -> bool {
+    std::env::var("COMPILER_QUICK").is_ok_and(|q| q == "images")
+}
+
+/// `COMPILER_SHARD=K/N`: this run does the Kth (from 0) of every N of the made-up programs
+/// and of the files, so that N runs side by side do them all (`tools/bravotest/compiler.sh`).
+fn ours(which: usize) -> bool {
+    static SHARD: std::sync::OnceLock<(usize, usize)> = std::sync::OnceLock::new();
+    let (k, n) = *SHARD.get_or_init(|| {
+        let said = std::env::var("COMPILER_SHARD").unwrap_or_default();
+        said.split_once('/').and_then(|(k, n)| Some((k.parse().ok()?, n.parse::<usize>().ok()?.max(1)))).unwrap_or((0, 1))
+    });
+    which % n == k
 }
 
 /// Made-up programs as they're made, every Nth kept (`COMPILER_FEWER`; all of them as a
@@ -252,7 +264,7 @@ impl Sampled {
         Sampled { kept: Vec::new(), seen: 0, every: std::env::var("COMPILER_FEWER").ok().and_then(|n| n.parse().ok()).unwrap_or(1).max(1) }
     }
     fn push(&mut self, program: String) {
-        if self.seen % self.every == 0 {
+        if self.seen % self.every == 0 && ours(self.seen / self.every) {
             self.kept.push(program);
         }
         self.seen += 1;
@@ -375,7 +387,8 @@ pub fn speed() {
         }
         began.elapsed().as_secs_f64()
     };
-    let is_read = read_only();
+    let only_ready = std::env::args().any(|a| a == "ready");
+    let is_read = if only_ready { 0.0 } else { read_only() };
     let checked = |by_bravo: bool| -> (i64, f64, f64, String) {
         let began = std::time::Instant::now();
         let (mut functions, mut slowest, mut which) = (0i64, 0.0f64, String::new());
@@ -397,8 +410,41 @@ pub fn speed() {
         }
         (functions, began.elapsed().as_secs_f64(), slowest, which)
     };
-    let (was_functions, was_checked, _, _) = checked(false);
-    let (is_functions, is_checked, slowest_checked, which_checked) = checked(true);
+    let nothing = || (0i64, 0.0f64, 0.0f64, String::new());
+    let (was_functions, was_checked, _, _) = if only_ready { nothing() } else { checked(false) };
+    let (is_functions, is_checked, slowest_checked, which_checked) = if only_ready { nothing() } else { checked(true) };
+    // And made ready: every file with nothing wrong compiled to its image's bytes, by each.
+    let ready = |by_bravo: bool| -> (usize, f64, f64, String) {
+        let began = std::time::Instant::now();
+        let (mut size, mut slowest, mut which) = (0, 0.0f64, String::new());
+        for (((f, beside), given_files), t) in files.iter().zip(&besides).zip(&handed).zip(&texts) {
+            let one = std::time::Instant::now();
+            let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
+            size += if by_bravo {
+                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone(), Value::Whole(1), Value::Truth(false)];
+                crate::host_parts::run_with("compiler", "made_ready", given, &mut Quiet).map_or(0, |v| match v {
+                    Value::Bytes(b) => b.0.len(),
+                    _ => 0,
+                })
+            } else {
+                let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
+                bravotest::bravo::compile_with(t, name, &mut find).map_or(0, |code| bravotest::bravo::image::to_bytes(&code, None).len())
+            };
+            if one.elapsed().as_secs_f64() > slowest {
+                slowest = one.elapsed().as_secs_f64();
+                which = format!("{} ({} KB)", name, t.len() / 1024);
+            }
+        }
+        (size, began.elapsed().as_secs_f64(), slowest, which)
+    };
+    // (`bravotest compiler speed ready`: that alone, by the Bravo alone, for a profiler.)
+    if std::env::args().any(|a| a == "ready") {
+        let (size, seconds, slowest, which) = ready(true);
+        println!("made ready by the compiler in Bravo: {} KB of images in {:.1} ms; the slowest file {:.1} ms, {}", size / 1024, seconds * 1000.0, slowest * 1000.0, which);
+        return;
+    }
+    let (was_size, was_ready, _, _) = ready(false);
+    let (is_size, is_ready, slowest_ready, which_ready) = ready(true);
     let (was_letters, was_form, _, _) = form(false);
     let (is_letters, is_form, slowest, which) = form(true);
     let (was_items, was_tree) = tree(false);
@@ -418,6 +464,10 @@ pub fn speed() {
     println!("    the compiler in Rust:  {:.1} ms", was_checked * 1000.0);
     println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_checked * 1000.0, is_checked / was_checked, slowest_checked * 1000.0, which_checked);
     println!("    (of the Bravo's, {:.1} ms is reading each with its other files, and {:.1} ms the checking itself)", is_read * 1000.0, (is_checked - is_read) * 1000.0);
+    println!("made ready (all of the above, then its instructions and its image): {} KB of images ({} by the part)", was_size / 1024, is_size / 1024);
+    println!("    the compiler in Rust:  {:.1} ms", was_ready * 1000.0);
+    println!("    the compiler in Bravo: {:.1} ms: {:.1} times the Rust's; the slowest file {:.1} ms, {}", is_ready * 1000.0, is_ready / was_ready, slowest_ready * 1000.0, which_ready);
+    println!("    (of the Bravo's, {:.1} ms is what comes after checking)", (is_ready - is_checked) * 1000.0);
 }
 
 // ---- the tree ----------------------------------------------------------------------------------
@@ -2098,9 +2148,8 @@ fn same_values() -> Result<ValuesCounts, String> {
                 sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`").chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
             }
         } else {
-            image_same(&text, "main", &[])?;
-            asked_same(&text, "main", &[])?;
-            steps_same(&text, "main", &[])?;
+            let is_made = bravo_everything(&text, "main", &[])?;
+            made_same(&text, "main", &[], &is_made)?;
         }
     }
     // Every Bravo file in the repository with the files beside it.
@@ -2110,7 +2159,10 @@ fn same_values() -> Result<ValuesCounts, String> {
         files_under(&root.join(inside), &mut files);
     }
     let (mut compared, mut left_out) = (0, 0);
-    for f in &files {
+    for (at, f) in files.iter().enumerate() {
+        if !ours(at) {
+            continue;
+        }
         let Ok(text) = crate::seen::text(f) else { continue };
         let folder = f.parent().unwrap_or(Path::new("."));
         let mut beside: Vec<(String, String)> = Vec::new();
@@ -2176,11 +2228,61 @@ fn rust_lines(source: &str, name: &str, beside: &[(String, String)], only_listin
     }
 }
 
-fn bravo_lines(source: &str, name: &str, beside: &[(String, String)]) -> Result<String, String> {
+/// Everything the part makes of a program from one reading of it (`compiler.bravo`'s
+/// `everything`): the checker's listing or what's wrong, what was asked before
+/// instructions were made, and its image, made to be stepped through and made quick.
+struct Everything {
+    listing: String,
+    asked: String,
+    stepped: Vec<u8>,
+    quick: Vec<u8>,
+}
+
+fn bravo_everything(source: &str, name: &str, beside: &[(String, String)]) -> Result<Everything, String> {
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
-    let v = crate::host_parts::run_with("compiler", "lines_said", given, &mut Quiet)?;
-    Ok(String::from(v.text()))
+    let given = vec![
+        Value::Text(Counted::new(String::from(source))),
+        Value::Text(Counted::new(String::from(name))),
+        texts(|f| &f.0),
+        texts(|f| &f.1),
+        Value::Whole(processor() as i64),
+        Value::Truth(true),
+        Value::Truth(!only_images()),
+    ];
+    let Value::Record(_, made) = crate::host_parts::run_with("compiler", "everything", given, &mut Quiet)? else { return Err(String::from("`everything` didn't give its record")) };
+    let bytes = |v: &Value| match v {
+        Value::Bytes(b) => b.0.clone(),
+        Value::List(items) => items.0.iter().map(|v| v.whole() as u8).collect(),
+        _ => Vec::new(),
+    };
+    Ok(Everything { listing: String::from(made.0[0].text()), asked: String::from(made.0[1].text()), stepped: bytes(&made.0[2]), quick: bytes(&made.0[3]) })
+}
+
+/// The number an image has for the processor this tool is running on.
+fn processor() -> u8 {
+    static NUMBER: std::sync::OnceLock<u8> = std::sync::OnceLock::new();
+    *NUMBER.get_or_init(|| bravotest::bravo::compile("").map_or(0, |code| bravotest::bravo::image::to_bytes(&code, None)[12]))
+}
+
+/// A program with nothing wrong, held on all that's made of it after the checker: what the
+/// instruction maker asks of it first, and the whole of its image, both ways. (Where an
+/// image differs, the two listings of its instructions say where.)
+fn made_same(source: &str, name: &str, beside: &[(String, String)], is: &Everything) -> Result<(), String> {
+    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+    if !only_images() {
+        let Ok(checked) = bravotest::bravo::check_with(source, name, &mut find) else { return Err(String::from("the Rust found something wrong the second time")) };
+        asked_same(&checked, &is.asked, source)?;
+    }
+    for (stepping, is) in [(true, &is.stepped), (false, &is.quick)] {
+        let Ok(code) = bravotest::bravo::compile_for(source, name, &mut find, stepping) else { return Err(String::from("the Rust couldn't make its instructions")) };
+        let was = bravotest::bravo::image::to_bytes(&code, None);
+        if was != *is {
+            return Err(steps_differ(&code, source, name, beside, stepping, &was, is));
+        }
+        CHUNKS.fetch_add(code.chunks.len(), std::sync::atomic::Ordering::Relaxed);
+    }
+    IMAGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    Ok(())
 }
 
 /// What the made-up programs of lines have after what the values' begin with: a function
@@ -2492,8 +2594,12 @@ fn same_lines() -> Result<ValuesCounts, String> {
     for (uses, body) in [("use graphics\n", "show circle(1)"), ("", "show circle(1)\nshow plain(2)"), ("use graphics\n", "circle(1, 2, 3)\nshow plain(2)"), ("use graphics\nuse data\n", "show plain(circle(1))\nshow sum([1])"), ("use data\n", "show sum([1, 2])\nshow circle(2)"), ("use machine\n", "show plain(1) + circle(2) + sum([3])")] {
         let text = format!("{}use \"other\"\n\nfunction main()\n{}\nend\n", uses, pushed_in(body, 4));
         let was = rust_lines(&text, "main", &beside, false).unwrap_or_default();
-        let is = bravo_lines(&text, "main", &beside).map_err(|e| format!("a made-up program in two files:\n{}\n{}", text, e))?;
-        if was != is {
+        let is_made = bravo_everything(&text, "main", &beside).map_err(|e| format!("a made-up program in two files:\n{}\n{}", text, e))?;
+        let is = &is_made.listing;
+        if !was.starts_with("problem ") {
+            made_same(&text, "main", &beside, &is_made)?;
+        }
+        if was != *is {
             return Err(format!("a made-up program in two files:\n{}\n    the Rust:  {}\n    the Bravo: {}", text, was.chars().take(900).collect::<String>(), is.chars().take(900).collect::<String>()));
         }
         made += 1;
@@ -2518,10 +2624,14 @@ fn same_lines() -> Result<ValuesCounts, String> {
     }
     for text in programs.kept {
         let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
-        // (`COMPILER_QUICK=steps`: only the instructions compared, for a mistake planted in
-        // what makes them; what the checker says is taken as the Rust says it.)
-        let is = if only_steps() { was.clone() } else { bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))? };
-        if was != is {
+        // (`COMPILER_QUICK=images`: programs with something wrong aren't asked about, and of
+        // the others only their images, for a mistake planted in what makes those.)
+        if only_images() && was.starts_with("problem ") {
+            continue;
+        }
+        let is_made = bravo_everything(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(400)..], e))?;
+        let is = &is_made.listing;
+        if was != *is {
             let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
             let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
             let cut = |l: Option<&&str>| l.map_or(String::from("(nothing more)"), |l| l.chars().take(1200).collect::<String>());
@@ -2535,50 +2645,12 @@ fn same_lines() -> Result<ValuesCounts, String> {
                 sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`").chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
             }
         } else {
-            image_same(&text, "main", &[])?;
-            asked_same(&text, "main", &[])?;
-            steps_same(&text, "main", &[])?;
+            made_same(&text, "main", &[], &is_made)?;
         }
     }
-    // Every Bravo file in the repository with the files beside it.
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let mut files = Vec::new();
-    for inside in ["src", "apps", "tools/bravotest/tests", "docs"] {
-        files_under(&root.join(inside), &mut files);
-    }
-    let (mut compared, mut left_out) = (0, 0);
-    for f in &files {
-        let Ok(text) = crate::seen::text(f) else { continue };
-        let folder = f.parent().unwrap_or(Path::new("."));
-        let mut beside: Vec<(String, String)> = Vec::new();
-        for other in files.iter().filter(|o| o.parent() == Some(folder)) {
-            if let (Some(name), Ok(text)) = (other.file_stem().and_then(|n| n.to_str()), crate::seen::text(other)) {
-                beside.push((name.to_lowercase(), text));
-            }
-        }
-        let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        let Some(was) = rust_lines(&text, name, &beside, true) else {
-            left_out += 1;
-            continue;
-        };
-        let is = if only_steps() { was.clone() } else { bravo_lines(&text, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))? };
-        if was != is {
-            let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
-            let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
-            // (From where the two lines first differ.)
-            let (x, y) = (a.get(k).copied().unwrap_or("(nothing more)"), b.get(k).copied().unwrap_or("(nothing more)"));
-            let same = x.chars().zip(y.chars()).take_while(|(p, q)| p == q).count().saturating_sub(200);
-            let cut = |l: &str| l.chars().skip(same).take(700).collect::<String>();
-            return Err(format!("{}\n  line {} of what they say (from letter {}):\n    the Rust:  {}\n    the Bravo: {}", f.strip_prefix(&root).unwrap_or(f).display(), k + 1, same, cut(x), cut(y)));
-        }
-        // (The files' instructions are compared by the apps' check; here too when only
-        // instructions are.)
-        if only_steps() {
-            steps_same(&text, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
-        }
-        compared += 1;
-    }
-    Ok((made, wrong, sentences.len(), compared, left_out))
+    // (Every function of every Bravo file in the repository is held by the apps' check,
+    // `same_apps`, which goes through all their programs whole.)
+    Ok((made, wrong, sentences.len(), 0, 0))
 }
 
 pub fn exact_lines(score: &mut Score) {
@@ -2591,11 +2663,11 @@ pub fn exact_lines(score: &mut Score) {
     }
     let done = std::panic::catch_unwind(same_lines).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
     std::panic::set_hook(quiet);
-    let (made, wrong, sentences, compared, left_out) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
+    let (made, wrong, sentences, _, _) = *done.as_ref().unwrap_or(&(0, 0, 0, 0, 0));
     score.check(
         &format!(
-            "the compiler in Bravo, lines: {} made-up functions ({} with something wrong, in {} different sentences): every sentence, and what every line is made into with its names and their places, the Rust's; and the same for every function of {} Bravo files ({} more are wrong further in)",
-            made, wrong, sentences, compared, left_out
+            "the compiler in Bravo, lines: {} made-up functions ({} with something wrong, in {} different sentences): every sentence, and what every line is made into with its names and their places, the Rust's",
+            made, wrong, sentences
         ),
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),
@@ -2759,8 +2831,12 @@ fn same_apps() -> Result<ValuesCounts, String> {
     }
     for text in programs.kept {
         let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
-        let is = bravo_lines(&text, "main", &[]).map_err(|e| format!("a made-up app:\n{}\n{}", &text[text.len().saturating_sub(600)..], e))?;
-        if was != is {
+        if only_images() && was.starts_with("problem ") {
+            continue;
+        }
+        let is_made = bravo_everything(&text, "main", &[]).map_err(|e| format!("a made-up app:\n{}\n{}", &text[text.len().saturating_sub(600)..], e))?;
+        let is = &is_made.listing;
+        if was != *is {
             let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
             let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
             let cut = |l: Option<&&str>| l.map_or(String::from("(nothing more)"), |l| l.chars().take(1200).collect::<String>());
@@ -2774,9 +2850,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
                 sentences.insert(line.splitn(3, ':').nth(2).unwrap_or("").split(['`', '"']).step_by(2).collect::<Vec<_>>().join("`").chars().filter(|c| !c.is_ascii_digit()).collect::<String>());
             }
         } else {
-            image_same(&text, "main", &[])?;
-            asked_same(&text, "main", &[])?;
-            steps_same(&text, "main", &[])?;
+            made_same(&text, "main", &[], &is_made)?;
         }
     }
     // Every Bravo file in the repository with the files beside it, right or wrong (and
@@ -2787,7 +2861,10 @@ fn same_apps() -> Result<ValuesCounts, String> {
         files_under(&root.join(inside), &mut files);
     }
     let (mut compared, mut found_wrong) = (0, 0);
-    for f in &files {
+    for (at, f) in files.iter().enumerate() {
+        if !ours(at) {
+            continue;
+        }
         let Ok(text) = crate::seen::text(f) else { continue };
         let folder = f.parent().unwrap_or(Path::new("."));
         let mut beside: Vec<(String, String)> = Vec::new();
@@ -2800,8 +2877,9 @@ fn same_apps() -> Result<ValuesCounts, String> {
         let several = text.lines().any(|l| l.trim() == "---");
         for (k, program) in if several { crate::parts(&text) } else { vec![text.clone()] }.iter().enumerate() {
             let was = rust_lines(program, name, &beside, false).unwrap_or_default();
-            let is = bravo_lines(program, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
-            if was != is {
+            let is_made = bravo_everything(program, name, &beside).map_err(|e| format!("{}: {}", f.display(), e))?;
+            let is = &is_made.listing;
+            if was != *is {
                 let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
                 let k2 = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
                 let (x, y) = (a.get(k2).copied().unwrap_or("(nothing more)"), b.get(k2).copied().unwrap_or("(nothing more)"));
@@ -2813,9 +2891,7 @@ fn same_apps() -> Result<ValuesCounts, String> {
             if was.starts_with("problem ") {
                 found_wrong += 1;
             } else {
-                image_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
-                asked_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
-                steps_same(program, name, &beside).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
+                made_same(program, name, &beside, &is_made).map_err(|e| format!("{}: {}", f.strip_prefix(&root).unwrap_or(f).display(), e))?;
             }
         }
     }
@@ -2849,42 +2925,25 @@ pub fn exact_apps(score: &mut Score) {
 }
 
 /// How many programs' images have been compared (by the checks of values, of lines and of
-/// apps, for each program with nothing wrong).
+/// apps, for each program with nothing wrong), and how many functions, parts of apps and
+/// questions there were in them.
 static IMAGES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-/// A program with nothing wrong, made ready as far as the checker takes it: the bytes
-/// `image.rs` writes of what the checker in Rust made, and the bytes the part writes of
-/// what the checker in Bravo made, the same.
-fn image_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
-    if only_steps() {
-        return Ok(());
-    }
-    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
-    let Ok(code) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
-    let was = bravotest::bravo::image::to_bytes(&code, None);
-    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Whole(was[12] as i64)];
-    let is: Vec<u8> = match crate::host_parts::run_with("compiler", "image_said", given, &mut Quiet)? {
-        Value::Bytes(b) => b.0.clone(),
-        Value::List(items) => items.0.iter().map(|v| v.whole() as u8).collect(),
-        _ => Vec::new(),
-    };
-    if was != is {
-        let at = was.iter().zip(&is).position(|(a, b)| a != b).unwrap_or(was.len().min(is.len()));
-        let from = at.saturating_sub(24);
-        let shown = |b: &[u8]| b.iter().skip(from).take(48).map(|x| format!("{:02X}", x)).collect::<Vec<_>>().join(" ");
-        return Err(format!("the image's bytes differ at byte {} (of {} and {}); from byte {}:\n    the Rust:  {}\n    the Bravo: {}\n  the program ends:\n{}", at, was.len(), is.len(), from, shown(&was), shown(&is), source.chars().rev().take(500).collect::<String>().chars().rev().collect::<String>()));
-    }
-    IMAGES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    Ok(())
-}
+static CHUNKS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 
 pub fn exact_image(score: &mut Score) {
     let images = IMAGES.load(std::sync::atomic::Ordering::Relaxed);
     if images == 0 {
         return;
     }
-    score.check(&format!("the compiler in Bravo, a program made ready: the image's bytes for what the checker made (no instructions yet) the same as `image.rs` writes, for each of the {} programs above with nothing wrong", images), true, String::new);
+    score.check(
+        &format!(
+            "the compiler in Bravo, a program made ready: the whole of its image the same bytes as the Rust's, made to be stepped through and made quick, for each of the {} programs above with nothing wrong ({} functions, parts of apps and questions, both ways)",
+            images,
+            CHUNKS.load(std::sync::atomic::Ordering::Relaxed)
+        ),
+        true,
+        String::new,
+    );
 }
 
 /// What the instruction maker in Rust asks of a program before it makes anything
@@ -2903,11 +2962,6 @@ mod asked {
             }
         }
     }
-    /// (Every value in a block, for whoever asks from outside.)
-    pub fn each_value(b: &Block, f: &mut dyn FnMut(&Expr)) {
-        block(b, f)
-    }
-
     /// Every value, a value before what's inside it.
     fn expr(e: &Expr, f: &mut dyn FnMut(&Expr)) {
         f(e);
@@ -3103,16 +3157,8 @@ static ASKED: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::n
 
 /// A program with nothing wrong: what the instruction maker asks of it before it makes
 /// anything, the Rust's answers and the part's, the same.
-fn asked_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
-    if only_steps() {
-        return Ok(());
-    }
-    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
-    let Ok(code) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
-    let was = asked::listed(&code);
-    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
-    let is = String::from(crate::host_parts::run_with("compiler", "asked_said", given, &mut Quiet)?.text());
+fn asked_same(code: &bravotest::bravo::code::Code, is: &str, source: &str) -> Result<(), String> {
+    let was = asked::listed(code);
     if was != is {
         let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
         let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
@@ -3158,18 +3204,10 @@ pub fn exact_asked(score: &mut Score) {
 }
 
 /// The instructions the Rust makes for a program made to be stepped through, listed as the
-/// part's `steps_said` lists its own: for now, of the functions made of the plainest
-/// statements only.
+/// part's `steps_said` lists its own: every function's, the app's parts' and the
+/// questions' own.
 mod steps {
-    use bravotest::bravo::code::{Chunk, Code, Expr, Ins, Stmt};
-
-    /// Is a function made of the plainest statements only (a name made, a place set,
-    /// something given back, shown, a failure, a call by itself), with no question in it?
-    pub fn plainest(body: &bravotest::bravo::code::Block) -> bool {
-        let mut question = false;
-        super::asked::each_value(body, &mut |e| question |= matches!(e, Expr::From(_) | Expr::Take(_)));
-        !question && body.iter().all(|(_, s)| matches!(s, Stmt::Let(..) | Stmt::Assign(..) | Stmt::Return(_) | Stmt::Show(_) | Stmt::Fail(_) | Stmt::Expr(_)))
-    }
+    use bravotest::bravo::code::{Chunk, Code, Ins};
 
     fn ins(i: &Ins) -> String {
         match i {
@@ -3183,13 +3221,14 @@ mod steps {
 
     pub fn chunk(code: &Code, c: &Chunk) -> String {
         let mut out = format!(
-            "chunk {} slots={} locals={} params={} changes=[{}] gives={}\n",
+            "chunk {} slots={} locals={} params={} changes=[{}] gives={} part={}\n",
             c.name,
             c.slots,
             c.locals,
             c.params,
             c.changes.iter().map(|x| if *x { "1" } else { "0" }).collect::<Vec<_>>().join(", "),
-            c.gives.map_or(String::from("-"), |k| format!("{:?}", k))
+            c.gives.map_or(String::from("-"), |k| format!("{:?}", k)),
+            c.part as u8
         );
         for (k, i) in c.ops.iter().enumerate() {
             out += &format!("  {} {}\n", c.lines[k], ins(i));
@@ -3200,60 +3239,526 @@ mod steps {
         for (k, p) in c.places.iter().enumerate() {
             out += &format!("  place {} {}\n", k, super::made::place(code, p));
         }
+        for q in &c.shares {
+            out += &format!("  share {} {} [{}] {} {} {}\n", q.chunk, q.slot, q.reads.iter().map(|s| s.to_string()).collect::<Vec<_>>().join(","), q.sorted as u8, q.weight, q.to);
+        }
+        for n in &c.names {
+            out += &format!("  name {} {} {} {}\n", n.name, n.slot, n.from, n.to);
+        }
         out
     }
 }
 
-/// How many programs have had their instructions compared, and how many functions.
-static STEPS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-static STEPS_FUNCTIONS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-
-/// A program with nothing wrong, made to be stepped through: the instructions of each of
-/// its functions that's made of the plainest statements only, the Rust's and the part's,
-/// the same.
-fn steps_same(source: &str, name: &str, beside: &[(String, String)]) -> Result<(), String> {
-    let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
-    let Ok(checked) = bravotest::bravo::check_with(source, name, &mut find) else { return Ok(()) };
-    let plainest: Vec<bool> = checked.functions.iter().map(|f| steps::plainest(&f.body)).collect();
-    if !plainest.iter().any(|p| *p) {
-        return Ok(());
+/// Two images of a program that aren't the same: where their instructions first differ, or,
+/// if those are the same, their bytes.
+fn steps_differ(code: &bravotest::bravo::code::Code, source: &str, name: &str, beside: &[(String, String)], stepping: bool, was_bytes: &[u8], is_bytes: &[u8]) -> String {
+    let how = if stepping { "made to be stepped through" } else { "made quick" };
+    let mut was: String = code.chunks.iter().map(|c| steps::chunk(code, c)).collect();
+    if let Some(app) = &code.app {
+        was += &format!("app {} frame {}\n", app.start, app.frame);
     }
-    let Ok(code) = bravotest::bravo::compile_for(source, name, &mut find, true) else { return Ok(()) };
-    let was: String = plainest.iter().enumerate().filter(|(_, p)| **p).filter_map(|(k, _)| code.chunks.get(k)).map(|c| steps::chunk(&code, c)).collect();
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1)];
-    let is = String::from(crate::host_parts::run_with("compiler", "steps_said", given, &mut Quiet)?.text());
-    if was != is {
-        let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
-        let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
-        let from = k.saturating_sub(8);
-        let shown = |v: &[&str]| v.iter().skip(from).take(14).map(|l| format!("      {}", l.chars().take(260).collect::<String>())).collect::<Vec<_>>().join("\n");
-        return Err(format!(
-            "the instructions differ at line {} of their listing; from line {}:\n    the Rust:\n{}\n    the Bravo:\n{}\n  the program ends:\n{}",
-            k + 1,
-            from + 1,
-            shown(&a),
-            shown(&b),
-            source.chars().rev().take(600).collect::<String>().chars().rev().collect::<String>()
-        ));
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Truth(stepping)];
+    let is = crate::host_parts::run_with("compiler", "steps_said", given, &mut Quiet).map_or_else(|e| e, |v| String::from(v.text()));
+    let ends: String = source.chars().rev().take(600).collect::<String>().chars().rev().collect();
+    if was == is {
+        let at = was_bytes.iter().zip(is_bytes).position(|(a, b)| a != b).unwrap_or(was_bytes.len().min(is_bytes.len()));
+        let from = at.saturating_sub(24);
+        let shown = |b: &[u8]| b.iter().skip(from).take(48).map(|x| format!("{:02X}", x)).collect::<Vec<_>>().join(" ");
+        return format!("{}: the instructions are the same, but the image's bytes differ at byte {} (of {} and {}); from byte {}:\n    the Rust:  {}\n    the Bravo: {}\n  the program ends:\n{}", how, at, was_bytes.len(), is_bytes.len(), from, shown(was_bytes), shown(is_bytes), ends);
     }
-    STEPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    STEPS_FUNCTIONS.fetch_add(plainest.iter().filter(|p| **p).count(), std::sync::atomic::Ordering::Relaxed);
-    Ok(())
+    let (a, b): (Vec<&str>, Vec<&str>) = (was.lines().collect(), is.lines().collect());
+    let k = a.iter().zip(&b).position(|(x, y)| x != y).unwrap_or(a.len().min(b.len()));
+    let from = k.saturating_sub(8);
+    let shown = |v: &[&str]| v.iter().skip(from).take(14).map(|l| format!("      {}", l.chars().take(260).collect::<String>())).collect::<Vec<_>>().join("\n");
+    // (Which function it's in: the last line before it that begins one.)
+    let which = a[..k.min(a.len())].iter().rev().find(|l| l.starts_with("chunk ")).copied().unwrap_or("");
+    format!("{}: the instructions differ at line {} of their listing (in `{}`); from line {}:\n    the Rust:\n{}\n    the Bravo:\n{}\n  the program ends:\n{}", how, k + 1, which, from + 1, shown(&a), shown(&b), ends)
 }
 
-pub fn exact_steps(score: &mut Score) {
-    let programs = STEPS.load(std::sync::atomic::Ordering::Relaxed);
-    if programs == 0 {
+/// What the programs made for the instruction maker begin with: a record of nine whole
+/// numbers and more besides, a choice, and functions of every kind that can be written
+/// into its callers, and that can't: tiny, small, one that fails, that changes what it's
+/// handed, that gives nothing back, that has loops with ways out of them, that calls
+/// another that calls another, that calls itself.
+const QUICK_BEGIN: &str = "use machine\nuse maths\n\nrecord W\n    a: whole = 0\n    b: whole = 1\n    c: whole = 2\n    d: whole = 3\n    e: whole = 4\n    f: whole = 5\n    g: whole = 6\n    h: whole = 7\n    i: whole = 8\n    n: number = 1.5\n    s: text = \"s\"\n    l: list of whole = []\nend\n\nchoice Way\n    here\n    there(x: whole, y: text)\nend\n\nlet known = [3, 1, 2]\nlet named = \"enter\"\nlet five = 5\nlet lowest = -2147483648\nlet below_lowest = -2147483649\nlet grid = [[1, 2, 3], [3, 1, 2]]\n\nfunction tiny(x: whole) returns whole\n    return x + 1\nend\n\nfunction small(x: whole, y: whole) returns whole\n    var z = x * y\n    if z > 10 then\n        return z - 10\n    else if z is y then\n        return 0\n    end\n    return z\nend\n\nfunction moved(change v: whole, by: whole)\n    v = v + by\nend\n\nfunction swapped(change v: whole, change w: whole) returns whole\n    let t = v\n    v = w\n    w = t\n    return t\nend\n\nfunction taken(change r: W, k: whole) returns whole\n    r.a = r.a + k\n    r.s = r.s & \"!\"\n    return r.b\nend\n\nfunction fails(x: whole) returns whole can fail\n    if x > 100 then\n        fail \"too big: {x}\"\n    end\n    return x\nend\n\nfunction row_of(x: whole) returns list of whole can fail\n    if x > 2 then\n        fail \"no row {x}\"\n    end\n    return grid[x]\nend\n\nfunction row_maybe(x: whole) returns maybe list of whole\n    if x > 2 then\n        return nothing\n    end\n    return grid[x]\nend\n\nfunction perhaps(x: whole) returns maybe whole\n    if x > 3 then\n        return x\n    end\n    return nothing\nend\n\nfunction worded(t: text, n: whole) returns text\n    var out = \"\"\n    repeat n times\n        out = out & t & \", \"\n        if count(out) > 40 then\n            leave\n        end\n    end\n    return out\nend\n\nfunction searched(l: list of whole, x: whole) returns whole\n    for each y in l\n        if y is x then\n            return y\n        end\n    end\n    for k from 1 to count(l)\n        if k * k > x then\n            return k\n        end\n    end\n    return -1\nend\n\nfunction said(t: text)\n    if t is \"\" then\n        return\n    end\n    show t\nend\n\nfunction two_deep(x: whole) returns whole\n    let y = tiny(x) * 2\n    return small(y, x) + tiny(y)\nend\n\nfunction three_deep(x: whole) returns whole\n    return two_deep(x) + two_deep(tiny(x))\nend\n\nfunction again(n: whole) returns whole\n    if n < 1 then\n        return 0\n    end\n    return again(n - 1) + 1\nend\n\nfunction summed(r: W) returns whole\n    var t = 0\n    while t < r.a\n        t = t + r.b * r.c\n    end\n    return t\nend\n\nfunction each_more(change l: list of whole, by: whole)\n    for each change x in l\n        x = x + by\n    end\nend\n\nfunction tabled(t: table of text to whole, x: whole) returns whole\n    var most = x\n    for each key, value in t\n        if value > most and key is not \"enter\" then\n            most = value\n        end\n    end\n    return most\nend\n\nfunction asked_of(l: list of whole, x: whole) returns whole\n    return count(from n in l where n > x select n * 2)\nend\n\nfunction chosen(w: Way) returns text\n    when w\n        is here\n            return \"here\"\n        is there(x, y)\n            return \"{x}{y}\"\n    end\nend\n\n";
+
+/// A program made by chance that's right: what the instruction maker has cases for, in
+/// places picked by chance (nothing is run, so it needn't make sense).
+struct Quick<'a> {
+    d: &'a mut Dice,
+    names: usize,
+    loops: usize,
+    /// (What an app's button does gives nothing back.)
+    in_app: bool,
+    out: String,
+}
+
+impl Quick<'_> {
+    fn pick(&mut self, of: &[&str]) -> String {
+        String::from(*self.d.pick(of))
+    }
+    fn new_name(&mut self) -> String {
+        self.names += 1;
+        format!("n{}", self.names)
+    }
+    fn whole(&mut self, deep: usize) -> String {
+        let less = deep.saturating_sub(1);
+        if deep == 0 {
+            return self.pick(&["0", "1", "7", "16", "-1", "-3", "300", "4000000000", "-2147483648", "2147483647", "-2147483649", "i", "i", "j", "k", "j", "five", "r.a", "r.b", "r.c", "r.d", "q.a", "q.h", "p", "count(l)", "count(s)"]);
+        }
+        match self.d.below(32) {
+            29 => format!("(try row_of({}) else {}[{}])[{}]", self.whole(less), self.d.pick(&["grid", "g", "g"]), self.whole(0), self.whole(0)),
+            30 => format!("(row_maybe({}) or else {}[{}])[{}]", self.whole(less), self.d.pick(&["grid", "g", "g"]), self.whole(0), self.whole(0)),
+            31 => format!("{}[{}][{}]", self.d.pick(&["grid", "g", "g"]), self.whole(less), self.whole(0)),
+            27 => format!("tabled([\"a\": {}, \"enter\": j], {})", self.whole(less), self.whole(0)),
+            28 => format!("asked_of({}, {})", self.list(less), self.whole(0)),
+            0..=4 => format!("{} {} {}", self.whole(less), self.d.pick(&["+", "-", "*"]), self.whole(0)),
+            5 => format!("({}) {} {}", self.whole(less), self.d.pick(&["div", "mod"]), self.d.pick(&["1", "2", "8", "10", "1024", "j", "-4"])),
+            6..=8 => format!("tiny({})", self.whole(less)),
+            9 | 10 => format!("small({}, {})", self.whole(less), self.whole(0)),
+            11 => format!("two_deep({})", self.whole(less)),
+            12 => format!("three_deep({})", self.whole(0)),
+            13 => format!("again({})", self.whole(0)),
+            14 => format!("taken(change {}, {})", self.d.pick(&["r", "q"]), self.whole(less)),
+            15 => format!("swapped(change {}, change {})", self.d.pick(&["i", "j"]), self.d.pick(&["k", "l[1]", "r.a", "k"])),
+            16 => format!("(try fails({}) else {})", self.whole(less), self.whole(0)),
+            17 => format!("(perhaps({}) or else {})", self.whole(less), self.whole(0)),
+            18 => format!("searched({}, {})", self.list(less), self.whole(0)),
+            19 => format!("{}({}, {})", self.d.pick(&["min", "max"]), self.whole(less), self.whole(0)),
+            20 => format!("abs({})", self.whole(less)),
+            21 => format!("bits_and({}, {})", self.whole(less), self.whole(0)),
+            22 => format!("shift_left({}, {})", self.whole(0), self.whole(0)),
+            23 => format!("l[{}]", self.whole(less)),
+            24 => format!("r.l[{}]", self.whole(0)),
+            25 => format!("summed({})", self.d.pick(&["r", "q"])),
+            _ => {
+                let n = self.new_name();
+                let (a, b) = (self.whole(0), self.whole(less.min(1)));
+                format!("count(from {n} in {} where {n} > {a} {})", self.d.pick(&["l", "known", "r.l"]), if self.d.below(2) == 0 { format!("select {n} + {b}") } else { format!("sort by {n} * {b}") })
+            }
+        }
+    }
+    fn number(&mut self, deep: usize) -> String {
+        if deep == 0 {
+            return self.pick(&["x", "1.5", "0.1", "-2.0", "r.n", "q.n", "16777217.0"]);
+        }
+        match self.d.below(8) {
+            0..=2 => format!("{} {} {}", self.number(deep - 1), self.d.pick(&["+", "-", "*", "/"]), self.number(0)),
+            3 => format!("({}) / {}", self.whole(deep - 1), self.whole(0)),
+            4 => format!("abs({})", self.number(deep - 1)),
+            5 => format!("-({})", self.number(deep - 1)),
+            6 => format!("exp({})", self.number(deep - 1)),
+            _ => format!("number({})", self.whole(deep - 1)),
+        }
+    }
+    fn words(&mut self, deep: usize) -> String {
+        if deep == 0 {
+            return self.pick(&["s", "t", "\"a\"", "\"enter\"", "\"enter\"", "\"\"", "r.s", "named", "\"a longer text, said more than once\""]);
+        }
+        match self.d.below(8) {
+            0..=2 => format!("{} & {}", self.words(deep - 1), self.words(0)),
+            3 => format!("\"{{{}}} and {{{}}}\"", self.whole(deep - 1).replace("\"a\"", "s").replace("\"enter\"", "t"), self.whole(0)),
+            4 => format!("worded({}, {})", self.words(deep - 1), self.whole(0)),
+            5 => format!("upper({})", self.words(deep - 1)),
+            6 => format!("chosen({})", self.d.pick(&["here", "there(i, s)", "there(tiny(j), \"a\")"])),
+            _ => format!("s & {} & {}", self.words(0), self.words(deep - 1)),
+        }
+    }
+    fn list(&mut self, deep: usize) -> String {
+        match self.d.below(if deep == 0 { 7 } else { 9 }) {
+            0 | 1 => String::from("l"),
+            2 => String::from("[1, 2, 3]"),
+            3 => String::from("[3, 1, 2]"),
+            4 => String::from("known"),
+            5 => String::from("r.l"),
+            6 => String::from("[1]"),
+            7 => format!("[{}, {}]", self.whole(deep - 1), self.whole(0)),
+            _ => format!("l & {}", self.list(deep - 1)),
+        }
+    }
+    fn truth(&mut self, deep: usize) -> String {
+        let less = deep.saturating_sub(1);
+        match self.d.below(if deep == 0 { 9 } else { 15 }) {
+            0..=2 => format!("{} {} {}", self.whole(less), self.d.pick(&["<", "<=", ">", ">=", "is", "is not"]), self.whole(0)),
+            3 => format!("s {} \"enter\"", self.d.pick(&["is", "is not", "<", "<=", ">", ">="])),
+            4 => format!("\"m\" {} {}", self.d.pick(&["is", "is not", "<", "<=", ">", ">="]), self.words(0)),
+            5 => format!("{} is {}", self.words(less), self.words(0)),
+            6 => format!("{} {} {}", self.number(less), self.d.pick(&["<", "<=", ">", ">="]), self.number(0)),
+            7 => self.pick(&["y", "true", "false", "y", "l is [1, 2, 3]", "r is q", "contains(l, i)", "perhaps(i) is nothing"]),
+            8 => format!("r.s is {}", self.words(0)),
+            9 | 10 => format!("{} and {}", self.truth(less), self.truth(0)),
+            11 | 12 => format!("({}) or {}", self.truth(less), self.truth(0)),
+            13 => format!("not ({})", self.truth(less)),
+            _ => format!("({}) is ({})", self.truth(less), self.truth(0)),
+        }
+    }
+    fn line(&mut self, by: usize, said: &str) {
+        self.out.push_str(&" ".repeat(by));
+        self.out.push_str(said);
+        self.out.push('\n');
+    }
+    fn lines(&mut self, by: usize, many: usize, deep: usize) {
+        for _ in 0..many {
+            self.statement(by, deep);
+        }
+    }
+    /// A loop that uses records by their whole-number fields alone (or nearly).
+    fn field_loop(&mut self, by: usize) {
+        let fields = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
+        let r = self.pick(&["r", "q"]);
+        let many = 1 + self.d.below(9) as usize;
+        let first = self.d.below(9) as usize;
+        let of = |k: usize| format!("{}.{}", r, fields[(first + k) % 9]);
+        match self.d.below(4) {
+            0 | 1 => {
+                let said = format!("while {} < {}", of(0), if self.d.below(2) == 0 { of(many - 1) } else { String::from("j") });
+                self.line(by, &said);
+            }
+            2 => {
+                let n = self.new_name();
+                let said = format!("for {} from 1 to {}", n, of(0));
+                self.line(by, &said);
+            }
+            _ => {
+                let said = format!("repeat {} times", of(0));
+                self.line(by, &said);
+            }
+        }
+        for k in 0..many {
+            let said = match self.d.below(6) {
+                0 | 1 => format!("{} = {} + {}", of(k), of(k), of(k + 1)),
+                2 => format!("i = i + {} * {}", of(k), of(k + 2)),
+                3 => format!("if {} > {} then\n{}    {} = 0\n{}end", of(k), of(k + 1), " ".repeat(by + 4), of(k), " ".repeat(by + 4)),
+                4 => format!("l[{}] = bits_xor({}, {})", of(k), of(k), of(k + 3)),
+                _ => format!("show \"{{{}}}\"", of(k)),
+            };
+            self.line(by + 4, &said);
+        }
+        if self.d.below(4) == 0 {
+            // (Something that rules it out, or uses the record as a whole, or a loop inside.)
+            let said = self.pick(&["let t9 = [r.s: r.a, \"k\": r.b]", "let t9 = [\"{r.a}\": r.b, \"k\": r.c]", "r.a = random(1, 6)", "i = random(1, r.b)", "show copied()", "copy(\"x\")", "show ask(\"y\")", "show r.s", "r.s = \"x\"", "let whole_one = r", "i = tiny(i)", "l = []", "for each y9 in l\n    r.a = r.a + y9\nend", "while q.b > 0\n    q.b = q.b - q.c\nend", "leave", "skip", "r.l[r.a] = 2", "add(change r.l, r.b)", "i = random(1, r.a)",
+                "when r.c\n    is 1, 2\n        r.s = \"x\"\n    else\n        r.d = r.e\nend", "when r.c\n    is 1\n        r.d = r.e\n    is 2\n        r.f = r.d\n    else\n        let whole_two = q\nend", "when i\n    is 1\n        q.d = q.e\n    else\n        r.g = r.h\nend",
+                "if have h9 = perhaps(2) then\n    r.a = h9\nend", "if have h9 = first(l) then\n    r.a = h9 + r.b\nend", "for k9 from r.d to r.e step 1\n    r.f = r.g + k9\nend", "for k9 from 1 to 3\n    q.f = q.g + k9\n    r.h = r.i\nend", "repeat r.d times\n    r.e = r.f\nend",
+                "if r.a > 2 then\n    r.b = 1\nelse if q.s is \"a\" then\n    r.c = 2\nelse\n    r.d = r.e\nend", "for each y9 in r.l\n    q.a = q.a + y9\nend", "i = bits_and(r.a, count(l)) + max(r.b, r.c) + abs(r.d)", "show \"{r.a} {q.n}\"", "l[r.a] = r.b", "let c9 = there(r.a, \"{r.b}\")"]);
+            for l in said.lines() {
+                self.line(by + 4, l);
+            }
+        }
+        self.line(by, "end");
+    }
+    fn statement(&mut self, by: usize, deep: usize) {
+        let e = 1 + self.d.below(3) as usize;
+        let choice = self.d.below(if deep == 0 { 17 } else { 31 });
+        match choice {
+            0 => {
+                let (n, v) = (self.new_name(), self.whole(e));
+                self.line(by, &format!("let {} = {}", n, v));
+            }
+            1 => {
+                let (n, v) = (self.new_name(), self.words(e));
+                self.line(by, &format!("let {} = {}", n, v));
+            }
+            2 | 3 => {
+                let v = self.whole(e);
+                let to = self.pick(&["i", "j", "k", "r.a", "r.b", "q.h", "l[i]", "r.l[j]", "l[tiny(k)]"]);
+                self.line(by, &format!("{} = {}", to, v));
+            }
+            4 => {
+                let v = self.words(e);
+                let to = self.pick(&["s", "t", "r.s"]);
+                self.line(by, &format!("{} = {}", to, v));
+            }
+            5 => {
+                let v = self.number(e);
+                let to = self.pick(&["x", "r.n"]);
+                self.line(by, &format!("{} = {}", to, v));
+            }
+            6 => {
+                let v = self.truth(e);
+                self.line(by, &format!("y = {}", v));
+            }
+            7 => {
+                let v = self.list(e);
+                let to = self.pick(&["l", "r.l", "q.l"]);
+                self.line(by, &format!("{} = {}", to, v));
+            }
+            8 => {
+                let v = self.whole(e);
+                let to = self.pick(&["l", "r.l"]);
+                self.line(by, &format!("add(change {}, {})", to, v));
+            }
+            9 => {
+                let v = self.whole(e);
+                let to = self.pick(&["i", "j", "k", "r.a", "l[2]"]);
+                self.line(by, &format!("moved(change {}, {})", to, v));
+            }
+            10 => {
+                let v = self.words(e);
+                self.line(by, &format!("said({})", v));
+            }
+            11 => {
+                let v = self.words(e);
+                self.line(by, &format!("show {}", v));
+            }
+            12 => {
+                let v = self.whole(e);
+                let to = self.pick(&["l", "r.l"]);
+                self.line(by, &format!("each_more(change {}, {})", to, v));
+            }
+            13 => {
+                let v = self.pick(&["[]", "\"\"", "[1, 2, 3]", "[1.5, 0.1]", "[true, false]", "[\"a\", \"enter\"]", "[1, 2]", "W(a: 3, s: \"a\")", "W(l: [1, 2, 3])", "[r, q]", "[\"a\": 1]", "there(i, \"a\")", "[[1, 2], [1, 2]]", "[-1, -2]", "\"enter\""]);
+                let (n, v) = (self.new_name(), if v == "[]" { String::from("[0]") } else { v });
+                self.line(by, &format!("let {} = {}", n, v));
+            }
+            14 => {
+                let said = self.pick(&["i = -2147483648", "j = 2147483647", "k = -2147483649", "i = lowest", "j = below_lowest", "remove(change l, count(l))", "remove(change l, i)", "remove(change r.l, 1)", "l = []", "r.l = []", "s = \"\"", "r = q", "q = W()", "tiny(3)", "summed(r)"]);
+                // (A call that gives something back can't stand by itself with nothing done.)
+                let said = if said.starts_with("tiny") || said.starts_with("summed") { format!("i = {}", said) } else { said };
+                self.line(by, &said);
+            }
+            15 if self.loops > 0 => {
+                let said = self.pick(&["leave", "skip"]);
+                let asked = self.truth(1);
+                self.line(by, &format!("if {} then\n{}{}\n{}end", asked, " ".repeat(by + 4), said, " ".repeat(by)));
+            }
+            15 | 16 => {
+                let (asked, v) = (self.truth(1), if self.in_app { String::new() } else { self.whole(e) });
+                self.line(by, &format!("if {} then\n{}{}\n{}end", asked, " ".repeat(by + 4), format!("return {}", v).trim_end(), " ".repeat(by)));
+            }
+            17..=19 => self.field_loop(by),
+            20 | 21 => {
+                let asked = self.truth(e);
+                self.line(by, &format!("if {} then", asked));
+                self.lines(by + 4, 1 + e % 2, deep - 1);
+                if self.d.below(2) == 0 {
+                    let asked = self.truth(e);
+                    self.line(by, &format!("else if {} then", asked));
+                    self.lines(by + 4, 1, deep - 1);
+                }
+                if self.d.below(2) == 0 {
+                    self.line(by, "else");
+                    self.lines(by + 4, 1, deep - 1);
+                }
+                self.line(by, "end");
+            }
+            22 => {
+                let (n, v) = (self.new_name(), self.whole(e));
+                self.line(by, &format!("if have {} = perhaps({}) then", n, v));
+                self.line(by + 4, &format!("i = {} + i", n));
+                self.lines(by + 4, 1, deep - 1);
+                self.line(by, "end");
+            }
+            23..=26 => {
+                let n = self.new_name();
+                let said = match self.d.below(6) {
+                    0 => format!("while {}", self.truth(e)),
+                    1 => format!("repeat {} times", self.whole(e)),
+                    2 => format!("for each {} in {}", n, self.list(e)),
+                    3 => format!("for each change {} in {}", n, self.d.pick(&["l", "r.l"])),
+                    4 => format!("for {} from {} to {} step {}", n, self.whole(1), self.whole(1), self.d.pick(&["2", "-1", "j"])),
+                    _ => format!("for {} from {} to {}", n, self.whole(e), self.whole(1)),
+                };
+                self.line(by, &said);
+                self.loops += 1;
+                // (Not the list being gone through, inside a `for each change`: that's wrong.)
+                let from = self.out.len();
+                self.lines(by + 4, 1 + self.names % 3, deep - 1);
+                if said.starts_with("for each change") {
+                    let held = if said.ends_with("r.l") { "r" } else { "l" };
+                    let inside = self.out.split_off(from);
+                    let uses = inside.split(|c: char| !c.is_ascii_alphanumeric() && c != '_').any(|w| w == held);
+                    if uses {
+                        self.line(by + 4, &format!("{} = {} + j", n, n));
+                        self.line(by + 4, "if j > 3 then\n                skip\n            end\n            if j > 4 then\n                leave\n            end".trim_end());
+                    } else {
+                        self.out.push_str(&inside);
+                    }
+                }
+                self.loops -= 1;
+                self.line(by, "end");
+            }
+            27 => {
+                let v = self.whole(e);
+                self.line(by, &format!("when {}", v));
+                self.line(by + 4, "is 1, 2");
+                self.lines(by + 8, 1, deep - 1);
+                self.line(by + 4, "is 5000000000");
+                self.lines(by + 8, 1, deep - 1);
+                self.line(by + 4, "else");
+                self.lines(by + 8, 1, deep - 1);
+                self.line(by, "end");
+            }
+            28 => {
+                let v = self.words(e);
+                self.line(by, &format!("when {}", v));
+                self.line(by + 4, "is \"enter\", \"a\"");
+                self.lines(by + 8, 1, deep - 1);
+                self.line(by + 4, "else");
+                self.lines(by + 8, 1, deep - 1);
+                self.line(by, "end");
+            }
+            29 => {
+                let v = self.whole(e);
+                self.line(by, &format!("try fails({}) else", v));
+                self.line(by + 4, "show problem");
+                self.lines(by + 4, 1, deep - 1);
+                self.line(by, "end");
+            }
+            _ => {
+                let (a, b, n) = (self.whole(1), self.whole(1), self.new_name());
+                self.line(by, &format!("together\n{0}let {1} = tiny({2})\n{0}said(\"a\")\n{0}let {1}b = two_deep({3})\n{4}end", " ".repeat(by + 4), n, a, b, " ".repeat(by)));
+            }
+        }
+    }
+}
+
+/// One such program: a function of lines picked by chance, and `main`; sometimes with a
+/// function near one of the sizes that decide whether it's written into its callers, and
+/// with a great many names.
+fn quick_program(d: &mut Dice, which: usize) -> String {
+    let mut out = String::from(QUICK_BEGIN);
+    let near = which % 5 == 0;
+    if near {
+        // (Statements and values: 160 at the most; places: 40 at the most; and 12 for one
+        // written in as often as it's called. Each line here is five or four or three of
+        // the first and one of the second, or none.)
+        let (lines, names) = match which % 3 {
+            0 => (28 + d.below(8) as usize, 3),
+            1 => (2, 36 + d.below(6) as usize),
+            _ => (d.below(4) as usize, 0),
+        };
+        out += "function near(x: whole) returns whole\n    var y = x\n";
+        for k in 0..names {
+            out += &format!("    let m{} = y\n", k);
+        }
+        for _ in 0..lines {
+            out += "    y = y + x * 2\n";
+        }
+        for _ in 0..d.below(5) {
+            out += "    y = -y\n";
+        }
+        out += "    return y\nend\n\n";
+    }
+    if which % 6 == 1 {
+        return quick_app(d, out);
+    }
+    let mut q = Quick { d, names: 0, loops: 0, in_app: false, out: String::new() };
+    let many = if which % 50 == 7 { 40 } else { 2 + q.d.below(9) as usize };
+    if which % 40 == 3 {
+        // (As many names as leave little of a frame's 250 places for what's written in.)
+        for k in 0..110 + q.d.below(100) {
+            q.line(4, &format!("let w{} = i + {}", k, k));
+        }
+    }
+    if near {
+        for _ in 0..1 + q.d.below(6) {
+            let v = q.whole(1);
+            q.line(4, &format!("i = near({}) + near(i)", v));
+        }
+        q.line(4, "while i < 3\n        i = near(i)\n    end");
+    }
+    q.lines(4, many, 3);
+    let body = q.out;
+    out += "function t(p: whole, change l: list of whole, first: W) returns whole\n    var i = p\n    var j = 2\n    var k = 3\n    var x = 0.5\n    var y = p > 2\n    var s = \"s\"\n    var t = named\n    var r = first\n    var q = W(b: p)\n    var g = grid\n";
+    out += &body;
+    out += "    return i\nend\n\nfunction main()\n    var l = [1, 2, 3]\n    show t(1, change l, W())\n    said(\"enter\")\nend\n";
+    out
+}
+
+/// The same as an app: a state of the same names, a window that asks questions of its
+/// list and calls functions, and buttons and a canvas that do lines picked by chance.
+fn quick_app(d: &mut Dice, mut out: String) -> String {
+    let mut q = Quick { d, names: 0, loops: 0, in_app: true, out: String::new() };
+    let question = |q: &mut Quick, k: usize| {
+        let v = q.pick(&["i", "j", "2", "count(l)", "tiny(i)", "r.a"]);
+        match q.d.below(4) {
+            0 => format!("count(from w{k} in l where w{k} > {v})"),
+            1 => format!("count(from w{k} in known select w{k} + {v})"),
+            2 => format!("count(from w{k} in r.l where w{k} is not {v} sort by -w{k})"),
+            _ => format!("small({v}, {k})"),
+        }
+    };
+    let first = question(&mut q, 90);
+    let starts = if q.d.below(3) == 0 { String::from("count(from s1 in [1, 2, 3] where s1 > 1)") } else { String::from("3") };
+    // (A question by itself has instructions of its own, numbered on from those before it.)
+    let listed = if q.d.below(2) == 0 { "    m: list of whole = from s2 in known where s2 > 1 select s2 * 2\n    m2: list of whole = from s3 in [3, 1, 2] sort by -s3\n" } else { "" };
+    out = out.replacen("use maths\n", "use maths\nuse graphics\n\napp \"Quick\"\n", 1);
+    out += &format!("state\n    i: whole = {}\n    j: whole = small(2, 3)\n    k: whole = 1\n    p: whole = 2\n    x: number = 0.5\n    y: truth = false\n    s: text = \"s\"\n    t: text = \"enter\"\n    l: list of whole = [1, 2, 3]\n{}    g: list of list of whole = [[1, 2], [3]]\n    r: W = W()\n    q: W = W(b: 2)\n    help: truth = false\nend\n\nwindow \"Quick {{{}}}\"\n", starts, listed, first);
+    for k in 0..1 + q.d.below(4) as usize {
+        let asked = question(&mut q, k);
+        match q.d.below(8) {
+            6 => q.line(4, &format!("let u{k} = from w{k} in l where w{k} > i select w{k} + j\n    label \"{{count(u{k})}}\"")),
+            7 => q.line(4, &format!("for each z{k} in from b{k} in r.l where b{k} is not {asked}\n        label \"{{z{k}}}\"\n    end")),
+            0 => q.line(4, &format!("let v{k} = {asked}\n    label \"{{v{k}}}\"")),
+            1 => q.line(4, &format!("if s is \"enter\" or {asked} > 1 then\n        label s & \"a\" & t\n    end")),
+            2 => q.line(4, &format!("for each z{k} in l\n        label \"{{z{k}}} {{{asked}}}\"\n    end")),
+            3 => q.line(4, &format!("row\n        label worded(s, {asked})\n        tick \"y\" into y\n    end")),
+            4 => {
+                q.line(4, &format!("canvas 100 by 100\n        circle({asked}, r.a, r.b)"));
+                q.line(4, "pressed a1, b1 does");
+                q.lines(8, 2, 2);
+                q.line(4, "end");
+            }
+            _ => q.line(4, &format!("label \"{{{asked}}}\"")),
+        }
+        if q.d.below(2) == 0 {
+            q.line(4, &format!("button \"Go {k}\" does"));
+            let many = 1 + q.d.below(4) as usize;
+            q.lines(8, many, 3);
+            q.line(4, "end");
+        }
+    }
+    let body = q.out;
+    out += &body;
+    out += "end\n\nwindow \"Help\" when help\n    label \"{count(from h1 in l where h1 > 1)}\"\nend\n";
+    out
+}
+
+fn same_quick() -> Result<(usize, usize), String> {
+    let mut d = Dice(0x9_01c_4_1a_5e5);
+    let mut programs = Sampled::new();
+    for n in 0..12_000 {
+        programs.push(quick_program(&mut d, n));
+    }
+    let (mut made, mut wrong) = (0, 0);
+    for text in programs.kept {
+        let was = rust_lines(&text, "main", &[], false).unwrap_or_default();
+        if was.starts_with("problem ") {
+            // (Made to be right; the few that aren't are held as any wrong program is.)
+            wrong += 1;
+            if std::env::var("COMPILER_LOUD").is_ok() {
+                let said = was.lines().next().unwrap_or("");
+                let line: usize = said.split([' ', ':']).nth(1).and_then(|n| n.parse().ok()).unwrap_or(1);
+                eprintln!("{}   |{}", said.splitn(4, ':').skip(2).collect::<String>(), text.lines().nth(line - 1).unwrap_or(""));
+            }
+            if only_images() {
+                continue;
+            }
+        }
+        let is_made = bravo_everything(&text, "main", &[]).map_err(|e| format!("a made-up program:\n{}\n{}", &text[text.len().saturating_sub(900)..], e))?;
+        if was != is_made.listing {
+            let k = was.lines().zip(is_made.listing.lines()).position(|(a, b)| a != b).unwrap_or(0);
+            return Err(format!("a made-up program, which ends:\n{}\n    the Rust:  {}\n    the Bravo: {}", &text[text.len().saturating_sub(900)..], was.lines().nth(k).unwrap_or("").chars().take(700).collect::<String>(), is_made.listing.lines().nth(k).unwrap_or("").chars().take(700).collect::<String>()));
+        }
+        if !was.starts_with("problem ") {
+            made_same(&text, "main", &[], &is_made)?;
+        }
+        made += 1;
+    }
+    Ok((made, wrong))
+}
+
+pub fn exact_quick(score: &mut Score) {
+    if !wanted("quick") {
         return;
     }
-    score.check(
-        &format!(
-            "the compiler in Bravo, values into instructions: for a program made to be stepped through, every instruction of every function made of the plainest statements only (a name made, a place set, something given back, shown, a failure, a call by itself), with its line, its trees and its places, the Rust's: {} functions in {} of the programs above",
-            STEPS_FUNCTIONS.load(std::sync::atomic::Ordering::Relaxed),
-            programs
-        ),
-        true,
-        String::new,
-    );
+    let quiet = std::panic::take_hook();
+    if std::env::var("COMPILER_LOUD").is_err() {
+        std::panic::set_hook(Box::new(|_| {}));
+    }
+    let done = std::panic::catch_unwind(same_quick).unwrap_or_else(|e| Err(format!("something stopped the tool: {}", e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| String::from(*s))).unwrap_or_default())));
+    std::panic::set_hook(quiet);
+    let (made, wrong) = *done.as_ref().unwrap_or(&(0, 0));
+    score.check(&format!("the compiler in Bravo, made quick: {} programs made to be right ({} weren't) of what the instruction maker has cases for (records used by their fields in loops, functions of every kind and size called everywhere, texts and lists written out again and again, frames near the most a frame may have): everything about them the Rust's", made, wrong), done.is_ok(), || done.clone().err().unwrap_or_default());
 }

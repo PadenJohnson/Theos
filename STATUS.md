@@ -36,7 +36,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 3. **Quick.** A change to one part is running in seconds; all of Theos is rebuilt in
    minutes. (Today: 2 to 12 minutes for any change, on a Raspberry Pi.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
-   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,558 run on Linux.)
+   found in words. (Today: the Terminal's `selftest`, 51 checks; the other 1,562 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -237,6 +237,22 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: stage B done, a program made ready the same byte for byte**
+  (31 December, evening). Statements, questions, `together`, apps
+  (`compiler_body.bravo`), the tables and the bytes (`compiler_image.bravo`), and what
+  makes instructions quicker (`compiler_inline.bravo`: constants kept once, a record's
+  fields held through a loop, small functions written into their callers): with those the
+  compiler in Bravo goes from a program's text to the image Theos keeps, and the image
+  is the Rust's to the byte, made for stepping and made quick, for all 63,797 programs
+  with nothing wrong there are to try (every one in the repository among them, the
+  compiler itself too). 12,000 of those are made for this, by a generator of right
+  programs that aims at what only this stage does. The first try took 32 seconds for
+  every Bravo file (with plantings running beside it): one line that handed a record over as it was while changing it (a
+  copy of every row, each time), a function's lines moved to new places over and over,
+  and functions made twice; now 13 with nothing else running, 5.4 times the Rust's.
+  430 mistakes planted, 364 found; what the rest showed wasn't tried is tried now. **The
+  checks run side by side**: `tools/bravotest/compiler.sh` (a share for each core) and
+  `suite.sh` (the whole suite, 1,562 checks: 56 minutes of work in 16).
 - **Theos building itself: values into instructions** (31 December, midday). Stage B's
   third piece, and the first that makes instructions: `src/parts/compiler_steps.bravo`
   (1,343 lines; `lower.rs`'s `value` and what it rests on, some 850 lines). A function's
@@ -1775,15 +1791,14 @@ Newest first; each has its account, with figures, in
 
 **First, since 30 December 2026: the road to Theos building itself** ("To do: Theos
 building itself", which says where it stands). In hand: step 1, the compiler in Bravo.
-Stage A (reading and checking) was finished on 31 December; stage B (instructions) is
-laid out in seven pieces there, and three are done (the image's bytes for what the
-checker made; what's asked of a function and a value before instructions are made;
-values into instructions, for a program made to be stepped through). Next: B4,
-statements into instructions the same way (`if`, the loops, `when`, `try`), on the
-rows and the listing B3 made. After that, the order of "Theos building itself"
-holds. The checker's speed was looked into on the 31st (5.8 times the Rust's, from
-7.0): what's left of it is memory made and let go of, which is the code maker's to
-mend ("The kernel in Bravo", 1), not the checker's.
+Stage A (reading and checking) and stage B (instructions) were finished on 31 December:
+the compiler in Bravo makes the same image as the Rust's, byte for byte, of every
+program there is to try. Next, stage C: machine code (`native.rs`, `x64.rs`, `arm64.rs`,
+7,800 lines), to be read through and split into pieces as stage B was; the encoders
+(`arm64.rs`, `x64.rs`: an instruction's bytes, each held by itself) are the likely first.
+And alongside, for every part's speed, what records and lists cost to make and let go
+of ("The kernel in Bravo", 1): the compiler takes 5.4 times the Rust's time from text to
+image, and no one thing in it stands out any more.
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
@@ -2009,13 +2024,10 @@ possible or much cheaper. Sizes are the Rust that's replaced, in lines, on 30 De
 2026. The account of each finished step goes in [docs/development.md](docs/development.md)
 under "Theos building itself".
 
-**Where it stands: step 1; stage A (reading and checking) done on 31 December 2026: the
-words, the tree, the standard form and the whole checker, held to the Rust on every
-program in the repository, right and wrong. Stage B (instructions) is laid out in seven
-pieces, and three are done (31 December): the image's bytes for what the checker made,
-what's asked of a function and of a value before instructions are made, and values
-into instructions for a program made to be stepped through. Its fourth, statements,
-is next.**
+**Where it stands: step 1; stages A and B done on 31 December 2026: the compiler in Bravo
+reads a program, checks it and makes it ready to run, and what it makes is the same
+bytes as the Rust's, for every program in the repository, right and wrong, and for some
+64,000 made up. Stage C, machine code, is next.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -2113,23 +2125,22 @@ is next.**
        200 mistakes planted: 136 found at first, fourteen more once what they
        showed was tried, 23 a number nothing reads, 22 guards that can't be otherwise,
        five for the pieces to come).
-     - B4, statements, the same way (450 lines). *Held by:* the same listing on every
-       function without a question (`from`). **Next.** (What's there to build on: the
-       rows and their table, `value_into`, `operand`, `settled`, `call_into` and
-       `line_into`'s plainest statements in `compiler_steps.bravo`; to add, `jump_if`,
-       the scopes a `leave`, a `skip` and a `return` get out of, `if`, the five loops,
-       `when`, `try` with lines under it, and the check's listing opened to every
-       function that has them.)
-     - B5, questions, `together`, an app's state, window and what its things do (350
-       lines). *Held by:* the same listing with what's shared and the app's numbers: every
-       program there is, made for stepping.
+     - B4, statements, the same way (450 lines), and B5, questions, `together`, an app's
+       state, window and what its things do (350 lines). **Done 31 December 2026**
+       (`compiler_body.bravo`, 982 lines: which way to go as jumps, the five loops,
+       `when`, `try` with lines under it, what a `leave`, a `skip` and a `return` close on
+       their way out, the questions' own instructions, the window's things).
      - B6, the tables beside the instructions (the kind each leaves, what each reads) and
-       the instructions' bytes (200 lines). *Held by:* whole images, made for stepping,
-       the same bytes.
-     - B7, what stepping turns off (650 lines), one at a time: texts and lists kept among
-       the constants, a record's fields kept in places through a loop, small functions
-       put where they're called (lowered once to see how much room, then again). *Held
-       by:* whole images as Theos is built with, the same bytes, which is this stage done.
+       the instructions' bytes (200 lines). **Done 31 December 2026** (in
+       `compiler_image.bravo`, 733 lines now: a program's whole image).
+     - B7, what stepping turns off (650 lines): texts and lists kept among the constants, a
+       record's fields kept in places through a loop, small functions put where they're
+       called. **Done 31 December 2026** (`compiler_inline.bravo`, 631 lines).
+       *All four held by:* whole images, made to be stepped through and as Theos is built
+       with, the same bytes: 63,797 programs with nothing wrong (every one in the
+       repository; 12,000 made for what only this stage does), each both ways; the same
+       the first time each was run, but for one byte. **So this stage is done.** From a
+       program's text to its image, 5.4 times the Rust's time. 430 mistakes planted.
      What to watch, found in the reading: the image's thirteenth byte says which
      processor made it (handed in, not found out); nothing is sorted or hashed, but four
      lists are in the order things were first met and must stay so; a function is lowered
@@ -2140,6 +2151,29 @@ is next.**
      makes. The image's reader (150 lines) isn't needed until a program made on Theos is
      started there (step 2).
    - **C. Machine code** (7,800 lines: `native.rs` 5,647, `x64.rs` 1,193, `arm64.rs` 939).
+     Seven pieces, by what each needs of those before it, each to be held as stage B's were
+     (the Rust's own answers listed beside the part's, for every program there is to try):
+     - C1, ARM's instructions (900 lines): the 90 things `native.rs` asks of a processor
+       (`Asm`: a sum that says if it ran over, a load, a jump to a place not yet known, a
+       call for Rust), each written as ARM's 32-bit words, and jumps pointed once their
+       ends are known. *Held by:* every one asked with every register and numbers at every
+       edge, and long runs of them picked by chance with jumps among them: the same bytes.
+       It needs nothing else, and what it's asked is a list of numbers, so it's the first.
+     - C2, a PC's instructions (1,200 lines), the same way: their lengths differ and short
+       and long jumps with them.
+     - C3, what an instruction reads and writes, and what's still wanted at each
+       (`native.rs`, 1,254 to 2,100: `uses`, `reads`, `puts`, `liveness`, `assigned`,
+       `loops`; some 850 lines). *Held by:* the rows it works out for every function.
+     - C4, what each place is sure to hold at each instruction (`follow`, 280 lines), the
+       same way. A slip here is a wrong answer from a program and not a slow one.
+     - C5, values kept in registers, and sums and comparisons (`Maker`, 2,453 to 3,610: some
+       1,150 lines). *Held by:* from here on, the machine code itself: a function made of
+       nothing not yet written is the same bytes, as stage B's third piece was held.
+     - C6, lists, records, texts, calls and giving back (`one` and what it uses, 1,400
+       lines).
+     - C7, the pieces every function shares, the ways out, a whole program (`shared`,
+       `chunk_code`, `make`; 700 lines), and then a program's text to its kept machine code
+       in one go.
      *Done when:* the same bytes for a PC and for ARM; and **the compiler compiles itself**:
      the Bravo compiler, compiled by the Rust one, compiles its own source into the same
      bytes that the Rust one made of it. From then on the Rust compiler is the reference
