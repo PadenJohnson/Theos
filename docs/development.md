@@ -177,6 +177,7 @@ may point the other way now.)
 - [Step 5 begun: what machine code still left to the interpreter in ordinary work (2027-01-01)](#step-5-begun-what-machine-code-still-left-to-the-interpreter-in-ordinary-work-2027-01-01)
 - [Theos building itself: what a changed part is asked, asked deeper, and picked by the mistakes it shows (2027-01-01)](#theos-building-itself-what-a-changed-part-is-asked-asked-deeper-and-picked-by-the-mistakes-it-shows-2027-01-01)
 - [Step 5: the kernel's memory handed out by Bravo, with nothing under it (2027-01-02)](#step-5-the-kernels-memory-handed-out-by-bravo-with-nothing-under-it-2027-01-02)
+- [Step 5: records and lists made and let go of by Bravo's own machine code (2027-01-02)](#step-5-records-and-lists-made-and-let-go-of-by-bravos-own-machine-code-2027-01-02)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -11726,6 +11727,73 @@ lets go of what it holds, which is the next piece.
 19 failed: three files whose long lines weren't broken the standard form's way, and the guide, which
 didn't have `memory`'s two words. Put right and run again, none fails; every host tool type-checks;
 the Terminal's 51 on ARM and on a PC.
+
+## Step 5: records and lists made and let go of by Bravo's own machine code (2027-01-02)
+
+A Bravo program's memory has been Rust's since the first day: machine code asked it for every record
+and every list, for more room in one that was full, and to let go of each of them, and of anything
+whose kind the types didn't say. In the largest run there is, the compiler compiling every Bravo
+file, that was 122 million askings. Now machine code does it, from a stock of memory of its own:
+
+| The largest run, one core | Before | Now |
+| --- | --- | --- |
+| Rust asked for something | 60.4 million | 17.8 million |
+| Rust lets go of something | 61.8 million | 2.8 million |
+| On the Pi 5 | 36.7 s | 33.3 s |
+| On the Pi 4 | 98.9 s | 85.2 s |
+
+What's still asked, 17.8 million times: 9.7 million trees for the interpreter's own code (at least
+four of them "is this in that list", where the list is in a record), 6.1 million times for room (4.7
+of those a list that something else holds too and has to be copied first, 1.1 one that's past what
+the stock keeps), and 1.9 million instructions of other kinds.
+
+It writes a twentieth more machine code than before for the same programs, the time for which is in
+the last two.
+
+**What was being let go of** was counted first, and wasn't what it was thought to be. Of the 61.8
+million, 46.7 were texts that somebody else still held: a count made one smaller, and asked of Rust
+only because the place might have held anything. The rest were small: 5.8 million empty lists, lists
+with room for seven or eight things, records of two to eight fields. Hardly any was bigger than 512
+bytes, and nesting was seldom more than one deep.
+
+So there are four things (docs/language.md, "What machine code makes and lets go of itself"):
+
+- **A stock of memory** for each program: a pile of blocks for every size up to 512 bytes. Making
+  something takes one off a pile, letting go puts it on, each some dozen instructions.
+- **Making**: records, cases and lists of things already worked out, texts written out, empty lists.
+  Before, each went through the interpreter's own code for a tree, called from machine code.
+- **Letting go, as deep as it goes, without going deeper.** What waits is written in what's being let
+  go of: who waits for it where its count was, and how many things are left where it says how many
+  there are.
+- **Anything put anywhere**: into an item, a field, an item of a list in a field, or at the end of a
+  list, whatever its kind and whether it's moved or held once more. Until now only what was sure to be
+  counted, and came out of a working place.
+
+The Rust that did all this stays, for what's out of the ordinary and for the interpreter: what
+machine code makes is what Rust would have made, in a block of the same allocator's, so either can
+let go of what the other made. What goes by the Bravo allocator of this morning is the blocks over
+4 KiB; the small ones a stock is filled from are still the kernel's lists in Rust. The stock is
+filled 190,000 times in that run, where Rust was asked for memory tens of millions of times, so they can be Bravo too without it
+being felt: the next piece of step 5b, with texts.
+
+**How it's held.** That the two compilers write the same bytes says nothing of whether the bytes are
+right. So there's a new check, `COMPILER_ONLY=runs`: the language's tests, 147 of them, run as the
+compiler in Bravo makes them, which is how Theos runs every program; what each shows, and nothing
+held after it. Two tests are new: `run/native_making.bravo` (every kind of thing made and held
+here and there; rows of a hundred thousand records each holding the next; ones just small enough
+for the stock and just too big) and `run/native_putting.bravo` (things put in each place there is, of
+kinds known and not). And the first of them is told "no more memory" the first time it asks, then the
+second time, and so on for all 437, and "no further" five times: each time it stops with the right
+words and everything is given back (`told no anywhere`).
+
+Of 460 mistakes planted in the new lines of the compiler in Bravo, 321 were found by what programs
+do alone (the comparison of bytes finds every one that changes a byte). Going through the other 139,
+most change nothing: an offset of 1 comes out as the instruction for an offset of 0, a comparison
+that goes the long way round ends up in the same place. To see what was really never tried, a trap
+was put at each of the 110 places the new machine code can come to, one at a time, and the tests run:
+two were never come to, a record held by a record's own field as the last of its holder goes, and a
+record too big for the stock in the midst of what's being let go of. `native_making` has both now, and
+shows records and cases whole, so that which record each is and which case of which choice is seen.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

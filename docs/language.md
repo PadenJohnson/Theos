@@ -1495,6 +1495,31 @@ kind isn't known from the program's types is looked at, and gone by if it's what
 The compiler in Bravo compiling every Bravo file there is went back a million times before
 this, and now six hundred.
 
+**What machine code makes and lets go of itself** (2 January 2027). A record, a case that holds
+things or a list whose parts are values already worked out (written out, out of a place, the
+program's own), a text written out, and an empty list are made by the program's own machine code,
+in the place they're wanted (`maker.rs`: `made_here`, `make_value`), and the last holder of a
+record, a case or a list lets go of it there too. Nobody is asked for the memory: a program has a
+stock of it (`native::Stock`), a pile of blocks for each size from 16 bytes to 512 in sixteens,
+each block's first word saying where the next is. What's let go of goes onto its pile, and the
+next of that size is taken off it, a dozen instructions either way. Rust is asked only when a
+pile is empty (it gives one, then two, then four, up to 64 at once), when so much has been made
+that whoever runs the program is to be asked whether it may have more, and for what's bigger than
+512 bytes. Every block is one of Rust's allocator's, of exactly the size it was asked for, so it
+makes no difference which of the two made a value and which lets go of it. A program that has let
+go of a great deal doesn't keep it from others: the stock is given back when the program is done,
+and each time it has made 16 MB more.
+
+Letting go goes no deeper however deep the value does. What a record holds is let go of from its
+last thing to its first; where it was the last holder of another record or list, that one is gone
+through first, and the record waits: its count, which nobody needs now, says who waits for it, and
+the top half of how many things it has says how many are left. So a row of a hundred thousand,
+each holding the next, takes no memory to let go of. A list of values that's full is moved to
+twice the room the same way, and a list emptied where it is (`name = []`) lets go of what's in it
+and keeps its room. Texts, tables and lists of bytes still have Rust's memory behind them, and are
+Rust's to make and let go of when nobody else holds them; one holder more or fewer is machine
+code's, and so it is for a place whose kind the types don't say.
+
 **Parts that stand alone** (2 January 2027). Everything above still leans on something: on
 memory handed out by the kernel, on Rust for a list made or a text compared, on the
 interpreter when something is out of the ordinary. What memory itself is handed out by can
@@ -1527,7 +1552,8 @@ machine code (`maker.rs`: `Shared`), gone to and come back from, not written out
 the thousands of places that need it.
 
 **What isn't asked of Rust** (24 December 2026). Rust still does for machine code what has no
-code of its own: making a record or a list, comparing texts, a sub-language's word. It's
+code of its own: comparing texts, a sub-language's word, a record or a list made of something
+that isn't worked out yet (until 2 January 2027, any record or list made or let go of). It's
 asked as seldom as can be, since asking costs dozens of times what an instruction does. A
 `let` outside the functions that's a whole number, a number or a truth plain to see
 (`let block = 1024 * 4`) is that value wherever its name stands; other such values (a list

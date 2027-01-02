@@ -55,7 +55,7 @@ const MAGIC: &[u8; 10] = b"BRAVO-MADE";
 /// sums of their own; 20: a record's fields and what a case holds are in one piece of
 /// memory with their count; 21: machine code hands over a record's field to be changed, which
 /// the interpreter has to know how to put back).
-const FORMAT: u16 = 21;
+const FORMAT: u16 = 22;
 /// The processor machine code is made for.
 const PROCESSOR: u8 = if cfg!(target_arch = "aarch64") { 1 } else if cfg!(target_arch = "x86_64") { 2 } else { 0 };
 /// Where the program begins, after the header.
@@ -840,6 +840,7 @@ fn read_back(b: &[u8], apart: Option<&[u8]>, place: &mut dyn FnMut(&[u8]) -> Opt
         chunks: Vec::new(),
         pure: Vec::new(),
         enter: 0,
+        texts: Default::default(),
         stepping: false,
         alone: false,
     };
@@ -872,6 +873,7 @@ fn read_back(b: &[u8], apart: Option<&[u8]>, place: &mut dyn FnMut(&[u8]) -> Opt
     match placed {
         Some(base) => {
             code.enter = base;
+            code.texts = super::native::texts_of(&code);
             for (c, a) in code.chunks.iter_mut().zip(at) {
                 c.native = if a == 0 { 0 } else { base + a - 1 };
             }

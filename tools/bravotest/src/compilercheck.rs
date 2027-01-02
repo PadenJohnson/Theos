@@ -54,6 +54,7 @@ pub fn all(score: &mut Score, folder: &Path) {
     exact_asked(score);
     exact_asm(score);
     exact_machine(score);
+    exact_runs(score);
 }
 
 /// A text with what would break a line of a listing written out (as the part's `on_a_line`).
@@ -1715,6 +1716,18 @@ fn bravo_built_as(source: &str, name: &str, beside: &[(String, String)], process
     match (&made[0], &made[1]) {
         (Value::Bytes(image), Value::List(wrongs)) => Ok((image.0.clone(), wrongs.0.iter().map(|w| String::from(w.text())).collect())),
         _ => Err(String::from("`built` gave something other than bytes and sentences")),
+    }
+}
+
+/// A program's image as the compiler in Bravo makes it for this computer.
+pub fn made_ready(source: &str, name: &str, beside: &[(String, String)], stepping: bool) -> Result<Vec<u8>, String> {
+    let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
+    let numbers = Value::List(Counted::new(crate::host_parts::Items(laid_out().into_iter().map(Value::Whole).collect())));
+    let processor = if cfg!(target_arch = "aarch64") { 1 } else { 2 };
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Whole(processor), Value::Truth(stepping), Value::Truth(false), numbers];
+    match crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet)? {
+        Value::Bytes(image) => Ok(image.0.clone()),
+        _ => Err(String::from("`made_ready` gave something other than bytes")),
     }
 }
 
@@ -4134,6 +4147,40 @@ pub fn exact_machine(score: &mut Score) {
         done.is_ok(),
         || done.clone().err().unwrap_or_default(),
     );
+}
+
+/// The language's tests run as the compiler in Bravo makes them, machine code and all, which is
+/// how Theos runs every program: what they show is what it has to be, and nothing is left held
+/// when they're over; and told "no" at every one of its askings, a program that makes and lets go
+/// of everything there is stops and gives it all back. (`COMPILER_FILES`: those whose names begin
+/// with one of these. That both compilers make the same bytes is another piece's; this one is for
+/// what those bytes do, and for whether that shows a mistake planted in the one in Bravo.)
+pub fn exact_runs(score: &mut Score) {
+    if !wanted("runs") {
+        return;
+    }
+    let begins = std::env::var("COMPILER_FILES").unwrap_or_else(|_| String::from("all"));
+    crate::MADE_BY_BRAVO.store(true, std::sync::atomic::Ordering::Relaxed);
+    let (mut ran, mut wrong) = (0, Vec::new());
+    for (name, path, source) in crate::programs("run") {
+        let short = name.trim_start_matches("run/");
+        if begins != "all" && !begins.split(',').any(|b| short.starts_with(b)) {
+            continue;
+        }
+        let answers = crate::seen::text(path.with_extension("in")).unwrap_or_default();
+        let want = crate::seen::text(path.with_extension("out")).unwrap_or_default();
+        let got = crate::told(&source, true, &answers);
+        let left = crate::held_after(&source, &answers);
+        ran += 1;
+        if got != want {
+            wrong.push(format!("{}: {}", name, crate::differ(&want, &got)));
+        } else if left != 0 {
+            wrong.push(format!("{}: {} bytes more are held after it", name, left));
+        }
+    }
+    score.check(&format!("the compiler in Bravo, what it makes run: {} of the language's tests, each doing what it has to and nothing left held", ran), wrong.is_empty() && ran > 0, || wrong.join("\n"));
+    crate::told_no_anywhere(score, std::env::var("COMPILER_FEWER").ok().and_then(|n| n.parse().ok()).unwrap_or(1));
+    crate::MADE_BY_BRAVO.store(false, std::sync::atomic::Ordering::Relaxed);
 }
 
 pub fn exact_quick(score: &mut Score) {

@@ -703,7 +703,7 @@ impl Checker {
             r.defaults = defaults.clone();
         }
         let constant_types = self.constants.iter().map(|c| c.1.clone()).collect();
-        Code { records, choices: self.choices.clone(), functions, constants, constant_types, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, stepping: false, alone: self.alone }
+        Code { records, choices: self.choices.clone(), functions, constants, constant_types, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, texts: Default::default(), stepping: false, alone: self.alone }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.

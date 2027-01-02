@@ -1,0 +1,31 @@
+first 1 1.5 true none 2 dot
+the program's own -3 0 false a note 2 circle 2.5
+held 1 1.5 true none 4 dot
+held 1 1.5 true none 4 dot
+held 2 1.5 true none 4 dot
+held 2 1.5 true none 4 dot
+held 3 1.5 true none 4 dot
+held 3 1.5 true none 4 dot
+held 4 1.5 true none 4 dot
+held 4 1.5 true none 4 dot
+held 5 1.5 true none 4 dot
+held 5 1.5 true none 4 dot
+(both, (both, (both, dot, 3), 3), 3)
+pair left 2
+20000
+100001
+21
+in 3 side
+160800
+4071227
+1 2 1
+2700
+[300, 6, 3, 8, 4, 16, 8, 128, 64]
+the program's own 6 1.5 true the program's own 2 dot
+10924
+Small(name: "whole", size: 3, big: 1.5, there: true, note: nothing, kids: ["a"], shape: dot)
+Link(value: 7, next: [Link(value: 8, next: [])])
+Holder(first: Small(name: "whole", size: 3, big: 1.5, there: true, note: nothing, kids: ["a"], shape: dot), big: Over(name: "over", a1: 2, a2: 3, a3: 4, a4: 5, a5: 6, a6: 7, a7: 8, a8: 9, a9: 10, a10: 11, a11: 12, a12: 13, a13: 14, a14: 15, a15: 16, a16: 17, a17: 18, a18: 19, a19: 20, a20: 21, a21: 22, a22: 23, a23: 24, a24: 25, a25: 26, a26: 27, a27: 28, a28: 29, a29: 30, a30: 31, a31: 32), last: nothing, shape: pair("left", [1, 2]))
+[circle(0.5), both("both", [dot, dot]), pair("p", [])]
+["one", "two"]
+the program's own

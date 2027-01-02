@@ -99,6 +99,16 @@ pub struct Name {
     pub to: u32,
 }
 
+/// Texts as values, one after another in memory, for machine code to take.
+#[derive(Clone, Default)]
+pub struct Texts(pub Vec<super::run::Value>);
+
+impl core::fmt::Debug for Texts {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        write!(f, "{} texts", self.0.len())
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Code {
     pub records: Vec<RecordInfo>,
@@ -124,6 +134,9 @@ pub struct Code {
     pub pure: Vec<bool>,
     /// Where the program's machine code is gone into, if it has any (`native.rs`).
     pub enter: usize,
+    /// The texts written out in it that its machine code puts somewhere (`native::texts_of`),
+    /// if it has any.
+    pub texts: Texts,
     /// It was made to be stepped through: every line begins with `Ins::Line`.
     pub stepping: bool,
     /// It's one of Theos's own parts that stand alone: nothing but whole numbers, the words

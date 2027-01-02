@@ -81,6 +81,14 @@ pub struct Ctx {
     /// How many rounds `left` was when it was last filled up, which machine code has no need
     /// to know: what's gone of them is what's been done (`run::more_rounds`).
     pub given: u64,
+    /// The program's stock of memory (`Stock`), which machine code takes the records and lists
+    /// it makes from and gives back to; and four words of room for the shared pieces to put
+    /// something aside in while they call Rust, or have no register left for it.
+    pub stock: *mut Stock,
+    pub aside: [u64; 4],
+    /// The texts written out in the program that machine code puts somewhere (`texts_of`), each
+    /// as a value to be held once more.
+    pub texts: *const Value,
 }
 
 impl Ctx {
@@ -88,7 +96,7 @@ impl Ctx {
     /// at and no end to its rounds. (It's made only of what asks for none of them: `alone.rs`.)
     #[allow(dead_code)]
     pub const fn alone() -> Ctx {
-        Ctx { left: 0, made: 0, room: 0, calls: core::ptr::null_mut(), limit: core::ptr::null_mut(), help: 0, code: core::ptr::null(), constants: core::ptr::null(), constants_len: 0, bytes: 0, budget: 0, machine: 0, can: 0, nought: core::ptr::null(), maths: 0, straight: 0, given: 0 }
+        Ctx { left: 0, made: 0, room: 0, calls: core::ptr::null_mut(), limit: core::ptr::null_mut(), help: 0, code: core::ptr::null(), constants: core::ptr::null(), constants_len: 0, bytes: 0, budget: 0, machine: 0, can: 0, nought: core::ptr::null(), maths: 0, straight: 0, given: 0, stock: core::ptr::null_mut(), aside: [0; 4], texts: core::ptr::null() }
     }
 
     /// (And that about to be gone into: how many calls it may make, where they're noted, and
@@ -118,6 +126,105 @@ pub(super) fn may(ctx: &mut Ctx, bytes: u64) -> bool {
 /// it goes for anything out of the ordinary.
 pub static NOUGHT: [u64; 16] = [0; 16];
 
+/// The sizes of memory a program keeps a stock of: every multiple of sixteen bytes up to this.
+/// What a record takes, and a case, is such a number of bytes (`share::Row`: sixteen, and sixteen
+/// more for each thing in it), and so is a list's head (`share::Counted`) and the room for its
+/// items.
+pub const STOCKED: usize = 512;
+
+/// Memory a program has let go of and may have again, without asking anybody: a pile for each
+/// size, each block's first word saying where the next one is. Machine code takes from it and
+/// gives to it (`maker.rs`, `Shared`); Rust fills it when there's none of a size, and has it all
+/// back when the program is done, or has made so much that it may be keeping a lot (`lend`). A
+/// block is only ever memory as Rust's allocator handed it out, of exactly that size: so it
+/// doesn't matter which of the two made something and which lets go of it.
+#[repr(C)]
+pub struct Stock {
+    /// For each size (in sixteens): the first block, and how many Rust gets at once the next time
+    /// there are none.
+    piles: [[usize; 2]; STOCKED / 16 + 1],
+    /// How many more times memory is asked about before it's all given back.
+    asked: u32,
+}
+
+/// The most blocks of a size got at once.
+const AT_ONCE: usize = 64;
+/// How many askings for more memory (`run::ASK_ROOM`, 64 KB each) a stock is kept over: 16 MB made.
+const KEPT_OVER: u32 = 256;
+
+impl Stock {
+    pub const fn new() -> Stock {
+        Stock { piles: [[0; 2]; STOCKED / 16 + 1], asked: KEPT_OVER }
+    }
+
+    fn layout(size: usize) -> core::alloc::Layout {
+        // SAFETY: eight is a power of two, and the sizes are small.
+        unsafe { core::alloc::Layout::from_size_align_unchecked(size, 8) }
+    }
+
+    /// A block of a size (a multiple of sixteen, sixteen to `STOCKED`): from the stock, which is
+    /// filled first if there are none. A program that wants one gets one; one that goes on
+    /// wanting them gets twice as many each time.
+    pub fn take(&mut self, size: usize) -> usize {
+        self.fill(size);
+        let Some(pile) = self.piles.get_mut(size / 16).filter(|pile| pile[0] != 0) else { return 0 };
+        let block = pile[0];
+        // SAFETY: a block in the pile has where the next is in its first word.
+        pile[0] = unsafe { (block as *const usize).read() };
+        block
+    }
+
+    /// Some of a size got, if it's one that's kept and there are none.
+    fn fill(&mut self, size: usize) {
+        let Some(pile) = self.piles.get_mut(size / 16).filter(|_| size >= 16 && size % 16 == 0) else { return };
+        if pile[0] == 0 {
+            let many = pile[1].max(1);
+            pile[1] = (many * 2).min(AT_ONCE);
+            for _ in 0..many {
+                let layout = Stock::layout(size);
+                // SAFETY: the layout isn't nought bytes long.
+                let block = unsafe { alloc::alloc::alloc(layout) } as *mut usize;
+                if block.is_null() {
+                    alloc::alloc::handle_alloc_error(layout);
+                }
+                // SAFETY: just handed out, and at least sixteen bytes.
+                unsafe { block.write(pile[0]) };
+                pile[0] = block as usize;
+            }
+        }
+    }
+
+    /// Everything in it given back to Rust's allocator.
+    fn clear(&mut self) {
+        for (k, pile) in self.piles.iter_mut().enumerate() {
+            while pile[0] != 0 {
+                let block = pile[0] as *mut usize;
+                // SAFETY: the stock's own, of this size, as the allocator handed it out.
+                unsafe {
+                    pile[0] = block.read();
+                    alloc::alloc::dealloc(block.cast(), Stock::layout(k * 16));
+                }
+            }
+        }
+    }
+
+    /// Memory is being asked about (`run::more_room`): every so often everything here is given
+    /// back, so that a program which has let go of a great deal doesn't keep it from others.
+    pub(super) fn lend(&mut self) {
+        self.asked -= 1;
+        if self.asked == 0 {
+            self.asked = KEPT_OVER;
+            self.clear();
+        }
+    }
+}
+
+impl Drop for Stock {
+    fn drop(&mut self) {
+        self.clear();
+    }
+}
+
 pub(super) const CTX_MADE: u32 = 8;
 pub(super) const CTX_ROOM: u32 = 16;
 pub(super) const CTX_CALLS: u32 = 24;
@@ -128,6 +235,13 @@ pub(super) const CTX_CAN: u32 = 96;
 pub(super) const CTX_NOUGHT: u32 = 104;
 pub(super) const CTX_MATHS: u32 = 112;
 pub(super) const CTX_STRAIGHT: u32 = 120;
+pub(super) const CTX_BYTES: u32 = 72;
+pub(super) const CTX_BUDGET: u32 = 80;
+pub(super) const CTX_STOCK: u32 = 136;
+/// (What a call of Rust from a shared piece answers is in the first.)
+pub(super) const CTX_ASIDE: u32 = 144;
+pub(super) const CTX_TEXTS: u32 = 176;
+const _: () = assert!(core::mem::offset_of!(Ctx, bytes) == CTX_BYTES as usize && core::mem::offset_of!(Ctx, budget) == CTX_BUDGET as usize && core::mem::offset_of!(Ctx, stock) == CTX_STOCK as usize && core::mem::offset_of!(Ctx, aside) == CTX_ASIDE as usize && core::mem::offset_of!(Ctx, texts) == CTX_TEXTS as usize);
 const _: () = assert!(core::mem::offset_of!(Ctx, maths) == CTX_MATHS as usize && core::mem::offset_of!(Ctx, straight) == CTX_STRAIGHT as usize);
 
 /// What the processor can do that not every processor machine code is made for can, a bit
@@ -177,6 +291,22 @@ pub fn helps(e: &Expr) -> bool {
         Expr::Local(_) | Expr::Take(_) => false,
         x => part(x),
     }
+}
+
+/// The texts written out in a tree that machine code makes the value of itself
+/// (`maker.rs`: `make_value`): the tree, or the parts of a record, a case or a list.
+pub fn texts_in(e: &Expr) -> impl Iterator<Item = &Counted<alloc::string::String>> {
+    let of: &[Expr] = match e {
+        Expr::Record(_, of) | Expr::Case(_, _, of) | Expr::List(of) if helps(e) => of,
+        Expr::Text(_) => core::slice::from_ref(e),
+        _ => &[],
+    };
+    of.iter().filter_map(|x| if let Expr::Text(t) = x { Some(t) } else { None })
+}
+
+/// All of a program's, in order: a chunk after another, a tree after another.
+pub fn texts_of(code: &Code) -> super::code::Texts {
+    super::code::Texts(code.chunks.iter().flat_map(|c| &c.exprs).flat_map(texts_in).map(|t| Value::Text(t.clone())).collect())
 }
 
 /// `remove(change l, count(l))` as `Ins::Do` has it: the last item of one of the function's
@@ -325,16 +455,6 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
                 }
             }
         }
-        STRAIGHT_EMPTY => {
-            let bytes = super::run::HEAD as u64;
-            // SAFETY: a place of the frame.
-            let place = unsafe { &mut *frame.add(first) };
-            if !matches!(place, Value::Nothing) || !may(ctx, bytes) {
-                return 2;
-            }
-            *place = Value::List(Counted::new(Items(Vec::new())));
-            1
-        }
         STRAIGHT_READ..=STRAIGHT_READ_LAST => {
             // SAFETY: places of the frame (the place after the second is one too: the
             // instruction names the first of two working places in a row).
@@ -375,7 +495,6 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
 /// The comparisons `straight` is asked for, by their numbers (and six on, with a constant).
 pub(super) const STRAIGHT: [Op; 6] = [Op::Eq, Op::Ne, Op::LtT, Op::LeT, Op::GtT, Op::GeT];
 pub(super) const STRAIGHT_JOIN: u64 = 12;
-pub(super) const STRAIGHT_EMPTY: u64 = 13;
 /// A number read out of bytes: 14, and one more for the highest byte first, and two more
 /// for a number with a sign.
 pub(super) const STRAIGHT_READ: u64 = 14;
@@ -394,7 +513,7 @@ pub mod asked {
     use alloc::vec::Vec;
     use core::sync::atomic::{AtomicBool, AtomicU64, Ordering::Acquire, Ordering::Relaxed, Ordering::Release};
 
-    use super::{Code, Ins};
+    use super::{Code, Counted, Ins, Row};
 
     type Seen = BTreeMap<(usize, u64, usize, usize), (u64, String)>;
     static BUSY: AtomicBool = AtomicBool::new(false);
@@ -412,8 +531,61 @@ pub mod asked {
         out
     }
 
-    pub fn let_go() {
+    pub fn let_go(v: &super::Value) {
         LET_GO.fetch_add(1, Relaxed);
+        // What it is, how big, and what's let go of with it: how many texts, lists, records and
+        // other things whose last holder it is.
+        let size = |bytes: usize| if bytes > 512 { 999 } else { bytes.div_ceil(16) as u32 };
+        let last = |x: &super::Value| match x {
+            super::Value::Text(t) => if Counted::alone(t) { 1 } else { 0 },
+            super::Value::List(t) => if Counted::alone(t) { 10 } else { 0 },
+            super::Value::Record(_, t) | super::Value::Case(_, _, Some(t)) => if Row::alone(t) { 100 } else { 0 },
+            super::Value::Nothing | super::Value::Whole(_) | super::Value::Number(_) | super::Value::Truth(_) => 0,
+            _ => 1000,
+        };
+        let inside = |of: &[super::Value]| of.iter().map(last).fold([0u32; 4], |mut n, x| { match x { 1 => n[0] = 1, 10 => n[1] = 1, 100 => n[2] = 1, 1000 => n[3] = 1, _ => {} } n });
+        let alone = last(v) != 0;
+        let (kind, size, inside) = match v {
+            super::Value::Text(t) => ("text", size(t.capacity()), [0; 4]),
+            super::Value::List(t) => ("list", size(t.0.capacity() * 16), inside(&t.0)),
+            super::Value::Record(_, t) => ("record", size(t.len() * 16), inside(t)),
+            super::Value::Case(_, _, Some(t)) => ("case", size(t.len() * 16), inside(t)),
+            super::Value::Bytes(_) => ("bytes", 0, [0; 4]),
+            super::Value::Int16s(_) | super::Value::Int32s(_) => ("numbers", 0, [0; 4]),
+            super::Value::Table(_) => ("table", 0, [0; 4]),
+            _ => ("other", 0, [0; 4]),
+        };
+        while BUSY.swap(true, Acquire) {
+            core::hint::spin_loop();
+        }
+        // SAFETY: one at a time (`BUSY`).
+        *unsafe { &mut *core::ptr::addr_of_mut!(WENT) }.entry((kind, alone, size, inside)).or_insert(0) += 1;
+        BUSY.store(false, Release);
+    }
+
+    static mut WENT: BTreeMap<(&'static str, bool, u32, [u32; 4]), u64> = BTreeMap::new();
+
+    /// What was let go of since this was last called, the most first: how many times, what it was
+    /// (its last holder's or not), how many sixteens of bytes it had room for (999: many), and
+    /// whether it was the last holder of a text, a list, a record, anything else.
+    pub fn went() -> Vec<(u64, String)> {
+        // SAFETY: as above.
+        let mut all: Vec<(u64, String)> = core::mem::take(unsafe { &mut *core::ptr::addr_of_mut!(WENT) }).into_iter().map(|((kind, alone, size, i), n)| (n, format!("{} {} of {} with {:?}", if alone { "last" } else { "not last" }, kind, size, i))).collect();
+        all.sort_by(|a, b| b.0.cmp(&a.0));
+        all
+    }
+
+    /// Memory asked for (`asking`: because it was time to ask whether there may be more).
+    pub fn stocked(asking: bool) {
+        STOCKS[asking as usize].fetch_add(1, Relaxed);
+    }
+
+    static STOCKS: [AtomicU64; 2] = [AtomicU64::new(0), AtomicU64::new(0)];
+
+    /// How many times there was none of a size in stock, and how many it was time to ask, since
+    /// this was last called.
+    pub fn stocks() -> [u64; 2] {
+        [STOCKS[0].swap(0, Relaxed), STOCKS[1].swap(0, Relaxed)]
     }
 
     /// More rounds asked for.
@@ -567,12 +739,37 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
         // A place's value let go of, whoever else counts it (`Shared::let_go`): `frame` is
         // the place itself.
         #[cfg(feature = "counted")]
-        asked::let_go();
+        // SAFETY: as above.
+        asked::let_go(unsafe { &*frame });
         // SAFETY: a place of a frame, as the caller promises.
         unsafe { *frame = Value::Nothing };
         return 0;
     }
     let ctx = unsafe { &mut *ctx };
+    if which == HELP_STOCK << 56 {
+        // There's none of a size in stock, or what's to be made has to be asked about first
+        // (`frame` says both: the size, and in its top half how many bytes to count, or nought if
+        // they've been counted). A block, or nought if there's to be none.
+        let (size, counted) = (frame as u64 & 0xFFFF_FFFF, frame as u64 >> 32);
+        #[cfg(feature = "counted")]
+        asked::stocked(counted != 0);
+        ctx.aside[0] = 0;
+        if counted == 0 || may(ctx, counted) {
+            // SAFETY: the stock of the program that went into this machine code, which touches
+            // nothing of it until machine code is back.
+            ctx.aside[0] = unsafe { (*ctx.stock).take(size as usize) } as u64;
+        }
+        return 0;
+    }
+    if which == HELP_BIG << 56 {
+        // A list's room (or a record) that's too big to be kept in stock, given back: where it is,
+        // and how many bytes are in the second word put aside.
+        let size = ctx.aside[1] as usize;
+        // SAFETY: as Rust's allocator handed it out: a list's room, sixteen bytes for each item it
+        // had room for, or a record's memory; and nobody has it any more.
+        unsafe { alloc::alloc::dealloc(frame.cast(), Stock::layout(size)) };
+        return 0;
+    }
     if which == HELP_ROUND << 56 {
         // The rounds machine code was given are done: may there be more?
         #[cfg(feature = "counted")]
@@ -676,6 +873,9 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
             } else if own.0.len() == own.0.capacity() {
                 own.0.reserve(1);
             }
+            // (The next list to want this much room has it without asking: `Shared::grow_list`.)
+            // SAFETY: as for `HELP_STOCK`.
+            unsafe { (*ctx.stock).fill(own.0.len().max(4) * 2 * super::run::VALUE) };
             return 0;
         }
         // What's about to be changed made this program's own (`HELP_OWN`), counted as the
@@ -866,6 +1066,10 @@ pub(super) const HELP_OWN: u64 = 7;
 /// asked whether to carry on, as the interpreter asks it (`run::more_rounds`). Nothing's
 /// answered: if there are any, they're there.
 pub(super) const HELP_ROUND: u64 = 8;
+/// And memory: a block of a size there's none of in stock (`Stock`), and one too big for it given
+/// back. What they're about is where the place's address would be, and in `Ctx::aside`.
+pub(super) const HELP_STOCK: u64 = 9;
+pub(super) const HELP_BIG: u64 = 10;
 /// What's said of a table's next entry (`Ins::EntryNext`, asked as `HELP_INS`) when there are no
 /// more.
 pub(super) const NO_MORE: u64 = 2;
@@ -962,10 +1166,16 @@ pub struct Layout {
     pub case_at: u32,
     /// And where its choice's number is (two bytes).
     pub choice_at: u8,
+    /// The byte that says a place holds a record, and where in the place the record's number is
+    /// (four bytes); and the one for a colour, the only kind besides those above that's in the
+    /// place itself: whatever isn't one of them is held somewhere else, and counted there.
+    pub record: u8,
+    pub record_at: u8,
+    pub colour: u8,
 }
 
 /// How many bytes a layout takes, kept with machine code (`image.rs`).
-pub const LAYOUT_BYTES: usize = 40;
+pub const LAYOUT_BYTES: usize = 44;
 
 impl Layout {
     /// As bytes, to be kept with machine code made for it (`image.rs`), and back.
@@ -980,6 +1190,9 @@ impl Layout {
         b[37] = self.choice_at;
         b[38] = self.fields as u8;
         b[39] = self.fields_len as u8;
+        b[40] = self.record;
+        b[41] = self.record_at;
+        b[42] = self.colour;
         b
     }
     /// As the compiler in Bravo is told it: a row of numbers, in the order `layout_of` in
@@ -987,7 +1200,7 @@ impl Layout {
     #[allow(dead_code)]
     pub fn to_numbers(&self) -> Vec<i64> {
         let bytes = [self.whole, self.number, self.truth, self.nothing, self.list, self.bytes, self.int16, self.int32, self.case].map(i64::from);
-        let places = [self.items, self.len, self.room, self.b_items, self.b_len, self.b_room, self.case_at, self.choice_at as u32, self.fields, self.fields_len].map(i64::from);
+        let places = [self.items, self.len, self.room, self.b_items, self.b_len, self.b_room, self.case_at, self.choice_at as u32, self.fields, self.fields_len, self.record as u32, self.record_at as u32, self.colour as u32].map(i64::from);
         bytes.into_iter().chain(places).collect()
     }
 
@@ -1013,9 +1226,18 @@ impl Layout {
             choice_at: b[37],
             fields: b[38] as u32,
             fields_len: b[39] as u32,
+            record: b[40],
+            record_at: b[41],
+            colour: b[42],
         }
     }
 }
+
+/// Where the items of a list with no room are said to be, and how big a list's head is (the count
+/// of who holds it, and its `Vec`).
+pub(super) const NO_ROOM: i64 = 8;
+pub(super) const LIST_HEAD: u32 = 32;
+const _: () = assert!(super::share::counted_size::<Items>() == LIST_HEAD as usize || core::mem::size_of::<usize>() != 8);
 
 /// How big a value is, where what it holds is, and where a truth's is.
 pub(super) const VALUE: u32 = 16;
@@ -1161,6 +1383,30 @@ pub fn layout() -> Option<Layout> {
     if [2usize, 4, 6].into_iter().filter(|at| pair(&holding, *at) == 0x5678).count() != 1 || choice_at == case_at {
         return None;
     }
+    // A record's number: four bytes, in the place of it every record has it in, and nothing else
+    // in its first eight but the byte that says it's one; and what isn't held anywhere else.
+    let numbered = Value::Record(0x1234_5678, row.clone());
+    let four = |v: &Value, at: usize| -> u32 {
+        // SAFETY: the last four of a record's first eight bytes: its number, written when it was
+        // made (the only place for four bytes in a row beside the byte of its kind).
+        unsafe { ((v as *const Value as *const u8).add(at) as *const u32).read_unaligned() }
+    };
+    let (rec, colour) = (byte(&record, 0), byte(&Value::Colour(7), 0));
+    if byte(&numbered, 0) != rec || four(&numbered, 4) != 0x1234_5678 || rec == colour {
+        return None;
+    }
+    let others = [nothing, tags.0, tags.1, tags.2, kind, b_kind, more[0], more[1], case, byte(&Value::Text(Counted::new(alloc::string::String::new())), 0), byte(&Value::Table(Counted::new(super::run::Entries::default())), 0)];
+    if others.contains(&rec) || others.contains(&colour) {
+        return None;
+    }
+    // (An empty list: no room, no items, and for where they'd be something that isn't nought,
+    // `Vec`'s word for a list with no room. Machine code makes one by writing that.)
+    let none = Counted::new(Items(Vec::new()));
+    // SAFETY: as for the list above.
+    let w: [usize; 4] = unsafe { (Counted::address(&none) as *const [usize; 4]).read() };
+    if w[items] != NO_ROOM as usize || w[len] != 0 || w[room] != 0 || core::mem::align_of::<Value>() != 8 {
+        return None;
+    }
     Some(Layout {
         whole: tags.0,
         number: tags.1,
@@ -1181,6 +1427,9 @@ pub fn layout() -> Option<Layout> {
         choice_at: choice_at as u8,
         fields: ROW_ITEMS as u32,
         fields_len: ROW_LEN as u32,
+        record: rec,
+        record_at: 4,
+        colour,
     })
 }
 

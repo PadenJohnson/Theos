@@ -858,6 +858,8 @@ pub(super) struct Machine<'a> {
     /// a way back into machine code).
     calls: Vec<super::native::Called>,
     plain: bool,
+    /// The memory machine code has let go of and may have again (`native::Stock`).
+    stock: super::native::Stock,
     /// What stopped a tree that machine code had this machine work out (`helped`): machine
     /// code hands the instruction back, and the interpreter stops with this there, the
     /// tree not worked out a second time.
@@ -1309,6 +1311,7 @@ pub(super) fn more_room(ctx: &mut super::native::Ctx, bytes: u64) -> bool {
     let m = unsafe { &mut *(ctx.machine as *mut Machine<'_>) };
     m.room.made = m.room.made.saturating_add(ctx.bytes as usize);
     ctx.bytes = 0;
+    m.stock.lend();
     let may = m.room.takes(bytes as usize);
     ctx.budget = ASK_ROOM.saturating_sub(m.room.made) as u64;
     match may {
@@ -2081,6 +2084,7 @@ impl<'a> Machine<'a> {
             steps: 0,
             calls: Vec::new(),
             plain: false,
+            stock: super::native::Stock::new(),
             handed: None,
             #[cfg(feature = "watched")]
             believed: BTreeMap::new(),
@@ -3035,6 +3039,9 @@ impl<'a> Machine<'a> {
                             maths: super::kit::maths_number as *const () as usize,
                             straight: super::native::straight as *const () as usize,
                             given: rounds,
+                            stock: &mut self.stock,
+                            aside: [0; 4],
+                            texts: code.texts.0.as_ptr(),
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's

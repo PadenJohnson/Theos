@@ -2,13 +2,13 @@
 # The compiler in Bravo held to the one in Rust (`bravotest compiler`), in pieces that run
 # side by side (tools/share.py compiler [PIECES]): the same checks of the same programs.
 # PIECES: values,lines,apps,quick (shared out in SHARDS, 12 unless said) and words, tree,
-# form, declared, files, asm (a job each); all of them unless said. What's set for a run
+# form, declared, files, asm, runs (a job each); all of them unless said. What's set for a run
 # (COMPILER_FEWER, COMPILER_QUICK) is every job's.
 host=$(uname -m)-unknown-linux-gnu; tool=tools/bravotest/target/$host/release/bravotest
 echo "before :: cd tools/bravotest && cargo build -q --release --target $host --bin bravotest"
 echo "built :: $tool"
 set=""; for v in COMPILER_FEWER COMPILER_QUICK; do [ -n "${!v:-}" ] && set="$set$v=${!v} "; done
-pieces=${1:-words,tree,form,declared,files,asm,values,lines,apps,quick}; n=${SHARDS:-12}
+pieces=${1:-words,tree,form,declared,files,asm,runs,values,lines,apps,quick}; n=${SHARDS:-12}
 big=$(echo "$pieces" | tr , '\n' | grep -xE 'values|lines|apps|quick' | paste -sd,)
 [ -n "$big" ] && for k in $(seq 0 $((n - 1))); do echo "compiler-${big//,/-}-$k-of-$n minutes=3 :: ${set}COMPILER_ONLY=$big COMPILER_SHARD=$k/$n $tool compiler"; done
 for one in $(echo "$pieces" | tr , ' '); do

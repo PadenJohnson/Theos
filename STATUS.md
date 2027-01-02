@@ -41,7 +41,7 @@ has to be carried back by hand. So the goal is measured from that side too:
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
    found in words. (Today: the Terminal's `selftest`, 51 checks, and since 1 January 2027
    `build test`: some 7,800 questions to 49 parts and 260 programs of the language's tests.
-   1,791 run on Linux.)
+   1,796 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -243,6 +243,22 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Step 5: records and lists made and let go of by Bravo's own machine code** (2 January 2027).
+  What a program makes has been Rust's to make, count and let go of since the first day: 122
+  million askings in the largest run there is, the compiler compiling every Bravo file. Now
+  machine code makes records, cases, lists and texts written out, moves a full list to more
+  room, and lets go of them however deep they go, from a stock of memory of its own that Rust
+  fills 190,000 times in that run and gets back when the program ends: 20.6 million askings are
+  left, most of them for texts. Anything can be put into an item, a
+  field or the end of a list by it, whatever its kind. The compiler in Bravo is a tenth quicker by
+  it on the Pi 5 (33.3 seconds for 36.7) and a seventh on the Pi 4 (85 for 99), for a twentieth
+  more machine code. In both makers, every byte alike for 86 programs on both kinds of
+  processor; the language's 147 tests now also run as the compiler in Bravo makes them
+  (`COMPILER_ONLY=runs`), nothing left held after any, and one that makes everything there is
+  is told "no more memory" at every one of its askings. Texts put together, tables and lists of
+  bytes are Rust's still, and so are the blocks the stock is filled with.
+  (`src/bravo/maker.rs`, `compiler_native.bravo`, `compiler_make.bravo`; docs/language.md,
+  "What machine code makes and lets go of itself".)
 - **Step 5: the kernel's memory handed out by Bravo, with nothing under it** (2 January 2027).
   The first piece of Bravo that stands on nothing but the processor: the allocator for blocks
   over 4 KiB (`src/parts/heap.bravo`), which the kernel's heap has gone by since its first
@@ -275,7 +291,7 @@ Newest first; each has its account, with figures, in
   byte alike: loops that change a list's items, something held twice and about to be changed,
   steps worked out, tables gone through, comparisons of a value whose kind isn't known, and
   asking whoever runs a program whether it may go on. It isn't quicker by it (an instruction
-  costs the interpreter little more): it's the way to having none. What's left of step 5 is
+  costs the interpreter little more): it's the way to having none. What was left of step 5 was
   what machine code asks of Rust, 62 million times in that run: records and lists made,
   counted and let go of. That wants memory in Bravo, which is next. (`src/bravo/maker.rs`,
   `src/parts/compiler_make.bravo`; docs/language.md, "Gone on with, not gone back from".)
@@ -1924,8 +1940,9 @@ from here:
 2. **Its speed**, which decides how soon that can be: it takes some five times as long as
    the Rust does (36 seconds for every Bravo file there is, 2.6 for itself). *Done 1 January
    2027:* hardly anything of its work is left to the interpreter (616 times in that run, where
-   it was 17 million at first). What's left is what machine code asks of Rust: records
-   and lists made, room got, things let go of, 62 million times in that run. Step 5b below.
+   it was 17 million at first). *Done 2 January:* records and lists are made and let go of by
+   machine code itself, where Rust was asked 122 million times in that run; 20.6 million
+   askings are left (33 seconds for every file now). Step 5b below.
 3. *Done 1 January 2027:* **step 3, begun**: a changed part is asked what the one before it
    was asked, before `build` uses it, and `build test` runs the language's tests on Theos. *The
    same day:* better questions for the parts that read long data. Left: the PDF reader's, which
@@ -1938,14 +1955,17 @@ from here:
 6. *Done 1 January 2027, for the work the compiler does:* **step 5a, every instruction as
    machine code**. Left of it: the kinds the account names, seldom come to.
 7. **Step 5b: memory in Bravo**: records, lists, texts and tables made, counted and given back
-   by code that's Bravo's own, on an allocator in Bravo. *Done 2 January 2027:* the allocator.
-   What's left is what would make the compiler quicker too (2).
+   by code that's Bravo's own, on an allocator in Bravo. *Done 2 January 2027:* the allocator, and records and lists made
+   and let go of by machine code. Left: texts put together, tables, lists of bytes; a list
+   copied because something else holds it too; "is this in that list" and adding to a list
+   inside a record (ten million askings between them); and the small blocks, up to 4 KiB, which
+   both the kernel and a program's stock still get from lists in Rust.
 
 **The next 16 hours, as recommended and begun on 2 January 2027**: (1) the history, step 5a and the
 questions checked, pushed and on the stick (*done*); (2) **an allocator in Bravo**, compiled to stand alone,
 held to the Rust one on recorded real requests, step 5b's first piece (*done*); (3) **records, then lists and
 texts, made and given back by Bravo's own machine code**, which is what makes the compiler
-quicker too; (4) the programs Theos ships, built on Theos (what's left of step 2); (5) more of
+quicker too (*done for records, lists and texts written out*); (4) the programs Theos ships, built on Theos (what's left of step 2); (5) more of
 the checks run on Theos (step 3); (6) everything checked on both Pis, pushed, and on the stick. If time
 runs short, (5) goes first, then (4).
 

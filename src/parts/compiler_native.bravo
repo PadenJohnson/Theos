@@ -36,6 +36,9 @@ function layout_of(n: list of whole) returns Layout
         choice_at: n[17],
         fields: n[18],
         fields_many: n[19],
+        k_record: n[20],
+        number_at: n[21],
+        k_colour: n[22],
     )
 end
 
@@ -61,19 +64,70 @@ function layout_bytes(lay: Layout) returns list of byte
     add(change out, lay.choice_at)
     add(change out, lay.fields)
     add(change out, lay.fields_many)
+    add(change out, lay.k_record)
+    add(change out, lay.number_at)
+    add(change out, lay.k_colour)
+    add(change out, 0)
     return out
 end
 
 -- ---- the pieces every function shares ----------------------------------------------------
 
--- What the place whose address is in register 3 holds let go of: something counted (one
--- holder fewer; Rust does it for the last holder, and for a count other cores may be counting
--- too), or nothing, or something plain. The place holds nothing after. And the same for a
--- place that may hold anything, where something plain is left as it is.
+-- Go to, if the byte in register `r` says a value is a whole number, a number or a truth; or if
+-- it says it's nothing, or a colour: none of them is held anywhere else, or counted.
+function if_plain(change a: Asm, lay: Layout, r: whole, l: whole)
+    var plain = [lay.k_whole, lay.k_number, lay.k_truth]
+    sort(change plain)
+    if plain is [0, 1, 2] then
+        do_if_compared_k(change a, c_lt, r, 3, l)
+    else
+        for each kind in plain
+            do_if_compared_k(change a, c_eq, r, kind, l)
+        end
+    end
+    do_if_compared_k(change a, c_eq, r, lay.k_nothing, l)
+    do_if_compared_k(change a, c_eq, r, lay.k_colour, l)
+end
+
+-- The thing at the address in register 3 let go of: to `next` once it is, to `final` if this was
+-- its last holder (or that isn't known).
+function one_let_go(change a: Asm, lay: Layout, next: whole, final: whole)
+    do_load_sized(change a, 0, 3, 0, 1)
+    if_plain(change a, lay, 0, next)
+    do_load_at(change a, 3, 3, held_at)
+    do_if_zero(change a, 3, true, next)
+    do_load_at(change a, 0, 3, 0)
+    do_if_compared_k(change a, c_lt, 0, 2, final)
+    do_less_one(change a, 0, 0)
+    do_store_at(change a, 3, 0, 0)
+    do_jump(change a, next)
+end
+
+-- A block whose address is in a register put in the stock, its size in register 2.
+function put_in_stock(change a: Asm, block: whole)
+    do_load_at(change a, 0, at_ctx, ctx_stock)
+    do_wrap3(change a, sum_add, 2, 2, 0)
+    do_load_at(change a, 0, 2, 0)
+    do_store_at(change a, block, 0, 0)
+    do_store_at(change a, 2, 0, block)
+end
+
+-- What the place whose address is in register 3 holds let go of: something counted (one holder
+-- fewer), or nothing, or something plain. The place holds nothing after. And the same for a place
+-- that may hold anything, where something plain is left as it is. And the emptying of a list, which
+-- lets go of what's in it.
+--
+-- The last holder of a record, a case or a list lets go of everything in it, and its memory goes
+-- to the program's stock. Something in it whose last holder that was is let go of likewise, before
+-- the rest: a record waits, its count's word saying who waits for it (nought: nobody) and the top
+-- half of how many things it has saying how many are left; so this goes no deeper however deep
+-- they do, and asks for no memory. Texts, tables and lists of bytes are Rust's to let go of, and
+-- so is something other cores may be counting.
 function shared_letting_go(change a: Asm, lay: Layout, s: Shared)
     let done = code_label(change a)
     let final = code_label(change a)
     let bare = code_label(change a)
+    let counted = code_label(change a)
     code_bind(change a, s.let_go)
     do_load_sized(change a, 0, 3, 0, 1)
     do_if_compared_k(change a, c_eq, 0, lay.k_nothing, done)
@@ -90,6 +144,7 @@ function shared_letting_go(change a: Asm, lay: Layout, s: Shared)
             do_if_compared_k(change a, c_eq, 0, kind, bare)
         end
     end
+    code_bind(change a, counted)
     do_load_at(change a, 1, 3, held_at)
     -- (A case that holds nothing: nothing to let go of.)
     do_if_zero(change a, 1, true, bare)
@@ -102,18 +157,432 @@ function shared_letting_go(change a: Asm, lay: Layout, s: Shared)
     do_store_kind_at(change a, 3, 0, lay.k_nothing)
     code_bind(change a, done)
     do_back(change a)
-    code_bind(change a, final)
-    do_help_place(change a, help_let_go)
-    do_back(change a)
-    let left = code_label(change a)
     code_bind(change a, s.let_go_any)
     do_load_sized(change a, 0, 3, 0, 1)
-    for each kind in [lay.k_nothing, lay.k_whole, lay.k_number, lay.k_truth]
-        do_if_compared_k(change a, c_eq, 0, kind, left)
+    for each kind in [lay.k_nothing, lay.k_whole, lay.k_number, lay.k_truth, lay.k_colour]
+        do_if_compared_k(change a, c_eq, 0, kind, done)
     end
+    do_jump(change a, counted)
+    last_let_go(change a, lay, s, final, done)
+end
+
+-- The last holder (or a count other cores may be changing): the value's address in register 1,
+-- its count in 0.
+function last_let_go(change a: Asm, lay: Layout, s: Shared, final: whole, done: whole)
+    let by_rust = code_label(change a)
+    let row = code_label(change a)
+    let row_in = code_label(change a)
+    let fields = code_label(change a)
+    let deeper = code_label(change a)
+    let aside = code_label(change a)
+    let go_on = code_label(change a)
+    let row_done = code_label(change a)
+    let big_row = code_label(change a)
+    let next = code_label(change a)
+    let listed = code_label(change a)
+    let list_in = code_label(change a)
+    let items = code_label(change a)
+    let item_final = code_label(change a)
+    let item_rust = code_label(change a)
+    let list_to_row = code_label(change a)
+    let list_to_list = code_label(change a)
+    let list_on = code_label(change a)
+    let list_done = code_label(change a)
+    let head = code_label(change a)
+    let big_list = code_label(change a)
+    let emptied = code_label(change a)
+    code_bind(change a, final)
+    do_if_compared_k(change a, c_ne, 0, 1, by_rust)
+    do_load_sized(change a, 0, 3, 0, 1)
+    do_if_compared_k(change a, c_eq, 0, lay.k_list, listed)
+    do_if_compared_k(change a, c_eq, 0, lay.k_record, row)
+    do_if_compared_k(change a, c_eq, 0, lay.k_case, row)
+    code_bind(change a, by_rust)
     do_help_place(change a, help_let_go)
-    code_bind(change a, left)
     do_back(change a)
+    -- (From here on: what's being let go of is in register 1, how many of its things are left in
+    -- 2.)
+    code_bind(change a, row)
+    do_store_kind_at(change a, 3, 0, lay.k_nothing)
+    do_number(change a, 0, 0)
+    do_store_at(change a, 1, 0, 0)
+    code_bind(change a, row_in)
+    do_load_at(change a, 2, 1, lay.fields_many)
+    code_bind(change a, fields)
+    do_if_zero(change a, 2, true, row_done)
+    -- (The last of those left: its address.)
+    do_mov(change a, 3, 1)
+    do_step(change a, 3, 2, 16)
+    do_less_one(change a, 2, 2)
+    one_let_go(change a, lay, fields, deeper)
+    -- What this was the last holder of: its address is in 3.
+    code_bind(change a, deeper)
+    do_if_compared_k(change a, c_ne, 0, 1, aside)
+    do_mov(change a, 0, 1)
+    do_step(change a, 0, 2, 16)
+    do_load_sized(change a, 0, 0, lay.fields, 1)
+    let to_row = code_label(change a)
+    let to_list = code_label(change a)
+    do_if_compared_k(change a, c_eq, 0, lay.k_list, to_list)
+    do_if_compared_k(change a, c_eq, 0, lay.k_record, to_row)
+    do_if_compared_k(change a, c_eq, 0, lay.k_case, to_row)
+    code_bind(change a, aside)
+    do_shift_left_k(change a, 0, 2, 32)
+    do_load_at(change a, 3, 1, lay.fields_many)
+    do_low_k(change a, 3, 3, 32)
+    do_logic(change a, bit_or, 3, 3, 0)
+    do_store_at(change a, 1, lay.fields_many, 3)
+    do_mov(change a, 3, 1)
+    do_step(change a, 3, 2, 16)
+    do_plus(change a, 3, 3, lay.fields)
+    do_store_at(change a, at_ctx, ctx_third, 1)
+    do_help_place(change a, help_let_go)
+    do_load_at(change a, 1, at_ctx, ctx_third)
+    code_bind(change a, go_on)
+    do_load_at(change a, 2, 1, lay.fields_many)
+    do_shift_down_k(change a, 2, 2, 32)
+    do_jump(change a, fields)
+    for pass from 1 to 2
+        if pass is 1 then
+            code_bind(change a, to_row)
+        else
+            code_bind(change a, to_list)
+        end
+        do_shift_left_k(change a, 0, 2, 32)
+        do_load_at(change a, 2, 1, lay.fields_many)
+        do_low_k(change a, 2, 2, 32)
+        do_logic(change a, bit_or, 2, 2, 0)
+        do_store_at(change a, 1, lay.fields_many, 2)
+        do_store_at(change a, 3, 0, 1)
+        do_mov(change a, 1, 3)
+        if pass is 1 then
+            do_jump(change a, row_in)
+        else
+            do_jump(change a, list_in)
+        end
+    end
+    code_bind(change a, row_done)
+    do_load_at(change a, 2, 1, lay.fields_many)
+    do_low_k(change a, 2, 2, 32)
+    do_one_more(change a, 2, 2)
+    do_shift_left_k(change a, 2, 2, 4)
+    do_load_at(change a, 3, 1, 0)
+    do_if_compared_k(change a, c_gt, 2, stocked, big_row)
+    put_in_stock(change a, 1)
+    code_bind(change a, next)
+    do_if_zero(change a, 3, true, done)
+    do_mov(change a, 1, 3)
+    -- (A list that waits is said by an odd address.)
+    do_low_k(change a, 0, 3, 1)
+    do_if_zero(change a, 0, true, go_on)
+    do_less_one(change a, 1, 1)
+    do_jump(change a, list_on)
+    code_bind(change a, big_row)
+    do_store_at(change a, at_ctx, ctx_second, 2)
+    do_store_at(change a, at_ctx, ctx_third, 3)
+    do_mov(change a, 3, 1)
+    do_help_place(change a, help_big)
+    do_load_at(change a, 3, at_ctx, ctx_third)
+    do_jump(change a, next)
+    code_bind(change a, listed)
+    do_store_kind_at(change a, 3, 0, lay.k_nothing)
+    do_number(change a, 0, 0)
+    do_store_at(change a, 1, 0, 0)
+    code_bind(change a, list_in)
+    do_load_at(change a, 2, 1, lay.many)
+    code_bind(change a, items)
+    do_if_zero(change a, 2, true, list_done)
+    do_less_one(change a, 2, 2)
+    do_load_at(change a, 3, 1, lay.items)
+    do_step(change a, 3, 2, 16)
+    one_let_go(change a, lay, items, item_final)
+    -- (How many items it has says how many are left, and the list itself is what the item's
+    -- count says waits for it.)
+    code_bind(change a, item_final)
+    do_store_at(change a, 1, lay.many, 2)
+    do_if_compared_k(change a, c_ne, 0, 1, item_rust)
+    do_load_at(change a, 0, 1, lay.items)
+    do_step(change a, 0, 2, 16)
+    do_load_sized(change a, 0, 0, 0, 1)
+    do_if_compared_k(change a, c_eq, 0, lay.k_list, list_to_list)
+    do_if_compared_k(change a, c_eq, 0, lay.k_record, list_to_row)
+    do_if_compared_k(change a, c_eq, 0, lay.k_case, list_to_row)
+    code_bind(change a, item_rust)
+    do_load_at(change a, 3, 1, lay.items)
+    do_step(change a, 3, 2, 16)
+    do_store_at(change a, at_ctx, ctx_third, 1)
+    do_help_place(change a, help_let_go)
+    do_load_at(change a, 1, at_ctx, ctx_third)
+    code_bind(change a, list_on)
+    do_load_at(change a, 2, 1, lay.many)
+    do_jump(change a, items)
+    for pass from 1 to 2
+        if pass is 1 then
+            code_bind(change a, list_to_row)
+        else
+            code_bind(change a, list_to_list)
+        end
+        do_one_more(change a, 0, 1)
+        do_store_at(change a, 3, 0, 0)
+        do_mov(change a, 1, 3)
+        if pass is 1 then
+            do_jump(change a, row_in)
+        else
+            do_jump(change a, list_in)
+        end
+    end
+    code_bind(change a, list_done)
+    -- (Its count's word is 1 still: it's only being emptied, and is held as it was.)
+    do_load_at(change a, 3, 1, 0)
+    do_if_compared_k(change a, c_eq, 3, 1, emptied)
+    do_load_at(change a, 2, 1, lay.room)
+    do_if_zero(change a, 2, true, head)
+    do_load_at(change a, 3, 1, lay.items)
+    do_shift_left_k(change a, 2, 2, 4)
+    do_if_compared_k(change a, c_gt, 2, stocked, big_list)
+    put_in_stock(change a, 3)
+    code_bind(change a, head)
+    do_load_at(change a, 3, 1, 0)
+    do_load_at(change a, 0, at_ctx, ctx_stock)
+    do_load_at(change a, 2, 0, list_head)
+    do_store_at(change a, 1, 0, 2)
+    do_store_at(change a, 0, list_head, 1)
+    do_jump(change a, next)
+    code_bind(change a, big_list)
+    do_store_at(change a, at_ctx, ctx_second, 2)
+    do_store_at(change a, at_ctx, ctx_third, 1)
+    do_help_place(change a, help_big)
+    do_load_at(change a, 1, at_ctx, ctx_third)
+    do_jump(change a, head)
+    shared_emptying(change a, lay, s, list_in, emptied)
+end
+
+-- The place whose address is in register 3 given an empty list: nothing, or a list, is there. One
+-- held only there, without much room, is emptied where it is (`list_in`, which comes to `emptied`).
+-- 1 in register 0 if it's done; 0 if it's for Rust to do.
+function shared_emptying(change a: Asm, lay: Layout, s: Shared, list_in: whole, emptied: whole)
+    let other = code_label(change a)
+    let make = code_label(change a)
+    let no = code_label(change a)
+    code_bind(change a, s.empty_list)
+    do_load_sized(change a, 0, 3, 0, 1)
+    do_if_compared_k(change a, c_eq, 0, lay.k_nothing, make)
+    do_if_compared_k(change a, c_ne, 0, lay.k_list, no)
+    do_load_at(change a, 1, 3, held_at)
+    do_load_at(change a, 0, 1, 0)
+    do_if_compared_k(change a, c_ne, 0, 1, other)
+    do_load_at(change a, 2, 1, lay.room)
+    -- (So much room is kept: 4,096 bytes.)
+    do_if_compared_k(change a, c_gt, 2, 4096 div value_size, no)
+    do_jump(change a, list_in)
+    code_bind(change a, emptied)
+    do_number(change a, 0, 0)
+    do_store_at(change a, 1, lay.many, 0)
+    do_number(change a, 0, 1)
+    do_back(change a)
+    -- (Held by others too: one holder fewer, and a new one here.)
+    code_bind(change a, other)
+    do_if_compared_k(change a, c_lt, 0, 2, no)
+    do_less_one(change a, 0, 0)
+    do_store_at(change a, 1, 0, 0)
+    do_store_kind_at(change a, 3, 0, lay.k_nothing)
+    code_bind(change a, make)
+    do_store_at(change a, at_ctx, ctx_third, 3)
+    do_number(change a, 0, list_head)
+    do_number(change a, 1, head_counted)
+    let slow = take_block(change a, true)
+    do_if_zero(change a, 1, true, no)
+    do_load_at(change a, 3, at_ctx, ctx_third)
+    do_number(change a, 0, 1)
+    do_store_at(change a, 1, 0, 0)
+    do_number(change a, 0, 0)
+    do_store_at(change a, 1, lay.many, 0)
+    do_store_at(change a, 1, lay.room, 0)
+    do_number(change a, 0, no_room)
+    do_store_at(change a, 1, lay.items, 0)
+    do_store_at(change a, 3, held_at, 1)
+    do_store_kind_at(change a, 3, 0, lay.k_list)
+    do_number(change a, 0, 1)
+    do_back(change a)
+    code_bind(change a, no)
+    do_number(change a, 0, 0)
+    do_back(change a)
+    take_slow(change a, slow)
+end
+
+-- A way of taking a block that's been written: where it goes when it's time to ask (0: it's never
+-- asked), when there are none in stock, and where it goes on.
+record Taking
+    time: whole = 0
+    none: whole = 0
+    got: whole = 0
+end
+
+-- A block of memory from the stock, of the size in register 0 (which is as it was after), into
+-- register 1: or nought, if the program may have no more. `asks`: register 1 says how many bytes to
+-- count for it, and whoever runs the program is asked first if it's time to. 2 and 3 may be
+-- anything after. What it does when there's none in stock, or it's time to ask, is written by
+-- `take_slow`, somewhere nothing goes on into.
+function take_block(change a: Asm, asks: truth) returns Taking
+    var t = Taking()
+    if asks then
+        t.time = code_label(change a)
+    end
+    t.none = code_label(change a)
+    t.got = code_label(change a)
+    if asks then
+        do_load_at(change a, 2, at_ctx, ctx_bytes)
+        do_wrap3(change a, sum_add, 2, 2, 1)
+        do_load_at(change a, 3, at_ctx, ctx_budget)
+        do_if_compared(change a, c_lo, 3, 2, t.time)
+        do_store_at(change a, at_ctx, ctx_bytes, 2)
+    end
+    do_load_at(change a, 2, at_ctx, ctx_stock)
+    do_wrap3(change a, sum_add, 2, 2, 0)
+    do_load_at(change a, 1, 2, 0)
+    do_if_zero(change a, 1, true, t.none)
+    do_load_at(change a, 3, 1, 0)
+    do_store_at(change a, 2, 0, 3)
+    code_bind(change a, t.got)
+    return t
+end
+
+function take_slow(change a: Asm, t: Taking)
+    -- (Said to Rust in one number: the size, and how many bytes are still to be counted.)
+    let rust = code_label(change a)
+    if t.time > 0 then
+        code_bind(change a, t.time)
+        do_shift_left_k(change a, 3, 1, 32)
+        do_logic(change a, bit_or, 3, 3, 0)
+        do_jump(change a, rust)
+    end
+    code_bind(change a, t.none)
+    do_mov(change a, 3, 0)
+    code_bind(change a, rust)
+    do_store_at(change a, at_ctx, ctx_second, 0)
+    do_help_place(change a, help_stock)
+    do_load_at(change a, 1, at_ctx, ctx_answer)
+    do_load_at(change a, 0, at_ctx, ctx_second)
+    do_jump(change a, t.got)
+end
+
+-- Memory for what machine code makes: a record's or a case's, whose size in bytes is in register
+-- 0, with its count and how many things it has written in it; and a list's whose items take as
+-- many bytes as are in register 0, where its items go (its head, which says so, is in the third
+-- word put aside). It's in register 1 after, or nought is, if the program may have no more.
+-- Registers 0, 2 and 3 may be anything after. And a full list moved to more room.
+function shared_making(change a: Asm, lay: Layout, s: Shared)
+    -- A record's: counted as the interpreter counts one, sixteen bytes a thing and 48 more.
+    let none = code_label(change a)
+    code_bind(change a, s.new_row)
+    do_plus(change a, 1, 0, head_counted - lay.fields)
+    let slow = take_block(change a, true)
+    do_if_zero(change a, 1, true, none)
+    do_number(change a, 2, 1)
+    do_store_at(change a, 1, 0, 2)
+    do_shift_down_k(change a, 0, 0, 4)
+    do_less_one(change a, 0, 0)
+    do_store_at(change a, 1, lay.fields_many, 0)
+    code_bind(change a, none)
+    do_back(change a)
+    take_slow(change a, slow)
+    -- A list's head and its room, counted together.
+    let no = code_label(change a)
+    code_bind(change a, s.new_list)
+    do_store_at(change a, at_ctx, ctx_fourth, 0)
+    do_plus(change a, 1, 0, head_counted)
+    do_number(change a, 0, list_head)
+    let head = take_block(change a, true)
+    do_if_zero(change a, 1, true, no)
+    do_store_at(change a, at_ctx, ctx_third, 1)
+    do_load_at(change a, 0, at_ctx, ctx_fourth)
+    let room = take_block(change a, false)
+    do_load_at(change a, 2, at_ctx, ctx_third)
+    do_store_at(change a, 2, lay.items, 1)
+    do_shift_down_k(change a, 0, 0, 4)
+    do_store_at(change a, 2, lay.many, 0)
+    do_store_at(change a, 2, lay.room, 0)
+    do_number(change a, 0, 1)
+    do_store_at(change a, 2, 0, 0)
+    code_bind(change a, no)
+    do_back(change a)
+    take_slow(change a, head)
+    take_slow(change a, room)
+    shared_growing(change a, lay, s)
+    -- One more holder of whatever a place holds, and that in registers 2 and 3.
+    let plain = code_label(change a)
+    code_bind(change a, s.fetch_any)
+    do_load_sized(change a, 2, 3, 0, 1)
+    if_plain(change a, lay, 2, plain)
+    do_jump(change a, s.fetch)
+    code_bind(change a, plain)
+    do_load_at(change a, 2, 3, 0)
+    do_load_at(change a, 3, 3, held_at)
+    do_back(change a)
+end
+
+-- A full list, whose head's address is in register 0, moved to twice the room (eight items' at
+-- least). What isn't held only here, or would be too big for the stock, or there's none of that
+-- size for, or it's time to ask about: Rust's (which puts some of that size in the stock). What
+-- Rust would be told is in register 3 on a PC, and is put aside meanwhile.
+function shared_growing(change a: Asm, lay: Layout, s: Shared)
+    let rust = code_label(change a)
+    let enough = code_label(change a)
+    let moving = code_label(change a)
+    let moved = code_label(change a)
+    let much = code_label(change a)
+    code_bind(change a, s.grow_list)
+    do_store_at(change a, at_ctx, ctx_third, 3)
+    do_load_at(change a, 2, 0, 0)
+    do_if_compared_k(change a, c_ne, 2, 1, rust)
+    do_load_at(change a, 1, 0, lay.room)
+    do_if_compared_k(change a, c_gt, 1, stocked div 32, rust)
+    do_if_compared_k(change a, c_ge, 1, 4, enough)
+    do_number(change a, 1, 4)
+    code_bind(change a, enough)
+    do_shift_left_k(change a, 1, 1, 5)
+    do_load_at(change a, 2, at_ctx, ctx_bytes)
+    do_wrap3(change a, sum_add, 2, 2, 1)
+    do_load_at(change a, 3, at_ctx, ctx_budget)
+    do_if_compared(change a, c_lo, 3, 2, rust)
+    do_load_at(change a, 3, at_ctx, ctx_stock)
+    do_wrap3(change a, sum_add, 1, 1, 3)
+    do_load_at(change a, 3, 1, 0)
+    do_if_zero(change a, 3, true, rust)
+    do_store_at(change a, at_ctx, ctx_bytes, 2)
+    do_load_at(change a, 2, 3, 0)
+    do_store_at(change a, 1, 0, 2)
+    do_load_at(change a, 2, 0, lay.items)
+    do_store_at(change a, 0, lay.items, 3)
+    do_load_at(change a, 1, 0, lay.room)
+    do_if_zero(change a, 1, true, moved)
+    code_bind(change a, moving)
+    do_copy16(change a, 3, 0, 2, 0)
+    do_plus(change a, 3, 3, value_size)
+    do_plus(change a, 2, 2, value_size)
+    do_less_one(change a, 1, 1)
+    do_if_zero(change a, 1, false, moving)
+    -- (Where its items were, given to the stock: register 2 is past the last of them.)
+    do_load_at(change a, 1, 0, lay.room)
+    do_shift_left_k(change a, 1, 1, 4)
+    do_wrap3(change a, sum_sub, 2, 2, 1)
+    do_load_at(change a, 3, at_ctx, ctx_stock)
+    do_wrap3(change a, sum_add, 3, 3, 1)
+    do_load_at(change a, 1, 3, 0)
+    do_store_at(change a, 2, 0, 1)
+    do_store_at(change a, 3, 0, 2)
+    code_bind(change a, moved)
+    do_load_at(change a, 1, 0, lay.room)
+    do_if_compared_k(change a, c_ge, 1, 4, much)
+    do_number(change a, 1, 4)
+    code_bind(change a, much)
+    do_shift_left_k(change a, 1, 1, 1)
+    do_store_at(change a, 0, lay.room, 1)
+    do_number(change a, 0, 0)
+    do_back(change a)
+    code_bind(change a, rust)
+    do_load_at(change a, 3, at_ctx, ctx_third)
+    do_jump(change a, s.grow)
 end
 
 -- One more holder of what the place whose address is in register 3 holds: something counted,
@@ -271,11 +740,16 @@ function shared_pieces(change a: Asm, lay: Layout) returns Shared
     s.let_go_any = code_label(change a)
     s.hold = code_label(change a)
     s.fetch = code_label(change a)
+    s.fetch_any = code_label(change a)
+    s.new_row = code_label(change a)
+    s.new_list = code_label(change a)
+    s.empty_list = code_label(change a)
     s.calling = code_label(change a)
     repeat help_own + 1 times
         add(change s.ask, code_label(change a))
     end
     s.grow = code_label(change a)
+    s.grow_list = code_label(change a)
     s.more = code_label(change a)
     s.begun = code_label(change a)
     s.begun_moved = code_label(change a)
@@ -292,6 +766,7 @@ function shared_pieces(change a: Asm, lay: Layout) returns Shared
     end
     do_help_piece(change a, false, true, asked, labels)
     do_help_piece(change a, true, false, [help_grow], [s.grow])
+    shared_making(change a, lay, s)
     shared_giving_back(change a, lay, s)
     return s
 end
@@ -502,7 +977,7 @@ function instructions_made(change m: Maker, change done: Laid)
         m.keeping = keeps(kind)
         if kind is i_eval then
             let e = l.trees[l.a[at] + 1]
-            if made_by_help(e) and not written_here(m, e, l.b[at]) then
+            if made_by_help(e) and not written_here(m, e, l.b[at]) and not made_here(e, l.b[at]) then
                 m.keeping = false
             end
         end
@@ -964,6 +1439,11 @@ function machine_of(p: Coding, lay: Layout, pc: truth) returns Machine
     for k from 1 to count(p.chunks)
         var fast: list of whole = []
         var begins = -1
+        m.texts = []
+        for each e in p.chunks[k].trees
+            add(change m.texts, m.texts_so_far)
+            m.texts_so_far = m.texts_so_far + texts_in(e)
+        end
         if can_code(p.chunks[k]) then
             if have holds = holds_followed(p, k) then
                 let here = do_here(m.a)

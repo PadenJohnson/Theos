@@ -1,0 +1,537 @@
+-- Records, cases, lists and texts that machine code makes and lets go of itself: each kind of
+-- thing in them (written out, out of a place, the program's own, moved from a place that isn't
+-- looked at again), ones just small enough for the stock of memory and just too big, ones very
+-- deep, lists emptied that are held only here, elsewhere too, or aren't there yet, and lists moved
+-- to more room again and again, with things in them that have to be let go of once and only once.
+
+choice Shape
+    dot
+    circle(size: number)
+    pair(left: text, right: list of whole)
+    both(one: text, two: list of Shape)
+end
+
+record Small
+    name: text
+    size: whole
+    big: number
+    there: truth
+    note: maybe text
+    kids: list of text
+    shape: Shape
+end
+
+record Link
+    value: whole
+    next: list of Link = []
+end
+
+record Nest
+    kids: list of Nest = []
+    name: text = "leaf"
+end
+
+record Most
+    name: text
+    a1: whole
+    a2: whole
+    a3: whole
+    a4: whole
+    a5: whole
+    a6: whole
+    a7: whole
+    a8: whole
+    a9: whole
+    a10: whole
+    a11: whole
+    a12: whole
+    a13: whole
+    a14: whole
+    a15: whole
+    a16: whole
+    a17: whole
+    a18: whole
+    a19: whole
+    a20: whole
+    a21: whole
+    a22: whole
+    a23: whole
+    a24: whole
+    a25: whole
+    a26: whole
+    a27: whole
+    a28: whole
+    a29: whole
+    a30: whole
+end
+
+record Over
+    name: text
+    a1: whole
+    a2: whole
+    a3: whole
+    a4: whole
+    a5: whole
+    a6: whole
+    a7: whole
+    a8: whole
+    a9: whole
+    a10: whole
+    a11: whole
+    a12: whole
+    a13: whole
+    a14: whole
+    a15: whole
+    a16: whole
+    a17: whole
+    a18: whole
+    a19: whole
+    a20: whole
+    a21: whole
+    a22: whole
+    a23: whole
+    a24: whole
+    a25: whole
+    a26: whole
+    a27: whole
+    a28: whole
+    a29: whole
+    a30: whole
+    a31: whole
+end
+
+-- Things held by what holds them directly, and ones too big for the stock among the rest.
+record Holder
+    first: Small
+    big: Over
+    last: maybe Small = nothing
+    shape: Shape = dot
+end
+
+record Pile
+    plain: list of whole = []
+    words: list of text = []
+    smalls: list of Small = []
+end
+
+let usual = ["one", "two"]
+let named = "the program's own"
+let ring = circle(2.5)
+
+function made(n: whole, given: text, kids: list of text) returns Small
+    return Small(name: given, size: n, big: 1.5, there: true, note: nothing, kids: kids, shape: dot)
+end
+
+function fixed() returns Small
+    return Small(
+        name: named,
+        size: -3,
+        big: -0.0,
+        there: false,
+        note: "a note",
+        kids: usual,
+        shape: ring,
+    )
+end
+
+function told(s: Small) returns text
+    var note = "none"
+    if have x = s.note then
+        note = x
+    end
+    return "{s.name} {s.size} {s.big} {s.there} {note} {count(s.kids)} {shape_told(s.shape)}"
+end
+
+function shape_told(s: Shape) returns text
+    when s
+        is dot
+            return "dot"
+        is circle(size)
+            return "circle {size}"
+        is pair(left, right)
+            return "pair {left} {count(right)}"
+        is both(one, two)
+            return "({one}, {shape_told(two[1])}, {count(two)})"
+    end
+end
+
+-- The same thing in several places of one value, and in several values.
+function shared_about(word: text) returns list of Small
+    var out: list of Small = []
+    let kids = [word, word, "{word}!", word]
+    for i from 1 to 5
+        let s = made(i, word, kids)
+        add(change out, s)
+        add(change out, s)
+    end
+    return out
+end
+
+function shapes(n: whole) returns Shape
+    var s = dot
+    for i from 1 to n
+        let other = pair("left {i}", [i, i + 1, i + 2])
+        s = both("both", [s, other, s])
+    end
+    return s
+end
+
+function how_deep(s: Shape) returns whole
+    var n = 0
+    var at = s
+    while true
+        when at
+            is both(one, two)
+                n = n + 1
+                at = two[1]
+            else
+                return n
+        end
+    end
+    return n
+end
+
+-- A row of a hundred thousand, each holding the next: let go of without going any deeper.
+function chain(n: whole) returns Link
+    var head = Link(value: 0)
+    for i from 1 to n
+        head = Link(value: i, next: [head])
+    end
+    return head
+end
+
+function length(head: Link) returns whole
+    var n = 1
+    var at = head
+    while count(at.next) > 0
+        let on = at.next[1]
+        at = on
+        n = n + 1
+    end
+    return n
+end
+
+-- As deep, through lists: a list in a record in a list.
+function nested(n: whole) returns Nest
+    var at = Nest()
+    for i from 1 to n
+        let leaf = Nest(kids: [], name: "side")
+        at = Nest(kids: [leaf, at, leaf], name: "in")
+    end
+    return at
+end
+
+function most(n: whole, name: text) returns Most
+    return Most(
+        name: name,
+        a1: n + 1,
+        a2: n + 2,
+        a3: n + 3,
+        a4: n + 4,
+        a5: n + 5,
+        a6: n + 6,
+        a7: n + 7,
+        a8: n + 8,
+        a9: n + 9,
+        a10: n + 10,
+        a11: n + 11,
+        a12: n + 12,
+        a13: n + 13,
+        a14: n + 14,
+        a15: n + 15,
+        a16: n + 16,
+        a17: n + 17,
+        a18: n + 18,
+        a19: n + 19,
+        a20: n + 20,
+        a21: n + 21,
+        a22: n + 22,
+        a23: n + 23,
+        a24: n + 24,
+        a25: n + 25,
+        a26: n + 26,
+        a27: n + 27,
+        a28: n + 28,
+        a29: n + 29,
+        a30: n + 30,
+    )
+end
+
+function over(n: whole, name: text) returns Over
+    return Over(
+        name: name,
+        a1: n + 1,
+        a2: n + 2,
+        a3: n + 3,
+        a4: n + 4,
+        a5: n + 5,
+        a6: n + 6,
+        a7: n + 7,
+        a8: n + 8,
+        a9: n + 9,
+        a10: n + 10,
+        a11: n + 11,
+        a12: n + 12,
+        a13: n + 13,
+        a14: n + 14,
+        a15: n + 15,
+        a16: n + 16,
+        a17: n + 17,
+        a18: n + 18,
+        a19: n + 19,
+        a20: n + 20,
+        a21: n + 21,
+        a22: n + 22,
+        a23: n + 23,
+        a24: n + 24,
+        a25: n + 25,
+        a26: n + 26,
+        a27: n + 27,
+        a28: n + 28,
+        a29: n + 29,
+        a30: n + 30,
+        a31: n + 31,
+    )
+end
+
+function listed(n: whole) returns list of whole
+    return [
+        n,
+        2,
+        n,
+        4,
+        n,
+        6,
+        n,
+        8,
+        n,
+        10,
+        n,
+        12,
+        n,
+        14,
+        n,
+        16,
+        n,
+        18,
+        n,
+        20,
+        n,
+        22,
+        n,
+        24,
+        n,
+        26,
+        n,
+        28,
+        n,
+        30,
+        n,
+        32,
+    ]
+end
+
+function listed_over(n: whole) returns list of whole
+    return [
+        n,
+        2,
+        n,
+        4,
+        n,
+        6,
+        n,
+        8,
+        n,
+        10,
+        n,
+        12,
+        n,
+        14,
+        n,
+        16,
+        n,
+        18,
+        n,
+        20,
+        n,
+        22,
+        n,
+        24,
+        n,
+        26,
+        n,
+        28,
+        n,
+        30,
+        n,
+        32,
+        33,
+    ]
+end
+
+-- Emptied again and again: held only here; held by `kept` too; not there before.
+function emptied(change p: Pile, rounds: whole) returns whole
+    var seen = 0
+    var kept: list of list of text = []
+    for i from 1 to rounds
+        add(change p.plain, i)
+        add(change p.words, "word")
+        add(change p.words, "{i}")
+        add(change p.smalls, made(i, "emptied", p.words))
+        if i mod 7 is 0 then
+            add(change kept, p.words)
+        end
+        if i mod 3 is 0 then
+            seen = seen + count(p.plain) + count(p.words) * 100 + count(p.smalls) * 10000
+            p.plain = []
+            p.words = []
+            p.smalls = []
+        end
+        var mine: list of text = []
+        add(change mine, "mine")
+        mine = []
+        add(change mine, "again")
+        add(change mine, "{i}")
+        seen = seen + count(mine)
+        if i mod 50 is 0 then
+            for each k in kept
+                seen = seen + count(k)
+            end
+            kept = []
+        end
+    end
+    return seen
+end
+
+-- A list with much room is let go of when it's emptied, one with little keeps it.
+function much_room() returns whole
+    var words: list of text = []
+    var seen = 0
+    for round_number from 1 to 3
+        for i from 1 to 700
+            add(change words, "room")
+        end
+        seen = seen + count(words)
+        words = []
+        for i from 1 to 200
+            add(change words, "less")
+        end
+        seen = seen + count(words)
+        words = []
+    end
+    return seen
+end
+
+-- Lists moved to more room, held here alone and elsewhere too, with things in them counted.
+function growing(n: whole) returns list of whole
+    var all: list of Small = []
+    var held: list of list of Small = []
+    let one = made(1, "one", [])
+    for i from 1 to n
+        add(change all, one)
+        add(change all, made(i, "grown", []))
+        if i is 3 or i is 4 or i is 8 or i is 64 then
+            add(change held, all)
+        end
+    end
+    var out = [count(all)]
+    for each h in held
+        add(change out, count(h))
+        add(change out, h[count(h)].size)
+    end
+    return out
+end
+
+-- What holds a record holds the last of it, and so on inwards: the small, the one too big for the
+-- stock in the middle, and what comes after it; in a record, in a list and by itself.
+function holders(n: whole) returns whole
+    var seen = 0
+    var all: list of Holder = []
+    var bigs: list of Over = []
+    for i from 1 to n
+        let first = made(i, "first {i}", ["a {i}"])
+        let big = over(i, "big {i}")
+        let last = made(i, "last {i}", ["z {i}", "y"])
+        let one = Holder(first: first, big: big, last: last, shape: circle(1.5))
+        add(change all, one)
+        add(change all, Holder(first: first, big: big))
+        add(change bigs, over(i, "more {i}"))
+        add(change bigs, big)
+        if i mod 5 is 0 then
+            for each h in all
+                seen = seen + h.first.size + h.big.a31 + count(h.big.name)
+                if have l = h.last then
+                    seen = seen + count(l.kids)
+                end
+            end
+            all = []
+            for each b in bigs
+                seen = seen + b.a31 + count(b.name)
+            end
+            bigs = []
+        end
+    end
+    return seen
+end
+
+-- A place given what's made from what it holds.
+function turned(n: whole) returns Small
+    var s = fixed()
+    for i from 1 to n
+        s = Small(
+            name: s.name,
+            size: s.size + 1,
+            big: s.big,
+            there: not s.there,
+            note: s.note,
+            kids: s.kids,
+            shape: s.shape,
+        )
+        let t = s
+        s = made(t.size, t.name, t.kids)
+        s.note = t.name
+    end
+    return s
+end
+
+function main()
+    show told(made(1, "first", ["a", "b"]))
+    show told(fixed())
+    for each s in shared_about("held")
+        show told(s)
+    end
+    show shape_told(shapes(3))
+    show shape_told(pair("left", [1, 2]))
+    show how_deep(shapes(20000))
+    show length(chain(100000))
+    var long = chain(1000)
+    long = chain(20)
+    show length(long)
+    let deep = nested(20000)
+    show "{deep.name} {count(deep.kids)} {deep.kids[1].name}"
+    var sum = 0
+    for i from 1 to 200
+        let m = most(i, "most")
+        let o = over(i, "over")
+        sum = sum + m.a1 + m.a30 + o.a1 + o.a31 + count(m.name) + count(o.name)
+        let l = listed(i)
+        let k = listed_over(i)
+        sum = sum + l[31] + l[32] + k[31] + k[33] + count(l) + count(k)
+    end
+    show sum
+    var p = Pile()
+    show emptied(change p, 400)
+    show "{count(p.plain)} {count(p.words)} {count(p.smalls)}"
+    show much_room()
+    show growing(150)
+    show told(turned(9))
+    show holders(40)
+    -- (Shown whole: which record each is, and which case of which choice.)
+    let small = made(3, "whole", ["a"])
+    show small
+    show Link(value: 7, next: [Link(value: 8)])
+    show Holder(first: small, big: over(1, "over"), shape: pair("left", [1, 2]))
+    show [circle(0.5), both("both", [dot, small.shape]), pair("p", [])]
+    show usual
+    show named
+end

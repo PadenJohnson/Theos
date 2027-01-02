@@ -17,7 +17,6 @@ use "compiler_keep"
 -- joined; an empty list made; a number read out of bytes (one more for the highest byte
 -- first, and two for a sign); a text made of bytes.
 let straight_join = 12
-let straight_empty = 13
 let straight_read = 14
 let straight_text = 18
 
@@ -54,6 +53,48 @@ function made_by_help(e: Made) returns truth
         return e.n is own_join and count(e.kids) is 2 and ready_parts(e.kids)
     end
     return ready_part(e) and e.what is not m_local and e.what is not m_take
+end
+
+-- Is this tree a value machine code makes itself (`make_here`): a record, a case that holds
+-- things or a list, no bigger than there's a stock for, each of its parts a value written out, a
+-- place's or one of the program's own; or a text written out, or nothing? Not one that's put in a
+-- place it's made from.
+function made_here(e: Made, d: whole) returns truth
+    if e.what is m_text or e.what is m_nothing then
+        return true
+    end
+    var most = stocked div value_size
+    if e.what is m_record or (e.what is m_case and count(e.kids) > 0 and e.n <= 65536 and e.m <= 65536) then
+        most = most - 1
+    else if e.what is not m_list then
+        return false
+    end
+    if count(e.kids) > most or not ready_parts(e.kids) then
+        return false
+    end
+    for each k in e.kids
+        if (k.what is m_local or k.what is m_take) and k.n is d then
+            return false
+        end
+    end
+    return true
+end
+
+-- How many texts are written out in a tree that machine code makes the value of itself: the tree,
+-- or the parts of a record, a case or a list.
+function texts_in(e: Made) returns whole
+    if e.what is m_text then
+        return 1
+    end
+    var n = 0
+    if (e.what is m_record or e.what is m_case or e.what is m_list) and made_by_help(e) then
+        for each k in e.kids
+            if k.what is m_text then
+                n = n + 1
+            end
+        end
+    end
+    return n
 end
 
 -- May the interpreter's own code work this tree out for machine code? Any there is but one
@@ -175,12 +216,16 @@ function ask_help(change m: Maker, what: whole, at: whole)
 end
 
 -- Rust asked for room for one more in the list this instruction adds to; to a label if it
--- says no. Every kept register is as it was.
-function ask_room(change m: Maker, out: whole)
+-- says no. Every kept register is as it was. (`values`: a list of values, whose address is in
+-- register 0, which is moved to more room without Rust where it can be.)
+function ask_room(change m: Maker, out: whole, values: truth)
     let which = m.which - 1
     let at = m.at
     if short_enough(m, at) then
-        let piece = m.shared.grow
+        var piece = m.shared.grow
+        if values then
+            piece = m.shared.grow_list
+        end
         do_ask(change m.a, piece, which * 65536 + at - 1)
     else
         do_help_keeping(change m.a, shift_left(help_grow, 56) + shift_left(which, 32) + at - 1)
@@ -230,13 +275,22 @@ function hold_place(change m: Maker, place: whole)
     piece_for_place(change m, piece, place)
 end
 
+-- What's at an address, in registers 2 and 3, with one more holder if it's counted (`any`: it may
+-- be anything; else it's something counted, or nothing). Register 0 may be anything after.
+function held_more(change m: Maker, base: whole, at: whole, any: truth)
+    m.fields_alone = false
+    do_plus(change m.a, 3, base, at)
+    var piece = m.shared.fetch
+    if any then
+        piece = m.shared.fetch_any
+    end
+    do_call(change m.a, piece)
+end
+
 -- A value that's something counted or nothing, from an address into a place that has nothing
 -- to let go of: one more holder of it. Registers 0, 2 and 3 may be anything after.
 function fetch_to(change m: Maker, base: whole, at: whole, place: whole)
-    m.fields_alone = false
-    do_plus(change m.a, 3, base, at)
-    let piece = m.shared.fetch
-    do_call(change m.a, piece)
+    held_more(change m, base, at, false)
     release(change m, place)
     do_store_two(change m.a, at_frame, place * 16, 2, 3)
 end
@@ -937,11 +991,122 @@ function make_value(change m: Maker, e: Made, d: whole) returns truth
             return true
         end
     end
+    if made_here(e, d) then
+        make_here(change m, e, d)
+        return true
+    end
     if made_by_help(e) then
         ask_help(change m, help_value, at)
         return true
     end
     return false
+end
+
+-- A record, a case that holds things or a list, a text written out, or nothing, made and put in its
+-- place.
+function make_here(change m: Maker, e: Made, d: whole)
+    let at = m.at
+    -- What's in the place goes first: its memory may be what this is made in. (If it can't be made
+    -- here after all, the interpreter makes it, and finds the place empty.)
+    let held = held_in(m, d)
+    if held is h_counted then
+        let_go(change m, d)
+    else if held is h_other then
+        let_go_any(change m, d)
+    end
+    var which = m.texts[m.l.a[at] + 1]
+    if e.what is m_nothing then
+        store_nothing(change m, d)
+        return
+    else if e.what is m_text then
+        text_written(change m, which)
+        release(change m, d)
+        do_store_two(change m.a, at_frame, d * value_size, 2, 3)
+        return
+    end
+    let out = way_out(change m, at)
+    if e.what is m_list and count(e.kids) is 0 then
+        -- (The place holds nothing, or something plain that's been used.)
+        store_nothing(change m, d)
+        let piece = m.shared.empty_list
+        piece_for_place(change m, piece, d)
+        do_if_zero(change m.a, 0, true, out)
+        return
+    end
+    -- Its memory, in register 1: where its things go begins so far into it.
+    var word = m.lay.k_list
+    var begins = 0
+    var piece = m.shared.new_list
+    if e.what is m_record then
+        word = m.lay.k_record + shift_left(e.n - 1, m.lay.number_at * 8)
+    else if e.what is m_case then
+        word = m.lay.k_case + shift_left(e.n - 1, m.lay.choice_at * 8) + shift_left(e.m - 1, m.lay.case_at * 8)
+    end
+    if e.what is not m_list then
+        begins = m.lay.fields
+        piece = m.shared.new_row
+    end
+    do_number(change m.a, 0, begins + count(e.kids) * value_size)
+    do_call(change m.a, piece)
+    do_if_zero(change m.a, 1, true, out)
+    var to = begins
+    for each k in e.kids
+        put_part(change m, to, k, which)
+        to = to + value_size
+        if k.what is m_text then
+            which = which + 1
+        end
+    end
+    if e.what is m_list then
+        do_load_at(change m.a, 1, at_ctx, ctx_third)
+    end
+    release(change m, d)
+    do_number(change m.a, 0, word)
+    do_store_two(change m.a, at_frame, d * value_size, 0, 1)
+end
+
+-- One of the parts a value is made of, written where it goes, so far from register 1 (which stays
+-- as it is). `which`: which of the program's texts it is, if it's one.
+function put_part(change m: Maker, to: whole, e: Made, which: whole)
+    if e.what is m_whole then
+        do_number(change m.a, 0, e.n)
+        let kind = m.lay.k_whole
+        do_store_whole(change m.a, 1, to, kind, 0)
+    else if e.what is m_number then
+        do_number(change m.a, 0, bits_of(e.real))
+        let kind = m.lay.k_number
+        do_store_whole(change m.a, 1, to, kind, 0)
+    else if e.what is m_truth then
+        do_number(change m.a, 0, m.lay.k_truth + shift_left(e.n, truth_at * 8))
+        do_store_at(change m.a, 1, to, 0)
+    else if e.what is m_local or e.what is m_take then
+        let held = held_in(m, e.n)
+        if held is not h_counted and held is not h_other then
+            copy_out(change m, 1, to, e.n)
+        else if e.what is m_take then
+            copy_out(change m, 1, to, e.n)
+            store_nothing(change m, e.n)
+        else
+            held_more(change m, at_frame, e.n * value_size, held is h_other)
+            do_store_two(change m.a, 1, to, 2, 3)
+        end
+    else if e.what is m_constant then
+        do_load_at(change m.a, 3, at_ctx, ctx_constants)
+        held_more(change m, 3, (e.n - 1) * value_size, true)
+        do_store_two(change m.a, 1, to, 2, 3)
+    else if e.what is m_text then
+        text_written(change m, which)
+        do_store_two(change m.a, 1, to, 2, 3)
+    else
+        let none = m.lay.k_nothing
+        do_store_kind_at(change m.a, 1, to, none)
+    end
+end
+
+-- One of the texts written out in the program, in registers 2 and 3, held once more.
+function text_written(change m: Maker, which: whole)
+    do_load_at(change m.a, 3, at_ctx, ctx_texts)
+    held_more(change m, 3, which * value_size, false)
 end
 
 -- A place's value to another, still there after or taken out of it.
@@ -1103,7 +1268,7 @@ function own_with_room(change m: Maker, name: whole, packed: truth, out: whole)
     do_load_at(change m.a, 2, 0, room)
     do_if_compared(change m.a, c_lo, 1, 2, fits)
     code_bind(change m.a, slow)
-    ask_room(change m, out)
+    ask_room(change m, out, not packed)
     load_place(change m, 0, name, held_at)
     do_load_at(change m.a, 1, 0, many)
     code_bind(change m.a, fits)
@@ -1145,7 +1310,7 @@ function add_packed(change m: Maker, name: whole, from: whole)
         do_if_compared(change m.a, c_lo, 1, 2, fits)
         code_bind(change m.a, slow)
         if_not_bytes(change m, name, size, out)
-        ask_room(change m, out)
+        ask_room(change m, out, false)
         do_load_at(change m.a, held, at_frame, name * 16 + held_at)
         do_load_at(change m.a, 1, held, many)
         code_bind(change m.a, fits)
@@ -1174,9 +1339,18 @@ function add_packed(change m: Maker, name: whole, from: whole)
     do_store_at(change m.a, 0, many, 1)
 end
 
--- Something added to the end of a list: a whole number, a number or a truth; or something
--- counted (or nothing), moved in from a working place, or one more holder of it from one of
--- the names. The item is written before the count says it's there.
+-- What's in registers 2 and 3 put at the end of a list that has room for it, whose address is in
+-- register 0: how many items it has is in 1.
+function put_last(change m: Maker)
+    let items = m.lay.items
+    do_load_at(change m.a, 0, 0, items)
+    do_step(change m.a, 0, 1, 16)
+    do_store_two(change m.a, 0, 0, 2, 3)
+end
+
+-- Something added to the end of a list: a whole number, a number or a truth; or anything else,
+-- moved in from a working place, or one more holder of it from one of the names. The item is
+-- written before the count says it's there.
 function make_added(change m: Maker, name: whole, from: whole) returns truth
     let at = m.at
     let kind = kind_in(m, from)
@@ -1184,7 +1358,7 @@ function make_added(change m: Maker, name: whole, from: whole) returns truth
         add_packed(change m, name, from)
         return true
     end
-    if kind is kind_other and (held_in(m, from) is not h_counted or from is name) then
+    if kind is kind_other and (m.bytes[at] is not 0 or from is name) then
         return false
     end
     let out = way_out(change m, at)
@@ -1207,6 +1381,16 @@ function make_added(change m: Maker, name: whole, from: whole) returns truth
         return true
     end
     if from < m.l.locals then
+        if held_in(m, from) is not h_counted then
+            -- (Whatever it is, in registers 2 and 3; the list's count stays in 1.)
+            held_more(change m, at_frame, from * value_size, true)
+            load_place(change m, 0, name, held_at)
+            put_last(change m)
+            load_place(change m, 0, name, held_at)
+            do_one_more(change m.a, 1, 1)
+            do_store_at(change m.a, 0, many, 1)
+            return true
+        end
         -- (One more holder. The list and its count stay in their registers.)
         hold_place(change m, from)
     end
@@ -1219,6 +1403,33 @@ function make_added(change m: Maker, name: whole, from: whole) returns truth
         store_nothing(change m, from)
     end
     return true
+end
+
+-- What a place holds (something that isn't a number or a truth for sure) about to be put where
+-- something was whose address is in register 3: that's let go of. True if it's to be moved from
+-- a working place; else it's in registers 2 and 3, held once more. Then `put_over` puts it, where
+-- it goes having been worked out again in registers 0 and 1.
+function made_way_for(change m: Maker, from: whole) returns truth
+    let any = held_in(m, from) is not h_counted
+    var piece = m.shared.let_go
+    if any then
+        piece = m.shared.let_go_any
+    end
+    do_call(change m.a, piece)
+    if from >= m.l.locals then
+        return true
+    end
+    held_more(change m, at_frame, from * value_size, any)
+    return false
+end
+
+function put_over(change m: Maker, base: whole, to: whole, from: whole, moved: truth)
+    if moved then
+        copy_out(change m, base, to, from)
+        store_nothing(change m, from)
+    else
+        do_store_two(change m.a, base, to, 2, 3)
+    end
 end
 
 -- An item set.
@@ -1250,8 +1461,8 @@ function make_item_set(change m: Maker, name: whole, index: whole, from: whole) 
         do_store_item(change m.a, 0, 1, v, size)
         return true
     end
-    let counted = kind is kind_other
-    if counted and (size is not 0 or held_in(m, from) is not h_counted or from < m.l.locals) then
+    let other = kind is kind_other
+    if other and (size is not 0 or from is name) then
         return false
     end
     let out = way_out(change m, at)
@@ -1260,18 +1471,16 @@ function make_item_set(change m: Maker, name: whole, index: whole, from: whole) 
     load_items(change m, name, true, out)
     if_past_end(change m, out)
     do_step(change m.a, 0, 1, 16)
-    if counted then
+    if other then
         do_plus(change m.a, 3, 0, 0)
-        let piece = m.shared.let_go
-        do_call(change m.a, piece)
+        let moved = made_way_for(change m, from)
         item_wanted(change m, index)
         load_items(change m, name, false, 0)
         do_step(change m.a, 0, 1, 16)
+        put_over(change m, 0, 0, from, moved)
+        return true
     end
     copy_out(change m, 0, 0, from)
-    if counted then
-        store_nothing(change m, from)
-    end
     return true
 end
 
@@ -1499,26 +1708,24 @@ function make_field(change m: Maker, d: whole, from: whole, field: whole) return
     return true
 end
 
--- A field set: to something plain; or to something counted (or nothing) out of a working
--- place, where what was in the field is let go of, and it's moved in.
+-- A field set: to something plain; or to anything else, where what was in the field is let go of,
+-- and it's moved in from a working place, or held once more.
 function make_field_set(change m: Maker, place: whole, field: whole, from: whole) returns truth
-    let counted = kind_in(m, from) is kind_other
-    if field >= fields_reached or (counted and (held_in(m, from) is not h_counted or from < m.l.locals)) then
+    let other = kind_in(m, from) is kind_other
+    if field >= fields_reached or (other and from is place) then
         return false
     end
     let at = m.at
     let out = way_out(change m, at)
     var base = record_at(change m, place, out)
-    if counted then
+    if other then
         do_plus(change m.a, 3, base, field_at(m, field))
-        let piece = m.shared.let_go
-        do_call(change m.a, piece)
+        let moved = made_way_for(change m, from)
         base = record_at(change m, place, 0)
+        put_over(change m, base, field_at(m, field), from, moved)
+        return true
     end
     copy_out(change m, base, field_at(m, field), from)
-    if counted then
-        store_nothing(change m, from)
-    end
     return true
 end
 
@@ -1571,8 +1778,8 @@ function make_case_held(change m: Maker, d: whole, from: whole, k: whole) return
     return true
 end
 
--- An item of a list that's a field of one of the function's records, set to a whole number, a
--- number or a truth. The record and the list must each be held only here, and what the item
+-- An item of a list that's a field of one of the function's records, set. The record and the list
+-- must each be held only here. Where it's to be a whole number, a number or a truth, what the item
 -- held is written over only if it's of the same kind (nothing to let go of).
 function make_put(change m: Maker, p: Made, from: whole) returns truth
     if p.what is not m_at_item then
@@ -1588,7 +1795,7 @@ function make_put(change m: Maker, p: Made, from: whole) returns truth
     let size = m.bytes[at]
     var kind = m.lay.k_whole
     let given = kind_in(m, from)
-    if given is kind_other or kind_in(m, index) is not kind_whole or field >= fields_reached then
+    if kind_in(m, index) is not kind_whole or field >= fields_reached or from is name then
         return false
     else if given is kind_number then
         kind = m.lay.k_number
@@ -1627,6 +1834,18 @@ function make_put(change m: Maker, p: Made, from: whole) returns truth
     let items = m.lay.items
     do_load_at(change m.a, 0, 0, items)
     do_step(change m.a, 0, 1, 16)
+    if given is kind_other then
+        -- (What the item held is let go of first.)
+        do_plus(change m.a, 3, 0, 0)
+        let moved = made_way_for(change m, from)
+        let again = record_at(change m, name, 0)
+        do_load_at(change m.a, 0, again, field_at(m, field) + held_at)
+        item_wanted(change m, index)
+        do_load_at(change m.a, 0, 0, items)
+        do_step(change m.a, 0, 1, 16)
+        put_over(change m, 0, 0, from, moved)
+        return true
+    end
     do_load_sized(change m.a, 2, 0, 0, 1)
     do_number(change m.a, 3, kind)
     do_if_compared(change m.a, c_ne, 2, 3, out)
@@ -1770,7 +1989,7 @@ end
 -- done). A full list is made room in by Rust, which gives one held elsewhere too its own copy.
 function add_to_field(change m: Maker, place: whole, field: whole, from: whole, taken: truth) returns truth
     let counted = held_in(m, from) is h_counted
-    if field >= fields_reached or from is place or (kind_in(m, from) is kind_other and not counted) or (taken and from < m.l.locals) then
+    if field >= fields_reached or from is place or (taken and from < m.l.locals) then
         return false
     end
     let at = m.at
@@ -1786,13 +2005,25 @@ function add_to_field(change m: Maker, place: whole, field: whole, from: whole, 
     do_load_at(change m.a, 2, 0, room)
     do_if_compared(change m.a, c_lo, 1, 2, fits)
     code_bind(change m.a, slow)
-    ask_room(change m, out)
+    ask_room(change m, out, true)
     m.fields_of = -1
     -- (The list again: it may be another one now.)
     load_record(change m, place, 0)
     do_load_at(change m.a, 0, 0, field_at(m, field) + held_at)
     do_load_at(change m.a, 1, 0, many)
     code_bind(change m.a, fits)
+    if kind_in(m, from) is kind_other and not counted and not taken then
+        -- (Whatever it is, in registers 2 and 3; the list's count stays in 1.)
+        held_more(change m, at_frame, from * value_size, true)
+        load_record(change m, place, 0)
+        do_load_at(change m.a, 0, 0, field_at(m, field) + held_at)
+        put_last(change m)
+        load_record(change m, place, 0)
+        do_load_at(change m.a, 0, 0, field_at(m, field) + held_at)
+        do_one_more(change m.a, 1, 1)
+        do_store_at(change m.a, 0, many, 1)
+        return true
+    end
     if counted and not taken then
         -- (One more holder. The list and its count stay in their registers.)
         hold_place(change m, from)
@@ -1859,51 +2090,68 @@ function take_last(change m: Maker, name: whole, index: whole) returns truth
     return true
 end
 
--- `name = []` and `r.field = []`: a list of whole numbers, numbers or truths, held only here
--- and without much room, emptied where it is, keeping its room. And one of the names that
--- holds nothing yet is given an empty list by Rust. Anything else is the interpreter's, with
--- nothing done. (`field`: -1 for the name itself.)
+-- `name = []` and `r.field = []`. A list of whole numbers, numbers or truths, held only here and
+-- without much room, is emptied where it is: it has no items now, and keeps its room. Anything else
+-- there (a list of things to let go of, one held elsewhere too, nothing yet) is for the piece every
+-- function shares (`empty_list`), by the place's address; and what that leaves (a list with much
+-- room, no more to be made without asking), and a record held elsewhere too, is Rust's. (`field`:
+-- -1 for the name itself.)
 function empty_here(change m: Maker, place: whole, field: whole) returns truth
     let at = m.at
-    if not plain_kind(m.reads[at]) or place >= m.l.locals or field >= fields_reached then
+    if place >= m.l.locals or field >= fields_reached then
         return false
     end
     let out = way_out(change m, at)
-    var done = 0
-    if field < 0 then
-        let there = code_label(change m.a)
-        done = code_label(change m.a)
-        load_byte_of(change m, 0, place, 0)
+    let other = code_label(change m.a)
+    let done = code_label(change m.a)
+    let plain = plain_kind(m.reads[at])
+    if field >= 0 then
+        -- (The record, there and held only here.)
+        load_byte_of(change m, 2, place, 0)
         let none = m.lay.k_nothing
-        do_if_compared_k(change m.a, c_ne, 0, none, there)
-        ask_of_places(change m, straight_empty, place)
-        do_if_compared_k(change m.a, c_ne, 0, 1, out)
-        do_jump(change m.a, done)
-        code_bind(change m.a, there)
-        -- (Read again: the working registers aren't kept across the way round the call.)
-        load_byte_of(change m, 0, place, 0)
-        let listed = m.lay.k_list
-        do_if_compared_k(change m.a, c_ne, 0, listed, out)
-        load_place(change m, 0, place, held_at)
-    else
-        list_in_field(change m, place, field, out)
+        do_if_compared_k(change m.a, c_eq, 2, none, out)
+        load_record(change m, place, out)
     end
-    do_load_at(change m.a, 2, 0, 0)
-    do_if_compared_k(change m.a, c_ne, 2, 1, out)
-    let room = m.lay.room
-    do_load_at(change m.a, 2, 0, room)
-    -- (So much room is kept: 4,096 bytes.)
-    do_if_compared_k(change m.a, c_gt, 2, 4096 div value_size, out)
-    do_number(change m.a, 1, 0)
-    let many = m.lay.many
-    do_store_at(change m.a, 0, many, 1)
-    if done > 0 then
-        code_bind(change m.a, done)
-        -- (The place may hold another list than it did.)
-        let k = kept_in(m, at_list + place)
-        if k >= 0 then
-            m.kept[k + 1] = -1
+    if plain then
+        let listed = m.lay.k_list
+        if field < 0 then
+            load_byte_of(change m, 0, place, 0)
+            do_if_compared_k(change m.a, c_ne, 0, listed, other)
+            load_place(change m, 0, place, held_at)
+        else
+            let there = field_at(m, field)
+            do_load_sized(change m.a, 2, 0, there, 1)
+            do_if_compared_k(change m.a, c_ne, 2, listed, other)
+            do_load_at(change m.a, 0, 0, there + held_at)
         end
+        do_load_at(change m.a, 2, 0, 0)
+        do_if_compared_k(change m.a, c_ne, 2, 1, other)
+        let room = m.lay.room
+        do_load_at(change m.a, 2, 0, room)
+        -- (So much room is kept: 4,096 bytes.)
+        do_if_compared_k(change m.a, c_gt, 2, 4096 div value_size, other)
+        do_number(change m.a, 1, 0)
+        let many = m.lay.many
+        do_store_at(change m.a, 0, many, 1)
+        do_jump(change m.a, done)
+        code_bind(change m.a, other)
+    end
+    if field < 0 then
+        do_plus(change m.a, 3, at_frame, place * value_size)
+    else
+        if plain then
+            load_record(change m, place, 0)
+        end
+        do_plus(change m.a, 3, 0, field_at(m, field))
+    end
+    let piece = m.shared.empty_list
+    do_call(change m.a, piece)
+    do_if_zero(change m.a, 0, true, out)
+    code_bind(change m.a, done)
+    -- (The place may hold another list than it did.)
+    let k = kept_in(m, at_list + place)
+    if k >= 0 then
+        m.kept[k + 1] = -1
     end
     return true
 end

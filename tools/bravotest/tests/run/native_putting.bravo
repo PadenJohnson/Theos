@@ -1,0 +1,277 @@
+-- Things put in lists and fields by machine code: into an item, a field, an item of a list that's a
+-- field, and at the end of a list, out of a name (held once more), out of a working place (moved),
+-- something that may be there or not, something of a kind that's only known where it's used, and
+-- what was there let go of, whoever else holds it. And lists of lists, which are let go of without
+-- going any deeper, ones held elsewhere among them.
+
+record Person
+    name: text
+    age: maybe whole = nothing
+    friend: maybe text = nothing
+    tags: list of text = []
+end
+
+record Room
+    people: list of Person = []
+    notes: list of maybe text = []
+    numbers: list of maybe whole = []
+    grid: list of list of whole = []
+    who: maybe Person = nothing
+    title: text = "room"
+end
+
+choice Shade
+    plain
+    mixed(parts: list of whole)
+    called(name: text)
+end
+
+record Box
+    shade: Shade = plain
+    shades: list of Shade = []
+end
+
+-- Of any kind: what T is isn't known here.
+function put_first(change items: list of any T, with: T)
+    items[1] = with
+end
+
+function put_all(change items: list of any T, with: T, again: whole)
+    for i from 1 to again
+        add(change items, with)
+    end
+    for i from 1 to count(items)
+        items[i] = with
+    end
+end
+
+function turned_over(items: list of any T) returns list of T
+    var out: list of T = []
+    for i from 1 to count(items)
+        let item: T = items[count(items) - i + 1]
+        add(change out, item)
+    end
+    return out
+end
+
+function swapped(change items: list of any T, a: whole, b: whole)
+    let held: T = items[a]
+    items[a] = items[b]
+    items[b] = held
+end
+
+function perhaps(n: whole) returns maybe text
+    if n mod 3 is 0 then
+        return nothing
+    end
+    return "perhaps {n}"
+end
+
+function perhaps_number(n: whole) returns maybe whole
+    if n mod 4 is 0 then
+        return nothing
+    end
+    return n * n
+end
+
+function said(t: maybe text) returns text
+    if have x = t then
+        return x
+    end
+    return "-"
+end
+
+function person(n: whole) returns Person
+    var p = Person(name: "person {n}")
+    p.age = perhaps_number(n)
+    p.friend = perhaps(n)
+    let tag = "tag {n}"
+    add(change p.tags, tag)
+    add(change p.tags, "fixed")
+    return p
+end
+
+function filled(rounds: whole) returns Room
+    var r = Room()
+    let usual = person(0)
+    for i from 1 to 8
+        add(change r.people, usual)
+        add(change r.notes, nothing)
+        add(change r.numbers, nothing)
+        add(change r.grid, [i])
+    end
+    for i from 1 to rounds
+        let k = i mod 8 + 1
+        let note = perhaps(i)
+        let number = perhaps_number(i)
+        let p = person(i)
+        r.notes[k] = note
+        r.numbers[k] = number
+        r.people[k] = p
+        r.grid[k] = [i, k, i]
+        if i mod 5 is 0 then
+            r.people[k] = usual
+            r.notes[k] = nothing
+            r.grid[k] = r.grid[i mod 3 + 1]
+        end
+        if i mod 7 is 0 then
+            r.who = p
+            r.title = p.name
+        else if i mod 11 is 0 then
+            r.who = nothing
+            r.title = "fixed"
+        end
+        add(change r.notes, note)
+        add(change r.numbers, number)
+        if count(r.notes) > 20 then
+            r.notes = [note, nothing, "x", note, nothing, "y", "z", note]
+            r.numbers = [number, nothing, 3, number, 5, nothing, 7, 8]
+        end
+    end
+    return r
+end
+
+function room_said(r: Room) returns text
+    var out = r.title & ":"
+    for each p in r.people
+        out = out & " " & p.name & "/" & said(p.friend) & "/{count(p.tags)}"
+    end
+    for each n in r.notes
+        out = out & " " & said(n)
+    end
+    for each n in r.numbers
+        if have x = n then
+            out = out & " {x}"
+        else
+            out = out & " no"
+        end
+    end
+    for each g in r.grid
+        out = out & " {count(g)}:{g[1]}"
+    end
+    if have p = r.who then
+        out = out & " with " & p.name
+    end
+    return out
+end
+
+-- Lists of lists of lists, some of them held by others too.
+function deep_lists(n: whole) returns list of list of list of text
+    var out: list of list of list of text = []
+    let shared = ["shared", "by", "many"]
+    for i from 1 to n
+        var inner: list of list of text = []
+        for j from 1 to i mod 5
+            if j is 2 then
+                add(change inner, shared)
+            else
+                add(change inner, ["{i}", "{j}", "text"])
+            end
+        end
+        add(change out, inner)
+        add(change out, [shared, shared])
+    end
+    return out
+end
+
+function counted_all(l: list of list of list of text) returns whole
+    var n = 0
+    for each a in l
+        for each b in a
+            n = n + count(b)
+        end
+    end
+    return n
+end
+
+-- A list in a record in a list in a case, and round again.
+function shaded(rounds: whole) returns Box
+    var b = Box()
+    for i from 1 to 6
+        add(change b.shades, plain)
+    end
+    for i from 1 to rounds
+        let k = i mod 6 + 1
+        let s = mixed([i, i + 1])
+        b.shades[k] = s
+        b.shade = s
+        if i mod 4 is 0 then
+            b.shades[k] = called("case {i}")
+        else if i mod 9 is 0 then
+            b.shades[k] = plain
+            b.shade = b.shades[i mod 5 + 1]
+        end
+    end
+    return b
+end
+
+function shade_said(s: Shade) returns text
+    when s
+        is plain
+            return "plain"
+        is mixed(parts)
+            return "mixed {count(parts)} {parts[1]}"
+        is called(name)
+            return "called " & name
+    end
+end
+
+-- As many levels as it's told, each a list in a record.
+record Tree
+    kids: list of Tree = []
+end
+
+function tree(n: whole) returns list of Tree
+    var at: list of Tree = []
+    for i from 1 to n
+        at = [Tree(kids: at), Tree(), Tree(kids: at)]
+    end
+    return at
+end
+
+function main()
+    show room_said(filled(3))
+    show room_said(filled(40))
+    show room_said(filled(1001))
+    var words = ["a", "b", "c"]
+    let kept = words
+    put_first(change words, "first")
+    put_all(change words, "all", 3)
+    show words
+    show kept
+    var numbers = [1, 2, 3]
+    put_first(change numbers, 9)
+    put_all(change numbers, 4, 2)
+    show numbers
+    var people = [person(1), person(2), person(3)]
+    put_first(change people, person(4))
+    put_all(change people, person(5), 2)
+    swapped(change people, 1, 5)
+    show count(people)
+    show people[1].name
+    var shades = [plain, called("one"), mixed([1, 2, 3])]
+    swapped(change shades, 1, 3)
+    show shade_said(shades[1]) & ", " & shade_said(shades[3])
+    shades = turned_over(shades)
+    show shade_said(shades[1]) & ", " & shade_said(shades[3])
+    show turned_over([[1, 2], [3], []])
+    show turned_over([perhaps(1), perhaps(3), perhaps(5)])[2] is nothing
+    var ls = deep_lists(60)
+    show counted_all(ls)
+    ls = deep_lists(7)
+    show counted_all(ls)
+    swapped(change ls, 1, 2)
+    ls[3] = ls[1]
+    ls[4] = []
+    show counted_all(ls)
+    let b = shaded(200)
+    for each s in b.shades
+        show shade_said(s)
+    end
+    show shade_said(b.shade)
+    show count(tree(14))
+    var t = tree(3)
+    t[1].kids = []
+    t[3] = t[2]
+    show count(t[3].kids)
+end

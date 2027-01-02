@@ -46,6 +46,11 @@ pub struct Counted<T> {
 unsafe impl<T: Send + Sync> Send for Counted<T> {}
 unsafe impl<T: Send + Sync> Sync for Counted<T> {}
 
+/// How much memory a value and its count take.
+pub const fn counted_size<T>() -> usize {
+    core::mem::size_of::<Inner<T>>()
+}
+
 impl<T> Counted<T> {
     pub fn new(value: T) -> Counted<T> {
         let inner = Box::new(Inner { count: AtomicUsize::new(1), value });

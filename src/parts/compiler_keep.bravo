@@ -21,7 +21,9 @@ use "compiler_asm"
 -- How values are laid out in memory (`native.rs`'s `Layout`): the byte that says a place
 -- holds each kind of thing; where, in what a list's place points to, its items are, how many
 -- and how many there's room for, and the same for a list of bytes; where a case's number
--- and its choice's are in its place; and where a record's fields are, and how many.
+-- and its choice's are in its place; where a record's fields are, and how many; where a record's
+-- number is in its place; and the byte for a colour, the only other kind that isn't held somewhere
+-- else and counted there.
 record Layout
     k_whole: whole = 0
     k_number: whole = 0
@@ -42,12 +44,18 @@ record Layout
     choice_at: whole = 0
     fields: whole = 0
     fields_many: whole = 0
+    k_record: whole = 0
+    number_at: whole = 0
+    k_colour: whole = 0
 end
 
 -- The pieces of code every function shares, each a label: letting go of what a place holds
 -- (and of a place that may hold anything), one more holder of it (and its value read after),
 -- a call made, Rust asked to do an instruction (one for each thing it's asked), Rust asked
--- for room, a function about to give back (and one whose answer is moved), and given back.
+-- for room, a function about to give back (and one whose answer is moved), and given back. And
+-- what's made here: one more holder of whatever a place holds, and that read after; memory for a
+-- record or a case, and for a list with things in it; an empty list put in a place; and a list of
+-- values moved to more room.
 record Shared
     let_go: whole = 0
     let_go_any: whole = 0
@@ -61,6 +69,11 @@ record Shared
     begun_moved: whole = 0
     given: whole = 0
     given_nothing: whole = 0
+    fetch_any: whole = 0
+    new_row: whole = 0
+    new_list: whole = 0
+    empty_list: whole = 0
+    grow_list: whole = 0
 end
 
 -- A way of giving back that's been made: what's given back (-1: nothing), the places let go
@@ -137,6 +150,10 @@ record Maker
     way_kept: list of list of whole = []
     way_to: list of whole = []
     gave: list of GaveBack = []
+    -- For each of the function's trees, how many of the texts written out that machine code puts
+    -- somewhere come before its own; and how many there are in the functions so far.
+    texts: list of whole = []
+    texts_so_far: whole = 0
     -- How many of the instructions after this one its code has done too.
     also: whole = 0
     -- The registers this instruction reads straight from.
@@ -178,6 +195,24 @@ let ctx_calls = 24
 let ctx_limit = 32
 let ctx_constants = 56
 let ctx_nought = 104
+-- And: how many bytes what machine code has made takes, and how many it may before whoever runs the
+-- program is asked; the program's stock of memory; four words to put things aside in, the first of
+-- them what Rust answers in; and the texts written out in the program.
+let ctx_bytes = 72
+let ctx_budget = 80
+let ctx_stock = 136
+let ctx_answer = 144
+let ctx_second = 152
+let ctx_third = 160
+let ctx_fourth = 168
+let ctx_texts = 176
+
+-- The biggest piece of memory a stock is kept of, how big a list's head is, what's counted for
+-- either besides what's in it, and where a list with no room says its items are.
+let stocked = 512
+let list_head = 32
+let head_counted = 48
+let no_room = 8
 
 -- What `help` is asked for: to make a value, for room, to let go; the interpreter's own code
 -- for a tree, a `try`'s beginning and end, and one of the plain instructions; to make what's
@@ -190,6 +225,9 @@ let help_try = 4
 let help_tried = 5
 let help_step = 6
 let help_own = 7
+-- And memory: for some of a size there's none of in stock, and to have back what's too big for it.
+let help_stock = 9
+let help_big = 10
 
 -- What Rust answers of a table's next entry when there are no more.
 let no_more = 2

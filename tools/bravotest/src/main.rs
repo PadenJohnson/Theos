@@ -1233,9 +1233,20 @@ fn beside(folder: &Path, name: &str) -> std::io::Result<String> {
 /// file it uses may use it back, as the listening part's second file does).
 fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
     let own = if own.is_empty() { questioncheck::named(source).unwrap_or_default() } else { own.to_string() };
-    let mut find = |name: &str| beside(folder, name).map_err(|_| format!("there's no `{}.bravo` beside the program", name));
+    let mut files: Vec<(String, String)> = Vec::new();
+    let mut find = |name: &str| {
+        let text = beside(folder, name).map_err(|_| format!("there's no `{}.bravo` beside the program", name))?;
+        files.push((name.to_string(), text.clone()));
+        Ok(text)
+    };
     // (`BRAVO_ALONE=1`: as one of Theos's parts that stand alone is, for `ins`.)
     let mut code = if std::env::var_os("BRAVO_ALONE").is_some() { bravo::compile_alone(source, &own, &mut find) } else { bravo::compile_for(source, &own, &mut find, stepping) }?;
+    // (`BRAVO_MADE_BY=bravo`: what runs is what the compiler in Bravo makes of it, as on Theos:
+    // for seeing whether what programs do shows a mistake planted in that compiler.)
+    if MADE_BY_BRAVO.load(Relaxed) || std::env::var("BRAVO_MADE_BY").is_ok_and(|by| by == "bravo") {
+        let image = compilercheck::made_ready(source, &own, &files, stepping);
+        return Ok(image.and_then(|bytes| bravo::image::from_bytes(&bytes, &mut |m| runnable(m)).ok_or_else(|| String::from("the image can't be read back"))).unwrap_or_else(|e| panic!("the compiler in Bravo: {}", e)));
+    }
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     let mut machine: Option<Vec<u8>> = None;
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
@@ -1271,6 +1282,8 @@ fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result
     Ok(code)
 }
 
+/// Programs are made by the compiler in Bravo (`compiled_as`).
+static MADE_BY_BRAVO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// Programs are kept as bytes and read back before they run (`compiled_for`).
 static THROUGH_IMAGE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// How many programs' bytes didn't read back, or read back to other bytes.
@@ -2388,6 +2401,70 @@ fn asked_alike(score: &mut Score) {
     }
 }
 
+/// How many bytes more are held after a program has run than before it (made ready first: what
+/// makes it may keep something for the next).
+fn held_after(source: &str, answers: &str) -> isize {
+    let Ok(code) = compiled(source, &used()) else { return 0 };
+    let run = || {
+        let mut out = Out::new(256 << 20);
+        out.answers = answers.lines().map(String::from).collect();
+        out.until = Some(Instant::now() + patience());
+        let _ = bravo::run::run(&code, &mut out, Limits::default());
+    };
+    run();
+    let before = live();
+    run();
+    live() - before
+}
+
+/// A program that makes and lets go of every kind of thing (`run/native_making.bravo`), told "no
+/// more memory" the first time it asks, the second, and so on to the last: it stops with those
+/// words wherever that is, and everything it had made is let go of, in machine code's own stock of
+/// memory too. And the same with "no further", and run to its end.
+fn told_no_anywhere(score: &mut Score, every: usize) {
+    struct Counting {
+        rooms: u64,
+        rounds: u64,
+        no_more: (u64, u64),
+    }
+    impl Host for Counting {
+        fn show(&mut self, _line: &str) {}
+        fn carry_on(&mut self) -> bool {
+            self.rounds += 1;
+            self.rounds != self.no_more.0
+        }
+        fn room(&mut self, _bytes: usize) -> bool {
+            self.rooms += 1;
+            self.rooms != self.no_more.1
+        }
+    }
+    let file = tests().join("run").join("native_making.bravo");
+    let Ok(source) = std::fs::read_to_string(&file) else { return score.check("told no anywhere: the program is there", false, || file.display().to_string()) };
+    let code = match compiled(&source, &used()) {
+        Ok(code) => code,
+        Err(p) => return score.check("told no anywhere: the program passes the checker", false, || format!("{:?}", p)),
+    };
+    let run = |no_more: (u64, u64)| {
+        let before = live();
+        let mut host = Counting { rooms: 0, rounds: 0, no_more };
+        let got = bravo::run::run(&code, &mut host, Limits { ask_every: 50_000, ..Limits::default() }).err().map(|s| s.message.clone());
+        let left = live() - before - got.as_ref().map_or(0, |m| m.capacity() as isize);
+        (host.rounds, host.rooms, got, left)
+    };
+    let (rounds, rooms, got, left) = run((0, 0));
+    let mut wrong = Vec::new();
+    if got.is_some() || left != 0 {
+        wrong.push(format!("run to its end: {:?}, {} bytes not given back", got, left));
+    }
+    for (no_more, words) in (1..=rooms).step_by(every).map(|k| ((0, k), "no memory left")).chain((1..=rounds).map(|k| ((k, 0), "stopped"))) {
+        let (_, _, got, left) = run(no_more);
+        if !got.as_ref().is_some_and(|m| m.contains(words)) || left != 0 {
+            wrong.push(format!("told no at {:?}: {:?}, {} bytes not given back", no_more, got, left));
+        }
+    }
+    score.check(&format!("told no anywhere: {} times about memory and {} about going on, it stops and everything is let go of", rooms, rounds), wrong.is_empty() && rooms > 20, || wrong.join("\n"));
+}
+
 /// What one damaged program did, or why that's not allowed.
 fn trial(source: &str) -> Result<&'static str, String> {
     // Whatever reads, reads again from the standard form, and that form is settled.
@@ -3227,6 +3304,7 @@ fn work(args: Vec<String>) -> i32 {
                 for_ever(&mut score, base);
                 no_room(&mut score);
                 asked_alike(&mut score);
+                told_no_anywhere(&mut score, 1);
                 engine_exact(&mut score);
                 if parts {
                     parts_exact(&mut score);
@@ -3285,6 +3363,11 @@ fn asked_said() {
         *kinds.entry(what.split(' ').next().unwrap_or("")).or_insert(0u64) += n;
     }
     println!("by kind: {:?}", kinds);
+    let [none, time] = bravotest::bravo::native::asked::stocks();
+    println!("memory for machine code's stock asked for {} times, and {} times because it was time to ask", none, time);
+    for (n, what) in bravotest::bravo::native::asked::went().iter().take(most) {
+        println!("{:>9}  let go: {}", n, what);
+    }
     for (n, what) in all.iter().take(most) {
         println!("{:>9}  {}", n, what.chars().take(260).collect::<String>());
     }

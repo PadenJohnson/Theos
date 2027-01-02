@@ -15,9 +15,9 @@ use machine
 use "compiler_body"
 
 -- The format's number (`image.rs`'s `FORMAT`: changed there whenever what's written is).
-let image_format = 21
+let image_format = 22
 -- How many bytes say how values are laid out for machine code (noughts where there's none).
-let image_layout_bytes = 40
+let image_layout_bytes = 44
 
 -- A number in as few bytes as it takes: seven bits a byte, the top bit saying another
 -- follows. (Its 64 bits as they are, a number below nought too: what's moved down is
