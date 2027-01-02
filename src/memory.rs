@@ -9,9 +9,9 @@
 //! size, carved out of 64 KiB pieces: taking or giving one back is a few instructions, each
 //! size has its own lock (so cores rarely wait for each other), and they don't break up the
 //! space big blocks need. Bigger blocks (pictures, sound, files) come from a two-level
-//! segregated fit allocator over the rest (`tlsf.rs`: the same few steps however broken up
-//! the heap is, where the first-fit list it replaced walked every gap; a growing buffer
-//! grows in place when the space after it is free).
+//! segregated fit allocator over the rest, a part of Theos written in Bravo that stands alone
+//! (`parts/heap.bravo`, gone into by `bigheap.rs`: the same few steps however broken up the
+//! heap is; a growing buffer grows in place when the space after it is free).
 
 use core::alloc::{GlobalAlloc, Layout};
 use core::sync::atomic::{AtomicU64, AtomicUsize, Ordering::Relaxed};
@@ -20,7 +20,22 @@ use alloc::alloc::{alloc_zeroed, dealloc};
 use crate::handover::{Entry, EntryType};
 use crate::sync::Mutex;
 
-use crate::tlsf::Tlsf;
+use crate::bigheap::Functions;
+
+/// What there is to know of the part that hands out the big blocks, written by `bravoc` as the
+/// part is made.
+#[allow(dead_code)] // (the functions nobody here asks by themselves)
+mod heap {
+    include!(concat!(env!("THEOS_PARTS"), "/heap.rs"));
+}
+crate::partrun::part!(HEAP, "heap", theos_part_heap, theos_part_heap_end);
+static FUNCTIONS: Functions = Functions { code: &raw const theos_part_heap, whole: heap::WHOLE, words_long: heap::WORDS_LONG, region: heap::REGION, take: heap::TAKE, give: heap::GIVE, stretch: heap::STRETCH, next_free: heap::NEXT_FREE };
+type Big = crate::bigheap::Big<{ heap::PLACES }, { heap::CALLS }>;
+
+/// The part as it's carried, for building it here (`own.rs`).
+pub fn part() -> &'static crate::partrun::Part {
+    &HEAP
+}
 
 #[global_allocator]
 static ALLOCATOR: Heap = Heap::new();
@@ -41,7 +56,7 @@ struct FreeList {
 }
 
 struct Heap {
-    big: Mutex<Tlsf>,
+    big: Mutex<Big>,
     small: [Mutex<FreeList>; CLASSES.len()],
     /// Bytes handed out, for Settings > This PC: big blocks', and each small size's (its
     /// blocks count their whole size). A small size's is only ever changed by whoever
@@ -55,7 +70,7 @@ struct Heap {
 impl Heap {
     const fn new() -> Heap {
         Heap {
-            big: Mutex::new(Tlsf::new()),
+            big: Mutex::new(Big::new(&FUNCTIONS)),
             small: [const { Mutex::new(FreeList { head: 0, bump: 0, end: 0 }) }; CLASSES.len()],
             used: AtomicUsize::new(0),
             used_small: [const { AtomicUsize::new(0) }; CLASSES.len()],
@@ -144,7 +159,7 @@ unsafe impl GlobalAlloc for Heap {
         let new = unsafe { Layout::from_size_align_unchecked(new_size, layout.align()) };
         match (class_of(layout), class_of(new)) {
             (Some(a), Some(b)) if a == b => return ptr,
-            // Big to big: in place when it can (`Tlsf::realloc`).
+            // Big to big: in place when it can (`Big::realloc`).
             (None, None) => {
                 let p = unsafe { self.big.lock().realloc(ptr, layout.size(), new_size, layout.align()) };
                 if !p.is_null() {
@@ -197,7 +212,7 @@ pub fn free_spans(mut f: impl FnMut(usize, usize)) {
 /// Older devices can only reach the first 4 GiB (32-bit addresses: the IDE disk controller's
 /// bus master). On a PC with lots of memory the heap lies above that, so a little of the
 /// memory below is kept aside for their buffers.
-static LOW: Mutex<Tlsf> = Mutex::new(Tlsf::new());
+static LOW: Mutex<Big> = Mutex::new(Big::new(&FUNCTIONS));
 /// Whether the whole heap is below 4 GiB anyway (then `LOW` isn't needed).
 static HEAP_LOW: core::sync::atomic::AtomicBool = core::sync::atomic::AtomicBool::new(false);
 const LOW_POOL: u64 = 4 << 20;

@@ -1233,7 +1233,9 @@ fn beside(folder: &Path, name: &str) -> std::io::Result<String> {
 /// file it uses may use it back, as the listening part's second file does).
 fn compiled_as(source: &str, own: &str, folder: &Path, stepping: bool) -> Result<bravo::code::Code, Vec<Problem>> {
     let own = if own.is_empty() { questioncheck::named(source).unwrap_or_default() } else { own.to_string() };
-    let mut code = bravo::compile_for(source, &own, &mut |name| beside(folder, name).map_err(|_| format!("there's no `{}.bravo` beside the program", name)), stepping)?;
+    let mut find = |name: &str| beside(folder, name).map_err(|_| format!("there's no `{}.bravo` beside the program", name));
+    // (`BRAVO_ALONE=1`: as one of Theos's parts that stand alone is, for `ins`.)
+    let mut code = if std::env::var_os("BRAVO_ALONE").is_some() { bravo::compile_alone(source, &own, &mut find) } else { bravo::compile_for(source, &own, &mut find, stepping) }?;
     // Machine code for it, where this computer can run some (`BRAVO_NATIVE=0`: none).
     let mut machine: Option<Vec<u8>> = None;
     if std::env::var("BRAVO_NATIVE").map_or(true, |v| v != "0") {
@@ -3077,6 +3079,13 @@ fn work(args: Vec<String>) -> i32 {
             println!("{} checks, {} failed", score.checks, score.bad);
             score.bad as i32
         }
+        // The heap's big blocks (2 January 2027), by themselves.
+        Some("heap") => {
+            let mut score = Score { checks: 0, bad: 0, bless: false };
+            heapcheck::exact(&mut score);
+            println!("{} checks, {} failed", score.checks, score.bad);
+            score.bad as i32
+        }
         // Songs' tags and photos' EXIF (21 December), by themselves.
         Some("tags") => {
             let mut score = Score { checks: 0, bad: 0, bless: false };
@@ -3792,6 +3801,7 @@ mod fs_new;
 mod fs_old;
 mod seven;
 mod historybase;
+mod heapcheck;
 mod historycheck;
 mod six;
 
@@ -4828,6 +4838,7 @@ fn parts_exact(score: &mut Score) {
         six::part(score, &folder, "audiocd");
         cdaudio::exact(score);
     });
+    seen::group(score, "heap", |score| heapcheck::exact(score));
     seen::group(score, "history", |score| historycheck::exact(score, ""));
     seen::group(score, "settings", |score| settingscheck::exact(score));
     seen::group(score, "fax", |score| faxcheck::exact(score));

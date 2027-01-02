@@ -126,6 +126,10 @@ pub struct Code {
     pub enter: usize,
     /// It was made to be stepped through: every line begins with `Ins::Line`.
     pub stepping: bool,
+    /// It's one of Theos's own parts that stand alone: nothing but whole numbers, the words
+    /// of `memory` and its own functions, all of it machine code that asks nobody anything
+    /// (`compile_alone`; docs/language.md, "Parts that stand alone").
+    pub alone: bool,
 }
 
 /// An app: what it remembers, and its window.
@@ -323,6 +327,13 @@ pub enum Op {
     /// expressions handed to the interpreter.
     AbsN,
     NegN,
+    /// `memory`'s two words, in a part of Theos's own that stands alone (`Code::alone`): the
+    /// whole number in the eight bytes at an address (the other side of the sum is written
+    /// out as nought and means nothing), and a whole number written there (the address, and
+    /// the number; nothing is given back). One instruction of a processor's each. In any other
+    /// program they're words its host is asked, like `firmware`'s.
+    WordAt,
+    WordTo,
 }
 
 impl Op {

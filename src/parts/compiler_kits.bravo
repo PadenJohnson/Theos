@@ -17,6 +17,7 @@ let kit_names = [
     "drive",
     "shade",
     "nets",
+    "memory",
 ]
 
 -- Sub-languages that are planned and not made: named here so that asking for one says so.
@@ -352,6 +353,7 @@ let kit_functions: list of list of text = [
         "attended",
         "with_column",
     ],
+    ["word_at", "put_word"],
 ]
 
 -- And of each one's values (the colours), and the number each stands for.
@@ -381,6 +383,7 @@ let kit_values: list of list of text = [
     [],
     [],
     [],
+    [],
 ]
 
 let kit_value_numbers: list of list of whole = [
@@ -397,6 +400,7 @@ let kit_value_numbers: list of list of whole = [
         15759540,
         9067051,
     ],
+    [],
     [],
     [],
     [],
@@ -1692,6 +1696,17 @@ let kit_words: list of list of KitWord = [
             kinds: [11, 0, 11],
             gives: 11,
             pure: true,
+            waits: 0,
+        ),
+    ],
+    [
+        KitWord(name: "word_at", takes: ["address"], kinds: [0], gives: 0, pure: false, waits: 0),
+        KitWord(
+            name: "put_word",
+            takes: ["address", "value"],
+            kinds: [0, 0],
+            gives: 19,
+            pure: false,
             waits: 0,
         ),
     ],

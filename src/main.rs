@@ -15,6 +15,7 @@ mod handover;
 mod sync;
 #[cfg(target_arch = "x86_64")]
 mod x86;
+mod alone;
 mod appabi;
 mod apps;
 mod backup;
@@ -56,6 +57,7 @@ mod cursor;
 mod ahci;
 mod aml;
 mod battery;
+mod bigheap;
 // Deep sleep, interrupts and timers, the processor and its other cores, and mapping device
 // registers differ between PCs (x86-64) and 64-bit ARM computers (the Raspberry Pi): each
 // has its own version of these modules, with the same functions.
@@ -126,7 +128,6 @@ mod edit;
 #[allow(dead_code)]
 mod retouch;
 mod soundfx;
-mod tlsf;
 mod graphicstest;
 mod ehci;
 mod files;

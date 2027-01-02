@@ -1561,7 +1561,7 @@ processor's state saved (`sleep::checkpoint`, which is `suspend`'s first half: i
 twice, like C's `setjmp`). Then, instead of sleeping, it copies every page that holds
 something into a buffer made beforehand: the kernel and what the boot loader left (its page
 tables, the first core's stack: about 96 MiB in QEMU), and the heap's and the low pool's
-blocks in use. The allocator lists its free blocks (`Tlsf::for_each_free`) and pages wholly
+blocks in use. The allocator lists its free blocks (`Big::for_each_free`) and pages wholly
 inside one are left out; the buffer itself is left out; a run of pages of zeros is only
 noted. Nothing is allocated between saving the state and the end of the copy. Then Theos
 wakes its devices exactly as after deep sleep, writes the buffer to its file, and switches

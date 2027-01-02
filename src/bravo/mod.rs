@@ -36,6 +36,8 @@ pub mod ui;
 // still have it (a person's own programs, shaders, a spreadsheet's formulas), and so do the
 // tools, which hold the one in Bravo to it.
 #[cfg(not(theos_kernel))]
+pub mod alone;
+#[cfg(not(theos_kernel))]
 pub mod arm64;
 #[cfg(not(theos_kernel))]
 pub mod ast;

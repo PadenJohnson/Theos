@@ -62,7 +62,21 @@ pub fn compile_for(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Resul
 /// instructions are made (for holding another checker to this one: `tools/bravotest`'s
 /// `compiler`, which has the compiler in Bravo do the same).
 pub fn check_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>) -> Result<code::Code, Vec<Problem>> {
-    compile_as(source, name, find, false, &mut |_| Ok(()), false)
+    compile_as(source, name, find, false, &mut |_| Ok(()), false, false)
+}
+
+/// The same for one of Theos's own parts that stand alone: nothing but whole numbers, the
+/// words of `memory` and its own functions, made into machine code that asks nobody anything
+/// (`native::alone`), so that what everything else rests on can be written in Bravo: the
+/// kernel's memory (`src/parts/heap.bravo`). `memory`'s words are the processor's own
+/// instructions here, at any address at all: only Theos's own build asks for this.
+pub fn compile_alone(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>) -> Result<code::Code, Vec<Problem>> {
+    compile_as(source, name, find, false, &mut |_| Ok(()), true, true)
+}
+
+/// And that as far as the checker goes.
+pub fn check_alone_with(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>) -> Result<code::Code, Vec<Problem>> {
+    compile_as(source, name, find, false, &mut |_| Ok(()), false, true)
 }
 
 /// A shader: a program whose `corner` and `colour` are made into the instructions a
@@ -83,11 +97,11 @@ pub fn shader(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<Str
 /// (`checked`: asked with the program once it has passed the checker, while its functions
 /// still have their lines; what it says is wrong is a problem like the checker's.)
 fn compile_then(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool, checked: &mut dyn FnMut(&code::Code) -> Result<(), Problem>) -> Result<code::Code, Vec<Problem>> {
-    compile_as(source, name, find, stepping, checked, true)
+    compile_as(source, name, find, stepping, checked, true, false)
 }
 
-/// (`lowered`: with its instructions made.)
-fn compile_as(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool, checked: &mut dyn FnMut(&code::Code) -> Result<(), Problem>, lowered: bool) -> Result<code::Code, Vec<Problem>> {
+/// (`lowered`: with its instructions made. `alone`: one that stands alone.)
+fn compile_as(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<String, String>, stepping: bool, checked: &mut dyn FnMut(&code::Code) -> Result<(), Problem>, lowered: bool, alone: bool) -> Result<code::Code, Vec<Problem>> {
     use ast::ItemKind;
     let mut tree = read(source).map_err(|p| alloc::vec![p])?;
     let mut files: Vec<String> = alloc::vec![file_key(name)];
@@ -158,7 +172,7 @@ fn compile_as(source: &str, name: &str, find: &mut dyn FnMut(&str) -> Result<Str
     if !problems.is_empty() {
         return Err(apart(problems, &files));
     }
-    match check::check(&tree) {
+    match if alone { check::check_alone(&tree) } else { check::check(&tree) } {
         Ok(mut code) => {
             code.files = files;
             code.stepping = stepping;

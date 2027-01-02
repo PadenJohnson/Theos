@@ -35,7 +35,7 @@ record Built
     wrongs: list of text = []
 end
 
-function built_into(change out: Built, source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, layout: list of whole) can fail
+function built_into(change out: Built, source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, alone: truth, layout: list of whole) can fail
     var files: list of text = []
     var wrongs: list of Wrong = []
     let top = try program_of(source, name, names, texts, change files, change wrongs)
@@ -43,7 +43,7 @@ function built_into(change out: Built, source: text, name: text, names: list of 
         out.wrongs = wrongs_told(wrongs, files)
         return
     end
-    var c = Checking()
+    var c = Checking(alone: alone)
     var made: list of FunctionMade = []
     let app = check_all(change c, top, change made)
     if count(c.wrongs) > 0 then
@@ -56,17 +56,31 @@ function built_into(change out: Built, source: text, name: text, names: list of 
     if count(layout) > 0 then
         machine = machine_of(coding_of(w, program, count(made)), layout_of(layout), processor is 2)
     end
+    if machine.asks > 0 then
+        out.wrongs = [
+            wrong_told(
+                Wrong(
+                    line: machine.asks,
+                    col: 1,
+                    says: "this part stands alone, and this isn't something machine code does by itself",
+                ),
+                files,
+            ),
+        ]
+        return
+    end
     out.image = image_of(w, made, app, program, files, processor, machine)
 end
 
 -- A program compiled, from its text in one go. `name`: its own file's; `names` and `texts`:
 -- the files there are beside it (each name without `.bravo` and in small letters);
 -- `processor`: the number of the one it's for, as the image has it (1 ARM, 2 a PC);
--- `stepping`: made to be stepped through; `layout`: how values are laid out in memory
--- (`layout_of`), for machine code to be made as well, or nothing for none.
-function built(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, layout: list of whole) returns Built
+-- `stepping`: made to be stepped through; `alone`: one of Theos's own parts that stand alone
+-- (`heap.bravo`); `layout`: how values are laid out in memory (`layout_of`), for machine code to
+-- be made as well, or nothing for none.
+function built(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, alone: truth, layout: list of whole) returns Built
     var out = Built()
-    try built_into(change out, source, name, names, texts, processor, stepping, layout) else
+    try built_into(change out, source, name, names, texts, processor, stepping, alone, layout) else
         -- (What can't be read at all: its line, its column, the sentence.)
         out.wrongs = [wrong_told(wrong_of(problem), [file_key(name)])]
     end

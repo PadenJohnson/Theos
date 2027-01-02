@@ -817,6 +817,21 @@ function two_sided(change m: Maker, op: whole, maths: whole, d: whole, x: whole,
             do_last_one(change m.a, t, a)
         end
         whole_done(change m, into, d)
+    else if op is op_word_at and y < 0 then
+        -- (Eight bytes at an address, in a part that stands alone: nothing to check.)
+        let a = read_place(change m, x, 0)
+        let into = ahead_for(change m, d, false)
+        do_load_at(change m.a, max(into, 0), a, 0)
+        whole_done(change m, into, d)
+    else if op is op_word_to then
+        let a = read_place(change m, x, 0)
+        var b = 1
+        if y >= 0 then
+            b = read_place(change m, y, 1)
+        else
+            do_number(change m.a, 1, n)
+        end
+        do_store_at(change m.a, a, 0, b)
     else if op is op_shr_u or op is sum_div_w or op is sum_mod_w or (op >= op_and_w and op <= op_low_w) then
         whole_hard(change m, op, d, x, y, n)
     else
@@ -2294,6 +2309,11 @@ function give_back(change m: Maker, place: whole) returns truth
             add(change plain, n)
         end
     end
+    -- (A part that stands alone holds nothing but whole numbers, in room of its own that
+    -- nobody looks at after: nothing's said of its places.)
+    if m.p.alone then
+        plain = []
+    end
     -- (The answer's own place, once the answer is out of it.)
     var moved = false
     if place >= 0 then
@@ -2389,7 +2409,7 @@ function make_one(change m: Maker) returns truth
         if op is op_join and not plain_kind(kind_in(m, b)) and not plain_kind(kind_in(m, c)) then
             join_places(change m, a, b, c)
             return true
-        else if op >= op_un_n then
+        else if op >= op_un_n and op <= op_text_n then
             return read_by_rust(change m, op, a, b, c)
         end
         return two_sided(change m, op, l.ops[at] div 100, a, b, c, 0, 0.0)

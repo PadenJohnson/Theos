@@ -4755,6 +4755,8 @@ fn binary(op: Op, a: Value, b: Value, line: u32, room: &mut Room) -> Res<Value> 
         (Op::AddW, Value::Whole(x), Value::Whole(y)) => fits(x.checked_add(y))?,
         (Op::SubW, Value::Whole(x), Value::Whole(y)) => fits(x.checked_sub(y))?,
         (Op::MulW, Value::Whole(x), Value::Whole(y)) => fits(x.checked_mul(y))?,
+        // (Only ever machine code: `Code::alone`.)
+        (Op::WordAt | Op::WordTo, ..) => return stop(line, String::from("this is done by a part of Theos that stands alone, and only in machine code")),
         // (`machine`'s words for bits, with the sentences they say: `kit.rs`.)
         (Op::AndW, Value::Whole(x), Value::Whole(y)) => Value::Whole(x & y),
         (Op::OrW, Value::Whole(x), Value::Whole(y)) => Value::Whole(x | y),

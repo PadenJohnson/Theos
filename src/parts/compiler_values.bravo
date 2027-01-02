@@ -512,6 +512,23 @@ end
 -- known (a whole number written where a number is wanted is one; `[]` is a list of what's
 -- wanted).
 function v_expr(change c: Checking, e: Node, want: maybe Sort) returns Got
+    let got = v_expr_of(change c, e, want)
+    -- (A part that stands alone has no heap under it, for anything else to be kept in.)
+    if c.alone then
+        let what = got.sort.what
+        if what is not s_whole and what is not s_truth and what is not s_unit and what is not s_wrong then
+            let said = sort_said(c, got.sort)
+            return v_wrong(
+                change c,
+                e,
+                "a part that stands alone has nothing but whole numbers and truths, and this is {said}",
+            )
+        end
+    end
+    return got
+end
+
+function v_expr_of(change c: Checking, e: Node, want: maybe Sort) returns Got
     -- What's wanted, looked through a `maybe` (a value fits where a maybe is wanted).
     var inner_want = want
     if have w = want then
@@ -1988,6 +2005,25 @@ function v_kit_call(change c: Checking, e: Node, want: maybe Sort, change found:
         return Got(
             made: Made(what: m_kept, kids: [out[1]], sort: gives, line: e.line),
             sort: maybe_of(gives),
+        )
+    end
+    -- (`memory`'s words in a part that stands alone are the processor's own instructions,
+    -- each a sum of two whole numbers: reading takes one, and nought for the other.)
+    if c.alone and kit_names[kit] is "memory" and count(out) > 0 then
+        if count(out) is 1 then
+            return Got(
+                made: Made(
+                    what: m_two,
+                    n: 67,
+                    kids: [out[1], Made(what: m_whole, n: 0)],
+                    line: e.line,
+                ),
+                sort: kit_sort(word.gives),
+            )
+        end
+        return Got(
+            made: Made(what: m_two, n: 68, kids: out, line: e.line),
+            sort: kit_sort(word.gives),
         )
     end
     return Got(

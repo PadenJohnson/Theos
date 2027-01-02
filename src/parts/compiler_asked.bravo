@@ -93,6 +93,8 @@ let op_names = [
     "SiN",
     "SiBigN",
     "TextN",
+    "WordAt",
+    "WordTo",
 ]
 let op_join = 10
 let op_eq = 11
@@ -137,6 +139,8 @@ let op_big_n = 63
 let op_si_n = 64
 let op_si_big_n = 65
 let op_text_n = 66
+let op_word_at = 67
+let op_word_to = 68
 
 -- Theos's own words the checker makes that are asked about by name here (their numbers
 -- as `own_made` has them).
@@ -173,7 +177,7 @@ end
 
 -- The kind of what a sum or a comparison gives.
 function op_kind(op: whole) returns whole
-    if op <= 4 or (op >= op_and_w and op <= op_mul_u) or (op >= op_shr_u and op <= op_big8) or (op >= op_si1 and op <= op_si_big_n) then
+    if op <= 4 or (op >= op_and_w and op <= op_mul_u) or (op >= op_shr_u and op <= op_big8) or (op >= op_si1 and op <= op_si_big_n) or op >= op_word_at then
         return kind_whole
     else if (op >= 5 and op <= 9) or op is op_single_n or op is op_maths or op is op_abs_n or op is op_neg_n then
         return kind_number
@@ -196,7 +200,7 @@ end
 
 -- Is it worked on whole numbers (so its right-hand side can be written in the instruction)?
 function op_of_wholes(op: whole) returns truth
-    return op <= 5 or (op >= 13 and op <= 16) or (op >= op_and_w and op <= op_big8) or (op >= op_si1 and op <= op_si_big4)
+    return op <= 5 or (op >= 13 and op <= 16) or (op >= op_and_w and op <= op_big8) or (op >= op_si1 and op <= op_si_big4) or op >= op_word_at
 end
 
 -- Is it worked on numbers?
@@ -1230,6 +1234,10 @@ function pure_value(e: Made, change calls: list of whole, question: truth) retur
     else if e.what is m_field or e.what is m_not or e.what is m_minus then
         return pure_value(e.kids[1], change calls, question)
     else if e.what is m_item or e.what is m_entry or e.what is m_and or e.what is m_or or e.what is m_or_else or e.what is m_two or e.what is m_try then
+        -- (Memory read or written, in a part that stands alone.)
+        if e.what is m_two and e.n >= op_word_at then
+            return false
+        end
         if not pure_value(e.kids[1], change calls, question) then
             return false
         end

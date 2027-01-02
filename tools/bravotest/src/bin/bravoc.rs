@@ -11,7 +11,9 @@
 //! a sum of its bytes) and NAME.code (the machine code; empty if it has none) in OUT_DIR,
 //! written only when they've changed. (`--packed FILE` besides: NAME.packed, one file with the
 //! program and its machine code in it, packed by Theos's own `flate`; for a program that's
-//! read back only now and then, as the compiler is. `--pack FILE`: any file, as NAME.packed.) The machine code is made for values laid out as they
+//! read back only now and then, as the compiler is. `--pack FILE`: any file, as NAME.packed.
+//! `--alone FILE`: a part of Theos that stands alone (`src/alone.rs`), NAME.rs besides, what the
+//! kernel has to know to go into it.) The machine code is made for values laid out as they
 //! are here; a kernel whose values aren't laid out the same runs the part without it (the
 //! bytes say which layout it was made for).
 
@@ -39,7 +41,7 @@ fn main() {
         std::process::exit(1);
     }
     let mut bad = false;
-    for (k, file) in args.iter().enumerate().skip(2).filter(|(_, a)| !matches!(a.as_str(), "--packed" | "--pack")) {
+    for (k, file) in args.iter().enumerate().skip(2).filter(|(_, a)| !matches!(a.as_str(), "--packed" | "--pack" | "--alone")) {
         if args[k - 1] == "--pack" {
             // (Packed again only when it isn't what was packed the last time, which is kept.)
             let Ok(bytes) = std::fs::read(file) else {
@@ -71,7 +73,9 @@ fn main() {
         // (Beside the program, or else among the kernel's parts: what unpacks is the PDF
         // reader's and the history's both.)
         let parts = beside.canonicalize().ok().and_then(|b| b.ancestors().map(|a| a.join("src/parts")).find(|p| p.is_dir())).unwrap_or_else(|| beside.clone());
-        let compiled = bravo::compile_for(&source, &name, &mut |used| std::fs::read_to_string(beside.join(format!("{}.bravo", used))).or_else(|_| std::fs::read_to_string(parts.join(format!("{}.bravo", used)))).map_err(|_| format!("there's no `{}.bravo` beside the program", used)), false);
+        let mut find = |used: &str| std::fs::read_to_string(beside.join(format!("{}.bravo", used))).or_else(|_| std::fs::read_to_string(parts.join(format!("{}.bravo", used)))).map_err(|_| format!("there's no `{}.bravo` beside the program", used));
+        let alone = args[k - 1] == "--alone";
+        let compiled = if alone { bravo::compile_alone(&source, &name, &mut find) } else { bravo::compile_for(&source, &name, &mut find, false) };
         let mut code = match compiled {
             Ok(code) => code,
             Err(problems) => {
@@ -84,10 +88,22 @@ fn main() {
         };
         // (Made where it can't run: it's put nowhere, and kept as bytes.)
         let mut machine = Vec::new();
-        bravo::native::make_named(processor, lay, &mut code, &mut |bytes| {
-            machine = bytes.to_vec();
-            Some(0x1000)
-        });
+        let mut known = Vec::new();
+        if alone {
+            match bravo::alone::made(processor, lay, &mut code) {
+                Ok(part) => (machine, known) = (part.machine.clone(), bravo::alone::as_rust(&name, &part, lay).into_bytes()),
+                Err((line, why)) => {
+                    eprintln!("bravoc: {}: line {}: {}", path.display(), bravo::line_of(line), why);
+                    bad = true;
+                    continue;
+                }
+            }
+        } else {
+            bravo::native::make_named(processor, lay, &mut code, &mut |bytes| {
+                machine = bytes.to_vec();
+                Some(0x1000)
+            });
+        }
         // (The machine code is carried once, among the kernel's code: the program says only
         // how long it is and a sum of its bytes.)
         let made = bravo::image::to_bytes_for(&code, (!machine.is_empty()).then_some(&machine[..]), processor, lay, !packed);
@@ -95,6 +111,7 @@ fn main() {
         // there's anything new to pack.)
         let small = if packed && !std::fs::read(out.join(format!("{}.image", name))).is_ok_and(|was| was == made && out.join(format!("{}.packed", name)).exists()) { flate::deflate(&made) } else { Vec::new() };
         let files = match (packed, small.is_empty()) {
+            (false, _) if alone => vec![("bravo-made", &made), ("code", &machine), ("rs", &known)],
             (false, _) => vec![("bravo-made", &made), ("code", &machine)],
             (true, false) => vec![("packed", &small), ("image", &made)],
             (true, true) => Vec::new(),

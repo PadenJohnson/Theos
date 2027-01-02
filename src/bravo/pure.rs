@@ -11,7 +11,7 @@
 use alloc::vec;
 use alloc::vec::Vec;
 
-use super::code::{Arg, Block, Builtin, Code, Cond, Expr, Place, Query, Stmt, TextPiece};
+use super::code::{Arg, Block, Builtin, Code, Cond, Expr, Op, Place, Query, Stmt, TextPiece};
 use super::kit;
 
 /// For each function: does it only work values out?
@@ -99,7 +99,7 @@ fn expr(e: &Expr, calls: &mut Vec<u32>, question: bool) -> bool {
         }
         Expr::Builtin(b, a, _) => !matches!(b, Builtin::Ask | Builtin::Random | Builtin::Copy | Builtin::Copied) && args(a, calls),
         Expr::Kit(k, f, a, _) => kit::KITS[*k as usize].functions[*f as usize].pure && all(a, calls),
-        Expr::Kept(..) => false,
+        Expr::Kept(..) | Expr::Binary(Op::WordAt | Op::WordTo, ..) => false,
         Expr::From(q) => expr(&q.over, calls, question) && [&q.filter, &q.sort, &q.select].into_iter().flatten().all(|e| expr(e, calls, question)),
         Expr::Field(inner, _) | Expr::Not(inner) | Expr::Neg(inner, ..) => expr(inner, calls, question),
         Expr::Item(a, b, _) | Expr::Entry(a, b) | Expr::And(a, b) | Expr::Or(a, b) | Expr::OrElse(a, b) | Expr::Binary(_, a, b, _) | Expr::Try(a, b, _) => expr(a, calls, question) && expr(b, calls, question),

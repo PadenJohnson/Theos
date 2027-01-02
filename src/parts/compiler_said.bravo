@@ -1112,7 +1112,7 @@ function steps_listed(change out: text, c: Checking, l: Steps)
     end
 end
 
-function steps_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text, stepping: truth) can fail
+function steps_said_into(change out: text, source: text, name: text, names: list of text, texts: list of text, stepping: truth, alone: truth) can fail
     var files: list of text = []
     var wrongs: list of Wrong = []
     let top = try program_of(source, name, names, texts, change files, change wrongs)
@@ -1120,7 +1120,7 @@ function steps_said_into(change out: text, source: text, name: text, names: list
         out = "wrong\n"
         return
     end
-    var c = Checking()
+    var c = Checking(alone: alone)
     var made: list of FunctionMade = []
     let app = check_all(change c, top, change made)
     if count(c.wrongs) > 0 then
@@ -1154,18 +1154,19 @@ function steps_said_into(change out: text, source: text, name: text, names: list
     end
 end
 
--- The instructions of a program (`stepping`: made to be stepped through), listed: every
+-- The instructions of a program (`stepping`: made to be stepped through; `alone`: as a part
+-- that stands alone), listed: every
 -- function's, its app's parts' and its questions' own; "wrong" if something's wrong with
 -- it.
-function steps_said(source: text, name: text, names: list of text, texts: list of text, stepping: truth) returns text
+function steps_said(source: text, name: text, names: list of text, texts: list of text, stepping: truth, alone: truth) returns text
     var out = ""
-    try steps_said_into(change out, source, name, names, texts, stepping) else
+    try steps_said_into(change out, source, name, names, texts, stepping, alone) else
         return "wrong\n"
     end
     return out
 end
 
 -- A program's bytes made ready by themselves (none, with something wrong).
-function made_ready(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, layout: list of whole) returns list of byte
-    return built(source, name, names, texts, processor, stepping, layout).image
+function made_ready(source: text, name: text, names: list of text, texts: list of text, processor: whole, stepping: truth, alone: truth, layout: list of whole) returns list of byte
+    return built(source, name, names, texts, processor, stepping, alone, layout).image
 end

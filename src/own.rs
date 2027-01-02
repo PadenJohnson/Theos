@@ -305,11 +305,15 @@ fn hold(name: &str, old: &Code, new: &mut Code) -> Vec<String> {
 // ---- the kernel's parts and the apps' ------------------------------------------------------
 
 /// One of Theos's parts: one the kernel asks (`here`), one an app carries (`app`), or both.
+/// One that stands alone (`alone`: the kernel's memory, which everything else is kept in) is
+/// made like the others, and can't be put in another's place while the kernel is running on
+/// it: that takes a kernel built with it.
 #[derive(Clone, Copy)]
 struct Theirs {
     name: &'static str,
     here: Option<&'static Part>,
     app: bool,
+    alone: bool,
 }
 
 /// One of them made here: for the kernel, read back with its machine code where it can be
@@ -321,10 +325,12 @@ struct Made {
 }
 
 fn every() -> Vec<Theirs> {
-    let mut all: Vec<Theirs> = crate::parts::all().into_iter().map(|p| Theirs { name: p.name, here: Some(p), app: false }).collect();
+    let mut all: Vec<Theirs> = crate::parts::all().into_iter().map(|p| Theirs { name: p.name, here: Some(p), app: false, alone: false }).collect();
     let films = crate::mediapart::part();
-    all.push(Theirs { name: films.name, here: Some(films), app: true });
-    all.extend(APPS.iter().map(|a| Theirs { name: a.0, here: None, app: true }));
+    all.push(Theirs { name: films.name, here: Some(films), app: true, alone: false });
+    all.extend(APPS.iter().map(|a| Theirs { name: a.0, here: None, app: true, alone: false }));
+    let heap = crate::memory::part();
+    all.push(Theirs { name: heap.name, here: Some(heap), app: false, alone: true });
     all
 }
 
@@ -511,6 +517,11 @@ impl Compiler {
     /// A program of Theos's made from its files (itself first): its bytes made ready with its
     /// machine code among them, or what's wrong, a line each.
     fn make(&mut self, name: &str, of: &[(String, &str)]) -> Result<Vec<u8>, Vec<String>> {
+        self.make_as(name, of, false)
+    }
+
+    /// (`alone`: one that stands alone.)
+    fn make_as(&mut self, name: &str, of: &[(String, &str)], alone: bool) -> Result<Vec<u8>, Vec<String>> {
         let text = of.first().map(|f| f.1).ok_or_else(|| alloc::vec![format!("there's no {}.bravo", name)])?;
         let words = |s: &str| Value::Text(Counted::new(String::from(s)));
         let list = |items: Vec<Value>| Value::List(Counted::new(Items(items)));
@@ -522,6 +533,7 @@ impl Compiler {
             list(of.iter().map(|f| words(f.1)).collect()),
             Value::Whole(if cfg!(target_arch = "aarch64") { 1 } else { 2 }),
             Value::Truth(false),
+            Value::Truth(alone),
             list(layout.into_iter().map(Value::Whole).collect()),
         ];
         let mut host = Patient { until: crate::cpu::now_us() + LONGEST };
@@ -656,10 +668,10 @@ impl Job {
         let (check, test, proving) = (what == What::Check, what == What::Test, !matches!(what, What::Start));
         let uses = |part: &str| files_of(part, &files).iter().any(|(n, _)| files.contains_key(n));
         let changed = uses(ITS_FILE);
-        let mut todo: Vec<(Theirs, bool)> = every().into_iter().map(|p| (p, uses(p.name))).filter(|(p, own)| check || *own || changed && only.is_none_or(|o| o.iter().any(|n| n == p.name))).collect();
+        let mut todo: Vec<(Theirs, bool)> = every().into_iter().map(|p| (p, uses(p.name))).filter(|(p, _)| !p.alone || what != What::Start).filter(|(p, own)| check || *own || changed && only.is_none_or(|o| o.iter().any(|n| n == p.name))).collect();
         todo.reverse();
         // (`build test`: every part as it's in use is asked, and none is made to be used.)
-        let ask: Vec<(&'static str, bool)> = if test { every().into_iter().rev().map(|p| (p.name, uses(p.name))).collect() } else { Vec::new() };
+        let ask: Vec<(&'static str, bool)> = if test { every().into_iter().rev().filter(|p| !p.alone).map(|p| (p.name, uses(p.name))).collect() } else { Vec::new() };
         if test {
             todo.clear();
         }
@@ -746,7 +758,7 @@ impl Job {
         self.done += 1;
         let t = crate::cpu::now_us();
         let Some(compiler) = self.compiler.as_mut() else { return Step::Wrong(Vec::new()) };
-        let image = match compiler.make(part.name, &files_of(part.name, &self.files)) {
+        let image = match compiler.make_as(part.name, &files_of(part.name, &self.files), part.alone) {
             Ok(image) => image,
             Err(wrong) => {
                 self.parts += 1;
@@ -764,6 +776,10 @@ impl Job {
         }
         if same && !own {
             return Step::More(format!("{}: as it was", part.name));
+        }
+        if part.alone {
+            self.said.push(format!("{}: made ready in {} ms, and not used here: the kernel is running on the one it was built with", part.name, ms));
+            return Step::More(String::from(part.name));
         }
         self.parts += 1;
         match part.ready(image) {
@@ -952,7 +968,7 @@ impl Job {
         }
         if self.test {
             let mut said = core::mem::take(&mut self.said);
-            said.push(format!("{} parts asked {} things, and {} programs of the language's tests made and run, on this computer, in {} seconds: {}", every().len(), self.asked, self.told, (crate::cpu::now_us() - self.began).div_ceil(1_000_000), if said.is_empty() { "everything as it should be" } else { "nothing wrong but what's said above" }));
+            said.push(format!("{} parts asked {} things, and {} programs of the language's tests made and run, on this computer, in {} seconds: {}", every().iter().filter(|p| !p.alone).count(), self.asked, self.told, (crate::cpu::now_us() - self.began).div_ceil(1_000_000), if said.is_empty() { "everything as it should be" } else { "nothing wrong but what's said above" }));
             return Step::Done(said);
         }
         if self.check {

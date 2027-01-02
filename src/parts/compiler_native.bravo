@@ -879,7 +879,10 @@ function ways_in(change m: Maker, done: Laid, begins: whole) returns list of who
             if not arrives then
                 arrives = not done.made[at - 1]
             end
-            if arrives and (kind is i_call or stretch_from(m.l, done.made, at) >= 3) then
+            -- (A part that stands alone is only ever gone into by its functions' beginnings,
+            -- and has to be.)
+            let begins_alone = m.p.alone and at is 1
+            if arrives and (kind is i_call or begins_alone or stretch_from(m.l, done.made, at) >= 3) then
                 -- (Where it expects things kept, the interpreter comes in by a way that loads
                 -- them: everything's in memory when it's the interpreter's.)
                 let expects = m.expect[at]
@@ -899,6 +902,25 @@ function ways_in(change m: Maker, done: Laid, begins: whole) returns list of who
         add(change fast, into)
     end
     return fast
+end
+
+-- The line of the first thing in a function that isn't machine code's to do by itself (0: it
+-- all is). What can't be come to, after a `return`, asks nothing of anybody.
+function line_asking(m: Maker, done: Laid) returns whole
+    for at from 1 to m.many
+        -- (Counting bits is asked about first: a PC's processor from before about 2008 hasn't the
+        -- instruction, and nobody's there to do it instead.)
+        let kind = m.l.kinds[at]
+        let counts = (kind is i_binary or kind is i_binary_k) and sum_at(m.l, at) is op_ones_w
+        if not done.made[at] or done.asked[at] or counts then
+            if m.working is 0 then
+                return m.l.lines[at]
+            else if m.holds[(at - 1) * m.working + 1] is not h_unreached then
+                return m.l.lines[at]
+            end
+        end
+    end
+    return 0
 end
 
 -- ---- a program ---------------------------------------------------------------------------
@@ -955,6 +977,13 @@ function machine_of(p: Coding, lay: Layout, pc: truth) returns Machine
                 ways_back(change m, done)
                 ways_right(change m)
                 fast = ways_in(change m, done, here)
+                if p.alone and out.asks is 0 then
+                    out.asks = line_asking(m, done)
+                    -- (One that does nothing but give back has nothing to go into.)
+                    if out.asks is 0 and fast[1] < 0 then
+                        out.asks = m.l.lines[1]
+                    end
+                end
                 for each into in fast
                     if into >= 0 then
                         begins = here

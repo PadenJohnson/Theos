@@ -176,6 +176,7 @@ may point the other way now.)
 - [Theos building itself: the history of its sources, kept and carried on Theos (2027-01-01)](#theos-building-itself-the-history-of-its-sources-kept-and-carried-on-theos-2027-01-01)
 - [Step 5 begun: what machine code still left to the interpreter in ordinary work (2027-01-01)](#step-5-begun-what-machine-code-still-left-to-the-interpreter-in-ordinary-work-2027-01-01)
 - [Theos building itself: what a changed part is asked, asked deeper, and picked by the mistakes it shows (2027-01-01)](#theos-building-itself-what-a-changed-part-is-asked-asked-deeper-and-picked-by-the-mistakes-it-shows-2027-01-01)
+- [Step 5: the kernel's memory handed out by Bravo, with nothing under it (2027-01-02)](#step-5-the-kernels-memory-handed-out-by-bravo-with-nothing-under-it-2027-01-02)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -382,7 +383,7 @@ Host tools (each its own crate under `tools/`, built for the computer you work o
 | `tools/bravotest` | Bravo, the language for apps (`src/bravo`): 45 programs run and held against what they should show, also in the standard form (those that draw with every drawing word written down as it reaches the host); 298 mistakes each turned down with its own sentence; every sub-language's every word found in `docs/language.md`; programs nested too deeply, calling themselves for ever, taking all the memory or never ending, each stopped with a line and a sentence; 30,000 damaged programs; `bench` times four programs against the same in Rust |
 | `tools/g3dtest` | The 3D graphics core against Vulkan's rasterization rules, pixel by pixel (triangles, lines, points), its ray tracing, materials, path tracer (lamps aimed at and the two ways to a light weighed, against sums worked out by hand) and picture developing against what can be worked out by hand, simplifying meshes, and the 3D Editor's mesh operations and files; with a file name, a picture and how long it takes; `traced out.ppm` path traces a scene and says how many rays a second |
 | `tools/nvtest` | A laptop's second NVIDIA chip: its VBIOS scripts walked and run, and an HDMI monitor lit, against a pretend chip and display engine (needs the chip's VBIOS, which Theos saves on its stick); the EDID reader's timings and refresh rates (24 checks with `light`; `nvtest edid <file>` lists a saved EDID's timings) |
-| `tools/heaptest` | The heap's allocator for big blocks (`src/tlsf.rs`): 1.5 million random allocations, frees and resizes checked block by block and the whole heap walked every 25,000 steps; then timed against the list allocator it replaced, on a heap in pieces |
+| `tools/heaptest` | The allocator for big blocks in Rust (`src/tlsf.rs`), which the apps have and the kernel's in Bravo is held to (`bravotest heap`): 1.5 million random allocations, frees and resizes checked block by block and the whole heap walked every 25,000 steps; then timed against the list allocator it replaced, on a heap in pieces |
 | `tools/mathtest` | The mathematics core (`src/math`), 281 checks (`mathtest basin`: only the 5 on the pool's water; `mathtest solid`: only the 40 on solid bodies; `mathtest experiments`: only the experiments' 21; `mathtest shapes`: only the coordinate systems and the shapes by distance, 11; `mathtest shallow`: only the water as columns, 9: still water, a dam let go against Ritter's solution, a tank's sloshing, a tipped tank, water kept with spray flying, speed, still water over a bumpy floor, a solitary wave's run-up against Synolakis): the coordinate systems (vectors of both precisions as written by hand, 2D transforms there and back, a page's points to pixels, layout pixels to device pixels with edges meeting, the 3D camera and clip space); shapes at fractions of a pixel against 256 points a pixel, their areas wherever they lie, soft shadows against a true Gaussian blur, and how quick both are; the physics engine in the plane (a fall, a bounce, a pendulum, friction on a slope, a tower and a pyramid standing, an elastic collision, Newton's cradle, dominoes, 200 shapes poured; capsules, a flipper, a one-way gate, what's reported as hit) and in space (hulls built from points, masses against counting points, falls, slopes, a ball rolling without slipping at five sevenths of the slope's pull, a tumbling brick against Euler's equations, stacks, collisions, dominoes, 150 shapes poured); the laws both must keep (momentum and turning's momentum when nothing outside pushes, energy never gained, the same thing happening when a scene is moved, turned, listed backwards or measured in millimetres); typing slips forgiven; a chart's axis in round steps (10,000 random ranges covered, from zero as Excel does); roots and the distributions; AES against FIPS-197 (and the processor's instructions where the computer has them); a photo's lean; TeX's hyphenation and Knuth and Plass's line breaking; holidays in seventeen countries; sunrise, sunset and the moon against PyEphem; the random numbers' evenness (a die, numbers below n, shuffles); CRC-32, CRC-32C, CRC-16, FNV-1a, XXH64 and SHA-256 against their check values (and timed); look-alike photos' hashes (made smaller, re-saved, brighter, grainier, trimmed) and their groups; linear algebra (inverses, a singular matrix, random systems, a polynomial by least squares, Excel's own SLOPE and LINEST examples); smoothing (a finger's jitter and a quick stroke, the margin, a battery's swings, a copy's time left); pixels mixed side by side and four at a time exactly as one at a time; what changed between two pictures found tile by tile exactly as pixel by pixel (single pixels at tile and picture edges), its rectangles covering just those tiles, fingerprints that change with any one bit of any pixel (and 200,000 random tiles all different), every tile's fingerprint in one pass the same as one by one, and how quick each is on a 1080p screen; sRGB there and back, OKLab against Ottosson's figures, sRGB's white found to be D65 and every light's temperature and tint found again, the light in a picture, a picture's main colours, contrast and a colour brought into range; a Gaussian made of three boxes (its spread, its light kept, its shape; small blurs exact), bytes as floats, no dark fringe round a shape on nothing, a blurred edge's profile; resizing (the same size exactly, fine stripes averaged away, enlarging against the true picture), sampling between pixels, homographies, turning and back sharper than linear, a page's corners found and its true shape from a camera's photo, the largest quadrilateral; Béziers flattened within tolerance, strokes' ends and joins by their area, mitre limits, dashes, smooth lines through points; easing curves and a spring; sound's filters as their formulas, BS.1770's loudness check, the limiter and leveller, rate change, hiss taken out, slower and faster at the same pitch, higher and lower at the same pace, clicks mended and clean music left alone; neighbours found in cells, a rope, a cloth and jelly held together by their links (and a cloth torn), a solid jelly keeping its volume, friction on a slope as Coulomb's law says, water let go settling unsqueezed, leopard's spots and zebra's stripes growing (and spots on a ball, the ball's own Laplacian to 0.5%), the icosphere, Mandelbrot points told apart and four-at-once agreeing with one at a time, the Earth's year and a century of its energy (and tipped 30 degrees, its tilt kept), three bodies round the figure of eight; the FFT (of a line and of a grid) and cosine series against sums term by term, holes of any shape filled and Poisson's equation solved inside them, the 8x8 cosine transform and noise taken out (12 dB nearer clean, an edge kept sharp), holes filled from patches (a repeating pattern back exactly, a straight edge carried across), a spot covered and blended in, dust found and filled while a lamp post and a wire are kept, a faded print brought back, multigrid's speed on three sizes of grid, the fluid (nothing squeezed, no ink made, mirrored it flows the mirror image, a blob kept sharp), the pond's waves against water's dispersion formula and their energy; the quick sines and cosines, the scrambled Sobol numbers' evenness, spherical harmonics, the four-at-once numbers, spreading work over threads. `mathtest ink|inkdark|pondpic out.ppm [w h seconds [dish]]` and `mathtest scene <name> out.ppm` draw the Experiments' scenes in 3D; `mathtest fluid|pond [w h steps threads]` times the solvers |
 | `tools/nettest` | The local network (`src/net`) against a pretend house: addresses, finding printers, TCP through a cable that loses frames, and that nothing can be sent or heard beyond the link. `house.py` is a real router and IPP printer-scanner in a virtual machine for Theos's emulator to plug into |
 | `tools/theoslock` | Locked files (`src/lock.rs`): 183 checks of the format (`theoslock check`), how quickly this computer locks (`theoslock speed`), and the same code as a command that opens and makes locked files on another computer; `other.py` opens one with other people's code only, from [encryption.md](encryption.md)'s description |
@@ -11663,6 +11664,68 @@ part's files that have questions of their own are asked them with it now.
   only shows when that row is asked for.
 - The parts' whole checks on Theos, with their made-up files and what they're held to: the rest
   of step 3.
+
+## Step 5: the kernel's memory handed out by Bravo, with nothing under it (2027-01-02)
+
+Every part of Theos written in Bravo until now has stood on Rust: on the interpreter for what its
+machine code doesn't do, and on memory handed out by the kernel. This is the first that stands on
+nothing but the processor, and it's what hands out that memory. `src/parts/heap.bravo` (303 lines of
+Bravo) is the allocator for blocks over 4 KiB, the one `tlsf.rs` was: a two-level segregated fit, the
+same few steps however broken up the memory is. The kernel's heap has gone by it since its first line,
+on both kinds of processor, and so has the small pool below 4 GiB.
+
+**A part that stands alone** is what it took (docs/language.md, "Parts that stand alone"). Two words
+for memory, `word_at` and `put_word`, each one instruction; both checkers turning down anything but
+whole numbers and truths; both makers saying at which line there's something machine code can't do by
+itself; and `bravoc` writing down where each function is gone into, where its answer is, and how much
+room they all take inside one another at the most (73 places of 16 bytes, and one call). The kernel
+sets that much aside beside the heap's own 10,320 bytes, and goes into it holding the heap's lock
+(`src/alone.rs`, `src/bigheap.rs`). Nothing is asked of anybody: no heap under it, no interpreter, no
+Rust. What can still go wrong in it, a sum past what a whole number holds, stops the kernel there.
+
+That last is why one thing isn't as it was in the Rust. Whoever asks for memory may ask for any size
+there is, up to 2 to the 63rd, as a damaged file's reader might, and the Rust's sums went round
+quietly and came to "no". Here they'd have stopped the kernel. So anything over 2 to the 45th bytes
+is refused before any sum is done with it. It was found by looking at why a planted mistake
+in the line before hadn't been noticed.
+
+**The compiler in Bravo makes it too**, the same bytes for both kinds of processor, so Theos builds
+its own allocator: `build check` makes 50 parts, this one among them. `build` with a changed one
+makes it, says what's wrong with it if something is, and says it isn't used: the kernel is running
+on the one it was built with, and nothing can take its place meanwhile. That wants a kernel built on
+Theos, which is a later step of the road.
+
+**Held by `bravotest heap`** to the Rust it took the place of, which the separate apps still have for
+their own memory:
+
+- The same requests made of both, step by step: the same address every time, and every block, link
+  and list the same whenever the two are walked. 680,000 made up, with plenty of room, with hardly any, and
+  looked at after every one.
+- **What Theos really asks for**, noted down by a kernel built for that alone (`tools/bravotest/heap`): two
+  minutes of Photos (1,957 requests), of films (12,342), and the first 25,000 of Theos building and
+  testing itself, which comes to some 272,000.
+- The same program as instructions, over a memory that's only pretended, at the kernel's own
+  addresses, which are below nought as whole numbers.
+- Regions of every size from nothing to 200 bytes, two in one heap, and more asked for than there is.
+- Both compilers, byte for byte, on this part and seven small ones, and turning down the same things at
+  the same lines in the same words.
+
+Of 232 mistakes planted in it 220 were found; the rest change nothing (every room is a multiple of
+16, so 512 and 513 are the same). In the new lines of the compiler 83 of 110: most of the others
+are in the parts of those lines that every other program goes by, which `bravotest compiler` looks at, and four
+were worth a program more.
+
+**How quick.** A request takes a tenth of a microsecond, where the Rust's took a thirtieth to a
+twenty-fifth on what Theos really asks (0.101, 0.115 and 0.130 against 0.039, 0.028 and 0.033), most of it going in
+and out: every register saved and put back. Building and testing all of Theos asks 272,000 times in half
+a minute, so that's 20 ms of it. Blocks up to 4 KiB, which are nearly all there are, still come from the
+lists in `memory.rs`, in Rust: there it would be felt. Those go when Bravo's own machine code makes and
+lets go of what it holds, which is the next piece.
+
+`bravotest` whole on both Pis: 31 jobs, 2,859 checks (1,791 different ones). The first time through,
+19 failed: three files whose long lines weren't broken the standard form's way, and the guide, which
+didn't have `memory`'s two words. Put right and run again, none fails; every host tool type-checks;
+the Terminal's 51 on ARM and on a PC.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

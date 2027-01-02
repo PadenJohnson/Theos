@@ -1478,6 +1478,11 @@ nothing else is answered):
 - `write_data(place, from, bytes)`: so many bytes of the file that's being added put at a place, whether they could be
 - `flush_drive()`: the drive told to finish everything it was given, whether it did
 
+`use memory` (for Theos's own parts that stand alone, which hand out the computer's memory;
+nothing else is answered):
+
+- `word_at(address)`, `put_word(address, value)`: eight bytes of it, read and written as a whole number
+
 `use data`:
 
 - `sum(numbers)`: a list of numbers added up

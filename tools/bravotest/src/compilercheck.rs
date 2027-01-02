@@ -346,7 +346,7 @@ pub fn parts_speed(names: &[String]) {
             files.push((n, t));
         }
         let listed = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(files.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-        let given = vec![Value::Text(Counted::new(files[0].1.clone())), Value::Text(Counted::new(String::from(name))), listed(|f| &f.0), listed(|f| &f.1), Value::Whole(1), Value::Truth(false), numbers.clone()];
+        let given = vec![Value::Text(Counted::new(files[0].1.clone())), Value::Text(Counted::new(String::from(name))), listed(|f| &f.0), listed(|f| &f.1), Value::Whole(1), Value::Truth(false), Value::Truth(false), numbers.clone()];
         let began = std::time::Instant::now();
         let made = crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet).map_or(0, |v| if let Value::Bytes(b) = v { b.0.len() } else { 0 });
         let by_bravo = began.elapsed().as_secs_f64();
@@ -490,7 +490,7 @@ pub fn speed() {
             let one = std::time::Instant::now();
             let name = f.file_name().and_then(|n| n.to_str()).unwrap_or("");
             size += if by_bravo {
-                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone(), Value::Whole(1), Value::Truth(false), if machine { numbers.clone() } else { none.clone() }];
+                let given = vec![Value::Text(Counted::new(t.clone())), Value::Text(Counted::new(String::from(name))), given_files.0.clone(), given_files.1.clone(), Value::Whole(1), Value::Truth(false), Value::Truth(false), if machine { numbers.clone() } else { none.clone() }];
                 crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet).map_or(0, |v| match v {
                     Value::Bytes(b) => b.0.len(),
                     _ => 0,
@@ -1529,7 +1529,7 @@ fn declaring_programs(d: &mut Dice) -> Vec<String> {
         "table of list of whole to text", "table of table of text to whole to whole", "table of any K to whole", "table of T to whole", "table of maybe list of P to text",
     ];
     let mut items: Vec<String> = Vec::new();
-    for name in ["graphics", "data", "store", "time", "sound", "game", "game3d", "machine", "maths", "firmware", "drive", "shade", "nets", "nothing_such", "robots"] {
+    for name in ["graphics", "data", "store", "time", "sound", "game", "game3d", "machine", "maths", "firmware", "drive", "shade", "nets", "memory", "nothing_such", "robots"] {
         items.push(format!("use {}", name));
     }
     for t in TYPES {
@@ -1703,14 +1703,60 @@ fn bravo_program(source: &str, name: &str, beside: &[(String, String)]) -> Resul
 /// What Theos's `build` asks of the compiler in Bravo, by the part it carries
 /// (`compiler.bravo`): the program's bytes, and what's wrong with it, a sentence each.
 fn bravo_built(source: &str, name: &str, beside: &[(String, String)], processor: i64, layout: Vec<i64>) -> Result<(Vec<u8>, Vec<String>), String> {
+    bravo_built_as(source, name, beside, processor, false, layout)
+}
+
+/// (`alone`: as one of Theos's parts that stand alone.)
+fn bravo_built_as(source: &str, name: &str, beside: &[(String, String)], processor: i64, alone: bool, layout: Vec<i64>) -> Result<(Vec<u8>, Vec<String>), String> {
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
     let numbers = Value::List(Counted::new(crate::host_parts::Items(layout.into_iter().map(Value::Whole).collect())));
-    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Whole(processor), Value::Truth(false), numbers];
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Whole(processor), Value::Truth(false), Value::Truth(alone), numbers];
     let Value::Record(_, made) = crate::host_parts::run_with("compiler", "built", given, &mut Quiet)? else { return Err(String::from("`built` didn't give its record")) };
     match (&made[0], &made[1]) {
         (Value::Bytes(image), Value::List(wrongs)) => Ok((image.0.clone(), wrongs.0.iter().map(|w| String::from(w.text())).collect())),
         _ => Err(String::from("`built` gave something other than bytes and sentences")),
     }
+}
+
+/// One of Theos's parts that stand alone, or a program made as one, by both compilers and for
+/// both kinds of processor: every byte the same, or refused for the same reason at the same
+/// line. How many bytes it came to, or why it's refused.
+pub fn same_alone(source: &str, name: &str, beside: &[(String, String)]) -> Result<Result<usize, String>, String> {
+    use bravotest::bravo;
+    let Some(lay) = bravo::native::layout() else { return Err(String::from("values here aren't laid out as machine code takes them")) };
+    let told = |file: &str, line: u32, why: &str| format!("{}: line {}: {}", file, bravo::line_of(line), why);
+    let (mut all, mut why) = (0, None);
+    for (number, processor) in [(1, "aarch64"), (2, "x86_64")] {
+        let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| format!("there's no `{}.bravo` beside the program", key));
+        let mut made = None;
+        let was = match bravo::compile_alone(source, name, &mut find) {
+            Ok(mut code) => match bravo::alone::made(processor, lay, &mut code) {
+                Ok(part) => {
+                    let bytes = bravo::image::to_bytes_for(&code, Some(&part.machine), processor, lay, false);
+                    made = Some(code);
+                    Ok(bytes)
+                }
+                // (The instruction itself, as the Rust has it, is left out.)
+                Err((line, why)) => Err(vec![told(name, line, why.split(" (").next().unwrap_or(""))]),
+            },
+            Err(problems) => Err(problems.iter().map(|p| format!("{}: line {}: {}", p.file.as_deref().map_or(name, |f| f.trim_end_matches(".bravo")), p.line, p.message)).collect()),
+        };
+        let (image, wrongs) = bravo_built_as(source, name, beside, number, true, lay.to_numbers())?;
+        let is = if wrongs.is_empty() { Ok(image) } else { Err(wrongs.iter().map(|w| w.replace("this part stands alone, and this isn't", "this isn't")).collect::<Vec<_>>()) };
+        match (was, is) {
+            (Ok(was), Ok(is)) if was == is => all += was.len(),
+            (Err(was), Err(is)) if was == is => why = Some(was.join("; ")),
+            (Ok(was), Ok(is)) => {
+                if let Ok(folder) = std::env::var("COMPILER_KEEP") {
+                    let _ = std::fs::write(format!("{}/{}-{}-rust", folder, name, processor), &was);
+                    let _ = std::fs::write(format!("{}/{}-{}-bravo", folder, name, processor), &is);
+                }
+                return Err(format!("{} for {}: {}", name, processor, steps_differ(made.as_ref().unwrap(), source, name, beside, false, &was, &is)));
+            }
+            (was, is) => return Err(format!("{} for {}: the Rust says {:?}, the Bravo {:?}", name, processor, was.map(|b| b.len()), is.map(|b| b.len()))),
+        }
+    }
+    Ok(why.map_or(Ok(all), Err))
 }
 
 /// What's wrong with a program as Theos's `build` says it, by the compiler in Rust.
@@ -3378,7 +3424,7 @@ mod asked {
         use Op::*;
         let all = [
             AddW, SubW, MulW, DivW, ModW, DivWN, AddN, SubN, MulN, DivN, Join, Eq, Ne, LtW, LeW, GtW, GeW, LtN, LeN, GtN, GeN, LtT, LeT, GtT, GeT, AndW, OrW, XorW, ShlW, ShrW, LowW, AddU, SubU, MulU, LtU, ShrU, OnesW, FirstW, LastW, Un1, Un2, Un4, Un8, Big2, Big4, Big8, SingleN,
-            Maths(0), FiniteN, EqC, NeC, LtC, LeC, GtC, GeC, AbsN, NegN, Si1, Si2, Si4, SiBig2, SiBig4, UnN, BigN, SiN, SiBigN, TextN,
+            Maths(0), FiniteN, EqC, NeC, LtC, LeC, GtC, GeC, AbsN, NegN, Si1, Si2, Si4, SiBig2, SiBig4, UnN, BigN, SiN, SiBigN, TextN, WordAt, WordTo,
         ];
         let mut out = String::new();
         for op in all {
@@ -3496,7 +3542,7 @@ fn steps_differ(code: &bravotest::bravo::code::Code, source: &str, name: &str, b
         was += &format!("app {} frame {}\n", app.start, app.frame);
     }
     let texts = |of: fn(&(String, String)) -> &String| Value::List(Counted::new(crate::host_parts::Items(beside.iter().map(|f| Value::Text(Counted::new(of(f).clone()))).collect())));
-    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Truth(stepping)];
+    let given = vec![Value::Text(Counted::new(String::from(source))), Value::Text(Counted::new(String::from(name))), texts(|f| &f.0), texts(|f| &f.1), Value::Truth(stepping), Value::Truth(code.alone)];
     let is = crate::host_parts::run_with("compiler_said", "steps_said", given, &mut Quiet).map_or_else(|e| e, |v| String::from(v.text()));
     let ends: String = source.chars().rev().take(600).collect::<String>().chars().rev().collect();
     if was == is {
@@ -4057,7 +4103,7 @@ fn same_machine() -> Result<usize, String> {
         let mut find = |key: &str| beside.iter().find(|f| f.0 == key).map(|f| f.1.clone()).ok_or_else(|| String::from("no such file"));
         let Ok(code) = bravotest::bravo::compile_for(text, name, &mut find, false) else { continue };
         let made = |processor: i64| -> Result<Vec<u8>, String> {
-            let given = vec![Value::Text(Counted::new(text.clone())), Value::Text(Counted::new(name.clone())), names.clone(), texts.clone(), Value::Whole(processor), Value::Truth(false), numbers.clone()];
+            let given = vec![Value::Text(Counted::new(text.clone())), Value::Text(Counted::new(name.clone())), names.clone(), texts.clone(), Value::Whole(processor), Value::Truth(false), Value::Truth(false), numbers.clone()];
             crate::host_parts::run_with("compiler_said", "made_ready", given, &mut Quiet).map_err(|e| format!("{}: {}", name, e)).map(|v| match v {
                 Value::Bytes(b) => b.0.clone(),
                 _ => Vec::new(),

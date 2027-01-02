@@ -400,6 +400,8 @@ choice!(Op {
     64 => SiN,
     65 => SiBigN,
     66 => TextN,
+    67 => WordAt,
+    68 => WordTo,
 });
 
 choice!(Builtin {
@@ -839,6 +841,7 @@ fn read_back(b: &[u8], apart: Option<&[u8]>, place: &mut dyn FnMut(&[u8]) -> Opt
         pure: Vec::new(),
         enter: 0,
         stepping: false,
+        alone: false,
     };
     let n = r.length()?;
     let mut at = Vec::with_capacity(n);

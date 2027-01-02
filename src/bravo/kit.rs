@@ -649,7 +649,23 @@ pub const NETS: Kit = Kit {
     values: &[],
 };
 
-pub const KITS: [&Kit; 13] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &DRIVE, &SHADE, &NETS];
+/// The computer's own memory, for Theos's own parts that stand alone (`src/parts/heap.bravo`,
+/// what the kernel's memory rests on): eight bytes at an address, read and written as a whole
+/// number. In such a part each is one instruction of the processor's (`Op::WordAt`,
+/// `Op::WordTo`); in any other program they're asked of whoever runs it, and nobody but
+/// `tools/bravotest` has an answer.
+pub const MEMORY: Kit = Kit {
+    name: "memory",
+    about: "the computer's own memory",
+    native: false,
+    functions: &[
+        f("word_at", &[("address", Whole)], Whole),
+        f("put_word", &[("address", Whole), ("value", Whole)], Nothing),
+    ],
+    values: &[],
+};
+
+pub const KITS: [&Kit; 14] = [&GRAPHICS, &DATA, &STORE, &TIME, &SOUND, &GAME, &GAME3D, &MACHINE, &MATHS, &FIRMWARE, &DRIVE, &SHADE, &NETS, &MEMORY];
 
 /// Sub-languages that are planned and not made: named here so that asking for one says so.
 pub const PLANNED: [&str; 0] = [];

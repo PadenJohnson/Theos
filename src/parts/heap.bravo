@@ -1,0 +1,303 @@
+-- The heap's big blocks: memory handed out, given back and made larger or smaller, in the
+-- same few steps however broken up it is. Two levels of lists of free blocks by size (TLSF:
+-- Masmano, Ripoll, Crespo and Real, 2004): first by the power of two, then each power of two
+-- in 32 steps, with a bit for each list that has anything in it. Finding a block that fits
+-- is two looks for the lowest bit that's 1; one given back is joined with free neighbours
+-- there and then; none is ever more than about 3% larger than was asked for.
+--
+-- Nothing is under this but the processor: it's made of whole numbers and `memory`'s two
+-- words alone, so it's made into machine code that needs nobody (docs/language.md, "Parts
+-- that stand alone"), and the kernel's memory rests on it (src/memory.rs). It was Rust until
+-- January 2027 (`tlsf.rs`, now the reference of `bravotest heap`), and answers the same
+-- address to every request.
+--
+-- A block begins with two words (of eight bytes): where the block just before it in memory
+-- begins (0: there's none), and its room, a multiple of 16, with two bits more: 1, it's
+-- free; 2, the one before it is. A free one's room begins with two words more: the next and
+-- the one before in its list. What's handed out is the room, which begins at a multiple of 16.
+--
+-- The heap's own words, at the place every function here is handed first: which of the 39
+-- rows of lists have anything, a bit each; how much room is free; how much there is in all;
+-- then for each row which of its 32 lists have anything; then where each list begins.
+
+use machine
+use memory
+
+-- Blocks' two bits, and what leaves them off.
+let is_free = 1
+let before_is_free = 2
+let no_bits = -4
+
+-- More than any computer's memory holds: 2 to the 45th. (What's asked for may be any size
+-- there can be, and the sums with it mustn't go past what a whole number holds.)
+let most = 35184372088832
+
+-- The heap's words: where the rows' bits begin, and the lists.
+let rows_at = 24
+let lists_at = 336
+
+-- How many bytes the heap's own words take. They're all nought to begin with.
+function words_long() returns whole
+    return lists_at + 39 * 32 * 8
+end
+
+-- How much room a block has.
+function room_of(block: whole) returns whole
+    return bits_and(word_at(block + 8), no_bits)
+end
+
+-- The block after one in memory.
+function after(block: whole) returns whole
+    return block + 16 + room_of(block)
+end
+
+-- Which list a free block with so much room is in: its row times 32 and its place there.
+-- (Under 512 bytes, 16 bytes a step, the first row; from there on 32 steps to each doubling.)
+function list_of(room: whole) returns whole
+    if room < 512 then
+        return shift_down(room, 4)
+    end
+    let top = last_one(room)
+    return (top - 9) * 32 + shift_down(room, top - 5)
+end
+
+-- The first list with nothing smaller in it than this.
+function list_for(room: whole) returns whole
+    if room < 512 then
+        return shift_down(room, 4)
+    end
+    return list_of(room + shift_left(1, last_one(room) - 5) - 1)
+end
+
+-- A free block put first in its list.
+function put_in(heap: whole, block: whole)
+    let room = room_of(block)
+    let list = list_of(room)
+    let first_at = heap + lists_at + list * 8
+    let first = word_at(first_at)
+    put_word(block + 16, first)
+    put_word(block + 24, 0)
+    if first is not 0 then
+        put_word(first + 24, block)
+    end
+    put_word(first_at, block)
+    let row = shift_down(list, 5)
+    let row_at = heap + rows_at + row * 8
+    put_word(heap, bits_or(word_at(heap), shift_left(1, row)))
+    put_word(row_at, bits_or(word_at(row_at), shift_left(1, bits_and(list, 31))))
+    put_word(heap + 8, word_at(heap + 8) + room)
+end
+
+-- A free block taken out of its list.
+function take_out(heap: whole, block: whole)
+    let room = room_of(block)
+    let next = word_at(block + 16)
+    let before = word_at(block + 24)
+    if next is not 0 then
+        put_word(next + 24, before)
+    end
+    if before is not 0 then
+        put_word(before + 16, next)
+    else
+        let list = list_of(room)
+        put_word(heap + lists_at + list * 8, next)
+        if next is 0 then
+            let row = shift_down(list, 5)
+            let row_at = heap + rows_at + row * 8
+            let left = bits_and(word_at(row_at), bits_not(shift_left(1, bits_and(list, 31))))
+            put_word(row_at, left)
+            if left is 0 then
+                put_word(heap, bits_and(word_at(heap), bits_not(shift_left(1, row))))
+            end
+        end
+    end
+    put_word(heap + 8, word_at(heap + 8) - room)
+end
+
+-- A free block with at least so much room, out of its list. (0: there's none.)
+function fitting(heap: whole, room: whole) returns whole
+    let list = list_for(room)
+    var row = shift_down(list, 5)
+    var lists = bits_and(word_at(heap + rows_at + row * 8), shift_left(-1, bits_and(list, 31)))
+    if lists is 0 then
+        let rows = bits_and(word_at(heap), shift_left(-2, row))
+        if rows is 0 then
+            return 0
+        end
+        row = first_one(rows)
+        lists = word_at(heap + rows_at + row * 8)
+    end
+    let block = word_at(heap + lists_at + (row * 32 + first_one(lists)) * 8)
+    take_out(heap, block)
+    return block
+end
+
+-- A free block that's out of its list, used with so much room: what's left over after it is a
+-- free block of its own, if that's enough for one.
+function used(heap: whole, block: whole, room: whole)
+    let holds = room_of(block)
+    let next = after(block)
+    let says = word_at(block + 8)
+    if holds >= room + 32 then
+        let rest = block + 16 + room
+        put_word(rest, block)
+        put_word(rest + 8, holds - room - 16 + is_free)
+        put_word(next, rest)
+        put_word(next + 8, bits_or(word_at(next + 8), before_is_free))
+        put_word(block + 8, room + bits_and(says, before_is_free))
+        put_in(heap, rest)
+    else
+        put_word(block + 8, says - is_free)
+        put_word(next + 8, bits_and(word_at(next + 8), bits_not(before_is_free)))
+    end
+end
+
+-- How much room so many bytes are given.
+function room_for(size: whole) returns whole
+    return bits_and(max(size, 16) + 15, -16)
+end
+
+-- Memory to hand out: a stretch nobody else uses. There may be more than one.
+function region(heap: whole, base: whole, size: whole)
+    let start = bits_and(base + 15, -16)
+    let over = bits_and(base + size, -16)
+    if over <= start + 48 then
+        return
+    end
+    -- (One free block over all of it, and after it two words that are never free, so nothing is
+    -- joined with what's past the end.)
+    let last = over - 16
+    put_word(start, 0)
+    put_word(start + 8, over - start - 32 + is_free)
+    put_word(last, start)
+    put_word(last + 8, before_is_free)
+    put_in(heap, start)
+    put_word(heap + 16, word_at(heap + 16) + over - start)
+end
+
+-- So many bytes, at a multiple of `line_up` (a power of two). 0: there's no room.
+function take(heap: whole, size: whole, line_up: whole) returns whole
+    if max(size, line_up) > most then
+        return 0
+    end
+    let room = room_for(size)
+    if line_up <= 16 then
+        let block = fitting(heap, room)
+        if block is 0 then
+            return 0
+        end
+        used(heap, block, room)
+        return block + 16
+    end
+    -- (One with room for what has to be left out before that multiple too, which is given back
+    -- as a free block: enough for one, or nothing.)
+    let found = fitting(heap, room + line_up + 32)
+    if found is 0 then
+        return 0
+    end
+    let place = found + 16
+    var lined = bits_and(place + line_up - 1, bits_not(line_up - 1))
+    if lined is place then
+        used(heap, found, room)
+        return place
+    end
+    if lined - place < 32 then
+        lined = lined + line_up
+    end
+    let gap = lined - place
+    let block = lined - 16
+    let next = after(found)
+    put_word(block, found)
+    put_word(block + 8, room_of(found) - gap + is_free + before_is_free)
+    put_word(next, block)
+    put_word(found + 8, gap - 16 + is_free + bits_and(word_at(found + 8), before_is_free))
+    put_in(heap, found)
+    used(heap, block, room)
+    return lined
+end
+
+-- What was handed out given back.
+function give(heap: whole, place: whole)
+    var block = place - 16
+    put_word(block + 8, bits_or(word_at(block + 8), is_free))
+    -- (Joined with the one before, if that's free, and with the one after.)
+    if bits_and(word_at(block + 8), before_is_free) is not 0 then
+        let before = word_at(block)
+        take_out(heap, before)
+        put_word(before + 8, word_at(before + 8) + 16 + room_of(block))
+        block = before
+        put_word(after(block), block)
+    end
+    let next = after(block)
+    if bits_and(word_at(next + 8), is_free) is not 0 then
+        take_out(heap, next)
+        put_word(block + 8, word_at(block + 8) + 16 + room_of(next))
+        put_word(after(block), block)
+    end
+    let past = after(block)
+    put_word(past + 8, bits_or(word_at(past + 8), before_is_free))
+    put_in(heap, block)
+end
+
+-- What was handed out made so many bytes where it is, if it can be: smaller, or larger where
+-- the block after it is free and has the room. True: it is.
+function stretch(heap: whole, place: whole, size: whole) returns truth
+    if size > most then
+        return false
+    end
+    let block = place - 16
+    let room = room_for(size)
+    let holds = room_of(block)
+    let next = after(block)
+    if room <= holds then
+        if holds >= room + 32 then
+            -- (What's left over given back, and joined with the one after if that's free.)
+            let rest = block + 16 + room
+            put_word(rest, block)
+            put_word(rest + 8, holds - room - 16 + is_free)
+            put_word(next, rest)
+            put_word(block + 8, room + bits_and(word_at(block + 8), before_is_free))
+            if bits_and(word_at(next + 8), is_free) is not 0 then
+                take_out(heap, next)
+                put_word(rest + 8, room_of(rest) + 16 + room_of(next) + is_free)
+                put_word(after(rest), rest)
+            end
+            let past = after(rest)
+            put_word(past + 8, bits_or(word_at(past + 8), before_is_free))
+            put_in(heap, rest)
+        end
+        return true
+    end
+    if bits_and(word_at(next + 8), is_free) is not 0 and holds + 16 + room_of(next) >= room then
+        take_out(heap, next)
+        put_word(
+            block + 8,
+            holds + 16 + room_of(next) + bits_and(word_at(block + 8), before_is_free) + is_free,
+        )
+        put_word(after(block), block)
+        used(heap, block, room)
+        return true
+    end
+    return false
+end
+
+-- The free blocks, one after another, for what has to know where nothing is kept: the one
+-- that comes after this (0: the first there is), or 0.
+function next_free(heap: whole, block: whole) returns whole
+    var list = 0
+    if block is not 0 then
+        let next = word_at(block + 16)
+        if next is not 0 then
+            return next
+        end
+        list = list_of(room_of(block)) + 1
+    end
+    while list < 39 * 32
+        let first = word_at(heap + lists_at + list * 8)
+        if first is not 0 then
+            return first
+        end
+        list = list + 1
+    end
+    return 0
+end

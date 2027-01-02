@@ -49,6 +49,8 @@ record Coding
     chunks: list of Steps
     tables: list of Tables
     functions: whole
+    -- One of Theos's own parts that stand alone.
+    alone: truth
 end
 
 -- The places an instruction reads and those it writes, in turn (one may be there twice).
@@ -1259,7 +1261,7 @@ function coding_of(w: Making, program: ProgramMade, functions: whole) returns Co
     for each l in program.chunks
         add(change tables, tables_of(l, w, constants))
     end
-    return Coding(chunks: program.chunks, tables: tables, functions: functions)
+    return Coding(chunks: program.chunks, tables: tables, functions: functions, alone: w.c.alone)
 end
 
 -- What's known of a function's instructions, all but what `fills` says.

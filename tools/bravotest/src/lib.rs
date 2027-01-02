@@ -30,6 +30,13 @@ pub mod edid;
 #[allow(dead_code)]
 #[path = "../../../src/appabi.rs"]
 pub mod appabi;
+/// How Theos goes into its parts that stand alone (`src/alone.rs`), and the one the kernel's
+/// memory rests on (`src/parts/heap.bravo`, by `src/bigheap.rs`), which `bravotest heap` holds to
+/// the Rust it was.
+#[path = "../../../src/alone.rs"]
+pub mod alone;
+#[path = "../../../src/bigheap.rs"]
+pub mod bigheap;
 /// What a part is asked to see that it still does what it did (`src/questions.rs`), as the
 /// kernel asks it of a part changed on the computer it runs on.
 #[allow(dead_code)]

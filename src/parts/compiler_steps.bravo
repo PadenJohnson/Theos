@@ -1442,6 +1442,11 @@ function line_into(change l: Steps, w: Making, s: Made)
                 Made(what: m_own, n: own_add, kids: [e.kids[1], read_of(l, v)], line: e.line),
             )
             let at = emit(change l, i_do, tree, 0, 0)
+        else if e.what is m_two and e.n >= op_word_at then
+            -- (A whole number written to memory or read from it, in a part that stands alone:
+            -- an instruction of its own, whose answer nobody reads.)
+            let t = step_temps(change l, 1)
+            value_into(change l, w, e, t)
         else if not busy(e) then
             let tree = step_tree(change l, e)
             let at = emit(change l, i_do, tree, 0, 0)

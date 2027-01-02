@@ -83,6 +83,23 @@ pub struct Ctx {
     pub given: u64,
 }
 
+impl Ctx {
+    /// For a part that stands alone (`src/alone.rs`): there's nobody to ask, no program to look
+    /// at and no end to its rounds. (It's made only of what asks for none of them: `alone.rs`.)
+    #[allow(dead_code)]
+    pub const fn alone() -> Ctx {
+        Ctx { left: 0, made: 0, room: 0, calls: core::ptr::null_mut(), limit: core::ptr::null_mut(), help: 0, code: core::ptr::null(), constants: core::ptr::null(), constants_len: 0, bytes: 0, budget: 0, machine: 0, can: 0, nought: core::ptr::null(), maths: 0, straight: 0, given: 0 }
+    }
+
+    /// (And that about to be gone into: how many calls it may make, where they're noted, and
+    /// where the room for its frames ends.)
+    #[allow(dead_code)]
+    #[inline]
+    pub fn begin(&mut self, room: u64, calls: *mut Called, limit: *mut Value) {
+        (self.left, self.made, self.room, self.calls, self.limit) = (i64::MAX as u64, 0, room, calls, limit);
+    }
+}
+
 /// As much more memory for something machine code has Rust make (`help`, `straight`): counted,
 /// and whoever runs the program asked when it's time to, as it would be by the interpreter
 /// (`run::more_room`). If not, nothing may be made, and the interpreter has the instruction

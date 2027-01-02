@@ -41,12 +41,12 @@ has to be carried back by hand. So the goal is measured from that side too:
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
    found in words. (Today: the Terminal's `selftest`, 51 checks, and since 1 January 2027
    `build test`: some 7,800 questions to 49 parts and 260 programs of the language's tests.
-   1,765 run on Linux.)
+   1,791 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
    wherever it's built, so a build can be trusted without trusting the builder. (Since 1
-   January 2027 `build check` shows it on Theos for 49 parts in Bravo and the compiler.)
+   January 2027 `build check` shows it on Theos for 50 parts in Bravo and the compiler.)
 
 (That this is what the sentence about AI means is my reading; the goal itself is as asked.)
 
@@ -243,6 +243,18 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Step 5: the kernel's memory handed out by Bravo, with nothing under it** (2 January 2027).
+  The first piece of Bravo that stands on nothing but the processor: the allocator for blocks
+  over 4 KiB (`src/parts/heap.bravo`), which the kernel's heap has gone by since its first
+  line, on ARM and on a PC. `bravoc --alone` makes such a part: whole numbers and two words for
+  memory, every line machine code, and how much room it takes written down; the compiler in
+  Bravo makes it too, every byte alike, so Theos builds its own allocator (`build check`, 50
+  parts). Held to the Rust it was (`bravotest heap`): the same addresses and the same memory for
+  680,000 requests made up and for what Theos itself asked while it showed photos, played
+  films and built itself. It takes 0.1 µs a request where the Rust took 0.03, which is
+  20 ms of building and testing all of Theos. Blocks up to 4 KiB still come from lists in Rust,
+  and so does the separate apps' own memory. (`src/alone.rs`, `src/bigheap.rs`,
+  `src/bravo/alone.rs`; docs/language.md, "Parts that stand alone".)
 - **Theos building itself: what a changed part is asked, asked deeper** (1 January 2027). The
   questions `build` asks a changed part before it's used were weakest where a mistake only shows
   in long data. Four things were wrong, and are mended: only whole answers were asked for, and now
@@ -1926,12 +1938,12 @@ from here:
 6. *Done 1 January 2027, for the work the compiler does:* **step 5a, every instruction as
    machine code**. Left of it: the kinds the account names, seldom come to.
 7. **Step 5b: memory in Bravo**: records, lists, texts and tables made, counted and given back
-   by code that's Bravo's own, on an allocator in Bravo. It's the next piece of Bravo with no
-   Rust under it, and what would make the compiler quicker too (2).
+   by code that's Bravo's own, on an allocator in Bravo. *Done 2 January 2027:* the allocator.
+   What's left is what would make the compiler quicker too (2).
 
 **The next 16 hours, as recommended and begun on 2 January 2027**: (1) the history, step 5a and the
-questions checked, pushed and on the stick; (2) **an allocator in Bravo**, compiled to stand alone,
-held to the Rust one on recorded real requests (step 5b's first piece); (3) **records, then lists and
+questions checked, pushed and on the stick (*done*); (2) **an allocator in Bravo**, compiled to stand alone,
+held to the Rust one on recorded real requests, step 5b's first piece (*done*); (3) **records, then lists and
 texts, made and given back by Bravo's own machine code**, which is what makes the compiler
 quicker too; (4) the programs Theos ships, built on Theos (what's left of step 2); (5) more of
 the checks run on Theos (step 3); (6) everything checked on both Pis, pushed, and on the stick. If time
@@ -2167,7 +2179,8 @@ processors and for a PC's, and what it makes is the same bytes as the Rust's, fo
 program in the repository (itself among them: it compiles itself) and for some 64,000 made
 up. Any of 49 parts of Theos, the compiler among them, can be changed on the computer Theos
 runs on, built there by that compiler, tried, and used; and what was changed is kept state by
-state, and carried to other computers and to the repository. Next: the first piece of step 5.**
+state, and carried to other computers and to the repository. Step 5 is begun: the kernel's
+memory is handed out by Bravo that has nothing under it.**
 
 1. **Bravo's compiler written in Bravo** (`src/bravo`, 27,500 lines of Rust; the new one
    is `src/parts/compiler*.bravo`). Everything else waits on this: a language whose compiler is
@@ -2377,9 +2390,11 @@ state, and carried to other computers and to the repository. Next: the first pie
      program there is, where it was a million ("what machine code still left to the
      interpreter" in docs/development.md says which kinds).
    - **b.** Memory in Bravo: records, lists, texts and tables made, counted and given back
-     by code that is itself Bravo, on an allocator in Bravo (the kernel's is `tlsf.rs`).
-     *Proved first on one small real piece:* the allocator, compiled freestanding, held to
-     the Rust one on recorded runs of real requests.
+     by code that is itself Bravo, on an allocator in Bravo. **Begun 2 January 2027**: the
+     kernel's allocator for blocks over 4 KiB is Bravo with nothing under it ("the kernel's
+     memory handed out by Bravo" in docs/development.md). Next: records, lists and texts made
+     and let go of by machine code itself. After that the lists for small blocks (`memory.rs`),
+     and the apps' own memory (`tlsf.rs`, in `apps/sdk`).
    - **c.** Words for what only a kernel does, for parts the compiler knows are the
      kernel's: a processor's ports and registers, a device's memory, an interrupt answered,
      a page table written. Checked as everything is; no `unsafe`, but a short list of words

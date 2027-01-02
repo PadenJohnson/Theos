@@ -2403,6 +2403,30 @@ impl<A: Asm> Maker<'_, A> {
                     self.put_whole(d, 0);
                 }
             }
+            // `memory`'s words, in a part that stands alone: eight bytes at an address read
+            // straight into where the answer goes, or written there. (Nothing to check, and no
+            // way back to the interpreter: what such a part does is between it and the
+            // processor. Nobody reads what writing gives.)
+            Op::WordAt if kd == Whole && kx == Whole && y.is_none() => {
+                let a = self.src(x, 0);
+                let to = self.dest(d, false);
+                let t = to.unwrap_or(0);
+                self.a.load_at(t, a, 0);
+                if to.is_none() {
+                    self.put_whole(d, 0);
+                }
+            }
+            Op::WordTo if kx == Whole && ky.is_none_or(|k| k == Whole) => {
+                let a = self.src(x, 0);
+                let b = match y {
+                    Some(y) => self.src(y, 1),
+                    None => {
+                        self.a.number(1, whole);
+                        1
+                    }
+                };
+                self.a.store_at(a, 0, b);
+            }
             Op::ShrU if y.is_none() && kd == Whole && kx == Whole && (0..64).contains(&whole) => {
                 let a = self.src(x, 0);
                 let to = self.dest(d, false);
@@ -4222,6 +4246,11 @@ impl<A: Asm> Maker<'_, A> {
                 _ => plain.push(slot),
             }
         }
+        // (A part that stands alone holds nothing but whole numbers, in room of its own that
+        // nobody looks at after: nothing's said of its places.)
+        if self.code.alone {
+            plain.clear();
+        }
         // (The answer's own place, once the answer is out of it.)
         plain.extend(src);
         // (What was only in registers is in memory from here on: the shared pieces read it
@@ -4767,6 +4796,14 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
         m.a.jump(to);
     }
     covered.clone_from(&made);
+    // (In a part that stands alone: which it does by itself. What can't be come to, after a
+    // `return`, asks nothing of anybody.)
+    if code.alone {
+        for (pc, does) in covered.iter_mut().enumerate() {
+            let never = m.holds.get(pc).is_some_and(|row| row.first() == Some(&Holds::Unreached));
+            *does = never || *does && !asked[pc];
+        }
+    }
     // (Where each instruction's code begins, and where the chunk's ends: `laid`.)
     laid.clear();
     laid.extend(m.at.iter().take(n).map(|&l| m.a.bound(l).map_or(u32::MAX, |p| (p - begins) as u32)));
@@ -4798,7 +4835,9 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
         // saves. Giving back only does anything in machine code when machine code made
         // the call.)
         let alone = matches!(chunk.ops[pc], Ins::Call(..));
-        let worth = alone || stretch(pc) >= 3;
+        // (A part that stands alone is only ever gone into by its functions' beginnings, and
+        // has to be.)
+        let worth = alone || stretch(pc) >= 3 || code.alone && pc == 0;
         if made[pc] && arrives && worth && !matches!(chunk.ops[pc], Ins::Return(_) | Ins::ReturnNothing) {
             // (Where it expects things kept, the interpreter comes in by a way that loads
             // them: everything's in memory when it's the interpreter's.)
@@ -4901,6 +4940,22 @@ pub fn make_named(processor: &str, lay: Layout, code: &mut Code, place: &mut dyn
 
 fn make_for<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn FnMut(&[u8]) -> Option<usize>) -> usize {
     make_seeing(a, lay, code, place, &mut Vec::new(), &mut Vec::new())
+}
+
+/// A part that stands alone's (`alone.rs`), for a processor named: the bytes, as if they were
+/// put at a place of their own, and which of each chunk's instructions it does by itself.
+pub fn make_alone(processor: &str, lay: Layout, code: &mut Code) -> (Vec<u8>, Vec<Vec<bool>>) {
+    let (mut machine, mut seen) = (Vec::new(), Vec::new());
+    let mut place = |bytes: &[u8]| {
+        machine = bytes.to_vec();
+        Some(0x1000)
+    };
+    match processor {
+        "aarch64" => make_seeing(&mut super::arm64::Arm64::default(), lay, code, &mut place, &mut seen, &mut Vec::new()),
+        "x86_64" => make_seeing(&mut super::x64::X64::default(), lay, code, &mut place, &mut seen, &mut Vec::new()),
+        _ => 0,
+    };
+    (machine, seen)
 }
 
 /// Which of each chunk's instructions have machine code of their own (for whoever works on

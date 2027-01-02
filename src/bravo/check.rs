@@ -139,6 +139,8 @@ struct Local {
 struct Checker {
     /// No more problems than this are reported.
     most: usize,
+    /// A part of Theos's own that stands alone (`Code::alone`).
+    alone: bool,
     records: Vec<RecordInfo>,
     defaults: Vec<Vec<Option<code::Expr>>>,
     choices: Vec<ChoiceInfo>,
@@ -212,10 +214,20 @@ pub fn check(p: &ast::Program) -> Result<Code, Vec<Problem>> {
     check_up_to(p, MOST)
 }
 
+/// The same for one of Theos's own parts that stand alone (`compile_alone`).
+pub fn check_alone(p: &ast::Program) -> Result<Code, Vec<Problem>> {
+    check_as(p, MOST, true)
+}
+
 /// The same, reporting as many problems as asked for.
 pub fn check_up_to(p: &ast::Program, most: usize) -> Result<Code, Vec<Problem>> {
+    check_as(p, most, false)
+}
+
+fn check_as(p: &ast::Program, most: usize, alone: bool) -> Result<Code, Vec<Problem>> {
     let mut c = Checker {
         most,
+        alone,
         records: Vec::new(),
         defaults: Vec::new(),
         choices: Vec::new(),
@@ -691,7 +703,7 @@ impl Checker {
             r.defaults = defaults.clone();
         }
         let constant_types = self.constants.iter().map(|c| c.1.clone()).collect();
-        Code { records, choices: self.choices.clone(), functions, constants, constant_types, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, stepping: false }
+        Code { records, choices: self.choices.clone(), functions, constants, constant_types, main, app, files: Vec::new(), chunks: Vec::new(), pure: Vec::new(), enter: 0, stepping: false, alone: self.alone }
     }
 
     /// An app's parts: `app "Name"`, what it remembers (`state`), and its window.
@@ -1800,6 +1812,16 @@ impl Checker {
     }
 
     fn expr(&mut self, e: &ast::Expr, want: Option<&Type>) -> (code::Expr, Type) {
+        let got = self.expr_of(e, want);
+        // (A part that stands alone has no heap under it, for anything else to be kept in.)
+        if self.alone && !matches!(got.1, Type::Whole | Type::Truth | Type::Unit | Type::Wrong) {
+            let said = self.say(&got.1);
+            return self.wrong(e, format!("a part that stands alone has nothing but whole numbers and truths, and this is {}", said));
+        }
+        got
+    }
+
+    fn expr_of(&mut self, e: &ast::Expr, want: Option<&Type>) -> (code::Expr, Type) {
         // What's wanted, looked through a `maybe` (a value fits where a maybe is wanted).
         let inner_want = match want {
             Some(Type::Maybe(inner)) => Some(&**inner),
@@ -2427,6 +2449,16 @@ impl Checker {
             let Some(first) = out.into_iter().next() else { return Some((code::Expr::Nothing, Type::Wrong)) };
             let whole = Type::Maybe(Counted::new(gives.clone()));
             return Some((code::Expr::Kept(Box::new(first), gives, e.line), whole));
+        }
+        // (`memory`'s words in a part that stands alone are the processor's own instructions.)
+        if self.alone && kit::KITS[k].name == "memory" {
+            let mut given = out.into_iter();
+            let (Some(address), value) = (given.next(), given.next()) else { return Some((code::Expr::Nothing, Type::Wrong)) };
+            let (op, other) = match value {
+                Some(value) => (code::Op::WordTo, value),
+                None => (code::Op::WordAt, code::Expr::Whole(0)),
+            };
+            return Some((code::Expr::Binary(op, Box::new(address), Box::new(other), e.line), of(function.gives)));
         }
         Some((code::Expr::Kit(k as u16, f as u16, out, e.line), of(function.gives)))
     }

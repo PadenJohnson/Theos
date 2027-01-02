@@ -80,8 +80,9 @@ fn main() {
     if std::fs::read(&checked).ok().as_ref() != Some(&checks) {
         std::fs::write(&checked, &checks).expect("writing what the parts are tried with");
     }
-    // (And the compiler itself, in Bravo, packed: what's built where Theos runs is made by it.)
-    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made"), "--pack", &format!("{parts}/history.bravo-made")]).status();
+    // (And the kernel's memory, which stands alone: `src/memory.rs`. And the compiler itself, in
+    // Bravo, packed: what's built where Theos runs is made by it.)
+    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--alone").arg(format!("{dir}/src/parts/heap.bravo")).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made"), "--pack", &format!("{parts}/history.bravo-made")]).status();
     match made {
         Ok(s) if s.success() => {}
         other => panic!("making the kernel's parts in Bravo ready (src/parts) failed: {other:?}"),

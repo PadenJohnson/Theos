@@ -220,6 +220,9 @@ end
 record Checking
     -- No more things wrong than this are said.
     most: whole = 25
+    -- One of Theos's own parts that stand alone: `memory`'s words are the processor's own
+    -- instructions.
+    alone: truth = false
     records: list of RecordKnown = []
     choices: list of ChoiceKnown = []
     functions: list of FunctionKnown = []

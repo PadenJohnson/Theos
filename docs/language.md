@@ -698,6 +698,7 @@ another meaning. A program can use several.
 | `maths` | more of numbers: logarithms, the hyperbolic functions, the error function, rounding that keeps a number a number, a number to so many decimals | made |
 | `shade` | what a shader looks up in its pictures (a shader itself is a Bravo program: "Shaders", below) | made |
 | `nets` | the sums small networks are made of, for a program that is one (Theos listens with one) | made |
+| `memory` | the computer's own memory, for the parts of Theos everything else rests on | made: for those parts alone |
 
 ### graphics
 
@@ -1144,6 +1145,22 @@ it was): the program sees it has none and says so in its own words. The sums are
 the same sums done a number at a time (`bravotest listen`: 1,758 of them on sheets made up
 at random).
 
+### memory
+
+**`memory`** (2 January 2027) is for the parts of Theos that stand alone ("Parts that stand
+alone", below), the first of them what hands out the kernel's memory
+(`src/parts/heap.bravo`).
+
+| Word | What it does |
+|---|---|
+| `word_at(address)` | the eight bytes at an address, as a whole number |
+| `put_word(address, value)` | a whole number put there |
+
+In such a part each is one instruction of the processor's, and nothing looks after it: a
+wrong address is a wrong address. That's why only Theos's own build makes a program that way,
+and no program a person writes or opens ever is one. Anywhere else the two words are asked of
+whoever runs the program, as every sub-language's are, and nobody in Theos answers them.
+
 ### shade, and shaders
 
 A **shader** is what a picture in three dimensions is coloured by, asked for every corner
@@ -1362,6 +1379,7 @@ for its apps, and for the test tool. A program's text goes through:
 | `run.rs` | carries the instructions out: a loop, a stack of frames for each task (`Stack`: the room past the last frame kept holding nothing, so machine code's frames cost what's put in them), and the tasks taking turns |
 | `maker.rs` | makes machine code from the instructions that a processor can do directly: follows what kind of value each place of a frame holds at each instruction, and writes the code through one of two small assemblers, `arm64.rs` (a Raspberry Pi's processor) and `x64.rs` (a PC's) |
 | `native.rs` | what that machine code needs as it runs: what it's handed beside its frame, the things it asks of Rust (`help`), and how values are laid out in memory, as this build of Theos has them (`Layout`) |
+| `alone.rs` | a part of Theos that stands alone made ready: what whoever goes into it has to know, or what in it isn't machine code's to do by itself ("Parts that stand alone", below) |
 | `pure.rs` | finds which functions only work values out, and which questions can be shared out over the cores |
 | `image.rs` | a program made ready (instructions, what they name, machine code with the places of its parts) as bytes and back, so it can be kept and run again without being made again; its machine code put anywhere |
 | `cores.rs` | shares such work out: a machine without a host on each core, a round's worth of work at a time |
@@ -1476,6 +1494,31 @@ program's own, and the instruction done again from its beginning (`HELP_OWN`). S
 kind isn't known from the program's types is looked at, and gone by if it's what it has to be.
 The compiler in Bravo compiling every Bravo file there is went back a million times before
 this, and now six hundred.
+
+**Parts that stand alone** (2 January 2027). Everything above still leans on something: on
+memory handed out by the kernel, on Rust for a list made or a text compared, on the
+interpreter when something is out of the ordinary. What memory itself is handed out by can
+lean on none of them. A part that stands alone is a Bravo program of whole numbers, truths,
+its own functions and `memory`'s two words, made into machine code that asks nobody anything:
+
+- **What it may be made of.** Both checkers turn down a value of any other kind, where it
+  stands (`compile_alone`; `built` with `alone` in the compiler in Bravo). Both makers then
+  say at which line there's an instruction that isn't machine code's to do by itself: a word of
+  another sub-language, a value asked of Rust, a `try`. Bits counted too (`count_ones`): a PC's
+  processor from before about 2008 hasn't the instruction, and nobody's there to do it instead.
+- **Going into it.** `bravoc --alone` writes, beside the machine code, what whoever goes into
+  it has to know (`src/bravo/alone.rs`): where each function begins, which place its answer is
+  in at each `return`, and how many places and calls the functions take inside one another at
+  the most. So its room is set aside beforehand, and a function that comes back to itself is
+  turned down. `src/alone.rs` writes what a function is handed into its first places, goes to
+  where it begins, and reads the answer's place. Whoever asks holds a lock meanwhile.
+- **What can still go wrong.** A sum past what a whole number holds, or a division by nought,
+  ends a program with a sentence. Here it ends the kernel, which says so: it was holding what
+  everything else rests on.
+
+The same compiler makes them: the instructions, the registers and the assemblers are those of
+every other program, and a part that stands alone can be run as instructions, over a memory
+that's only pretended, by anything that answers the two words (`bravotest heap` does).
 
 **What's written once** (24 December 2026). A dozen things are done at every turn by every
 function: letting go of what a place holds, one more holder, the note of a call, putting an

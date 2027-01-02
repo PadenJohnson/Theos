@@ -892,7 +892,7 @@ pub fn kind_of(t: &Type) -> Kind {
 /// The kind of what a sum or a comparison gives.
 pub fn op_kind(op: Op) -> Kind {
     match op {
-        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 | Op::UnN | Op::BigN | Op::SiN | Op::SiBigN => Kind::Whole,
+        Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 | Op::UnN | Op::BigN | Op::SiN | Op::SiBigN | Op::WordAt | Op::WordTo => Kind::Whole,
         Op::DivWN | Op::AddN | Op::SubN | Op::MulN | Op::DivN | Op::SingleN | Op::Maths(_) | Op::AbsN | Op::NegN => Kind::Number,
         Op::Join | Op::TextN => Kind::Other,
         Op::Eq | Op::Ne | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::LtN | Op::LeN | Op::GtN | Op::GeN | Op::LtT | Op::LeT | Op::GtT | Op::GeT | Op::LtU | Op::FiniteN | Op::EqC | Op::NeC | Op::LtC | Op::LeC | Op::GtC | Op::GeC => Kind::Truth,
@@ -1322,7 +1322,7 @@ pub fn compares(op: Op) -> bool {
 /// Is it worked on whole numbers (so its right-hand side can be written in the
 /// instruction)?
 pub fn of_wholes(op: Op) -> bool {
-    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4)
+    matches!(op, Op::AddW | Op::SubW | Op::MulW | Op::DivW | Op::ModW | Op::DivWN | Op::LtW | Op::LeW | Op::GtW | Op::GeW | Op::AndW | Op::OrW | Op::XorW | Op::ShlW | Op::ShrW | Op::LowW | Op::AddU | Op::SubU | Op::MulU | Op::LtU | Op::ShrU | Op::OnesW | Op::FirstW | Op::LastW | Op::Un1 | Op::Un2 | Op::Un4 | Op::Un8 | Op::Big2 | Op::Big4 | Op::Big8 | Op::Si1 | Op::Si2 | Op::Si4 | Op::SiBig2 | Op::SiBig4 | Op::WordAt | Op::WordTo)
 }
 
 /// A `machine` word that works bits out, as the operation it is; and, for a word of one
@@ -3024,6 +3024,12 @@ impl<'a> Lower<'a> {
             }
             Stmt::Expr(e) => match e {
                 Expr::Call(f, args, at) => self.call(f, args, at, NOWHERE),
+                // (A whole number written to memory or read from it, in a part that stands alone:
+                // an instruction of its own, whose answer nobody reads.)
+                e @ Expr::Binary(Op::WordTo | Op::WordAt, ..) => {
+                    let t = self.temp();
+                    self.value(e, t);
+                }
                 // (Something added to the end of one of the function's own lists: an
                 // instruction of its own, the value worked out first.)
                 Expr::Builtin(Builtin::Add, args, _) if matches!(args.as_slice(), [Arg::Change(Place::Local(_)), Arg::Value(_)]) => {
