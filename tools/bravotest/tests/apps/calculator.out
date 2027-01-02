@@ -21,160 +21,229 @@
     "0"
     "."
     "="
+    (drawn: 21b9aeced463979f)
 [size 360 480]
+    (drawn: 937168c3915e0c7c)
 [key 2]
     "2"
+    (drawn: 8cf5f6b37b17eece)
 [key +]
     "2 + "
     "0"
+    (drawn: 04ce7a39631011ed)
 [key 3]
     "3"
+    (drawn: 5396226bc62fa796)
 [key *]
     "2 + 3 × "
     "0"
+    (drawn: a1dbd92a807f1a92)
 [key 4]
     "4"
+    (drawn: 3931873b693d9306)
 [key =]
     ""
     "14"
+    (drawn: 1c2455b6e2c42a1b)
 [key 7]
     "7"
+    (drawn: 87475e343771f2d3)
 [key /]
     "7 ÷ "
     "0"
+    (drawn: 7edbc4e6b23b7a9f)
 [key 0]
 [key enter]
     ""
     "Can't divide by zero"
+    (drawn: 787b6972a1546311)
 [key 5]
     "5"
+    (drawn: 8db8d54aec7473a9)
 [key 0]
     "50"
+    (drawn: e18577a58537a48b)
 [key +]
     "50 + "
     "0"
+    (drawn: 27589fd3c2937a15)
 [key 1]
     "1"
+    (drawn: a80d2069c29463e4)
 [key 0]
     "10"
+    (drawn: 6652ce78da0482c4)
 [key %]
     "5"
+    (drawn: 934f2f34f23c28f8)
 [key =]
     ""
     "55"
+    (drawn: 7e0787d1f1716abc)
 [at 50 174]
     "7.4161984871"
+    (drawn: b797c29d726de549)
 [key 9]
     "7.41619848719"
+    (drawn: 409d6c861a360140)
 [at 50 174]
     "2.7232698153"
+    (drawn: c4089655fc3c8d31)
 [at 136 174]
     "7.4161984869"
+    (drawn: 1bee6d8939729fa5)
 [key =]
+    (drawn: 556f9568755b0069)
 [key 1]
     "1"
+    (drawn: 3488aebbccc1cdc2)
 [key 2]
     "12"
+    (drawn: 8d53c1ae226301d2)
 [key 3]
     "123"
+    (drawn: ba48dd0463e16e7e)
 [key 4]
     "1,234"
+    (drawn: a6be637a3e8494f8)
 [key 5]
     "12,345"
+    (drawn: 293d047fbe86c2e4)
 [key 6]
     "123,456"
+    (drawn: ab8d7307b2189605)
 [key 7]
     "1,234,567"
+    (drawn: 431e02c4e2dda4ad)
 [key x]
     "1,234,567 × "
     "0"
+    (drawn: cc888b261711a19d)
 [key 1]
     "1"
+    (drawn: a8953870b150340c)
 [key 0]
     "10"
+    (drawn: 1855d914cd1f149a)
 [key 0]
     "100"
+    (drawn: f2a6687880da4539)
 [key 0]
     "1,000"
+    (drawn: d1d222cd0e4a9389)
 [key =]
     ""
     "1,234,567,000"
+    (drawn: dc920ffc813d9ca3)
 [key .]
     "0."
+    (drawn: 06dda2dbe442f477)
 [key 1]
     "0.1"
+    (drawn: 5a18c9621565d0b5)
 [key +]
     "0.1 + "
     "0"
+    (drawn: 5562e5683c56e261)
 [key .]
     "0."
+    (drawn: 2f768c7dd4a7e63d)
 [key 2]
     "0.2"
+    (drawn: 5afdafe5df33be44)
 [key =]
     ""
     "0.3"
+    (drawn: a167264fa76f6c3b)
 [key 5]
     "5"
+    (drawn: 429b207a387c9d06)
 [key +]
     "5 + "
     "0"
+    (drawn: 59edf56b435c7c99)
 [key -]
     "5 − "
+    (drawn: 498706dcc046a876)
 [key 3]
     "3"
+    (drawn: 65f50ddd6bebed91)
 [key backspace]
     "0"
+    (drawn: 498706dcc046a876)
 [key backspace]
     ""
     "5"
+    (drawn: 429b207a387c9d06)
 [key 8]
     "58"
+    (drawn: 4e1e5cbb9342aff8)
 [key =]
 [at 222 227]
     "-58"
+    (drawn: c5a35e217f901c91)
 [key ctrl+c]
 [copy "-58"]
+    (drawn: acd406de7a805d1d)
 [key delete]
     "0"
+    (drawn: 1021de4fbed5f49c)
 [key 4]
     "4"
+    (drawn: b81ee767e86b3318)
 [at 222 174]
     "0.25"
+    (drawn: ad4307514dfce942)
 [key =]
+    (drawn: cf798b17a410bb16)
 [key 1]
     "1"
+    (drawn: ea499584a01bab9c)
 [key backspace]
     "0"
+    (drawn: a2f1e7d405d7fb3f)
 [key 1]
     "1"
+    (drawn: ea499584a01bab9c)
 [key 2]
     "12"
+    (drawn: 28bf354ad5cc906c)
 [key ,]
     "12."
+    (drawn: 96c49fc615db66fb)
 [key 5]
     "12.5"
+    (drawn: 2aed16f2100d5855)
 [at 308 227]
     "12.5 ÷ "
     "0"
+    (drawn: 9f99a71660a42fc0)
 [key 2]
     "2"
+    (drawn: ff55840a1a10fff2)
 [key =]
     ""
     "6.25"
+    (drawn: 21faaf3383df0cec)
 [key ctrl+c]
 [copy "6.25"]
 [key esc]
     "0"
+    (drawn: 877aa46ac9427957)
 [key ctrl+v]
     "6.25"
+    (drawn: 21faaf3383df0cec)
 [key *]
     "6.25 × "
     "0"
+    (drawn: 23b39918c828ebf1)
 [key 2]
     "2"
+    (drawn: bee213b98dcb6dcb)
 [key =]
     ""
     "12.5"
+    (drawn: 65171bad6d97bb75)
 [size 900 600]
     "History"
     "6.25 × 2 ="
@@ -189,18 +258,25 @@
     "55"
     "2 + 3 × 4 ="
     "14"
+    (drawn: 4891d8f992804431)
 [at 700 80]
+    (drawn: 444f06d84491599e)
 [key +]
     "12.5 + "
     "0"
+    (drawn: 47194a9fe5eed7ea)
 [at 700 138]
     "6.25"
+    (drawn: 3e416b18dcf2cf70)
 [key =]
     ""
     "18.75"
     "12.5 + 6.25 ="
     "18.75"
+    (drawn: ff3be5d9ba665012)
 [at 50 280]
     "0"
+    (drawn: f6fe5a7a388b1cf0)
 [release 50 280]
+    (drawn: b6c573ce7c2292d1)
 [close]

@@ -45,6 +45,8 @@ mod mediapart;
 mod own;
 mod partrun;
 mod parts;
+#[allow(dead_code)]
+mod pretend;
 mod questions;
 mod places;
 mod holidays;

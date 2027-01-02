@@ -60,18 +60,25 @@ fn main() {
     // (And the history of these sources, which the Terminal asks: the docs program's as well.)
     sources.push(format!("{dir}/src/parts/history.bravo"));
     // What's built there is tried with before it's used: what each part is asked, and the
-    // language's own tests (those that are told nothing while they run), packed as one file.
+    // language's own tests, packed as one file.
     let mut checks = Vec::new();
-    for (folder, from, ending) in [("questions", "src/parts/questions", "out"), ("run", "tools/bravotest/tests/run", "out"), ("reject", "tools/bravotest/tests/reject", "problems"), ("used", "tools/bravotest/tests/used", "")] {
+    for (folder, from, ending) in [("questions", "src/parts/questions", "out"), ("run", "tools/bravotest/tests/run", "out"), ("step", "tools/bravotest/tests/step", "stepped"), ("reject", "tools/bravotest/tests/reject", "problems"), ("used", "tools/bravotest/tests/used", "")] {
         for path in files(&format!("{dir}/{from}"), "bravo") {
-            if path.with_extension("in").exists() {
-                continue;
-            }
-            for (ending, path) in [("bravo", path.clone()), (ending, path.with_extension(ending))] {
-                if !ending.is_empty() {
+            for ending in ["bravo", "in", "steps", ending] {
+                // (What it's told as it runs, if it asks or has a window, and how it's stepped
+                // through: the `in` and the `steps` beside it.)
+                let path = path.with_extension(ending);
+                if !ending.is_empty() && (!["in", "steps"].contains(&ending) || path.exists()) {
                     list(&mut checks, &format!("{folder}/{}.{ending}", path.file_stem().unwrap_or_default().to_string_lossy()), &path);
                 }
             }
+        }
+    }
+    // (And what people do in the programs Theos ships, with what comes of it: `NAME.in` and
+    // `NAME.out`, and `NAME.again.in` and `.out` if it has a second one.)
+    for ending in ["in", "out"] {
+        for path in files(&format!("{dir}/tools/bravotest/tests/apps"), ending) {
+            list(&mut checks, &format!("apps/{}", path.file_name().unwrap_or_default().to_string_lossy()), &path);
         }
     }
     println!("cargo:rerun-if-changed=tools/bravotest/tests");
@@ -81,8 +88,11 @@ fn main() {
         std::fs::write(&checked, &checks).expect("writing what the parts are tried with");
     }
     // (And the kernel's memory, which stands alone: `src/memory.rs`. And the compiler itself, in
-    // Bravo, packed: what's built where Theos runs is made by it.)
-    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--alone").arg(format!("{dir}/src/parts/heap.bravo")).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made"), "--pack", &format!("{parts}/history.bravo-made")]).status();
+    // Bravo, packed: what's built where Theos runs is made by it. And the programs Theos ships,
+    // the calculator and on, packed with their machine code: the files of `apps/bravo` that are
+    // an app and not something apps use.)
+    let shipped: Vec<String> = files(&format!("{dir}/apps/bravo"), "bravo").iter().filter(|p| std::fs::read_to_string(p).is_ok_and(|t| t.lines().any(|l| l.starts_with("app ")))).map(|p| p.file_stem().unwrap_or_default().to_string_lossy().into_owned()).collect();
+    let made = Command::new(format!("{tools}/target/{host}/release/bravoc")).arg(if arm { "aarch64" } else { "x86_64" }).arg(&parts).args(&sources).arg("--alone").arg(format!("{dir}/src/parts/heap.bravo")).arg("--packed").arg(format!("{dir}/src/parts/compiler.bravo")).arg("--pack").arg(&checked).args(["--pack", &format!("{parts}/pdf.bravo-made"), "--pack", &format!("{parts}/pdfui.bravo-made"), "--pack", &format!("{parts}/history.bravo-made")]).args(shipped.iter().flat_map(|name| [String::from("--packed"), format!("{dir}/apps/bravo/{name}.bravo")])).status();
     match made {
         Ok(s) if s.success() => {}
         other => panic!("making the kernel's parts in Bravo ready (src/parts) failed: {other:?}"),
@@ -99,9 +109,9 @@ fn main() {
         list(&mut all, &path.file_stem().unwrap_or_default().to_string_lossy(), &path);
         way(&path);
     }
-    // (The PDF reader's and the films' and songs' too, and the PDF window's, which apps carry:
-    // in one folder there, so no two files have the same name.)
-    for folder in ["src/pdf", "src/media"] {
+    // (The PDF reader's and the films' and songs' too, and the PDF window's, which apps carry,
+    // and the programs Theos ships: in one folder there, so no two files have the same name.)
+    for folder in ["src/pdf", "src/media", "apps/bravo"] {
         for path in files(&format!("{dir}/{folder}"), "bravo") {
             list(&mut all, &path.file_stem().unwrap_or_default().to_string_lossy(), &path);
             way(&path);

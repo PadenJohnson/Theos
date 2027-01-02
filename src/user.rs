@@ -2777,8 +2777,12 @@ fn built_asked(mem: &Mutex<Memory>, at: u64, len: u64, out: u64, room: u64) -> u
         return 0;
     }
     match crate::own::for_app(&said) {
-        Some(image) if image.len() as u64 <= room && !mem.lock().write(out, &image) => call::NONE,
-        Some(image) => image.len() as u64,
+        // (Asked first how long it is, and then for it.)
+        Some(image) if image.len() as u64 > room => image.len() as u64,
+        Some(image) => {
+            crate::own::given();
+            if mem.lock().write(out, &image) { image.len() as u64 } else { call::NONE }
+        }
         None => 0,
     }
 }

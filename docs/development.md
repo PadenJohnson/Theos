@@ -178,6 +178,7 @@ may point the other way now.)
 - [Theos building itself: what a changed part is asked, asked deeper, and picked by the mistakes it shows (2027-01-01)](#theos-building-itself-what-a-changed-part-is-asked-asked-deeper-and-picked-by-the-mistakes-it-shows-2027-01-01)
 - [Step 5: the kernel's memory handed out by Bravo, with nothing under it (2027-01-02)](#step-5-the-kernels-memory-handed-out-by-bravo-with-nothing-under-it-2027-01-02)
 - [Step 5: records and lists made and let go of by Bravo's own machine code (2027-01-02)](#step-5-records-and-lists-made-and-let-go-of-by-bravos-own-machine-code-2027-01-02)
+- [The programs Theos ships, built on Theos (2027-01-02)](#the-programs-theos-ships-built-on-theos-2027-01-02)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -3634,12 +3635,13 @@ First of the six under "Theos on its own feet" in STATUS.md. The Calculator peop
 now a Bravo program, and the Rust one is deleted.
 
 - **Where things are.** `apps/bravo/calculator.bravo` is the app. `apps/docs/src/player.rs`
-  has its text (`BUILT`: name and `include_str!`), and the desktop starts the docs program
+  has its name (`BUILT`; its text too until 2 January 2027, when Theos began to carry it made
+  ready: "The programs Theos ships, built on Theos"), and the desktop starts the docs program
   for it with the number `BUILT_FROM` (10) and on (`src/desktop.rs`, `hosted_apps`;
   `user::programs::CALCULATOR` is `doc("Calculator", ..)`). The player's stage has
   `own_window` set: the whole window is the app's, however big, and Esc is the app's.
-  To add another: its `.bravo` file in `apps/bravo`, a line in `BUILT`, a `Program` and a
-  line in `hosted_apps` with the next number, and a script in
+  To add another: its `.bravo` file in `apps/bravo`, a line in `BUILT`, one in
+  `PROGRAMS` (`src/own.rs`), a `Program` and a line in `hosted_apps` with the next number, and a script in
   `tools/bravotest/tests/apps`.
 - **How the app is written.** Everything it remembers is one record (`Sum`), and every
   button is a function from a sum to the sum afterwards (`pressed_on`), so nothing but
@@ -11794,6 +11796,58 @@ was put at each of the 110 places the new machine code can come to, one at a tim
 two were never come to, a record held by a record's own field as the last of its holder goes, and a
 record too big for the stock in the midst of what's being let go of. `native_making` has both now, and
 shows records and cases whole, so that which record each is and which case of which choice is seen.
+
+## The programs Theos ships, built on Theos (2027-01-02)
+
+The last of step 2 of the road, and a piece of step 3. `build` made 50 parts of Theos; the seven
+apps that are Bravo programs (Calculator, Clock, Notes, Contacts, Calendar, Pinch, Game Studio) were
+text inside the program that runs people's own, compiled each time one was opened. Now they're built,
+changed and tried on Theos as the parts are:
+
+- **Made ready.** `build.rs` makes each with its machine code, as it does the parts the apps carry,
+  and the kernel holds them (`PROGRAMS`, `src/own.rs`; 9 to 395 KB each, packed). The player asks the
+  kernel for the one it's to run (`theos_app::parts::built`, `bravorun::shipped`) and compiles nothing.
+  The log says "taken as it was made ready, in ..." and how long that took: in the test machine on the
+  Raspberry Pi 5, 2.8 ms for the Calculator where compiling it was 16, and 22 for Pinch where it was
+  141. Their first pictures are there 63 and 97 ms after they're started, where it was 76 and 191.
+- **Changed.** Their files are in the folder Theos source with the parts'. `build` makes those whose
+  file, or a file they use, is changed; the next one opened is the new one. `build check` makes them
+  too: 57 parts and programs and the compiler, 105,610 lines, every byte the same, in 9 seconds on the
+  Raspberry Pi 5 (50 took the same 9).
+- **Tried first.** What people do in each (the scripts in `tools/bravotest/tests/apps`: presses,
+  typing, dragging, closing and opening again) is done to a changed one before it's used, in a
+  made-up world where no file or window of anybody's is touched. One that stops is refused, and where
+  it stopped is said. One that does otherwise is used, and what's otherwise is said.
+- **One that stops while it's used** is put away: the one Theos carries is asked from then on, as
+  with parts.
+
+**One made-up world, not two.** The scripts were played by `tools/bravotest`, on Linux, by a thousand
+lines of Rust that stand in for a window, files, a clock and a drive. Those lines are
+`src/pretend.rs` now, and both use them: what the test machine's `build test` sees is what the suite on
+Linux sees. With it came the language's tests that draw, ask something or have a window, and those
+stepped through line by line: **all 147 of the language's programs, 9 stepped ones and 21 to be
+turned down are made and run on Theos**, where it was 121. `build test` in the test machine: 56 parts and
+programs asked 8,354 things, and 177 programs, in 20 seconds (the allocator, which stands alone, isn't asked).
+
+**How much the scripts find.** They had never been measured. Of 700 mistakes planted, 100 in each
+program, they found 219. What they missed was nearly all drawing: they were held to the words a window
+shows, and a line in the wrong place shows the same words. So an account has now, after every step, a
+sum of everything drawn (`(drawn: ...)`), colours and places too: 515 of the same 700. If nothing but
+that is otherwise, `build` says "it says what it said, and draws otherwise than it did, first after
+[key 7]". What's left is mostly what the scripts never do (a date in another year, a list longer than
+its window), and some of it changes nothing that could be seen.
+
+**In the test machine, on ARM**, with the Calculator: opened as shipped. Its
+words for a division by zero changed in the Bravo app, `build`, opened: the new words, and the same
+after starting again. Made to stop there: refused, "it stopped at line 240: something was divided by
+zero"; `build anyway`, opened, stopped: Theos says so, and its own one is back. Its buttons made
+rounder: used, and said to draw otherwise.
+
+`bravotest` whole on both Pis, with this and the piece before it: 32 jobs, 2,922 checks (1,808
+different ones), none failing; every host tool type-checked; the Terminal's 51 on ARM and on a PC.
+
+What isn't there: the games and the samples aren't `build`'s (the samples are yours to open and change
+as they are), and the Rust that an app's window rests on is still Rust.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

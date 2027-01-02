@@ -7,7 +7,9 @@
     "No alarms"
     "An alarm rings with a notice and a chime, even when the Clock is closed."
     "+  Add an alarm"
+    (drawn: 9c4a790c5f2e1e89)
 [size 640 520]
+    (drawn: 106c28b8ebeb483e)
 [at 60 470]
     "New alarm"
     "7"
@@ -22,33 +24,47 @@
     "Weekends"
     "Save"
     "Cancel"
+    (drawn: 080de25ac5eca85f)
 [at 200 100]
     "8"
+    (drawn: 64cad09eac0f1ae9)
 [at 300 100]
     "05"
+    (drawn: 7484352f4f573d81)
 [at 300 100]
     "10"
+    (drawn: 769e5921745baa31)
 [at 400 140]
     "PM"
+    (drawn: 877e84b607f1633d)
 [key P]
     "P"
+    (drawn: c132529df1fb4035)
 [key i]
     "Pi"
+    (drawn: 7e97f7fded4b0955)
 [key l]
     "Pil"
+    (drawn: 04745baa69ac0844)
 [key l]
     "Pill"
+    (drawn: ed5a2037f8f41754)
 [key s]
     "Pills"
+    (drawn: aa57746db529f724)
 [key backspace]
     "Pill"
+    (drawn: ed5a2037f8f41754)
 [key s]
     "Pills"
+    (drawn: aa57746db529f724)
 [at 100 360]
+    (drawn: 4297730899309db8)
 [at 500 450]
 [store write_file "Clock.txt"]
     | alarm 20:10 2 on Pills
     "8:10 PM"
+    (drawn: f2b0bc3da2f1221f)
 [at 60 470]
     "New alarm"
     "7"
@@ -63,16 +79,19 @@
     "Weekends"
     "Save"
     "Cancel"
+    (drawn: 2db0a8c8dcd81766)
 [key enter]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 on 
     | alarm 20:10 2 on Pills
     "7:00 AM"
     "Alarm"
+    (drawn: 8f2f5fd4050aa337)
 [at 560 140]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
     | alarm 20:10 2 on Pills
+    (drawn: c7affd8a8cde5746)
 [at 300 200]
     "Change the alarm"
     "8"
@@ -88,13 +107,16 @@
     "Save"
     "Delete"
     "Cancel"
+    (drawn: 4d433a87922e7988)
 [at 120 450]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
     "“Pills” deleted"
     "Undo"
+    (drawn: e8806afb97f70224)
 [wait 1]
 [the clock comes round: every 1 seconds]
+    (drawn: a0f9f704c1f6e821)
 [key ctrl+z]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -102,6 +124,7 @@
     "8:10 PM"
     "Pills"
     "Weekdays"
+    (drawn: c7c32cd1ca5246aa)
 [at 60 470]
     "New alarm"
     "7"
@@ -116,7 +139,9 @@
     "Weekends"
     "Save"
     "Cancel"
+    (drawn: e14e844b0b18f9c7)
 [key esc]
+    (drawn: c7c32cd1ca5246aa)
 [at 400 40]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -135,6 +160,7 @@
     "1 hour"
     "Start"
     "Reset"
+    (drawn: 30ef3c407096daa2)
 [at 40 400]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -142,6 +168,7 @@
     | timer set 60
     | tab 2
     "01:00"
+    (drawn: 156e9afbce3cfffa)
 [at 100 180]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -149,6 +176,7 @@
     | timer set 10
     | tab 2
     "00:10"
+    (drawn: f38fb9a8b4f9069a)
 [at 530 180]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -156,6 +184,7 @@
     | timer set 70
     | tab 2
     "01:10"
+    (drawn: 2d81ea907a0d7b50)
 [at 100 180]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -163,6 +192,7 @@
     | timer set 10
     | tab 2
     "00:10"
+    (drawn: f38fb9a8b4f9069a)
 [at 200 460]
 [time busy(true)]
 [store write_file "Clock.txt"]
@@ -172,6 +202,7 @@
     | tab 2
     "Counting down"
     "Pause"
+    (drawn: 6d9b86a9cc525c7f)
 [at 200 460]
 [time busy(false)]
 [store write_file "Clock.txt"]
@@ -181,6 +212,7 @@
     | tab 2
     "Paused"
     "Carry on"
+    (drawn: dfb8539e1ce309ab)
 [key  ]
 [time busy(true)]
 [store write_file "Clock.txt"]
@@ -190,66 +222,107 @@
     | tab 2
     "Counting down"
     "Pause"
+    (drawn: 73c6fa049bb315e3)
 [wait 12.5]
 [the clock comes round: every 0.25 seconds]
+    (drawn: fe8ec3c3e2563ab8)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 8d27f52aa5657f73)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 79645b54fb067c84)
 [the clock comes round: every 1 seconds]
     "00:09"
+    (drawn: 2648dccce15cafc1)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 85219e7196bfec82)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 05e2606c1e9bc3eb)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 289b921408a86f16)
 [the clock comes round: every 1 seconds]
     "00:08"
+    (drawn: 3cb9070052b77543)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: fb207bf374f65094)
 [the clock comes round: every 0.25 seconds]
+    (drawn: d94290d004b5496b)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 999096f364f4f6c4)
 [the clock comes round: every 1 seconds]
     "00:07"
+    (drawn: 880a0d0805d097bd)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: fba6ed909c4db60a)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 470b7488ecc478cf)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 79a129a2471ba5d0)
 [the clock comes round: every 1 seconds]
     "00:06"
+    (drawn: 52b2b78f0b6c6ff3)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 665cfc5f7cbd6f1a)
 [the clock comes round: every 0.25 seconds]
+    (drawn: c13aef271562f535)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 07f994696c2ed532)
 [the clock comes round: every 1 seconds]
     "00:05"
+    (drawn: 3a20a692ca916eaf)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: abb6817aba10e524)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 7e73c4440765f573)
 [the clock comes round: every 0.25 seconds]
+    (drawn: fe79aa8eff70b820)
 [the clock comes round: every 1 seconds]
     "00:04"
+    (drawn: 75681a86616c314f)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 421d024f4f470d88)
 [the clock comes round: every 0.25 seconds]
+    (drawn: fd0e052250248e95)
 [the clock comes round: every 0.25 seconds]
+    (drawn: df701e158653ac14)
 [the clock comes round: every 1 seconds]
     "00:03"
+    (drawn: ade84b2cdaab88f1)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: c4108ce08b90fb06)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 6ac93b6b47731c1d)
 [the clock comes round: every 0.25 seconds]
+    (drawn: a7716f00cf2812e2)
 [the clock comes round: every 1 seconds]
     "00:02"
+    (drawn: 287fd5e68efa033f)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 88d41e1156fd4ab8)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 0463b0551a0f615d)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 5360518e07fc714e)
 [the clock comes round: every 1 seconds]
     "00:01"
+    (drawn: 3b1b75fd7f33c99d)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 2b19e2f5649ffc84)
 [the clock comes round: every 0.25 seconds]
+    (drawn: f3116169a989511f)
 [the clock comes round: every 0.25 seconds]
+    (drawn: 146784462d747d34)
 [the clock comes round: every 1 seconds]
     "00:00"
+    (drawn: bc5c8016b46d9da1)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
@@ -279,6 +352,7 @@
     "30 min"
     "1 hour"
     "Start"
+    (drawn: 250cb59836accb8e)
 [at 540 40]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -286,6 +360,7 @@
     | timer set 10
     | tab 3
     "00:00.00"
+    (drawn: 569c639b1c7fc1ee)
 [at 200 460]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -295,32 +370,45 @@
     | tab 3
     "Stop"
     "Lap"
+    (drawn: 26d2c28e9ff66fa8)
 [wait 1.2]
 [the clock comes round: every 0.1 seconds]
     "00:00.10"
+    (drawn: 25addebda1849c18)
 [the clock comes round: every 0.1 seconds]
     "00:00.20"
+    (drawn: 45e450e9d06c71d0)
 [the clock comes round: every 0.1 seconds]
     "00:00.30"
+    (drawn: c4773c5e4fe9cdac)
 [the clock comes round: every 0.1 seconds]
     "00:00.40"
+    (drawn: b0ba73041be5b794)
 [the clock comes round: every 1 seconds]
     "00:00.50"
+    (drawn: 0ce4ec3bfa732770)
 [the clock comes round: every 0.1 seconds]
 [the clock comes round: every 0.1 seconds]
     "00:00.60"
+    (drawn: 33eef360add417b8)
 [the clock comes round: every 0.1 seconds]
     "00:00.70"
+    (drawn: 3807667b9ed1e7ac)
 [the clock comes round: every 0.1 seconds]
     "00:00.80"
+    (drawn: 63d7db56b04d7034)
 [the clock comes round: every 0.1 seconds]
     "00:00.90"
+    (drawn: 9ec966c3a9b407f8)
 [the clock comes round: every 0.1 seconds]
     "00:01.00"
+    (drawn: cd90dc1e07623d50)
 [the clock comes round: every 0.1 seconds]
     "00:01.10"
+    (drawn: 8cee3dce9b9df364)
 [the clock comes round: every 0.1 seconds]
     "00:01.20"
+    (drawn: 366fb26cf29276a4)
 [at 400 460]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -331,13 +419,17 @@
     | tab 3
     "Lap 1"
     "00:01.20"
+    (drawn: a8fd38e00651e412)
 [wait 0.3]
 [the clock comes round: every 0.1 seconds]
     "00:01.30"
+    (drawn: 2ebd505e8d9073ca)
 [the clock comes round: every 0.1 seconds]
     "00:01.40"
+    (drawn: 00bb89318c39896a)
 [the clock comes round: every 1 seconds]
     "00:01.50"
+    (drawn: 118f959212d09ed6)
 [the clock comes round: every 0.1 seconds]
 [at 200 460]
 [store write_file "Clock.txt"]
@@ -349,6 +441,7 @@
     | tab 3
     "Carry on"
     "Reset"
+    (drawn: d1d613184b9aa717)
 [at 200 460]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -359,6 +452,7 @@
     | tab 3
     "Stop"
     "Lap"
+    (drawn: c8a166bd38378dda)
 [at 200 460]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -369,6 +463,7 @@
     | tab 3
     "Carry on"
     "Reset"
+    (drawn: d1d613184b9aa717)
 [at 400 460]
 [store write_file "Clock.txt"]
     | alarm 07:00 1 off 
@@ -377,9 +472,11 @@
     | tab 3
     "00:00.00"
     "Start"
+    (drawn: 569c639b1c7fc1ee)
 [at 60 40]
 [size 1200 600]
     "Sunrise 7:59 AM"
     "Sunset 4:31 PM"
     "Waxing crescent, 24% lit"
+    (drawn: a62564d617962c94)
 [close]

@@ -1587,7 +1587,7 @@ Kids mode.
     - **A newer Theos.** Where it has changed the same file, its own is used, and `build
       sources` puts it beside yours to settle which it's to be; files you didn't change are
       brought up to date.
-    - **`build check`** (new, 1 January 2027) has Theos make every one of its parts in Bravo,
+    - **`build check`** (new, 1 January 2027) has Theos make every one of its parts and apps in Bravo,
       and the compiler that makes them, again from the sources it carries, and holds each to
       the one in use, byte for byte: some ten seconds on a Raspberry Pi 5. It changes nothing
       and needs no permission.
@@ -1599,12 +1599,20 @@ Kids mode.
       in Bravo, picked from what they're checked with as Theos is made, and what each
       answered. `build` asks them of a changed part. Where it stops and Theos's own didn't,
       nothing is used; where it only answers otherwise, which may be what the change is for,
-      the question is shown with both answers. A changed compiler has to get some 250 test
+      the question is shown with both answers. A changed compiler has to get some 300 test
       programs of the language right as well, and the parts it makes have to answer exactly as
       they did. `build anyway` uses what was built whatever came of that.
     - **`build test`** tries everything in use in the same way, on the computer it runs on:
-      every part is asked its questions, and the language's tests are made and run. It changes
+      every part is asked its questions, every app in Bravo is used as people use it, and the
+      language's tests are made and run. It changes
       nothing and needs no permission.
+    - **The programs Theos ships are there too** (new, 2 January 2027; they open sooner by it): the Calculator, the Clock,
+      Notes, Contacts, the Calendar, Pinch and the Game Studio are Bravo programs, and their
+      files are in the folder Theos source with the parts'. Change one, `build`, and the next
+      time it's opened it's yours. Before that it's tried with what people do in it (presses,
+      typing, closing and opening it again, in a made-up world where nothing of yours is
+      touched): one that stops isn't used, and what it shows otherwise than before is said. One of
+      yours that stops while it's used goes back to the one Theos came with, and Theos says so.
     - **A history of what you change** (new, 1 January 2027). `history save` and a few words
       keep the folder Theos source as it is; `history` lists the states you've saved and what
       isn't saved yet, `history changes` shows what's different line by line, and `history back

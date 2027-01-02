@@ -39,6 +39,14 @@
 //! as the kernel's own are, and an app is given it when it first asks that part
 //! (`call::BUILT`, `partrun.rs`): an app that's open goes on with the one it has.
 //!
+//! The programs Theos ships that are written in Bravo (`PROGRAMS`: the Calculator, the Clock,
+//! Notes and on) are made here too, by the same `build`, from their files in `apps/bravo`. The
+//! kernel carries each made ready and hands it to the program that runs them when one is opened
+//! (`apps/docs/src/player.rs`): the one built here, if there is one. Nobody asks such a program
+//! anything by name, so it isn't held to the one carried; it's tried with what people do in it
+//! (`tools/bravotest/tests/apps`, in the made-up world of `pretend.rs`), and what it shows
+//! otherwise is said. One that stops while it's used goes back to the one carried.
+//!
 //! What a part has to keep the same: whatever the kernel asks by name, taking and giving the
 //! same sorts of things; and, where the kernel holds on to a part's values between two
 //! questions (`HOLDS`: an open drive, a keyboard), its records and choices, whose fields the
@@ -56,6 +64,7 @@ use crate::bravo::code::{Code, Type};
 use crate::bravo::run::{self, Items, Limits, Value};
 use crate::bravo::share::Counted;
 use crate::partrun::{out_of_reach, shape_of, takes, Part, CHANGED as OUT};
+use crate::pretend::{Around, Pretend, Steps};
 use crate::sync::Mutex;
 
 /// The sources, one after another: a line `name length`, then that many bytes and a new
@@ -87,6 +96,20 @@ static APPS: [(&str, &[u8]); 3] = [
     ("pdfui", include_bytes!(concat!(env!("THEOS_PARTS"), "/pdfui.packed"))),
     ("history", include_bytes!(concat!(env!("THEOS_PARTS"), "/history.packed"))),
 ];
+
+/// The programs Theos ships, each by its file's name (`apps/bravo`), made ready with its machine
+/// code, packed: opened from here.
+static PROGRAMS: [(&str, &[u8]); 7] = [
+    ("calculator", include_bytes!(concat!(env!("THEOS_PARTS"), "/calculator.packed"))),
+    ("calendar_app", include_bytes!(concat!(env!("THEOS_PARTS"), "/calendar_app.packed"))),
+    ("clock", include_bytes!(concat!(env!("THEOS_PARTS"), "/clock.packed"))),
+    ("contacts_app", include_bytes!(concat!(env!("THEOS_PARTS"), "/contacts_app.packed"))),
+    ("notes_app", include_bytes!(concat!(env!("THEOS_PARTS"), "/notes_app.packed"))),
+    ("pinch", include_bytes!(concat!(env!("THEOS_PARTS"), "/pinch.packed"))),
+    ("studio", include_bytes!(concat!(env!("THEOS_PARTS"), "/studio.packed"))),
+];
+/// The one that was unpacked last, while whoever asked how long it is hasn't got it yet.
+static UNPACKED: Mutex<Option<(&'static str, Arc<Vec<u8>>)>> = Mutex::new(None);
 
 /// The programs built here that apps are given in place of those they carry.
 static FOR_APPS: Mutex<BTreeMap<&'static str, Arc<Vec<u8>>>> = Mutex::new(BTreeMap::new());
@@ -307,13 +330,15 @@ fn hold(name: &str, old: &Code, new: &mut Code) -> Vec<String> {
 /// One of Theos's parts: one the kernel asks (`here`), one an app carries (`app`), or both.
 /// One that stands alone (`alone`: the kernel's memory, which everything else is kept in) is
 /// made like the others, and can't be put in another's place while the kernel is running on
-/// it: that takes a kernel built with it.
+/// it: that takes a kernel built with it. And the programs Theos ships (`program`), which
+/// nobody asks anything: they're opened.
 #[derive(Clone, Copy)]
 struct Theirs {
     name: &'static str,
     here: Option<&'static Part>,
     app: bool,
     alone: bool,
+    program: bool,
 }
 
 /// One of them made here: for the kernel, read back with its machine code where it can be
@@ -325,19 +350,20 @@ struct Made {
 }
 
 fn every() -> Vec<Theirs> {
-    let mut all: Vec<Theirs> = crate::parts::all().into_iter().map(|p| Theirs { name: p.name, here: Some(p), app: false, alone: false }).collect();
+    let mut all: Vec<Theirs> = crate::parts::all().into_iter().map(|p| Theirs { name: p.name, here: Some(p), app: false, alone: false, program: false }).collect();
     let films = crate::mediapart::part();
-    all.push(Theirs { name: films.name, here: Some(films), app: true, alone: false });
-    all.extend(APPS.iter().map(|a| Theirs { name: a.0, here: None, app: true, alone: false }));
+    all.push(Theirs { name: films.name, here: Some(films), app: true, alone: false, program: false });
+    all.extend(APPS.iter().map(|a| Theirs { name: a.0, here: None, app: true, alone: false, program: false }));
+    all.extend(PROGRAMS.iter().map(|p| Theirs { name: p.0, here: None, app: true, alone: false, program: true }));
     let heap = crate::memory::part();
-    all.push(Theirs { name: heap.name, here: Some(heap), app: false, alone: true });
+    all.push(Theirs { name: heap.name, here: Some(heap), app: false, alone: true, program: false });
     all
 }
 
 impl Theirs {
-    /// The bytes of one that only an app carries.
+    /// The bytes of one that only an app carries, or of a program that's opened.
     fn packed(&self) -> Option<Vec<u8>> {
-        crate::flate::inflate(APPS.iter().find(|a| a.0 == self.name)?.1, 64 << 20).ok()
+        crate::flate::inflate(APPS.iter().chain(&PROGRAMS).find(|a| a.0 == self.name)?.1, 64 << 20).ok()
     }
 
     /// The program that's carried.
@@ -352,6 +378,7 @@ impl Theirs {
     fn is(&self, image: &[u8]) -> bool {
         match self.here {
             Some(part) => crate::bravo::image::same_apart(image, part.made, (part.code)()),
+            None if self.program => self.packed().is_some_and(|made| made == image),
             None => self.packed().is_some_and(|made| crate::bravo::image::same_summed(image, &made)),
         }
     }
@@ -373,6 +400,10 @@ impl Theirs {
     /// One made here read back, its machine code put where it can be run if it's for the
     /// kernel, and held to the one carried.
     fn ready(self, image: Vec<u8>) -> Result<Made, Vec<String>> {
+        // (A program is tried instead: `Job::tried`.)
+        if self.program {
+            return Ok(Made { of: self, code: None, image: Some(image) });
+        }
         let here = self.here.is_some();
         let mut code = crate::bravo::image::from_bytes(&image, &mut |bytes| if here { place(self.name, bytes) } else { None }).ok_or_else(|| alloc::vec![format!("{}: what the compiler made of it can't be read back", self.name)])?;
         let old = self.carried().ok_or_else(|| alloc::vec![format!("{}: the part Theos carries couldn't be read, so there's nothing to hold this one to", self.name)])?;
@@ -396,9 +427,23 @@ impl Made {
     }
 }
 
-/// A part an app carries, if one was built here (`call::BUILT`).
+/// A part an app carries, if one was built here; or a program Theos ships, built here or not
+/// (`call::BUILT`).
 pub fn for_app(name: &str) -> Option<Arc<Vec<u8>>> {
-    FOR_APPS.lock().get(name).cloned()
+    if let Some(built) = FOR_APPS.lock().get(name) {
+        return Some(built.clone());
+    }
+    let mut unpacked = UNPACKED.lock();
+    if unpacked.as_ref().is_none_or(|u| u.0 != name) {
+        let program = every().into_iter().find(|p| p.program && p.name == name)?;
+        *unpacked = Some((program.name, Arc::new(program.packed()?)));
+    }
+    unpacked.as_ref().map(|u| u.1.clone())
+}
+
+/// It has been handed over.
+pub fn given() {
+    *UNPACKED.lock() = None;
 }
 
 /// An app says that one built here, which it was given, stopped: nobody is given it any more.
@@ -492,6 +537,31 @@ impl run::Host for Patient {
     }
 }
 
+/// Whoever a program is tried for, in the made-up world of the language's tests (`pretend.rs`): it
+/// has a minute each time it's run.
+#[derive(Default)]
+struct Trying {
+    until: u64,
+    /// It's stepped through, and this says how.
+    steps: Option<Steps>,
+}
+
+impl Around for Trying {
+    fn begins(&mut self) {
+        self.until = crate::cpu::now_us() + 60_000_000;
+    }
+    fn carry_on(&mut self) -> bool {
+        crate::guard::alive();
+        crate::cpu::now_us() < self.until && wanted()
+    }
+    fn room(&mut self, bytes: usize) -> bool {
+        enough(bytes)
+    }
+    fn line(&mut self, at: &run::Line, lines: &mut Vec<String>) -> Result<(), String> {
+        self.steps.as_mut().map_or(Ok(()), |s| s.line(at, lines, &mut |_| None))
+    }
+}
+
 /// Is there so much memory to be had, and some left over for everything else?
 fn enough(bytes: usize) -> bool {
     let (size, used) = crate::memory::heap_use();
@@ -517,11 +587,11 @@ impl Compiler {
     /// A program of Theos's made from its files (itself first): its bytes made ready with its
     /// machine code among them, or what's wrong, a line each.
     fn make(&mut self, name: &str, of: &[(String, &str)]) -> Result<Vec<u8>, Vec<String>> {
-        self.make_as(name, of, false)
+        self.make_as(name, of, false, false)
     }
 
-    /// (`alone`: one that stands alone.)
-    fn make_as(&mut self, name: &str, of: &[(String, &str)], alone: bool) -> Result<Vec<u8>, Vec<String>> {
+    /// (`alone`: one that stands alone; `stepping`: one to be stepped through a line at a time.)
+    fn make_as(&mut self, name: &str, of: &[(String, &str)], alone: bool, stepping: bool) -> Result<Vec<u8>, Vec<String>> {
         let text = of.first().map(|f| f.1).ok_or_else(|| alloc::vec![format!("there's no {}.bravo", name)])?;
         let words = |s: &str| Value::Text(Counted::new(String::from(s)));
         let list = |items: Vec<Value>| Value::List(Counted::new(Items(items)));
@@ -532,7 +602,7 @@ impl Compiler {
             list(of.iter().map(|f| words(&f.0)).collect()),
             list(of.iter().map(|f| words(f.1)).collect()),
             Value::Whole(if cfg!(target_arch = "aarch64") { 1 } else { 2 }),
-            Value::Truth(false),
+            Value::Truth(stepping),
             Value::Truth(alone),
             list(layout.into_iter().map(Value::Whole).collect()),
         ];
@@ -681,7 +751,7 @@ impl Job {
         let (mut checks, mut tests) = (None, Vec::new());
         if test || changed && proving && !tried {
             checks = crate::flate::inflate(CHECKS, 64 << 20).ok();
-            tests = listed(checks.as_deref().unwrap_or(&[])).map(|(n, _)| n).filter(|n| (n.starts_with("run/") || n.starts_with("reject/")) && n.ends_with(".bravo")).map(String::from).collect();
+            tests = listed(checks.as_deref().unwrap_or(&[])).map(|(n, _)| n).filter(|n| ["run/", "step/", "reject/"].iter().any(|f| n.starts_with(f)) && n.ends_with(".bravo")).map(String::from).collect();
             tests.reverse();
         }
         let all = todo.len() + ask.len() + tests.len() / 4 + itself as usize * ITS_WEIGHT;
@@ -744,6 +814,10 @@ impl Job {
         let Some((part, own)) = self.todo.pop() else {
             let Some((name, own)) = self.ask.pop() else { return self.finish() };
             self.done += 1;
+            if PROGRAMS.iter().any(|p| p.0 == name) {
+                self.tried(name, own);
+                return Step::More(format!("{} tried", name));
+            }
             self.question(name, own);
             // (A file of its that isn't a part by itself may have questions of its own: ext's
             // readers and writers, which the `linux` part is made of.)
@@ -758,7 +832,7 @@ impl Job {
         self.done += 1;
         let t = crate::cpu::now_us();
         let Some(compiler) = self.compiler.as_mut() else { return Step::Wrong(Vec::new()) };
-        let image = match compiler.make_as(part.name, &files_of(part.name, &self.files), part.alone) {
+        let image = match compiler.make_as(part.name, &files_of(part.name, &self.files), part.alone, false) {
             Ok(image) => image,
             Err(wrong) => {
                 self.parts += 1;
@@ -849,11 +923,12 @@ impl Job {
     /// what it should with its machine code and without; or programs it has to turn down, for
     /// the right reasons. What's wrong, if something is.
     fn language(&mut self, name: &str) -> Result<(), String> {
-        let (source, wanted) = (self.check_file(name).unwrap_or_default(), self.check_file(&name.replace(".bravo", if name.starts_with("run/") { ".out" } else { ".problems" })).unwrap_or_default());
+        let (source, wanted) = (self.check_file(name).unwrap_or_default(), self.check_file(&name.replace(".bravo", match name.split('/').next() { Some("run") => ".out", Some("step") => ".stepped", _ => ".problems" })).unwrap_or_default());
         let used: Vec<(String, String)> = listed(self.checks.as_deref().unwrap_or(&[])).filter_map(|(n, t)| Some((String::from(n.strip_prefix("used/")?.strip_suffix(".bravo")?), String::from(t)))).collect();
         // (They have no name, as where they're run as Theos is made: one of them `use`s "".)
         let files = |source: &'_ str| files_by("", &|n: &str| if n.is_empty() { Some(source) } else { used.iter().find(|u| u.0 == n).map(|u| u.1.as_str()) }).into_iter().map(|(n, t)| (n, String::from(t))).collect::<Vec<_>>();
         let Some(compiler) = self.compiler.as_mut() else { return Ok(()) };
+        let stepping = name.starts_with("step/");
         let mut made = |source: &str| {
             let of = files(source);
             let of: Vec<(String, &str)> = of.iter().map(|(n, t)| (n.clone(), t.as_str())).collect();
@@ -864,7 +939,7 @@ impl Job {
                 Some(rest) => String::from(rest),
                 None => l.split_once(": line ").filter(|(n, _)| used.iter().any(|u| u.0 == *n)).map(|(n, rest)| format!("{}.bravo, line {}", n, rest)).unwrap_or(l),
             };
-            compiler.make("", &of).map_err(|e| e.into_iter().map(said).collect::<Vec<_>>())
+            compiler.make_as("", &of, false, stepping).map_err(|e| e.into_iter().map(said).collect::<Vec<_>>())
         };
         let broken = |is: &str, wanted: &str| {
             let (a, b) = is.lines().zip(wanted.lines().chain(core::iter::repeat(""))).find(|(a, b)| a != b).unwrap_or(("nothing more", wanted.lines().nth(is.lines().count()).unwrap_or("nothing more")));
@@ -895,19 +970,55 @@ impl Job {
             Ok(image) => image,
             Err(why) => return Err(broken(&why.join("\n"), &wanted)),
         };
+        // (What it's told as it runs, if it asks or has a window.)
+        let script = self.check_file(&name.replace(".bravo", ".in")).unwrap_or_default();
+        // (And what's done each time it stops, if it's one that's stepped through.)
+        let steps = if stepping { self.check_file(&name.replace(".bravo", ".steps")) } else { None };
         for native in [true, false] {
             let Some(program) = Compiler::of(&image) else { return Err(format!("compiler: what it makes of a test of the language can't be read back ({})", name)) };
-            match crate::questions::told(&program.code, native, &mut for_a_while(60), &mut enough) {
-                // (It draws, or asks: nobody's here for that, and it's left out of the count.)
-                None => {
-                    self.told = self.told.saturating_sub(1);
-                    return Ok(());
-                }
-                Some(said) if said != wanted => return Err(broken(&said, &wanted)),
-                _ => {}
+            let mut trying = Trying { steps: steps.as_deref().map(Steps::of), ..Trying::default() };
+            if let Some(steps) = &mut trying.steps {
+                steps.files = program.code.files.clone();
+            }
+            let said = crate::pretend::told(&program.code, &script, true, Limits { share: false, native, ..Limits::default() }, &mut Pretend::new(trying));
+            if said != wanted {
+                return Err(broken(&said, &wanted));
             }
         }
         Ok(())
+    }
+
+    /// A program Theos ships tried with what people do in it, as it would be used: it does what it
+    /// did, and doesn't stop. (`own`: one of its own files is changed, so it may do otherwise.)
+    fn tried(&mut self, name: &'static str, own: bool) {
+        let image = self.made.iter().find(|m| m.of.name == name).and_then(|m| m.image.clone()).or_else(|| for_app(name).map(|i| i.to_vec()));
+        given();
+        let Some(program) = image.and_then(|i| Compiler::of(&i)) else { return self.wrong.push(format!("{}: it can't be read back to be tried", name)) };
+        let mut did = 0;
+        for which in ["", ".again"] {
+            let (Some(script), Some(wanted)) = (self.check_file(&format!("apps/{}{}.in", name, which)), self.check_file(&format!("apps/{}{}.out", name, which))) else { continue };
+            let said = crate::pretend::told_short(&program.code, &script, Limits { share: false, ..Limits::default() }, &mut Pretend::new(Trying::default()));
+            self.asked += script.lines().count();
+            did += script.lines().count();
+            if said == wanted {
+                continue;
+            }
+            let last = said.lines().last().unwrap_or("");
+            let otherwise = format!("{}: tried with what people do in it, {}", name, crate::pretend::otherwise(&said, &wanted));
+            // (Something the script wants to press that isn't there any more: that's the change's
+            // doing, and as far as it can be tried.)
+            if last.starts_with("(stopped at ") && !last.contains(crate::pretend::NOT_THERE) {
+                self.wrong.push(format!("{}: tried with what people do in it, it {}", name, last.trim_matches(['(', ')'])));
+            } else if own {
+                self.said.push(otherwise);
+            } else {
+                self.wrong.push(format!("{} (and nothing of it is changed)", otherwise));
+            }
+            return;
+        }
+        if !self.test {
+            self.said.push(format!("{}: tried with {} things people do in it, it does what it did", name, did));
+        }
     }
 
     /// A part as it would be used asked what it was asked while it was held to the Rust it took
@@ -968,7 +1079,7 @@ impl Job {
         }
         if self.test {
             let mut said = core::mem::take(&mut self.said);
-            said.push(format!("{} parts asked {} things, and {} programs of the language's tests made and run, on this computer, in {} seconds: {}", every().iter().filter(|p| !p.alone).count(), self.asked, self.told, (crate::cpu::now_us() - self.began).div_ceil(1_000_000), if said.is_empty() { "everything as it should be" } else { "nothing wrong but what's said above" }));
+            said.push(format!("{} parts and programs asked {} things, and {} programs of the language's tests made and run, on this computer, in {} seconds: {}", every().iter().filter(|p| !p.alone).count(), self.asked, self.told, (crate::cpu::now_us() - self.began).div_ceil(1_000_000), if said.is_empty() { "everything as it should be" } else { "nothing wrong but what's said above" }));
             return Step::Done(said);
         }
         if self.check {
@@ -982,7 +1093,7 @@ impl Job {
                 }
             }
             let lines: usize = used.iter().map(|f| f.1.lines().count()).sum();
-            return Step::Done(alloc::vec![format!("{} parts of Theos and the compiler itself made again on this computer, in {} seconds, from the {} lines of source it carries: every byte the same as the ones in use", all, (crate::cpu::now_us() - self.began).div_ceil(1_000_000), lines)]);
+            return Step::Done(alloc::vec![format!("{} parts and programs of Theos and the compiler itself made again on this computer, in {} seconds, from the {} lines of source it carries: every byte the same as the ones in use", all, (crate::cpu::now_us() - self.began).div_ceil(1_000_000), lines)]);
         }
         // (It may have been said meanwhile that they aren't to be used here.)
         if !allowed() {
@@ -1387,7 +1498,8 @@ pub fn tick(storage: &mut crate::library::Storage, usb: &mut crate::usb::Usb, ki
     let mut words = None;
     for (name, why) in crate::partrun::gone_back() {
         kprintln!("own: {} stopped, so the one Theos carries is asked from now on: {}", name, why);
-        words = Some(format!("Theos's part `{}`, built here, stopped. Its own one is back.", name));
+        let what = if every().iter().any(|p| p.program && p.name == name) { "app" } else { "part" };
+        words = Some(format!("Theos's {} `{}`, built here, stopped. Its own one is back.", what, name));
         // (One the kernel and apps both ask: for neither.)
         FOR_APPS.lock().remove(name);
         if let Some(p) = STATE.lock().parts.iter_mut().find(|p| p.0 == name) {

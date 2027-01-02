@@ -401,28 +401,6 @@ fn words(source: &str, name: &str) -> String {
     if call.chars().count() > 160 { call.chars().take(157).chain("...".chars()).collect() } else { call }
 }
 
-/// A program run from its `main` to its end: everything it shows, a line each, and why it
-/// stopped if it did, as `tools/bravotest` writes what a test of the language should show.
-/// None: it wants something nobody here can do.
-pub fn told(code: &Code, native: bool, going: &mut dyn FnMut() -> bool, room: &mut dyn FnMut(usize) -> bool) -> Option<String> {
-    let mut host = StandIn::new(true, going, room);
-    let ended = run::run(code, &mut host, Limits { share: false, native, ..Limits::default() });
-    let mut out = String::new();
-    for l in &host.lines {
-        out.push_str(l);
-        out.push('\n');
-    }
-    match ended {
-        Err(s) if s.message.contains(NOT_HERE) => return None,
-        Err(s) => out.push_str(&match s.file {
-            Some(f) => format!("(stopped at {}, line {}: {})\n", f, s.line, s.message),
-            None => format!("(stopped at line {}: {})\n", s.line, s.message),
-        }),
-        Ok(()) => {}
-    }
-    Some(out)
-}
-
 /// A file of programs that are turned down (`tests/reject`): each with what's wrong with it,
 /// a line each.
 pub fn wrong<'a>(source: &'a str, problems: &'a str) -> Vec<(String, Vec<&'a str>)> {

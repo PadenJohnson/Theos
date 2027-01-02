@@ -1789,8 +1789,8 @@ programs in with `include_bytes!`: still one file to start, nothing to install.
 
 - *The Calculator* (`apps/calculator`, until 16 December 2026): its source as it was in
   the kernel; 211 KB on a PC and 264 KB on ARM at the end, with the kernel's drawing code
-  in it. It's a Bravo program now (`apps/bravo/calculator.bravo`, 24 KB of text inside the
-  program that runs people's own Bravo programs), and that program of its own is gone.
+  in it. It's a Bravo program now (`apps/bravo/calculator.bravo`, made ready
+  as Theos is built and run by the program that runs people's own Bravo programs), and that program of its own is gone.
 - *The games* (`apps/games`): one program, started for one game in each game's window, so
   two games open are two programs that can't touch each other. `games/` is the games'
   source as it was in the kernel (moved from `src/games`), with the kernel's 3D core

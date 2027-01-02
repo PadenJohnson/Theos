@@ -39,10 +39,9 @@ use std::time::{Duration, Instant};
 use bravotest::bravo::{
     self,
     run::{Host, Items, Limits, Line, Stopped, Value},
-    step::{Go, Stepper},
     Problem,
 };
-use bravotest::bravo::ui::{Event, Widget};
+use bravotest::pretend::{self, place, Around, Pretend, Steps};
 
 /// The stack a Theos app has (src/appabi.rs, `layout::STACK`).
 const APP_STACK: usize = 1024 * 1024;
@@ -395,71 +394,22 @@ static COUNTING: Counting = Counting;
 
 // ---- the host a test program runs under --------------------------------------------------------
 
-struct Out {
-    lines: Vec<String>,
+/// Who has the programs run here, in the made-up world they're tried in (`src/pretend.rs`, which
+/// Theos tries them in too): how long each may go on and how much it may take, how deep it was
+/// seen to go, and, for one that's stepped through or run by hand, whoever is at the keyboard.
+struct Here {
     echo: bool,
-    /// An app has switched dictation on (`sound`'s `dictate`): there's no microphone here,
-    /// so it stays on until the app switches it off.
-    dictating: bool,
     /// Stop the program then (it's taking too long).
     until: Option<Instant>,
-    /// Stop the program after it has been asked this many more times whether to carry on.
-    asks: Option<u32>,
     /// The most memory this whole tool may hold while the program runs.
     memory: isize,
     /// The lowest the stack was seen to reach (and the most memory held).
     lowest: usize,
     most: isize,
-    /// Frames a program that draws has asked for, and its paper's size.
-    frames: u32,
-    paper: (i64, i64),
-    /// What the program will be told when it asks (a line each time), and the files it has
-    /// kept, by their files' names.
-    answers: std::collections::VecDeque<String>,
-    files: std::collections::BTreeMap<String, String>,
-    byte_files: std::collections::BTreeMap<String, Vec<u8>>,
-    /// A game's world: flat, and in space.
-    world: bravotest::game::World,
-    space: bravotest::game::space::Space,
-    /// The pretend clock, in millionths of a second (a frame is a fiftieth of a second, and
-    /// a wait takes as long as it says), and what each waiting task is waiting for: a
-    /// time, or a frame.
-    clock: u64,
-    due: std::collections::BTreeMap<u32, u64>,
-    frame_due: std::collections::BTreeMap<u32, u32>,
-    /// How many pieces of work went to the cores.
-    shared: u32,
-    /// An app's window: how many canvases this description has drawn, when each of its
-    /// `every`s next comes round, and how long a `wait` in the test's lines has to go.
-    /// The clock when the app was opened last; how long it has been closed for in all
-    /// (seconds); and, if Theos was started again meanwhile, both as they were then.
-    opened: u64,
-    away: u64,
-    started_again: Option<(u64, u64)>,
-    pictures: u32,
-    clock_due: Vec<Option<u64>>,
-    waiting: Option<u64>,
-    /// An app that says what closing its window does has been told it's closing.
-    closing_told: bool,
-    /// Whether apps' states are kept here (a test's first line: `keeps state`), and whether
-    /// the app has said its state waits to be kept (the next look at the window answers
-    /// that a moment has passed).
-    keeps: bool,
-    settle: bool,
-    /// The room an app's window has for a canvas that fills it (a test's `size W H` line
-    /// changes it); how tall letters are just now, for saying how wide words are; and the
-    /// program's own paper's size, while a canvas is what's drawn on.
-    room: (u32, u32),
-    copied: String,
-    letters: i64,
-    paper_aside: Option<(i64, i64)>,
-    /// A program that's stepped through: where it's to stop, and what's done each time it
-    /// has (a test's lines; `by_hand`: asked for at the keyboard when those run out), with
-    /// the names of the program's files, for saying where it is.
-    stepper: Option<Stepper>,
-    script: std::collections::VecDeque<String>,
+    /// A program that's stepped through: where it's to stop, and what's done each time it has
+    /// (a test's lines; `by_hand`: asked for at the keyboard when those run out).
+    steps: Option<Steps>,
     by_hand: bool,
-    file_names: Vec<String>,
     /// Look at everything there is to see at this many more lines (nothing may go wrong
     /// for the looking, and the program does what it does unlooked at), and how much was
     /// seen.
@@ -467,25 +417,22 @@ struct Out {
     looked: u64,
 }
 
-impl Out {
-    /// The app opened again, its files as it left them: what's done in it this time, less a
-    /// first line that says how long it was closed for (`away N`: so many seconds; `away N
-    /// restarted`: and Theos was started again in them).
-    fn opened_after<'a, 'b>(&mut self, run: &'a [&'b str]) -> &'a [&'b str] {
-        (self.waiting, self.closing_told, self.settle) = (None, false, false);
-        self.clock_due.clear();
-        self.opened = self.clock;
-        let Some(n) = run.first().and_then(|l| l.strip_prefix("away ")) else { return run };
-        let (n, again) = n.strip_suffix(" restarted").map_or((n, false), |n| (n, true));
-        self.away += n.parse::<u64>().unwrap_or(0);
-        if again {
-            self.started_again = Some((self.clock, self.away));
-        }
-        &run[1..]
-    }
+type Out = Pretend<Here>;
 
-    fn new(memory: usize) -> Out {
-        Out { lines: Vec::new(), echo: false, dictating: false, until: None, asks: None, memory: live().saturating_add(memory as isize), lowest: usize::MAX, most: isize::MIN, frames: 0, paper: (640, 400), answers: Default::default(), files: Default::default(), byte_files: Default::default(), world: Default::default(), space: Default::default(), clock: 0, due: Default::default(), frame_due: Default::default(), shared: 0, opened: 0, away: 0, started_again: None, pictures: 0, clock_due: Vec::new(), waiting: None, closing_told: false, keeps: false, settle: false, room: (480, 320), copied: String::new(), letters: 16, paper_aside: None, stepper: None, script: Default::default(), by_hand: false, file_names: Vec::new(), look: 0, looked: 0 }
+/// The world made up, with so much memory for the program and what's written down of it.
+fn world(memory: usize) -> Out {
+    Pretend::new(Here { echo: false, until: None, memory: live().saturating_add(memory as isize), lowest: usize::MAX, most: isize::MIN, steps: None, by_hand: false, look: 0, looked: 0 })
+}
+
+impl Around for Here {
+    fn begins(&mut self) {
+        self.until = Some(Instant::now() + patience());
+    }
+    fn carry_on(&mut self) -> bool {
+        self.until.is_none_or(|t| Instant::now() < t)
+    }
+    fn room(&mut self, bytes: usize) -> bool {
+        live().saturating_add(bytes as isize) <= self.memory
     }
     #[inline(never)]
     fn mark(&mut self) {
@@ -493,625 +440,27 @@ impl Out {
         self.lowest = self.lowest.min(std::hint::black_box(&here) as *const u8 as usize);
         self.most = self.most.max(live());
     }
-}
-
-impl Host for Out {
-    fn show(&mut self, line: &str) {
-        self.mark();
+    fn said(&mut self, line: &str) -> bool {
         if self.echo {
             println!("{}", line);
-        } else {
-            self.lines.push(line.to_string());
         }
+        self.echo
     }
-    fn carry_on(&mut self) -> bool {
-        self.mark();
-        if let Some(asks) = &mut self.asks {
-            if *asks == 0 {
-                return false;
-            }
-            *asks -= 1;
+    /// (Run by hand: whoever's at the keyboard answers.)
+    fn typed(&mut self, question: &str) -> Option<String> {
+        if !self.echo {
+            return None;
         }
-        self.until.is_none_or(|t| Instant::now() < t)
-    }
-    fn room(&mut self, bytes: usize) -> bool {
-        self.mark();
-        live().saturating_add(bytes as isize) <= self.memory
-    }
-    /// A sub-language's function that a host does (`graphics`): there's no picture here, so
-    /// what was asked for is written down as a line among what the program shows, and
-    /// answered as a still, empty world would (no key held, the pointer at the corner,
-    /// time going by a fiftieth of a second a frame, two hundred frames and then "stopped").
-    fn ask(&mut self, question: &str) -> Result<String, String> {
-        self.mark();
-        match self.answers.pop_front() {
-            Some(answer) => {
-                self.show(&format!("[asked {:?}, answered {:?}]", question, answer));
-                Ok(answer)
-            }
-            // (Run by hand: whoever's at the keyboard answers.)
-            None if self.echo => {
-                use std::io::Write;
-                print!("{}{}", question, if question.is_empty() || question.ends_with(' ') { "" } else { " " });
-                let _ = std::io::stdout().flush();
-                let mut line = String::new();
-                match std::io::stdin().read_line(&mut line) {
-                    Ok(n) if n > 0 => Ok(line.trim_end_matches(['\n', '\r']).to_string()),
-                    _ => Err(String::from("the program asked something, and there's nobody here to answer")),
-                }
-            }
-            None => Err(String::from("the program asked something, and there's nobody here to answer")),
-        }
-    }
-    /// An app's window: written down as it is, among what the program shows; what the
-    /// person does next is the next line of the `.in` file (`press Add one`, `type Name:
-    /// Ann`, `tick Paid`, `close`), and with no line left the window is closed.
-    fn keeps_state(&mut self) -> bool {
-        self.keeps
-    }
-
-    fn state_waits(&mut self) {
-        self.settle = true;
-    }
-
-    fn window(&mut self, title: &str, size: (u32, u32), inside: &[Widget]) -> Result<Event, String> {
-        // (The moment after which what the app remembers is kept: here, at once.)
-        if core::mem::take(&mut self.settle) {
-            self.show("[a moment passes]");
-            return Ok(Event::Settled);
-        }
-        self.mark();
-        self.show(&format!("[window {:?} {} by {}]", title, size.0, size.1));
-        fn write(out: &mut Out, things: &[Widget], level: usize) {
-            let pad = "    ".repeat(level);
-            for t in things {
-                match t {
-                    Widget::Column(inside) | Widget::Row(inside) => {
-                        out.show(&format!("{}{}", pad, if matches!(t, Widget::Column(_)) { "column" } else { "row" }));
-                        write(out, inside, level + 1);
-                    }
-                    Widget::Label(words) => out.show(&format!("{}label {:?}", pad, words.as_str())),
-                    Widget::Button(words, _) => out.show(&format!("{}button {:?}", pad, words.as_str())),
-                    Widget::Field(words, now, _, 1) => out.show(&format!("{}field {:?}: {:?}", pad, words.as_str(), now.as_str())),
-                    Widget::Field(words, now, _, lines) => out.show(&format!("{}field {:?} ({} lines): {:?}", pad, words.as_str(), lines, now.as_str())),
-                    Widget::Slider(words, least, most, now, whole, _) => out.show(&format!("{}slider {:?} from {} to {}{}: {}", pad, words.as_str(), least, most, if *whole { " (whole numbers)" } else { "" }, now)),
-                    Widget::Tick(words, on, _) => out.show(&format!("{}tick {:?}: {}", pad, words.as_str(), if *on { "ticked" } else { "not ticked" })),
-                    Widget::Space => out.show(&format!("{}space", pad)),
-                    Widget::Pick(words, chosen, _) => {
-                        out.show(&format!("{}pick (picked: {})", pad, if *chosen == 0 { String::from("none") } else { chosen.to_string() }));
-                        for (k, w) in words.iter().enumerate() {
-                            out.show(&format!("{}    {} {:?}", pad, if k as i64 + 1 == *chosen { ">" } else { " " }, w.as_str()));
-                        }
-                    }
-                    Widget::Every(seconds, _) => out.show(&format!("{}every {} seconds", pad, seconds)),
-                    Widget::Keys(_) => out.show(&format!("{}keys are heard", pad)),
-                    Widget::Opened(_) => out.show(&format!("{}opening it at one of its things is heard", pad)),
-                    Widget::Closing(_) => out.show(&format!("{}its closing is heard", pad)),
-                    Widget::Canvas(wide, tall, picture, held) => out.show(&format!(
-                        "{}canvas {} by {} (picture {}){}{}{}{}{}",
-                        pad,
-                        wide,
-                        tall,
-                        picture,
-                        if held.fills { ", fills the window" } else { "" },
-                        if held.pressed.is_some() { ", can be pressed" } else { "" },
-                        if held.dragged.is_some() { ", follows the pointer held down" } else { "" },
-                        if held.released.is_some() { ", is told when it's let go" } else { "" },
-                        if held.scrolled.is_some() { ", is told of the wheel" } else { "" }
-                    )),
-                    Widget::Window(title, size, inside, ..) => {
-                        out.show(&format!("{}window {:?} {} by {}", pad, title.as_str(), size.0, size.1));
-                        write(out, inside, level + 1);
-                    }
-                    Widget::Dialog(title, inside) => {
-                        out.show(&format!("{}dialog {:?}", pad, title.as_str()));
-                        write(out, inside, level + 1);
-                    }
-                    Widget::Menu(name, items) => {
-                        out.show(&format!("{}menu {:?}", pad, name.as_str()));
-                        write(out, items, level + 1);
-                    }
-                }
-            }
-        }
-        write(self, inside, 1);
-        self.pictures = 0;
-        // Everything that can be used, in the order it's on the screen. (With a dialog up,
-        // only what's in the dialog; the clock goes on all the same.)
-        fn usable<'a>(things: &'a [Widget], out: &mut Vec<&'a Widget>) {
-            for t in things {
-                match t {
-                    Widget::Column(inside) | Widget::Row(inside) | Widget::Menu(_, inside) | Widget::Dialog(_, inside) => usable(inside, out),
-                    // (Another window: itself, to be closed, and what's in it.)
-                    Widget::Window(_, _, inside, ..) => {
-                        out.push(t);
-                        usable(inside, out);
-                    }
-                    Widget::Button(..) | Widget::Field(..) | Widget::Tick(..) | Widget::Pick(..) | Widget::Canvas(..) | Widget::Every(..) | Widget::Slider(..) | Widget::Keys(..) | Widget::Opened(..) | Widget::Closing(..) => out.push(t),
-                    _ => {}
-                }
-            }
-        }
-        fn dialog(things: &[Widget]) -> Option<&[Widget]> {
-            things.iter().find_map(|t| match t {
-                Widget::Dialog(_, inside) => Some(&inside[..]),
-                Widget::Column(inside) | Widget::Row(inside) => dialog(inside),
-                _ => None,
-            })
-        }
-        let mut everything = Vec::new();
-        usable(inside, &mut everything);
-        let mut all = Vec::new();
-        usable(dialog(inside).unwrap_or(inside), &mut all);
-        // The clocks: each `every` in the order they come, due so long after it was first
-        // seen or last came round.
-        let clocks: Vec<(f64, u32)> = everything.iter().filter_map(|t| if let Widget::Every(s, id) = t { Some((*s, *id)) } else { None }).collect();
-        self.clock_due.resize(clocks.len(), None);
-        for (k, (seconds, _)) in clocks.iter().enumerate() {
-            if self.clock_due[k].is_none() {
-                self.clock_due[k] = Some(self.clock + (seconds * 1e6) as u64);
-            }
-        }
-        // (`wait 2.5` in the test's lines: time goes by, and whatever comes round in it
-        // is done, the soonest first; the line is used up when the time is.)
-        if self.waiting.is_none() {
-            if let Some(seconds) = self.answers.front().and_then(|l| l.strip_prefix("wait ")).and_then(|s| s.trim().parse::<f64>().ok()) {
-                let line = self.answers.pop_front().unwrap_or_default();
-                self.show(&format!("[{}]", line));
-                self.waiting = Some(self.clock + (seconds.clamp(0.0, 1e6) * 1e6) as u64);
-            }
-        }
-        if let Some(until) = self.waiting {
-            let soonest = clocks.iter().enumerate().filter_map(|(k, c)| self.clock_due[k].map(|due| (due, k, c))).min_by_key(|d| d.0);
-            match soonest {
-                Some((due, k, (seconds, id))) if due <= until => {
-                    self.clock = self.clock.max(due);
-                    self.clock_due[k] = Some(due + (seconds * 1e6).max(1.0) as u64);
-                    self.show(&format!("[the clock comes round: every {} seconds]", seconds));
-                    return Ok(Event::Tick(*id));
-                }
-                _ => {
-                    self.clock = self.clock.max(until);
-                    self.waiting = None;
-                }
-            }
-        }
-        // (Closed, by the script or at its end: an app that says what closing does is
-        // told first, and closed the time after.)
-        if self.answers.front().is_none_or(|l| l == "close") && !self.closing_told {
-            if let Some(id) = everything.iter().find_map(|t| if let Widget::Closing(id) = t { Some(*id) } else { None }) {
-                self.closing_told = true;
-                self.show("[closing]");
-                return Ok(Event::Closing(id));
-            }
-        }
-        let Some(line) = self.answers.pop_front() else {
-            self.show("[closed]");
-            return Ok(Event::Closed);
-        };
-        self.show(&format!("[{}]", line));
-        if line.starts_with("wait ") {
-            // (Two waits in a row: the next time round takes it.)
-            self.answers.push_front(line);
-            return self.window(title, size, inside);
-        }
-        let (what, rest) = line.split_once(' ').unwrap_or((line.as_str(), ""));
-        // (The nth with those words, if the line ends ` #n`: buttons in a list are alike.)
-        let (rest, nth) = match rest.rsplit_once(" #") {
-            Some((r, n)) if n.parse::<usize>().is_ok() => (r, n.parse::<usize>().unwrap_or(1)),
-            _ => (rest, 1),
-        };
-        let found = match what {
-            "press" => all.iter().filter(|t| matches!(t, Widget::Button(w, _) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
-                Widget::Button(_, id) => Event::Pressed(*id),
-                _ => Event::Closed,
-            }),
-            "type" => {
-                let (words, typed) = rest.split_once(": ").unwrap_or((rest, ""));
-                // (`\n` in what's typed: a new line, for a field of several lines.)
-                all.iter().filter(|t| matches!(t, Widget::Field(w, ..) if w.as_str() == words)).nth(nth - 1).map(|t| match t {
-                    Widget::Field(_, _, id, lines) => Event::Typed(*id, if *lines > 1 { typed.replace("\\n", "\n") } else { typed.to_string() }),
-                    _ => Event::Closed,
-                })
-            }
-            // `slide Speed: 7.5`: a slider's knob put there.
-            "slide" => {
-                let (words, to) = rest.split_once(": ").unwrap_or((rest, ""));
-                to.trim().parse::<f64>().ok().and_then(|to| {
-                    all.iter().filter(|t| matches!(t, Widget::Slider(w, ..) if w.as_str() == words)).nth(nth - 1).map(|t| match t {
-                        Widget::Slider(.., id) => Event::Slid(*id, to),
-                        _ => Event::Closed,
-                    })
-                })
-            }
-            // `shut Help`: one of the app's other windows closed.
-            "shut" => all.iter().filter(|t| matches!(t, Widget::Window(w, ..) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
-                Widget::Window(_, _, _, id, _) => Event::Shut(*id),
-                _ => Event::Closed,
-            }),
-            "tick" => all.iter().filter(|t| matches!(t, Widget::Tick(w, _, _) if w.as_str() == rest)).nth(nth - 1).map(|t| match t {
-                Widget::Tick(_, on, id) => Event::Ticked(*id, !*on),
-                _ => Event::Closed,
-            }),
-            // `choose 2`: the second of a list's words (` #2`: of the second list).
-            "choose" => rest.trim().parse::<i64>().ok().and_then(|which| {
-                all.iter().filter(|t| matches!(t, Widget::Pick(..))).nth(nth - 1).map(|t| match t {
-                    Widget::Pick(_, _, id) => Event::Picked(*id, which),
-                    _ => Event::Closed,
-                })
-            }),
-            // `at 10 20`: a canvas pressed there; `drag 30 40`: the pointer moved there with
-            // the button down; `release 30 40`: the button let go there.
-            "at" | "drag" | "release" => {
-                let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<f64>().ok());
-                let which = |held: &bravo::ui::Held| match what {
-                    "at" => held.pressed,
-                    "drag" => held.dragged,
-                    _ => held.released,
-                };
-                match (numbers.next(), numbers.next()) {
-                    (Some(x), Some(y)) => all.iter().filter_map(|t| if let Widget::Canvas(_, _, _, held) = t { which(held) } else { None }).nth(nth - 1).map(|id| Event::PressedAt(id, x, y)),
-                    _ => None,
-                }
-            }
-            // `wheel 10 20 3`: the wheel turned three steps down the page with the pointer
-            // there over a canvas (`-3`: up).
-            "wheel" => {
-                let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<f64>().ok());
-                match (numbers.next(), numbers.next(), numbers.next()) {
-                    (Some(x), Some(y), Some(steps)) => all.iter().filter_map(|t| if let Widget::Canvas(_, _, _, held) = t { held.scrolled } else { None }).nth(nth - 1).map(|id| Event::Scrolled(id, x, y, steps as i64)),
-                    _ => None,
-                }
-            }
-            // `open 3`: Theos opens the app at the third of its things (as the Applications
-            // menu's search does).
-            "open" => rest.trim().parse::<i64>().ok().and_then(|place| everything.iter().find_map(|t| if let Widget::Opened(id) = t { Some(Event::Opened(*id, place)) } else { None })),
-            // `key 7`, `key enter`: a key pressed in the window, heard if it says what keys do.
-            "key" => all.iter().find_map(|t| if let Widget::Keys(id) = t { Some(Event::Key(*id, rest.to_string())) } else { None }),
-            // `size 300 400`: the room a canvas that fills the window has from now on.
-            "size" => {
-                let mut numbers = rest.split_whitespace().filter_map(|n| n.parse::<u32>().ok());
-                match (numbers.next(), numbers.next()) {
-                    (Some(w), Some(h)) => {
-                        self.room = (w, h);
-                        Some(Event::Sized)
-                    }
-                    _ => None,
-                }
-            }
-            "close" => Some(Event::Closed),
+        use std::io::Write;
+        print!("{}{}", question, if question.is_empty() || question.ends_with(' ') { "" } else { " " });
+        let _ = std::io::stdout().flush();
+        let mut line = String::new();
+        match std::io::stdin().read_line(&mut line) {
+            Ok(n) if n > 0 => Some(line.trim_end_matches(['\n', '\r']).to_string()),
             _ => None,
-        };
-        found.ok_or_else(|| format!("the test asked to `{}`, and there's no such thing in the window", line))
-    }
-    fn canvas(&mut self, wide: u32, tall: u32) -> Result<u32, String> {
-        self.pictures += 1;
-        self.show(&format!("[canvas {}: {} by {}]", self.pictures, wide, tall));
-        // (What's drawn goes on the canvas meanwhile: it's the paper, as far as the
-        // program can tell.)
-        self.paper_aside = Some(core::mem::replace(&mut self.paper, (wide as i64, tall as i64)));
-        Ok(self.pictures)
-    }
-    fn canvas_done(&mut self) {
-        self.show("[canvas done]");
-        if let Some(paper) = self.paper_aside.take() {
-            self.paper = paper;
         }
     }
-    fn canvas_room(&mut self) -> (u32, u32) {
-        self.room
-    }
-    /// (What's copied is written down, and is what `copied` gives until something else is.)
-    fn copy(&mut self, words: &str) {
-        self.show(&format!("[copy {:?}]", words));
-        self.copied = words.to_string();
-    }
-    fn copied(&mut self) -> String {
-        self.copied.clone()
-    }
-    fn kit(&mut self, kit: &str, function: &str, args: &[Value]) -> Result<Value, String> {
-        self.mark();
-        // A game's world. There's nothing to draw on here, so `draw` writes down what there
-        // is to see: each thing's kind, where it is (to a tenth of a dot) and how it's turned.
-        if kit == "game" || kit == "game3d" {
-            use bravotest::game::{space::Space, Form, Outline};
-            let tenth = |v: f64| {
-                let r = (v * 10.0).round() / 10.0;
-                if r == 0.0 { 0.0 } else { r }
-            };
-            if function != "draw" {
-                return if kit == "game" { bravo::play::flat(&mut self.world, function, args) } else { bravo::play::space(&mut self.space, function, args) };
-            }
-            if kit == "game" {
-                let (w, h) = (self.paper.0 as f64, self.paper.1 as f64);
-                let draws = self.world.draws(w, h);
-                self.show(&format!("[game draw: {} to see]", draws.len()));
-                for d in draws {
-                    let kind = self.world.thing(d.id).map(|t| t.kind.clone()).unwrap_or_default();
-                    let caption = if d.caption.is_empty() { String::new() } else { format!(" {:?}", d.caption) };
-                    // (And the picture shown on it, if it has one.)
-                    let caption = if d.picture.is_empty() { caption } else { format!("{} picture {:?}", caption, d.picture) };
-                    let line = match d.outline {
-                        Outline::Line(from, to) => format!("    line from ({}, {}) to ({}, {})", tenth(from[0]), tenth(from[1]), tenth(to[0]), tenth(to[1])),
-                        // (A hinge's mark: no thing of its own.)
-                        Outline::Round(at, _, _) if d.id == 0 => format!("    hinge at ({}, {})", tenth(at[0]), tenth(at[1])),
-                        Outline::Round(at, r, turned) => format!("    ball {:?} at ({}, {}) radius {} turned {} #{:06x}{}", kind, tenth(at[0]), tenth(at[1]), tenth(r), tenth(turned), d.colour, caption),
-                        Outline::Corners(c) => {
-                            let (wide, tall) = (((c[1][0] - c[0][0]).powi(2) + (c[1][1] - c[0][1]).powi(2)).sqrt(), ((c[2][0] - c[1][0]).powi(2) + (c[2][1] - c[1][1]).powi(2)).sqrt());
-                            let turned = (c[1][1] - c[0][1]).atan2(c[1][0] - c[0][0]).to_degrees();
-                            format!("    block {:?} at ({}, {}) {} by {} turned {} #{:06x}{}", kind, tenth(d.middle[0]), tenth(d.middle[1]), tenth(wide), tenth(tall), tenth(turned), d.colour, caption)
-                        }
-                    };
-                    self.show(&line);
-                }
-            } else {
-                let space: &Space = &self.space;
-                let (eye, at) = space.view();
-                let mut lines = vec![format!("[game3d draw: {} to see, from ({}, {}, {}) towards ({}, {}, {})]", space.draws().len(), tenth(eye[0]), tenth(eye[1]), tenth(eye[2]), tenth(at[0]), tenth(at[1]), tenth(at[2]))];
-                for d in space.draws() {
-                    let kind = space.thing(d.id).map(|t| t.kind.clone()).unwrap_or_default();
-                    let what = match d.form {
-                        Form::Ball { radius } => format!("ball {:?} radius {}", kind, tenth(radius)),
-                        Form::Solid { wide, deep, tall } => format!("block {:?} {} by {} by {}", kind, tenth(wide), tenth(deep), tenth(tall)),
-                        Form::Block { wide, tall } => format!("block {:?} {} by {}", kind, tenth(wide), tenth(tall)),
-                    };
-                    lines.push(format!("    {} at ({}, {}, {}) #{:06x}", what, tenth(d.at[0]), tenth(d.at[1]), tenth(d.at[2]), d.colour));
-                }
-                for l in lines {
-                    self.show(&l);
-                }
-            }
-            return Ok(Value::Nothing);
-        }
-        // Kept things and files: in memory here, and what's written shown as it's written.
-        // (The names are files' names by now: Bravo has looked them over.)
-        if kit == "store" {
-            let text = |k: usize| match args.get(k) {
-                Some(Value::Text(t)) => t.to_string(),
-                _ => String::new(),
-            };
-            let name = text(0);
-            return Ok(match function {
-                "write_file" => {
-                    self.show(&format!("[store write_file {:?}]", name));
-                    for line in text(1).lines() {
-                        self.show(&format!("    | {}", line));
-                    }
-                    self.files.insert(name, text(1));
-                    Value::Nothing
-                }
-                "read_file" => self.files.get(&name).map_or(Value::Nothing, |t| Value::Text(bravo::share::Counted::new(t.clone()))),
-                "forget" => {
-                    // (An app's state set aside is said: no program can forget that file.)
-                    if name == bravo::keep::STATE_FILE {
-                        self.show(&format!("[store forget {:?}]", name));
-                    }
-                    self.files.remove(&name);
-                    Value::Nothing
-                }
-                // (Past the program's folder there are always the same few files here: two
-                // photos, a film, a sound, a PDF of a web page and a list.)
-                "files_of" => {
-                    let names: &[&str] = match name.as_str() {
-                        "pictures" => &["Apple pie.jpg", "Sunday roast.jpg"],
-                        "films" => &["Rolling the pastry.mp4"],
-                        "sounds" => &["Grandma tells it.wav"],
-                        "documents" => &["Apple pie from the web.pdf", "Shopping list.txt"],
-                        "pdfs" => &["Apple pie from the web.pdf"],
-                        _ => return Err(format!("`files_of` knows \"pictures\", \"films\", \"sounds\", \"documents\" and \"pdfs\", not `{}`", name)),
-                    };
-                    Value::List(bravo::share::Counted::new(Items(names.iter().map(|n| Value::Text(bravo::share::Counted::new(n.to_string()))).collect())))
-                }
-                "open_file" => {
-                    self.show(&format!("[store open_file {:?}]", name));
-                    Value::Truth(!name.starts_with("missing"))
-                }
-                "pdf_words" => {
-                    if name.ends_with(".pdf") && !name.starts_with("missing") {
-                        Value::Text(bravo::share::Counted::new(WEB_PAGE.concat()))
-                    } else {
-                        Value::Nothing
-                    }
-                }
-                _ => Value::List(bravo::share::Counted::new(Items(self.files.keys().map(|k| Value::Text(bravo::share::Counted::new(k.clone()))).collect()))),
-            });
-        }
-        // The computer itself: files as bytes are kept with the others (a file written as
-        // words reads back as those words' bytes); and what the computer says of itself
-        // is always the same here: four cores, four thousand million bytes of memory with
-        // three free, a battery at 87 in the hundred.
-        if kit == "machine" {
-            let name = match args.first() {
-                Some(Value::Text(t)) => t.to_string(),
-                _ => String::new(),
-            };
-            return match function {
-                "write_bytes" => {
-                    let bytes = bravo::kit::bytes_in(args.get(1))?;
-                    self.show(&format!("[machine write_bytes {:?}: {} bytes]", name, bytes.len()));
-                    self.byte_files.insert(name, bytes);
-                    Ok(Value::Nothing)
-                }
-                "read_bytes" => Ok(match (self.byte_files.get(&name), self.files.get(&name)) {
-                    (Some(bytes), _) => bravo::kit::bytes_out(bytes),
-                    (None, Some(words)) => bravo::kit::bytes_out(words.as_bytes()),
-                    (None, None) => Value::Nothing,
-                }),
-                "cores" => Ok(Value::Whole(4)),
-                "memory" => Ok(Value::Whole(4_000_000_000)),
-                "memory_free" => Ok(Value::Whole(3_000_000_000)),
-                "battery" => Ok(Value::Whole(87)),
-                _ => Err(format!("Bravo itself went wrong here (`machine` has no `{}` for whoever runs the program)", function)),
-            };
-        }
-        // The clock: always the same moment here (a Monday afternoon), on a 12-hour clock,
-        // in a town where the sun rose at 7:59 and sets at 4:31 under a waxing moon. (An
-        // alarm rung and an app said to be busy are written down, below.)
-        if kit == "time" && !matches!(function, "wait" | "sound_alarm" | "busy") {
-            // (Once a test has let time pass between two openings, `away`, the clock moves:
-            // by that, and by what goes by in the app.)
-            let at = 15 * 3600 + 4 * 60 + 5 + if self.away > 0 { self.away + self.clock / 1_000_000 } else { 0 };
-            return Ok(match function {
-                "year" => Value::Whole(2026),
-                "month" => Value::Whole(12),
-                "day" => Value::Whole(14 + (at / 86_400) as i64),
-                "hour" => Value::Whole((at / 3600 % 24) as i64),
-                "minute" => Value::Whole((at / 60 % 60) as i64),
-                "second" => Value::Whole((at % 60) as i64),
-                // (Theos had been running for a thousand seconds; or, started again since,
-                // for twenty when the app was opened.)
-                "uptime" => Value::Number(match self.started_again {
-                    Some((at, away)) => 20.0 + (self.away - away) as f64 + (self.clock - at) as f64 / 1e6,
-                    None => 1000.0 + self.away as f64 + self.clock as f64 / 1e6,
-                }),
-                "hours24" => Value::Truth(false),
-                "sunrise" => Value::Whole(7 * 60 + 59),
-                "sunset" => Value::Whole(16 * 60 + 31),
-                "daylight" => Value::Whole(8 * 60 + 32),
-                "moon" => Value::Text(bravo::share::Counted::new(String::from("Waxing crescent"))),
-                "moon_lit" => Value::Whole(24),
-                // (A few days with a holiday, the moon's changes on four days of every
-                // month, and the same sun and moon in words every day.)
-                "holiday_on" | "moon_change_on" | "sun_on" | "moon_on" => {
-                    let w = |k: usize| if let Some(Value::Whole(w)) = args.get(k) { *w } else { 0 };
-                    let text = |t: &str| Value::Text(bravo::share::Counted::new(String::from(t)));
-                    match function {
-                        "holiday_on" => text(match (w(1), w(2)) {
-                            (1, 1) => "New Year's Day",
-                            (12, 24) => "Christmas Eve",
-                            (12, 25) => "Christmas Day",
-                            _ => "",
-                        }),
-                        "moon_change_on" => Value::Whole(match w(2) {
-                            9 => 0,
-                            17 => 1,
-                            24 => 2,
-                            1 => 3,
-                            _ => -1,
-                        }),
-                        "sun_on" => text("Sunrise 7:59 AM, sunset 4:31 PM"),
-                        _ => text("Waxing crescent moon, 24% lit"),
-                    }
-                }
-                _ => Value::Text(bravo::share::Counted::new(bravo::kit::weekday(2026, 12, 14).to_string())),
-            });
-        }
-        let said: Vec<String> = args
-            .iter()
-            .map(|a| match a {
-                Value::Whole(w) => w.to_string(),
-                Value::Number(n) => format!("{}", (n * 1000.0).round() / 1000.0),
-                Value::Truth(b) => b.to_string(),
-                Value::Text(t) => format!("{:?}", t.as_str()),
-                Value::Colour(c) => format!("#{:06x}", c),
-                _ => String::from("?"),
-            })
-            .collect();
-        self.show(&format!("[{} {}({})]", kit, function, said.join(", ")));
-        Ok(match (function, args) {
-            ("paper", [Value::Whole(w), Value::Whole(h)]) => {
-                if *w < 1 || *h < 1 || *w > 4000 || *h > 4000 {
-                    return Err(format!("a paper {} by {} was asked for (it can be from 1 to 4,000 each way)", w, h));
-                }
-                self.paper = (*w, *h);
-                Value::Nothing
-            }
-            ("letters", [Value::Whole(tall)]) => {
-                self.letters = (*tall).clamp(6, 400);
-                Value::Nothing
-            }
-            // (There are no letters to measure here: each is taken to be half as wide as
-            // it's tall.)
-            ("written_wide", [Value::Text(words)]) => Value::Number(words.chars().count() as f64 * self.letters as f64 * 0.5),
-            ("room_wide", _) => Value::Whole(self.room.0 as i64),
-            ("room_tall", _) => Value::Whole(self.room.1 as i64),
-            ("paper_wide", _) => Value::Whole(self.paper.0),
-            ("paper_tall", _) => Value::Whole(self.paper.1),
-            ("colour", [Value::Whole(r), Value::Whole(g), Value::Whole(b)]) => Value::Colour(((*r).clamp(0, 255) as u32) << 16 | ((*g).clamp(0, 255) as u32) << 8 | (*b).clamp(0, 255) as u32),
-            ("seconds", _) => Value::Number((self.clock - self.opened) as f64 / 1e6),
-            ("wait", [Value::Number(s)]) => {
-                self.clock += (s.clamp(0.0, 1e9) * 1e6) as u64;
-                Value::Nothing
-            }
-            // (Every picture here is 64 by 48, but one whose name begins "missing".)
-            ("picture_wide" | "picture_tall", [Value::Text(name)]) => Value::Whole(if name.starts_with("missing") { 0 } else if function == "picture_wide" { 64 } else { 48 }),
-            ("picture_filling", [Value::Text(name), ..]) => Value::Truth(!name.starts_with("missing")),
-            ("picture" | "picture_sized", [Value::Text(name), ..]) if name.starts_with("missing") => return Err(format!("there's no picture called `{}` in the program's folder or beside the program", name)),
-            ("key" | "pointer_down" | "sounding" | "saying", _) => Value::Truth(false),
-            ("can_dictate", _) => Value::Truth(true),
-            ("dictating", _) => Value::Truth(self.dictating),
-            ("dictate" | "stop_dictating", _) => {
-                self.dictating = function == "dictate";
-                Value::Nothing
-            }
-            ("pointer_x" | "pointer_y", _) => Value::Number(0.0),
-            ("next_frame", _) => {
-                self.frames += 1;
-                self.clock += 20_000;
-                if self.frames > 200 {
-                    return Err(String::from("stopped"));
-                }
-                Value::Nothing
-            }
-            _ => Value::Nothing,
-        })
-    }
-    /// One task of several comes to a word that waits: it's told "not yet" until the
-    /// pretend clock (which `idle` moves on when every task is waiting) says so.
-    fn kit_soon(&mut self, task: u32, again: bool, kit: &str, function: &str, args: &[Value]) -> Result<Option<Value>, String> {
-        self.mark();
-        match (function, args) {
-            ("wait", [Value::Number(s)]) => {
-                if !again {
-                    self.show(&format!("[time wait({})]", (s * 1000.0).round() / 1000.0));
-                    self.due.insert(task, self.clock + (s.clamp(0.0, 1e9) * 1e6) as u64);
-                    return Ok(None);
-                }
-                if self.due.get(&task).is_none_or(|due| *due <= self.clock) {
-                    self.due.remove(&task);
-                    return Ok(Some(Value::Nothing));
-                }
-                Ok(None)
-            }
-            ("next_frame", _) => {
-                if !again {
-                    self.show("[graphics next_frame()]");
-                    self.frame_due.insert(task, self.frames + 1);
-                    return Ok(None);
-                }
-                if self.frame_due.get(&task).is_none_or(|due| *due <= self.frames) {
-                    self.frame_due.remove(&task);
-                    return Ok(Some(Value::Nothing));
-                }
-                Ok(None)
-            }
-            _ => self.kit(kit, function, args).map(Some),
-        }
-    }
-    fn shared(&mut self, _things: usize, _cores: usize) {
-        self.shared += 1;
-    }
-    /// Every task is waiting: the pretend clock goes on to the next thing any of them is
-    /// waiting for (the next frame, or the soonest wait's end).
-    fn idle(&mut self) -> bool {
-        self.mark();
-        let frame = if self.frame_due.is_empty() { u64::MAX } else { (self.frames as u64 + 1) * 20_000 };
-        let wait = self.due.values().min().copied().unwrap_or(u64::MAX);
-        if frame == u64::MAX && wait == u64::MAX {
-            return false;
-        }
-        if frame <= wait {
-            self.frames += 1;
-            if self.frames > 200 {
-                return false;
-            }
-        }
-        self.clock = self.clock.max(frame.min(wait));
-        self.carry_on()
-    }
-    /// A program that's stepped through has come to a line.
-    fn line(&mut self, at: &Line) -> Result<(), String> {
-        self.mark();
+    fn line(&mut self, at: &Line, lines: &mut Vec<String>) -> Result<(), String> {
         if self.look > 0 {
             self.look -= 1;
             let calls = at.calls();
@@ -1121,78 +470,23 @@ impl Host for Out {
             }
             self.looked += seen as u64;
         }
-        let Some(stepper) = &mut self.stepper else { return Ok(()) };
-        if !stepper.stops(at) {
-            return Ok(());
-        }
-        let file = |line: u32| self.file_names.get(bravo::file_of(line)).filter(|_| bravo::file_of(line) > 0).map(|f| format!("{}.bravo", f));
-        let calls = at.calls();
-        let mut said = format!("[at {} in {}", place(&file(at.line), bravo::line_of(at.line)), calls.first().map_or("?", |c| c.0.as_str()));
-        if at.task != 1 {
-            let _ = write!(said, ", task {}", at.task);
-        }
-        said.push(']');
-        let mut say = |lines: &mut Vec<String>, line: String| {
-            if self.echo {
-                println!("{}", line);
-            } else {
-                lines.push(line);
+        let Some(steps) = &mut self.steps else { return Ok(()) };
+        let (echo, by_hand) = (self.echo, self.by_hand);
+        let told = |lines: &mut Vec<String>| {
+            if echo {
+                lines.drain(..).for_each(|l| println!("{}", l));
             }
         };
-        say(&mut self.lines, said);
-        loop {
-            let next = match self.script.pop_front() {
-                Some(line) => line,
-                None if self.by_hand => {
-                    let mut line = String::new();
-                    if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 {
-                        return Err(String::from("stopped"));
-                    }
-                    line
-                }
-                // (Nothing more to do: it goes on to its end.)
-                None => {
-                    stepper.set_marks(&[]);
-                    stepper.go(Go::On);
-                    return Ok(());
-                }
-            };
-            let words: Vec<&str> = next.split_whitespace().collect();
-            let values = |lines: &mut Vec<String>, values: Vec<(String, String)>, say: &mut dyn FnMut(&mut Vec<String>, String)| {
-                if values.is_empty() {
-                    say(lines, String::from("    (no names here yet)"));
-                }
-                for (name, holds) in values {
-                    say(lines, format!("    {} = {}", name, holds));
-                }
-            };
-            match words[..] {
-                [] => {}
-                ["step"] => stepper.go(Go::Over),
-                ["into"] => stepper.go(Go::Into),
-                ["out"] => stepper.go(Go::Out),
-                ["go"] => stepper.go(Go::On),
-                ["stop"] => return Err(String::from("stopped")),
-                ["see"] => values(&mut self.lines, at.values(), &mut say),
-                ["see", up] => values(&mut self.lines, at.values_of(up.parse().unwrap_or(0)), &mut say),
-                ["calls"] => {
-                    for (name, line) in &calls {
-                        say(&mut self.lines, format!("    {}, {}", name, place(&file(*line), bravo::line_of(*line))));
-                    }
-                }
-                ["mark", line] | ["mark", _, line] => {
-                    // (`mark 7`: the program's own line; `mark shapes 7`: a file it uses.)
-                    let in_file = if words.len() == 3 { self.file_names.iter().position(|f| f == words[1]).unwrap_or(0) as u32 } else { 0 };
-                    let line: u32 = line.parse().unwrap_or(0);
-                    let now = stepper.mark((in_file << bravo::LINE_BITS) | line);
-                    say(&mut self.lines, format!("    (line {} {})", line, if now { "is marked" } else { "isn't marked any more" }));
-                }
-                _ => say(&mut self.lines, format!("    (`{}`: step, into, out, go, stop, see, see N, calls, mark LINE)", next.trim())),
+        let gone_on = steps.line(at, lines, &mut |lines| {
+            if !by_hand {
+                return None;
             }
-            if matches!(words[..], ["step"] | ["into"] | ["out"] | ["go"]) {
-                return Ok(());
-            }
-        }
+            told(lines);
+            let mut line = String::new();
+            Some(if std::io::stdin().read_line(&mut line).unwrap_or(0) == 0 { String::from("stop") } else { line })
+        });
+        told(lines);
+        gone_on
     }
 }
 
@@ -1293,19 +587,13 @@ static IMAGE_UNSTABLE: AtomicUsize = AtomicUsize::new(0);
 mod runnable;
 use runnable::runnable;
 
-/// Where something is, as it's said: a line, with its file if that's not the program itself.
-fn place(file: &Option<String>, line: u32) -> String {
-    match file {
-        Some(file) => format!("{}, line {}", file, line),
-        None => format!("line {}", line),
-    }
-}
-
 /// A program run: what it showed and how it stopped, or what the checker said.
 fn outcome(source: &str, limits: Limits, out: &mut Out) -> Result<Option<Stopped>, Vec<Problem>> {
     // (One that's stepped through, or looked at as it goes, is made for that.)
-    let code = if out.stepper.is_some() || out.look > 0 { compiled_for(source, &used(), true)? } else { compiled(source, &used())? };
-    out.file_names = code.files.clone();
+    let code = if out.steps.is_some() || out.look > 0 { compiled_for(source, &used(), true)? } else { compiled(source, &used())? };
+    if let Some(steps) = &mut out.steps {
+        steps.files = code.files.clone();
+    }
     Ok(bravo::run::run(&code, out, limits).err())
 }
 
@@ -1322,7 +610,7 @@ fn told_on(source: &str, lines: bool, answers: &str, share: bool) -> (String, u3
 }
 
 fn told_how(source: &str, lines: bool, answers: &str, limits: Limits) -> (String, u32) {
-    let mut out = Out::new(256 << 20);
+    let mut out = world(256 << 20);
     told_by(source, lines, answers, limits, &mut out)
 }
 
@@ -1332,195 +620,40 @@ fn told_how(source: &str, lines: bool, answers: &str, limits: Limits) -> (String
 /// of them is `run`, it isn't stopped at its first line: it goes until a marked line.
 /// (Lines of `mark` before that mark lines before it starts.)
 fn told_stepped(source: &str, answers: &str, steps: &str) -> String {
-    let mut out = Out::new(256 << 20);
-    let mut stepper = Stepper::new(Go::Into);
-    out.script = steps.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect();
-    while let Some(first) = out.script.front() {
-        match first.split_whitespace().collect::<Vec<_>>()[..] {
-            ["mark", line] => {
-                stepper.mark(line.parse().unwrap_or(0));
-            }
-            ["run"] => stepper.go(Go::On),
-            _ => break,
-        }
-        out.script.pop_front();
-    }
-    out.stepper = Some(stepper);
+    let mut out = world(256 << 20);
+    out.steps = Some(Steps::of(steps));
     told_by(source, true, answers, Limits::default(), &mut out).0
 }
 
-/// An app run as its `.in` file says, told the short way: each thing done to it, and
-/// after it the words the window has written that it hadn't the time before (an app that
-/// draws itself writes everything again each time: only what's new says what happened).
-/// What it copies and how it ends are told too.
+/// An app run as its `.in` file says, told the short way (`pretend::told_short`).
 fn told_app(source: &str, answers: &str, folder: &Path) -> String {
-    let mut out = Out::new(256 << 20);
-    let mut text = String::new();
-    let stopped = match compiled(source, folder) {
-        Err(problems) => {
-            for p in problems {
-                let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
-            }
-            return text;
-        }
-        Ok(code) => {
-            // (`open again` on a line of its own: closed, and opened with the files it left.)
-            let mut said: Vec<&str> = answers.lines().collect();
-            // (Files that are there before it's first opened: `file NAME`, then the file's
-            // lines, each after "| ".)
-            while let Some(name) = said.first().and_then(|l| l.strip_prefix("file ")) {
-                let name = name.to_string();
-                said.remove(0);
-                let mut words = String::new();
-                while let Some(l) = said.first().and_then(|l| l.strip_prefix("| ").or((*l == "|").then_some(""))) {
-                    words.push_str(l);
-                    words.push('\n');
-                    said.remove(0);
-                }
-                out.files.insert(name, words);
-            }
-            let mut stopped = None;
-            for (k, run) in said.split(|l| *l == "open again").enumerate() {
-                let run = if k > 0 {
-                    out.lines.push(String::from("[opened again]"));
-                    out.opened_after(run)
-                } else {
-                    run
-                };
-                out.answers = run.iter().map(|l| l.to_string()).collect();
-                out.until = Some(Instant::now() + patience());
-                stopped = bravo::run::run(&code, &mut out, Limits::default()).err();
-                if stopped.is_some() {
-                    break;
-                }
-            }
-            stopped
-        }
-    };
-    let (mut before, mut now): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
-    // (A game's world drawn: each thing it showed is told as words written are, so that
-    // only what's new or has changed is.)
-    let mut world = false;
-    for line in &out.lines {
-        if world && line.starts_with("    ") {
-            now.push(line.trim().to_string());
-            continue;
-        }
-        world = line.starts_with("[game draw");
-        if world {
-            continue;
-        }
-        if let Some(rest) = line.strip_prefix("[graphics write(") {
-            // (The words, without where they were written.)
-            let words = rest.rsplitn(3, ", ").nth(2).unwrap_or(rest);
-            now.push(words.to_string());
-        } else if line.starts_with("[window ") {
-            // (A description is over: what it wrote that the one before didn't.)
-            // (Counted: a figure shown that's also a button's face is there once more.)
-            let mut had = before.clone();
-            for words in &now {
-                match had.iter().position(|w| w == words) {
-                    Some(k) => {
-                        had.swap_remove(k);
-                    }
-                    None => {
-                        let _ = writeln!(text, "    {}", words);
-                    }
-                }
-            }
-            before = core::mem::take(&mut now);
-        } else if (line.starts_with('[') && !line.starts_with("[graphics ") && !line.starts_with("[canvas ") && !line.starts_with("[game ")) || line.starts_with("    | ") {
-            // (And what's written in a file, a line at a time.)
-            let _ = writeln!(text, "{}", line);
-        }
+    match compiled(source, folder) {
+        Err(problems) => problems.iter().map(|p| format!("{}: {}\n", place(&p.file, p.line), p.message)).collect(),
+        Ok(code) => pretend::told_short(&code, answers, Limits::default(), &mut world(256 << 20)),
     }
-    if let Some(s) = stopped {
-        let _ = writeln!(text, "(stopped at {}: {})", place(&s.file, s.line), s.message);
-    }
-    text
 }
 
 /// The same for a program that's looked at as it goes: everything there is to see, at
 /// each of its first `look` lines. And how much was seen.
 fn told_looked_at(source: &str, answers: &str, look: u32) -> (String, u64) {
-    let mut out = Out::new(256 << 20);
+    let mut out = world(256 << 20);
     out.look = look;
     let told = told_by(source, true, answers, Limits::default(), &mut out).0;
     (told, out.looked)
 }
 
-fn told_by(source: &str, lines: bool, answers: &str, mut limits: Limits, out: &mut Out) -> (String, u32) {
-    // A test's lines may begin by saying that apps' states are kept here (`keeps state`) and
-    // by putting files in the program's folder (`file NAME`, then its lines, each after
-    // `| `); and `open again` on a line of its own runs the program once more, with the
-    // files as the run before left them: an app closed and opened again (also after a run
-    // that stopped). After `keeps state` may come `gives up after N` (an app that was
-    // opened as it was is stopped at N steps in one go with nothing done in it,
-    // `Limits::trial`) and `closed after K asks` (the first run is stopped from outside,
-    // as by its window being closed, the K-th time it asks whether to carry on).
-    let mut said: Vec<&str> = answers.lines().collect();
-    let mut closed_after = None;
-    if said.first() == Some(&"keeps state") {
-        out.keeps = true;
-        said.remove(0);
-        if let Some(n) = said.first().and_then(|l| l.strip_prefix("gives up after ")).and_then(|n| n.parse().ok()) {
-            limits.trial = n;
-            said.remove(0);
-        }
-        if let Some(k) = said.first().and_then(|l| l.strip_prefix("closed after ")).and_then(|l| l.strip_suffix(" asks")).and_then(|k| k.parse().ok()) {
-            closed_after = Some(k);
-            said.remove(0);
-        }
-    }
-    while let Some(name) = said.first().and_then(|l| l.strip_prefix("file ")) {
-        let name = name.to_string();
-        said.remove(0);
-        let mut words = String::new();
-        while let Some(l) = said.first().and_then(|l| l.strip_prefix("| ").or((*l == "|").then_some(""))) {
-            words.push_str(l);
-            words.push('\n');
-            said.remove(0);
-        }
-        out.files.insert(name, words);
-    }
-    let mut text = String::new();
-    let mut shown = 0;
-    for (k, run) in said.split(|l| *l == "open again").enumerate() {
-        if k > 0 {
-            out.lines.push(String::from("[opened again]"));
-        }
-        let run = if k > 0 { out.opened_after(run) } else { run };
-        out.answers = run.iter().map(|l| l.to_string()).collect();
-        out.until = Some(Instant::now() + patience());
-        if out.keeps {
-            out.asks = closed_after.take();
-        }
-        match outcome(source, limits, out) {
-            Err(problems) => {
-                for p in problems {
-                    let _ = writeln!(text, "{}: {}", place(&p.file, p.line), p.message);
-                }
-                break;
+fn told_by(source: &str, lines: bool, answers: &str, limits: Limits, out: &mut Out) -> (String, u32) {
+    // (One that's stepped through, or looked at as it goes, is made for that.)
+    let code = if out.steps.is_some() || out.look > 0 { compiled_for(source, &used(), true) } else { compiled(source, &used()) };
+    match code {
+        Err(problems) => (problems.iter().map(|p| format!("{}: {}\n", place(&p.file, p.line), p.message)).collect(), out.shared),
+        Ok(code) => {
+            if let Some(steps) = &mut out.steps {
+                steps.files = code.files.clone();
             }
-            Ok(stopped) => {
-                for l in &out.lines[shown..] {
-                    let _ = writeln!(text, "{}", l);
-                }
-                shown = out.lines.len();
-                // (A stop ends that run; an app can be opened again after one.)
-                match stopped {
-                    Some(s) if lines => {
-                        let _ = writeln!(text, "(stopped at {}: {})", place(&s.file, s.line), s.message);
-                    }
-                    Some(s) => {
-                        let _ = writeln!(text, "(stopped: {})", s.message);
-                    }
-                    None => {}
-                }
-            }
+            (pretend::told(&code, answers, lines, limits, out), out.shared)
         }
     }
-    (text, out.shared)
 }
 
 // ---- keeping score ------------------------------------------------------------------------------
@@ -2008,7 +1141,7 @@ fn for_ever(score: &mut Score, base: usize) {
     let mut worst = 0usize;
     for (name, source) in shapes {
         // (The host is asked at every call, so it sees how far down the stack has got.)
-        let mut out = Out::new(256 << 20);
+        let mut out = world(256 << 20);
         let got = outcome(source, Limits { ask_every: 1, ..Limits::default() }, &mut out);
         let used = base.saturating_sub(out.lowest.min(base));
         let stopped = matches!(&got, Ok(Some(s)) if s.message.contains("no room for more") && s.line > 0);
@@ -2037,7 +1170,7 @@ fn no_room(score: &mut Score) {
         ("texts in texts for ever", "function main()\n    var t = \"abcdefgh\"\n    while true\n        t = \"{t}{t}\"\n    end\nend\n"),
     ];
     for (name, source) in shapes {
-        let mut out = Out::new(24 << 20);
+        let mut out = world(24 << 20);
         out.until = Some(Instant::now() + Duration::from_secs(30));
         let before = live();
         let got = outcome(source, Limits::default(), &mut out);
@@ -2050,14 +1183,14 @@ fn no_room(score: &mut Score) {
         });
     }
     // And one that never ends is stopped when the host says so.
-    let mut out = Out::new(24 << 20);
+    let mut out = world(24 << 20);
     out.asks = Some(3);
     let got = outcome("function main()\n    var n = 0\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n    end\nend\n", Limits::default(), &mut out);
     score.check("never ending: stopped when the host says so", matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line == 3), || format!("{:?}", got.map_err(|p| p.len())));
     // (A loop of which only part is machine code: each time round goes into the machine
     // code and out again, and the rounds have to be counted, and the host asked, all the
     // same.)
-    let mut out = Out::new(24 << 20);
+    let mut out = world(24 << 20);
     out.asks = Some(3);
     out.until = Some(Instant::now() + Duration::from_secs(20));
     let got = outcome("function main()\n    var n = 0\n    var word = \"\"\n    while true\n        n = n + 1\n        if n > 1000 then\n            n = 0\n        end\n        word = upper(\"a\")\n    end\nend\n", Limits::default(), &mut out);
@@ -2067,7 +1200,7 @@ fn no_room(score: &mut Score) {
     let cores = bravotest::math::par::threads();
     let numbers = "    var numbers: list of whole = []\n    for i from 1 to 30000\n        add(change numbers, i)\n    end\n";
     let big = format!("function big(n: whole) returns text\n    var t = \"abcdefgh\"\n    repeat 12 times\n        t = t & t\n    end\n    return t\nend\nfunction main()\n{}    let all = from n in numbers select big(n)\n    show count(all)\nend\n", numbers);
-    let mut out = Out::new(24 << 20);
+    let mut out = world(24 << 20);
     out.until = Some(Instant::now() + Duration::from_secs(60));
     let before = live();
     let got = outcome(&big, Limits::default(), &mut out);
@@ -2080,12 +1213,12 @@ fn no_room(score: &mut Score) {
     });
     let long = "function slow(n: whole) returns whole\n    var total = 0\n    for i from 1 to 20000\n        total = total + (n * i) mod 7\n    end\n    return total\nend\n";
     let asked = format!("{}function main()\n{}    let all = from n in numbers select slow(n)\n    show count(all)\nend\n", long, numbers);
-    let mut out = Out::new(64 << 20);
+    let mut out = world(64 << 20);
     out.asks = Some(4);
     let got = outcome(&asked, Limits::default(), &mut out);
     score.check(&format!("never ending: a question shared out over {} cores stops when the host says so", cores), matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line > 0) && (out.shared > 0 || cores < 2), || format!("{:?} ({} shared)", got.map_err(|p| p.len()), out.shared));
     let tasks = format!("function spin(n: whole) returns whole\n    var total = 0\n    while true\n        total = (total + n) mod 1000\n    end\n    return total\nend\nfunction main()\n    together\n        let a = spin(1)\n        let b = spin(2)\n    end\n    show a + b\nend\n");
-    let mut out = Out::new(64 << 20);
+    let mut out = world(64 << 20);
     out.asks = Some(4);
     let got = outcome(&tasks, Limits::default(), &mut out);
     score.check(&format!("never ending: tasks on {} cores stop when the host says so", cores), matches!(&got, Ok(Some(s)) if s.message == "stopped" && s.line > 0) && (out.shared > 0 || cores < 2), || format!("{:?} ({} shared)", got.map_err(|p| p.len()), out.shared));
@@ -2191,7 +1324,7 @@ fn shaders_are_right(score: &mut Score) {
                 // answer), and the same with a sine in it, which it has none for.
                 let ask = |placed: Vec<i64>| {
                     let args = vec![Value::List(bravo::share::Counted::new(Items(placed.into_iter().map(Value::Whole).collect()))), Value::Whole(3)];
-                    let mut out = Out::new(1 << 28);
+                    let mut out = world(1 << 28);
                     match bravo::run::call(&code, "made", args, &mut out, Limits::default()) {
                         Ok(Value::Bytes(b)) => Ok(b.0.len()),
                         Ok(_) => Err(String::from("it gave something that isn't bytes")),
@@ -2406,7 +1539,7 @@ fn asked_alike(score: &mut Score) {
 fn held_after(source: &str, answers: &str) -> isize {
     let Ok(code) = compiled(source, &used()) else { return 0 };
     let run = || {
-        let mut out = Out::new(256 << 20);
+        let mut out = world(256 << 20);
         out.answers = answers.lines().map(String::from).collect();
         out.until = Some(Instant::now() + patience());
         let _ = bravo::run::run(&code, &mut out, Limits::default());
@@ -2479,7 +1612,7 @@ fn trial(source: &str) -> Result<&'static str, String> {
             return Err(String::from("the checker says one thing of the program and another of its standard form"));
         }
     }
-    let mut out = Out::new(16 << 20);
+    let mut out = world(16 << 20);
     out.asks = Some(4);
     let limits = Limits { ask_every: 5_000, ..Limits::default() };
     match outcome(source, limits, &mut out) {
@@ -2616,7 +1749,7 @@ fn bench() {
         let mut shown = String::new();
         for (k, native) in [true, false, false].into_iter().enumerate() {
             for _ in 0..3 {
-                let mut out = Out::new(512 << 20);
+                let mut out = world(512 << 20);
                 let code = if k == 2 { stepped.as_ref().unwrap_or(&code) } else { &code };
                 let t = Instant::now();
                 if let Err(s) = bravo::run::run(code, &mut out, Limits { native, ..Limits::default() }) {
@@ -2661,7 +1794,7 @@ fn cores() {
         let mut shared = 0;
         for (k, share) in [true, false].into_iter().enumerate() {
             for _ in 0..3 {
-                let mut out = Out::new(1 << 30);
+                let mut out = world(1 << 30);
                 let t = Instant::now();
                 if let Err(s) = bravo::run::run(&code, &mut out, Limits { share, ..Limits::default() }) {
                     println!("{}: stopped at line {}: {}", name, s.line, s.message);
@@ -2675,40 +1808,6 @@ fn cores() {
         println!("{:<16} {:>14.1} {:>12.1} {:>8.2}{}", name, times[0], times[1], times[1] / times[0].max(1e-6), note);
     }
 }
-
-/// What `pdf_words` says of the one PDF there is here: a small web page with a recipe on it,
-/// as Chromium printed it and `src/pdf/pagewords.bravo` read it.
-const WEB_PAGE: [&str; 29] = [
-    "title\tGrandma's Apple Pie Recipe - Tasty Kitchen\n",
-    "page\t1\n",
-    "80\t240\t972\t12/26/26, 7:48 PM\n",
-    "80\t2709\t4443\tGrandma's Apple Pie Recipe - Tasty Kitchen\n",
-    "120\t360\t2000\tHome · Recipes · About · Contact\n",
-    "255\t360\t2698\tGrandma's Apple Pie\n",
-    "120\t360\t5758\tThis is the pie my grandmother made every autumn when the apples came in from the orchard behind the house,\n",
-    "120\t360\t3256\tand the smell of it still takes me straight back to her kitchen.\n",
-    "\n",
-    "180\t487\t1364\tIngredients\n",
-    "120\t787\t2338\t6 large apples, peeled and sliced\n",
-    "120\t787\t1591\t200 g plain flour\n",
-    "120\t787\t1604\t100 g cold butter\n",
-    "120\t787\t1371\t½ cup sugar\n",
-    "120\t787\t1521\t1 tsp cinnamon\n",
-    "180\t487\t1418\tInstructions\n",
-    "120\t667\t5488\t1. Heat the oven to 180°C. Rub the butter into the flour until it looks like breadcrumbs, then add just\n",
-    "120\t787\t3260\tenough cold water to bring it together into a dough.\n",
-    "120\t667\t3167\t2. Roll out half the pastry and line a pie dish with it.\n",
-    "120\t667\t5528\t3. Toss the apples with the sugar and cinnamon, pile them into the dish, and cover with the rest of the\n",
-    "120\t787\t1103\tpastry.\n",
-    "120\t667\t2401\t4. Bake for 40 minutes until golden.\n",
-    "180\t487\t917\tNotes\n",
-    "120\t487\t2923\tBramley apples are best. Serve warm with custard.\n",
-    "\n",
-    "120\t360\t1417\t© 2026 Tasty Kitchen\n",
-    "\n",
-    "80\t240\t1711\thttps://tastykitchen.example/grandmas-apple-pie\n",
-    "80\t5751\t5880\t1/1\n",
-];
 
 // ---- main ---------------------------------------------------------------------------------------
 
@@ -2733,7 +1832,7 @@ fn work(args: Vec<String>) -> i32 {
     match args.first().map(String::as_str) {
         Some("run") => {
             let source = file(&args);
-            let mut out = Out::new(1 << 30);
+            let mut out = world(1 << 30);
             out.echo = true;
             match outcome(&source, Limits::default(), &mut out) {
                 Err(problems) => {
@@ -2750,8 +1849,8 @@ fn work(args: Vec<String>) -> i32 {
         // The program a line at a time, told at the keyboard how to go on.
         Some("step") => {
             let source = file(&args);
-            let mut out = Out::new(1 << 30);
-            (out.echo, out.by_hand, out.stepper) = (true, true, Some(Stepper::new(Go::Into)));
+            let mut out = world(1 << 30);
+            (out.echo, out.by_hand, out.steps) = (true, true, Some(Steps::of("")));
             eprintln!("(step, into, out, go, stop; see, see N, calls; mark LINE)");
             match outcome(&source, Limits::default(), &mut out) {
                 Err(problems) => {
@@ -3439,7 +2538,7 @@ fn engine(only_native: bool) -> i32 {
         let text = "function one() returns whole\n    return 1\nend\n\nfunction total(xs: list of whole) returns whole\n    var sum = 0\n    for each x in xs\n        sum = sum + x\n    end\n    return sum\nend\n";
         if let Ok(code) = compiled(text, &here.join("tests/engine")) {
             let mut kept = bravo::run::Kept::default();
-            let mut out = Out::new(1 << 20);
+            let mut out = world(1 << 20);
             let xs = Value::List(bravo::share::Counted::new(bravo::run::Items((1..=48).map(Value::Whole).collect())));
             for (name, args) in [("one", Vec::new()), ("total", vec![xs])] {
                 let mut best = Duration::MAX;
@@ -3530,7 +2629,7 @@ fn engine(only_native: bool) -> i32 {
         let _ = t;
         if only_native {
             for _ in 0..if name.starts_with("docs") { 50 } else { 0 } {
-                let mut out = Out::new(1 << 30);
+                let mut out = world(1 << 30);
                 out.byte_files.insert(String::from("packed.bin"), packed.clone());
                 let _ = bravo::run::run(&code, &mut out, Limits { native: true, ..Limits::default() });
             }
@@ -3541,7 +2640,7 @@ fn engine(only_native: bool) -> i32 {
             let mut took = Duration::MAX;
             let (mut stopped, mut same) = (None, true);
             for _ in 0..5 {
-                let mut out = Out::new(1 << 30);
+                let mut out = world(1 << 30);
                 out.byte_files.insert(String::from("packed.bin"), packed.clone());
                 let t = Instant::now();
                 stopped = stopped.or(bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }).err());
@@ -3588,7 +2687,7 @@ fn engine(only_native: bool) -> i32 {
                 let mut kept = bravo::run::Kept::default();
                 for function in ["timings", "is_hdmi", "range_selectable"] {
                     let took = (0..6).map(|_| {
-                        let mut out = Out::new(64 << 20);
+                        let mut out = world(64 << 20);
                         let given = vec![Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(e.clone())))];
                         let t = Instant::now();
                         let _ = std::hint::black_box(bravo::run::call_keeping(&code, function, given, &mut out, Limits { share: false, ..Limits::default() }, &mut kept));
@@ -3665,7 +2764,7 @@ fn edid_in_bravo(code: &bravo::code::Code, e: &[u8], native: bool) -> Result<Sai
 /// keeps them (`src/parts.rs`).
 fn edid_keeping(code: &bravo::code::Code, e: &[u8], native: bool, kept: &mut bravo::run::Kept) -> Result<Said, String> {
     let bytes = || Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(e.to_vec())));
-    let mut out = Out::new(64 << 20);
+    let mut out = world(64 << 20);
     let limits = Limits { native, share: false, ..Limits::default() };
     let mut call = |out: &mut Out, name: &str| bravo::run::call_keeping(code, name, vec![bytes()], out, limits, kept).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message));
     let Value::List(items) = call(&mut out, "timings")? else { return Err(String::from("timings gave back something that isn't a list")) };
@@ -3949,7 +3048,7 @@ mod reference {
 
 /// One of a part's functions called with these values.
 fn part_call(code: &bravo::code::Code, name: &str, args: Vec<Value>, kept: &mut bravo::run::Kept) -> Result<Value, String> {
-    let mut out = Out::new(256 << 20);
+    let mut out = world(256 << 20);
     bravo::run::call_keeping(code, name, args, &mut out, Limits { share: false, ..Limits::default() }, kept).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message))
 }
 
@@ -4430,7 +3529,7 @@ fn board_in_rust(b: &reference::smbios::Board) -> String {
 
 /// ...and what Bravo did, in the same form.
 fn board_in_bravo(code: &bravo::code::Code, t: &[u8], native: bool, kept: &mut bravo::run::Kept) -> Result<String, String> {
-    let mut out = Out::new(64 << 20);
+    let mut out = world(64 << 20);
     let limits = Limits { native, share: false, ..Limits::default() };
     let bytes = Value::Bytes(bravo::share::Counted::new(bravo::run::Packed(t.to_vec())));
     let board = bravo::run::call_keeping(code, "read_board", vec![bytes], &mut out, limits, kept).map_err(|s| format!("read_board stopped at line {}: {}", s.line, s.message))?;
@@ -4543,7 +3642,7 @@ fn smbios_exact(score: &mut Score, folder: &Path) {
     }
     heads.push(vec![0u8; 32]);
     let mut kept = bravo::run::Kept::default();
-    let mut out = Out::new(1 << 20);
+    let mut out = world(1 << 20);
     let wrong: Vec<String> = heads.iter().filter_map(|h| {
         // (A place with the top bit set the Rust would have tried; the Bravo calls it none.)
         let want = reference::smbios::tables_at(h).map(|(k, place, size)| (k as i64, place as i64, size as i64, reference::smbios::usable(place, size) && place < 1 << 63)).unwrap_or((0, 0, 0, false));
@@ -4748,7 +3847,7 @@ mod alarms_in_rust {
 
 /// What the alarms in Bravo say is due, as the Rust said it.
 fn due_in_bravo(code: &bravo::code::Code, text: &str, wd: i64, h: i64, m: i64, native: bool) -> Result<(Vec<String>, Option<String>), String> {
-    let mut out = Out::new(64 << 20);
+    let mut out = world(64 << 20);
     let words = |t: &str| Value::Text(bravo::share::Counted::new(String::from(t)));
     let limits = Limits { native, share: false, ..Limits::default() };
     let v = bravo::run::call(code, "due", vec![words(text), Value::Whole(wd), Value::Whole(h), Value::Whole(m)], &mut out, limits).map_err(|s| format!("due stopped at line {}: {}", s.line, s.message))?;
@@ -5094,7 +4193,7 @@ fn alarms_exact(score: &mut Score, folder: &Path) {
 fn timers_right(score: &mut Score, code: &bravo::code::Code) {
     let words = |t: &str| Value::Text(bravo::share::Counted::new(String::from(t)));
     let ask = |name: &str, args: Vec<Value>| {
-        let mut out = Out::new(64 << 20);
+        let mut out = world(64 << 20);
         bravo::run::call(code, name, args, &mut out, Limits { share: false, ..Limits::default() }).map_err(|s| format!("{} stopped at line {}: {}", name, s.line, s.message))
     };
     // Every day from 1970 to 2099, counted one by one.
@@ -5192,7 +4291,7 @@ fn engine_exact(score: &mut Score) {
     for (name, data) in [("text", text), ("long runs", runs), ("a short phrase", b"hello hello hello".to_vec())] {
         let packed = bravotest::flate::deflate(&data);
         for native in [true, false] {
-            let mut out = Out::new(1 << 30);
+            let mut out = world(1 << 30);
             out.byte_files.insert(String::from("packed.bin"), packed.clone());
             let stopped = bravo::run::run(&code, &mut out, Limits { native, ..Limits::default() }).err();
             let same = stopped.is_none() && out.byte_files.get("out.bin").is_some_and(|b| *b == data);

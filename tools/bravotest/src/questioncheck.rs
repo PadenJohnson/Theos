@@ -27,7 +27,7 @@ use std::fmt::Write;
 use std::path::{Path, PathBuf};
 
 use bravotest::bravo::code::{Code, Type};
-use bravotest::bravo::run::{Kept, Value};
+use bravotest::bravo::run::{Kept, Limits, Value};
 use bravotest::{bravo, questions};
 
 /// The longest one question's Bravo may be, and a part's all together; and of the parts whose
@@ -980,33 +980,28 @@ pub fn check(score: &mut crate::Score, only: &[String]) {
     }
 }
 
-/// The language's tests as Theos makes them where it runs: with nobody to draw or answer, each
-/// shows what it should, or asks for what nobody there can do.
+/// The language's tests as Theos runs them where it runs (`own.rs`): on one core, with machine code
+/// and without, in the same made-up world.
 fn tests(score: &mut crate::Score) {
-    let (mut told, mut not_here, mut wrong) = (0, 0, Vec::new());
+    let (mut told, mut wrong) = (0, Vec::new());
     for (name, path, source) in crate::programs("run") {
-        if path.with_extension("in").exists() {
-            continue;
-        }
         let wanted = crate::seen::text(path.with_extension("out")).unwrap_or_default();
+        let script = crate::seen::text(path.with_extension("in")).unwrap_or_default();
         let Ok(mut code) = crate::compiled(&source, &crate::used()) else {
             wrong.push(format!("{}: turned down", name));
             continue;
         };
         bravo::native::make(&mut code, &mut |b| crate::runnable(b));
-        let until = std::time::Instant::now() + std::time::Duration::from_secs(60);
         for native in [true, false] {
-            match questions::told(&code, native, &mut || std::time::Instant::now() < until, &mut |_| true) {
-                None => {
-                    not_here += native as u32;
-                    break;
-                }
-                Some(said) if said == wanted => told += native as u32,
-                Some(said) => wrong.push(format!("{}: {}", name, crate::differ(&wanted, &said))),
+            let said = bravotest::pretend::told(&code, &script, true, Limits { share: false, native, ..Limits::default() }, &mut crate::world(256 << 20));
+            if said == wanted {
+                told += native as u32;
+            } else {
+                wrong.push(format!("{}: {}", name, crate::differ(&wanted, &said)));
             }
         }
     }
-    score.check(&format!("questions: {} of the language's tests show what they should as Theos runs them ({} want what nobody there can do)", told, not_here), wrong.is_empty() && told > 60, || wrong.join("\n"));
+    score.check(&format!("questions: {} of the language's tests show what they should as Theos runs them", told), wrong.is_empty() && told > 120, || wrong.join("\n"));
     let (mut programs, mut sentences) = (0, 0);
     for (_, path, source) in crate::programs("reject") {
         for (_, wanted) in questions::wrong(&source, &crate::seen::text(path.with_extension("problems")).unwrap_or_default()) {

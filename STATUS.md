@@ -40,13 +40,13 @@ has to be carried back by hand. So the goal is measured from that side too:
    on Theos with `build`, 5 milliseconds and up.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
    found in words. (Today: the Terminal's `selftest`, 51 checks, and since 1 January 2027
-   `build test`: some 7,800 questions to 49 parts and 260 programs of the language's tests.
-   1,796 run on Linux.)
+   `build test`: some 8,400 questions to 56 parts and programs, and 177 programs of the language's tests.
+   1,808 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
    wherever it's built, so a build can be trusted without trusting the builder. (Since 1
-   January 2027 `build check` shows it on Theos for 50 parts in Bravo and the compiler.)
+   January 2027 `build check` shows it on Theos for 57 parts and programs in Bravo and the compiler.)
 
 (That this is what the sentence about AI means is my reading; the goal itself is as asked.)
 
@@ -243,6 +243,16 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **The programs Theos ships, built on Theos** (2 January 2027). The Calculator, Clock, Notes,
+  Contacts, Calendar, Pinch and the Game Studio are made ready with their machine code as Theos is
+  built, where they were compiled at every opening (Pinch's first picture after 97 ms, not 191), and can be changed on Theos as its parts can:
+  their files are in the folder Theos source, `build` makes a changed one, tries it with what people
+  do in it in a made-up world, and the next one opened is yours. `build check` makes 57 parts and
+  programs now, in the same 9 seconds. What stands in for a window and a drive is one piece of code
+  for Linux and Theos (`src/pretend.rs`), so all 147 of the language's tests run on Theos, those
+  with windows too, and the 9 stepped through: `build test` makes 177 programs where it was 121.
+  The programs' scripts are held to what's drawn now, not only to the words: of 700 planted
+  mistakes 515 are noticed, where it was 219.
 - **Step 5: records and lists made and let go of by Bravo's own machine code** (2 January 2027).
   What a program makes has been Rust's to make, count and let go of since the first day: 122
   million askings in the largest run there is, the compiler compiling every Bravo file. Now
@@ -1948,8 +1958,8 @@ from here:
    same day:* better questions for the parts that read long data. Left: the PDF reader's, which
    want small files made for them, and the parts' whole checks.
 4. *Done 1 January 2027:* what was left of step 2: the parts the apps carry, a seal for Secure
-   Boot's sake, a switch in Settings. Left: the seal tried on a real computer (it needs the new
-   boot loader on the stick), and the programs Theos ships.
+   Boot's sake, a switch in Settings. *2 January 2027:* the programs Theos ships. Left: the seal tried
+   on a real computer.
 5. *Done 1 January 2027:* **step 4, the sources kept, compared and carried on Theos**: the
    Terminal's `history`. Left: trying it on a real computer, and the sources that aren't Bravo.
 6. *Done 1 January 2027, for the work the compiler does:* **step 5a, every instruction as
@@ -1965,8 +1975,8 @@ from here:
 questions checked, pushed and on the stick (*done*); (2) **an allocator in Bravo**, compiled to stand alone,
 held to the Rust one on recorded real requests, step 5b's first piece (*done*); (3) **records, then lists and
 texts, made and given back by Bravo's own machine code**, which is what makes the compiler
-quicker too (*done for records, lists and texts written out*); (4) the programs Theos ships, built on Theos (what's left of step 2); (5) more of
-the checks run on Theos (step 3); (6) everything checked on both Pis, pushed, and on the stick. If time
+quicker too (*done for records, lists and texts written out*); (4) the programs Theos ships, built on Theos (what's left of step 2) (*done*); (5) more of
+the checks run on Theos (step 3) (*done: all the language's tests, and the programs' scripts*); (6) everything checked on both Pis, pushed, and on the stick. If time
 runs short, (5) goes first, then (4).
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
@@ -2197,7 +2207,7 @@ under "Theos building itself".
 The compiler in Bravo takes a program from its text to its machine code, for ARM's
 processors and for a PC's, and what it makes is the same bytes as the Rust's, for every
 program in the repository (itself among them: it compiles itself) and for some 64,000 made
-up. Any of 49 parts of Theos, the compiler among them, can be changed on the computer Theos
+up. Any of 49 parts of Theos, the compiler among them, and its seven apps in Bravo can be changed on the computer Theos
 runs on, built there by that compiler, tried, and used; and what was changed is kept state by
 state, and carried to other computers and to the repository. Step 5 is begun: the kernel's
 memory is handed out by Bravo that has nothing under it.**
@@ -2377,8 +2387,8 @@ memory is handed out by Bravo that has nothing under it.**
    itself one of the parts that can be changed, and the Rust one gone from the kernel. **The
    same day**: the parts the apps carry (the PDF reader's two and the films'), so 48; what's
    kept sealed with a key of the computer's own, for Secure Boot's sake; a switch in Settings; a
-   part asked before it's used (step 3). Left: the programs Theos ships; the seal tried on a
-   real computer.
+   part asked before it's used (step 3). **The programs Theos ships since 2 January 2027**
+   ("The programs Theos ships, built on Theos", there). Left: the seal tried on a real computer.
 3. **The checks run on Theos.** `tools/bravotest` is 28,000 lines of Rust on Linux. The
    language's tests and each part's own checks become programs in Bravo that the
    Terminal runs (`selftest` today), with the files they read (made-up volumes, songs, films,
@@ -2386,7 +2396,8 @@ memory is handed out by Bravo that has nothing under it.**
    runs every check `bravotest` runs, and says the same. First: the language's 1,126 and
    the compiler's own (step 1's), so that step 2's `build` can refuse what doesn't pass. **Begun 1 January 2027** ("a part tried
    on Theos before it's used" in docs/development.md): some 7,800 questions picked from the
-   parts' checks, and 257 programs of the language's tests, asked by `build` and `build test`.
+   parts' checks, all 147 of the language's programs and those to be turned down, and what people do in
+   the programs Theos ships, asked by `build` and `build test`.
    They find 66 of 100 planted mistakes that they weren't picked by ("asked deeper", there). Left:
    the PDF reader's questions, and the checks' own made-up files and references.
 4. **Sources kept, compared and carried on Theos.** Writing Theos on Theos needs what git
@@ -2412,8 +2423,9 @@ memory is handed out by Bravo that has nothing under it.**
    - **b.** Memory in Bravo: records, lists, texts and tables made, counted and given back
      by code that is itself Bravo, on an allocator in Bravo. **Begun 2 January 2027**: the
      kernel's allocator for blocks over 4 KiB is Bravo with nothing under it ("the kernel's
-     memory handed out by Bravo" in docs/development.md). Next: records, lists and texts made
-     and let go of by machine code itself. After that the lists for small blocks (`memory.rs`),
+     memory handed out by Bravo" in docs/development.md), and records, lists and texts written
+     out are made and let go of by machine code itself. Next: texts put together, tables and
+     lists of bytes the same way. After that the lists for small blocks (`memory.rs`),
      and the apps' own memory (`tlsf.rs`, in `apps/sdk`).
    - **c.** Words for what only a kernel does, for parts the compiler knows are the
      kernel's: a processor's ports and registers, a device's memory, an interrupt answered,

@@ -57,9 +57,11 @@
     "Y"
     "Z"
     "#"
+    (drawn: 1a2e7e5c349c4981)
 [size 960 660]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: e4ac62cc94a24571)
 [at 400 130]
 [sound can_dictate()]
 [sound stop_saying()]
@@ -78,10 +80,12 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: 69b9269be40b0dd0)
 [at 170 180]
 [store open_file "missing.jpg"]
 [sound saying()]
     "missing.jpg isn't in Theos storage any more."
+    (drawn: 5c68f75a026b818d)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -137,6 +141,7 @@
     "Y"
     "Z"
     "#"
+    (drawn: 073a506960d61342)
 [at 400 230]
 [sound can_dictate()]
 [sound stop_saying()]
@@ -153,6 +158,8 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: 3a393ace1318e7cb)
 [closing]
 [sound saying()]
+    (drawn: 1be115bb0bab8798)
 [close]

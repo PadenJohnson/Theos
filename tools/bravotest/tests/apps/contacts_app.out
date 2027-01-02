@@ -3,7 +3,9 @@
     "+  Add someone"
     "Your address book is empty"
     "Click \"Add someone\" for family, friends, the doctor..."
+    (drawn: cf51dd8166e0caaa)
 [size 680 520]
+    (drawn: 9f64e2909a077d97)
 [at 100 485]
     "Someone new"
     "Name"
@@ -24,66 +26,99 @@
     "Tab or Enter: the next box"
     "Save"
     "Cancel"
+    (drawn: a94495660f758f4e)
 [at 600 480]
     "A name is "
     "needed."
+    (drawn: bd50304204ffd4ea)
 [key A]
     "A"
     "Tab or Enter: the next box"
+    (drawn: 7bae4aad12c8505a)
 [key n]
     "An"
+    (drawn: 8cf56039632d8b67)
 [key n]
     "Ann"
+    (drawn: 7333d04231ff382f)
 [key tab]
+    (drawn: e71e7816eb31fcc2)
 [key 5]
     "5"
+    (drawn: aa4a3ac4d69e4644)
 [key 5]
     "55"
+    (drawn: 828ed0f1728da154)
 [key 5]
     "555"
+    (drawn: f60b23e4bab40e95)
 [key 1]
     "5551"
+    (drawn: e0c11085077f1c09)
 [key 2]
     "55512"
+    (drawn: fafce91320887539)
 [key tab]
+    (drawn: 5da1ea5eb467fb22)
 [key tab]
+    (drawn: 35ed26e27879aeca)
 [key tab]
+    (drawn: b8dbf5636b305ae4)
 [key tab]
+    (drawn: 105379772ffbaef6)
 [key 6]
     "6"
+    (drawn: 2184e5fe517ae6a9)
 [key /]
     "6/"
+    (drawn: 7aa1493701483be9)
 [key 4]
     "6/4"
+    (drawn: e8ba5e5ab48c9acf)
 [key /]
     "6/4/"
+    (drawn: 754103db3d59682b)
 [key 1]
     "6/4/1"
+    (drawn: 5c8211d698f5f768)
 [key 9]
     "6/4/19"
+    (drawn: 60ba7373d27f9eb9)
 [key 4]
     "6/4/194"
+    (drawn: 4701c086af0ad37b)
 [key 5]
     "6/4/1945"
+    (drawn: 25e0f5ada2604685)
 [key tab]
+    (drawn: 563789d3fa4bd043)
 [key L]
     "L"
+    (drawn: d40bdc34fadded78)
 [key o]
     "Lo"
+    (drawn: 8c8bd2d1c4714fd6)
 [key v]
     "Lov"
+    (drawn: 158ad6aa1626f7d4)
 [key e]
     "Love"
+    (drawn: 87bb1449311d8da8)
 [key s]
     "Loves"
+    (drawn: 0908f2a60c6fe00b)
 [key enter]
     ""
+    (drawn: 9423f035e2e4accb)
 [key t]
     "t"
+    (drawn: b6e6497468f2f381)
 [key e]
     "te"
+    (drawn: f2b17542d13d73a8)
 [key a]
     "tea"
+    (drawn: de11e013659e9975)
 [at 600 480]
 [store write_file "Contacts.vcf"]
     | BEGIN:VCARD
@@ -104,6 +139,7 @@
     "year)"
     "Change"
     "Delete"
+    (drawn: f8f517df2f58686f)
 [at 100 485]
     "Someone new"
     "Name"
@@ -122,43 +158,63 @@
     "Tab or Enter: the next box"
     "Save"
     "Cancel"
+    (drawn: 3baf3dc16c91021c)
 [key Z]
     "Z"
+    (drawn: e5dc68c2b700281d)
 [key o]
     "Zo"
+    (drawn: f120f1cd57b9f703)
 [key e]
     "Zoe"
+    (drawn: 6ad5c026c6f8fca6)
 [key enter]
+    (drawn: 0a6c1c29bc47411d)
 [key 9]
     "9"
+    (drawn: f5a8d853f21086b3)
 [key enter]
+    (drawn: c08df10d20f5473e)
 [key enter]
+    (drawn: 26766b91e366916e)
 [key enter]
+    (drawn: 97026214cf363d70)
 [key enter]
+    (drawn: ce03374a714b621a)
 [key 1]
     "1"
+    (drawn: a9bb2bb2bd749f9a)
 [key 3]
     "13"
+    (drawn: e8994bfacb155cf8)
 [key /]
     "13/"
+    (drawn: 3b279431805b1707)
 [key 4]
     "13/4"
+    (drawn: 963429ccd22548de)
 [at 600 480]
     "That birthday "
     "isn't a date "
+    (drawn: f26f7595636e70eb)
 [key J]
     "13/4J"
     "Tab or Enter: the next box"
+    (drawn: bee08243ffdca400)
 [at 600 480]
     "That birthday "
     "isn't a date "
+    (drawn: 7e2aab8172ba5604)
 [key z]
     "13/4Jz"
     "Tab or Enter: the next box"
+    (drawn: e70d9f69143b7300)
 [key o]
     "13/4Jzo"
+    (drawn: 2aa7ff54f1a4a02f)
 [key a]
     "13/4Jzoa"
+    (drawn: ffed328463695d95)
 [key esc]
     "Type to find someone"
     "A"
@@ -171,6 +227,7 @@
     "tea"
     "Change"
     "Delete"
+    (drawn: f8f517df2f58686f)
 [key down]
 [key up]
 [at 490 480]
@@ -187,9 +244,12 @@
     "Tab or Enter: the next box"
     "Save"
     "Cancel"
+    (drawn: 1fc2aec147fe00d7)
 [at 500 130]
+    (drawn: e6155b534005aaf7)
 [key backspace]
     "5551"
+    (drawn: 704a6f9a56a25fd5)
 [at 600 480]
 [store write_file "Contacts.vcf"]
     | BEGIN:VCARD
@@ -208,11 +268,13 @@
     "year)"
     "Change"
     "Delete"
+    (drawn: bdfffac4326f415a)
 [at 600 480]
     "Delete Ann?"
     "You can undo it for a few seconds afterwards."
     "Delete"
     "Keep"
+    (drawn: 2088f9b724d96efa)
 [at 380 290]
 [store write_file "Contacts.vcf"]
     "No one yet"
@@ -220,6 +282,7 @@
     "Click \"Add someone\" for family, friends, the doctor..."
     "Ann deleted"
     "Undo"
+    (drawn: 0f5efa8aa6669a2b)
 [at 470 480]
 [store write_file "Contacts.vcf"]
     | BEGIN:VCARD
@@ -245,11 +308,13 @@
     "tea"
     "Change"
     "Delete"
+    (drawn: bdfffac4326f415a)
 [at 600 480]
     "Delete Ann?"
     "You can undo it for a few seconds afterwards."
     "Delete"
     "Keep"
+    (drawn: 2088f9b724d96efa)
 [at 380 290]
 [store write_file "Contacts.vcf"]
     "No one yet"
@@ -257,6 +322,7 @@
     "Click \"Add someone\" for family, friends, the doctor..."
     "Ann deleted"
     "Undo"
+    (drawn: 0f5efa8aa6669a2b)
 [key ctrl+z]
 [store write_file "Contacts.vcf"]
     | BEGIN:VCARD
@@ -282,5 +348,7 @@
     "tea"
     "Change"
     "Delete"
+    (drawn: bdfffac4326f415a)
 [open 2]
+    (drawn: 35d8c78b59b96e69)
 [closed]

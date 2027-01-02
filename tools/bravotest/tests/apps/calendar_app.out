@@ -57,11 +57,14 @@
     "Waxing crescent moon, 24% l…"
     "Nothing on this day."
     "Add an event"
+    (drawn: 5fef091e404b5d5e)
 [size 640 540]
     "Chr…"
     "Chr…"
     "New…"
+    (drawn: 94149cf8b7db54f3)
 [at 90 270]
+    (drawn: 65a57226ab69f75c)
 [at 90 270]
     "New event"
     "Monday, December 14, 2026"
@@ -84,12 +87,16 @@
     "1 day"
     "Save"
     "Cancel"
+    (drawn: 06a5f53272ca2f84)
 [key T]
     "T"
+    (drawn: 70bfe8843e6a46e8)
 [key e]
     "Te"
+    (drawn: 96b73ed7eee9bd81)
 [key a]
     "Tea"
+    (drawn: 6bcb9fc1fe3fe91f)
 [at 220 190]
     "-"
     "9:00 AM"
@@ -97,17 +104,24 @@
     "-15"
     "+15"
     "On time"
+    (drawn: 7cad9b38f11403e0)
 [at 410 190]
     "10:00 AM"
+    (drawn: 4cab02cd6cb85a55)
 [at 540 190]
     "10:15 AM"
+    (drawn: 630a02a16eb18ea1)
 [at 400 290]
+    (drawn: cabca1fc7fd3c785)
 [at 270 390]
+    (drawn: c1655bf04bfee349)
 [at 360 345]
+    (drawn: 86a08036bbde3a2d)
 [at 500 465]
 [store write_file "Calendar.txt"]
     | 2026-12-14|10:15|yearly|2;2|Tea
     "Tea"
+    (drawn: c8ef10426d5ec511)
 [at 500 130]
     "Change event"
     "Monday, December 14, 2026"
@@ -134,23 +148,28 @@
     "Save"
     "Delete"
     "Cancel"
+    (drawn: 5829ecb3423db1a5)
 [at 100 465]
 [store write_file "Calendar.txt"]
     "Nothing on this day."
     "\"Tea\" deleted"
     "Undo"
+    (drawn: 196cea92c971f474)
 [at 570 445]
 [store write_file "Calendar.txt"]
     | 2026-12-14|10:15|yearly|2;2|Tea
     "Tea"
     "10:15 AM"
     "Tea"
+    (drawn: c8ef10426d5ec511)
 [key right]
     "Tuesday"
     "December 15, 2026"
     "Nothing on this day."
+    (drawn: fea386be29cc82e0)
 [key down]
     "December 22, 2026"
+    (drawn: 615d0ac6d9984ff2)
 [wheel 100 200 -1]
     "January 2027"
     "27"
@@ -158,6 +177,7 @@
     "31"
     "Friday"
     "January 22, 2027"
+    (drawn: a156f12305896769)
 [key T]
     "December 2026"
     "Tea"
@@ -170,24 +190,30 @@
     "December 14, 2026"
     "10:15 AM"
     "Tea"
+    (drawn: c8ef10426d5ec511)
 [key down]
     "December 21, 2026"
     "Nothing on this day."
+    (drawn: 88b52cb1bd5498ae)
 [key right]
     "Tuesday"
     "December 22, 2026"
+    (drawn: 615d0ac6d9984ff2)
 [key right]
     "Wednesday"
     "December 23, 2026"
+    (drawn: 2e6ea2ca781d97ec)
 [key right]
     "Thursday"
     "December 24, 2026"
     "Holiday"
     "Christmas Eve"
+    (drawn: 8982191e0e401e63)
 [key right]
     "Friday"
     "December 25, 2026"
     "Christmas Day"
+    (drawn: 1d0ef098a28b0bcb)
 [key enter]
     "New event"
     "Friday, December 25, 2026"
@@ -210,12 +236,15 @@
     "1 day"
     "Save"
     "Cancel"
+    (drawn: 6a2e79e6d130f7e6)
 [key esc]
+    (drawn: 1d0ef098a28b0bcb)
 [at 300 35]
     "Monday"
     "December 14, 2026"
     "10:15 AM"
     "Tea"
+    (drawn: c8ef10426d5ec511)
 [at 250 35]
     "January 2027"
     "27"
@@ -224,4 +253,5 @@
     "Thursday"
     "January 14, 2027"
     "Nothing on this day."
+    (drawn: d8b6ef6a0931e17e)
 [closed]

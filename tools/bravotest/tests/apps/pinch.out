@@ -47,9 +47,11 @@
     "Y"
     "Z"
     "#"
+    (drawn: 98caebfbb8daf2e6)
 [size 960 660]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 004bd26107c4a611)
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -71,179 +73,266 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 3063879edda670f4)
 [key A]
     "A"
+    (drawn: 4bf0aff1b741d9f4)
 [key p]
     "Ap"
+    (drawn: 31931edb91481033)
 [key p]
     "App"
+    (drawn: 3446b3e5b6ae743d)
 [key l]
     "Appl"
+    (drawn: 70cc4bf477fea244)
 [key e]
     "Apple"
+    (drawn: 3fcf3d9f70aeb11c)
 [key  ]
     "Apple "
+    (drawn: 89cd12b9f40a0e2f)
 [key p]
     "Apple p"
+    (drawn: 5c635eebee8e46cc)
 [key i]
     "Apple pi"
+    (drawn: bf5023fbd09cd250)
 [key e]
     "Apple pie"
+    (drawn: fdacbbb577c16fb8)
 [at 830 258]
+    (drawn: 21585e528190bc32)
 [key tab]
+    (drawn: 3bfa9f601385be33)
 [key 8]
     "8"
+    (drawn: 32285ec6de295cc1)
 [key tab]
+    (drawn: df4b6fd317d8ee4c)
 [key 1]
     "1"
+    (drawn: f9883035810f76f7)
 [key  ]
     "1 "
+    (drawn: 7ba72ca64047753e)
 [key h]
     "1 h"
+    (drawn: 3fc709c5ce9c438c)
 [key o]
     "1 ho"
+    (drawn: 03ce0c9658e41c57)
 [key u]
     "1 hou"
+    (drawn: d70576b5136aadcc)
 [key r]
     "1 hour"
+    (drawn: 90abd1c762348066)
 [at 692 622]
     "What goes in it, an ingredient to a line."
     ""
     "‹  Back"
+    (drawn: 69c999da9b248ac9)
 [key 6]
     "6"
+    (drawn: ba5373249c4a2175)
 [key  ]
     "6 "
+    (drawn: 92a21a25783042dc)
 [key a]
     "6 a"
+    (drawn: bf306d971dd2cf5f)
 [key p]
     "6 ap"
+    (drawn: b924d373a2fc194d)
 [key p]
     "6 app"
+    (drawn: 3609414da18b32d5)
 [key l]
     "6 appl"
+    (drawn: 44ec35094b5d87ce)
 [key e]
     "6 apple"
+    (drawn: e6e188b230d10cae)
 [key s]
     "6 apples"
+    (drawn: ab47520663e29865)
 [key enter]
     ""
+    (drawn: 62b3d3e62f7d6100)
 [key 2]
     "2"
+    (drawn: c3b905c8978c1252)
 [key 0]
     "20"
+    (drawn: 3c606d0101a540e5)
 [key 0]
     "200"
+    (drawn: 5639ed94f925992f)
 [key  ]
     "200 "
+    (drawn: 8638546c3bc22507)
 [key g]
     "200 g"
+    (drawn: f98223706ca025fe)
 [key  ]
     "200 g "
+    (drawn: 7412cb58a3928cab)
 [key f]
     "200 g f"
+    (drawn: 785d4db53aeaa512)
 [key l]
     "200 g fl"
+    (drawn: d052539fa65ef328)
 [key o]
     "200 g flo"
+    (drawn: 7fb613f64add1515)
 [key u]
     "200 g flou"
+    (drawn: a631ba8d45c73d18)
 [key r]
     "200 g flour"
+    (drawn: debf595f9b18a9fa)
 [at 692 622]
     "What to do, a step to a line (Enter starts the next step)."
     ""
+    (drawn: f04c13a008af181c)
 [key P]
     "P"
+    (drawn: 00c7f1179d3199ec)
 [key e]
     "Pe"
+    (drawn: 8f096192fe2b65da)
 [key e]
     "Pee"
+    (drawn: 28a2f49b628970df)
 [key l]
     "Peel"
+    (drawn: ee4e7c5f7a997435)
 [key  ]
     "Peel "
+    (drawn: 98d1f3f24fe84db9)
 [key t]
     "Peel t"
+    (drawn: 326641a72b934f5e)
 [key h]
     "Peel th"
+    (drawn: cf82ac1e6be211a5)
 [key e]
     "Peel the"
+    (drawn: 2ba62dfac76e4258)
 [key  ]
     "Peel the "
+    (drawn: 9d5349772d29847a)
 [key a]
     "Peel the a"
+    (drawn: f66fb7e8a1d5d92d)
 [key p]
     "Peel the ap"
+    (drawn: 2437a5af30ff478d)
 [key p]
     "Peel the app"
+    (drawn: 665e05a0fac08d96)
 [key l]
     "Peel the appl"
+    (drawn: d002d4db7f7608c8)
 [key e]
     "Peel the apple"
+    (drawn: 714d13280931f81b)
 [key s]
     "Peel the apples"
+    (drawn: 68a4fed03ac34294)
 [key .]
     "Peel the apples."
+    (drawn: 277ecd47a0d191d6)
 [key enter]
     ""
+    (drawn: cf4118343b811139)
 [key B]
     "B"
+    (drawn: 9dffc9c8bf4d3d61)
 [key a]
     "Ba"
+    (drawn: d921efa77016b42d)
 [key k]
     "Bak"
+    (drawn: f580ef047e622b46)
 [key e]
     "Bake"
+    (drawn: 05829e0e423cab65)
 [key  ]
     "Bake "
+    (drawn: 9869544545b565ab)
 [key f]
     "Bake f"
+    (drawn: f42a798b758a6ba8)
 [key o]
     "Bake fo"
+    (drawn: 58c317b0b7175936)
 [key r]
     "Bake for"
+    (drawn: 945e0ec408fd3146)
 [key  ]
     "Bake for "
+    (drawn: 6e337df36cdc7546)
 [key 4]
     "Bake for 4"
+    (drawn: ef05811d64e0c0d8)
 [key 0]
     "Bake for 40"
+    (drawn: f35b3ad1814bf73c)
 [key  ]
     "Bake for 40 "
+    (drawn: 1e2e9d4484daf5f7)
 [key m]
     "Bake for 40 m"
+    (drawn: acbeebb157c307cc)
 [key i]
     "Bake for 40 mi"
+    (drawn: 910c46539e21f9ad)
 [key n]
     "Bake for 40 min"
+    (drawn: 2f77e3e5d3b3bf69)
 [key u]
     "Bake for 40 minu"
+    (drawn: 02cf738e140e0d06)
 [key t]
     "Bake for 40 minut"
+    (drawn: 4d9da23b34b887cf)
 [key e]
     "Bake for 40 minute"
+    (drawn: 64ca8ac8ae1ca758)
 [key s]
     "Bake for 40 minutes"
+    (drawn: 895cbec015e7e7f6)
 [key .]
     "Bake for 40 minutes."
+    (drawn: 21dad775f648b9d4)
 [at 692 622]
     "Where it's from, who likes it, what to change next time."
     ""
+    (drawn: 35b6d0457eb5cf6f)
 [key G]
     "G"
+    (drawn: 2e5c3aeb4873cc0e)
 [key r]
     "Gr"
+    (drawn: 7431a91a16215669)
 [key a]
     "Gra"
+    (drawn: a87689a56eacbb8c)
 [key n]
     "Gran"
+    (drawn: c5e127acb2b90aa8)
 [key ']
     "Gran'"
+    (drawn: cfd82ac1ba193a25)
 [key s]
     "Gran's"
+    (drawn: 0716a5f9a5aac5dd)
 [key .]
     "Gran's."
+    (drawn: e4410b8753d26554)
 [at 692 622]
     "+  Add a photo"
     "+  Add a film"
@@ -251,12 +340,14 @@
     "+  Add a document"
     "They stay where they are in Theos storage (Photos, Videos, Music, Documents); the recipe keeps their names."
     "The first photo is the one the book shows. A press on a name takes it off."
+    (drawn: 129250485469970f)
 [at 115 154]
 [sound stop_saying()]
     "Apple pie.jpg"
     "Sunday roast.jpg"
     "Choose a photo"
     "Type to find one by its name"
+    (drawn: 4207e48594ff37b5)
 [at 100 120]
     "A new recipe"
     "1  What it is"
@@ -275,12 +366,14 @@
     "‹  Back"
     "Next  ›"
     "Save recipe"
+    (drawn: 28c158ce90cb709e)
 [at 115 400]
 [sound stop_saying()]
     "Apple pie from the web.pdf"
     "Shopping list.txt"
     "Choose a document"
     "Type to find one by its name"
+    (drawn: 4c47db2421d08d61)
 [at 300 96]
     "A new recipe"
     "1  What it is"
@@ -300,6 +393,7 @@
     "‹  Back"
     "Next  ›"
     "Save recipe"
+    (drawn: aebe9fec690a171c)
 [at 692 622]
     "What it goes well with: a side, a drink, a sauce. Type one and press Add, or press one below."
     ""
@@ -310,26 +404,36 @@
     "+ Whipped cream"
     "+ Coffee"
     "+ Tea"
+    (drawn: 3dc5806d7f4dd70a)
 [key C]
     "C"
+    (drawn: 9b38cd2907ab2be7)
 [key u]
     "Cu"
+    (drawn: 331e92d85fca50fb)
 [key s]
     "Cus"
+    (drawn: 1336e7fce7b75a36)
 [key t]
     "Cust"
+    (drawn: 21706859d140d40a)
 [key a]
     "Custa"
+    (drawn: 4c473d9130d42217)
 [key r]
     "Custar"
+    (drawn: 2a6bcd1a15e97892)
 [key d]
     "Custard"
+    (drawn: ca9789f1065f6c39)
 [key enter]
     ""
     "It goes with (a press takes one off):"
     "Custard  ×"
+    (drawn: 36032c7f7c16ddf5)
 [at 410 337]
     "Coffee  ×"
+    (drawn: c9d8db391d84c149)
 [at 835 622]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -383,8 +487,10 @@
     "Change"
     "Delete"
     "Saved"
+    (drawn: 984f317ba11d8c85)
 [at 100 356]
 [sound saying()]
+    (drawn: c3bcdf75936787ed)
 [at 460 390]
 [store open_file "Apple pie from the web.pdf"]
 [sound saying()]
@@ -392,6 +498,7 @@
 [sound saying()]
 [sound say("Apple pie.\nYou need:\n6 apples.\n200 g flour.\nStep 1. Peel the apples.\nStep 2. Bake for 40 minutes.")]
 [sound saying()]
+    (drawn: b5d7f8e87c41676b)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -445,6 +552,7 @@
     "Y"
     "Z"
     "#"
+    (drawn: 1d334f7ea5bfc5c9)
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -466,37 +574,54 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 3063879edda670f4)
 [key V]
     "V"
+    (drawn: 8af78c315154a0a7)
 [key a]
     "Va"
+    (drawn: 8966ad05013de66d)
 [key n]
     "Van"
+    (drawn: e8f551f427515229)
 [key i]
     "Vani"
+    (drawn: cd5daf7dac81b8ff)
 [key l]
     "Vanil"
+    (drawn: 9e7fab2808f1f8f8)
 [key l]
     "Vanill"
+    (drawn: db57114947d9dc5f)
 [key a]
     "Vanilla"
+    (drawn: 1c2b28c3a22fc825)
 [key  ]
     "Vanilla "
+    (drawn: e5c2a5dffaa57030)
 [key c]
     "Vanilla c"
+    (drawn: 3e561ac0fde03816)
 [key u]
     "Vanilla cu"
+    (drawn: a8901b6f23cba96e)
 [key s]
     "Vanilla cus"
+    (drawn: 5fd825426d8bd563)
 [key t]
     "Vanilla cust"
+    (drawn: bd6f5a03127be134)
 [key a]
     "Vanilla custa"
+    (drawn: 59d173e318d1bd05)
 [key r]
     "Vanilla custar"
+    (drawn: 2a345aff85ace1dc)
 [key d]
     "Vanilla custard"
+    (drawn: 6d586351b3e16ceb)
 [at 460 300]
+    (drawn: bb7e6b05b7490f2a)
 [at 835 622]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -548,6 +673,7 @@
     "Change"
     "Delete"
     "Saved"
+    (drawn: a5e87bb801cae113)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -605,6 +731,7 @@
     "Y"
     "Z"
     "#"
+    (drawn: d2fbe67c8f682c39)
 [at 940 534]
 [sound can_dictate()]
 [sound can_dictate()]
@@ -613,6 +740,7 @@
 [sound can_dictate()]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 082946e61d87266c)
 [at 100 90]
 [sound can_dictate()]
 [sound can_dictate()]
@@ -622,30 +750,37 @@
     ""
     "Sauces and preserves"
     "V"
+    (drawn: d2fbe67c8f682c39)
 [key c]
 [sound can_dictate()]
 [sound dictating()]
     "c|"
+    (drawn: 066a0ef77aee1b8e)
 [key u]
 [sound can_dictate()]
 [sound dictating()]
     "cu|"
+    (drawn: f82e159328b7959a)
 [key s]
 [sound can_dictate()]
 [sound dictating()]
     "cus|"
+    (drawn: f7e9e4ec6c3d047e)
 [key t]
 [sound can_dictate()]
 [sound dictating()]
     "cust|"
+    (drawn: 2889d902ed0b686e)
 [key r]
 [sound can_dictate()]
 [sound dictating()]
     "custr|"
+    (drawn: f2f7d2370cc1e055)
 [key d]
 [sound can_dictate()]
 [sound dictating()]
     "custrd|"
+    (drawn: d0a762f58078c485)
 [key esc]
 [sound can_dictate()]
 [sound dictating()]
@@ -655,34 +790,42 @@
     "Desserts"
     "A"
     "V"
+    (drawn: d2fbe67c8f682c39)
 [key c]
 [sound can_dictate()]
 [sound dictating()]
     "c|"
+    (drawn: 066a0ef77aee1b8e)
 [key u]
 [sound can_dictate()]
 [sound dictating()]
     "cu|"
+    (drawn: f82e159328b7959a)
 [key s]
 [sound can_dictate()]
 [sound dictating()]
     "cus|"
+    (drawn: f7e9e4ec6c3d047e)
 [key t]
 [sound can_dictate()]
 [sound dictating()]
     "cust|"
+    (drawn: 2889d902ed0b686e)
 [key a]
 [sound can_dictate()]
 [sound dictating()]
     "custa|"
+    (drawn: 001abb8ce7d8c388)
 [key r]
 [sound can_dictate()]
 [sound dictating()]
     "custar|"
+    (drawn: 5c5011efce2e1026)
 [key d]
 [sound can_dictate()]
 [sound dictating()]
     "custard|"
+    (drawn: 568e3943994892d8)
 [key enter]
 [sound stop_saying()]
 [sound saying()]
@@ -696,6 +839,7 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: b62abd1f2e0adc79)
 [key esc]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -751,12 +895,14 @@
     "Y"
     "Z"
     "#"
+    (drawn: 568e3943994892d8)
 [key esc]
 [sound can_dictate()]
 [sound dictating()]
     "Type to find a recipe"
     "A"
     "V"
+    (drawn: d2fbe67c8f682c39)
 [at 400 130]
 [sound can_dictate()]
 [sound stop_saying()]
@@ -783,6 +929,7 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: 35bbc91f2828ebda)
 [at 430 592]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -824,6 +971,7 @@
     | 
 [sound saying()]
     "Vanilla custard"
+    (drawn: 79fda685a56d786a)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -880,24 +1028,28 @@
     "Y"
     "Z"
     "#"
+    (drawn: ae22e8595578dfdb)
 [at 100 487]
 [sound can_dictate()]
 [sound can_dictate()]
 [sound dictating()]
     "goes with Custard, Coffee, Vanilla custard"
     "goes with Apple pie"
+    (drawn: 57800f4df8721f2f)
 [at 100 90]
 [sound can_dictate()]
 [sound can_dictate()]
 [sound dictating()]
     "1 hour"
     ""
+    (drawn: ae22e8595578dfdb)
 [at 880 30]
 [sound stop_saying()]
     "Apple pie from the web.pdf"
     "Choose the web page's PDF"
     "Type to find one by its name"
     "Cancel"
+    (drawn: eed68dc83d4ce012)
 [at 300 96]
     "What each line of the page is"
     "Ingredient"
@@ -936,15 +1088,22 @@
     "Bramley apples are best. Serve warm with custard."
     "Lines 5 to 21 of 24"
     "Next  ›"
+    (drawn: 5d2334f4ba66b22f)
 [key 3]
+    (drawn: 2d4111c49c8945d9)
 [at 300 157]
     "Comment"
+    (drawn: 5c9f6c10680bc530)
 [drag 300 183]
     "Comment"
+    (drawn: 9153aa84b3212a26)
 [drag 300 209]
     "Comment"
+    (drawn: 83ea61456982eaa3)
 [key 4]
+    (drawn: 89fc3ae40626f1c1)
 [at 300 157]
+    (drawn: e409f4d02488a6e2)
 [at 835 622]
 [sound stop_saying()]
     "From the web page: look it over"
@@ -975,6 +1134,7 @@
     ""
     "For example \"45 minutes\""
     "Save recipe"
+    (drawn: 87829cabaf4bb7a6)
 [at 835 622]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -1071,12 +1231,14 @@
     "Change"
     "Delete"
     "Saved"
+    (drawn: b1a6769c70cbfb3c)
 [at 880 30]
 [sound saying()]
     "Delete \"Grandma's Apple Pie\"?"
     "Its photos and files stay in Theos storage."
     "Delete"
     "Keep it"
+    (drawn: bfff6a8646bf824f)
 [at 400 366]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -1172,6 +1334,7 @@
     "Z"
     "#"
     "Deleted \"Grandma's Apple Pie\".  Press here to …"
+    (drawn: cae13ce04d6496f5)
 [at 480 620]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -1265,6 +1428,7 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: e306d476e99340e0)
 [at 760 30]
 [sound stop_saying()]
     "Change the recipe"
@@ -1294,17 +1458,24 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 9176cc81e2745b19)
 [key end]
+    (drawn: 7197640fc806b113)
 [key  ]
     "Grandma's Apple Pie "
+    (drawn: 0e22c9f905c3710c)
 [key t]
     "Grandma's Apple Pie t"
+    (drawn: de10051a86cae33b)
 [key a]
     "Grandma's Apple Pie ta"
+    (drawn: 4dcb8bb6343d3414)
 [key r]
     "Grandma's Apple Pie tar"
+    (drawn: 220a4de4c67ca4b6)
 [key t]
     "Grandma's Apple Pie tart"
+    (drawn: 2b3b43e39655df8d)
 [at 835 622]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -1401,6 +1572,7 @@
     "Change"
     "Delete"
     "Saved"
+    (drawn: 6990f64c0293f54d)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -1460,34 +1632,42 @@
     "Y"
     "Z"
     "#"
+    (drawn: 3e23357f21ec977f)
 [key v]
 [sound can_dictate()]
 [sound dictating()]
     "v|"
+    (drawn: d86b827c172500da)
 [key a]
 [sound can_dictate()]
 [sound dictating()]
     "va|"
+    (drawn: b2d75110f05108be)
 [key n]
 [sound can_dictate()]
 [sound dictating()]
     "van|"
+    (drawn: d23ba0fe1b7a8a96)
 [key i]
 [sound can_dictate()]
 [sound dictating()]
     "vani|"
+    (drawn: fe38b0dd0d4fdc6e)
 [key l]
 [sound can_dictate()]
 [sound dictating()]
     "vanil|"
+    (drawn: 33ebaabc2cef31f8)
 [key l]
 [sound can_dictate()]
 [sound dictating()]
     "vanill|"
+    (drawn: 9fa9f44a60788ba6)
 [key a]
 [sound can_dictate()]
 [sound dictating()]
     "vanilla|"
+    (drawn: a28750db9393a662)
 [key enter]
 [sound stop_saying()]
 [sound saying()]
@@ -1501,6 +1681,7 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: 774e7532abeb559f)
 [at 760 30]
 [sound stop_saying()]
     "Change the recipe"
@@ -1530,19 +1711,27 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: e067bc15c5013e3a)
 [key end]
+    (drawn: 762ac69c1f4d6916)
 [key  ]
     "Vanilla custard "
+    (drawn: a5d5a9624a2f6593)
 [key s]
     "Vanilla custard s"
+    (drawn: 9254a2520dd2799f)
 [key a]
     "Vanilla custard sa"
+    (drawn: 349f360d54da1db9)
 [key u]
     "Vanilla custard sau"
+    (drawn: 6c2d08e8d092ff9f)
 [key c]
     "Vanilla custard sauc"
+    (drawn: 6bc78f1b8975ac77)
 [key e]
     "Vanilla custard sauce"
+    (drawn: b85faf7efb3297fd)
 [at 835 622]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -1620,6 +1809,7 @@
     "Change"
     "Delete"
     "Saved"
+    (drawn: 5efec22b02081237)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -1681,25 +1871,30 @@
     "Y"
     "Z"
     "#"
+    (drawn: dabc7318d720cd11)
 [key esc]
 [sound can_dictate()]
 [sound dictating()]
 [closing]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: eee32a5eaa0e3532)
 [closed]
 [opened again]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 4d475fa38abf26d8)
 [size 960 660]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: eee32a5eaa0e3532)
 [at 100 487]
 [sound can_dictate()]
 [sound can_dictate()]
 [sound dictating()]
     "goes with Custard, Coffee, Vanilla custard sauce"
     "goes with Apple pie"
+    (drawn: b2ee29125d9fc421)
 [at 100 90]
 [sound can_dictate()]
 [sound can_dictate()]
@@ -1711,6 +1906,7 @@
     ""
     "Desserts"
     "G"
+    (drawn: dabc7318d720cd11)
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -1730,16 +1926,22 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 3063879edda670f4)
 [key T]
     "T"
+    (drawn: f7e728925b806c91)
 [key o]
     "To"
+    (drawn: b83090d59ad72ab9)
 [key a]
     "Toa"
+    (drawn: 1c7ba5c2a1c85bae)
 [key s]
     "Toas"
+    (drawn: 0304ed682b951248)
 [key t]
     "Toast"
+    (drawn: ec2a4cb8e6bbff3d)
 [wait 3]
 [the clock comes round: every 2 seconds]
 [store write_file "Pinch draft.txt"]
@@ -1758,19 +1960,26 @@
     | 
     | Comments:
     | 
+    (drawn: 82d05302ea868eb5)
 [at 692 622]
     "What goes in it, an ingredient to a line."
     "‹  Back"
+    (drawn: 69c999da9b248ac9)
 [key B]
     "B"
+    (drawn: b7b7a1729df82fc9)
 [key r]
     "Br"
+    (drawn: f65d72fbb9786ad2)
 [key e]
     "Bre"
+    (drawn: b1892e4c1cfbf20d)
 [key a]
     "Brea"
+    (drawn: 06bb474dbf062684)
 [key d]
     "Bread"
+    (drawn: 7a3566d43802690a)
 [closing]
 [store write_file "Pinch draft.txt"]
     | Changing: 
@@ -1789,6 +1998,7 @@
     | 
     | Comments:
     | 
+    (drawn: cc0425c5c1b4e544)
 [closed]
 [opened again]
 [sound can_dictate()]
@@ -1857,9 +2067,11 @@
     "#"
     "You were writing \"Toast\": press here to go on."
     "Throw it away"
+    (drawn: 5dcfc489c107e0a7)
 [size 960 660]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 1350c27e532335a1)
 [at 400 622]
 [sound stop_saying()]
     "A new recipe"
@@ -1879,6 +2091,7 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 1b5118694d184ad1)
 [at 835 622]
 [store write_file "Pinch.txt"]
     | A pinch of me
@@ -1966,6 +2179,7 @@
     "Change"
     "Delete"
     "Saved"
+    (drawn: 4f053f2c1604c09c)
 [at 90 30]
 [sound stop_saying()]
 [sound can_dictate()]
@@ -2034,6 +2248,7 @@
     "Y"
     "Z"
     "#"
+    (drawn: 75bda08498dec771)
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -2052,14 +2267,19 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 3063879edda670f4)
 [key S]
     "S"
+    (drawn: 677091be2f6e6e92)
 [key o]
     "So"
+    (drawn: 97b6fed918c6ff50)
 [key u]
     "Sou"
+    (drawn: 2cdf4772bb79ebc1)
 [key p]
     "Soup"
+    (drawn: fc6c0ee05f08e130)
 [wait 3]
 [the clock comes round: every 2 seconds]
 [store write_file "Pinch draft.txt"]
@@ -2078,6 +2298,7 @@
     | 
     | Comments:
     | 
+    (drawn: 5954f291b3c1de93)
 [at 95 622]
 [store write_file "Pinch draft.txt"]
 [sound stop_saying()]
@@ -2138,16 +2359,20 @@
     "Y"
     "Z"
     "#"
+    (drawn: 75bda08498dec771)
 [closing]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: b5ab4aed8563ad82)
 [closed]
 [opened again]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 263e3c272aae5c80)
 [size 960 660]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: b5ab4aed8563ad82)
 [at 750 30]
 [sound stop_saying()]
     "A new recipe"
@@ -2166,15 +2391,20 @@
     "Cancel"
     "Next  ›"
     "Save recipe"
+    (drawn: 3063879edda670f4)
 [wait 3]
 [the clock comes round: every 2 seconds]
+    (drawn: 163a333240958198)
 [at 692 622]
     "What goes in it, an ingredient to a line."
     "‹  Back"
+    (drawn: 69c999da9b248ac9)
 [wait 3]
 [the clock comes round: every 2 seconds]
+    (drawn: e1a31546cb358f75)
 [the clock comes round: every 2 seconds]
 [closing]
+    (drawn: 31ea47bd5cdc6f20)
 [closed]
 [opened again]
 [sound can_dictate()]
@@ -2246,9 +2476,11 @@
     "Y"
     "Z"
     "#"
+    (drawn: 263e3c272aae5c80)
 [size 960 660]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: b5ab4aed8563ad82)
 [at 647 32]
 [sound can_dictate()]
 [sound dictating()]
@@ -2257,23 +2489,28 @@
 [sound can_dictate()]
 [sound dictating()]
     "Say what you're looking for"
+    (drawn: 3135da38e68532d2)
 [key p]
 [sound can_dictate()]
 [sound dictating()]
     "p|"
+    (drawn: 3f89cb059ec0c978)
 [key i]
 [sound can_dictate()]
 [sound dictating()]
     "pi|"
+    (drawn: 77bf0edb9800ebae)
 [key e]
 [sound can_dictate()]
 [sound dictating()]
     "pie|"
+    (drawn: ad3f6f2f28eb8d10)
 [wait 3]
 [the clock comes round: every 2 seconds]
 [sound dictating()]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 7925bb208a95355c)
 [key t]
 [sound can_dictate()]
 [sound dictating()]
@@ -2282,10 +2519,12 @@
     "t|"
     "Other"
     "T"
+    (drawn: 66620c4380ce3303)
 [key o]
 [sound can_dictate()]
 [sound dictating()]
     "to|"
+    (drawn: b97f98e87081416a)
 [at 647 32]
 [sound can_dictate()]
 [sound dictating()]
@@ -2293,10 +2532,12 @@
 [sound dictating()]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 340cb043793714f6)
 [wait 3]
 [the clock comes round: every 2 seconds]
 [sound can_dictate()]
 [sound dictating()]
+    (drawn: 75c63680beff8e3a)
 [the clock comes round: every 2 seconds]
 [sound can_dictate()]
 [sound dictating()]
@@ -2304,6 +2545,7 @@
 [sound can_dictate()]
 [sound dictating()]
     "toa|"
+    (drawn: 24787ac7c8eca99c)
 [key esc]
 [sound can_dictate()]
 [sound dictating()]
@@ -2323,6 +2565,7 @@
     "G"
     "T"
     "V"
+    (drawn: 75bda08498dec771)
 [at 647 32]
 [sound can_dictate()]
 [sound dictating()]
@@ -2331,18 +2574,22 @@
 [sound can_dictate()]
 [sound dictating()]
     "Say what you're looking for"
+    (drawn: 3135da38e68532d2)
 [key p]
 [sound can_dictate()]
 [sound dictating()]
     "p|"
+    (drawn: 3f89cb059ec0c978)
 [key i]
 [sound can_dictate()]
 [sound dictating()]
     "pi|"
+    (drawn: 77bf0edb9800ebae)
 [key e]
 [sound can_dictate()]
 [sound dictating()]
     "pie|"
+    (drawn: ad3f6f2f28eb8d10)
 [key enter]
 [sound stop_saying()]
 [sound stop_dictating()]
@@ -2367,9 +2614,12 @@
     "Read aloud"
     "Change"
     "Delete"
+    (drawn: 63c66311ef880036)
 [wait 3]
 [the clock comes round: every 2 seconds]
 [sound saying()]
+    (drawn: d6fa86044c956212)
 [closing]
 [sound saying()]
+    (drawn: dc6630a9e590131d)
 [closed]

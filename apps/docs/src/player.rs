@@ -48,52 +48,28 @@ pub fn shown_name(file: &str) -> &str {
     }
 }
 
-/// The apps of Theos's own that are written in Bravo: each one's name, its text
-/// (`apps/bravo`), the files it keeps where Theos keeps its own rather than in a folder of
-/// its own (the Clock's alarms, which Theos rings), and the Bravo files it uses (`use`),
-/// which Theos carries with it (the Clock's `alarms`, which is the kernel's too: one file
-/// reads Clock.txt for both), in the order the desktop numbers them when it starts this
-/// program for one (`BUILT_FROM` and on).
+/// The apps of Theos's own that are written in Bravo: each one's name, its file's in
+/// `apps/bravo` (Theos has it made ready, and hands it over when it's opened: the one it came
+/// with, or the one built on this computer, `src/own.rs`), and the files it keeps where Theos
+/// keeps its own rather than in a folder of its own (the Clock's alarms, which Theos rings), in
+/// the order the desktop numbers them when it starts this program for one (`BUILT_FROM` and on).
 pub const BUILT: [Built; 7] = [
-    ("Calculator", include_str!("../../bravo/calculator.bravo"), &[], &[]),
-    ("Game Studio", include_str!("../../bravo/studio.bravo"), &[], &[]),
-    ("Clock", include_str!("../../bravo/clock.bravo"), &["Clock.txt"], &[("alarms", include_str!("../../../src/parts/alarms.bravo"))]),
-    // (Notes.txt is each person's own: `~`. The notes file is read with the kernel's part,
-    // which the search uses too; the box a note is written in is the apps' own.)
-    (
-        "Notes",
-        include_str!("../../bravo/notes_app.bravo"),
-        &["~Notes.txt"],
-        &[("notes", include_str!("../../../src/parts/notes.bravo")), ("fuzzy", include_str!("../../../src/parts/fuzzy.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
-    ),
-    // (Contacts.vcf, each person's own, read and written with the kernel's part.)
-    (
-        "Contacts",
-        include_str!("../../bravo/contacts_app.bravo"),
-        &["~Contacts.vcf"],
-        &[("contacts", include_str!("../../../src/parts/contacts.bravo")), ("fuzzy", include_str!("../../../src/parts/fuzzy.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
-    ),
-    // (Calendar.txt with the kernel's part, which rings the reminders and says what's on
-    // under the clock; the birthdays from Contacts.vcf.)
-    (
-        "Calendar",
-        include_str!("../../bravo/calendar_app.bravo"),
-        &["~Calendar.txt", "~Contacts.vcf"],
-        &[("calendar", include_str!("../../../src/parts/calendar.bravo")), ("contacts", include_str!("../../../src/parts/contacts.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
-    ),
+    ("Calculator", "calculator", &[]),
+    ("Game Studio", "studio", &[]),
+    ("Clock", "clock", &["Clock.txt"]),
+    // (Notes.txt is each person's own: `~`.)
+    ("Notes", "notes_app", &["~Notes.txt"]),
+    ("Contacts", "contacts_app", &["~Contacts.vcf"]),
+    // (And the birthdays from Contacts.vcf.)
+    ("Calendar", "calendar_app", &["~Calendar.txt", "~Contacts.vcf"]),
     // (Pinch.txt, the household's cook book (`~`: each person's own where Settings says so:
-    // `people::own_file_of`), read and written with `recipes.bravo`, and a
-    // recipe that's being written, kept in a file of its own until it's saved; the photos
-    // and other files that go with a recipe stay where they are in Theos storage.)
-    (
-        "Pinch",
-        include_str!("../../bravo/pinch.bravo"),
-        &["~Pinch.txt", "~Pinch draft.txt"],
-        &[("recipes", include_str!("../../bravo/recipes.bravo")), ("fuzzy", include_str!("../../../src/parts/fuzzy.bravo")), ("writing", include_str!("../../bravo/writing.bravo"))],
-    ),
+    // `people::own_file_of`), and a recipe that's being written, kept in a file of its own until
+    // it's saved; the photos and other files that go with a recipe stay where they are in Theos
+    // storage.)
+    ("Pinch", "pinch", &["~Pinch.txt", "~Pinch draft.txt"]),
 ];
 
-pub type Built = (&'static str, &'static str, &'static [&'static str], &'static [(&'static str, &'static str)]);
+pub type Built = (&'static str, &'static str, &'static [&'static str]);
 pub const BUILT_FROM: u64 = 10;
 
 /// Where the program is kept, to read it again from (it may have been changed in Bravo
@@ -102,9 +78,8 @@ enum Kept {
     /// In Theos storage: the folder, and the file's name.
     Library(DirEntry, String),
     Usb(u32, usize, DirEntry),
-    /// One of Theos's own (`BUILT`): its text, the files Theos keeps for it, and the
-    /// Bravo files it uses.
-    Built(&'static str, &'static [&'static str], &'static [(&'static str, &'static str)]),
+    /// One of Theos's own (`BUILT`): its file's name, and the files Theos keeps for it.
+    Built(&'static str, &'static [&'static str]),
 }
 
 pub struct Player {
@@ -134,9 +109,9 @@ impl Player {
 
     /// One of Theos's own apps that's written in Bravo (which of `BUILT`): it runs at once.
     pub fn open_built(&mut self, which: usize, storage: &mut Storage, usb: &mut Usb) {
-        let Some((name, text, theirs, uses)) = BUILT.get(which) else { return };
+        let Some((name, file, theirs)) = BUILT.get(which) else { return };
         self.name = String::from(*name);
-        self.kept = Some(Kept::Built(text, theirs, uses));
+        self.kept = Some(Kept::Built(file, theirs));
         self.run(storage, usb);
     }
 
@@ -205,8 +180,7 @@ impl Player {
                 storage.read_file(usb, &entry).map_err(|e| String::from(e.message()))?
             }
             Some(Kept::Usb(drive, vol, entry)) => usb.read_file(*drive, *vol, entry).map_err(|e| String::from(e.message()))?,
-            Some(Kept::Built(text, ..)) => return Ok(String::from(*text)),
-            None => return Err(String::from("There's no program here to run.")),
+            Some(Kept::Built(..)) | None => return Err(String::from("There's no program here to run.")),
         };
         if bytes.len() > 2 * 1024 * 1024 {
             return Err(String::from("It's too big to be a Bravo program (over 2 MB)."));
@@ -218,6 +192,16 @@ impl Player {
     /// Read the program, check it and start it (again).
     pub fn run(&mut self, storage: &mut Storage, usb: &mut Usb) {
         self.stage.forget();
+        // (One of Theos's own is ready as it is.)
+        if let Some(Kept::Built(file, theirs)) = self.kept {
+            match crate::bravorun::shipped(file) {
+                // (It's as it was when it was last used, `Stage::start_used`, which it keeps with
+                // the person's own files.)
+                Some(code) => self.started(code, theirs, Some(format!("{} as it was.txt", self.name)), 0),
+                None => self.say("Theos couldn't read it back", true),
+            }
+            return;
+        }
         let source = match self.read(storage, usb) {
             Ok(s) => s,
             Err(why) => return self.say(&why, true),
@@ -225,28 +209,10 @@ impl Player {
         // (The program's other files are beside it.)
         let beside = match &self.kept {
             Some(Kept::Library(dir, _)) => crate::bravorun::Beside::Folder(dir.clone()),
-            Some(Kept::Built(_, _, uses)) => crate::bravorun::Beside::Carried(uses),
             _ => crate::bravorun::Beside::Nowhere("a program started from a drive can't use other files from there yet (copy its folder into Theos storage)"),
         };
-        // (One of Theos's own goes by no file name of its own: Notes uses the kernel's
-        // `notes`, which its name would otherwise be taken for.)
-        let own = if self.built() { "" } else { self.name.as_str() };
-        match crate::bravorun::made_ready(&source, own, &beside, false) {
-            Ok(code) => {
-                let theirs = match &self.kept {
-                    Some(Kept::Built(_, theirs, _)) => *theirs,
-                    _ => &[],
-                };
-                // (Opened to be used: it's as it was when it was last used, `Stage::
-                // start_used`. One of Theos's own keeps that with the person's own files.)
-                let own = self.built().then(|| format!("{} as it was.txt", self.name));
-                self.stage.start_used(code, &self.name, theirs, Some(own));
-                // (How long making it ready took, for the log: a program is made ready the
-                // first time it's opened, and taken as it was after that.)
-                theos_app::log(&format!("bravo: {} {} ({} lines)", self.name, crate::bravorun::last_made(), source.lines().count()));
-                self.state = (String::from("Running"), false);
-                self.going = true;
-            }
+        match crate::bravorun::made_ready(&source, &self.name, &beside, false) {
+            Ok(code) => self.started(code, &[], None, source.lines().count()),
             Err(problems) => {
                 for p in &problems {
                     let at = crate::bravorun::place(&p.file, p.line);
@@ -255,6 +221,18 @@ impl Player {
                 self.say("It can't run until it's put right (Open in Bravo shows where)", true);
             }
         }
+    }
+
+    /// The program is ready, and started, as it was when it was last used. (`own`: where it
+    /// keeps that, if not in its folder; `lines`: how long its text is, if it was made from it.)
+    fn started(&mut self, code: crate::bravo::code::Code, theirs: &'static [&'static str], own: Option<String>, lines: usize) {
+        self.stage.start_used(code, &self.name, theirs, Some(own));
+        // (How long making it ready took, for the log: a program is made ready the first time
+        // it's opened, and taken as it was after that.)
+        let long = if lines > 0 { format!(" ({} lines)", lines) } else { String::new() };
+        theos_app::log(&format!("bravo: {} {}{}", self.name, crate::bravorun::last_made(), long));
+        self.state = (String::from("Running"), false);
+        self.going = true;
     }
 
     /// Theos changed a file it keeps for the program (the Clock's alarms: one that rang
@@ -440,6 +418,13 @@ impl Player {
         }
         if self.going && !self.stage.live() {
             self.going = false;
+            // (One of Theos's own that was built on this computer and stops: the next time it's
+            // opened it's the one Theos came with. Theos says so.)
+            if let (Some(Kept::Built(file, _)), Some(Err(s))) = (&self.kept, &turn.ended) {
+                if s.message != "stopped" {
+                    theos_app::parts::built_stopped(file, &format!("{}, {}", crate::bravorun::place(&s.file, s.line), s.message));
+                }
+            }
             self.state = match &turn.ended {
                 Some(Err(s)) if s.message == "stopped" => (String::from("Stopped"), false),
                 Some(Err(s)) if s.line > 0 && s.file.is_none() => (format!("Stopped at line {} (Open in Bravo shows it)", s.line), true),

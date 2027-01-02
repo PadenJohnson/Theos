@@ -557,6 +557,28 @@ pub fn made_ready(source: &str, name: &str, beside: &Beside, stepping: bool) -> 
     Ok(code)
 }
 
+/// One of the programs Theos ships (by its file's name), as Theos hands it over: made ready, with
+/// its machine code.
+pub fn shipped(file: &str) -> Option<Code> {
+    let began = theos_app::cpu::now_us();
+    let image = theos_app::parts::built(file)?;
+    let key = hash(&[&image]);
+    let found = MADE.lock().iter_mut().find(|m| m.key == key).map(|m| {
+        m.asked = began;
+        m.code.clone()
+    });
+    let code = match found {
+        Some(code) => code,
+        None => {
+            let code = crate::bravo::image::from_bytes(&image, &mut |m| theos_app::code(m))?;
+            remember(key, Vec::new(), code.clone(), began);
+            code
+        }
+    };
+    *LAST.lock() = (true, theos_app::cpu::now_us() - began);
+    Some(code)
+}
+
 /// A program kept by Theos (`made_ready`), read back if every file it uses is as it was:
 /// the program, and those files.
 fn from_kept(b: &[u8], beside: &Beside) -> Option<(Code, Vec<(String, [u8; 32])>)> {
@@ -595,7 +617,7 @@ fn remember(key: [u8; 32], used: Vec<(String, [u8; 32])>, code: Code, asked: u64
 pub fn last_made() -> String {
     let (again, us) = *LAST.lock();
     if again {
-        format!("taken as it was made ready before, in {}.{} ms", us / 1000, us / 100 % 10)
+        format!("taken as it was made ready, in {}.{} ms", us / 1000, us / 100 % 10)
     } else {
         format!("made ready in {} ms (read, checked, machine code)", us / 1000)
     }

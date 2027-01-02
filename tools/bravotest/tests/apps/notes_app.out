@@ -4,7 +4,9 @@
     "a shopping list, a phone message,"
     "anything to remember."
     "Notes save themselves."
+    (drawn: 914098ddabdf4c4a)
 [size 640 440]
+    (drawn: 63991c7300af68da)
 [at 60 35]
 [sound saying()]
     "Search your notes"
@@ -15,43 +17,55 @@
     "Read aloud"
     "Delete"
     ""
+    (drawn: b154939464842087)
 [key M]
 [sound saying()]
     "M"
     "M"
+    (drawn: b3e590feab770539)
 [key i]
 [sound saying()]
     "Mi"
     "Mi"
+    (drawn: 5fc8004a5b994643)
 [key l]
 [sound saying()]
     "Mil"
     "Mil"
+    (drawn: cff23727c2eb5080)
 [key k]
 [sound saying()]
     "Milk"
     "Milk"
+    (drawn: 9e0ac002fc682e7c)
 [at 270 30]
 [sound saying()]
     "[ ] Milk"
+    (drawn: 47f613b6d473b999)
 [key enter]
 [sound saying()]
     ""
+    (drawn: 37329c7a7eb11d35)
 [key e]
 [sound saying()]
     "e"
+    (drawn: 50d570093529c80c)
 [key g]
 [sound saying()]
     "eg"
+    (drawn: b60f8bea8d3460da)
 [key g]
 [sound saying()]
     "egg"
+    (drawn: ddab992a7dc9fae4)
 [key s]
 [sound saying()]
     "eggs"
+    (drawn: a2d4f4896bca9d6a)
 [wait 2]
 [the clock comes round: every 1 seconds]
 [sound saying()]
+    (drawn: 6a78941bfd268c8d)
 [the clock comes round: every 1 seconds]
 [store write_file "Notes.txt"]
     | ~~~ note 0 2026-12-14 15:04
@@ -63,39 +77,48 @@
     "New note"
     "Today, 3:04 PM"
     ""
+    (drawn: cb2bd9ca49bfa088)
 [key C]
 [sound saying()]
     "C"
     "C"
+    (drawn: 81cea06a0e8a175c)
 [key a]
 [sound saying()]
     "Ca"
     "Ca"
+    (drawn: 7a36c388e4be016e)
 [key l]
 [sound saying()]
     "Cal"
     "Cal"
+    (drawn: 6b5f725e5084cc67)
 [key l]
 [sound saying()]
     "Call"
     "Call"
+    (drawn: 64d12df25b95aba2)
 [at 360 30]
 [sound saying()]
     "Unpin"
+    (drawn: 40ade85baa043f52)
 [at 100 130]
 [sound saying()]
 [at 100 80]
 [sound saying()]
     ""
+    (drawn: 1de69febf4df9562)
 [key m]
 [sound saying()]
     "m"
     "Pin"
     "Milk"
     "eggs"
+    (drawn: d72a30493bdf373e)
 [key i]
 [sound saying()]
     "mi"
+    (drawn: 29b4cddc3a2a6d5f)
 [key esc]
 [sound saying()]
     "Search your notes"
@@ -103,14 +126,17 @@
     "Today, 3:04 PM"
     "Unpin"
     "Call"
+    (drawn: 7f1a5c102e66674c)
 [at 300 76]
 [sound saying()]
+    (drawn: e568b7955b3ee433)
 [at 580 30]
 [sound saying()]
     "Delete this note?"
     "You can undo it for a few seconds afterwards."
     "Delete it"
     "Keep it"
+    (drawn: 13edc190d42eebfa)
 [at 300 290]
 [store write_file "Notes.txt"]
     | ~~~ note 0 2026-12-14 15:04
@@ -122,6 +148,7 @@
     "eggs"
     "Note deleted"
     "Undo"
+    (drawn: 34af733fc959a2f5)
 [at 560 390]
 [store write_file "Notes.txt"]
     | ~~~ note 2 2026-12-14 15:04 pin
@@ -134,20 +161,24 @@
     "Today, 3:04 PM"
     "Unpin"
     "Call"
+    (drawn: e568b7955b3ee433)
 [at 580 30]
 [sound saying()]
     "Delete this note?"
     "You can undo it for a few seconds afterwards."
     "Delete it"
     "Keep it"
+    (drawn: 13edc190d42eebfa)
 [key esc]
 [sound saying()]
+    (drawn: e568b7955b3ee433)
 [at 580 30]
 [sound saying()]
     "Delete this note?"
     "You can undo it for a few seconds afterwards."
     "Delete it"
     "Keep it"
+    (drawn: 13edc190d42eebfa)
 [at 300 290]
 [store write_file "Notes.txt"]
     | ~~~ note 0 2026-12-14 15:04
@@ -159,6 +190,7 @@
     "eggs"
     "Note deleted"
     "Undo"
+    (drawn: 34af733fc959a2f5)
 [key ctrl+z]
 [store write_file "Notes.txt"]
     | ~~~ note 2 2026-12-14 15:04 pin
@@ -171,28 +203,35 @@
     "Today, 3:04 PM"
     "Unpin"
     "Call"
+    (drawn: e568b7955b3ee433)
 [wheel 100 200 1]
 [sound saying()]
+    (drawn: 04b610af8b79dbc6)
 [open 2]
 [sound saying()]
     "Pin"
     "Milk"
     "eggs"
+    (drawn: d5fc790b89518b09)
 [at 600 30]
 [sound saying()]
     "Delete this note?"
     "You can undo it for a few seconds afterwards."
     "Delete it"
     "Keep it"
+    (drawn: 22317bfa8ebab067)
 [at 600 30]
 [sound saying()]
 [key enter]
 [sound saying()]
+    (drawn: 2ef830490fbf378e)
 [key enter]
 [sound saying()]
     ""
+    (drawn: 0ac845d4294c7636)
 [at 230 160]
 [sound saying()]
+    (drawn: bdb00ebc7487444a)
 [closing]
 [store write_file "Notes.txt"]
     | ~~~ note 2 2026-12-14 15:04 pin
@@ -202,4 +241,5 @@
     | [x] eggs
     | [ ] 
 [sound saying()]
+    (drawn: ef530709983ea777)
 [closed]

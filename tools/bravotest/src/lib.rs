@@ -42,3 +42,8 @@ pub mod bigheap;
 #[allow(dead_code)]
 #[path = "../../../src/questions.rs"]
 pub mod questions;
+/// The made-up world a program is tried in (`src/pretend.rs`): the language's own tests and the
+/// programs Theos ships, here as on the computer Theos runs on.
+#[allow(dead_code)]
+#[path = "../../../src/pretend.rs"]
+pub mod pretend;

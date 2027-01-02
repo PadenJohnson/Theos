@@ -836,8 +836,8 @@ impl Terminal {
                 self.say("  build           builds what you changed there, and uses it now and from the next start", INK);
                 self.say("                  (each is tried first; `build anyway` uses it whatever comes of that)", INK);
                 self.say("  build state     which parts are your own, and whether they're kept", INK);
-                self.say("  build check     makes every part again here, and Theos's compiler, and sees that they're the same", INK);
-                self.say("  build test      asks every part in use what it was asked before, and makes Bravo's own tests", INK);
+                self.say("  build check     makes every part and app in Bravo again here, and sees that they're the same", INK);
+                self.say("  build test      tries every part and app in use as before, and makes Bravo's own tests", INK);
                 self.say("  build off       every part back to the one Theos came with", INK);
                 self.say("If Theos doesn't start with one of yours, it starts without it the next time; Esc as it", DIM);
                 self.say("says it's making them ready does the same. A part of yours that stops is put back at once.", DIM);

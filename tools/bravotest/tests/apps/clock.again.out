@@ -7,7 +7,9 @@
     "No alarms"
     "An alarm rings with a notice and a chime, even when the Clock is closed."
     "+  Add an alarm"
+    (drawn: 9c4a790c5f2e1e89)
 [size 640 520]
+    (drawn: 106c28b8ebeb483e)
 [at 400 40]
 [store write_file "Clock.txt"]
     | tab 2
@@ -24,11 +26,13 @@
     "1 hour"
     "Start"
     "Reset"
+    (drawn: 30ef3c407096daa2)
 [at 100 180]
 [store write_file "Clock.txt"]
     | timer set 240
     | tab 2
     "04:00"
+    (drawn: f662deba30e6e428)
 [at 200 460]
 [time busy(true)]
 [store write_file "Clock.txt"]
@@ -36,78 +40,97 @@
     | tab 2
     "Counting down"
     "Pause"
+    (drawn: 23979428be510785)
 [wait 10]
 [the clock comes round: every 0.25 seconds]
+    (drawn: ec06461e8c6316b2)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:59"
+    (drawn: 0c8f4b0429ee7540)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:58"
+    (drawn: 8bada6bc18f3812a)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 85a79108c6c62d43)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:57"
+    (drawn: febb91977f704eb9)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:56"
+    (drawn: 45ef81f904172fd3)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: bb1788e1cd7ee4be)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:55"
+    (drawn: 142bb59b3be5ccb8)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:54"
+    (drawn: 096dc93ce8d6afea)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 65aa3f601d215107)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:53"
+    (drawn: f88d1ad9953ebc85)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:52"
+    (drawn: 4478d6f3ddd3afa7)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 77a9cc30453a0fbc)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:51"
+    (drawn: f0b86a5a2df4d026)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "03:50"
+    (drawn: dd4fa8d1cb7b58a8)
 [the clock comes round: every 0.25 seconds]
 [close]
 [opened again]
 [time busy(true)]
     "3:05 PM"
     "02:50"
+    (drawn: 92a230747fd988ca)
 [wait 1]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 19b00a15e378ec89)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "02:49"
+    (drawn: 4f10203b72227ffd)
 [the clock comes round: every 0.25 seconds]
 [at 200 460]
 [time busy(false)]
@@ -116,10 +139,12 @@
     | tab 2
     "Paused"
     "Carry on"
+    (drawn: d2838f3356a2abf9)
 [close]
 [opened again]
 [time busy(false)]
     "4:28 PM"
+    (drawn: f0c8ac4d6004bc27)
 [at 200 460]
 [time busy(true)]
 [store write_file "Clock.txt"]
@@ -127,18 +152,23 @@
     | tab 2
     "Counting down"
     "Pause"
+    (drawn: 1b2c771f7d4057e5)
 [wait 2]
 [the clock comes round: every 0.25 seconds]
+    (drawn: cfddb054f8b4d419)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "02:48"
+    (drawn: 907e33060a44771f)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
+    (drawn: 26a97284b4e363b8)
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 0.25 seconds]
 [the clock comes round: every 1 seconds]
     "02:47"
+    (drawn: c5632ec6858857ae)
 [the clock comes round: every 0.25 seconds]
 [at 540 40]
 [store write_file "Clock.txt"]
@@ -147,6 +177,7 @@
     "Timer 02:47"
     "00:00.00"
     "Start"
+    (drawn: d72adf16c8a4561a)
 [at 200 460]
 [store write_file "Clock.txt"]
     | timer going 240 1797265885 189
@@ -154,30 +185,42 @@
     | tab 3
     "Stop"
     "Lap"
+    (drawn: 5515a092161e931c)
 [wait 1.2]
 [the clock comes round: every 0.1 seconds]
     "00:00.25"
+    (drawn: 7950a43872af7ce4)
 [the clock comes round: every 0.1 seconds]
     "00:00.35"
+    (drawn: 8f538437d1ff8e34)
 [the clock comes round: every 0.1 seconds]
     "00:00.45"
+    (drawn: 7a10fc65829898e4)
 [the clock comes round: every 0.1 seconds]
     "00:00.55"
+    (drawn: 185b576d01b95024)
 [the clock comes round: every 0.1 seconds]
     "00:00.65"
+    (drawn: 5da4ce1d60354fac)
 [the clock comes round: every 0.1 seconds]
     "00:00.75"
+    (drawn: 7c6c6d8abac07c3c)
 [the clock comes round: every 0.1 seconds]
     "00:00.85"
+    (drawn: c3966486b0f0e80c)
 [the clock comes round: every 0.1 seconds]
     "00:00.95"
+    (drawn: ad4a04cfd265a41c)
 [the clock comes round: every 1 seconds]
     "Timer 02:46"
     "00:01.00"
+    (drawn: 6ac2d20bf6aedb1e)
 [the clock comes round: every 0.1 seconds]
     "00:01.05"
+    (drawn: 103efc1f30a0a196)
 [the clock comes round: every 0.1 seconds]
     "00:01.15"
+    (drawn: d86c750d793d8f4e)
 [at 400 460]
 [store write_file "Clock.txt"]
     | timer going 240 1797265885 189
@@ -187,34 +230,46 @@
     "00:01.20"
     "Lap 1"
     "00:01.20"
+    (drawn: 2769644c33003ec0)
 [close]
 [opened again]
 [time busy(true)]
     "4:30 PM"
     "Timer 01:06"
     "01:41.20"
+    (drawn: 94ac12364ef4d1a8)
 [wait 1]
 [the clock comes round: every 0.1 seconds]
     "01:41.30"
+    (drawn: daa9e8c61ddda6b2)
 [the clock comes round: every 0.1 seconds]
     "01:41.40"
+    (drawn: 2743c2a16636dc3a)
 [the clock comes round: every 0.1 seconds]
     "01:41.50"
+    (drawn: c0f105c4d5cc4ec2)
 [the clock comes round: every 0.1 seconds]
     "01:41.60"
+    (drawn: 97aa0bc2e3d5e24a)
 [the clock comes round: every 0.1 seconds]
     "01:41.70"
+    (drawn: 0430dc3f16956b02)
 [the clock comes round: every 0.1 seconds]
     "01:41.80"
+    (drawn: 361e24cdc82cff6a)
 [the clock comes round: every 0.1 seconds]
     "01:41.90"
+    (drawn: ae6990cffd3753d2)
 [the clock comes round: every 0.1 seconds]
     "Timer 01:05"
     "01:42.00"
+    (drawn: 007ce24fcea18120)
 [the clock comes round: every 0.1 seconds]
     "01:42.10"
+    (drawn: 2ca3f1ac667e7da0)
 [the clock comes round: every 1 seconds]
     "01:42.20"
+    (drawn: 7f02a8cfd5e7b2e0)
 [the clock comes round: every 0.1 seconds]
 [at 400 460]
 [store write_file "Clock.txt"]
@@ -224,6 +279,7 @@
     | tab 3
     "Lap 2"
     "01:41.00"
+    (drawn: 41bf5d3f66155bb0)
 [at 200 460]
 [store write_file "Clock.txt"]
     | timer going 240 1797265885 189
@@ -232,22 +288,27 @@
     | tab 3
     "Carry on"
     "Reset"
+    (drawn: 6597f2da4b7f01b1)
 [close]
 [opened again]
 [time busy(true)]
     "4:31 PM"
     "Timer 00:25"
+    (drawn: 6d00c34df1cfa2ed)
 [at 60 470]
+    (drawn: 2d4bad7b17a0487f)
 [close]
 [opened again]
 [time busy(true)]
     "Timer 00:16"
+    (drawn: a26116b3719d4265)
 [at 400 460]
 [store write_file "Clock.txt"]
     | timer going 240 1797265885 189
     | tab 3
     "00:00.00"
     "Start"
+    (drawn: 28e040238a9b8486)
 [at 400 40]
 [store write_file "Clock.txt"]
     | timer going 240 1797265885 189
@@ -256,6 +317,7 @@
     "00:16"
     "Counting down"
     "Pause"
+    (drawn: bebbd76406b274d1)
 [at 400 460]
 [time busy(false)]
 [store write_file "Clock.txt"]
@@ -273,4 +335,5 @@
     "30 min"
     "1 hour"
     "Start"
+    (drawn: e01b26199b287340)
 [close]
