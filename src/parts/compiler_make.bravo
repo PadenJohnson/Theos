@@ -1313,7 +1313,7 @@ function make_next_item(change m: Maker, from: whole, place: whole, target: whol
             end
         end
         code_bind(change m.a, joined)
-        do_round(change m.a, out)
+        one_round(change m, out)
         do_sum_k(change m.a, false, 1, 1, 1, out)
         put_whole(change m, place, 3)
         put_whole(change m, from + 1, 1)
@@ -1324,7 +1324,7 @@ function make_next_item(change m: Maker, from: whole, place: whole, target: whol
     load_items(change m, from, true, 0)
     let there = way_there(change m, target)
     if_past_end(change m, there)
-    do_round(change m.a, out)
+    one_round(change m, out)
     if counted then
         make_way(change m, place)
         load_place(change m, 1, from + 1, held_at)
@@ -1364,10 +1364,34 @@ function make_counted(change m: Maker, d: whole, from: whole) returns truth
     return true
 end
 
--- A changing loop over a list that's one of the function's names: the next item out of the
--- list into its place (the list's own place holds nothing meanwhile). The loop's end, and
--- anything out of the ordinary, are the interpreter's.
-function make_change_next(change m: Maker, name: whole, both: whole) returns truth
+-- A changing loop over a list that's one of the function's names, begun: how it stands is
+-- written in its three places. Nobody else is told: the interpreter, if it's gone back to,
+-- finds out which are going on.
+function make_change_open(change m: Maker, p: Made, state: whole) returns truth
+    if m.at is m.many or p.what is not m_at_local then
+        return false
+    else if m.l.kinds[m.at + 1] is not i_change_next_in then
+        return false
+    else if not free_for(m, state, kind_whole) or not free_for(m, state + 1, kind_truth) or not free_for(m, state + 2, kind_whole) then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    let many = m.lay.many
+    if_not_list(change m, p.n, out)
+    load_place(change m, 0, p.n, held_at)
+    do_load_at(change m.a, 1, 0, many)
+    put_whole(change m, state + 2, 1)
+    do_number(change m.a, 3, 0)
+    put_truth_in(change m, state + 1, 3)
+    put_whole(change m, state, 3)
+    return true
+end
+
+-- The next item out of the list into its place (the list's own place holds nothing
+-- meanwhile). A list that somebody else holds too is made the program's own first; anything
+-- else out of the ordinary is the interpreter's.
+function make_change_next(change m: Maker, name: whole, both: whole, target: whole) returns truth
     let place = both mod 65536
     let state = both div 65536
     if kind_in(m, state) is not kind_whole or kind_in(m, state + 1) is not kind_truth or kind_in(m, state + 2) is not kind_whole then
@@ -1375,17 +1399,19 @@ function make_change_next(change m: Maker, name: whole, both: whole) returns tru
     end
     let at = m.at
     let out = way_out(change m, at)
-    -- (Something still out, or the list done: not this code's to see to.)
+    let own = owning(change m)
+    let over = way_there(change m, target)
+    -- (Something still out: not this code's to see to.)
     if_not_list(change m, name, out)
     load_byte_of(change m, 0, state + 1, truth_at)
     do_if_zero(change m.a, 0, false, out)
     load_place(change m, 1, state, held_at)
     load_place(change m, 2, state + 2, held_at)
-    do_if_compared(change m.a, c_ge, 1, 2, out)
+    do_if_compared(change m.a, c_ge, 1, 2, over)
     -- (The list must be this holder's alone, and still have that item.)
-    load_items(change m, name, true, out)
+    load_items(change m, name, true, own)
     if_past_end(change m, out)
-    do_round(change m.a, out)
+    one_round(change m, out)
     do_step(change m.a, 0, 1, 16)
     do_load_at(change m.a, 3, 0, 0)
     store_place(change m, place, 0, 3)
@@ -1870,7 +1896,7 @@ end
 -- Does machine code do a tree itself when things are as they usually are, and have Rust do it
 -- from where it is when they aren't?
 function mostly_here(e: Made) returns truth
-    return one_taken_out(e) >= 0 or list_emptied(e) > -2 or field_added_to(e)
+    return last_taken_off(e) >= 0 or one_taken_out(e) >= 0 or list_emptied(e) > -2 or field_added_to(e)
 end
 
 function make_done(change m: Maker, e: Made) returns truth
@@ -1926,8 +1952,33 @@ function make_range_next(change m: Maker, r: whole, place: whole, target: whole)
         do_if_compared(change m.a, c_lt, now, last, over)
     end
     code_bind(change m.a, on)
-    do_round(change m.a, out)
+    one_round(change m, out)
     put_whole(change m, place, now)
+    return true
+end
+
+-- A step that was worked out: one of nothing would never get there, which is the
+-- interpreter's to say.
+function make_range_start(change m: Maker, r: whole) returns truth
+    if kind_in(m, r + 2) is not kind_whole then
+        return false
+    end
+    let at = m.at
+    let out = way_out(change m, at)
+    let step = read_place(change m, r + 2, 0)
+    do_if_compared_k(change m.a, c_eq, step, 0, out)
+    return true
+end
+
+-- A table's next entry, which Rust finds and puts in its places; or there are no more.
+function make_next_entry(change m: Maker, target: whole) returns truth
+    let at = m.at
+    let out = way_out(change m, at)
+    one_round(change m, out)
+    let over = way_there(change m, target)
+    do_help(change m.a, shift_left(help_step, 56) + shift_left(m.which - 1, 32) + at - 1)
+    do_if_compared_k(change m.a, c_eq, 0, no_more, over)
+    do_if_zero(change m.a, 0, false, out)
     return true
 end
 
@@ -1967,7 +2018,7 @@ function make_repeat_next(change m: Maker, left: whole, target: whole) returns t
     let a = read_place(change m, left, 0)
     let there = way_there(change m, target)
     do_if_compared_k(change m.a, c_le, a, 0, there)
-    do_round(change m.a, out)
+    one_round(change m, out)
     do_sum_k(change m.a, true, 0, a, 1, out)
     put_whole(change m, left, 0)
     return true
@@ -2063,11 +2114,14 @@ function call_with(change m: Maker, first: whole, at: whole, f: whole, args: who
             end
         end
     end
-    -- (Each record something's taken out of is there, and held only here.)
+    -- (Each record something's taken out of is there, and held only here, or made so.)
+    var own = 0
     for each h in changed
         if count(h.fields) > 0 then
-            let out = way_out(change m, first)
-            way_to(change m, h, out)
+            if own is 0 then
+                own = owning(change m)
+            end
+            way_to(change m, h, own)
         end
     end
     let back = code_label(change m.a)
@@ -2397,18 +2451,49 @@ function make_one(change m: Maker) returns truth
             go_there(change m, a)
         end
     else if kind is i_if or kind is i_unless then
-        if kind_in(m, a) is not kind_truth then
+        let holds = kind_in(m, a)
+        if holds is not kind_truth and holds is not kind_other then
             return false
         end
-        load_byte_of(change m, 0, a, truth_at)
         let there = way_there(change m, b)
+        -- (What holds it may hold anything: it's a truth, and true, or it isn't.)
+        var next = there
+        if holds is kind_other then
+            let truths = m.lay.k_truth
+            if kind is i_if then
+                next = code_label(change m.a)
+            end
+            load_byte_of(change m, 0, a, 0)
+            do_if_compared_k(change m.a, c_ne, 0, truths, next)
+        end
+        load_byte_of(change m, 0, a, truth_at)
         do_if_zero(change m.a, 0, kind is i_unless, there)
+        if next is not there then
+            code_bind(change m.a, next)
+        end
     else if kind is i_if_op or kind is i_unless_op then
         return branch_if(change m, l.ops[at] mod 100, a, b, 0, 0.0, kind is i_if_op, c)
     else if kind is i_if_op_k or kind is i_unless_op_k then
         let op = l.ops[at] mod 100
-        if kind_in(m, a) is not kind_whole and (op < op_eq_c or op > op_ge_c) then
-            return false
+        let holds = kind_in(m, a)
+        if holds is not kind_whole and (op < op_eq_c or op > op_ge_c) then
+            -- (What's compared may be anything: looked at first, and one that isn't a whole
+            -- number is the interpreter's.)
+            let as_said = compares_as(op, kind_whole, -1)
+            if holds is not kind_other or as_said mod 8 is not kind_whole then
+                return false
+            end
+            let out = way_out(change m, at)
+            load_byte_of(change m, 0, a, 0)
+            do_if_compared_k(change m.a, c_ne, 0, m.lay.k_whole, out)
+            load_place(change m, 0, a, held_at)
+            let there = way_there(change m, c)
+            var cond = as_said div 8
+            if kind is i_unless_op_k then
+                cond = not_so(cond)
+            end
+            do_if_compared_k(change m.a, cond, 0, b, there)
+            return true
         end
         return branch_if(change m, op, a, -1, b, 0.0, kind is i_if_op_k, c)
     else if kind is i_if_op_f or kind is i_unless_op_f then
@@ -2429,11 +2514,15 @@ function make_one(change m: Maker) returns truth
         end
     else if kind is i_round then
         let out = way_out(change m, at)
-        do_round(change m.a, out)
+        one_round(change m, out)
     else if kind is i_range_next then
         return make_range_next(change m, a, b, c)
+    else if kind is i_range_start then
+        return make_range_start(change m, a)
     else if kind is i_range_step then
         return make_range_step(change m, a, b)
+    else if kind is i_entry_next then
+        return make_next_entry(change m, b)
     else if kind is i_repeat_next then
         return make_repeat_next(change m, a, b)
     else if kind is i_each_next then
@@ -2458,8 +2547,13 @@ function make_one(change m: Maker) returns truth
         return give_back(change m, a)
     else if kind is i_return_nothing then
         return give_back(change m, -1)
+    else if kind is i_change_open then
+        return make_change_open(change m, l.places[a + 1], c)
+    else if kind is i_change_close then
+        -- (Left part way: its item was put back by the instruction before.)
+        return at > 1 and l.kinds[max(at - 1, 1)] is i_change_back_in
     else if kind is i_change_next_in then
-        return make_change_next(change m, a, b)
+        return make_change_next(change m, a, b, c)
     else if kind is i_change_back_in then
         return make_change_back(change m, a, b)
     else

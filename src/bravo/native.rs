@@ -78,6 +78,21 @@ pub struct Ctx {
     /// Where Rust's function is for what machine code asks straight of two things where
     /// they lie (`straight`): whether they're the same, and which of two texts comes first.
     pub straight: usize,
+    /// How many rounds `left` was when it was last filled up, which machine code has no need
+    /// to know: what's gone of them is what's been done (`run::more_rounds`).
+    pub given: u64,
+}
+
+/// As much more memory for something machine code has Rust make (`help`, `straight`): counted,
+/// and whoever runs the program asked when it's time to, as it would be by the interpreter
+/// (`run::more_room`). If not, nothing may be made, and the interpreter has the instruction
+/// (and why not, if the program is to stop for it).
+pub(super) fn may(ctx: &mut Ctx, bytes: u64) -> bool {
+    if ctx.bytes + bytes <= ctx.budget {
+        ctx.bytes += bytes;
+        return true;
+    }
+    super::run::more_room(ctx, bytes)
 }
 
 /// What stands in for a list of bytes where a place doesn't hold one: nobody's (so nothing
@@ -189,9 +204,9 @@ pub fn emptied(e: &Expr) -> Option<(u32, Option<u32>)> {
 
 /// Is this one of the trees done for what they do that machine code does itself when
 /// things are as they usually are, and has Rust do from where it is when they aren't
-/// (`removed_at`, `emptied`, `added_to_field`)?
+/// (`removed_last`, `removed_at`, `emptied`, `added_to_field`)?
 pub fn mostly_here(e: &Expr) -> bool {
-    removed_at(e).is_some() || emptied(e).is_some() || added_to_field(e).is_some()
+    removed_last(e).is_some() || removed_at(e).is_some() || emptied(e).is_some() || added_to_field(e).is_some()
 }
 
 /// `add(change r.f, v)` as `Ins::Do` has it, where machine code can do it (`add_to_field`): the
@@ -269,11 +284,7 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
         }
         STRAIGHT_JOIN => {
             let room = |bytes: usize| {
-                if ctx.bytes + bytes as u64 > ctx.budget {
-                    return Err(());
-                }
-                ctx.bytes += bytes as u64;
-                Ok(())
+                if may(ctx, bytes as u64) { Ok(()) } else { Err(()) }
             };
             // SAFETY: places of the frame. What's joined on is held once more while it's
             // read, so that the first can be changed where it lies.
@@ -301,10 +312,9 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
             let bytes = super::run::HEAD as u64;
             // SAFETY: a place of the frame.
             let place = unsafe { &mut *frame.add(first) };
-            if !matches!(place, Value::Nothing) || ctx.bytes + bytes > ctx.budget {
+            if !matches!(place, Value::Nothing) || !may(ctx, bytes) {
                 return 2;
             }
-            ctx.bytes += bytes;
             *place = Value::List(Counted::new(Items(Vec::new())));
             1
         }
@@ -333,10 +343,9 @@ pub unsafe extern "C" fn straight(frame: *mut Value, places: u64, what: u64, ctx
             }
             // (Counted by what's made: the text's bytes and its head.)
             let room = many as u64 + super::run::HEAD as u64;
-            if ctx.bytes + room > ctx.budget {
+            if !may(ctx, room) {
                 return 2;
             }
-            ctx.bytes += room;
             let made = Value::Text(Counted::new(alloc::string::String::from_utf8_lossy(&bytes.0[place as usize - 1..(place + many) as usize - 1]).into_owned()));
             // SAFETY: a place of the frame; what was there is let go of as it's written over.
             unsafe { *frame.add(third) = made };
@@ -390,6 +399,18 @@ pub mod asked {
         LET_GO.fetch_add(1, Relaxed);
     }
 
+    /// More rounds asked for.
+    pub fn more_rounds() {
+        ROUNDS.fetch_add(1, Relaxed);
+    }
+
+    /// How many times more rounds were asked for, since this was last called.
+    pub fn rounds() -> u64 {
+        ROUNDS.swap(0, Relaxed)
+    }
+
+    static ROUNDS: core::sync::atomic::AtomicU64 = core::sync::atomic::AtomicU64::new(0);
+
     /// An instruction the interpreter carried out in a function that has machine code (its
     /// machine code had none for it, or was left just before it): counted with the askings.
     /// The first since machine code was left is said apart ("left"): that's the one to teach
@@ -427,6 +448,7 @@ pub mod asked {
             super::HELP_TRY => "try",
             super::HELP_TRIED => "tried",
             super::HELP_INS => "plain",
+            super::HELP_OWN => "own",
             WALKED => "walked",
             LEFT => "left",
             _ => "other",
@@ -469,6 +491,26 @@ pub mod asked {
         let w = unsafe { &mut *core::ptr::addr_of_mut!(WAYS) };
         (w.1, w.2) = (u32::MAX, 0);
         (done, core::mem::take(&mut w.0))
+    }
+
+    /// The calls a program makes of its own functions while `ways` is on, each with what it's
+    /// given: those somebody wants (`WANTED`: a `fn(u32) -> bool`, asked with the function's
+    /// number, or 0 for nobody).
+    static mut INSIDE: Vec<(u32, Vec<super::Value>)> = Vec::new();
+    pub static WANTED: core::sync::atomic::AtomicUsize = core::sync::atomic::AtomicUsize::new(0);
+
+    pub fn called(k: u32, given: impl Iterator<Item = super::Value>) {
+        let wanted = WANTED.load(Relaxed);
+        // SAFETY: only ever such a function or 0; and one core, as above.
+        if wanted != 0 && COVER.load(Relaxed) && (unsafe { core::mem::transmute::<usize, fn(u32) -> bool>(wanted) })(k) {
+            unsafe { &mut *core::ptr::addr_of_mut!(INSIDE) }.push((k, given.collect()));
+        }
+    }
+
+    /// Those noted since this was last called.
+    pub fn inside() -> Vec<(u32, Vec<super::Value>)> {
+        // SAFETY: as above.
+        core::mem::take(unsafe { &mut *core::ptr::addr_of_mut!(INSIDE) })
     }
 
     /// Who's told of each call of a program's functions from outside before it's made: an
@@ -514,6 +556,13 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
         return 0;
     }
     let ctx = unsafe { &mut *ctx };
+    if which == HELP_ROUND << 56 {
+        // The rounds machine code was given are done: may there be more?
+        #[cfg(feature = "counted")]
+        asked::more_rounds();
+        super::run::more_rounds(ctx);
+        return 0;
+    }
     let code = unsafe { &*ctx.code };
     let constants = unsafe { core::slice::from_raw_parts(ctx.constants, ctx.constants_len as usize) };
     // (Asked by way of a shared piece, `SHORT`: the chunk and the instruction in sixteen bits
@@ -566,10 +615,9 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
                     if shared {
                         bytes += (b.0.len() * $size + super::run::HEAD) as u64;
                     }
-                    if ctx.bytes + bytes > ctx.budget {
+                    if !may(ctx, bytes) {
                         return 1;
                     }
-                    ctx.bytes += bytes;
                     let own = Counted::make_mut(b);
                     if own.0.capacity() == 0 {
                         // (As many as were just counted for an empty one: a name put together a
@@ -602,10 +650,9 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
             if shared {
                 bytes += (items.0.len() * super::run::VALUE + super::run::HEAD) as u64;
             }
-            if ctx.bytes + bytes > ctx.budget {
+            if !may(ctx, bytes) {
                 return 1;
             }
-            ctx.bytes += bytes;
             let own = Counted::make_mut(items);
             if own.0.capacity() == 0 {
                 own.0.reserve_exact(super::run::FIRST_ROOM);
@@ -613,6 +660,37 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
                 own.0.reserve(1);
             }
             return 0;
+        }
+        // What's about to be changed made this program's own (`HELP_OWN`), counted as the
+        // interpreter counts it.
+        HELP_OWN => {
+            let mut made = false;
+            let mut takes = |things: usize| {
+                let may = may(ctx, (things * super::run::VALUE + super::run::HEAD) as u64);
+                made |= may;
+                may
+            };
+            match chunk.ops.get(pc).copied() {
+                Some(Ins::ChangeNextIn(list, ..)) if list < chunk.slots => {
+                    // SAFETY: a place of the frame.
+                    let Value::List(items) = (unsafe { &mut *frame.add(list as usize) }) else { return 1 };
+                    if !Counted::alone(items) && takes(items.0.len()) {
+                        Counted::make_mut(items);
+                    }
+                }
+                Some(Ins::Open(_)) => {
+                    for ins in &chunk.ops[pc..] {
+                        let Ins::Open(p) = ins else { break };
+                        let Some(place) = chunk.places.get(*p as usize) else { return 1 };
+                        // SAFETY: the frame has as many places as the chunk says.
+                        if unsafe { reached(frame, chunk.slots, place, &mut takes) }.is_none() {
+                            return 1;
+                        }
+                    }
+                }
+                _ => {}
+            }
+            return !made as u64;
         }
         // A tree worked out, and a `try` begun or ended, by the interpreter's own code,
         // with this frame as its frame.
@@ -654,18 +732,11 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
     };
     // (Whether it may be made: every part there, and no more than may be taken without
     // whoever runs the program being asked; counted if so.)
-    let may = |of: &[Expr], ctx: &mut Ctx| -> bool {
-        let bytes = (of.len() * super::run::VALUE + super::run::HEAD) as u64;
-        if of.len() > 4096 || !of.iter().all(there) || ctx.bytes + bytes > ctx.budget {
-            return false;
-        }
-        ctx.bytes += bytes;
-        true
-    };
+    let may_hold = |of: &[Expr], ctx: &mut Ctx| of.len() <= 4096 && of.iter().all(there) && may(ctx, (of.len() * super::run::VALUE + super::run::HEAD) as u64);
     let v = match e {
         Expr::Record(..) | Expr::List(_) | Expr::Case(..) => {
             let (Expr::Record(_, of) | Expr::List(of) | Expr::Case(_, _, of)) = e else { return 1 };
-            if matches!(e, Expr::Case(..)) && of.is_empty() || !may(of, ctx) {
+            if matches!(e, Expr::Case(..)) && of.is_empty() || !may_hold(of, ctx) {
                 return 1;
             }
             match e {
@@ -696,10 +767,9 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
                 long = long.saturating_add(t.len());
             }
             let bytes = long.saturating_add(super::run::HEAD) as u64;
-            if ctx.bytes + bytes > ctx.budget {
+            if !may(ctx, bytes) {
                 return 1;
             }
-            ctx.bytes += bytes;
             let mut out = alloc::string::String::with_capacity(long);
             for (k, i) in items.iter().enumerate() {
                 if k > 0 {
@@ -728,6 +798,28 @@ pub unsafe extern "C" fn help(frame: *mut Value, which: u64, ctx: *mut Ctx) -> u
     0
 }
 
+/// A place that's a name of the frame's or a field of a record in one, each record on the way
+/// made its own if somebody else holds it too (`takes`: may so many things be copied?).
+/// `None`: there's no such place, or it may not be.
+///
+/// # Safety
+/// `frame` is a frame of so many places.
+unsafe fn reached<'a>(frame: *mut Value, slots: u32, place: &Place, takes: &mut impl FnMut(usize) -> bool) -> Option<&'a mut Value> {
+    match place {
+        // SAFETY: a place of the frame.
+        Place::Local(slot) if *slot < slots => Some(unsafe { &mut *frame.add(*slot as usize) }),
+        Place::Field(inner, k) => {
+            // SAFETY: as the caller promises.
+            let Value::Record(_, fields) = (unsafe { reached(frame, slots, inner, takes) })? else { return None };
+            if !Row::alone(fields) && !takes(fields.len()) {
+                return None;
+            }
+            Row::make_mut(fields).get_mut(*k as usize)
+        }
+        _ => None,
+    }
+}
+
 /// What machine code asks `help` for besides an instruction's value (the top byte of what
 /// it says): room for a list to grow, and a place's value let go of (its address where the
 /// frame's would be, and nothing else said).
@@ -747,12 +839,25 @@ pub(super) const HELP_TRIED: u64 = 5;
 /// in a place isn't known to be something machine code deals with), done as the interpreter
 /// does it (`run::Machine::plain`): `plain_one` says which.
 pub(super) const HELP_INS: u64 = 6;
+/// And what an instruction is about to change made its own, where somebody else holds it too:
+/// the records on the way to the fields the next call is handed to change (`Ins::Open`, and
+/// those after it), or the list a changing loop goes round (`Ins::ChangeNextIn`). Machine code
+/// then does the instruction again from its beginning. (1, for the interpreter to do it, unless
+/// something was made: so it's never gone round twice for nothing.)
+pub(super) const HELP_OWN: u64 = 7;
+/// And more rounds (`Ctx::left`), at the end of those there were: whoever runs the program is
+/// asked whether to carry on, as the interpreter asks it (`run::more_rounds`). Nothing's
+/// answered: if there are any, they're there.
+pub(super) const HELP_ROUND: u64 = 8;
+/// What's said of a table's next entry (`Ins::EntryNext`, asked as `HELP_INS`) when there are no
+/// more.
+pub(super) const NO_MORE: u64 = 2;
 
 /// Is this an instruction the interpreter's own code can do for machine code (`HELP_INS`)?
 /// One that reads and writes the frame's places and nothing else: no call, no way on to
 /// another instruction, nothing that waits.
 pub fn plain_one(ins: &Ins) -> bool {
-    matches!(ins, Ins::Clear(_) | Ins::Take(..) | Ins::Move(..) | Ins::Field(..) | Ins::Item(..) | Ins::Put(..) | Ins::SetField(..) | Ins::SetItem(..) | Ins::Count(..) | Ins::Push(..))
+    matches!(ins, Ins::Clear(_) | Ins::Take(..) | Ins::Move(..) | Ins::Field(..) | Ins::Item(..) | Ins::Put(..) | Ins::SetField(..) | Ins::SetItem(..) | Ins::Count(..) | Ins::Push(..) | Ins::Sorted(..))
 }
 
 /// May the interpreter's own code work this tree out for machine code (`HELP_TREE`)? Any

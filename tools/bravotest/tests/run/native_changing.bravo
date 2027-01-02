@@ -1,0 +1,357 @@
+-- Loops that change a list's items, from beginning to end in machine code: left and given back
+-- from inside one, two, three deep; stopped by a failure, here or in a function called from
+-- inside, with what was changed kept and every item back in its list; one after another with
+-- the same working places; lists held somewhere else too; a table's entries; counting loops
+-- whose step is worked out; and a record held twice that a function is handed a field of.
+
+record Cell
+    n: whole = 0
+    word: text = ""
+    kids: list of whole = []
+end
+
+record Board
+    cells: list of Cell = []
+    sums: list of whole = []
+    runs: whole = 0
+end
+
+record Hall
+    board: Board = Board()
+    other: Board = Board()
+end
+
+-- Given back from inside: how deep, and what's changed until then stays changed.
+function one_deep(change l: list of whole, until: whole) returns whole
+    for each change n in l
+        n = n + 1
+        if n > until then
+            return n
+        end
+    end
+    return -1
+end
+
+function three_deep(change all: list of list of list of whole, until: whole) returns text
+    var seen = 0
+    for each change rows in all
+        for each change row in rows
+            for each change n in row
+                seen = seen + 1
+                n = n * 2
+                if seen is until then
+                    return "at {seen}: {n}"
+                end
+                if n > 50 then
+                    leave
+                end
+            end
+            add(change row, seen)
+        end
+        if seen > until then
+            return "past {seen}"
+        end
+    end
+    return "all {seen}"
+end
+
+-- Stopped by a failure: here, and further down.
+function checked(n: whole, bad: whole) returns whole can fail
+    if n is bad then
+        fail "{n} is bad"
+    end
+    return n + 1
+end
+
+function stopped(change l: list of whole, bad: whole) can fail
+    for each change n in l
+        n = try checked(n, bad)
+        n = n * 10
+    end
+end
+
+function stopped_deep(change b: Board, bad: whole) can fail
+    for each change c in b.cells
+        c.n = c.n + 1
+        let whose = c.word
+        for each change k in c.kids
+            k = k + 100
+            if k is bad then
+                fail "a kid of {whose}"
+            end
+        end
+        var mine = c.kids
+        for each change k in mine
+            k = try checked(k, bad + 1)
+        end
+        c.kids = mine
+    end
+end
+
+-- A failure caught inside a loop, which goes on.
+function gone_on(change l: list of whole, bad: whole) returns whole
+    var caught = 0
+    for each change n in l
+        let was = n
+        n = try checked(n, bad) else -1
+        if n < 0 then
+            caught = caught + was
+        end
+    end
+    return caught
+end
+
+-- One loop after another, and one that goes round a list that got longer in the last.
+function in_turn(given: list of whole) returns list of whole
+    var a = given
+    var b = given
+    for each change n in a
+        n = n + 1
+    end
+    for each change n in b
+        n = n - 1
+    end
+    for each change n in a
+        add(change b, n)
+        n = 0
+    end
+    for each change n in b
+        n = n * 3
+        if n > 20 then
+            leave
+        end
+    end
+    return a & b
+end
+
+-- The same list changed by functions called from inside a loop over another.
+function bump(change n: whole, by: whole) returns whole
+    n = n + by
+    return n
+end
+
+function crossed(change a: list of whole, change b: list of whole) returns whole
+    var sum = 0
+    for each change n in a
+        sum = sum + bump(change n, 2)
+        for each change m in b
+            sum = sum + bump(change m, n)
+        end
+        b = reverse_of(b)
+    end
+    return sum
+end
+
+function reverse_of(l: list of whole) returns list of whole
+    var out: list of whole = []
+    for i from count(l) to 1 step -1
+        add(change out, l[i])
+    end
+    return out
+end
+
+-- Numbers kept small, texts, truths and things that may not be there.
+function small_ones(change b: list of byte, change t: list of text, change on: list of truth) returns whole
+    for each change x in b
+        x = (x + 250) mod 256
+    end
+    for each change w in t
+        w = w & "."
+    end
+    var many = 0
+    for each change so in on
+        so = not so
+        if so then
+            many = many + 1
+        end
+    end
+    return many
+end
+
+-- A table's entries, one after another: all, some, and given back from inside.
+function added_up(t: table of text to whole, until: whole) returns text
+    var sum = 0
+    var words = ""
+    for each word, n in t
+        if n > until then
+            return "{word} is {n}, after {sum}"
+        end
+        if n mod 2 is 0 then
+            skip
+        end
+        sum = sum + n
+        words = words & word
+    end
+    return "{words} {sum}"
+end
+
+-- Steps that were worked out.
+function counted(from_here: whole, to_there: whole, by: whole) returns whole
+    var sum = 0
+    for i from from_here to to_there step by
+        sum = sum * 3 + i
+        if sum > 1_000_000 then
+            return -sum
+        end
+    end
+    return sum
+end
+
+-- A record held twice: the one that's changed gets its own.
+function more(change l: list of whole, n: whole) returns whole
+    add(change l, n)
+    return count(l)
+end
+
+function kept_apart(change h: Hall, rounds: whole) returns list of Board
+    var was: list of Board = []
+    for i from 1 to rounds
+        add(change was, h.board)
+        let many = more(change h.board.sums, i)
+        h.board.runs = h.board.runs + many
+        if i mod 3 is 0 then
+            h.other = h.board
+        end
+        let again = more(change h.other.sums, -i)
+        h.other.runs = h.other.runs + again
+    end
+    return was
+end
+
+-- A truth that came out of something that could have been anything.
+function told(t: table of text to truth, word: text) returns whole
+    var n = 0
+    if t[word] or else false then
+        n = n + 1
+    end
+    if not (t[word] or else true) then
+        n = n + 10
+    end
+    return n
+end
+
+-- The last item taken off a list that somebody else holds too, and off one of its own.
+function peeled(given: list of whole, many: whole) returns list of whole
+    var l = given
+    repeat many times
+        remove(change l, count(l))
+    end
+    return l
+end
+
+function board_of(many: whole) returns Board
+    var b = Board()
+    for i from 1 to many
+        add(change b.cells, Cell(n: i, word: "c{i}", kids: [i, i * 2, i * 3]))
+    end
+    return b
+end
+
+function main()
+    var l = [1, 5, 9, 13]
+    let held = l
+    show one_deep(change l, 8)
+    show l
+    show one_deep(change l, 100)
+    show l
+    show held
+    for until from 1 to 12 step 3
+        var all = [[[1, 2], [3]], [[], [30, 40, 50], [4]], [[5, 6]]]
+        let was = all
+        show three_deep(change all, until)
+        show all
+        show was[2]
+    end
+
+    for each bad in [1, 2, 3, 4, 9]
+        var some = [1, 2, 3, 4]
+        let whole_list = some
+        try stopped(change some, bad) else
+            show problem
+        end
+        show some
+        show whole_list
+        show gone_on(change some, bad * 10 + 10)
+        show some
+    end
+    for each bad in [101, 104, 106, 107, 999]
+        var b = board_of(3)
+        let before = b
+        try stopped_deep(change b, bad) else
+            show problem
+        end
+        show b
+        show before.cells[1]
+        -- (And again, with nobody else holding it.)
+        try stopped_deep(change b, bad + 100) else
+            show problem
+        end
+        show b.cells
+    end
+
+    show in_turn([1, 2, 3, 4])
+    show in_turn([])
+    var a = [1, 2, 3]
+    var b = [10, 20]
+    let b_was = b
+    show crossed(change a, change b)
+    show a
+    show b
+    show b_was
+    var bytes: list of byte = [1, 6, 7, 255]
+    let bytes_were = bytes
+    var words = ["a", "", "c"]
+    var on = [true, false, false]
+    show small_ones(change bytes, change words, change on)
+    show bytes
+    show bytes_were
+    show words
+    show on
+
+    var ages: table of text to whole = [:]
+    show added_up(ages, 5)
+    for i from 1 to 9
+        ages["w{i}"] = i
+    end
+    show added_up(ages, 5)
+    show added_up(ages, 50)
+    show added_up(ages, 0)
+
+    show counted(1, 10, 3)
+    show counted(10, 1, -3)
+    show counted(1, 10, -3)
+    show counted(5, 5, 7)
+    show counted(1, 100, 1)
+    show counted(9_223_372_036_854_775_800, 9_223_372_036_854_775_807, 5)
+
+    var h = Hall()
+    let halls = [h, h]
+    for each one in kept_apart(change h, 7)
+        show one
+    end
+    show h
+    show halls[2]
+
+    let truths = ["yes": true, "no": false]
+    show told(truths, "yes")
+    show told(truths, "no")
+    show told(truths, "neither")
+    show peeled(l, 2)
+    show l
+    show peeled([], 0)
+
+    -- Many times over, each way.
+    var sum = 0
+    for round from 1 to 300
+        var these = [round, 2, 3, 4, 5]
+        sum = sum + one_deep(change these, round mod 9)
+        try stopped(change these, round mod 7) else
+            sum = sum + 1
+        end
+        for each n in these
+            sum = (sum * 31 + n) mod 1_000_003
+        end
+        sum = sum + counted(1, round, round mod 5 + 1) mod 1000
+    end
+    show sum
+end

@@ -467,11 +467,31 @@ function pc_help_keeping(change a: Asm, which: whole)
     pc_put_back(change a)
 end
 
--- One more round of a loop: to a label if no more may be done.
-function pc_round(change a: Asm, l: whole)
+-- One more round of a loop: to a label if there are none left. The other is bound where it's
+-- counted, for when there are some after all.
+function pc_round(change a: Asm, none: whole, on: whole)
     pc_puts(change a, [0x4d, 0x8b, 0x01, 0x4d, 0x85, 0xc0])
-    pc_if(change a, 0x84, l)
+    pc_if(change a, 0x84, none)
+    code_bind(change a, on)
     pc_puts(change a, [0x49, 0xff, 0xc8, 0x4d, 0x89, 0x01])
+end
+
+-- Inside a shared piece: Rust asked for more rounds, every register as it was after; then to
+-- one label if there are some, and to the other if not.
+function pc_more_rounds(change a: Asm)
+    pc_keep(change a)
+    pc_puts(change a, [0x50, 0x51, 0x52, 0x56, 0x48, 0xbe])
+    pc_eight(change a, help_round)
+    pc_call_help(change a)
+    pc_puts(change a, [0x5e, 0x5a, 0x59, 0x58])
+    pc_put_back(change a)
+    pc_puts(change a, [0x4d, 0x8b, 0x01])
+end
+
+function pc_if_rounds(change a: Asm, on: whole, none: whole)
+    pc_puts(change a, [0x4d, 0x85, 0xc0])
+    pc_if(change a, 0x84, none)
+    pc_jump(change a, on)
 end
 
 -- The byte that says what kind of value places hold, the same for each.

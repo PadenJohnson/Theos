@@ -2317,6 +2317,75 @@ fn damaged(source: &str, rng: &mut Rng) -> String {
     text
 }
 
+/// Whoever runs a program is asked whether it may carry on, and whether it may make more, as
+/// often whether it runs in machine code or not (which asks for more of both itself, and goes
+/// on: `native::HELP_ROUND`, `native::may`); and a "no" stops it in the same place with the
+/// same words.
+fn asked_alike(score: &mut Score) {
+    #[derive(Default)]
+    struct Asked {
+        rounds: u64,
+        rooms: u64,
+        bytes: u64,
+        /// Which asking is answered "no" (0: none).
+        no_more_rounds: u64,
+        no_more_room: u64,
+        shown: Vec<String>,
+    }
+    impl Host for Asked {
+        fn show(&mut self, line: &str) {
+            self.shown.push(line.to_string());
+        }
+        fn carry_on(&mut self) -> bool {
+            self.rounds += 1;
+            self.rounds != self.no_more_rounds
+        }
+        fn room(&mut self, bytes: usize) -> bool {
+            self.rooms += 1;
+            self.bytes += bytes as u64;
+            self.rooms != self.no_more_room
+        }
+    }
+    let shapes = [
+        ("loops in a loop", "function main()\n    var total = 0\n    for i from 1 to 600\n        var n = i\n        while n > 0\n            total = (total + n * i) mod 1000003\n            n = n - 1\n        end\n    end\n    show total\nend\n"),
+        ("calls", "function fib(n: whole) returns whole\n    if n < 2 then\n        return n\n    end\n    return fib(n - 1) + fib(n - 2)\nend\nfunction main()\n    show fib(24)\nend\n"),
+        ("records made and kept", "record P\n    x: whole\n    y: whole\nend\nfunction main()\n    var all: list of P = []\n    for i from 1 to 60000\n        add(change all, P(x: i, y: i * 2))\n    end\n    var total = 0\n    for each p in all\n        total = total + p.x + p.y\n    end\n    show total\nend\n"),
+        ("lists held twice and changed", "function main()\n    var total = 0\n    var l: list of whole = []\n    for i from 1 to 200\n        add(change l, i)\n    end\n    for i from 1 to 3000\n        let was = l\n        for each change n in l\n            n = n + 1\n        end\n        total = total + l[1] - was[1]\n    end\n    show total\nend\n"),
+        ("bytes, and texts of them", "use machine\nfunction main()\n    var b: list of byte = []\n    for i from 1 to 400000\n        add(change b, i mod 90 + 33)\n    end\n    var long = 0\n    for i from 1 to 20000\n        long = long + count(text_at(b, i, 8) & \"!\")\n    end\n    show long\nend\n"),
+    ];
+    let made = |source: &str, machine: bool| {
+        let mut code = bravo::compile(source).unwrap_or_else(|p| panic!("{:?}", p));
+        if machine {
+            bravo::native::make(&mut code, &mut |bytes| runnable(bytes));
+        }
+        code
+    };
+    let run = |code: &bravo::code::Code, no_more_rounds: u64, no_more_room: u64| {
+        let mut host = Asked { no_more_rounds, no_more_room, ..Asked::default() };
+        let got = bravo::run::run(code, &mut host, Limits { ask_every: 5_000, ..Limits::default() }).err().map(|s| (s.line, s.message.clone()));
+        (host, got)
+    };
+    for (name, source) in shapes {
+        let (plain, machine) = (made(source, false), made(source, true));
+        let ((was, ended), (is, ended_too)) = (run(&plain, 0, 0), run(&machine, 0, 0));
+        // (Rounds are counted one by one, the same ones; what's made is asked about when it
+        // comes to so much, and is added up in other pieces: the sum is what has to agree.)
+        let near = |a: u64, b: u64, by: u64| a.abs_diff(b) <= by;
+        let same = was.shown == is.shown && ended.is_none() && ended_too.is_none() && was.rounds > 5 && near(was.rounds, is.rounds, 1) && near(was.rooms, is.rooms, 1 + was.rooms / 50) && near(was.bytes, is.bytes, (128 << 10) + was.bytes / 50);
+        score.check(&format!("asked as often in machine code: {} ({} times whether to carry on, {} about {} KiB)", name, is.rounds, is.rooms, is.bytes >> 10), same, || format!("interpreted: {} times, {} about {} bytes, {:?} {:?}; machine code: {} times, {} about {} bytes, {:?} {:?}", was.rounds, was.rooms, was.bytes, was.shown, ended, is.rounds, is.rooms, is.bytes, is.shown, ended_too));
+        for (no_rounds, no_room, words) in [(was.rounds / 2, 0, "stopped"), (0, was.rooms / 2, "no memory left")] {
+            if no_rounds + no_room == 0 {
+                continue;
+            }
+            let ((_, was), (host, is)) = (run(&plain, no_rounds, no_room), run(&machine, no_rounds, no_room));
+            // (Which round it was may differ by a few: the line is one of the program's all the
+            // same, and it's asked nothing more.)
+            let fine = is.as_ref().is_some_and(|(line, said)| *line > 0 && said.contains(words)) && was.as_ref().map(|w| &w.1) == is.as_ref().map(|i| &i.1) && host.rounds.max(no_rounds) == host.rounds && (no_rounds == 0 || host.rounds == no_rounds) && (no_room == 0 || host.rooms == no_room) && host.shown.is_empty();
+            score.check(&format!("told no in machine code: {} ({})", name, words), fine, || format!("interpreted: {:?}; machine code: {:?}, asked {} times and {} about room", was, is, host.rounds, host.rooms));
+        }
+    }
+}
+
 /// What one damaged program did, or why that's not allowed.
 fn trial(source: &str) -> Result<&'static str, String> {
     // Whatever reads, reads again from the standard form, and that form is settled.
@@ -3148,6 +3217,7 @@ fn work(args: Vec<String>) -> i32 {
                 too_deep(&mut score);
                 for_ever(&mut score, base);
                 no_room(&mut score);
+                asked_alike(&mut score);
                 engine_exact(&mut score);
                 if parts {
                     parts_exact(&mut score);
@@ -3200,7 +3270,7 @@ fn asked_said() {
     let (all, let_go) = bravotest::bravo::native::asked::taken();
     let most = std::env::var("ASKED").ok().and_then(|n| n.parse().ok()).unwrap_or(40);
     let times: u64 = all.iter().map(|a| a.0).sum();
-    println!("asked of Rust by machine code {} times, by {} instructions; values let go of by Rust {} times", times, all.len(), let_go);
+    println!("asked of Rust by machine code {} times, by {} instructions; values let go of by Rust {} times; more rounds {} times", times, all.len(), let_go, bravotest::bravo::native::asked::rounds());
     let mut kinds = std::collections::BTreeMap::new();
     for (n, what) in &all {
         *kinds.entry(what.split(' ').next().unwrap_or("")).or_insert(0u64) += n;

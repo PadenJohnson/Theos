@@ -1154,8 +1154,8 @@ fn lower_app(app: &mut App, chunks: &mut Vec<Chunk>, all: &mut All) {
 /// What a `leave`, a `skip` or a `return` has to get out of on its way.
 enum Scope {
     /// A loop: the jumps still to be pointed at where `leave` goes and where `skip` goes,
-    /// and whether it's a `for each change` (whose item has to go back in first).
-    Loop { leaves: Vec<usize>, skips: Vec<usize>, change: bool },
+    /// and, of a `for each change`, the instruction that puts its item back in first.
+    Loop { leaves: Vec<usize>, skips: Vec<usize>, change: Option<Ins> },
     /// Something of a window that's been opened, and the instruction that closes it (a
     /// column, a row, a canvas, a dialog, a menu).
     Open(Ins),
@@ -1475,7 +1475,7 @@ impl<'a> Lower<'a> {
 
     fn done(self) -> Chunk {
         let (kinds, reads, bytes) = kinds(&self.ops, &self.exprs, &self.places, self.locals, self.most, &self.types, &self.all.fields, &self.all.constant_types);
-        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, bytes, fast: Vec::new(), native: 0, gives: Some(Kind::Other), name: String::new(), names: Vec::new() }
+        Chunk { ops: self.ops, lines: self.lines, exprs: self.exprs, places: self.places, slots: self.most, locals: self.locals, params: 0, changes: Vec::new(), part: self.part, shares: self.shares, kinds, reads, bytes, fast: Vec::new(), native: 0, gives: Some(Kind::Other), name: String::new(), names: Vec::new(), changing: Vec::new(), inside: Vec::new() }
     }
 
     // ---- the small things ---------------------------------------------------------------------
@@ -2255,10 +2255,17 @@ impl<'a> Lower<'a> {
             Arg::Value(e) => !busy(e) && !changes(e),
             Arg::Change(_) => true,
         });
-        // (And when everything handed over is one of the function's names by itself: finding
-        // such a place works nothing out and takes nothing, so it's the same found after
-        // the values as before them, whatever they do.)
-        let names_only = args.iter().all(|a| !matches!(a, Arg::Change(p) if !matches!(p, Place::Local(_))));
+        // (And when everything handed over is one of the function's names, or a field in one:
+        // finding such a place works nothing out and takes nothing, so it's the same found
+        // after the values as before them, whatever they do.)
+        fn in_a_name(p: &Place) -> bool {
+            match p {
+                Place::Local(_) => true,
+                Place::Field(inner, _) => in_a_name(inner),
+                _ => false,
+            }
+        }
+        let names_only = args.iter().all(|a| !matches!(a, Arg::Change(p) if !in_a_name(p)));
         if quiet_after || names_only {
             let mut handed = Vec::new();
             for (k, a) in args.into_iter().enumerate() {
@@ -2599,8 +2606,8 @@ impl<'a> Lower<'a> {
                     if !all {
                         break;
                     }
-                    if *change {
-                        closes.push(Ins::ChangeBack);
+                    if let Some(back) = change {
+                        closes.push(*back);
                         closes.push(Ins::ChangeClose);
                     }
                 }
@@ -2628,7 +2635,7 @@ impl<'a> Lower<'a> {
     }
 
     /// A loop's body, and where its `leave`s and `skip`s are to go: the jumps.
-    fn body(&mut self, body: Block, change: bool) -> (Vec<usize>, Vec<usize>) {
+    fn body(&mut self, body: Block, change: Option<Ins>) -> (Vec<usize>, Vec<usize>) {
         self.scopes.push(Scope::Loop { leaves: Vec::new(), skips: Vec::new(), change });
         self.block(body);
         match self.scopes.pop() {
@@ -2769,7 +2776,7 @@ impl<'a> Lower<'a> {
                 self.round_line(line);
                 let mut out = self.jump_if(cond, false);
                 self.emit(Ins::Round);
-                let (mut leaves, skips) = self.body(body, false);
+                let (mut leaves, skips) = self.body(body, None);
                 self.line = line;
                 self.emit(Ins::Jump(top));
                 out.append(&mut leaves);
@@ -2783,7 +2790,7 @@ impl<'a> Lower<'a> {
                 let top = self.here();
                 self.round_line(line);
                 let out = self.emit(Ins::RepeatNext(left, 0));
-                let (mut leaves, skips) = self.body(body, false);
+                let (mut leaves, skips) = self.body(body, None);
                 self.line = line;
                 self.emit(Ins::Jump(top));
                 leaves.push(out);
@@ -2798,7 +2805,7 @@ impl<'a> Lower<'a> {
                 let top = self.here();
                 self.round_line(line);
                 let out = self.emit(Ins::EachNext(at, slot, 0));
-                let (mut leaves, skips) = self.body(body, false);
+                let (mut leaves, skips) = self.body(body, None);
                 self.line = line;
                 self.emit(Ins::Jump(top));
                 leaves.push(out);
@@ -2816,7 +2823,7 @@ impl<'a> Lower<'a> {
                 let out = self.emit(Ins::EntryNext(at, 0));
                 self.emit(Ins::Take(key, at + 2));
                 self.emit(Ins::Take(value, at + 3));
-                let (mut leaves, skips) = self.body(body, false);
+                let (mut leaves, skips) = self.body(body, None);
                 self.line = line;
                 self.emit(Ins::Jump(top));
                 leaves.push(out);
@@ -2845,19 +2852,20 @@ impl<'a> Lower<'a> {
                     Some(list) => Ins::ChangeNextIn(list, slot | state << 16, 0),
                     None => Ins::ChangeNext(0),
                 });
-                let (leaves, skips) = self.body(body, true);
+                let item_back = match named {
+                    Some(list) => Ins::ChangeBackIn(list, slot | state << 16),
+                    None => Ins::ChangeBack,
+                };
+                let (leaves, skips) = self.body(body, Some(item_back));
                 self.line = line;
                 // A round's end (and where `skip` goes): the item back in, and round again.
                 let back = self.here();
-                self.emit(match named {
-                    Some(list) => Ins::ChangeBackIn(list, slot | state << 16),
-                    None => Ins::ChangeBack,
-                });
+                self.emit(item_back);
                 self.emit(Ins::Jump(top));
                 // Where `leave` goes: the item back in, and the loop over.
                 let left = self.here();
                 if !leaves.is_empty() {
-                    self.emit(Ins::ChangeBack);
+                    self.emit(item_back);
                     self.emit(Ins::ChangeClose);
                 }
                 let here = self.here();
@@ -2881,7 +2889,7 @@ impl<'a> Lower<'a> {
                 let top = self.here();
                 self.round_line(line);
                 let out = self.emit(Ins::RangeNext(at, slot, 0));
-                let (mut leaves, skips) = self.body(body, false);
+                let (mut leaves, skips) = self.body(body, None);
                 self.line = line;
                 let on = self.here();
                 self.emit(Ins::RangeStep(at, top));
@@ -2969,7 +2977,7 @@ impl<'a> Lower<'a> {
                 }
             }
             Stmt::Return(value) => {
-                let leaving = self.scopes.iter().any(|s| matches!(s, Scope::Open(_) | Scope::Loop { change: true, .. }));
+                let leaving = self.scopes.iter().any(|s| matches!(s, Scope::Open(_) | Scope::Loop { change: Some(_), .. }));
                 let at = value.map(|e| {
                     // (What's given back is worked out before anything is closed.)
                     if leaving || self.window {

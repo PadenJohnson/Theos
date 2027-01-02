@@ -866,6 +866,12 @@ pub struct Chunk {
     /// machine code is in memory.
     pub fast: Vec<Ins>,
     pub native: usize,
+    /// With machine code made, of a chunk with `for each change` loops: each of them, and for
+    /// every instruction the innermost that's going on as it's come to (from 1; 0: none).
+    /// Machine code goes round such a loop without telling the interpreter, which finds out
+    /// by these when it's gone back to (`Chunk::note_loops`, `run.rs`: `opened`).
+    pub changing: Vec<Changing>,
+    pub inside: Vec<u16>,
     /// A function's: the kind of what it gives back, by its type (`None`: nothing).
     /// Machine code that calls it knows by this what's in the answer's place afterwards.
     pub gives: Option<Kind>,
@@ -873,6 +879,89 @@ pub struct Chunk {
     /// parts) and its names, for whoever looks at the program stopped at one of its lines.
     pub name: String,
     pub names: Vec<Name>,
+}
+
+/// One `for each change` loop.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Changing {
+    /// The one it's in (from 1; 0: none), the place its items come out to, and the first of
+    /// the three that say how it stands.
+    pub outer: u16,
+    pub slot: u32,
+    pub state: u32,
+    /// The list's place, where it's one of the function's own names: `None` for any other,
+    /// which machine code neither begins nor goes round.
+    pub list: Option<u32>,
+}
+
+impl Ins {
+    /// The instruction an instruction may go to (besides the one after it).
+    pub fn goes_to(&self) -> Option<u32> {
+        match *self {
+            Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::ChangeNextIn(_, _, t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => Some(t),
+            Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::EachNext(_, _, t) | Ins::RangeNext(_, _, t) | Ins::UnlessCase(_, _, t) => Some(t),
+            _ => None,
+        }
+    }
+}
+
+impl Chunk {
+    /// Notes `changing` and `inside`, by every way the instructions can be gone through.
+    pub fn note_loops(&mut self) {
+        self.changing.clear();
+        self.inside.clear();
+        if !self.ops.iter().any(|i| matches!(i, Ins::ChangeOpen(..))) {
+            return;
+        }
+        let n = self.ops.len();
+        let mut inside = alloc::vec![u16::MAX; n + 1];
+        // (Which loop each `ChangeOpen` begins: noted as it's come to.)
+        let mut ways = alloc::vec![(0usize, 0u16)];
+        while let Some((mut pc, mut within)) = ways.pop() {
+            while pc < n && inside[pc] == u16::MAX {
+                inside[pc] = within;
+                let outer = |within: u16| self.changing.get((within as usize).wrapping_sub(1)).map_or(0, |l: &Changing| l.outer);
+                let ins = self.ops[pc];
+                pc += 1;
+                match ins {
+                    Ins::ChangeOpen(place, slot, state) => {
+                        let list = match self.places.get(place as usize) {
+                            Some(Place::Local(list)) => Some(*list),
+                            _ => None,
+                        };
+                        self.changing.push(Changing { outer: within, slot, state, list });
+                        within = self.changing.len() as u16;
+                    }
+                    Ins::ChangeNext(to) | Ins::ChangeNextIn(_, _, to) => ways.push((to as usize, outer(within))),
+                    Ins::ChangeClose => within = outer(within),
+                    Ins::Jump(to) => pc = to as usize,
+                    Ins::Return(_) | Ins::ReturnNothing | Ins::Fail(_) => break,
+                    _ => {
+                        if let Some(to) = ins.goes_to() {
+                            ways.push((to as usize, within));
+                        }
+                    }
+                }
+            }
+        }
+        // (What's never come to is in none.)
+        for k in inside.iter_mut() {
+            if *k == u16::MAX {
+                *k = 0;
+            }
+        }
+        self.inside = inside;
+    }
+
+    /// The `for each change` loops going on as an instruction is come to, the innermost first.
+    pub fn open_at(&self, pc: usize) -> impl Iterator<Item = &Changing> {
+        let mut next = self.inside.get(pc).copied().unwrap_or(0);
+        core::iter::from_fn(move || {
+            let l = self.changing.get((next as usize).checked_sub(1)?)?;
+            next = l.outer;
+            Some(l)
+        })
+    }
 }
 
 /// What a place of a frame holds, where it's known to be one of the kinds machine code

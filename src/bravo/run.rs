@@ -1140,6 +1140,11 @@ fn called(code: &Code, name: &str, args: Vec<Value>, host: &mut dyn Host, limits
 pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usize, pc: usize, ctx: &mut super::native::Ctx) -> u64 {
     // SAFETY: as the caller promises.
     let m = unsafe { &mut *(machine as *mut Machine<'_>) };
+    // (The program is to stop here already: there was no memory for what this needed, and
+    // it's the interpreter that stops it.)
+    if m.handed.is_some() {
+        return 1;
+    }
     let code = m.code;
     let Some(chunk) = code.chunks.get(k) else { return 1 };
     match (what, chunk.ops.get(pc).copied()) {
@@ -1152,11 +1157,19 @@ pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usi
             if made > m.calls.len() {
                 return 1;
             }
-            let mut outs = m.now.outs.len();
+            // (And the changing loops: those going on now in each of the frames, which
+            // machine code may have begun or ended since it was gone into: `opened`.)
+            let frames = m.now.frames.len() as u32;
+            let known = m.now.outs.iter().rev().take_while(|o| o.looped && o.frames == frames).count();
+            let mut outs = m.now.outs.len() - known;
+            let mut caller = m.now.frames.last().map_or(k, |f| f.chunk as usize);
             for call in &m.calls[..made] {
-                let Some(callee) = code.chunks.get(call.chunk_pc as u32 as usize) else { return 1 };
-                outs += callee.changes.iter().filter(|c| **c).count();
+                let (f, back) = (call.chunk_pc as u32 as usize, (call.chunk_pc >> 32) as usize);
+                let (Some(from), Some(callee)) = (code.chunks.get(caller), code.chunks.get(f)) else { return 1 };
+                outs += from.open_at(back.saturating_sub(1)).count() + callee.changes.iter().filter(|c| **c).count();
+                caller = f;
             }
+            outs += chunk.open_at(pc).count();
             m.now.handlers.push(Handler { frames: (m.now.frames.len() + made) as u32, to, slot, outs: outs as u32, found: m.now.found.len() as u32 });
             0
         }
@@ -1183,6 +1196,19 @@ pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usi
                     _ => false,
                 };
                 return shared as u64;
+            }
+            // (A table's next entry: there, or no more.)
+            if let (super::native::HELP_INS, Ins::EntryNext(table, _)) = (what, ins) {
+                if table + 3 >= chunk.slots {
+                    return 1;
+                }
+                // SAFETY: four places of the frame, each holding a value.
+                let places = unsafe { core::slice::from_raw_parts_mut(frame.add(table as usize), 4) };
+                return match next_entry(places) {
+                    Ok(true) => 0,
+                    Ok(false) => super::native::NO_MORE,
+                    Err(_) => 1,
+                };
             }
             let (tree, dst) = match ins {
                 Ins::Eval(tree, dst) if what == super::native::HELP_TREE => (Some(tree), dst),
@@ -1242,6 +1268,74 @@ pub(super) unsafe fn helped(machine: usize, frame: *mut Value, what: u64, k: usi
         }
         _ => 1,
     }
+}
+
+/// More rounds for machine code, which has done those it was given: what it did is counted, and
+/// whoever runs the program is asked whether to carry on, as `Machine::round` asks it. Nothing's
+/// given where the interpreter would do more than ask (a core's machine that has done its share
+/// puts its task down; a trial is over), or if the answer is no: then the program stops at the
+/// instruction machine code hands back.
+pub(super) fn more_rounds(ctx: &mut super::native::Ctx) {
+    if ctx.machine == 0 {
+        return;
+    }
+    // SAFETY: `machine` is the `Machine` that went into this machine code, which touches nothing
+    // of it until machine code is back.
+    let m = unsafe { &mut *(ctx.machine as *mut Machine<'_>) };
+    let done = ctx.given - ctx.left.min(ctx.given);
+    let next = m.worked + m.steps as u64 + done + 1;
+    if m.pause_at != 0 && next >= m.pause_at || m.trial_from.is_some_and(|from| m.limits.trial != 0 && next - from >= m.limits.trial) {
+        return;
+    }
+    m.steps += done as u32;
+    (ctx.left, ctx.given) = (0, 0);
+    match m.asked(0, false) {
+        Ok(()) => {
+            ctx.given = m.limits.ask_every.saturating_sub(m.steps) as u64;
+            ctx.left = ctx.given;
+        }
+        Err(why) => m.handed = Some(why),
+    }
+}
+
+/// The program is about to make this much more, in machine code, and it's time to ask whether
+/// it may (`native::may`): counted and asked as the interpreter does it. If not, the program
+/// stops at the instruction machine code hands back.
+pub(super) fn more_room(ctx: &mut super::native::Ctx, bytes: u64) -> bool {
+    if ctx.machine == 0 {
+        return false;
+    }
+    // SAFETY: as in `more_rounds`.
+    let m = unsafe { &mut *(ctx.machine as *mut Machine<'_>) };
+    m.room.made = m.room.made.saturating_add(ctx.bytes as usize);
+    ctx.bytes = 0;
+    let may = m.room.takes(bytes as usize);
+    ctx.budget = ASK_ROOM.saturating_sub(m.room.made) as u64;
+    match may {
+        Ok(()) => true,
+        Err(why) => {
+            m.handed = Some(why);
+            false
+        }
+    }
+}
+
+/// A table's next entry (`Ins::EntryNext`): the table's place, the last key's, and the two the
+/// entry's key and value go to. Whether there is one.
+fn next_entry(places: &mut [Value]) -> Res<bool> {
+    let [Value::Table(t), last, ..] = &places[..] else { return broken() };
+    let next = match last {
+        Value::Nothing => t.iter().next(),
+        last => {
+            let last = key_of(last.clone())?;
+            t.range((core::ops::Bound::Excluded(last), core::ops::Bound::Unbounded)).next()
+        }
+    };
+    let Some((k, v)) = next.map(|(k, v)| (of_key(k), v.clone())) else { return Ok(false) };
+    places[1] = k.clone();
+    places[2] = k;
+    places[3] = v;
+    Ok(true)
 }
 
 /// Is a value of the kind one of a sub-language's words gives, as far as machine code goes
@@ -2524,6 +2618,33 @@ impl<'a> Machine<'a> {
         }
     }
 
+    /// The `for each change` loops of the newest frame (which begins at `base`) as `outs` has
+    /// them made those going on as an instruction is come to. Machine code begins and ends
+    /// such loops, where the list is one of the function's own names, without saying so: how
+    /// each stands is in the frame.
+    fn opened(&mut self, chunk: &Chunk, base: usize, pc: usize) {
+        if chunk.changing.is_empty() {
+            return;
+        }
+        let frames = self.now.frames.len() as u32;
+        let (outs, all) = (&mut self.now.outs, chunk.open_at(pc).count());
+        let first = outs.len() - outs.iter().rev().take_while(|o| o.looped && o.frames == frames).count();
+        // (From the outermost: as far as they're the same, they're left.)
+        for k in 0..all {
+            let Some(l) = chunk.open_at(pc).nth(all - 1 - k) else { break };
+            let (at, state) = (base + l.slot as usize, base + l.state as usize);
+            let same = outs.get(first + k).is_some_and(|o| o.at == at && o.state == state && l.list.is_none_or(|list| o.root == base + list as usize && o.steps.is_empty()));
+            if same {
+                continue;
+            }
+            outs.truncate(first + k);
+            if let Some(list) = l.list {
+                outs.push(Out { frames, at, root: base + list as usize, steps: Vec::new(), out: false, looped: true, state });
+            }
+        }
+        outs.truncate(first + all);
+    }
+
     /// Something that was out of its place put back.
     fn put_back(&mut self, mut o: Out) {
         // (A loop's: whether an item is out, and which, are in the frame, where machine
@@ -2580,6 +2701,15 @@ impl<'a> Machine<'a> {
         }
         match ins {
             Ins::Clear(r) => at!(r) = Value::Nothing,
+            Ins::Sorted(dst, keys, found) => {
+                let keys = core::mem::replace(&mut at!(keys), Value::Nothing);
+                let found = core::mem::replace(&mut at!(found), Value::Nothing);
+                let (Value::List(keys), Value::List(found)) = (keys, found) else { return broken() };
+                self.room.takes(found.len() * 3 * VALUE + HEAD)?;
+                let mut pairs: Vec<(Value, Value)> = keys.iter().cloned().zip(found.iter().cloned()).collect();
+                pairs.sort_by(|x, y| by_key(&x.0, &y.0));
+                at!(dst) = Value::List(Counted::new(Items(pairs.into_iter().map(|p| p.1).collect())));
+            }
             Ins::Move(dst, src) => {
                 let v = at!(src).clone();
                 at!(dst) = v;
@@ -2904,6 +3034,7 @@ impl<'a> Machine<'a> {
                             nought: super::native::NOUGHT.as_ptr(),
                             maths: super::kit::maths_number as *const () as usize,
                             straight: super::native::straight as *const () as usize,
+                            given: rounds,
                         };
                         let frame = self.stack[base..].as_mut_ptr();
                         // SAFETY: `code.enter` is where `native::make` was told the program's
@@ -2916,7 +3047,7 @@ impl<'a> Machine<'a> {
                             let enter: super::native::Enter = core::mem::transmute::<usize, super::native::Enter>(code.enter);
                             enter(frame, chunk.native + entry as usize, &mut ctx)
                         };
-                        self.steps += (rounds - ctx.left.min(rounds)) as u32;
+                        self.steps += (ctx.given - ctx.left.min(ctx.given)) as u32;
                         // (What Rust made for it is counted as the interpreter counts it.)
                         if ctx.bytes > 0 {
                             self.room.made += ctx.bytes as usize;
@@ -2949,6 +3080,7 @@ impl<'a> Machine<'a> {
                                 let call = self.calls[k];
                                 let (f, back) = (call.chunk_pc as u32, (call.chunk_pc >> 32) as u32);
                                 let Some(callee) = code.chunks.get(f as usize) else { return broken() };
+                                self.opened(caller, from, (back as usize).saturating_sub(1));
                                 keep_place!(back);
                                 let caller_base = from;
                                 from += slots;
@@ -2985,6 +3117,7 @@ impl<'a> Machine<'a> {
                             // what the functions put in their places since.
                             unsafe { self.stack.reach(from + slots) };
                             self.stack.sure(clean);
+                            self.opened(caller, from, pc);
                             keep_place!(pc);
                             self.plain = true;
                             continue 'frame;
@@ -2992,6 +3125,7 @@ impl<'a> Machine<'a> {
                         if pc >= ops.len() {
                             return broken();
                         }
+                        self.opened(chunk, base, pc);
                         if let Some(why) = self.handed.take() {
                             return Err(at_line(why, chunk.lines[pc]));
                         }
@@ -3227,15 +3361,7 @@ impl<'a> Machine<'a> {
                             }
                         }
                     }
-                    Ins::Sorted(dst, keys, found) => {
-                        let keys = core::mem::replace(&mut at!(keys), Value::Nothing);
-                        let found = core::mem::replace(&mut at!(found), Value::Nothing);
-                        let (Value::List(keys), Value::List(found)) = (keys, found) else { return broken() };
-                        tri!(self.room.takes(found.len() * 3 * VALUE + HEAD));
-                        let mut pairs: Vec<(Value, Value)> = keys.iter().cloned().zip(found.iter().cloned()).collect();
-                        pairs.sort_by(|x, y| by_key(&x.0, &y.0));
-                        at!(dst) = Value::List(Counted::new(Items(pairs.into_iter().map(|p| p.1).collect())));
-                    }
+                    Ins::Sorted(..) => tri!(self.plain(chunk, base, ins, chunk.lines[pc - 1])),
 
                     // ---- which instruction is next ----
                     Ins::Jump(to) => pc = to as usize,
@@ -3321,22 +3447,11 @@ impl<'a> Machine<'a> {
                         }
                     }
                     Ins::EntryNext(table, to) => {
-                        let Value::Table(t) = &at!(table) else { return broken() };
-                        let next = match &at!(table + 1) {
-                            Value::Nothing => t.iter().next(),
-                            last => {
-                                let last = tri!(key_of(last.clone()));
-                                t.range((core::ops::Bound::Excluded(last), core::ops::Bound::Unbounded)).next()
-                            }
-                        };
-                        match next.map(|(k, v)| (of_key(k), v.clone())) {
-                            Some((k, v)) => {
-                                at!(table + 1) = k.clone();
-                                at!(table + 2) = k;
-                                at!(table + 3) = v;
-                                round!(pc);
-                            }
-                            None => pc = to as usize,
+                        let first = base + table as usize;
+                        if tri!(next_entry(&mut self.stack[first..first + 4])) {
+                            round!(pc);
+                        } else {
+                            pc = to as usize;
                         }
                     }
                     Ins::RangeStart(r) => {
@@ -3476,6 +3591,8 @@ impl<'a> Machine<'a> {
                                 return Err(at_line(e, line));
                             }
                         }
+                        #[cfg(feature = "counted")]
+                        super::native::asked::called(f, (0..callee.params as usize).map(|k| self.stack[top + k].clone()));
                         keep_place!(pc);
                         self.now.frames.push(Frame { chunk: f, pc: 0, base: top as u32, dst });
                         continue 'frame;

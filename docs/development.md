@@ -174,6 +174,7 @@ may point the other way now.)
 - [Theos building itself: a part tried on Theos before it's used, and the language's tests run there (2027-01-01)](#theos-building-itself-a-part-tried-on-theos-before-its-used-and-the-languages-tests-run-there-2027-01-01)
 - [Theos building itself: what's built is sealed, a switch in Settings, and the apps' parts (2027-01-01)](#theos-building-itself-whats-built-is-sealed-a-switch-in-settings-and-the-apps-parts-2027-01-01)
 - [Theos building itself: the history of its sources, kept and carried on Theos (2027-01-01)](#theos-building-itself-the-history-of-its-sources-kept-and-carried-on-theos-2027-01-01)
+- [Step 5 begun: what machine code still left to the interpreter in ordinary work (2027-01-01)](#step-5-begun-what-machine-code-still-left-to-the-interpreter-in-ordinary-work-2027-01-01)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -11469,6 +11470,90 @@ at first, or are guards against a file nobody can make.
 - No window for it; the Terminal alone.
 - The whole history is read and written each time. It took 0.2 to 0.8 seconds on the Pi 5 with a few states;
   each state saved adds what its changed files pack to, some 10 KB each. With thousands of states that will want thought.
+
+## Step 5 begun: what machine code still left to the interpreter in ordinary work (2027-01-01)
+
+Step 5 of the road is Bravo running with no Rust underneath: machine code that never goes back to
+the interpreter, and that asks nothing of Rust. So the question is how often it still does either.
+The compiler compiling every Bravo file there is was counted (`compiler speed ready machine`, in
+the build that counts): it's the largest program there is, and every sort of work is in it.
+
+| | Before | Now |
+| --- | --- | --- |
+| Left: a function gone back to the interpreter part way, which goes on with it from there | 1,080,017 | 616 |
+| Gone through by the interpreter till machine code is come to again, in instructions | 770,985 | 231 |
+| Asked of Rust, and gone on with | 59,369,929 | 62,204,358 |
+
+Most of the million were the same few instructions, and what came of them: a function that's
+left gives back to an interpreter, so the calls and returns around it are the interpreter's too.
+
+- **A loop that changes a list's items** (`for each change`) had its turns in machine code, but
+  was begun and ended by the interpreter, which keeps a note of each list such a loop has an item
+  out of. Now it's machine code from beginning to end. How the loop stands was in three of the
+  function's own places already; the note is only needed if the interpreter takes over part way,
+  and then it's made from those (`Chunk::note_loops` finds, once for each function, which loops
+  are going on at each instruction; `Run::opened` makes the notes agree). Leaving one and giving
+  back from inside one put the item back by an instruction of their own.
+- **Something held twice, about to be changed**: a record whose field is handed to a function to
+  change, or the list such a loop goes round. Machine code went back; now it asks Rust for a copy
+  (`HELP_OWN`) and does the instruction again.
+- **A `for` whose step is worked out**, which looks that it isn't 0 as it begins.
+- **The next of a table's entries** (`for each key, value in table`), and sorting: asked of Rust, as
+  the plain instructions are.
+- **An `if` on something whose kind the types don't say**, as the value of a table that may not
+  have it: the kind is looked at.
+- **The last item taken off a list that's held twice.**
+- **More rounds.** Whoever runs a program is asked every 20,000 steps whether it may
+  go on (a window to draw, Esc to see to), and is told when its memory grows. Machine code left
+  for both, and a loop so left was gone on with by the interpreter until the next function. Now
+  the asking is a call (`HELP_ROUND`, 42,057 of them in that run), and only a "no" leaves, or a
+  task whose turn is over.
+- **A record's field handed to a function to change** is opened after the other things that are
+  handed over are worked out, not before: while they were, whoever held the record had it held
+  twice, and it was copied.
+- **How many there are in something read straight out of a record** where it's a text or a table
+  and not a list.
+
+What's asked grew by 2.8 million: what was left to the interpreter before, and counted there.
+
+The maker in Rust and the one in Bravo both have all of it, and make the same bytes.
+
+**It isn't quicker by it, and wasn't going to be.** The same compiler over the same files, twice
+with each: 35.6 and 35.1 seconds before, 35.1 and 35.2 now. A million instructions left to the
+interpreter were some hundredths of a second of it. What it's for is the day there's no
+interpreter to go back to.
+
+**Held by** `run/native_changing.bravo`: loops left, given back from and stopped by failures one,
+two and three deep, here and in functions called from inside, with what was changed kept and every
+item back in its list; one after another with the same working places; lists held elsewhere too;
+tables; steps worked out; each with machine code, without, kept and read back, and stepped
+through. And by `bravotest compiler`, byte for byte, for both kinds of processor. Whoever
+runs a program is asked as often, and its "no" ends it with the same words, with machine code as
+without (`bravotest language`, five programs). The instructions themselves are in the 73 things
+asked of each processor with every register (`COMPILER_ONLY=asm`, 486,192 asked). Mistakes planted
+in the lines that are new or changed in the compiler's parts, found by the bytes: 90 of 105. Of
+the 15, nine are numbers that aren't looked at or are rounded away, and the rest are
+guards against what no program here comes to.
+
+Eight more were planted by hand in the Rust, in what the bytes can't show: how rounds and memory are
+counted, a "no" gone past, working registers kept in the same place, the notes of open loops. Five
+were found. One can't be seen (a task put down one asking later). Two weren't, and those could
+have mattered: after a loop where the interpreter had to take over for a moment, a second one
+with the same working places could have put its item back into the first one's list. The code was right,
+and nothing tried it; `run/native_leaving.bravo` does now, and finds both.
+
+### What's left of this
+
+- The 616: a function that the interpreter began and gives back to (482, nearly all of them one
+  function begun before its machine code may run); a list changed by a loop that isn't one of the
+  function's own names (`put_right`); a failure on its way out; and something opened by a name
+  that's nobody's at the time. Each has an instruction of its own to be written; none is often
+  enough to be felt.
+- What's asked of Rust is the larger part of step 5. Of the 62 million, 20.8 are records, lists
+  and texts made, 16.8 are room for a list to grow, and 20.6 something done to one that isn't
+  plain (a list held twice emptied, another looked for in). Besides them 61.6 million values are
+  let go of by Rust. Those want Bravo to have memory of its own to give out, which is the next
+  piece.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

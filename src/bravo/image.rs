@@ -710,6 +710,9 @@ fn get_chunk(r: &mut In) -> Option<(Chunk, usize)> {
     if c.lines.len() != c.ops.len() || (!c.fast.is_empty() && c.fast.len() != c.ops.len()) {
         return None;
     }
+    if !c.fast.is_empty() {
+        c.note_loops();
+    }
     Some((c, at))
 }
 

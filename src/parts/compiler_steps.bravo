@@ -812,11 +812,15 @@ function call_into(change l: Steps, w: Making, e: Made, dst: whole)
             end
         end
     end
-    -- (And when everything handed over is one of the function's names by itself.)
+    -- (And when everything handed over is one of the function's names, or a field in one.)
     var names_only = true
     for each a in args
         if a.what is m_change then
-            if a.kids[1].what is not m_at_local then
+            var p = a.kids[1]
+            while p.what is m_at_field
+                p = p.kids[1]
+            end
+            if p.what is not m_at_local then
                 names_only = false
             end
         end

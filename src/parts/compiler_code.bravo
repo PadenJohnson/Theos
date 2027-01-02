@@ -68,6 +68,9 @@ let ctx_straight = 120
 -- The bit that says what's asked of `help` is the short kind, which a shared piece asks.
 let help_short = 36028797018963968
 
+-- And what it's asked for more rounds of loops, whole.
+let help_round = 576460752303423488
+
 -- A place in the code to go to, not known yet.
 function code_label(change a: Asm) returns whole
     add(change a.bound, -1)

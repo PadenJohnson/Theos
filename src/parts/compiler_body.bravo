@@ -249,7 +249,7 @@ function close_down_to(change l: Steps, all: truth, kept: whole)
         else if not all then
             return
         else if l.scopes[k] is 2 then
-            let back = emit(change l, i_change_back, 0, 0, 0)
+            let back = emit(change l, l.closes[k], l.closes_a[k], l.closes_b[k], 0)
             let closed = emit(change l, i_change_close, 0, 0, 0)
         end
         k = k - 1
@@ -291,12 +291,8 @@ end
 
 -- A loop's lines. Its `leave`s and `skip`s are the ones added to the function's since
 -- (`loop_ends` points them at where they go).
-function loop_into(change l: Steps, w: Making, body: Made, changing: truth)
-    if changing then
-        scope_put(change l, 2, 0, 0, 0, 0)
-    else
-        scope_put(change l, 1, 0, 0, 0, 0)
-    end
+function loop_into(change l: Steps, w: Making, body: Made)
+    scope_put(change l, 1, 0, 0, 0, 0)
     block_into(change l, w, body)
     scope_taken(change l)
 end
@@ -425,7 +421,7 @@ function any_loop_into(change l: Steps, w: Making, s: Made)
         var over: list of whole = []
         jumps_if(change l, w, s.kids[1], false, change over)
         let round = emit(change l, i_round, 0, 0, 0)
-        loop_into(change l, w, s.kids[2], false)
+        loop_into(change l, w, s.kids[2])
         l.line = line
         let again = emit(change l, i_jump, top, 0, 0)
         step_patch_all(change l, over, step_here(l))
@@ -437,7 +433,7 @@ function any_loop_into(change l: Steps, w: Making, s: Made)
         let top = step_here(l)
         round_line(change l, w)
         let over = emit(change l, i_repeat_next, left, 0, 0)
-        loop_into(change l, w, s.kids[2], false)
+        loop_into(change l, w, s.kids[2])
         l.line = line
         let again = emit(change l, i_jump, top, 0, 0)
         step_patch(change l, over, step_here(l))
@@ -450,7 +446,7 @@ function any_loop_into(change l: Steps, w: Making, s: Made)
         let top = step_here(l)
         round_line(change l, w)
         let over = emit(change l, i_each_next, at, s.n, 0)
-        loop_into(change l, w, s.kids[2], false)
+        loop_into(change l, w, s.kids[2])
         l.line = line
         let again = emit(change l, i_jump, top, 0, 0)
         step_patch(change l, over, step_here(l))
@@ -466,7 +462,7 @@ function any_loop_into(change l: Steps, w: Making, s: Made)
         let over = emit(change l, i_entry_next, at, 0, 0)
         let key = emit(change l, i_take, s.n, at + 2, 0)
         let value = emit(change l, i_take, s.m, at + 3, 0)
-        loop_into(change l, w, s.kids[2], false)
+        loop_into(change l, w, s.kids[2])
         l.line = line
         let again = emit(change l, i_jump, top, 0, 0)
         step_patch(change l, over, step_here(l))
@@ -489,7 +485,7 @@ function any_loop_into(change l: Steps, w: Making, s: Made)
         let top = step_here(l)
         round_line(change l, w)
         let over = emit(change l, i_range_next, at, s.n, 0)
-        loop_into(change l, w, s.kids[4], false)
+        loop_into(change l, w, s.kids[4])
         l.line = line
         let on = step_here(l)
         let again = emit(change l, i_range_step, at, top, 0)
@@ -520,20 +516,27 @@ function change_loop_into(change l: Steps, w: Making, s: Made)
     else
         over = emit(change l, i_change_next, 0, 0, 0)
     end
-    loop_into(change l, w, s.kids[2], true)
+    -- (What puts the item back in: at a round's end, and on every way out.)
+    var back_by = i_change_back
+    var back_list = 0
+    var back_item = 0
+    if named then
+        back_by = i_change_back_in
+        back_list = p.n
+        back_item = s.n + state * 65536
+    end
+    scope_put(change l, 2, back_by, back_list, back_item, 0)
+    block_into(change l, w, s.kids[2])
+    scope_taken(change l)
     l.line = s.line
     -- A round's end (and where `skip` goes): the item back in, and round again.
     let back = step_here(l)
-    if named then
-        let at = emit(change l, i_change_back_in, p.n, s.n + state * 65536, 0)
-    else
-        let at = emit(change l, i_change_back, 0, 0, 0)
-    end
+    let item_back = emit(change l, back_by, back_list, back_item, 0)
     let again = emit(change l, i_jump, top, 0, 0)
     -- Where `leave` goes: the item back in, and the loop over.
     let left = step_here(l)
     if count(l.leaves) > leaves then
-        let item_back = emit(change l, i_change_back, 0, 0, 0)
+        let last_back = emit(change l, back_by, back_list, back_item, 0)
         let closed = emit(change l, i_change_close, 0, 0, 0)
     end
     step_patch(change l, over, step_here(l))

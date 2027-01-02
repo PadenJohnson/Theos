@@ -160,12 +160,31 @@ function do_help_keeping(change a: Asm, which: whole)
     end
 end
 
--- One more round of a loop: to a label if no more may be done.
-function do_round(change a: Asm, l: whole)
+-- One more round of a loop: to a label if there are none left. The other is bound where it's
+-- counted, for when there are some after all.
+function do_round(change a: Asm, none: whole, on: whole)
     if a.pc then
-        pc_round(change a, l)
+        pc_round(change a, none, on)
     else
-        arm_round(change a, l)
+        arm_round(change a, none, on)
+    end
+end
+
+-- Inside a shared piece: Rust asked for more rounds, every register as it was after; then to
+-- one label if there are some, and to the other if not.
+function do_more_rounds(change a: Asm)
+    if a.pc then
+        pc_more_rounds(change a)
+    else
+        arm_more_rounds(change a)
+    end
+end
+
+function do_if_rounds(change a: Asm, on: whole, none: whole)
+    if a.pc then
+        pc_if_rounds(change a, on, none)
+    else
+        arm_if_rounds(change a, on, none)
     end
 end
 

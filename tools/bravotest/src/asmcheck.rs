@@ -29,7 +29,7 @@ impl Host for Quiet {
 /// Everything that can be asked, by its number (from 1), and what it's given: a number each,
 /// but for a truth (`?`) and a list (`*`, how many and then each). The same table is the
 /// order of `tests/used/compiler_asm_asked.bravo`'s `one_asked`.
-const ASKS: [(&str, &str); 71] = [
+const ASKS: [(&str, &str); 73] = [
     ("label", ""),
     ("bind", "l"),
     ("same", "l there"),
@@ -47,7 +47,7 @@ const ASKS: [(&str, &str); 71] = [
     ("help_place", "what"),
     ("help", "which"),
     ("help_keeping", "which"),
-    ("round", "l"),
+    ("round", "l l"),
     ("mov", "d x"),
     ("number", "r n"),
     ("load_at", "r base at"),
@@ -101,6 +101,8 @@ const ASKS: [(&str, &str); 71] = [
     ("straight", ""),
     ("address", "r l"),
     ("jump_to", "r"),
+    ("more_rounds", ""),
+    ("if_rounds", "l l"),
 ];
 
 /// The frame's and the `Ctx`'s addresses, as the part's registers count them.
@@ -169,7 +171,9 @@ fn rust_writes(a: &mut dyn Asm, asks: &[i64]) -> Written {
             "help_place" => a.help_place(v[0] as u64),
             "help" => a.help(v[0] as u64),
             "help_keeping" => a.help_keeping(v[0] as u64),
-            "round" => a.round(l(0)),
+            "round" => a.round(l(0), l(1)),
+            "more_rounds" => a.more_rounds(),
+            "if_rounds" => a.if_rounds(l(0), l(1)),
             "mov" if v[0] == FRAME => a.set_frame(r(1)),
             "mov" => a.mov(r(0), r(1)),
             "number" => a.number(r(0), v[1]),

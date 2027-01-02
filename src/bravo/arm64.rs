@@ -407,14 +407,42 @@ impl Asm for Arm64 {
         self.put(0xD100_0400 | x(a) << 5 | x(d));
     }
 
-    fn round(&mut self, out: Label) {
+    fn round(&mut self, none: Label, on: Label) {
         self.ldr(T, CTX, 0);
-        // cbz x13, out
-        self.jumps.push((self.code.len() as u32, out, true));
+        // cbz x13, none
+        self.jumps.push((self.code.len() as u32, none, true));
         self.put(0xB400_0000 | T);
+        self.bind(on);
         // sub x13, x13, #1
         self.put(0xD100_0400 | T << 5 | T);
         self.str(T, CTX, 0);
+    }
+
+    fn more_rounds(&mut self) {
+        // stp x0, x2, [sp, #-128]!; the kept registers and the four worked in; str x30, [sp, #112];
+        // x1 = `HELP_ROUND`; ldr x16, [x2, #help]; blr x16; all put back; ldr x13, [x2]
+        let pairs = KEPT_PAIRS.into_iter().chain([(x(0), x(1), 80), (x(2), x(3), 96)]);
+        self.put(0xA980_0000 | (((-128i32 / 8) as u32) & 0x7F) << 15 | CTX << 10 | 31 << 5 | FRAME);
+        for (a, b, at) in pairs.clone() {
+            self.put(0xA900_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xF900_0000 | (112 / 8) << 10 | 31 << 5 | 30);
+        self.wide(1, super::native::HELP_ROUND << 56);
+        self.ldr(16, CTX, super::native::CTX_HELP);
+        self.put(0xD63F_0200);
+        self.put(0xF940_0000 | (112 / 8) << 10 | 31 << 5 | 30);
+        for (a, b, at) in pairs {
+            self.put(0xA940_0000 | (at / 8) << 15 | b << 10 | 31 << 5 | a);
+        }
+        self.put(0xA8C0_0000 | (128 / 8) << 15 | CTX << 10 | 31 << 5 | FRAME);
+        self.ldr(T, CTX, 0);
+    }
+
+    fn if_rounds(&mut self, on: Label, none: Label) {
+        // cbz x13, none; b on
+        self.jumps.push((self.code.len() as u32, none, true));
+        self.put(0xB400_0000 | T);
+        self.jump(on);
     }
 
     fn mov(&mut self, to: u8, from: u8) {

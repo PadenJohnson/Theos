@@ -1,0 +1,100 @@
+10
+[2, 6, 10, 13]
+-1
+[3, 7, 11, 14]
+[1, 5, 9, 13]
+at 1: 2
+[[[2, 2], [3]], [[], [30, 40, 50], [4]], [[5, 6]]]
+[[], [30, 40, 50], [4]]
+at 4: 60
+[[[2, 4, 2], [6, 3]], [[3], [60, 40, 50], [4]], [[5, 6]]]
+[[], [30, 40, 50], [4]]
+at 7: 12
+[[[2, 4, 2], [6, 3]], [[3], [60, 40, 50, 4], [8, 5]], [[10, 12]]]
+[[], [30, 40, 50], [4]]
+all 7
+[[[2, 4, 2], [6, 3]], [[3], [60, 40, 50, 4], [8, 5]], [[10, 12, 7]]]
+[[], [30, 40, 50], [4]]
+1 is bad
+[1, 2, 3, 4]
+[1, 2, 3, 4]
+0
+[2, 3, 4, 5]
+2 is bad
+[20, 2, 3, 4]
+[1, 2, 3, 4]
+0
+[21, 3, 4, 5]
+3 is bad
+[20, 30, 3, 4]
+[1, 2, 3, 4]
+0
+[21, 31, 4, 5]
+4 is bad
+[20, 30, 40, 4]
+[1, 2, 3, 4]
+0
+[21, 31, 41, 5]
+[20, 30, 40, 50]
+[1, 2, 3, 4]
+0
+[21, 31, 41, 51]
+a kid of c1
+Board(cells: [Cell(n: 2, word: "c1", kids: [101, 2, 3]), Cell(n: 2, word: "c2", kids: [2, 4, 6]), Cell(n: 3, word: "c3", kids: [3, 6, 9])], sums: [], runs: 0)
+Cell(n: 1, word: "c1", kids: [1, 2, 3])
+a kid of c1
+[Cell(n: 3, word: "c1", kids: [201, 2, 3]), Cell(n: 2, word: "c2", kids: [2, 4, 6]), Cell(n: 3, word: "c3", kids: [3, 6, 9])]
+a kid of c2
+Board(cells: [Cell(n: 2, word: "c1", kids: [102, 103, 104]), Cell(n: 3, word: "c2", kids: [102, 104, 6]), Cell(n: 3, word: "c3", kids: [3, 6, 9])], sums: [], runs: 0)
+Cell(n: 1, word: "c1", kids: [1, 2, 3])
+a kid of c1
+[Cell(n: 3, word: "c1", kids: [202, 203, 204]), Cell(n: 3, word: "c2", kids: [102, 104, 6]), Cell(n: 3, word: "c3", kids: [3, 6, 9])]
+a kid of c2
+Board(cells: [Cell(n: 2, word: "c1", kids: [102, 103, 104]), Cell(n: 3, word: "c2", kids: [102, 104, 106]), Cell(n: 3, word: "c3", kids: [3, 6, 9])], sums: [], runs: 0)
+Cell(n: 1, word: "c1", kids: [1, 2, 3])
+a kid of c2
+[Cell(n: 3, word: "c1", kids: [203, 204, 205]), Cell(n: 4, word: "c2", kids: [202, 204, 206]), Cell(n: 3, word: "c3", kids: [3, 6, 9])]
+Board(cells: [Cell(n: 2, word: "c1", kids: [102, 103, 104]), Cell(n: 3, word: "c2", kids: [103, 105, 107]), Cell(n: 4, word: "c3", kids: [104, 107, 110])], sums: [], runs: 0)
+Cell(n: 1, word: "c1", kids: [1, 2, 3])
+a kid of c2
+[Cell(n: 3, word: "c1", kids: [203, 204, 205]), Cell(n: 4, word: "c2", kids: [203, 205, 207]), Cell(n: 4, word: "c3", kids: [104, 107, 110])]
+Board(cells: [Cell(n: 2, word: "c1", kids: [102, 103, 104]), Cell(n: 3, word: "c2", kids: [103, 105, 107]), Cell(n: 4, word: "c3", kids: [104, 107, 110])], sums: [], runs: 0)
+Cell(n: 1, word: "c1", kids: [1, 2, 3])
+[Cell(n: 3, word: "c1", kids: [203, 204, 205]), Cell(n: 4, word: "c2", kids: [204, 206, 208]), Cell(n: 5, word: "c3", kids: [205, 208, 211])]
+[0, 0, 0, 0, 0, 3, 6, 9, 6, 9, 12, 15]
+[]
+146
+[3, 4, 5]
+[32, 22]
+[10, 20]
+2
+[251, 0, 1, 249]
+[1, 6, 7, 255]
+["a.", ".", "c."]
+[false, true, true]
+ 0
+w6 is 6, after 9
+w1w3w5w7w9 25
+w1 is 1, after 0
+94
+346
+0
+5
+-1195735
+-9223372036854775800
+Board(cells: [], sums: [], runs: 0)
+Board(cells: [], sums: [1], runs: 1)
+Board(cells: [], sums: [1, 2], runs: 3)
+Board(cells: [], sums: [1, 2, 3], runs: 6)
+Board(cells: [], sums: [1, 2, 3, 4], runs: 10)
+Board(cells: [], sums: [1, 2, 3, 4, 5], runs: 15)
+Board(cells: [], sums: [1, 2, 3, 4, 5, 6], runs: 21)
+Hall(board: Board(cells: [], sums: [1, 2, 3, 4, 5, 6, 7], runs: 28), other: Board(cells: [], sums: [1, 2, 3, 4, 5, 6, -6, -7], runs: 36))
+Hall(board: Board(cells: [], sums: [], runs: 0), other: Board(cells: [], sums: [], runs: 0))
+1
+10
+0
+[3, 7]
+[3, 7, 11, 14]
+[]
+602805

@@ -1440,7 +1440,7 @@ function may have put something in (worked out for every instruction as the mach
 is made). So a frame costs what's put in it, not what it has room for: a function of two
 hundred names that gives back on its fifth line pays for five. The interpreter knows nothing of such a call while it lasts.
 If machine code has to go back to the interpreter inside one (an instruction it has no
-code for, something that can't simply be done, no rounds left), the interpreter reads the
+code for, something that can't simply be done), the interpreter reads the
 notes and makes each noted call a frame of its own, exactly as if it had made the calls
 itself, and carries on from the innermost. A function gives back in machine code only
 from a call machine code made, and only when its frame can be left as it stands; from a
@@ -1461,6 +1461,21 @@ below). One fewer (a function done, a place written over) is one taken off; the 
 letting go, when the thing itself is given back to memory, and one of several cores' holders
 doing so are Rust's to do, which machine code calls for that and goes on. So a function
 handed a list is called and comes back without the interpreter.
+
+**Gone on with, not gone back from** (1 January 2027). Going back to the interpreter costs
+more than the instruction it's for: everything around it, up to the next way in, is the
+interpreter's too, and so is giving back from every call it's inside. So where machine code
+used to hand over and could have asked, it asks Rust and goes on. The rounds it may do before
+whoever runs the program is asked whether to carry on (`Ctx::left`) used to send it back when
+they were done: it has the question asked from where it is, with every register kept, and
+gets as many again (`HELP_ROUND`, `run::more_rounds`); so with the memory a program may make
+before it's asked about (`native::may`). Where the answer is no, or a core's task has done its
+share, it does go back, and the interpreter stops the program, or puts it down, where it
+stands. A record or a list that somebody else holds too, about to be changed, is made the
+program's own, and the instruction done again from its beginning (`HELP_OWN`). Something whose
+kind isn't known from the program's types is looked at, and gone by if it's what it has to be.
+The compiler in Bravo compiling every Bravo file there is went back a million times before
+this, and now six hundred.
 
 **What's written once** (24 December 2026). A dozen things are done at every turn by every
 function: letting go of what a place holds, one more holder, the note of a call, putting an
@@ -1499,8 +1514,10 @@ function's own names: the next item is moved out of the list into its place (the
 own place holds nothing meanwhile) and moved back at the round's end. How the loop stands
 (how many items it has taken, whether one is out, how many there were) is kept in three
 working places of the frame and not in the interpreter's own notes, so both can go round
-it and either can pick up where the other left off; the interpreter still opens the loop
-and ends it, and still puts the item back if the loop is left by a failure. A tree that
+it and either can pick up where the other left off. Since 1 January 2027 machine code opens
+and ends such a loop too, and leaves it from the middle; the interpreter makes its own notes
+of it only when it has to take over inside one, from what's in those three places, and still
+puts the item back if the loop is left by a failure. A tree that
 is only worked out (`-b.vx`) now says what kind of value it gives where its shape shows
 it, so one such tree in a loop no longer makes everything after it the interpreter's.
 And looking at something that may be nothing (`if have`, `or else`) is machine code's.

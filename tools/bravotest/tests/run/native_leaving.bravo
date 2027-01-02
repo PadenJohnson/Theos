@@ -1,0 +1,143 @@
+-- Machine code left part way through one loop that changes a list's items, gone into again
+-- further on, and left again: in another loop with the same working places, or after it with
+-- other things in them. Each item goes back into its own list, however it ends. (What's left
+-- for the interpreter: a list inside another, found by its number, and a failure.)
+
+record Grid
+    rows: list of list of whole = []
+    seen: whole = 0
+end
+
+function both(change a: list of whole, change b: list of whole, change g: Grid, bad: whole) returns whole can fail
+    var sum = 0
+    for each change n in a
+        for each change m in g.rows[1]
+            m = m + n
+        end
+        n = n + 1
+        sum = sum + n * 2
+    end
+    for each change n in b
+        n = n * 10
+        for each change m in g.rows[2]
+            m = m + n
+        end
+        if n is bad then
+            fail "{n} is bad"
+        end
+        if n is -bad then
+            return sum
+        end
+        sum = sum + n
+        n = n + 1
+    end
+    return sum
+end
+
+-- After the loop, with a number and a truth where it kept how far it was.
+function past(change a: list of whole, change g: Grid, first: truth, bad: truth) returns whole can fail
+    for each change n in a
+        for each change m in g.rows[1]
+            m = m - n
+        end
+        n = n + 1
+        g.seen = g.seen + n
+    end
+    if first then
+        let one = g.seen + 70
+        let two = count(a)
+        let so = two > 0
+        let three = one * 2
+        for each change m in g.rows[2]
+            m = m + three
+        end
+        if so and bad then
+            fail "{one}, {two} and {three}"
+        end
+        return one + two + three
+    end
+    let two = count(a) - 1
+    let so = two > 0
+    let three = two * 3
+    let one = three + 70
+    for each change m in g.rows[2]
+        m = m + three
+    end
+    if so and bad then
+        fail "{one}, {two} and {three}"
+    end
+    return one + two + three
+end
+
+-- Inside a loop that's going on, in a function called from one.
+function within(change all: list of list of whole, change g: Grid, bad: whole) returns whole can fail
+    var sum = 0
+    for each change row in all
+        add(change row, count(row))
+        var mine = [sum, 1]
+        sum = sum + try both(change row, change mine, change g, bad)
+        for each change n in row
+            n = n - mine[1]
+        end
+    end
+    return sum
+end
+
+function both_of(change sum: whole, change a: list of whole, change b: list of whole, change g: Grid, bad: whole) can fail
+    sum = try both(change a, change b, change g, bad)
+end
+
+function past_it(change sum: whole, change a: list of whole, change g: Grid, way: whole) can fail
+    sum = try past(change a, change g, way mod 2 is 1, way > 2)
+end
+
+function within_it(change sum: whole, change all: list of list of whole, change g: Grid, bad: whole) can fail
+    sum = try within(change all, change g, bad)
+end
+
+function main()
+    for each bad in [20, -20, 30, 40, -40, 99]
+        var a = [1, 2, 3]
+        var b = [2, 3, 4]
+        let was = [a, b]
+        var g = Grid(rows: [[100, 200], [300, 400, 500]])
+        let before = g
+        var sum = -1
+        try both_of(change sum, change a, change b, change g, bad) else
+            show problem
+        end
+        show "{bad}: {sum} {a} {b} {g}"
+        show "{was} {before}"
+    end
+    for each way in [1, 2, 3, 4]
+        var a = [5, 6, 7]
+        var g = Grid(rows: [[10], [20, 30]])
+        var sum = -1
+        try past_it(change sum, change a, change g, way) else
+            show problem
+        end
+        show "{sum} {a} {g}"
+    end
+    for each bad in [0, 10, 50, 1_000_000]
+        var all = [[1, 2], [3], []]
+        var g = Grid(rows: [[1], [2, 3]])
+        var sum = -1
+        try within_it(change sum, change all, change g, bad) else
+            show problem
+        end
+        show "{bad}: {sum} {all} {g}"
+    end
+    -- Many times over.
+    var sum = 0
+    for round from 1 to 400
+        var a = [round, 2, 3]
+        var b = [round mod 7, round mod 5]
+        var g = Grid(rows: [[round], [1, 2]])
+        sum = sum + (try both(change a, change b, change g, (round mod 9) * 10) else 7)
+        sum = sum + (try past(change b, change g, round mod 2 is 0, round mod 3 is 0) else 11)
+        for each n in a & b & g.rows[1] & g.rows[2]
+            sum = (sum * 31 + n) mod 1_000_003
+        end
+    end
+    show sum
+end

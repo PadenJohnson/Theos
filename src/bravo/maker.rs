@@ -125,8 +125,14 @@ pub trait Asm {
     /// Inside a shared piece: Rust's `help` called for the place whose address is in working
     /// register 3, every register values are kept in as it was after.
     fn help_place(&mut self, what: u64);
-    /// One more round of a loop: to `out` if no more may be done.
-    fn round(&mut self, out: Label);
+    /// One more round of a loop: to `none` if there are none left. `on`: bound where it's
+    /// counted, for when there are some after all.
+    fn round(&mut self, none: Label, on: Label);
+    /// Inside a shared piece: Rust asked for more rounds (`HELP_ROUND`), with every register as
+    /// it was after, the four worked in too. Then (`if_rounds`): to `on` if there are some, to
+    /// `none` if not.
+    fn more_rounds(&mut self);
+    fn if_rounds(&mut self, on: Label, none: Label);
     /// One register's eight bytes into another (any of 0 to 11).
     fn mov(&mut self, to: u8, from: u8);
     /// Eight bytes of a frame's place (so many bytes into it) into a register, and back
@@ -1073,7 +1079,7 @@ fn loops(chunk: &Chunk, holds: &[Vec<Holds>], live_in: &[Live], sizes: &[u8]) ->
 /// or giving back (which go to other code), nor the few with a way through them that
 /// misses writing a place (those are made with nothing kept, and keep nothing).
 fn keeps(ins: &Ins) -> bool {
-    !matches!(ins, Ins::Call(..) | Ins::Return(_) | Ins::ReturnNothing | Ins::ChangeNextIn(..) | Ins::ChangeBackIn(..))
+    !matches!(ins, Ins::Call(..) | Ins::Return(_) | Ins::ReturnNothing | Ins::ChangeOpen(..) | Ins::ChangeNextIn(..) | Ins::ChangeBackIn(..) | Ins::EntryNext(..))
 }
 
 /// What each working place holds as each instruction is come to (a row for each
@@ -1555,6 +1561,12 @@ struct Maker<'a, A: Asm> {
     /// The list this instruction's code changes where it is, keeping the register that
     /// says where it's held right itself (`settle` leaves that one alone).
     own_list: Option<u32>,
+    /// What's to be made the program's own before an instruction can change it: where its
+    /// code goes for that, the instruction, and where it goes on.
+    owned: Vec<(Label, usize, Label)>,
+    /// The rounds of loops so far: where each goes when there are none left, where it goes on
+    /// when there are more after all, and its way back to the interpreter when there aren't.
+    rounds: Vec<(Label, Label, Label)>,
 }
 
 impl<A: Asm> Maker<'_, A> {
@@ -2940,7 +2952,7 @@ impl<A: Asm> Maker<'_, A> {
                     }
                 }
                 self.a.bind(join);
-                self.a.round(out);
+                self.round(out);
                 self.a.sum_k(false, 1, 1, 1, out);
                 self.put_whole(slot, 3);
                 self.put_whole(list + 1, 1);
@@ -3031,22 +3043,43 @@ impl<A: Asm> Maker<'_, A> {
                 let to = self.to(to);
                 self.a.if_zero(0, matches!(ins, Ins::Unless(..)), to);
             }
+            // (What holds it may hold anything: it's a truth, and true, or it isn't.)
+            Ins::If(r, to) | Ins::Unless(r, to) if self.kind(r) == Other => {
+                let (so, next) = (matches!(ins, Ins::If(..)), self.a.label());
+                let there = self.to(to);
+                self.ld_byte(0, r, 0);
+                self.a.if_cmp_k(Cond::Ne, 0, self.lay.truth as i64, if so { next } else { there });
+                self.ld_byte(0, r, TRUTH);
+                self.a.if_zero(0, !so, there);
+                self.a.bind(next);
+            }
             Ins::IfOp(op, x, y, to) => return self.branch(op, x, Some(y), 0, 0.0, true, to),
             Ins::UnlessOp(op, x, y, to) => return self.branch(op, x, Some(y), 0, 0.0, false, to),
             Ins::IfOpK(op, x, v, to) if self.kind(x) == Whole || op.of_constant().is_some() => return self.branch(op, x, None, v as i64, 0.0, true, to),
             Ins::UnlessOpK(op, x, v, to) if self.kind(x) == Whole || op.of_constant().is_some() => return self.branch(op, x, None, v as i64, 0.0, false, to),
+            // (What's compared may be anything: looked at first, and one that isn't a whole number
+            // is the interpreter's.)
+            Ins::IfOpK(op, x, v, to) | Ins::UnlessOpK(op, x, v, to) if self.kind(x) == Other => {
+                let Some((cond, Whole)) = self.compares(op, Whole, None) else { return false };
+                let out = self.out(pc);
+                self.ld_byte(0, x, 0);
+                self.a.if_cmp_k(Cond::Ne, 0, self.lay.whole as i64, out);
+                self.ld(0, x, HELD);
+                let to = self.to(to);
+                self.a.if_cmp_k(if matches!(ins, Ins::IfOpK(..)) { cond } else { cond.not() }, 0, v as i64, to);
+            }
             Ins::IfOpF(op, x, v, to) if cond_of(op).is_some() => return self.branch(op, x, None, 0, v as f64, true, to),
             Ins::UnlessOpF(op, x, v, to) if cond_of(op).is_some() => return self.branch(op, x, None, 0, v as f64, false, to),
             Ins::Round => {
                 let out = self.out(pc);
-                self.a.round(out);
+                self.round(out);
             }
             Ins::RepeatNext(left, to) if self.kind(left) == Whole => {
                 let out = self.out(pc);
                 let a = self.src(left, 0);
                 let to = self.to(to);
                 self.a.if_cmp_k(Cond::Le, a, 0, to);
-                self.a.round(out);
+                self.round(out);
                 self.a.sum_k(true, 0, a, 1, out);
                 self.put_whole(left, 0);
             }
@@ -3070,8 +3103,25 @@ impl<A: Asm> Maker<'_, A> {
                     }
                 }
                 self.a.bind(on);
-                self.a.round(out);
+                self.round(out);
                 self.put_whole(slot, now);
+            }
+            // A step that was worked out: one of nothing would never get there, which is the
+            // interpreter's to say.
+            Ins::RangeStart(r) if self.kind(r + 2) == Whole => {
+                let out = self.out(pc);
+                let step = self.src(r + 2, 0);
+                self.a.if_cmp_k(Cond::Eq, step, 0, out);
+            }
+            // A table's next entry, which Rust finds and puts in its places; or there are no
+            // more.
+            Ins::EntryNext(_, to) => {
+                let out = self.out(pc);
+                self.round(out);
+                let over = self.to(to);
+                self.a.help(HELP_INS << 56 | (self.index as u64) << 32 | pc as u64);
+                self.a.if_cmp_k(Cond::Eq, 0, NO_MORE as i64, over);
+                self.a.if_zero(0, false, out);
             }
             Ins::RangeStep(r, top) if self.kind(r) == Whole && self.kind(r + 2) == Whole => {
                 // (Past what a whole number holds: the loop is over, as it is for the
@@ -3099,7 +3149,7 @@ impl<A: Asm> Maker<'_, A> {
                 self.items(list, true, None);
                 let to = self.to(to);
                 self.a.if_below(1, 2, false, to);
-                self.a.round(out);
+                self.round(out);
                 self.a.step_on(0, 1);
                 self.copy_from(slot, At::On(0, 0));
                 self.a.one_more(1, 1);
@@ -3135,7 +3185,7 @@ impl<A: Asm> Maker<'_, A> {
                 self.items(list, true, None);
                 let to = self.to(to);
                 self.a.if_below(1, 2, false, to);
-                self.a.round(out);
+                self.round(out);
                 self.make_way(slot);
                 self.ld(1, list + 1, HELD);
                 self.items(list, false, None);
@@ -3260,24 +3310,41 @@ impl<A: Asm> Maker<'_, A> {
                 self.copy_to(At::On(0, 0), src);
                 self.st_kind(src, self.lay.nothing);
             }
-            // A changing loop over a list that's one of the function's own names: the
-            // next item out of the list into its place (the list's own place holds
-            // nothing meanwhile), and the item back again. The loop's end, and anything
-            // out of the ordinary, are the interpreter's.
-            Ins::ChangeNextIn(list, both, _) if self.kind(both >> 16) == Whole && self.kind((both >> 16) + 1) == Truth && self.kind((both >> 16) + 2) == Whole => {
-                let (slot, state) = (both & 0xFFFF, both >> 16);
+            // A changing loop over a list that's one of the function's own names, begun: how it
+            // stands is written in its three places. Nobody else is told: the interpreter, if
+            // it's gone back to, finds out which are going on (`Chunk::note_loops`).
+            Ins::ChangeOpen(p, _, state) if matches!(self.chunk.ops.get(pc + 1), Some(Ins::ChangeNextIn(..))) && self.free(state, Whole) && self.free(state + 1, Truth) && self.free(state + 2, Whole) => {
+                let Some(&Place::Local(list)) = self.chunk.places.get(p as usize) else { return false };
                 let out = self.out(pc);
-                // (Something still out, or the list done: not this code's to see to.)
+                self.a_list(list, out);
+                self.ld(0, list, HELD);
+                self.a.load_at(1, 0, self.lay.len);
+                self.put_whole(state + 2, 1);
+                self.a.number(3, 0);
+                self.put_truth(state + 1, 3);
+                self.put_whole(state, 3);
+            }
+            // (Left part way: its item was put back by the instruction before.)
+            Ins::ChangeClose if pc > 0 && matches!(self.chunk.ops[pc - 1], Ins::ChangeBackIn(..)) => {}
+            // The next item out of the list into its place (the list's own place holds
+            // nothing meanwhile), and the item back again. A list that somebody else holds too
+            // is made the program's own first; anything else out of the ordinary is the
+            // interpreter's.
+            Ins::ChangeNextIn(list, both, to) if self.kind(both >> 16) == Whole && self.kind((both >> 16) + 1) == Truth && self.kind((both >> 16) + 2) == Whole => {
+                let (slot, state) = (both & 0xFFFF, both >> 16);
+                let (out, own) = (self.out(pc), self.owning(pc));
+                let over = self.to(to);
+                // (Something still out: not this code's to see to.)
                 self.a_list(list, out);
                 self.ld_byte(0, state + 1, TRUTH);
                 self.a.if_zero(0, false, out);
                 self.ld(1, state, HELD);
                 self.ld(2, state + 2, HELD);
-                self.a.if_cmp(Cond::Ge, 1, 2, out);
+                self.a.if_cmp(Cond::Ge, 1, 2, over);
                 // (The list must be this holder's alone, and still have that item.)
-                self.items(list, true, Some(out));
+                self.items(list, true, Some(own));
                 self.a.if_below(1, 2, false, out);
-                self.a.round(out);
+                self.round(out);
                 self.a.step_on(0, 1);
                 self.a.load_at(3, 0, 0);
                 self.st(slot, 0, 3);
@@ -3708,10 +3775,12 @@ impl<A: Asm> Maker<'_, A> {
                 self.let_go_any(d);
             }
         }
-        // (Each record something's taken out of is there, and held only here.)
-        for (place, _) in handed.iter().filter(|(p, _)| !p.fields.is_empty()) {
-            let out = self.out(first);
-            self.way_to(place, Some(out));
+        // (Each record something's taken out of is there, and held only here, or made so.)
+        if handed.iter().any(|(p, _)| !p.fields.is_empty()) {
+            let own = self.owning(first);
+            for (place, _) in handed.iter().filter(|(p, _)| !p.fields.is_empty()) {
+                self.way_to(place, Some(own));
+            }
         }
         let back = self.a.label();
         // Room for one more note, and for the frame? Then it's written (`Shared::calling`);
@@ -4078,6 +4147,24 @@ impl<A: Asm> Maker<'_, A> {
         self.a.bind(fine);
     }
 
+    /// Where to go when something an instruction is about to change is held by somebody else
+    /// too: Rust makes it the program's own (`HELP_OWN`), and the instruction's code is gone
+    /// through again from here, with nothing kept in registers; or it's the interpreter's.
+    fn owning(&mut self, pc: usize) -> Label {
+        let (again, own) = (self.a.label(), self.a.label());
+        self.a.bind(again);
+        self.owned.push((own, pc, again));
+        own
+    }
+
+    /// One more round of a loop: when there are none left, more are asked for (`Shared::more`,
+    /// from after the function's own code), and only if there are to be none is it `out`.
+    fn round(&mut self, out: Label) {
+        let (none, on) = (self.a.label(), self.a.label());
+        self.a.round(none, on);
+        self.rounds.push((none, on, out));
+    }
+
     /// Rust asked for room for one more in the list this instruction adds to; to `out` if it
     /// says no. Every kept register is as it was.
     fn ask_room(&mut self, out: Label) {
@@ -4211,11 +4298,13 @@ struct Shared {
     /// the answer, and where to come back to. (Nothing's kept in registers as a call's made.)
     calling: Label,
     /// Rust asked to do an instruction, by what it's asked (`HELP_TREE`, `HELP_TRY`,
-    /// `HELP_TRIED`, `HELP_INS`; 0: to make a value), with everything in memory: back to the
+    /// `HELP_TRIED`, `HELP_INS`, `HELP_OWN`; 0: to make a value), with everything in memory: back to the
     /// interpreter there if it says no.
-    ask: [Label; 7],
+    ask: [Label; 8],
     /// Rust asked for room in a list (`HELP_GROW`), every kept register kept: its answer in 0.
     grow: Label,
+    /// Rust asked for more rounds, every register as it was (`Asm::more_rounds`).
+    more: Label,
     /// A function about to give back (the instruction it's at in the first kept register): back
     /// to the interpreter if machine code didn't make the call (and `begun_moved`: or if nobody
     /// wants the answer, which can't just be left behind).
@@ -4231,7 +4320,7 @@ struct Shared {
 /// Those pieces written.
 fn shared<A: Asm>(a: &mut A, lay: Layout) -> Shared {
     let mut l = || a.label();
-    let s = Shared { let_go: l(), let_go_any: l(), hold: l(), fetch: l(), calling: l(), ask: [l(), l(), l(), l(), l(), l(), l()], grow: l(), begun: l(), begun_moved: l(), given: l(), given_nothing: l() };
+    let s = Shared { let_go: l(), let_go_any: l(), hold: l(), fetch: l(), calling: l(), ask: [l(), l(), l(), l(), l(), l(), l(), l()], grow: l(), more: l(), begun: l(), begun_moved: l(), given: l(), given_nothing: l() };
     // ---- letting go
     let (done, last, bare) = (a.label(), a.label(), a.label());
     a.bind(s.let_go);
@@ -4313,7 +4402,8 @@ fn shared<A: Asm>(a: &mut A, lay: Layout) -> Shared {
     a.wrap3(Sum::Add, 3, 2, FIRST_KEPT + 1);
     a.if_below(1, 3, true, no);
     // (A call counts as a round, as it does for the interpreter. From here on it's made.)
-    a.round(no);
+    let (none, on) = (a.label(), a.label());
+    a.round(none, on);
     a.ctx_load(1, CTX_CALLS);
     a.step_on(1, 0);
     a.step_on(1, 0);
@@ -4327,8 +4417,14 @@ fn shared<A: Asm>(a: &mut A, lay: Layout) -> Shared {
     a.back();
     a.bind(no);
     a.leave_from_piece(FIRST_KEPT);
+    a.bind(none);
+    a.more_rounds();
+    a.if_rounds(on, no);
+    a.bind(s.more);
+    a.more_rounds();
+    a.back();
     // ---- asking Rust
-    a.help_piece(false, true, &[0, HELP_TREE, HELP_TRY, HELP_TRIED, HELP_INS].map(|what| (what, s.ask[what as usize])));
+    a.help_piece(false, true, &[0, HELP_TREE, HELP_TRY, HELP_TRIED, HELP_INS, HELP_OWN].map(|what| (what, s.ask[what as usize])));
     a.help_piece(true, false, &[(HELP_GROW, s.grow)]);
     // ---- giving back
     let here = a.label();
@@ -4391,11 +4487,7 @@ fn shared<A: Asm>(a: &mut A, lay: Layout) -> Shared {
 
 /// The instruction an instruction may go to (besides the one after it).
 pub(super) fn goes_to(ins: &Ins) -> Option<u32> {
-    match *ins {
-        Ins::Jump(t) | Ins::If(_, t) | Ins::Unless(_, t) | Ins::IfNothing(_, t) | Ins::IfSome(_, t) | Ins::ChangeNext(t) | Ins::ChangeNextIn(_, _, t) | Ins::EntryNext(_, t) | Ins::RepeatNext(_, t) | Ins::RangeStep(_, t) | Ins::Try(t, _) => Some(t),
-        Ins::IfOp(_, _, _, t) | Ins::UnlessOp(_, _, _, t) | Ins::IfOpK(_, _, _, t) | Ins::UnlessOpK(_, _, _, t) | Ins::IfOpF(_, _, _, t) | Ins::UnlessOpF(_, _, _, t) | Ins::EachNext(_, _, t) | Ins::RangeNext(_, _, t) | Ins::UnlessCase(_, _, t) => Some(t),
-        _ => None,
-    }
+    ins.goes_to()
 }
 
 /// Can a chunk have machine code at all?
@@ -4458,7 +4550,7 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
             expect[pc].push((slot, k, behind));
         }
     }
-    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, assigned: assigned(chunk, &kept_by_loops), aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), shared, sizes, own_list: None };
+    let mut m = Maker { a, lay, code, chunk, index: k, entries, callable, holds, pc: 0, at, out: vec![None; n], kept: [None; KEPT], keeping: true, snap: Vec::new(), stubs: vec![Vec::new(); n], fields_of: None, live_out, live_in, assigned: assigned(chunk, &kept_by_loops), aimed: aimed.clone(), skip: 0, expect, home, tramps: Vec::new(), busy: Vec::new(), gave: Vec::new(), shared, sizes, own_list: None, owned: Vec::new(), rounds: Vec::new() };
     let mut made = vec![false; n];
     // What's kept in registers as each instruction's code is come to (and the fields'
     // address), for a way back in after the interpreter's own code has done the
@@ -4579,6 +4671,18 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
     m.a.bind(end);
     m.a.leave(n as u32);
     entry[n] = Some(([None; KEPT], None));
+    // What's held by somebody else too, made the program's own, and the instruction again.
+    for (own, pc, again) in core::mem::take(&mut m.owned) {
+        m.a.bind(own);
+        m.ask(HELP_OWN, pc);
+        m.a.jump(again);
+    }
+    // Loops' rounds done, as many as there were: on with more, or back to the interpreter.
+    for (none, on, out) in core::mem::take(&mut m.rounds) {
+        m.a.bind(none);
+        m.a.call(m.shared.more);
+        m.a.if_rounds(on, out);
+    }
     // The ways back to the interpreter: each writes what was only in registers to memory,
     // so those that write the same share the code that does it.
     let mut tails: Vec<(Vec<(u32, usize)>, Label)> = Vec::new();
@@ -4602,11 +4706,17 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
             // are as they usually are, `mostly_here`: Rust works the tree out from here.)
             let tree = matches!(chunk.ops[pc], Ins::Do(tree) if chunk.exprs.get(tree as usize).is_some_and(|e| mostly_here(e) && treed(e)));
             let often = tree || matches!(chunk.ops[pc], Ins::SetField(..) | Ins::SetItem(..) | Ins::Put(..) | Ins::Push(..) | Ins::Count(..) | Ins::Clear(_));
-            if let (true, false, true, Some((kept, fields))) = (made[pc], asked[pc], often, entry[pc + 1]) {
+            // (And what's counted read straight out of a record, `out_of`: a text there, or a table,
+            // is as ordinary as a list. The three instructions are done one after another.)
+            let three = made[pc] && entry[pc + 1].is_none() && matches!(chunk.ops[pc..], [Ins::Field(..), Ins::Count(..), ..]);
+            let many = if three { 3 } else { 1 };
+            if let (true, false, true, Some((kept, fields))) = (made[pc], asked[pc], often || three, entry.get(pc + many).copied().flatten()) {
                 for &(slot, j) in &stores {
                     m.a.store_whole(At::Place(slot), m.lay.whole, FIRST_KEPT + j as u8);
                 }
-                m.ask(if tree { HELP_TREE } else { HELP_INS }, pc);
+                for pc in pc..pc + many {
+                    m.ask(if tree { HELP_TREE } else { HELP_INS }, pc);
+                }
                 let mut past = None;
                 for (j, e) in kept.iter().enumerate() {
                     if let Some((slot, _)) = e {
@@ -4625,11 +4735,11 @@ fn chunk_code<A: Asm>(a: &mut A, shared: Shared, lay: Layout, code: &Code, k: us
                     }
                     m.a.mov(FIELDS_REG, 0);
                 }
-                let next = m.at[pc + 1];
+                let next = m.at[pc + many];
                 m.a.jump(next);
                 if let Some(shared) = past {
                     m.a.bind(shared);
-                    m.a.leave(pc as u32 + 1);
+                    m.a.leave((pc + many) as u32);
                 }
                 continue;
             }
@@ -4873,6 +4983,7 @@ fn make_seeing<A: Asm>(a: &mut A, lay: Layout, code: &mut Code, place: &mut dyn 
         let Some(at) = place(&bytes) else { return 0 };
         for (k, begins, fast) in made {
             code.chunks[k].fast = fast;
+            code.chunks[k].note_loops();
             code.chunks[k].native = at + begins;
         }
         code.enter = at;

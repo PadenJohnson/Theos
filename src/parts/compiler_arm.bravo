@@ -390,13 +390,39 @@ function arm_help_keeping(change a: Asm, which: whole)
     arm_up(change a, 96)
 end
 
--- One more round of a loop: to a label if no more may be done.
-function arm_round(change a: Asm, l: whole)
+-- One more round of a loop: to a label if there are none left. The other is bound where it's
+-- counted, for when there are some after all.
+function arm_round(change a: Asm, none: whole, on: whole)
     arm_ldr(change a, arm_t, arm_ctx, 0)
-    code_jump(change a, l, true)
+    code_jump(change a, none, true)
     arm_put(change a, 0xb400_0000 + arm_t)
+    code_bind(change a, on)
     arm_put(change a, 0xd100_05ad)
     arm_str(change a, arm_t, arm_ctx, 0)
+end
+
+-- Inside a shared piece: Rust asked for more rounds, every register as it was after; then to
+-- one label if there are some, and to the other if not.
+function arm_more_rounds(change a: Asm)
+    arm_down(change a, 128)
+    arm_keep(change a)
+    arm_stp(change a, 9, 10, arm_stack, 80)
+    arm_stp(change a, 11, 12, arm_stack, 96)
+    arm_str(change a, 30, arm_stack, 112)
+    arm_wide(change a, 1, help_round)
+    arm_call_rust(change a, ctx_help)
+    arm_ldr(change a, 30, arm_stack, 112)
+    arm_put_back(change a)
+    arm_ldp(change a, 9, 10, arm_stack, 80)
+    arm_ldp(change a, 11, 12, arm_stack, 96)
+    arm_up(change a, 128)
+    arm_ldr(change a, arm_t, arm_ctx, 0)
+end
+
+function arm_if_rounds(change a: Asm, on: whole, none: whole)
+    code_jump(change a, none, true)
+    arm_put(change a, 0xb400_0000 + arm_t)
+    arm_jump(change a, on)
 end
 
 -- The byte that says what kind of value places hold, the same for each.

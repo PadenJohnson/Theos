@@ -1,0 +1,169 @@
+-- What machine code has to look at before it knows what it is: a whole number read out of a
+-- record in a list in a list, compared with one written out, each way there is; something that
+-- may be there or not; how many there are of something read straight out of a record, which may
+-- be a text, a list, bytes or a table. And loops so long that more rounds are asked for on the
+-- way, with something kept in every register, and room asked for as well.
+
+record Word
+    waits: whole = 0
+    name: text = ""
+    kids: list of whole = []
+    small: list of byte = []
+    ages: table of text to whole = [:]
+end
+
+record Shelf
+    words: list of list of Word = []
+    last: maybe whole = nothing
+end
+
+record Saying
+    waits: whole
+    name: text
+end
+
+let fixed = [
+    [Saying(waits: 0, name: "none"), Saying(waits: 3, name: "three")],
+    [Saying(waits: -7, name: "minus seven")],
+]
+
+function sides(a: whole, b: whole) returns text
+    var out = ""
+    if fixed[a][b].waits is 3 then
+        out = out & "is "
+    end
+    if fixed[a][b].waits is not 3 then
+        out = out & "isn't "
+    end
+    if fixed[a][b].waits < 3 then
+        out = out & "below "
+    end
+    if fixed[a][b].waits <= 3 then
+        out = out & "to "
+    end
+    if fixed[a][b].waits > -7 then
+        out = out & "over "
+    end
+    if fixed[a][b].waits >= -7 then
+        out = out & "from "
+    end
+    while fixed[a][b].waits is 3 and count(out) < 30
+        out = out & "."
+    end
+    return out
+end
+
+function last_is(s: Shelf, n: whole) returns text
+    if s.last is nothing then
+        return "nothing there"
+    end
+    if have x = s.last then
+        if x is 5 then
+            return "five"
+        end
+        if x is n then
+            return "the one"
+        end
+    end
+    return "another"
+end
+
+-- How many, each read out of a record and counted at once.
+function counts(w: Word) returns list of whole
+    let letters = count(w.name)
+    let kids = count(w.kids)
+    let small = count(w.small)
+    let ages = count(w.ages)
+    return [letters, kids, small, ages, letters + kids * 10 + small * 100 + ages * 1000]
+end
+
+function counted_all(s: Shelf) returns whole
+    var sum = 0
+    for each row in s.words
+        for each w in row
+            sum = sum * 3 + count(w.name) + count(w.ages) * 7 - count(w.small)
+            if count(w.name) > 4 then
+                sum = sum + 1
+            end
+        end
+    end
+    return sum
+end
+
+-- A loop in a loop with all it goes by kept in registers, for longer than it's given at once.
+function long_way(a: whole, b: whole, c: whole) returns list of whole
+    var x = a
+    var y = b
+    var z = c
+    var n = 0
+    var odd = 0
+    for i from 1 to 1500
+        for k from i to i + 149
+            x = (x * 31 + k) mod 1_000_003
+            y = (y + x * i) mod 65_521
+            if y mod 2 is 1 then
+                odd = odd + 1
+            end
+        end
+        repeat 3 times
+            z = (z + y) mod 9973
+            n = n + 1
+        end
+    end
+    return [x, y, z, n, odd]
+end
+
+function climb(n: whole, sum: whole) returns whole
+    if n is 0 then
+        return sum
+    end
+    return climb(n - 1, (sum * 7 + n) mod 1_000_003)
+end
+
+-- Records and lists made, grown and let go of, for more than may be made without asking.
+function made(many: whole) returns whole
+    var all: list of Word = []
+    var sum = 0
+    for i from 1 to many
+        add(change all, Word(waits: i, name: "w", kids: [i, i + 1]))
+        if count(all) > 500 then
+            for each w in all
+                sum = (sum + w.waits * w.kids[2]) mod 1_000_003
+            end
+            all = []
+        end
+    end
+    return sum + count(all)
+end
+
+function main()
+    show sides(1, 1)
+    show sides(1, 2)
+    show sides(2, 1)
+
+    var s = Shelf()
+    show last_is(s, 1)
+    s.last = 5
+    show last_is(s, 1)
+    s.last = 6
+    show last_is(s, 1)
+    show last_is(s, 6)
+
+    let w = Word(waits: 1, name: "fünf", kids: [1, 2, 3], small: [9, 8], ages: ["a": 1])
+    show counts(w)
+    show counts(Word())
+    s.words = [[w, Word()], [], [Word(name: "a longer name"), w, w]]
+    var sum = 0
+    for i from 1 to 400
+        sum = (sum + counted_all(s) * i) mod 1_000_003
+    end
+    show sum
+
+    show long_way(1, 2, 3)
+    var climbed = 0
+    for i from 1 to 400
+        climbed = climb(150, climbed + i)
+    end
+    show climbed
+    show made(12_000)
+end

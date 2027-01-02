@@ -422,11 +422,31 @@ impl Asm for X64 {
         self.code.push(0xC8 | (r(d) & 7));
     }
 
-    fn round(&mut self, out: Label) {
-        // mov r8, [r9]; test r8, r8; jz out; dec r8; mov [r9], r8
+    fn round(&mut self, none: Label, on: Label) {
+        // mov r8, [r9]; test r8, r8; jz none; on: dec r8; mov [r9], r8
         self.put(&[0x4D, 0x8B, 0x01, 0x4D, 0x85, 0xC0]);
-        self.far(&[0x0F, 0x84], out);
+        self.far(&[0x0F, 0x84], none);
+        self.bind(on);
         self.put(&[0x49, 0xFF, 0xC8, 0x4D, 0x89, 0x01]);
+    }
+
+    fn more_rounds(&mut self) {
+        // push rdi; push r9; push r10; push r11; push rax; push rcx; push rdx; push rsi (eight:
+        // the stack is on sixteen as it was); mov rsi, `HELP_ROUND`; the call; all put back;
+        // mov r8, [r9]
+        self.put(&[0x57, 0x41, 0x51, 0x41, 0x52, 0x41, 0x53, 0x50, 0x51, 0x52, 0x56]);
+        self.put(&[0x48, 0xBE]);
+        self.put(&(super::native::HELP_ROUND << 56).to_le_bytes());
+        self.call_help();
+        self.put(&[0x5E, 0x5A, 0x59, 0x58, 0x41, 0x5B, 0x41, 0x5A, 0x41, 0x59, 0x5F]);
+        self.put(&[0x4D, 0x8B, 0x01]);
+    }
+
+    fn if_rounds(&mut self, on: Label, none: Label) {
+        // test r8, r8; jz none; jmp on
+        self.put(&[0x4D, 0x85, 0xC0]);
+        self.far(&[0x0F, 0x84], none);
+        self.jump(on);
     }
 
     fn mov(&mut self, to: u8, from: u8) {

@@ -243,6 +243,17 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Step 5 begun: what machine code still left to the interpreter in ordinary work** (1 January
+  2027). For Bravo to run with no Rust under it, its machine code may never go back to the
+  interpreter. While the compiler compiled every Bravo file there is, it did so 1,080,017
+  times; now 616. New as machine code, in both makers, the Rust and the Bravo one, byte for
+  byte alike: loops that change a list's items, something held twice and about to be changed,
+  steps worked out, tables gone through, comparisons of a value whose kind isn't known, and
+  asking whoever runs a program whether it may go on. It isn't quicker by it (an instruction
+  costs the interpreter little more): it's the way to having none. What's left of step 5 is
+  what machine code asks of Rust, 62 million times in that run: records and lists made,
+  counted and let go of. That wants memory in Bravo, which is next. (`src/bravo/maker.rs`,
+  `src/parts/compiler_make.bravo`; docs/language.md, "Gone on with, not gone back from".)
 - **Theos building itself: the history of its sources, kept and carried on Theos** (1 January
   2027). Step 4 of the road. The Terminal's `history` keeps each state of the folder Theos
   source that's saved (`history save WORDS`), shows what's different line by line, goes back
@@ -1886,10 +1897,10 @@ from here:
    `check`, which still carry the Rust one (it's what makes them quick: six times), and the
    formulas in Documents.
 2. **Its speed**, which decides how soon that can be: it takes some five times as long as
-   the Rust does (37 seconds for every Bravo file there is, 2.5 for itself). *Done 1 January
-   2027:* calls that hand over a record's field to be changed, which were the interpreter's.
-   What's left there is 1.2 million times out of machine code where it was 17 million, in
-   many small kinds; counting them says which is next.
+   the Rust does (36 seconds for every Bravo file there is, 2.6 for itself). *Done 1 January
+   2027:* hardly anything of its work is left to the interpreter (616 times in that run, where
+   it was 17 million at first). What's left is what machine code asks of Rust: records
+   and lists made, room got, things let go of, 62 million times in that run. Step 5b below.
 3. *Done 1 January 2027:* **step 3, begun**: a changed part is asked what the one before it
    was asked, before `build` uses it, and `build test` runs the language's tests on Theos. Left:
    better questions for the parts that read long data (fonts, listening, exFAT, songs, MPEG),
@@ -1899,8 +1910,11 @@ from here:
    boot loader on the stick), and the programs Theos ships.
 5. *Done 1 January 2027:* **step 4, the sources kept, compared and carried on Theos**: the
    Terminal's `history`. Left: trying it on a real computer, and the sources that aren't Bravo.
-6. **Step 5a: every instruction as machine code**, the first piece of Bravo with no Rust under
-   it, and the 1.2 million above with it.
+6. *Done 1 January 2027, for the work the compiler does:* **step 5a, every instruction as
+   machine code**. Left of it: the kinds the account names, seldom come to.
+7. **Step 5b: memory in Bravo**: records, lists, texts and tables made, counted and given back
+   by code that's Bravo's own, on an allocator in Bravo. It's the next piece of Bravo with no
+   Rust under it, and what would make the compiler quicker too (2).
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
@@ -2338,7 +2352,9 @@ state, and carried to other computers and to the repository. Next: the first pie
    and an interpreter for what machine code doesn't cover. For the kernel to be Bravo,
    Bravo's machine code has to stand by itself:
    - **a.** Every instruction as machine code, on both kinds of processor, so nothing
-     falls back to the interpreter (`COVER=1` shows what's left today).
+     falls back to the interpreter. **Begun 1 January 2027**: 616 times left in the largest
+     program there is, where it was a million ("what machine code still left to the
+     interpreter" in docs/development.md says which kinds).
    - **b.** Memory in Bravo: records, lists, texts and tables made, counted and given back
      by code that is itself Bravo, on an allocator in Bravo (the kernel's is `tlsf.rs`).
      *Proved first on one small real piece:* the allocator, compiled freestanding, held to

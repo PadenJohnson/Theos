@@ -56,6 +56,7 @@ record Shared
     calling: whole = 0
     ask: list of whole = []
     grow: whole = 0
+    more: whole = 0
     begun: whole = 0
     begun_moved: whole = 0
     given: whole = 0
@@ -142,6 +143,16 @@ record Maker
     busy: list of truth = nothing_busy
     -- The list this instruction's code changes where it is, seeing to its register itself.
     own_list: whole = -1
+    -- What's to be made the program's own before an instruction can change it: where its code
+    -- goes for that, the instruction, and where it goes on.
+    own_from: list of whole = []
+    own_at: list of whole = []
+    own_again: list of whole = []
+    -- The rounds of loops so far: where each goes when there are none left, where it goes on
+    -- when there are more after all, and its way back to the interpreter when there aren't.
+    round_none: list of whole = []
+    round_on: list of whole = []
+    round_out: list of whole = []
 end
 
 let nothing_in_registers = [-1, -1, -1, -1, -1, -1, -1]
@@ -169,7 +180,8 @@ let ctx_constants = 56
 let ctx_nought = 104
 
 -- What `help` is asked for: to make a value, for room, to let go; the interpreter's own code
--- for a tree, a `try`'s beginning and end, and one of the plain instructions.
+-- for a tree, a `try`'s beginning and end, and one of the plain instructions; to make what's
+-- about to be changed the program's own.
 let help_value = 0
 let help_grow = 1
 let help_let_go = 2
@@ -177,13 +189,17 @@ let help_tree = 3
 let help_try = 4
 let help_tried = 5
 let help_step = 6
+let help_own = 7
+
+-- What Rust answers of a table's next entry when there are no more.
+let no_more = 2
 
 -- ---- what's kept -------------------------------------------------------------------------
 
 -- May an instruction's machine code keep what's in registers as it is? Not a call, or giving
 -- back, nor the few with a way through them that misses writing a place.
 function keeps(kind: whole) returns truth
-    return not (kind is i_call or kind is i_return or kind is i_return_nothing or kind is i_change_next_in or kind is i_change_back_in)
+    return not (kind is i_call or kind is i_return or kind is i_return_nothing or kind is i_change_open or kind is i_change_next_in or kind is i_change_back_in or kind is i_entry_next)
 end
 
 -- The register a place is kept in (or where a name's list is, with `at_list`); -1: none.
@@ -789,6 +805,30 @@ function way_out(change m: Maker, at: whole) returns whole
         m.stubs[at] = m.snap
     end
     return m.outs[at]
+end
+
+-- Where to go when something this instruction is about to change is held by somebody else too:
+-- Rust makes it the program's own, and the instruction's code is gone through again from here,
+-- with nothing kept in registers; or it's the interpreter's.
+function owning(change m: Maker) returns whole
+    let again = code_label(change m.a)
+    let own = code_label(change m.a)
+    code_bind(change m.a, again)
+    add(change m.own_from, own)
+    add(change m.own_at, m.at)
+    add(change m.own_again, again)
+    return own
+end
+
+-- One more round of a loop: when there are none left, more are asked for (from after the
+-- function's own code, `rounds_asked`), and only if there are to be none is it `out`.
+function one_round(change m: Maker, out: whole)
+    let none = code_label(change m.a)
+    let on = code_label(change m.a)
+    do_round(change m.a, none, on)
+    add(change m.round_none, none)
+    add(change m.round_on, on)
+    add(change m.round_out, out)
 end
 
 -- The register of one that's to keep a place now, memory behind it (-1: none was found).

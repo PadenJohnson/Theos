@@ -112,8 +112,9 @@ function one_asked(change a: Asm, change q: Asked)
         let which = next(change q)
         do_help_keeping(change a, which)
     else if what is 18 then
-        let l = next(change q)
-        do_round(change a, l)
+        let none = next(change q)
+        let on = next(change q)
+        do_round(change a, none, on)
     else if what is 19 then
         let d = next(change q)
         let x = next(change q)
@@ -366,5 +367,11 @@ function one_asked(change a: Asm, change q: Asked)
     else if what is 71 then
         let r = next(change q)
         do_jump_to(change a, r)
+    else if what is 72 then
+        do_more_rounds(change a)
+    else if what is 73 then
+        let on = next(change q)
+        let none = next(change q)
+        do_if_rounds(change a, on, none)
     end
 end

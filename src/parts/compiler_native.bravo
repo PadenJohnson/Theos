@@ -153,7 +153,7 @@ end
 -- whose address is in register 2, and a round left; else back to the interpreter at the
 -- instruction in the first kept register. The next four have how many bytes the frame takes,
 -- the function called with the instruction to go on from after it, the place for the answer,
--- and where to come back to.
+-- and where to come back to. And (`more`) more rounds of loops asked for.
 function shared_calling(change a: Asm, s: Shared)
     let no = code_label(change a)
     code_bind(change a, s.calling)
@@ -164,7 +164,9 @@ function shared_calling(change a: Asm, s: Shared)
     do_wrap3(change a, sum_add, 3, 2, first_kept + 1)
     do_if_compared(change a, c_lo, 1, 3, no)
     -- (A call counts as a round, as it does for the interpreter. From here on it's made.)
-    do_round(change a, no)
+    let none = code_label(change a)
+    let on = code_label(change a)
+    do_round(change a, none, on)
     do_load_at(change a, 1, at_ctx, ctx_calls)
     do_step(change a, 1, 0, 16)
     do_step(change a, 1, 0, 16)
@@ -178,6 +180,12 @@ function shared_calling(change a: Asm, s: Shared)
     do_back(change a)
     code_bind(change a, no)
     do_leave_from_piece(change a, first_kept)
+    code_bind(change a, none)
+    do_more_rounds(change a)
+    do_if_rounds(change a, on, no)
+    code_bind(change a, s.more)
+    do_more_rounds(change a)
+    do_back(change a)
 end
 
 -- Where things are in the note of a call, which is 32 bytes.
@@ -264,10 +272,11 @@ function shared_pieces(change a: Asm, lay: Layout) returns Shared
     s.hold = code_label(change a)
     s.fetch = code_label(change a)
     s.calling = code_label(change a)
-    repeat help_step + 1 times
+    repeat help_own + 1 times
         add(change s.ask, code_label(change a))
     end
     s.grow = code_label(change a)
+    s.more = code_label(change a)
     s.begun = code_label(change a)
     s.begun_moved = code_label(change a)
     s.given = code_label(change a)
@@ -276,7 +285,7 @@ function shared_pieces(change a: Asm, lay: Layout) returns Shared
     shared_hold(change a, lay, s.hold, false)
     shared_hold(change a, lay, s.fetch, true)
     shared_calling(change a, s)
-    let asked = [help_value, help_tree, help_try, help_tried, help_step]
+    let asked = [help_value, help_tree, help_try, help_tried, help_step, help_own]
     var labels: list of whole = []
     for each what in asked
         add(change labels, s.ask[what + 1])
@@ -292,7 +301,7 @@ end
 -- Is this an instruction the interpreter's own code can do for machine code: one that reads
 -- and writes the frame's places and nothing else?
 function plain_one(kind: whole) returns truth
-    return kind is i_clear or kind is i_take or kind is i_move or kind is i_field or kind is i_item or kind is i_put or kind is i_set_field or kind is i_set_item or kind is i_count or kind is i_push
+    return kind is i_clear or kind is i_take or kind is i_move or kind is i_field or kind is i_item or kind is i_put or kind is i_set_field or kind is i_set_item or kind is i_count or kind is i_push or kind is i_sorted
 end
 
 -- What the interpreter's own code can do for machine code of an instruction there's no code
@@ -368,6 +377,12 @@ function maker_begun(change m: Maker, which: whole, holds: list of byte)
     m.way_kept = []
     m.way_to = []
     m.gave = []
+    m.own_from = []
+    m.own_at = []
+    m.own_again = []
+    m.round_none = []
+    m.round_on = []
+    m.round_out = []
     forget(change m)
     -- Where an instruction may be come to other than from the one before it: gone to, or the
     -- one after a call (where the interpreter arrives when it was the one to give back).
@@ -619,9 +634,16 @@ function done_from_here(l: Steps, at: whole) returns whole
     return 0
 end
 
--- One of those: what was only in registers written to memory, Rust asked, and on at the next
--- instruction, with what that one's code keeps in registers read back from memory.
-function way_done(change m: Maker, done: Laid, at: whole, what: whole)
+-- Is this what's counted read straight out of a record, with how many it is? A text there, or
+-- a table, is as ordinary as a list: the three instructions are done one after another.
+function counted_there(l: Steps, done: Laid, at: whole) returns truth
+    return done.made[at] and l.kinds[at] is i_field and not done.there[at + 1] and l.kinds[at + 1] is i_count
+end
+
+-- One of those (or so `many` in a row): what was only in registers written to memory, Rust
+-- asked, and on at the next instruction, with what that one's code keeps in registers read back
+-- from memory.
+function way_done(change m: Maker, done: Laid, at: whole, what: whole, many: whole)
     let snap = m.stubs[at]
     for k from 0 to code_kept - 1
         let place = snap_place(snap, k)
@@ -629,31 +651,57 @@ function way_done(change m: Maker, done: Laid, at: whole, what: whole)
             do_store_whole(change m.a, at_frame, place * 16, m.lay.k_whole, first_kept + k)
         end
     end
-    ask_help(change m, what, at)
+    for one from at to at + many - 1
+        ask_help(change m, what, one)
+    end
+    let following = at + many
     for k from 0 to code_kept - 1
-        let place = done.kept[at + 1][k + 1] div 2
+        let place = done.kept[following][k + 1] div 2
         if place >= 0 then
             fill(change m, k, place)
         end
     end
     var past = 0
-    let record_place = done.fields_of[at + 1]
+    let record_place = done.fields_of[following]
     if record_place >= 0 then
         -- (The record whose fields' address the next instruction's code has kept: found
         -- again, and held only here still if that's gone by.)
         do_load_at(change m.a, 0, at_frame, record_place * 16 + held_at)
-        if done.fields_alone[at + 1] then
+        if done.fields_alone[following] then
             past = code_label(change m.a)
             do_load_at(change m.a, 2, 0, 0)
             do_if_compared_k(change m.a, c_ne, 2, 1, past)
         end
         do_mov(change m.a, fields_register, 0)
     end
-    let next = m.begins[at + 1]
+    let next = m.begins[following]
     do_jump(change m.a, next)
     if past > 0 then
         code_bind(change m.a, past)
-        do_leave(change m.a, at)
+        do_leave(change m.a, following - 1)
+    end
+end
+
+-- What's held by somebody else too, made the program's own, and the instruction again.
+function made_own(change m: Maker)
+    for n from 1 to count(m.own_from)
+        let own = m.own_from[n]
+        let again = m.own_again[n]
+        code_bind(change m.a, own)
+        ask_help(change m, help_own, m.own_at[n])
+        do_jump(change m.a, again)
+    end
+end
+
+-- Loops' rounds done, as many as there were: on with more, or back to the interpreter.
+function rounds_asked(change m: Maker)
+    for n from 1 to count(m.round_none)
+        let none = m.round_none[n]
+        let on = m.round_on[n]
+        let out = m.round_out[n]
+        code_bind(change m.a, none)
+        do_call(change m.a, m.shared.more)
+        do_if_rounds(change m.a, on, out)
     end
 end
 
@@ -668,7 +716,9 @@ function ways_back(change m: Maker, done: Laid)
             let stores = m.stubs[at]
             let what = done_from_here(m.l, at)
             if what > 0 and done.made[at] and not done.asked[at] and done.there[at + 1] then
-                way_done(change m, done, at, what)
+                way_done(change m, done, at, what, 1)
+            else if counted_there(m.l, done, at) then
+                way_done(change m, done, at, help_step, 3)
             else if stores is 0 then
                 do_leave(change m.a, at - 1)
             else
@@ -900,6 +950,8 @@ function machine_of(p: Coding, lay: Layout, pc: truth) returns Machine
                 maker_begun(change m, k, holds)
                 var done = Laid()
                 instructions_made(change m, change done)
+                made_own(change m)
+                rounds_asked(change m)
                 ways_back(change m, done)
                 ways_right(change m)
                 fast = ways_in(change m, done, here)
