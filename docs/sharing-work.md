@@ -20,6 +20,10 @@ the job it should have next; nobody decides beforehand what goes where.
     ... PLANT_LINES=40-60,112            only in those of its lines: new work in an old file
     tools/share.py questions             what the parts' checks ask them noted, for the
                                          questions asked on Theos (`bravotest questions make`)
+    tools/share.py learn exfat media     mistakes planted in those parts (none named: all), and
+                                         which of the noted questions notice each: what
+                                         `questions make` picks by. WHAT=rest: how many of
+                                         other mistakes the picked ones notice
     tools/share.py --plan suite          what would go where, and about how long
     tools/share.py --computers           who is there
 

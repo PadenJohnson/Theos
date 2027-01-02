@@ -1,32 +1,48 @@
-1: false
-2: false
-3: false
-4: false
-5: false
-6: false
-7: false
-8: true
-9: false
-10: false
-11: false
-12: true
-13: true
-14: false
-15: true
-16: false
-17: false
-18: false
-19: false
-20: false
-21: false
-22: false
-23: false
-24: true
-25: false
-26: false
-27: false
-28: false
-29: true
+1: done
+1: [Sentence(start: 0, words: "no!")]
+2: done
+2: [Sentence(start: 4, words: "queue")]
+3: done
+3: []
+4: done
+4: [24]
+5: done
+5: [28]
+6: done
+6: [29]
+7: done
+7: [5]
+8: done
+8: [6]
+9: done
+9: [14]
+10: done
+10: [10]
+11: done
+11: [12]
+12: done
+12: [2]
+13: done
+13: [9]
+14: done
+14: [11]
+15: 32
+16: 32
+17: 32
+18: 32
+19: 32
+20: 65
+21: 79
+22: 82
+23: 32
+24: 89
+25: 32
+26: 82
+27: ɐ
+27: [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
+28: ˈæbə
+28: [[Rule(before: [], letters: [65], after: [32], sounds: [10]), Rule(before: [32], letters: [65, 82, 69], after: [32], sounds: [4, 19]), Rule(before: [32], letters: [65, 82], after: [79], sounds: [10, 1 ... (2877 letters, 8c387a3a1eb5a51f)
+29: false
 30: false
 31: false
 32: false
@@ -45,10 +61,10 @@
 45: false
 46: false
 47: true
-48: true
-49: true
-50: true
-51: true
+48: false
+49: false
+50: false
+51: false
 52: false
 53: false
 54: false
@@ -56,113 +72,184 @@
 56: false
 57: false
 58: false
-59: true
+59: false
 60: false
-61: true
+61: false
 62: false
 63: true
 64: false
-65: false
-66: true
-67: true
-68: true
-69: true
-70: true
+65: true
+66: false
+67: false
+68: false
+69: false
+70: false
 71: false
 72: false
 73: false
 74: false
 75: false
-76: true
+76: false
 77: false
 78: false
-79: true
-80: false
-81: false
+79: false
+80: true
+81: true
 82: false
-83: false
-84: true
+83: true
+84: false
 85: false
 86: false
 87: false
 88: false
 89: false
-90: [Sentence(start: 4, words: "queue")]
-91: [Sentence(start: 0, words: "1:2:3?"), Sentence(start: 7, words: "Prof. X. é assort, etc.")]
-92: [Sentence(start: 0, words: "vs., grindrod, $ = sweltered, rhythm gastrulate!"), Sentence(start: 49, words: "hardware10, 20:")]
-93: [Sentence(start: 0, words: "tabulations it’s!"), Sentence(start: 20, words: "elbow i.e."), Sentence(start: 31, words: "renominate decline, $ vs."), Sentence(start: 57, words: "1905 shyly$5,")]
-94: [Sentence(start: 0, words: "matthiesen: chapter xii 9999999999999999999.5 1:2:3!"), Sentence(start: 53, words: "12,345,678!"), Sentence(start: 65, words: "ft."), Sentence(start: 71, words: "u's")]
-95: [Sentence(start: 0, words: "hmm; notebaert entler forensic."), Sentence(start: 32, words: "continuous end.)!"), Sentence(start: 50, words: "i.e.."), Sentence(start: 56, words: "Chapter IV!"), Sentence ... (232 letters, b8b3a5d9f97e6e19)
-96: [Sentence(start: 0, words: "don't"), Sentence(start: 6, words: "lafer%; jocular"), Sentence(start: 22, words: "pity: 7x .ǅ"), Sentence(start: 35, words: "o's 1.2.3"), Sentence(start: 45, words: "$0.99 ... (259 letters, 29ed084cb0c8e2cd)
-97: [Sentence(start: 0, words: "hmm, jihadist Mr.? vernier pilat."), Sentence(start: 34, words: "[so]?"), Sentence(start: 40, words: "prange."), Sentence(start: 48, words: "bigwigs."), Sentence(start: 57, ... (298 letters, 56867724b3d5ef54)
-98: [Sentence(start: 0, words: "infatuates 3:30!"), Sentence(start: 17, words: "hafif's, zaro queueend.)"), Sentence(start: 42, words: "“so”: waffle."), Sentence(start: 60, words: "q's; pan's 999999999999 ... (214 letters, 3d73c33f72095565)
-99: [Sentence(start: 0, words: "relocating 3:00 followup 9999999999999999999.5."), Sentence(start: 48, words: "magnifying ٣"), Sentence(start: 63, words: "giffin 日本."), Sentence(start: 78, words: "pleasan ... (216 letters, ed1b5d8119bd23cb)
-100: [Sentence(start: 0, words: "bionetics; 007?"), Sentence(start: 16, words: "$5."), Sentence(start: 20, words: "vs."), Sentence(start: 24, words: "incriminating: Main St.; federle?"), Sentence(start: 58 ... (288 letters, 084a3e870d465f9b)
-101: [Sentence(start: 0, words: "extravagant 1%2 leroux."), Sentence(start: 24, words: "kirklin, solecki?"), Sentence(start: 42, words: "18446744073709551616 liberators USA."), Sentence(start: 79, words: " ... (365 letters, fd6f6009e35300b3)
-102: [Sentence(start: 0, words: "pity naïve sweatpants."), Sentence(start: 24, words: "3:00: thais."), Sentence(start: 37, words: "Louis XIV arias, $1,234.56!"), Sentence(start: 65, words: "1streligione.") ... (422 letters, b2d63765063ba95b)
-103: [Sentence(start: 0, words: "sestanovich gerdeman ivens."), Sentence(start: 28, words: "٣ enclosing 1.2.3, kolarikMCMXCIX routine."), Sentence(start: 72, words: "9999999999999999999.5."), Sentence(star ... (440 letters, e46f6c41f6f55f6c)
-104: [Sentence(start: 0, words: "it's to house house & &:"), Sentence(start: 25, words: "a to, a & house it's é a 7 7 é house é house é a & 7 to 7 é & & é 7 a to to, a, to it's to to to house:"), Sentence( ... (392 letters, 33a18b625cf571e0)
-105: [Sentence(start: 0, words: "& it's, é 7; &, a to; &, it's to & & é é it's house a a é house a to it's 7 a;"), Sentence(start: 83, words: "&, to & to a it's &, é, house 7 7 it's it's,house it's house h ... (365 letters, 0428ad61d1fa0857)
-106: [Sentence(start: 0, words: "yes??"), Sentence(start: 6, words: "3:05"), Sentence(start: 13, words: ": house's classically isogenic, it’s?"), Sentence(start: 53, words: "Prof. X, etc. flasher's no!!"), ... (649 letters, 8c41e7c0d70031cc)
-107: [Sentence(start: 0, words: "seedorf"), Sentence(start: 8, words: "komorowski meckel!"), Sentence(start: 27, words: "18446744073709551615th when's 10, 20"), Sentence(start: 64, words: "huggies ٣!"), Se ... (596 letters, 1b4544c6fdf030b7)
-108: [Sentence(start: 0, words: "2100!"), Sentence(start: 6, words: "1900 yes??"), Sentence(start: 17, words: "$ nihei, ½lawns"), Sentence(start: 34, words: "ABOUT THE HOUSE AND ITS PEOPLE?"), Sentence(sta ... (691 letters, 5cbc72d943ef456b)
-109: [Sentence(start: 0, words: "crybaby 12,345,678."), Sentence(start: 20, words: "dote², marvels?"), Sentence(start: 37, words: "excellency!"), Sentence(start: 49, words: "heterogeneity"), Sentence(start ... (763 letters, 080625a8d464ab01)
-110: [Sentence(start: 0, words: "duva."), Sentence(start: 6, words: "enhancing: vanhorne   : , tanguma!"), Sentence(start: 41, words: "preordained dogs'?"), Sentence(start: 60, words: "U.S.. 18446744073709 ... (754 letters, df9c05a4d55635b7)
-111: [Sentence(start: 0, words: "it's, to,a, é & é, & a, it's a to to: it's it's 7 é to & house to to to, to & a a a é it's to to, a, é to it's; house, ."), Sentence(start: 126, words: "7 it's, &; house, i ... (475 letters, bc0eb86070698902)
-112: [Sentence(start: 0, words: "corry: music: public wait...internacionala - b (so)$5.q's ǅ ft.?"), Sentence(start: 66, words: "e's!"), Sentence(start: 71, words: "niggard: duisburg!"), Sentence(start: 90 ... (746 letters, dbbd348ea1e3bff2)
-113: [Sentence(start: 0, words: "é, &: é,7 & house it's 7 é it's to it's to house 7 7 it's to to & & a a it's a to to,"), Sentence(start: 89, words: "é & house to é house to a it's a house a to, to a 7 to  ... (562 letters, 646e374ab3c69fd6)
-114: [Sentence(start: 0, words: "divirgilio yes.\""), Sentence(start: 17, words: "= www.example.com!"), Sentence(start: 36, words: "generalizations999 catalog 3.14159: $0.99dispair stroupe medicalbugh iafr ... (870 letters, fa6f80b43974e3b4)
-115: [Sentence(start: 0, words: "1234567890123456789"), Sentence(start: 27, words: "Part Two: ostpolitik?"), Sentence(start: 49, words: "$xarial."), Sentence(start: 58, words: "proffitt!"), Sentence(start: ... (1152 letters, e72ba02f04c11d58)
-116: [Sentence(start: 0, words: "1984!"), Sentence(start: 6, words: "dogs', [so]; preservers 1,984(so) epitaph!"), Sentence(start: 49, words: "3., 　; ."), Sentence(start: 60, words: "rozema!"), Sentence(st ... (1051 letters, 84cadf108429eee9)
-117: [Sentence(start: 0, words: "fruge"), Sentence(start: 6, words: "$0.99 what?!"), Sentence(start: 19, words: "liberia's"), Sentence(start: 29, words: "don't?"), Sentence(start: 36, words: "yes.\": linds ... (1345 letters, 8c91e706c2df5e38)
-118: [Sentence(start: 0, words: "gravity: 10,20: cullipher"), Sentence(start: 28, words: "freezes steven: kitten?"), Sentence(start: 52, words: "ventricles!"), Sentence(start: 64, words: "licked?"), Senten ... (1109 letters, 962f83f93b91e72e)
-119: [Sentence(start: 0, words: "a a é 7 7, &,"), Sentence(start: 15, words: "it's to to a house it's it's & a to a to 7 it's é house house é 7 house to it's to to 7 é é it's to 7 it's to é it's to & house ... (1074 letters, 3abaaf003315ed25)
-120: Sounds(sounds: [522], question: false, ipa: "ɐ.")
-121: Sounds(sounds: [515, 21], question: false, ipa: "æm.")
-122: Sounds(sounds: [771, 34, 10], question: false, ipa: "ˈæbə.")
-123: Sounds(sounds: [522, 20, 266], question: false, ipa: "ələ.")
-124: Sounds(sounds: [546, 256, 34, 256, 28, 256], question: false, ipa: "")
-125: Sounds(sounds: [771, 34, 10], question: false, ipa: "ˈæbbə.")
-126: Sounds(sounds: [522, 20, 265], question: false, ipa: "əlˈɜː.")
-127: Sounds(sounds: [546, 259, 3, 29], question: false, ipa: "bˈææz.")
-128: Sounds(sounds: [546, 258, 29], question: false, ipa: "bˈɛz.")
-129: Sounds(sounds: [546, 258, 35, 29], question: false, ipa: "bˈɛtz.")
-130: Sounds(sounds: [771, 34, 0], question: false, ipa: "ˈæbbi.")
-131: Sounds(sounds: [771, 34, 37, 29], question: false, ipa: "ˈæbkz.")
-132: Sounds(sounds: [771, 34, 2, 36, 1], question: false, ipa: "ˈæbɛdɪ.")
-133: Sounds(sounds: [522, 38, 258, 22], question: false, ipa: "əɡˈɛn.")
-134: Sounds(sounds: [771, 32, 18, 8, 40, 10], question: false, ipa: "ˈæhjuːdʒə.")
-135: Sounds(sounds: [771, 29, 7, 19, 10], question: false, ipa: "ˈæzʊɹə.")
-136: Sounds(sounds: [771, 3, 22, 37, 9], question: false, ipa: "ˈæænkɚ.")
-137: Sounds(sounds: [771, 4, 19, 32, 5, 28], question: false, ipa: "ˈæɑːɹhəs.")
-138: Sounds(sounds: [771, 34, 3, 37, 5, 28], question: false, ipa: "ˈæbækəs.")
-139: Sounds(sounds: [771, 34, 12, 36, 29], question: false, ipa: "ˈæbaɪdz.")
-140: Sounds(sounds: [771, 34, 28, 9, 36], question: false, ipa: "ˈæbsɚd.")
-141: Sounds(sounds: [774, 20, 0, 40], question: false, ipa: "ˈɔːlidʒ.")
-142: Sounds(sounds: [774, 20, 35, 0, 10, 22], question: false, ipa: "ˈɔːltiən.")
-143: Sounds(sounds: [522, 20, 261, 21, 22, 10], question: false, ipa: "əlˈʌmnə.")
-144: Sounds(sounds: [771, 28, 35, 8, 35], question: false, ipa: "ˈæstuːt.")
-145: Sounds(sounds: [546, 19, 257, 26], question: false, ipa: "bɹˈɪθ.")
-146: Sounds(sounds: [771, 34, 28, 2, 28], question: false, ipa: "ˈæbsɛs.")
-147: Sounds(sounds: [771, 36, 25, 12, 29, 1, 29], question: false, ipa: "ˈædvaɪzɪz.")
-148: Sounds(sounds: [771, 2, 29, 4, 33, 29], question: false, ipa: "ˈæɛzɑːpz.")
-149: Sounds(sounds: [771, 22, 8, 10, 20, 29], question: false, ipa: "ˈænnuːəlz.")
-150: Sounds(sounds: [771, 33, 3, 39, 1, 29], question: false, ipa: "ˈæpætʃɪz.")
-151: Sounds(sounds: [546, 256, 39, 29], question: false, ipa: "bˈiːtʃz.")
-152: Sounds(sounds: [771, 3, 39, 0, 22, 9], question: false, ipa: "ˈæætʃinɚ.")
-153: Sounds(sounds: [771, 34, 19, 1, 36, 40, 1, 29], question: false, ipa: "ˈæbɹɪddʒɪz.")
-154: Sounds(sounds: [771, 37, 19, 8, 10, 20, 29], question: false, ipa: "ˈækkɹuːəlz.")
-155: Sounds(sounds: [771, 36, 32, 2, 29, 1, 25], question: false, ipa: "ˈædhɛzɪv.")
-156: Sounds(sounds: [771, 38, 10, 22, 12, 29, 1, 29], question: false, ipa: "ˈæɡənaɪzɪz.")
-157: Sounds(sounds: [771, 34, 36, 8, 20, 3, 29, 1, 29], question: false, ipa: "ˈæbduːlæzɪz.")
-158: Sounds(sounds: [771, 34, 4, 20, 1, 30, 1, 29], question: false, ipa: "ˈæbɑːlɪʃɪz.")
-159: Sounds(sounds: [771, 34, 28, 4, 20, 8, 35, 29], question: false, ipa: "ˈæbsɑːluːtz.")
-160: Sounds(sounds: [771, 34, 11, 35, 0, 2, 20, 15], question: false, ipa: "ˈæbbeɪtiɛloʊ.")
-161: Sounds(sounds: [515, 34, 9, 19, 267, 30, 10, 22], question: false, ipa: "ˈæbɚɹeɪʃən.")
-162: Sounds(sounds: [771, 37, 18, 7, 19, 11, 35, 20, 0], question: false, ipa: "ˈækkjʊɹeɪtli.")
-163: Sounds(sounds: [774, 20, 35, 28, 39, 8, 20, 9], question: false, ipa: "ˈɔːltstʃuːlɚ.")
-164: Sounds(sounds: [546, 259, 26, 9, 28, 35, 29], question: false, ipa: "bˈæθɚstz.")
-165: Sounds(sounds: [771, 36, 40, 8, 36, 1, 37, 11, 35, 1, 36], question: false, ipa: "ˈæddʒuːdɪkeɪtɪd.")
-166: Sounds(sounds: [515, 37, 28, 2, 33, 35, 3, 34, 257, 20, 1, 35, 0], question: false, ipa: "ˈæksɛptæbɪlɪti.")
-167: Sounds(sounds: [771, 37, 5, 21, 4, 36, 11, 35, 1, 23], question: false, ipa: "ˈækkəmmɑːdeɪtɪŋ.")
-168: Sounds(sounds: [771, 28, 2, 35, 1, 20, 39, 4, 20, 1, 22], question: false, ipa: "ˈæsɛtɪltʃɑːlɪn.")
+90: false
+91: false
+92: false
+93: false
+94: false
+95: false
+96: false
+97: false
+98: true
+99: false
+100: false
+101: true
+102: true
+103: false
+104: false
+105: false
+106: false
+107: false
+108: false
+109: true
+110: true
+111: true
+112: false
+113: false
+114: false
+115: false
+116: false
+117: false
+118: true
+119: false
+120: true
+121: false
+122: 1
+123: -1
+124: -1
+125: -1
+126: 1
+127: 0
+128: -1
+129: -1
+130: -1
+131: -1
+132: -1
+133: -1
+134: 1
+135: 2
+136: [Sentence(start: 4, words: "queue")]
+137: [Sentence(start: 0, words: "1:2:3?"), Sentence(start: 7, words: "Prof. X. é assort, etc.")]
+138: [Sentence(start: 0, words: "J. R. Tolkien rubio; sledd?"), Sentence(start: 28, words: "hendriksen."), Sentence(start: 40, words: "vangorder")]
+139: [Sentence(start: 0, words: "$x"), Sentence(start: 3, words: "alana section iv; piacentini 12,345,678; rerun growl")]
+140: [Sentence(start: 0, words: "3.5., andrezak; &!"), Sentence(start: 19, words: "Dr. Smith."), Sentence(start: 30, words: "pechacek; don't delgaudio,")]
+141: [Sentence(start: 0, words: "“so”?"), Sentence(start: 14, words: "mogayon $5 No. 5chevy's terroristic, 12th?"), Sentence(start: 57, words: ".5")]
+142: [Sentence(start: 0, words: "faires."), Sentence(start: 8, words: "naïve devore, ŉ."), Sentence(start: 27, words: "villi u's quillon!"), Sentence(start: 46, words: "yes.\":  ; 1100")]
+143: [Sentence(start: 0, words: "vs., grindrod, $ = sweltered, rhythm gastrulate!"), Sentence(start: 49, words: "hardware10, 20:")]
+144: [Sentence(start: 0, words: "electricity"), Sentence(start: 12, words: "sarkisian [so]    thivierge!"), Sentence(start: 41, words: "1,984rabbis?"), Sentence(start: 54, words: "it’s;  :")]
+145: [Sentence(start: 0, words: "tabulations it’s!"), Sentence(start: 20, words: "elbow i.e."), Sentence(start: 31, words: "renominate decline, $ vs."), Sentence(start: 57, words: "1905 shyly$5,")]
+146: [Sentence(start: 0, words: "matthiesen: chapter xii 9999999999999999999.5 1:2:3!"), Sentence(start: 53, words: "12,345,678!"), Sentence(start: 65, words: "ft."), Sentence(start: 71, words: "u's")]
+147: [Sentence(start: 0, words: "Ærø rechristen; trovatore: tomiichi 100 % accor!"), Sentence(start: 51, words: "entity 日本; ٣, a - b,")]
+148: [Sentence(start: 0, words: "$x @ homebuyers: psst"), Sentence(start: 22, words: "007 mcmains section ivcowgill; 50%."), Sentence(start: 58, words: "queuebady!"), Sentence(start: 69, words: "a;"), Sent ... (230 letters, b6cbbcebfe9ba9f0)
+149: [Sentence(start: 0, words: "hmm; notebaert entler forensic."), Sentence(start: 32, words: "continuous end.)!"), Sentence(start: 50, words: "i.e.."), Sentence(start: 56, words: "Chapter IV!"), Sentence ... (232 letters, b8b3a5d9f97e6e19)
+150: [Sentence(start: 0, words: "don't"), Sentence(start: 6, words: "lafer%; jocular"), Sentence(start: 22, words: "pity: 7x .ǅ"), Sentence(start: 35, words: "o's 1.2.3"), Sentence(start: 45, words: "$0.99 ... (259 letters, 29ed084cb0c8e2cd)
+151: [Sentence(start: 0, words: "duford: q's 100th"), Sentence(start: 18, words: "shupe sky .5 5\" big"), Sentence(start: 38, words: "precious U.S.A.: bastion grasty,"), Sentence(start: 73, words: "x.y.z") ... (201 letters, 6975e08f4ddce36b)
+152: [Sentence(start: 0, words: "karstens?"), Sentence(start: 10, words: "schuldtspices: aestheticallybarone; seybold"), Sentence(start: 54, words: "9999999999999999999.5 1905")]
+153: [Sentence(start: 0, words: "relocating 3:00 followup 9999999999999999999.5."), Sentence(start: 48, words: "magnifying ٣"), Sentence(start: 63, words: "giffin 日本."), Sentence(start: 78, words: "pleasan ... (216 letters, ed1b5d8119bd23cb)
+154: [Sentence(start: 0, words: "?, sohm"), Sentence(start: 8, words: "\"so\" = USA 1%2: calkin 1099 detectionservings blooms."), Sentence(start: 62, words: "U.S.. U.S. a;, Section XII!"), Sentence(start:  ... (235 letters, 4161e46209a6779e)
+155: [Sentence(start: 0, words: "ǅ queue!"), Sentence(start: 10, words: "wired, queue stomach"), Sentence(start: 35, words: "No. 5 briggstone 1stgolberg, whodunit"), Sentence(start: 73, words: "end.)"), Se ... (286 letters, 040d74e12c7ae24c)
+156: [Sentence(start: 0, words: "vs., BBC?"), Sentence(start: 10, words: "pity 3:05; USAcoltsfoot 1905."), Sentence(start: 40, words: "ABOUT THE HOUSE AND ITS PEOPLE cadle 18446744073709551615th end.): 1.5 ... (315 letters, 5d83a6d3242e9e1e)
+157: [Sentence(start: 0, words: "to house, é, it's a house a é a it's house & é a 7 7 house house it's house & to 7 house house it's & to é a 7 to it's,"), Sentence(start: 124, words: "é & é, house,é, hous ... (215 letters, 5d517e5fbfd95653)
+158: [Sentence(start: 0, words: "verbeke: 10,20spektr's yes.\""), Sentence(start: 29, words: "messinger “so”."), Sentence(start: 49, words: "٣ * kithcart nightlife?"), Sentence(start: 74, words: "pliler"), ... (626 letters, e680b83083d67bad)
+159: [Sentence(start: 0, words: "it's to house house & &:"), Sentence(start: 25, words: "a to, a & house it's é a 7 7 é house é house é a & 7 to 7 é & & é 7 a to to, a, to it's to to to house:"), Sentence( ... (392 letters, 33a18b625cf571e0)
+160: [Sentence(start: 0, words: "house it's; & é, 7, & a a, a, to house, 7 it's to é a it's é é to,house to house,"), Sentence(start: 86, words: "é 7 house 7 it's house to & to to, house to, house house 7  ... (416 letters, afe1cfb5dd60be09)
+161: [Sentence(start: 0, words: "é & & house a; é, 7,&, to, é it's é house house & & é house 7 a & 7 & 7 to to é, to 7 to it's: to house it's to to; 7 house, it's; é ."), Sentence(start: 142, words: "a & t ... (445 letters, 2de3ea2a462d7aa1)
+162: [Sentence(start: 0, words: "fruge"), Sentence(start: 6, words: "$0.99 what?!"), Sentence(start: 19, words: "liberia's"), Sentence(start: 29, words: "don't?"), Sentence(start: 36, words: "yes.\": linds ... (1345 letters, 8c91e706c2df5e38)
+163: [Sentence(start: 0, words: "gravity: 10,20: cullipher"), Sentence(start: 28, words: "freezes steven: kitten?"), Sentence(start: 52, words: "ventricles!"), Sentence(start: 64, words: "licked?"), Senten ... (1109 letters, 962f83f93b91e72e)
+164: [Sentence(start: 0, words: "a a é 7 7, &,"), Sentence(start: 15, words: "it's to to a house it's it's & a to a to 7 it's é house house é 7 house to it's to to 7 é é it's to 7 it's to é it's to & house ... (1074 letters, 3abaaf003315ed25)
+165: Sounds(sounds: [522], question: false, ipa: "ɐ.")
+166: Sounds(sounds: [515, 21], question: false, ipa: "æm.")
+167: Sounds(sounds: [771, 34, 10], question: false, ipa: "ˈæbə.")
+168: Sounds(sounds: [771, 34, 35], question: false, ipa: "ˈæbt.")
+169: Sounds(sounds: [771, 39], question: false, ipa: "ˈætʃ.")
+170: Sounds(sounds: [771, 32, 15], question: false, ipa: "ˈæhoʊ.")
+171: Sounds(sounds: [522, 20, 266], question: false, ipa: "ələ.")
+172: Sounds(sounds: [546, 256, 34, 256, 28, 256], question: false, ipa: "")
+173: Sounds(sounds: [771, 34, 10], question: false, ipa: "ˈæbbə.")
+174: Sounds(sounds: [771, 34, 36, 15], question: false, ipa: "ˈæbdoʊ.")
+175: Sounds(sounds: [779, 34, 9], question: false, ipa: "ˈeɪbɚ.")
+176: Sounds(sounds: [771, 34, 20, 0], question: false, ipa: "ˈæbli.")
+177: Sounds(sounds: [771, 36, 29], question: false, ipa: "ˈæddz.")
+178: Sounds(sounds: [771, 32, 3], question: false, ipa: "ˈæhæ.")
+179: Sounds(sounds: [522, 20, 265], question: false, ipa: "əlˈɜː.")
+180: Sounds(sounds: [522, 20, 258, 37], question: false, ipa: "əlˈɛk.")
+181: Sounds(sounds: [779, 20, 0], question: false, ipa: "ˈeɪli.")
+182: Sounds(sounds: [522, 20, 261, 22], question: false, ipa: "əlˈʌn.")
+183: Sounds(sounds: [546, 259, 3, 29], question: false, ipa: "bˈææz.")
+184: Sounds(sounds: [522, 38, 258, 22], question: false, ipa: "əɡˈɛn.")
+185: Sounds(sounds: [771, 32, 18, 8, 40, 10], question: false, ipa: "ˈæhjuːdʒə.")
+186: Sounds(sounds: [771, 29, 7, 19, 10], question: false, ipa: "ˈæzʊɹə.")
+187: Sounds(sounds: [771, 34, 2, 20, 15], question: false, ipa: "ˈæbɛloʊ.")
+188: Sounds(sounds: [771, 34, 28, 9, 36], question: false, ipa: "ˈæbsɚd.")
+189: Sounds(sounds: [779, 37, 1, 22, 29], question: false, ipa: "ˈeɪkɪnz.")
+190: Sounds(sounds: [771, 28, 35, 8, 35], question: false, ipa: "ˈæstuːt.")
+191: Sounds(sounds: [771, 36, 25, 12, 29, 1, 29], question: false, ipa: "ˈædvaɪzɪz.")
+192: Sounds(sounds: [771, 22, 8, 10, 20, 29], question: false, ipa: "ˈænnuːəlz.")
+193: Sounds(sounds: [771, 22, 35, 4, 22, 1, 22], question: false, ipa: "ˈæntɑːnɪn.")
+194: Sounds(sounds: [771, 33, 3, 39, 1, 29], question: false, ipa: "ˈæpætʃɪz.")
+195: Sounds(sounds: [546, 256, 39, 29], question: false, ipa: "bˈiːtʃz.")
+196: Sounds(sounds: [771, 34, 19, 1, 36, 40, 1, 29], question: false, ipa: "ˈæbɹɪddʒɪz.")
+197: Sounds(sounds: [771, 37, 19, 8, 10, 20, 29], question: false, ipa: "ˈækkɹuːəlz.")
+198: Sounds(sounds: [771, 36, 32, 2, 29, 1, 25], question: false, ipa: "ˈædhɛzɪv.")
+199: Sounds(sounds: [771, 38, 10, 22, 12, 29, 1, 29], question: false, ipa: "ˈæɡənaɪzɪz.")
+200: Sounds(sounds: [771, 34, 36, 8, 20, 3, 29, 1, 29], question: false, ipa: "ˈæbduːlæzɪz.")
+201: Sounds(sounds: [771, 34, 4, 20, 1, 30, 1, 29], question: false, ipa: "ˈæbɑːlɪʃɪz.")
+202: Sounds(sounds: [771, 34, 28, 4, 20, 8, 35, 29], question: false, ipa: "ˈæbsɑːluːtz.")
+203: Sounds(sounds: [515, 2, 28, 26, 258, 35, 1, 37], question: false, ipa: "ˈæɛsθɛtɪk.")
+204: Sounds(sounds: [771, 34, 11, 35, 0, 2, 20, 15], question: false, ipa: "ˈæbbeɪtiɛloʊ.")
+205: Sounds(sounds: [771, 37, 18, 7, 19, 11, 35, 20, 0], question: false, ipa: "ˈækkjʊɹeɪtli.")
+206: Sounds(sounds: [774, 20, 35, 28, 39, 8, 20, 9], question: false, ipa: "ˈɔːltstʃuːlɚ.")
+207: Sounds(sounds: [546, 259, 26, 9, 28, 35, 29], question: false, ipa: "bˈæθɚstz.")
+208: Sounds(sounds: [771, 37, 28, 2, 28, 6, 19, 12, 29], question: false, ipa: "ˈæksɛsɔːɹaɪz.")
+209: Sounds(sounds: [771, 36, 40, 8, 36, 1, 37, 11, 35, 1, 36], question: false, ipa: "ˈæddʒuːdɪkeɪtɪd.")
+210: Sounds(sounds: [772, 19, 34, 1, 35, 19, 11, 35, 1, 23], question: false, ipa: "ˈɑːɹbɪtɹeɪtɪŋ.")
+211: Sounds(sounds: [515, 37, 28, 2, 33, 35, 3, 34, 257, 20, 1, 35, 0], question: false, ipa: "ˈæksɛptæbɪlɪti.")
+212: [[97]]
+213: [[97, 98, 97]]
+214: [[97, 98, 116]]
+215: [[97, 99, 104]]
+216: [[97, 104, 111]]
+217: [[97, 98, 98, 97]]
+218: [[98, 97, 97, 115]]
+219: [[97, 104, 97, 104]]
+220: [[97, 108, 101, 99]]
+221: [[97, 98, 100, 111]]
+222: [[97, 98, 101, 114]]
+223: [[97, 98, 108, 121]]
+224: [Said(word: "a", spell: false, pause: 0, mark: "")]
+225: [Said(word: "aba", spell: false, pause: 0, mark: "")]
+226: [Said(word: "abt", spell: false, pause: 0, mark: "")]
+227: [Said(word: "ach", spell: false, pause: 0, mark: "")]
+228: [Said(word: "aho", spell: false, pause: 0, mark: "")]
+229: [Said(word: "abba", spell: false, pause: 0, mark: "")]
+230: [Said(word: "baas", spell: false, pause: 0, mark: "")]
+231: [Said(word: "ahah", spell: false, pause: 0, mark: "")]
+232: [Said(word: "alec", spell: false, pause: 0, mark: "")]
+233: [Said(word: "abdo", spell: false, pause: 0, mark: "")]
+234: [Said(word: "aber", spell: false, pause: 0, mark: "")]
+235: [Said(word: "ably", spell: false, pause: 0, mark: "")]
+236: [Said(word: "beau", spell: false, pause: 0, mark: "")]
+237: [Said(word: "biko's", spell: false, pause: 0, mark: "")]
+238: [10]
+238: [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]

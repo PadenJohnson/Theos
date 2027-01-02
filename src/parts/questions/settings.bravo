@@ -5,131 +5,127 @@ use "settings"
 
 function question_1()
     let given_1: Lists = told_1()
-    let given_2: whole = 600
-    let given_3: whole = 360
+    let given_2: whole = 0
+    let given_3: whole = 0
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_2()
-    let given_1: Lists = told_1()
-    let given_2: whole = 800
-    let given_3: whole = 600
+    let given_1: Lists = told_2()
+    let given_2: whole = 2420
+    let given_3: whole = 5
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_3()
     let given_1: Lists = told_2()
-    let given_2: whole = 1280
-    let given_3: whole = 800
+    let given_2: whole = 84
+    let given_3: whole = 216
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_4()
-    let given_1: Lists = told_2()
-    let given_2: whole = 5343
-    let given_3: whole = 489
+    let given_1: Lists = told_3()
+    let given_2: whole = 1345
+    let given_3: whole = 58
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_5()
     let given_1: Lists = told_3()
-    let given_2: whole = 2400
-    let given_3: whole = 900
+    let given_2: whole = 4373
+    let given_3: whole = 84
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_6()
-    let given_1: Lists = told_1()
-    let given_2: whole = 2400
-    let given_3: whole = 1600
+    let given_1: Lists = told_3()
+    let given_2: whole = 600
+    let given_3: whole = 360
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_7()
-    let given_1: Lists = told_1()
-    let given_2: whole = 3288
-    let given_3: whole = 2127
+    let given_1: Lists = told_3()
+    let given_2: whole = 800
+    let given_3: whole = 600
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_8()
     let given_1: Lists = told_1()
-    let given_2: whole = 4585
-    let given_3: whole = 2530
+    let given_2: whole = 4632
+    let given_3: whole = 77
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_9()
     let given_1: Lists = told_2()
-    let given_2: whole = 4126
-    let given_3: whole = 3655
+    let given_2: whole = 3218
+    let given_3: whole = 77
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_10()
-    let given_1: Lists = told_3()
-    let given_2: whole = 1655
-    let given_3: whole = 2978
+    let given_1: Lists = told_2()
+    let given_2: whole = 35
+    let given_3: whole = 1104
     let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_11()
-    let given_1: text = " "
-    let given_2: Lists = told_2()
-    let given_3: whole = 2400
-    let given_4: whole = 1600
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    let given_1: Lists = told_2()
+    let given_2: whole = 463
+    let given_3: whole = 339
+    let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_12()
-    let given_1: text = "kids_break=250\n"
-    let given_2: Lists = told_1()
-    let given_3: whole = 2400
-    let given_4: whole = 900
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    let given_1: Lists = told_3()
+    let given_2: whole = 1177
+    let given_3: whole = 210
+    let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_13()
-    let given_1: text = "kids=65535\nlid_sleep=+3\nnight=x2\nkeyboard=\n"
-    let given_2: Lists = told_3()
-    let given_3: whole = 0
-    let given_4: whole = 0
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    let given_1: Lists = told_3()
+    let given_2: whole = 2107
+    let given_3: whole = 409
+    let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_14()
-    let given_1: text = "place=255\nclock24=1x\nslide_fill\npointer= 7 \nsound_out=4294967296\ndock_all=4294967296\nbedtime=0x0\n"
-    let given_2: Lists = told_1()
-    let given_3: whole = 5120
-    let given_4: whole = 2880
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    let given_1: Lists = told_2()
+    let given_2: whole = 2400
+    let given_3: whole = 900
+    let said_here = defaults(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_15()
-    let given_1: text = "iommu=x\ndeeper_idle=4294967295\nslide_time=18446744073709551615\ndst_on=x2\nvoice=18446744073709551615\nbass=-1\n"
+    let given_1: text = ""
     let given_2: Lists = told_3()
-    let given_3: whole = 3840
-    let given_4: whole = 2160
+    let given_3: whole = 800
+    let given_4: whole = 600
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_16()
-    let given_1: text = "mouse=1920x1080\none_click\nkids=256\nsound_out=3\npointer_dark=101\ninstall_notice=255\npointer_accel=18446744073709551615\n"
+    let given_1: text = ""
     let given_2: Lists = told_1()
     let given_3: whole = 2400
     let given_4: whole = 1600
@@ -138,142 +134,142 @@ function question_16()
 end
 
 function question_17()
-    let given_1: text = "local_network=100\nmain_screen=1920x1080\nsize=4294967296\nsteady\nshuffle=20\npad_speed=3\nslide_time=10000\ndeep_idle= 2560 x 1440 x 9\nmouse= 2560 x 1440 x 9\ndbl_speed=250\n"
+    let given_1: text = ""
     let given_2: Lists = told_1()
-    let given_3: whole = 5120
-    let given_4: whole = 2880
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_18()
-    let given_1: text = "iommu=255\npointer_speed=+3\nvoices=x\nnonsense=255\npad_speed=5\ndeep_sleep=21\n deep_sleep = 100\r\nkids_apps=100\naccent=18446744073709551615\nslide_album=2\nslide_clock=101\nscreens=x2\ndock_all=255\niommu=1920x1080\nown_cookbooks=101\nbackground=21\niommu=0\nmouse=x2\n"
-    let given_2: Lists = told_2()
-    let given_3: whole = 1280
-    let given_4: whole = 800
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_19()
-    let given_1: text = "resolution=1x\nbass\n install_notice = 18446744073709551616\r\nplace=x\nsaver_wait=65536\none_click\n slide_album = 1\r\nscreens=\nsleep_wait\n pointer = 5\r\ndeep_idle\n keyboard2 = 65536\r\none_click=x\nrefresh=2\ndeep_pending=21\nshow_date=4294967296\nslide_clock= 7 \ndeep_sleep\n"
-    let given_2: Lists = told_2()
     let given_3: whole = 2560
     let given_4: whole = 1440
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_20()
-    let given_1: text = "pointer_dark=\nshow_date=18446744073709551615\nbedtime=100000\nown_cookbooks=100\n dbl_speed = 100000\r\nnatural_voice=\nmouse= 2560 x 1440 x 9\nslide_time=256\nkids_apps=-1\n keyboard = 256\r\nwarmth\nkids=101\ncolours=100000\nside=4294967295\nshow_date=65536\nkeyboard2\nsleep_wait=x2\nslide_time\n"
-    let given_2: Lists = told_3()
-    let given_3: whole = 2400
-    let given_4: whole = 1600
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_21()
-    let given_1: text = "side=101\ndeep_pending=1\nbold_text\nengines=\nnatural_voice=1\nshuffle=65536\naccent=184467440737095516\t16\nslide_album=+3\nspe-ch_speed=1920x1080\nkids_break=4294967296\ndeep_chosen=3\nvolume= 256 x 1440 x 9\nlign\nslide_fill=1x\nmouse=0\ndock_all=5\ndeep_idle=-1\nscroll\nshow_date\nread_notices=24;\n"
-    let given_2: Lists = told_2()
-    let given_3: whole = 2400
-    let given_4: whole = 900
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_22()
-    let given_1: text = "pointer_accel=65535\ninstall_notice=10000\n deeper_idle = 0x0\r\nshow_date=21\nkids=256\nlocal_network=65536\nkids=4294967296\nshow_date=65536\nsaver_wait\npointer=\nspelling=18446744073709551616\nbedtime=256\nkeyboard2=255\ndeep_chosen=18446744073709551615\nsaver_wait=256\nslide_album=250\nshuffle=10000\n"
+function question_18()
+    let given_1: text = ""
     let given_2: Lists = told_1()
-    let given_3: whole = 5120
-    let given_4: whole = 2880
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_23()
-    let given_1: text = "accent=1\nengines=10000\nspelling=0x0\ncolours=+3\nshake_find=+3\nkeyboard2\ndst=184467440737\\09551616\nshake_find=255\nnight\nslide_fill=1920x1080\nslide_clock\n;lide_time\n ésteady = 0x0\r\npinter_speed=1920x1080\nsleep_wait=249\ndeep_chosen=1x\nslide_fill=100000\nkids_apps=255\nalign=184467 44073709551615\ntreble=5\n"
-    let given_2: Lists = told_2()
-    let given_3: whole = 0
-    let given_4: whole = 0
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: text = "bedtime=65536\ncolours=100000\nkids_break\ndst_on=\ntreble=18446744073709551615\ndeep_sleep\nlocal_network=0x0\nkeyboard=249\nbold_text=x\nplace=1x\nsound_out=101\n accent = +3\r\ndeep_chosen=65536\nkids=18446744073709551616\nvolume=101\nrefresh=3\n bass = 4294967295\r\n sleep_wait =  7 \r\nkids_break= 7 \ndeep_idle\n"
-    let given_2: Lists = told_2()
-    let given_3: whole = 1920
-    let given_4: whole = 1080
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: text = "steady=-1\npad_speed=2\nwarmth=18446744073709551615\ndst=5\npointer_speed=4294967296\ndeep_pending=18446744073709551615\naccent= 2560 x 1440 x 9\nbold_text=x2\nspelling=18446744073709551616\nnumbers=4294967296\nalign=0\nnight=\ndeep_chosen\ndst=21\nkeyboard2=101\nalign=-1\ndeep_sleep=10001\nlocal_network\npointer=100000\nsaver=250\nnonsense=2\n"
-    let given_2: Lists = told_1()
-    let given_3: whole = 1920
-    let given_4: whole = 1080
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: text = " slide_album = 65536\r\nkeyboard=256\npointer_dark= 2560 x 1440 x 9\nslide_fill=\n keyboard2 = 21\r\nbedtime=65536\ninstall_notice=255\nbold_text\neven=20\neven=x\nsleep_wait=100000\npointer_speed=0\npointer_dark\nkeyboard=21\nsize=10001\nread_notices=256\nnatural_voice=1x\n slide_clock = 10001\r\nwarmth=65535\nwarmth=256\n kids_break = 2\r\nshow_date=65535\n"
-    let given_2: Lists = told_2()
-    let given_3: whole = 800
-    let given_4: whole = 600
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: text = "bold_text=0x0\nvoice=\ndeep_pending= 2560 x 1440 x 9\npointer_accel=+3\nplace= 7 \ndock_all= 2560 x 1440 x 9\nresolution=100000\nkeyboard=100\nmouse=10001\none_click=\nread_notices=65536\npointer_speed\nbass=2\npointer_accel=1920x1080\nslide_fill=x\nslide_clock=20\nslide_time=x\none_click\ndst=65535\npad_speed\n sound_out = x2\r\nshake_find=1x\nkids_pin=65536\n"
-    let given_2: Lists = told_3()
-    let given_3: whole = 1000
-    let given_4: whole = 620
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: text = "pointer_dark=10000\npointer_speed=20\neven= 7 \ndst= 7 \n steady = -1\r\nslide_album=18446744073709551616\ndock_all=0\niommu=\ndst_on= 2560 x 1440 x 9\nshake_find=65535\nplace=10001\nscroll=21\n dbl_speed = x\r\nspeech_speed=1920x1080\npointer_dark=100000\nmain_screen=10000\niommu=+3\nnatural_voice=255\ndst_on=1920x1080\nvolume=2\n mouse = 2\r\nkids_break=1\nalign=249\nslide_fill=+3\n"
-    let given_2: Lists = told_1()
-    let given_3: whole = 800
-    let given_4: whole = 600
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: text = "pointer_accel=4294967296\niommu=10001\nvoices= 2560 x 1440 x 9\npointer=1\nalign= 7 \nslide_clock\ndeep_idle=256\ndbl_speed=21\ndst_on=100\none_click=1920x1080\nshuffle= 2560 x 1440 x 9\nkeyboard2=1\nlid_sleep=5\nspelling=255\nkeyboard\n deep_pending = 18446744073709551616\r\nside=10001\nbold_text=250\nsize=-1\nbold_text=1920x1080\nmagnifier=1x\nown_cookbooks=-1\nown_cookbooks=65535\npointer=5\n"
-    let given_2: Lists = told_3()
     let given_3: whole = 3840
     let given_4: whole = 2160
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_30()
-    let given_1: text = "warmth\nnatural_voice=4294967295\nside=1x\nscroll=100\naccent=21\n refresh = 4294967296\r\npad_speed=10001\neven=65536\nslide_album\nkeyboard2=+3\nslide_album\ndbl_speed=100\none_click\nmain_screen=4294967295\nvolume\nkids_apps=65535\nshow_date=1\nshake_find=65535\npointer_accel=4294967296\neven=100000\nclock24=256\nclock24=255\nnight=255\nshake_find=1x\nsound_out=10000\nshuffle=1x\nside\npointer_accel\niommu=249\nscroll=65536\n"
+function question_19()
+    let given_1: text = " "
     let given_2: Lists = told_1()
-    let given_3: whole = 2400
-    let given_4: whole = 900
-    let said_here = read_settings(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_31()
-    let given_1: text = "keyboard2= 7 \npad_speed=+3\npointer=3\nkids_break=1x\nkids_apps=20\n\\efresh=20\nnatural_voice=101\npointer=x\nmagnifier=100000\nscreens=1920x1080\nsaver_wait= 2560 x 1440 x 9\nown_cookbooks=-1\npointer_dark=3\nsize=18446744073709551616\ndock_all\n pointer = 4294967296\r\ninstall_notice=1x\nkeyboard2=250\nnatural_voice\nshow_date=65535\n slide_fill = x\r\nown_cookbooks=249\nbass=1\niommu=65536\nclock24=100\nengines=20\nvoice\nside=5\nalign=101\nvoices\t=1920x1080\npointer=’65535\ndeeper_idle= 7 \nsize=1920x100\ndeeper_idle=5\nnatural_voice\nalign= 2560 x 1440 x 9\ntreble=100\nkids= 7 \ndeep_sleep=249\n"
-    let given_2: Lists = told_3()
     let given_3: whole = 2400
     let given_4: whole = 1600
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
+function question_20()
+    let given_1: text = "pointer=1\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 800
+    let given_4: whole = 600
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "deep_chosen=101\n"
+    let given_2: Lists = told_3()
+    let given_3: whole = 0
+    let given_4: whole = 0
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = "trebl=+3\npad_speed=3\rscroll=4294967295"
+    let given_2: Lists = told_3()
+    let given_3: whole = 1280
+    let given_4: whole = 800
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: text = " steady = 1\r\n read_notaes\r= 250\r\nsa,er=0\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 2400
+    let given_4: whole = 900
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: text = "resolution=20\n slide_fill = 18446744073709551615\r\neven=249\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 2400
+    let given_4: whole = 900
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: text = "place=255\nclock24=1x\nslide_fill\npointer= 7 \nsound_out=4294967296\ndock_all=4294967296\nbedtime=0x0\n"
+    let given_2: Lists = told_3()
+    let given_3: whole = 5120
+    let given_4: whole = 2880
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: text = "pointer_dark=256\ndst_on\nlocal_network=1920x1080\nkeyboard2\nscroll=-1\nvoices=100\nshow_date=18446744073709551615\ndeep_sleep= 7 \n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 3840
+    let given_4: whole = 2160
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: text = "local_network=100\nmain_screen=1920x1080\nsize=4294967296\nsteady\nshuffle=20\npad_speed=3\nslide_time=10000\ndeep_idle= 2560 x 1440 x 9\nmouse= 2560 x 1440 x 9\ndbl_speed=250\n"
+    let given_2: Lists = told_3()
+    let given_3: whole = 5120
+    let given_4: whole = 2880
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: text = " deep_sleep = 2\r\nmain_screen=10001\nrefresh=65535\nlocal_network=65536\nscreens=21\nclock24=101\nbold_text=18446744073709551616\nside=18446744073709551615\none_click=1\nshake_find=21\neven=4294967296\n"
+    let given_2: Lists = told_1()
+    let given_3: whole = 0
+    let given_4: whole = 0
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: text = "resolution=1x\nbass\n install_notic;e = 1 446744073709551616\r\nplace=xsaver_wait=6553a\none_click\n slide_album = 1\r\nscreens9\nsleep_wait\n pointer = 5\r\ndeep_idle\n keyboard2 = 65536\r\none_click=x\nrefresh=2\ndeep_pending=21\nshow_date=4294967296\nslide_clock= 70\ndeep_sleep\n"
+    let given_2: Lists = told_1()
+    let given_3: whole = 2560
+    let given_4: whole = 1440
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: text = "accent=1\nengines=10000\nspelling=0x0\ncolours=+3\nshake_find=+3\nkeyboard2\ndst=184467440737\\09551616\nshake_find=255\nnight\nslide_fill=1920x1080\nslide_clock\n;lide_time\n ésteady = 0x0\r\npinter_speed=1920x1080\nsleep_wait=249\ndeep_chosen=1x\nslide_fill=100000\nkids_apps=255\nalign=184467 44073709551615\ntreble=5\n"
+    let given_2: Lists = told_1()
+    let given_3: whole = 0
+    let given_4: whole = 0
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: text = "bedtime=65536\ncolours=100000\nkids_break\ndst_on=\ntreble=18446744073709551615\ndeep_sleep\nlocal_network=0x0\nkeyboard=249\nbold_text=x\nplace=1x\nsound_out=101\n accent = +3\r\ndeep_chosen=65536\nkids=18446744073709551616\nvolume=101\nrefresh=3\n bass = 4294967295\r\n sleep_wait =  7 \r\nkids_break= 7 \ndeep_idle\n"
+    let given_2: Lists = told_1()
+    let given_3: whole = 1920
+    let given_4: whole = 1080
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
 function question_32()
-    let given_1: text = "background=4\nsize=2\nclock24=0\nshow_date=1\nmouse=1\ninstall_notice=0\nsaver=0\nsver_wait=1\nslide_time=1\nshuffle=1\nspelling=0\nresolution=0x0\nscreens=1\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=2\nsleep_wait=3\nlid_sleep=1\ndeep_sleep=1\ndeep_chosen=0\ndeep_pending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=0\npointer_accel=0\nscroll=1\nrefresh=0\nplace=0\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\n olours=0\nbold_text=0\nmagnifier=0\nkids=0\nkids_pin=10000\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=0\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=3\nengines=0\nnumbers=0\nlocal_network=1\nown_cookbooks=1\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=0\nwarmth=1\naccent=0\n"
+    let given_1: text = "speech_speed=0x0\none_click\nplace=1x\nalign=21\ndeep_pending=100\nnatural_voice\nslide_fill=256\ninstall_notice=-1\npad_speed=250\niommu=18446744073709551615\nlid_sleep=249\n dbl_speed = 0\r\ninstall_notice= 7 \nslide_clock=+3\n shake_find = 1x\r\nnumbers=65536\nside=0x0\n pointer = 256\r\nsteady=2\nkeyboard=21\nnight=5\n"
     let given_2: Lists = told_2()
     let given_3: whole = 2400
     let given_4: whole = 1600
@@ -282,33 +278,123 @@ function question_32()
 end
 
 function question_33()
-    let given_1: text = "background=4\nsize=2\nclock24=0\nshow_date=1\nmouse=1\ninstall_notice=0\nsaver=0\nsaver_wait=1\nslide_time=1\nshuffle=1\nspelling=0\nresolution=0x0\nscreens=0\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=0\nsleep_wait=3\nlid_sleep=1\ndeep_sleep=1\ndeep_chosen=0\ndeep_pending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=10\npointer_accel=0\nscroll=1\nrefresh=0\nplace=0\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\ncolours=0\nbold_text=0\nmagnifier=3\nkids=0\nkids_pin=10000\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=0\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=0\nengines=0\nnumbers=0\nlocal_network=1\nown_cookbooks=1\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=0\nwarmth=1\naccent=0\n"
+    let given_1: text = " slide_album = 65536\r\nkeyboard=256\npointer_dark= 2560 x 1440 x 9\nslide_fill=\n keyboard2 = 21\r\nbedtime=65536\ninstall_notice=255\nbold_text\neven=20\neven=x\nsleep_wait=100000\npointer_speed=0\npointer_dark\nkeyboard=21\nsize=10001\nread_notices=256\nnatural_voice=1x\n slide_clock = 10001\r\nwarmth=65535\nwarmth=256\n kids_break = 2\r\nshow_date=65535\n"
     let given_2: Lists = told_1()
+    let given_3: whole = 800
+    let given_4: whole = 600
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: text = "refresh=101\nshake_find=x2\nscroll= 7 \nspeec_sped=101\naccent=65535\nbold_text=1x\nbass=0\nresolution=249\nsteady\nsaver=18446744073709551615\npo\ninter=0001\ndeep_pending\ndeep_pending\n mouse = +3\r\nwarmth=100000\ninstall_notice=x\nkeyboard2=255\ndbl_speed=4294967295\n pointer_speed = 255\r\nsound_out = 1920x1080\r\nkids_pin=4294967295\ninstall_notice=10001\ndeep_sleep\nsaver=21\nwarmth=1920x1080\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 2400
+    let given_4: whole = 900
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: text = "kids_break=101\nsaver_wait= 7 \niommu=\nresolution=x\nmain_screen=1\nnumbers=5\nsteady=256\npointer_accel=1\ncolours=18446744073709551616\n steady = 1x\r\nbold_text=65535\nsaver=65536\nwarmth=1844674073709551616\nnmbers=4294967295\n engines = 3\r\ntreble\nkids_pin+3\ntreble=21\neven=18446744073709551616\n p inter = 50\r\nvolume= 2560 x 1440 x 9\nslide_album=65535\n even = 100\r\nd9bl_speed=100\npointer_accel=x\nrefresh=10001\nbedtime=101\nbedtime=-1\nplace\none_click=65535\ndeep_idle\n"
+    let given_2: Lists = told_3()
+    let given_3: whole = 2400
+    let given_4: whole = 900
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: text = "volume=100\nbass=256\nkids_pin=x\nkids_apps=20\nsteady=-1\nslide_album=250\ndeeper_idle=100\nsaver=249\nlocal_network=18446744073709551616\ndock_all=249\nvolume=0x0\naccent=255\n sleep_wait = 65536\r\nnumbers=2\nbass=65535\nkids_apps=18446744073709551615\nmouse=101\npointer_speed=1920x1080\ninstall_notice=10001\npointer=\npointer_dark=x\n warmth = -1\r\nspelling=4294967295\nshow_date= 2560 x 1440 x 9\nwarmth=1920x1080\n slide_time = 4294967295\r\nsaver=-1\n kids = 100\r\nsleep_wait=65535\n"
+    let given_2: Lists = told_3()
+    let given_3: whole = 2400
+    let given_4: whole = 1600
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = "keyboard=10000\nside=65535\ndeep_sleep=256\nbackground=x2\ninstall_notice\nlocal_network=1920x1080\ndbl_speed=21\ncolours=65535\niommu=65536\nengines= 2560 x 1440 x 9\nlid_sleep=18446744073709551616\nalign=0x0\nnatural_voice=20\nkeyboard=21\npad_speed=5\nplace=0x0\nslide_time\n mouse = 1x\r\ndock_all=4294967295\nkids_pin=\ndst_on=1920x1080\nclock24=10000\n dock_all = 18446744073709551616\r\npointer=1\npointer_accel=0\npointer_dark=65535\ndeep_chosen=1\n dock_all = 255\r\ninstall_notice=100000\nshake_find=x\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 3840
+    let given_4: whole = 2160
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: text = "deep_idle=20\nshake_find=256\n magnifier = 249\r\nsaver_wait\nnight=65535\npad_speed=255\nmouse=1920x1080\nslide_time=20\nrefresh\nbass=249\nbedtime=\nmouse=18446744073709551615\n pointer_speed =  7 \r\nresolution=0\none_click=0\n own_cookbooks = 2\r\nengines=x2\nshow_date=5\nscreens=3\npointer_accel=x\nread_notices=0x0\none_click= 2560 x 1440 x 9\ncolours=21\nshuffle\nbedtime=4294967295\nbedtime=20\nlid_sleep=249\nmain_screen=101\n align = 10000\r\npointer_speed=20\nvolume=+3\ntreble=10000\nrefresh=4294967295\nbackground=250\nvoice=x\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 1000
+    let given_4: whole = 620
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: text = "keyboard=65535\neven=0x0\nresolution=0\nsleep_wait=0x0\nsaver=10000\ndeeper_idle=255\nsaver=250\ndeep_sleep=0x0\npad_speed=18446744073709551616\n sound_out = 2\r\nkids_apps=250\n resolution = 101\r\nvoices=255\nread_notices=1920x1080\nslide_fill=250\nengines=255\nkids_break=256\ndeep_pending=21\nmagnifier=21\npointer=21\nsound_out=250\none_click=65535\nalign=4294967295\nvoices\nsound_out\n dst = 3\r\nsaver_wait=256\nsound_out=4294967295\n pad_speed = 1\r\ndeep_pending=65535\npointer_accel=4294967296\n kids = 65536\r\n refresh = 0\r\nspelling=21\n"
+    let given_2: Lists = told_3()
+    let given_3: whole = 1280
+    let given_4: whole = 800
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: text = " pointer_accel = 0\r\nshake_find=-1\nnonsense=3\n clock24 = 250\r\ndeeper_idle=250\nkeyboard=\nbackground=-1\n warmth = +3\r\ndeep_pending=1x\nshuffle= 2560 x 1440 x 9\nsaver_wait=x2\nnonsense=0\nbold_text=21\nsound_out=+3\nvoice=x\npointer_speed=250\ndst=18446744073709551616\n refresh = 1\r\nslide_time\nbackground=x\none_click=4294967296\nshake_find= 2560 x 1440 x 9\nnonsense= 2560 x 1440 x 9\ndst=18446744073709551616\n shake_find = 1920x1080\r\nkeyboard2=x2\nshow_date=2\nnatural_voice=100\ntreble=100000\ndeep_chosen=100000\nsize=18446744073709551615\nbedtime=+3\n resolution = x2\r\nkids_apps=4294967296\ndbl_speed=100\nnight=1920x1080\nkids_break=255\nslide_clock=65536\npointer_accel\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 3840
+    let given_4: whole = 2160
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: text = "background=4\nsize=0\nclock24=0\nshow_date=1\nmouse=1\ninstall_notice=0\nsaver=2\nsaver_wait=1\nslide_time=1\nshuffle=1\nspelling=0\nresolution=0x0\nscreens=0\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=2\nsleep_wait=3\nlid_sleep=0\ndeep_sleep=1\ndeep_chosen=0\ndeep_pending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=10\npointer_accel=0\nscroll=1\nrefresh=0\nplace=0\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\ncolours=0\nbold_text=0\nmagnifier=0\nkids=0\nkids_pin=100\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=0\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=0\nengines=0\nnumbers=0\nlocal_network=1\nown_cookbooks=1\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=0\nwarmth=1\naccent=0\n"
+    let given_2: Lists = told_2()
+    let given_3: whole = 800
+    let given_4: whole = 600
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: text = "background=4\nsize=2\nclock24=0\nshow_date=1\nmouse=1\ninstall_notice=0\nsaver=0\nsver_wait=1\nslide_time=1\nshuffle=1\nspelling=0\nresolution=0x0\nscreens=1\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=2\nsleep_wait=3\nlid_sleep=1\ndeep_sleep=1\ndeep_chosen=0\ndeep_pending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=0\npointer_accel=0\nscroll=1\nrefresh=0\nplace=0\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\n olours=0\nbold_text=0\nmagnifier=0\nkids=0\nkids_pin=10000\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=0\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=3\nengines=0\nnumbers=0\nlocal_network=1\nown_cookbooks=1\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=0\nwarmth=1\naccent=0\n"
+    let given_2: Lists = told_1()
+    let given_3: whole = 2400
+    let given_4: whole = 1600
+    let said_here = read_settings(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: text = "background=4\nsize=2\nclock24=0\nshow_date=1\nmouse=1\ninstall_notice=0\nsaver=0\nsaver_wait=1\nslide_time=1\nshuffle=1\nspelling=0\nresolution=0x0\nscreens=0\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=0\nsleep_wait=3\nlid_sleep=1\ndeep_sleep=1\ndeep_chosen=0\ndeep_pending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=10\npointer_accel=0\nscroll=1\nrefresh=0\nplace=0\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\ncolours=0\nbold_text=0\nmagnifier=3\nkids=0\nkids_pin=10000\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=0\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=0\nengines=0\nnumbers=0\nlocal_network=1\nown_cookbooks=1\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=0\nwarmth=1\naccent=0\n"
+    let given_2: Lists = told_3()
     let given_3: whole = 2560
     let given_4: whole = 1440
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_34()
+function question_44()
     let given_1: text = "background=4\nsize=0\nclock24=0\nshow_date=1\nmouse=1\ninstall_not\tce=0\nsaver=0\nsaver_wait=1\nslid_time=3\nshuffle=1\nspelling=2\nresolution=0x,0\nscreens=0\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=2\nsleep_wait=0\nlid_sleep=1\ndeep_sleep=1\ndeep_chosen=0\ndeep_aending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=10\npointer_accel=0\nscroll=1\nrefresh=0\nplace=3\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\ncolours=0\nbold_text=0\nmagnifier=0\nkids=0\nkids_pin=10000\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=0\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=0\nengines=21\nnumbers=0\nlocal.network=0\nown_cookbooks=.0\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=0\nwarmth=1\naccent=0\n"
-    let given_2: Lists = told_2()
+    let given_2: Lists = told_1()
     let given_3: whole = 1000
     let given_4: whole = 620
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_35()
+function question_45()
     let given_1: text = "background=4\nsize=0\nclock24=0\nshow_date=1\nmouse=1\ninstall_notice=0\nsaver=0\nsaver_wait=1\nslide_time=1\nshuffle=1\nspelling=0\nresolution=0x0’screens=0\nmain_screen=0\nside=1\nalign=1\ndock_all=1\nsound_out=0\nvolume=100\ndst=1\ndst_on=2\nsleep_wait=3\nlid_sleep=1\ndeep_sleep=1\ndeep_chosen=0\ndeep_pending=0\npointer=0\npointer_dark=0\nshake_find=1\ndbl_speed=0\none_click=0\nsteady=1\npointer_speed=10\npad_speed=10\npointer_accel=0\nscroll=1\nrefresh=0\nplace=0\nvoice=0\nspeech_speed=1\nread_notices=0\nnatural_voice=1\ncolours=0\nbold_text=0\nmagnifier=0\nkids=0\nkids_pin=10000\nkids_apps=37373\nkids_break=0\nbedtime=0\nkeyboard=100\nkeyboard2=0\ndeep_idle=0\ndeeper_idle=0\n,ngines=7\nnumbers=0\nlocal_network=0\nown_cookbooks=1\nslide_clock=1\nslide_album=1\nslide_fill=0\nbass=1\ntreble=1\nvoices=0\neven=0\nnight=1\nwarmth=1\naccent=0\n"
-    let given_2: Lists = told_2()
+    let given_2: Lists = told_1()
     let given_3: whole = 1000
     let given_4: whole = 620
     let said_here = read_settings(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_36()
+function question_46()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -384,7 +470,159 @@ function question_36()
     show "{said_here}"
 end
 
-function question_37()
+function question_47()
+    let given_1: Settings = Settings(
+        background: 4,
+        size: 0,
+        clock24: false,
+        show_date: true,
+        mouse: 1,
+        install_notice: false,
+        saver: 0,
+        saver_wait: 1,
+        slide_time: 1,
+        shuffle: true,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: false,
+        spelling: 0,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 0,
+        side: 1,
+        align: 1,
+        dock_all: false,
+        sound_out: 0,
+        volume: 100,
+        bass: 1,
+        treble: 1,
+        voices: false,
+        even: false,
+        night: 0,
+        warmth: 1,
+        accent: 0,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 3,
+        lid_sleep: true,
+        deep_sleep: true,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 0,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 0,
+        one_click: false,
+        steady: true,
+        pointer_speed: 1,
+        pad_speed: 10,
+        pointer_accel: false,
+        keyboard: 3,
+        keyboard2: 0,
+        scroll: 1,
+        refresh: 0,
+        place: 0,
+        voice: 0,
+        speech_speed: 1,
+        read_notices: true,
+        natural_voice: true,
+        colours: 0,
+        bold_text: false,
+        magnifier: 0,
+        kids: false,
+        kids_pin: 1,
+        kids_apps: 37373,
+        kids_break: 0,
+        bedtime: 0,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 0,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: false,
+    )
+    let said_here = settings_text(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: Settings = Settings(
+        background: 2,
+        size: 0,
+        clock24: false,
+        show_date: true,
+        mouse: 1,
+        install_notice: false,
+        saver: 0,
+        saver_wait: 1,
+        slide_time: 1,
+        shuffle: true,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: false,
+        spelling: 0,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 0,
+        side: 1,
+        align: 0,
+        dock_all: true,
+        sound_out: 0,
+        volume: 100,
+        bass: 1,
+        treble: 2,
+        voices: true,
+        even: false,
+        night: 0,
+        warmth: 1,
+        accent: 0,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 3,
+        lid_sleep: true,
+        deep_sleep: true,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 0,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 0,
+        one_click: true,
+        steady: true,
+        pointer_speed: 10,
+        pad_speed: 10,
+        pointer_accel: false,
+        keyboard: 0,
+        keyboard2: 0,
+        scroll: 1,
+        refresh: 0,
+        place: 3,
+        voice: 0,
+        speech_speed: 1,
+        read_notices: false,
+        natural_voice: true,
+        colours: 0,
+        bold_text: false,
+        magnifier: 0,
+        kids: false,
+        kids_pin: 10000,
+        kids_apps: 37373,
+        kids_break: 0,
+        bedtime: 0,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 0,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: true,
+    )
+    let said_here = settings_text(given_1)
+    show "{said_here}"
+end
+
+function question_49()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -460,7 +698,7 @@ function question_37()
     show "{said_here}"
 end
 
-function question_38()
+function question_50()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -536,159 +774,7 @@ function question_38()
     show "{said_here}"
 end
 
-function question_39()
-    let given_1: Settings = Settings(
-        background: 4,
-        size: 2,
-        clock24: false,
-        show_date: true,
-        mouse: 1,
-        install_notice: false,
-        saver: 0,
-        saver_wait: 1,
-        slide_time: 1,
-        shuffle: true,
-        slide_clock: true,
-        slide_album: true,
-        slide_fill: false,
-        spelling: 0,
-        res_wide: 0,
-        res_tall: 0,
-        screens: 0,
-        main_screen: 0,
-        side: 1,
-        align: 1,
-        dock_all: true,
-        sound_out: 0,
-        volume: 100,
-        bass: 1,
-        treble: 1,
-        voices: true,
-        even: false,
-        night: 0,
-        warmth: 1,
-        accent: 0,
-        dst_auto: true,
-        dst_on: 2,
-        sleep_wait: 3,
-        lid_sleep: true,
-        deep_sleep: true,
-        deep_chosen: false,
-        deep_pending: false,
-        pointer: 0,
-        pointer_dark: false,
-        shake_find: true,
-        dbl_speed: 0,
-        one_click: false,
-        steady: true,
-        pointer_speed: 10,
-        pad_speed: 10,
-        pointer_accel: false,
-        keyboard: 0,
-        keyboard2: 0,
-        scroll: 1,
-        refresh: 0,
-        place: 3,
-        voice: 0,
-        speech_speed: 1,
-        read_notices: false,
-        natural_voice: true,
-        colours: 0,
-        bold_text: false,
-        magnifier: 0,
-        kids: false,
-        kids_pin: 10000,
-        kids_apps: 37373,
-        kids_break: 0,
-        bedtime: 0,
-        deep_idle: 0,
-        deeper_idle: 0,
-        numbers: 0,
-        engines: 0,
-        local_network: true,
-        own_cookbooks: true,
-    )
-    let said_here = settings_text(given_1)
-    show "{said_here}"
-end
-
-function question_40()
-    let given_1: Settings = Settings(
-        background: 4,
-        size: 0,
-        clock24: false,
-        show_date: true,
-        mouse: 1,
-        install_notice: false,
-        saver: 0,
-        saver_wait: 3,
-        slide_time: 1,
-        shuffle: true,
-        slide_clock: true,
-        slide_album: true,
-        slide_fill: false,
-        spelling: 0,
-        res_wide: 0,
-        res_tall: 0,
-        screens: 0,
-        main_screen: 0,
-        side: 1,
-        align: 1,
-        dock_all: true,
-        sound_out: 2,
-        volume: 100,
-        bass: 1,
-        treble: 1,
-        voices: false,
-        even: false,
-        night: 0,
-        warmth: 1,
-        accent: 0,
-        dst_auto: true,
-        dst_on: 2,
-        sleep_wait: 3,
-        lid_sleep: true,
-        deep_sleep: true,
-        deep_chosen: false,
-        deep_pending: false,
-        pointer: 0,
-        pointer_dark: false,
-        shake_find: true,
-        dbl_speed: 0,
-        one_click: false,
-        steady: true,
-        pointer_speed: 10,
-        pad_speed: 10,
-        pointer_accel: false,
-        keyboard: 0,
-        keyboard2: 0,
-        scroll: 1,
-        refresh: 0,
-        place: 0,
-        voice: 0,
-        speech_speed: 1,
-        read_notices: true,
-        natural_voice: true,
-        colours: 0,
-        bold_text: false,
-        magnifier: 0,
-        kids: false,
-        kids_pin: 10000,
-        kids_apps: 37373,
-        kids_break: 3,
-        bedtime: 0,
-        deep_idle: 3,
-        deeper_idle: 0,
-        numbers: 0,
-        engines: 0,
-        local_network: true,
-        own_cookbooks: false,
-    )
-    let said_here = settings_text(given_1)
-    show "{said_here}"
-end
-
-function question_41()
+function question_51()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -764,7 +850,7 @@ function question_41()
     show "{said_here}"
 end
 
-function question_42()
+function question_52()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -840,7 +926,7 @@ function question_42()
     show "{said_here}"
 end
 
-function question_43()
+function question_53()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -916,7 +1002,7 @@ function question_43()
     show "{said_here}"
 end
 
-function question_44()
+function question_54()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -992,7 +1078,7 @@ function question_44()
     show "{said_here}"
 end
 
-function question_45()
+function question_55()
     let given_1: Settings = Settings(
         background: 0,
         size: 0,
@@ -1068,7 +1154,83 @@ function question_45()
     show "{said_here}"
 end
 
-function question_46()
+function question_56()
+    let given_1: Settings = Settings(
+        background: 3,
+        size: 2,
+        clock24: false,
+        show_date: true,
+        mouse: 1,
+        install_notice: false,
+        saver: 0,
+        saver_wait: 1,
+        slide_time: 1,
+        shuffle: true,
+        slide_clock: true,
+        slide_album: true,
+        slide_fill: false,
+        spelling: 0,
+        res_wide: 0,
+        res_tall: 0,
+        screens: 0,
+        main_screen: 0,
+        side: 1,
+        align: 1,
+        dock_all: true,
+        sound_out: 0,
+        volume: 100,
+        bass: 1,
+        treble: 1,
+        voices: false,
+        even: false,
+        night: 0,
+        warmth: 1,
+        accent: 0,
+        dst_auto: true,
+        dst_on: 2,
+        sleep_wait: 3,
+        lid_sleep: true,
+        deep_sleep: false,
+        deep_chosen: false,
+        deep_pending: false,
+        pointer: 0,
+        pointer_dark: false,
+        shake_find: true,
+        dbl_speed: 0,
+        one_click: true,
+        steady: true,
+        pointer_speed: 10,
+        pad_speed: 10,
+        pointer_accel: false,
+        keyboard: 0,
+        keyboard2: 0,
+        scroll: 1,
+        refresh: 2,
+        place: 20,
+        voice: 0,
+        speech_speed: 1,
+        read_notices: false,
+        natural_voice: true,
+        colours: 0,
+        bold_text: false,
+        magnifier: 0,
+        kids: false,
+        kids_pin: 10000,
+        kids_apps: 37373,
+        kids_break: 0,
+        bedtime: 0,
+        deep_idle: 0,
+        deeper_idle: 0,
+        numbers: 0,
+        engines: 0,
+        local_network: false,
+        own_cookbooks: true,
+    )
+    let said_here = settings_text(given_1)
+    show "{said_here}"
+end
+
+function question_57()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -1144,7 +1306,7 @@ function question_46()
     show "{said_here}"
 end
 
-function question_47()
+function question_58()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -1220,7 +1382,7 @@ function question_47()
     show "{said_here}"
 end
 
-function question_48()
+function question_59()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -1296,7 +1458,7 @@ function question_48()
     show "{said_here}"
 end
 
-function question_49()
+function question_60()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -1372,7 +1534,7 @@ function question_49()
     show "{said_here}"
 end
 
-function question_50()
+function question_61()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -1448,83 +1610,7 @@ function question_50()
     show "{said_here}"
 end
 
-function question_51()
-    let given_1: Settings = Settings(
-        background: 4,
-        size: 0,
-        clock24: false,
-        show_date: true,
-        mouse: 1,
-        install_notice: false,
-        saver: 0,
-        saver_wait: 1,
-        slide_time: 1,
-        shuffle: true,
-        slide_clock: true,
-        slide_album: true,
-        slide_fill: false,
-        spelling: 0,
-        res_wide: 0,
-        res_tall: 0,
-        screens: 0,
-        main_screen: 0,
-        side: 1,
-        align: 1,
-        dock_all: true,
-        sound_out: 0,
-        volume: 100,
-        bass: 1,
-        treble: 1,
-        voices: false,
-        even: false,
-        night: 0,
-        warmth: 1,
-        accent: 0,
-        dst_auto: true,
-        dst_on: 2,
-        sleep_wait: 3,
-        lid_sleep: true,
-        deep_sleep: true,
-        deep_chosen: false,
-        deep_pending: false,
-        pointer: 0,
-        pointer_dark: false,
-        shake_find: true,
-        dbl_speed: 0,
-        one_click: true,
-        steady: true,
-        pointer_speed: 10,
-        pad_speed: 10,
-        pointer_accel: false,
-        keyboard: 0,
-        keyboard2: 0,
-        scroll: 1,
-        refresh: 65535,
-        place: 0,
-        voice: 0,
-        speech_speed: 1,
-        read_notices: false,
-        natural_voice: true,
-        colours: 0,
-        bold_text: false,
-        magnifier: 0,
-        kids: false,
-        kids_pin: 10000,
-        kids_apps: 37373,
-        kids_break: 0,
-        bedtime: 0,
-        deep_idle: 0,
-        deeper_idle: 0,
-        numbers: 0,
-        engines: 0,
-        local_network: true,
-        own_cookbooks: false,
-    )
-    let said_here = settings_text(given_1)
-    show "{said_here}"
-end
-
-function question_52()
+function question_62()
     let given_1: Settings = Settings(
         background: 4,
         size: 2,
@@ -1600,7 +1686,7 @@ function question_52()
     show "{said_here}"
 end
 
-function question_53()
+function question_63()
     let given_1: Settings = Settings(
         background: 4,
         size: 0,
@@ -1676,195 +1762,38 @@ function question_53()
     show "{said_here}"
 end
 
-function question_54()
-    let given_1: Settings = Settings(
-        background: 4,
-        size: 2,
-        clock24: false,
-        show_date: true,
-        mouse: 1,
-        install_notice: false,
-        saver: 0,
-        saver_wait: 1,
-        slide_time: 1,
-        shuffle: true,
-        slide_clock: true,
-        slide_album: true,
-        slide_fill: false,
-        spelling: 0,
-        res_wide: 2560,
-        res_tall: 1440,
-        screens: 0,
-        main_screen: 0,
-        side: 1,
-        align: 2,
-        dock_all: true,
-        sound_out: 0,
-        volume: 3,
-        bass: 1,
-        treble: 1,
-        voices: false,
-        even: false,
-        night: 0,
-        warmth: 1,
-        accent: 0,
-        dst_auto: true,
-        dst_on: 2,
-        sleep_wait: 3,
-        lid_sleep: true,
-        deep_sleep: false,
-        deep_chosen: false,
-        deep_pending: false,
-        pointer: 0,
-        pointer_dark: false,
-        shake_find: true,
-        dbl_speed: 0,
-        one_click: false,
-        steady: true,
-        pointer_speed: 10,
-        pad_speed: 10,
-        pointer_accel: false,
-        keyboard: 0,
-        keyboard2: 0,
-        scroll: 1,
-        refresh: 0,
-        place: 0,
-        voice: 0,
-        speech_speed: 1,
-        read_notices: false,
-        natural_voice: true,
-        colours: 0,
-        bold_text: false,
-        magnifier: 0,
-        kids: false,
-        kids_pin: 10000,
-        kids_apps: 37373,
-        kids_break: 0,
-        bedtime: 0,
-        deep_idle: 0,
-        deeper_idle: 0,
-        numbers: 0,
-        engines: 0,
-        local_network: true,
-        own_cookbooks: false,
-    )
-    let said_here = settings_text(given_1)
-    show "{said_here}"
-end
-
-function question_55()
-    let given_1: Lists = told_1()
-    let given_2: whole = 0
-    let given_3: whole = 800
-    let given_4: whole = 600
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_56()
-    let given_1: Lists = told_1()
-    let given_2: whole = 1
-    let given_3: whole = 1554
-    let given_4: whole = 30
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_57()
-    let given_1: Lists = told_1()
-    let given_2: whole = 1
-    let given_3: whole = 800
-    let given_4: whole = 600
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_58()
-    let given_1: Lists = told_1()
-    let given_2: whole = 0
-    let given_3: whole = 3046
-    let given_4: whole = 960
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_59()
-    let given_1: Lists = told_2()
-    let given_2: whole = 0
-    let given_3: whole = 1280
-    let given_4: whole = 800
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_60()
-    let given_1: Lists = told_2()
-    let given_2: whole = 1
-    let given_3: whole = 1292
-    let given_4: whole = 860
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_61()
-    let given_1: Lists = told_1()
-    let given_2: whole = 1
-    let given_3: whole = 1920
-    let given_4: whole = 1080
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_62()
-    let given_1: Lists = told_1()
-    let given_2: whole = 2
-    let given_3: whole = 3288
-    let given_4: whole = 2127
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_63()
-    let given_1: Lists = told_1()
-    let given_2: whole = 2
-    let given_3: whole = 4585
-    let given_4: whole = 2530
-    let said_here = size_fits(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
 function question_64()
-    let given_1: Lists = told_2()
+    let given_1: Lists = told_1()
     let given_2: whole = 0
-    let given_3: whole = 1790
-    let given_4: whole = 3728
+    let given_3: whole = 0
+    let given_4: whole = 0
     let said_here = size_fits(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_65()
-    let given_1: Lists = told_2()
-    let given_2: whole = 0
-    let given_3: whole = 2905
-    let given_4: whole = 2127
+    let given_1: Lists = told_1()
+    let given_2: whole = 1
+    let given_3: whole = 0
+    let given_4: whole = 0
     let said_here = size_fits(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_66()
-    let given_1: Lists = told_2()
-    let given_2: whole = 0
-    let given_3: whole = 3840
-    let given_4: whole = 2160
+    let given_1: Lists = told_1()
+    let given_2: whole = 2
+    let given_3: whole = 0
+    let given_4: whole = 0
     let said_here = size_fits(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_67()
-    let given_1: Lists = told_2()
-    let given_2: whole = 0
-    let given_3: whole = 4423
-    let given_4: whole = 1579
+    let given_1: Lists = told_1()
+    let given_2: whole = 1
+    let given_3: whole = 88
+    let given_4: whole = 369
     let said_here = size_fits(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
@@ -1872,13 +1801,94 @@ end
 function question_68()
     let given_1: Lists = told_2()
     let given_2: whole = 1
-    let given_3: whole = 2105
-    let given_4: whole = 1175
+    let given_3: whole = 84
+    let given_4: whole = 216
     let said_here = size_fits(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function told_1() returns Lists
+function question_69()
+    let given_1: Lists = told_2()
+    let given_2: whole = 2
+    let given_3: whole = 2420
+    let given_4: whole = 5
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: Lists = told_3()
+    let given_2: whole = 0
+    let given_3: whole = 800
+    let given_4: whole = 600
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: Lists = told_3()
+    let given_2: whole = 1
+    let given_3: whole = 1554
+    let given_4: whole = 30
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: Lists = told_3()
+    let given_2: whole = 1
+    let given_3: whole = 800
+    let given_4: whole = 600
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: Lists = told_3()
+    let given_2: whole = 2
+    let given_3: whole = 800
+    let given_4: whole = 600
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: Lists = told_1()
+    let given_2: whole = 2
+    let given_3: whole = 4632
+    let given_4: whole = 77
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: Lists = told_2()
+    let given_2: whole = 0
+    let given_3: whole = 3218
+    let given_4: whole = 77
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: Lists = told_2()
+    let given_2: whole = 1
+    let given_3: whole = 3218
+    let given_4: whole = 77
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: Lists = told_2()
+    let given_2: whole = 2
+    let given_3: whole = 3218
+    let given_4: whole = 77
+    let said_here = size_fits(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function told_3() returns Lists
     return Lists(
         backgrounds: 10,
         default_background: 4,
@@ -1914,7 +1924,7 @@ function told_1() returns Lists
     )
 end
 
-function told_2() returns Lists
+function told_1() returns Lists
     return Lists(
         backgrounds: 11,
         default_background: 4,
@@ -1950,7 +1960,7 @@ function told_2() returns Lists
     )
 end
 
-function told_3() returns Lists
+function told_2() returns Lists
     return Lists(
         backgrounds: 12,
         default_background: 4,

@@ -1,47 +1,116 @@
-1: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (14211 letters, 1a31d13541ff2d80)
-2: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (28470 letters, b9f9910b61429563)
-3: [Stroke(kind: 0, a: 82, b: 73, c: 1036, d: 706, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 82, b: 73, c: 220, d: 706, e: 0, f: 0, shade: 15659509, words: "" ... (13629 letters, 10f306dd670e5a01)
-4: [Stroke(kind: 0, a: 82, b: 73, c: 1036, d: 706, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 82, b: 73, c: 220, d: 706, e: 0, f: 0, shade: 15659509, words: "" ... (7483 letters, a750ec536d727733)
-5: Settings(background: 4, size: 0, clock24: false, show_date: false, mouse: 1, install_notice: false, saver: 3, saver_wait: 1, slide_time: 0, shuffle: false, slide_clock: true, slide_album: false, slide ... (1030 letters, 887ba807cb433289)
-6: Settings(background: 4, size: 0, clock24: false, show_date: false, mouse: 1, install_notice: false, saver: 0, saver_wait: 1, slide_time: 0, shuffle: false, slide_clock: false, slide_album: false, slid ... (1031 letters, 27057b3b5999d32d)
-7: Held(which: 0, from_x: 1024, from_y: 416, to_x: 1038, to_y: 451, moved: true, first: Rect(x: 103, y: 436, wide: 169, tall: 219), second: Rect(x: 270, y: 525, wide: 266, tall: 36))
-8: Held(which: 1, from_x: 501, from_y: 1154, to_x: 499, to_y: 1149, moved: true, first: Rect(x: 1306, y: 258, wide: 233, tall: 148), second: Rect(x: 1254, y: 94, wide: 282, tall: 51))
-9: [Rect(x: 210, y: 351, wide: 0, tall: 2), Rect(x: 72, y: 297, wide: 133, tall: 30)]
-10: Rect(x: 95, y: 55, wide: 1, tall: 1)
-11: Rect(x: 916, y: 559, wide: 2, tall: 1)
-12: Rect(x: 204, y: 327, wide: 1, tall: 2)
-13: Rect(x: 635, y: 32, wide: 63, tall: 156)
-14: Rect(x: 370, y: 924, wide: 205, tall: 24)
-15: Stands(side: 0, align: 0)
-16: Stands(side: 1, align: 0)
-17: Stands(side: 2, align: 2)
-18: Stands(side: 1, align: 1)
-19: Stands(side: 3, align: 2)
-20: true
-21: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (6304 letters, 3dd0b52af07b0e49)
-22: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (8437 letters, 53318936bc307f9c)
-23: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (22256 letters, 2ec2904fa97b44ee)
-24: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (20786 letters, 06e632ca61446667)
-25: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (17017 letters, 04310394d7ebaa3b)
-26: [Item(x: 94, y: 143, wide: 196, tall: 46, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (17903 letters, 22298b9a62120e93)
-27: [Item(x: 94, y: 143, wide: 196, tall: 46, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (22037 letters, 490db0434556ae11)
-28: [Item(x: 94, y: 143, wide: 196, tall: 46, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (22595 letters, e62f170e8202841a)
-29: [Item(x: 94, y: 143, wide: 196, tall: 46, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (6680 letters, d9f15396f3d499b5)
-30: [Item(x: 94, y: 143, wide: 196, tall: 46, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (20269 letters, 97919cb864095592)
-31: [Item(x: 58, y: 220, wide: 196, tall: 52, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (10175 letters, cfc9d63ea61fa3af)
-32: [Item(x: 58, y: 220, wide: 196, tall: 52, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (21471 letters, 4f77a4e86181e703)
-33: [Item(x: 58, y: 220, wide: 196, tall: 52, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (13202 letters, 985fb524176563e9)
-34: [Item(x: 261, y: 91, wide: 196, tall: 40, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (29303 letters, 0047e1feff42037c)
-35: Shown(page: 5, year: 1901, month: 6, day: 3, hour: 2, minute: 28, edited: true, calendar_year: 2000, calendar_month: 5, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1, layouts: -1, scr ... (264 letters, f789986b46f98b75)
-36: Outcome(shown: Shown(page: 9, year: 2024, month: 7, day: 21, hour: 10, minute: 3, edited: true, calendar_year: 2100, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1,  ... (1537 letters, f64d5fe0420cade4)
-37: Outcome(shown: Shown(page: 0, year: 2001, month: 4, day: 8, hour: 11, minute: 47, edited: true, calendar_year: 2000, calendar_month: 6, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1,  ... (1539 letters, 49f6b3ee9321dd57)
-38: Outcome(shown: Shown(page: 1, year: 2026, month: 8, day: 10, hour: 5, minute: 21, edited: true, calendar_year: 2029, calendar_month: 5, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1,  ... (1542 letters, 068738d735753b46)
-39: Outcome(shown: Shown(page: 4, year: 2024, month: 3, day: 18, hour: 1, minute: 23, edited: true, calendar_year: 2030, calendar_month: 4, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1,  ... (1544 letters, 6608edc6e46ab605)
-40: Outcome(shown: Shown(page: 3, year: 1901, month: 3, day: 10, hour: 10, minute: 30, edited: true, calendar_year: 2000, calendar_month: 12, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 2, ... (1540 letters, d1146763bd3004ae)
-41: Outcome(shown: Shown(page: 5, year: 2103, month: 4, day: 10, hour: 15, minute: 25, edited: false, calendar_year: 2000, calendar_month: 2, open: 4, from: Rect(x: 697, y: 452, wide: 145, tall: 38), regi ... (1547 letters, 898c06a4162e53b6)
-42: Outcome(shown: Shown(page: 9, year: 2001, month: 6, day: 15, hour: 14, minute: 54, edited: true, calendar_year: 2026, calendar_month: 7, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 0,  ... (1541 letters, 90187dfe56f440e6)
-43: Outcome(shown: Shown(page: 10, year: 2026, month: 5, day: 11, hour: 5, minute: 11, edited: false, calendar_year: 2101, calendar_month: 12, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 3 ... (1544 letters, 6e05b3472ab429a8)
-44: Outcome(shown: Shown(page: 2, year: 1900, month: 1, day: 20, hour: 1, minute: 5, edited: true, calendar_year: 2024, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 2, la ... (1548 letters, 93291f9755d4e150)
-45: Outcome(shown: Shown(page: 7, year: 2103, month: 8, day: 4, hour: 10, minute: 4, edited: false, calendar_year: 2027, calendar_month: 9, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1,  ... (1547 letters, 3a8efa7fba102799)
-46: Outcome(shown: Shown(page: 10, year: 2102, month: 11, day: 19, hour: 22, minute: 26, edited: true, calendar_year: 2100, calendar_month: 10, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region:  ... (1554 letters, f7840c9ab6a65322)
-47: Outcome(shown: Shown(page: 4, year: 2027, month: 12, day: 27, hour: 19, minute: 37, edited: true, calendar_year: 2026, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1 ... (1554 letters, 66a03d60ea75d00b)
+1: Act(kind: 45, value: 0, bytes: [])
+2: Act(kind: 45, value: 1, bytes: [])
+3: Act(kind: 45, value: 2, bytes: [])
+4: Rect(x: 334, y: 342, wide: 137, tall: 56)
+5: Rect(x: 480, y: 357, wide: 64, tall: 56)
+6: Rect(x: 524, y: 393, wide: 170, tall: 56)
+7: Rect(x: 315, y: 320, wide: 170, tall: 56)
+8: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (25348 letters, a46a891bbdd1098c)
+9: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (11800 letters, 65d1e63262731028)
+10: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (19255 letters, 0323a7959f7f0063)
+11: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (14211 letters, 1a31d13541ff2d80)
+12: [Stroke(kind: 0, a: 144, b: 6, c: 601, d: 90, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 144, b: 6, c: 220, d: 90, e: 0, f: 0, shade: 15659509, words: "", b ... (28470 letters, b9f9910b61429563)
+13: [Stroke(kind: 0, a: 82, b: 73, c: 1036, d: 706, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 82, b: 73, c: 220, d: 706, e: 0, f: 0, shade: 15659509, words: "" ... (7483 letters, a750ec536d727733)
+14: [Stroke(kind: 0, a: 13, b: 104, c: 1930, d: 1439, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 13, b: 104, c: 220, d: 1439, e: 0, f: 0, shade: 15659509, words ... (30741 letters, 12a5f7e9a6a63ac3)
+15: Dropped(words: ["Automatic", "60 Hz", "144 Hz"], across: 1, chosen: 0)
+16: Dropped(words: ["12", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"], across: 4, chosen: 7)
+17: 0.86 GHz
+18: 0.89 GHz
+19: 1.04 GHz
+20: 3.25 GHz
+21: 3.94 GHz
+22: 0
+23: -1
+24: Settings(background: 4, size: 0, clock24: true, show_date: true, mouse: 1, install_notice: false, saver: 0, saver_wait: 0, slide_time: 1, shuffle: true, slide_clock: true, slide_album: false, slide_fi ... (1027 letters, 1fc7ea779df38f0c)
+25: Settings(background: 4, size: 1, clock24: false, show_date: false, mouse: 1, install_notice: false, saver: 6, saver_wait: 2, slide_time: 5, shuffle: false, slide_clock: true, slide_album: false, slide ... (1036 letters, a05e972b49aa34d7)
+26: Held(which: 1, from_x: 1755, from_y: 599, to_x: 1755, to_y: 599, moved: false, first: Rect(x: 570, y: 366, wide: 60, tall: 175), second: Rect(x: 570, y: 366, wide: 60, tall: 175))
+27: Held(which: 1, from_x: 1755, from_y: 599, to_x: 1793, to_y: 571, moved: true, first: Rect(x: 570, y: 366, wide: 60, tall: 175), second: Rect(x: 570, y: 366, wide: 60, tall: 175))
+28: Held(which: 1, from_x: 1859, from_y: 703, to_x: 1857, to_y: 699, moved: false, first: Rect(x: 1070, y: 778, wide: 2, tall: 2), second: Rect(x: 1069, y: 781, wide: 254, tall: 190))
+29: Held(which: 0, from_x: 1613, from_y: 767, to_x: 307, to_y: 186, moved: true, first: Rect(x: 358, y: 761, wide: 205, tall: 161), second: Rect(x: 199, y: 763, wide: 160, tall: 100))
+30: Held(which: 0, from_x: 1893, from_y: 130, to_x: 1895, to_y: 167, moved: true, first: Rect(x: 732, y: 757, wide: 282, tall: 196), second: Rect(x: 499, y: 786, wide: 234, tall: 134))
+31: [Rect(x: 440, y: 666, wide: 111, tall: 56), Rect(x: 852, y: 525, wide: 111, tall: 59)]
+32: Rect(x: 95, y: 55, wide: 1, tall: 1)
+33: Rect(x: 65, y: 372, wide: 2, tall: 1)
+34: Rect(x: 916, y: 559, wide: 2, tall: 1)
+35: Rect(x: 1013, y: 819, wide: 171, tall: 56)
+36: Rect(x: 461, y: 334, wide: 69, tall: 91)
+37: Rect(x: 800, y: -50, wide: 1, tall: 2)
+38: Rect(x: 321, y: 12, wide: 161, tall: 202)
+39: Rect(x: 482, y: 151, wide: 161, tall: 202)
+40: Rect(x: -6, y: 702, wide: 205, tall: 161)
+41: Rect(x: 1070, y: 780, wide: 254, tall: 190)
+42: Rect(x: 1404, y: 681, wide: 2, tall: 1)
+43: Stands(side: 0, align: 0)
+44: Stands(side: 1, align: 0)
+45: Stands(side: 2, align: 2)
+46: Stands(side: 3, align: 0)
+47: Stands(side: 3, align: 2)
+48: Stands(side: 0, align: 1)
+49: Stands(side: 1, align: 1)
+50: Stands(side: 3, align: 0)
+51: Stands(side: 3, align: 2)
+52: Stands(side: 0, align: 2)
+53: false
+54: false
+55: true
+56: false
+57: false
+58: Item(x: 393, y: 92, wide: 43, tall: 20, kind: 1, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: []))
+59: Item(x: 484, y: 209, wide: 51, tall: 20, kind: 1, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: []))
+60: Item(x: 1134, y: 262, wide: 92, tall: 36, kind: 3, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: []))
+61: Item(x: 401, y: -204, wide: 60, tall: 20, kind: 1, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: []))
+62: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (15382 letters, 5948c323f3dad067)
+63: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: true, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), It ... (9559 letters, 55ce5babfa1c233f)
+64: [Item(x: 156, y: 76, wide: 196, tall: 24, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (22256 letters, 2ec2904fa97b44ee)
+65: [Item(x: 94, y: 143, wide: 196, tall: 46, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (11708 letters, 206304e8cfd953ff)
+66: [Item(x: 157, y: 221, wide: 196, tall: 52, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])),  ... (17615 letters, 978c19b2c1ca8563)
+67: [Item(x: 226, y: 210, wide: 196, tall: 44, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])),  ... (24353 letters, 0bcfdbc18b0976f5)
+68: [Item(x: 226, y: 210, wide: 196, tall: 44, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])),  ... (22610 letters, bec8da57703020a2)
+69: [Item(x: 226, y: 210, wide: 196, tall: 44, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])),  ... (10095 letters, a2b8f3f859768240)
+70: [Item(x: 261, y: 91, wide: 196, tall: 40, kind: 8, words: "", more: "", strong: false, shade: 0, on: false, ok: false, begins: false, ends: false, number: 0, act: Act(kind: 0, value: 0, bytes: [])), I ... (29303 letters, 0047e1feff42037c)
+71: Shown(page: 6, year: 2002, month: 5, day: 6, hour: 5, minute: 12, edited: true, calendar_year: 1903, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 3, layouts: 0, scrol ... (261 letters, e95c680a33fe975f)
+72: Shown(page: 5, year: 2100, month: 3, day: 6, hour: 0, minute: 9, edited: true, calendar_year: 2100, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1, layouts: 1, scrol ... (261 letters, 310fd40ea6653f5c)
+73: Shown(page: 6, year: 2028, month: 2, day: 7, hour: 7, minute: 55, edited: false, calendar_year: 2026, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1, layouts: 0, scr ... (263 letters, fbe2f5520b205bf7)
+74: Shown(page: 0, year: 2001, month: 12, day: 11, hour: 19, minute: 4, edited: false, calendar_year: 2030, calendar_month: 5, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1, layouts: 0, s ... (265 letters, cbc5f21286c253df)
+75: Shown(page: 4, year: 2400, month: 2, day: 25, hour: 5, minute: 3, edited: false, calendar_year: 2027, calendar_month: 9, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1, layouts: 0, scr ... (264 letters, dd75d0d1b9166ef5)
+76: Shown(page: 3, year: 2027, month: 3, day: 7, hour: 11, minute: 5, edited: true, calendar_year: 2101, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 2, layouts: -1, scro ... (261 letters, 112d116d613484c5)
+77: Shown(page: 5, year: 2103, month: 4, day: 10, hour: 15, minute: 25, edited: false, calendar_year: 2000, calendar_month: 2, open: 4, from: Rect(x: 697, y: 452, wide: 145, tall: 38), region: -1, layouts ... (269 letters, 75bf459d9ba0d90c)
+78: 2
+79: Held(which: 0, from_x: 0, from_y: 0, to_x: 0, to_y: 0, moved: false, first: Rect(x: 0, y: 0, wide: 0, tall: 0), second: Rect(x: 0, y: 0, wide: 0, tall: 0))
+80: Act(kind: 0, value: 0, bytes: [])
+81: Choice(label: "Off", on: true, ok: true, act: Act(kind: 45, value: 2, bytes: []))
+82: Choice(label: "Off", on: false, ok: true, act: Act(kind: 45, value: 2, bytes: []))
+83: Choice(label: "English (US)", on: true, ok: true, act: Act(kind: 45, value: 0, bytes: []))
+84: Choice(label: "English (US)", on: false, ok: true, act: Act(kind: 45, value: 0, bytes: []))
+85: Outcome(shown: Shown(page: 3, year: 2026, month: 6, day: 9, hour: 5, minute: 0, edited: false, calendar_year: 2026, calendar_month: 11, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: -1,  ... (1540 letters, aa9356cbbf55c4e0)
+86: Outcome(shown: Shown(page: 1, year: 2102, month: 11, day: 16, hour: 11, minute: 39, edited: false, calendar_year: 2099, calendar_month: 11, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region:  ... (1555 letters, 69daa0961fe197d2)
+87: done
+87: [Stroke(kind: 0, a: 238, b: 4, c: 574, d: 73, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false), Stroke(kind: 0, a: 238, b: 4, c: 220, d: 73, e: 0, f: 0, shade: 15659509, words: "", b ... (568 letters, f208d421e438be87)
+88: 3
+89: 13
+90: 24
+91: -7
+92: 137
+93: 
+94: Speed n...
+95: Theos uses the first; using more is being worked on
+96: ends with a space  on ends with a...
+97: x y z w v u t s r q p o n m l k j i h g f e d c b a (Theos turns off at Rea...
+98: Stroke(kind: 9, a: 458, b: 68, c: 354, d: 9, e: 0, f: 0, shade: 0, words: "", big: false, strong: false)
+99: Stroke(kind: 0, a: 448, b: 133, c: 451, d: 64, e: 0, f: 0, shade: 16185337, words: "", big: false, strong: false)
+100: Stroke(kind: 0, a: 855, b: -258, c: 10, d: 36, e: 0, f: 0, shade: 15264752, words: "", big: false, strong: false)
+101: Stroke(kind: 1, a: 348, b: -201, c: 75, d: 36, e: 8, f: 0, shade: 15264752, words: "", big: false, strong: false)
+102: 46
+103: 45
+104: 170
+105: 170
+106: 170
+107: A
+108: HDMI 1 Dell U2412M
+109: a long line of words that is broken between two of them and ends with a space  Speakers Realtek ALC892
+110: A name that goes on for rather a long time to see where it's cut short a long line of words that is broken between two of them and ends with a space  two  spaces
+111: Shown(page: 7, year: 2028, month: 1, day: 18, hour: 8, minute: 8, edited: true, calendar_year: 2400, calendar_month: 2, open: -1, from: Rect(x: 0, y: 0, wide: 0, tall: 0), region: 1, layouts: 0, scrol ... (261 letters, b10a2a9ca093e1ce)
+112: 0
+113: 34
+114: 51
+115: 525

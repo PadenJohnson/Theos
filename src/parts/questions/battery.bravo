@@ -4,6 +4,54 @@
 use "battery"
 
 function question_1()
+    let given_1: list of Battery = told_1()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: list of Battery = told_2()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: list of Battery = told_3()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: list of Battery = told_4()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of Battery = told_5()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of Battery = told_6()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of Battery = told_7()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: list of Battery = told_8()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
+function question_9()
     let given_1: list of Battery = [
         Battery(
             present: true,
@@ -20,148 +68,68 @@ function question_1()
     show "{said_here}"
 end
 
-function question_2()
-    let given_1: list of Battery = told_1()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_3()
-    let given_1: list of Battery = told_2()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_4()
-    let given_1: list of Battery = told_3()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_5()
-    let given_1: list of Battery = told_4()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_6()
-    let given_1: list of Battery = told_5()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_7()
-    let given_1: list of Battery = [
-        Battery(
-            present: true,
-            charging: true,
-            discharging: false,
-            remaining: 0,
-            rate: 84126,
-            avg_rate: 76945,
-            full: 44886,
-            design: 2459,
-        ),
-    ]
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_8()
-    let given_1: list of Battery = told_6()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_9()
-    let given_1: list of Battery = told_7()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
 function question_10()
-    let given_1: list of Battery = told_8()
-    let said_here = all_minutes(given_1)
-    show "{said_here}"
-end
-
-function question_11()
     let given_1: list of Battery = told_9()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_12()
+function question_11()
     let given_1: list of Battery = told_10()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_13()
+function question_12()
     let given_1: list of Battery = told_11()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_14()
+function question_13()
     let given_1: list of Battery = told_12()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_15()
+function question_14()
     let given_1: list of Battery = told_13()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_16()
+function question_15()
     let given_1: list of Battery = told_14()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_17()
+function question_16()
     let given_1: list of Battery = told_15()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
-function question_18()
+function question_17()
     let given_1: list of Battery = told_16()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
+function question_18()
+    let given_1: list of Battery = told_17()
+    let said_here = all_minutes(given_1)
+    show "{said_here}"
+end
+
 function question_19()
-    let given_1: list of Battery = [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: true,
-            remaining: 39328,
-            rate: 0,
-            avg_rate: 35081,
-            full: nothing,
-            design: nothing,
-        ),
-        Battery(
-            present: true,
-            charging: true,
-            discharging: false,
-            remaining: 8835,
-            rate: nothing,
-            avg_rate: 33549,
-            full: 0,
-            design: nothing,
-        ),
-    ]
+    let given_1: list of Battery = told_18()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
 
 function question_20()
-    let given_1: list of Battery = told_17()
+    let given_1: list of Battery = told_19()
     let said_here = all_minutes(given_1)
     show "{said_here}"
 end
@@ -204,201 +172,201 @@ function question_21()
 end
 
 function question_22()
+    let given_1: list of Battery = told_1()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of Battery = told_2()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of Battery = told_3()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of Battery = told_4()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of Battery = told_5()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: list of Battery = told_6()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: list of Battery = told_7()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: list of Battery = told_8()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: list of Battery = told_9()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: list of Battery = told_10()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: list of Battery = told_11()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: list of Battery = told_12()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: list of Battery = told_13()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: list of Battery = told_14()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: list of Battery = told_15()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: list of Battery = told_16()
+    let said_here = all_percent(given_1)
+    show "{said_here}"
+end
+
+function question_38()
     let given_1: list of Battery = [
         Battery(
             present: true,
             charging: true,
             discharging: true,
-            remaining: 73414,
-            rate: 0,
-            avg_rate: 45439,
+            remaining: 46294,
+            rate: 69542,
+            avg_rate: nothing,
             full: nothing,
-            design: 0,
+            design: 48393,
         ),
     ]
     let said_here = all_percent(given_1)
     show "{said_here}"
 end
 
-function question_23()
-    let given_1: list of Battery = told_1()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: list of Battery = told_2()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: list of Battery = told_3()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: list of Battery = told_4()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: list of Battery = told_5()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_28()
+function question_39()
     let given_1: list of Battery = told_18()
     let said_here = all_percent(given_1)
     show "{said_here}"
 end
 
-function question_29()
-    let given_1: list of Battery = told_6()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_30()
-    let given_1: list of Battery = told_7()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_31()
-    let given_1: list of Battery = told_8()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_32()
-    let given_1: list of Battery = told_9()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_33()
-    let given_1: list of Battery = told_10()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_34()
-    let given_1: list of Battery = told_11()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_35()
-    let given_1: list of Battery = told_12()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_36()
-    let given_1: list of Battery = told_13()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_37()
-    let given_1: list of Battery = told_14()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_38()
-    let given_1: list of Battery = told_16()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
-function question_39()
-    let given_1: list of Battery = told_17()
-    let said_here = all_percent(given_1)
-    show "{said_here}"
-end
-
 function question_40()
-    let given_1: Battery = told_19()
-    let said_here = health(given_1)
+    let given_1: list of Battery = told_19()
+    let said_here = all_percent(given_1)
     show "{said_here}"
 end
 
 function question_41()
-    let given_1: Battery = told_20()
+    let given_1: Battery = Battery(
+        present: false,
+        charging: true,
+        discharging: false,
+        remaining: 0,
+        rate: 0,
+        avg_rate: 8107,
+        full: 0,
+        design: 0,
+    )
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_42()
-    let given_1: Battery = told_21()
+    let given_1: Battery = told_20()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_43()
-    let given_1: Battery = told_22()
+    let given_1: Battery = told_21()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_44()
-    let given_1: Battery = told_23()
+    let given_1: Battery = told_22()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_45()
-    let given_1: Battery = told_24()
+    let given_1: Battery = told_23()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_46()
-    let given_1: Battery = told_25()
+    let given_1: Battery = told_24()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_47()
-    let given_1: Battery = told_26()
+    let given_1: Battery = told_25()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_48()
-    let given_1: Battery = told_27()
+    let given_1: Battery = told_26()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_49()
-    let given_1: Battery = told_28()
+    let given_1: Battery = told_27()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_50()
-    let given_1: Battery = told_29()
+    let given_1: Battery = told_28()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_51()
-    let given_1: Battery = Battery(
-        present: true,
-        charging: false,
-        discharging: false,
-        remaining: 44941,
-        rate: 71194,
-        avg_rate: 29659,
-        full: 4438,
-        design: 0,
-    )
+    let given_1: Battery = told_29()
     let said_here = health(given_1)
     show "{said_here}"
 end
@@ -428,18 +396,39 @@ function question_55()
 end
 
 function question_56()
-    let given_1: Battery = told_34()
+    let given_1: Battery = Battery(
+        present: true,
+        charging: true,
+        discharging: true,
+        remaining: 0,
+        rate: 0,
+        avg_rate: 36069,
+        full: 71507,
+        design: 78035,
+    )
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_57()
-    let given_1: Battery = told_35()
+    let given_1: Battery = told_34()
     let said_here = health(given_1)
     show "{said_here}"
 end
 
 function question_58()
+    let given_1: Battery = told_35()
+    let said_here = health(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: Battery = told_36()
+    let said_here = health(given_1)
+    show "{said_here}"
+end
+
+function question_60()
     let given_1: truth = false
     let given_2: list of Element = [
         Element(number: 8313, words: "LION"),
@@ -460,78 +449,22 @@ function question_58()
     show "{said_here}"
 end
 
-function question_59()
+function question_61()
     let given_1: truth = false
     let given_2: list of Element = [
-        Element(number: 4, words: "Ünicode"),
-        Element(number: 4294967295, words: ""),
-        Element(number: 1, words: "LION"),
-        Element(number: 46627, words: "Ünicode"),
-        Element(number: 4, words: "SMP"),
-        Element(number: 46385, words: ""),
-        Element(number: nothing, words: "SMP"),
-        Element(number: 64696, words: "Ünicode"),
+        Element(number: 21738165, words: "SMP"),
         Element(number: 0, words: ""),
-        Element(number: 4294967295, words: "DELL 1234"),
-        Element(number: 3811819291, words: "LION"),
-        Element(number: 53050, words: ""),
-        Element(number: 7, words: "Ünicode"),
-    ]
-    let said_here = info(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_60()
-    let given_1: truth = true
-    let given_2: list of Element = [
-        Element(number: 7, words: "LION"),
-        Element(number: 3170200538, words: "Ünicode"),
-        Element(number: 50935, words: ""),
-        Element(number: nothing, words: "SMP"),
-        Element(number: nothing, words: "LION"),
-        Element(number: nothing, words: "SMP"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 4294967295, words: ""),
-        Element(number: 4294967295, words: ""),
-        Element(number: nothing, words: "DELL 1234"),
-        Element(number: 87360, words: "SMP"),
-        Element(number: nothing, words: "DELL 1234"),
-        Element(number: nothing, words: "DELL 1234"),
-        Element(number: 88639, words: ""),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 4294967295, words: ""),
-        Element(number: 4294967295, words: ""),
-        Element(number: 269228993, words: "LION"),
-        Element(number: 7, words: "SMP"),
-        Element(number: 7, words: ""),
-    ]
-    let said_here = info(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_61()
-    let given_1: truth = true
-    let given_2: list of Element = [
-        Element(number: 24225, words: "DELL 1234"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 51947, words: ""),
-        Element(number: nothing, words: "Ünicode"),
+        Element(number: 234076287, words: ""),
+        Element(number: 11574, words: "DELL 1234"),
+        Element(number: 5, words: "LION"),
         Element(number: 4294967295, words: "LION"),
-        Element(number: nothing, words: ""),
-        Element(number: 76030, words: ""),
-        Element(number: 83480, words: ""),
-        Element(number: nothing, words: "SMP"),
-        Element(number: 32860, words: "SMP"),
-        Element(number: nothing, words: "SMP"),
-        Element(number: 3067868268, words: ""),
-        Element(number: 33629, words: "SMP"),
-        Element(number: 13930, words: "DELL 1234"),
-        Element(number: 4294967295, words: "DELL 1234"),
-        Element(number: 659583701, words: "Ünicode"),
-        Element(number: 93131, words: "SMP"),
-        Element(number: 85837, words: "Ünicode"),
-        Element(number: 508479681, words: "LION"),
-        Element(number: 3109841657, words: "LION"),
+        Element(number: 25274, words: "DELL 1234"),
+        Element(number: 86229, words: ""),
+        Element(number: 79823, words: "LION"),
+        Element(number: 4294967295, words: "LION"),
+        Element(number: 4, words: "LION"),
+        Element(number: 4294967294, words: "SMP"),
+        Element(number: 36594, words: "LION"),
     ]
     let said_here = info(given_1, given_2)
     show "{said_here}"
@@ -540,27 +473,26 @@ end
 function question_62()
     let given_1: truth = true
     let given_2: list of Element = [
-        Element(number: 7344, words: "Ünicode"),
-        Element(number: 92608, words: ""),
-        Element(number: 3040622946, words: "LION"),
-        Element(number: 4294967295, words: "Ünicode"),
-        Element(number: 345806192, words: "DELL 1234"),
-        Element(number: 2446588124, words: ""),
-        Element(number: 2, words: "SMP"),
-        Element(number: 39321, words: "LION"),
-        Element(number: 0, words: "Ünicode"),
-        Element(number: 56829, words: "SMP"),
-        Element(number: 87078, words: "LION"),
+        Element(number: 3, words: "LION"),
+        Element(number: 1, words: "SMP"),
+        Element(number: 91070, words: "Ünicode"),
+        Element(number: 3390370899, words: "SMP"),
+        Element(number: 11904, words: "LION"),
+        Element(number: 3, words: "Ünicode"),
+        Element(number: 3402737598, words: "Ünicode"),
+        Element(number: 2147483648, words: "LION"),
+        Element(number: nothing, words: "SMP"),
+        Element(number: 4294967294, words: "DELL 1234"),
+        Element(number: 4294967295, words: ""),
+        Element(number: 88067, words: "LION"),
+        Element(number: 1077, words: "DELL 1234"),
+        Element(number: 46515, words: "SMP"),
+        Element(number: 3, words: "SMP"),
+        Element(number: 4294967295, words: ""),
+        Element(number: 1, words: "Ünicode"),
         Element(number: nothing, words: ""),
-        Element(number: 3275772981, words: "LION"),
-        Element(number: 2419902734, words: "DELL 1234"),
-        Element(number: 56718, words: ""),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: nothing, words: ""),
-        Element(number: 0, words: "LION"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 3108600305, words: "SMP"),
-        Element(number: nothing, words: "Ünicode"),
+        Element(number: 41297, words: ""),
+        Element(number: nothing, words: "SMP"),
     ]
     let said_here = info(given_1, given_2)
     show "{said_here}"
@@ -569,34 +501,134 @@ end
 function question_63()
     let given_1: truth = true
     let given_2: list of Element = [
-        Element(number: 0, words: "Ünicode"),
-        Element(number: 4294967295, words: "Ünicode"),
-        Element(number: nothing, words: "SMP"),
-        Element(number: 1, words: "SMP"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 4294967295, words: ""),
-        Element(number: 7, words: "DELL 1234"),
+        Element(number: nothing, words: "DELL 1234"),
+        Element(number: nothing, words: ""),
+        Element(number: 3627002185, words: "Ünicode"),
         Element(number: 4294967295, words: "DELL 1234"),
-        Element(number: 46113, words: "SMP"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 4294967295, words: "SMP"),
-        Element(number: 0, words: "LION"),
+        Element(number: nothing, words: "SMP"),
+        Element(number: 87802, words: "SMP"),
+        Element(number: 78339, words: "Ünicode"),
+        Element(number: 4, words: "DELL 1234"),
+        Element(number: 0, words: ""),
+        Element(number: 2758678079, words: "LION"),
         Element(number: nothing, words: "LION"),
-        Element(number: 4294967295, words: "Ünicode"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 98576, words: "SMP"),
-        Element(number: 7, words: "LION"),
-        Element(number: 4294967295, words: "SMP"),
-        Element(number: 4294967295, words: "Ünicode"),
-        Element(number: 1491127235, words: "SMP"),
-        Element(number: 0, words: "LION"),
-        Element(number: 3530276549, words: "SMP"),
+        Element(number: nothing, words: ""),
+        Element(number: 4, words: "SMP"),
+        Element(number: 1, words: "DELL 1234"),
+        Element(number: 90629, words: "SMP"),
+        Element(number: 7, words: ""),
+        Element(number: 2597302416, words: "DELL 1234"),
+        Element(number: 91665, words: ""),
+        Element(number: 3650093195, words: "Ünicode"),
+        Element(number: 25782, words: "DELL 1234"),
     ]
     let said_here = info(given_1, given_2)
     show "{said_here}"
 end
 
 function question_64()
+    let given_1: truth = true
+    let given_2: list of Element = [
+        Element(number: 4377, words: ""),
+        Element(number: 94326, words: "SMP"),
+        Element(number: 0, words: "LION"),
+        Element(number: 66301, words: "SMP"),
+        Element(number: 71236, words: "SMP"),
+        Element(number: 2228274722, words: "Ünicode"),
+        Element(number: 3915489659, words: "DELL 1234"),
+        Element(number: nothing, words: "LION"),
+        Element(number: 4294967295, words: "Ünicode"),
+        Element(number: nothing, words: "Ünicode"),
+        Element(number: nothing, words: "LION"),
+        Element(number: 5, words: "SMP"),
+        Element(number: 873119321, words: "DELL 1234"),
+        Element(number: 3, words: "DELL 1234"),
+        Element(number: 77575, words: "DELL 1234"),
+        Element(number: 11013, words: "DELL 1234"),
+        Element(number: nothing, words: ""),
+        Element(number: 5, words: "LION"),
+        Element(number: 37835, words: "Ünicode"),
+        Element(number: 39502, words: "SMP"),
+        Element(number: 4002469600, words: "SMP"),
+    ]
+    let said_here = info(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: truth = true
+    let given_2: list of Element = [
+        Element(number: 4294967295, words: "LION"),
+        Element(number: 4294967295, words: "Ünicode"),
+        Element(number: 4294967295, words: "SMP"),
+        Element(number: 4294967295, words: "SMP"),
+        Element(number: 4294967295, words: "LION"),
+        Element(number: 6707, words: "Ünicode"),
+        Element(number: 9735, words: ""),
+        Element(number: 5, words: "Ünicode"),
+        Element(number: 28774, words: "LION"),
+        Element(number: 5, words: "LION"),
+        Element(number: 65460578, words: "Ünicode"),
+        Element(number: 96884, words: "Ünicode"),
+        Element(number: nothing, words: "LION"),
+        Element(number: 3406952581, words: "Ünicode"),
+        Element(number: nothing, words: "LION"),
+        Element(number: 4294967295, words: "LION"),
+        Element(number: 4, words: ""),
+        Element(number: 91634, words: "DELL 1234"),
+        Element(number: nothing, words: "LION"),
+        Element(number: nothing, words: "LION"),
+        Element(number: 2349, words: ""),
+    ]
+    let said_here = info(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: truth = true
+    let given_2: list of Element = [
+        Element(number: 39394, words: ""),
+        Element(number: nothing, words: "SMP"),
+        Element(number: nothing, words: "SMP"),
+        Element(number: 519224479, words: "SMP"),
+        Element(number: nothing, words: "DELL 1234"),
+        Element(number: 5, words: ""),
+        Element(number: nothing, words: ""),
+        Element(number: nothing, words: "LION"),
+        Element(number: 4294967295, words: "LION"),
+        Element(number: 8955, words: "LION"),
+        Element(number: 4, words: "DELL 1234"),
+        Element(number: 4294967295, words: ""),
+        Element(number: 70258, words: "LION"),
+        Element(number: 4294967295, words: "Ünicode"),
+        Element(number: 847268504, words: "SMP"),
+        Element(number: 4294967295, words: "DELL 1234"),
+        Element(number: 4294967295, words: "Ünicode"),
+        Element(number: nothing, words: "Ünicode"),
+        Element(number: 4294967295, words: ""),
+        Element(number: 2613793413, words: "DELL 1234"),
+        Element(number: 19155, words: "DELL 1234"),
+    ]
+    let said_here = info(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: Battery = Battery(
+        present: false,
+        charging: true,
+        discharging: false,
+        remaining: 0,
+        rate: 0,
+        avg_rate: 8107,
+        full: 0,
+        design: 0,
+    )
+    let said_here = minutes(given_1)
+    show "{said_here}"
+end
+
+function question_68()
     let given_1: Battery = Battery(
         present: true,
         charging: true,
@@ -611,89 +643,38 @@ function question_64()
     show "{said_here}"
 end
 
-function question_65()
-    let given_1: Battery = told_19()
-    let said_here = minutes(given_1)
-    show "{said_here}"
-end
-
-function question_66()
+function question_69()
     let given_1: Battery = told_20()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_67()
+function question_70()
     let given_1: Battery = told_21()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_68()
-    let given_1: Battery = Battery(
-        present: true,
-        charging: true,
-        discharging: false,
-        remaining: 68155,
-        rate: 0,
-        avg_rate: 19593,
-        full: 0,
-        design: 15512,
-    )
-    let said_here = minutes(given_1)
-    show "{said_here}"
-end
-
-function question_69()
-    let given_1: Battery = Battery(
-        present: true,
-        charging: true,
-        discharging: false,
-        remaining: 83086,
-        rate: 0,
-        avg_rate: 25494,
-        full: 64210,
-        design: 0,
-    )
-    let said_here = minutes(given_1)
-    show "{said_here}"
-end
-
-function question_70()
+function question_71()
     let given_1: Battery = told_22()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_71()
+function question_72()
     let given_1: Battery = told_23()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_72()
+function question_73()
     let given_1: Battery = told_24()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_73()
-    let given_1: Battery = told_25()
-    let said_here = minutes(given_1)
-    show "{said_here}"
-end
-
 function question_74()
-    let given_1: Battery = Battery(
-        present: true,
-        charging: false,
-        discharging: true,
-        remaining: 0,
-        rate: 0,
-        avg_rate: 77256,
-        full: nothing,
-        design: 42025,
-    )
+    let given_1: Battery = told_25()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
@@ -711,173 +692,171 @@ function question_76()
 end
 
 function question_77()
-    let given_1: Battery = Battery(
-        present: true,
-        charging: true,
-        discharging: false,
-        remaining: 0,
-        rate: 84126,
-        avg_rate: 76945,
-        full: 44886,
-        design: 2459,
-    )
-    let said_here = minutes(given_1)
-    show "{said_here}"
-end
-
-function question_78()
     let given_1: Battery = told_28()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_79()
+function question_78()
     let given_1: Battery = told_29()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_80()
-    let given_1: Battery = told_30()
-    let said_here = minutes(given_1)
-    show "{said_here}"
-end
-
-function question_81()
+function question_79()
     let given_1: Battery = told_31()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_82()
+function question_80()
     let given_1: Battery = Battery(
         present: true,
-        charging: false,
+        charging: true,
+        discharging: false,
+        remaining: 0,
+        rate: 0,
+        avg_rate: 25540,
+        full: 23863,
+        design: 16840,
+    )
+    let said_here = minutes(given_1)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: Battery = told_34()
+    let said_here = minutes(given_1)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: Battery = told_35()
+    let said_here = minutes(given_1)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: Battery = told_36()
+    let said_here = minutes(given_1)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: Battery = Battery(
+        present: true,
+        charging: true,
         discharging: true,
-        remaining: 73584,
-        rate: 21907,
-        avg_rate: nothing,
-        full: 83939,
+        remaining: 79296,
+        rate: nothing,
+        avg_rate: 578,
+        full: 12336,
         design: 0,
     )
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_83()
+function question_85()
     let given_1: Battery = Battery(
         present: true,
-        charging: false,
-        discharging: true,
-        remaining: nothing,
-        rate: nothing,
-        avg_rate: 49106,
+        charging: true,
+        discharging: false,
+        remaining: 11417,
+        rate: 80063,
+        avg_rate: 77218,
         full: 0,
-        design: 52410,
+        design: nothing,
     )
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_84()
-    let given_1: Battery = told_35()
+function question_86()
+    let given_1: Battery = told_37()
     let said_here = minutes(given_1)
     show "{said_here}"
 end
 
-function question_85()
-    let given_1: list of Battery = told_1()
-    let given_2: whole = 0
-    let said_here = on_battery(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_86()
+function question_87()
     let given_1: list of Battery = told_2()
     let given_2: whole = 1
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
-function question_87()
-    let given_1: list of Battery = told_3()
-    let given_2: whole = 0
+function question_88()
+    let given_1: list of Battery = told_1()
+    let given_2: whole = -1
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
-function question_88()
+function question_89()
+    let given_1: list of Battery = told_3()
+    let given_2: whole = 1
+    let said_here = on_battery(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_90()
     let given_1: list of Battery = told_4()
     let given_2: whole = 0
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
-function question_89()
-    let given_1: list of Battery = told_5()
-    let given_2: whole = 0
-    let said_here = on_battery(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_90()
-    let given_1: list of Battery = told_18()
-    let given_2: whole = -1
-    let said_here = on_battery(given_1, given_2)
-    show "{said_here}"
-end
-
 function question_91()
-    let given_1: list of Battery = told_6()
-    let given_2: whole = 1
-    let said_here = on_battery(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_92()
     let given_1: list of Battery = told_7()
     let given_2: whole = 1
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
-function question_93()
-    let given_1: list of Battery = told_8()
-    let given_2: whole = 1
-    let said_here = on_battery(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_94()
+function question_92()
     let given_1: list of Battery = told_9()
     let given_2: whole = 0
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
+function question_93()
+    let given_1: list of Battery = told_5()
+    let given_2: whole = -1
+    let said_here = on_battery(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: list of Battery = told_6()
+    let given_2: whole = -1
+    let said_here = on_battery(given_1, given_2)
+    show "{said_here}"
+end
+
 function question_95()
     let given_1: list of Battery = told_10()
-    let given_2: whole = 0
+    let given_2: whole = 1
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
 function question_96()
+    let given_1: list of Battery = told_8()
+    let given_2: whole = -1
+    let said_here = on_battery(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_97()
     let given_1: list of Battery = told_11()
     let given_2: whole = 1
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
-function question_97()
-    let given_1: list of Battery = told_12()
-    let given_2: whole = 0
-    let said_here = on_battery(given_1, given_2)
-    show "{said_here}"
-end
-
 function question_98()
-    let given_1: list of Battery = told_14()
+    let given_1: list of Battery = told_13()
     let given_2: whole = 1
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
@@ -885,136 +864,161 @@ end
 
 function question_99()
     let given_1: list of Battery = told_15()
-    let given_2: whole = 1
+    let given_2: whole = 0
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
 function question_100()
     let given_1: list of Battery = told_16()
-    let given_2: whole = -1
+    let given_2: whole = 0
     let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
 function question_101()
-    let given_1: Battery = told_19()
-    let said_here = percent(given_1)
+    let given_1: list of Battery = told_17()
+    let given_2: whole = -1
+    let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
 function question_102()
-    let given_1: Battery = told_20()
-    let said_here = percent(given_1)
+    let given_1: list of Battery = told_18()
+    let given_2: whole = 0
+    let said_here = on_battery(given_1, given_2)
     show "{said_here}"
 end
 
 function question_103()
-    let given_1: Battery = told_21()
-    let said_here = percent(given_1)
-    show "{said_here}"
-end
-
-function question_104()
-    let given_1: Battery = told_22()
-    let said_here = percent(given_1)
-    show "{said_here}"
-end
-
-function question_105()
-    let given_1: Battery = told_23()
-    let said_here = percent(given_1)
-    show "{said_here}"
-end
-
-function question_106()
-    let given_1: Battery = told_24()
-    let said_here = percent(given_1)
-    show "{said_here}"
-end
-
-function question_107()
-    let given_1: Battery = told_25()
-    let said_here = percent(given_1)
-    show "{said_here}"
-end
-
-function question_108()
     let given_1: Battery = Battery(
-        present: true,
+        present: false,
         charging: true,
-        discharging: true,
-        remaining: 73414,
+        discharging: false,
+        remaining: 0,
         rate: 0,
-        avg_rate: 45439,
-        full: nothing,
+        avg_rate: 8107,
+        full: 0,
         design: 0,
     )
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
+function question_104()
+    let given_1: Battery = told_20()
+    let said_here = percent(given_1)
+    show "{said_here}"
+end
+
+function question_105()
+    let given_1: Battery = told_21()
+    let said_here = percent(given_1)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: Battery = told_22()
+    let said_here = percent(given_1)
+    show "{said_here}"
+end
+
+function question_107()
+    let given_1: Battery = told_23()
+    let said_here = percent(given_1)
+    show "{said_here}"
+end
+
+function question_108()
+    let given_1: Battery = told_24()
+    let said_here = percent(given_1)
+    show "{said_here}"
+end
+
 function question_109()
-    let given_1: Battery = told_26()
+    let given_1: Battery = told_25()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_110()
-    let given_1: Battery = told_27()
+    let given_1: Battery = told_26()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_111()
-    let given_1: Battery = told_28()
+    let given_1: Battery = told_27()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_112()
-    let given_1: Battery = told_29()
+    let given_1: Battery = told_28()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_113()
-    let given_1: Battery = told_30()
+    let given_1: Battery = told_29()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_114()
-    let given_1: Battery = told_31()
+    let given_1: Battery = told_30()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_115()
-    let given_1: Battery = told_32()
+    let given_1: Battery = told_31()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_116()
-    let given_1: Battery = told_33()
+    let given_1: Battery = told_32()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_117()
-    let given_1: Battery = told_34()
+    let given_1: Battery = told_33()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_118()
-    let given_1: Battery = told_35()
+    let given_1: Battery = told_34()
     let said_here = percent(given_1)
     show "{said_here}"
 end
 
 function question_119()
+    let given_1: Battery = told_37()
+    let said_here = percent(given_1)
+    show "{said_here}"
+end
+
+function question_120()
+    let given_1: list of Element = [
+        Element(number: 5, words: ""),
+        Element(number: 57319, words: ""),
+        Element(number: 2937222675, words: "SMP"),
+        Element(number: 49654, words: ""),
+    ]
+    let said_here = state(given_1)
+    show "{said_here}"
+end
+
+function question_121()
+    let given_1: list of Element = told_38()
+    let said_here = state(given_1)
+    show "{said_here}"
+end
+
+function question_122()
     let given_1: list of Element = [
         Element(number: 3, words: ""),
         Element(number: 2147483648, words: ""),
@@ -1025,67 +1029,24 @@ function question_119()
     show "{said_here}"
 end
 
-function question_120()
-    let given_1: list of Element = [
-        Element(number: 94364, words: ""),
-        Element(number: 80072, words: ""),
-        Element(number: 4294967295, words: ""),
-        Element(number: 3431018213, words: "SMP"),
-    ]
-    let said_here = state(given_1)
-    show "{said_here}"
-end
-
-function question_121()
-    let given_1: list of Element = [
-        Element(number: 5, words: "SMP"),
-        Element(number: nothing, words: "SMP"),
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 77751, words: ""),
-    ]
-    let said_here = state(given_1)
-    show "{said_here}"
-end
-
-function question_122()
-    let given_1: list of Element = [
-        Element(number: nothing, words: "Ünicode"),
-        Element(number: 0, words: "DELL 1234"),
-        Element(number: 84916, words: "SMP"),
-        Element(number: 0, words: ""),
-    ]
-    let said_here = state(given_1)
-    show "{said_here}"
-end
-
 function question_123()
-    let given_1: list of Element = [
-        Element(number: 3, words: "Ünicode"),
-        Element(number: 41446, words: "DELL 1234"),
-        Element(number: 13065, words: ""),
-        Element(number: 7, words: "DELL 1234"),
-    ]
+    let given_1: list of Element = told_39()
     let said_here = state(given_1)
     show "{said_here}"
 end
 
 function question_124()
-    let given_1: list of Element = [
-        Element(number: 13472, words: "LION"),
-        Element(number: 77899, words: "LION"),
-        Element(number: 4294967295, words: "LION"),
-        Element(number: nothing, words: ""),
-    ]
+    let given_1: list of Element = told_40()
     let said_here = state(given_1)
     show "{said_here}"
 end
 
 function question_125()
     let given_1: list of Element = [
-        Element(number: 45661, words: "Ünicode"),
-        Element(number: 4294967295, words: "SMP"),
-        Element(number: nothing, words: "SMP"),
-        Element(number: 526, words: ""),
+        Element(number: 3, words: ""),
+        Element(number: 18284, words: "SMP"),
+        Element(number: 3602381716, words: ""),
+        Element(number: 3, words: "Ünicode"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1093,10 +1054,10 @@ end
 
 function question_126()
     let given_1: list of Element = [
-        Element(number: 811609333, words: "DELL 1234"),
-        Element(number: 5, words: "DELL 1234"),
-        Element(number: nothing, words: ""),
-        Element(number: 4, words: "LION"),
+        Element(number: 59659, words: ""),
+        Element(number: 62534, words: ""),
+        Element(number: 1230715722, words: "LION"),
+        Element(number: 2, words: "LION"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1104,10 +1065,10 @@ end
 
 function question_127()
     let given_1: list of Element = [
-        Element(number: 43734, words: "SMP"),
-        Element(number: 4294967295, words: "SMP"),
-        Element(number: 66943, words: "SMP"),
-        Element(number: 2895548254, words: "SMP"),
+        Element(number: 35369, words: ""),
+        Element(number: 0, words: "SMP"),
+        Element(number: 91276, words: "Ünicode"),
+        Element(number: 12378, words: "SMP"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1115,10 +1076,10 @@ end
 
 function question_128()
     let given_1: list of Element = [
-        Element(number: 5, words: "DELL 1234"),
-        Element(number: 48444, words: ""),
-        Element(number: 4294967295, words: "Ünicode"),
-        Element(number: 0, words: "Ünicode"),
+        Element(number: 7991, words: ""),
+        Element(number: nothing, words: ""),
+        Element(number: nothing, words: "SMP"),
+        Element(number: 63673, words: "LION"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1126,10 +1087,10 @@ end
 
 function question_129()
     let given_1: list of Element = [
-        Element(number: nothing, words: "LION"),
-        Element(number: 10124, words: "DELL 1234"),
-        Element(number: 79026, words: "SMP"),
-        Element(number: 13921, words: "LION"),
+        Element(number: 5, words: "LION"),
+        Element(number: 69633, words: "SMP"),
+        Element(number: 3125691644, words: ""),
+        Element(number: 74998, words: "SMP"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1137,10 +1098,10 @@ end
 
 function question_130()
     let given_1: list of Element = [
-        Element(number: 98560, words: "DELL 1234"),
-        Element(number: nothing, words: "LION"),
-        Element(number: 4294967295, words: ""),
-        Element(number: 9459, words: "LION"),
+        Element(number: 94013, words: "SMP"),
+        Element(number: 50844, words: ""),
+        Element(number: 901435096, words: "LION"),
+        Element(number: 3, words: "LION"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1148,10 +1109,10 @@ end
 
 function question_131()
     let given_1: list of Element = [
-        Element(number: nothing, words: "SMP"),
-        Element(number: nothing, words: "DELL 1234"),
-        Element(number: 72484, words: "LION"),
-        Element(number: 44083, words: "SMP"),
+        Element(number: nothing, words: ""),
+        Element(number: nothing, words: "LION"),
+        Element(number: 5907, words: ""),
+        Element(number: 207078764, words: ""),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1159,10 +1120,10 @@ end
 
 function question_132()
     let given_1: list of Element = [
-        Element(number: 4294967295, words: "Ünicode"),
-        Element(number: nothing, words: ""),
-        Element(number: 35454, words: ""),
-        Element(number: 96290, words: "DELL 1234"),
+        Element(number: 18427, words: "LION"),
+        Element(number: 4294967295, words: ""),
+        Element(number: 50690, words: ""),
+        Element(number: 33241, words: "SMP"),
     ]
     let said_here = state(given_1)
     show "{said_here}"
@@ -1170,9 +1131,9 @@ end
 
 function question_133()
     let given_1: list of Element = [
-        Element(number: 4294967295, words: "LION"),
-        Element(number: 4294967295, words: "SMP"),
-        Element(number: 77516, words: ""),
+        Element(number: 83481, words: "LION"),
+        Element(number: 21480, words: ""),
+        Element(number: 4, words: "SMP"),
         Element(number: nothing, words: "Ünicode"),
     ]
     let said_here = state(given_1)
@@ -1181,101 +1142,118 @@ end
 
 function question_134()
     let given_1: list of Element = [
-        Element(number: nothing, words: "LION"),
-        Element(number: 3, words: "Ünicode"),
+        Element(number: 4294967295, words: ""),
         Element(number: 4294967295, words: "LION"),
-        Element(number: 3066663050, words: "SMP"),
+        Element(number: 2, words: "SMP"),
+        Element(number: 4294967295, words: ""),
     ]
     let said_here = state(given_1)
     show "{said_here}"
 end
 
-function told_29() returns Battery
+function question_135()
+    let given_1: list of Element = [
+        Element(number: nothing, words: ""),
+        Element(number: nothing, words: "LION"),
+        Element(number: 4294967295, words: "SMP"),
+        Element(number: 0, words: "DELL 1234"),
+    ]
+    let said_here = state(given_1)
+    show "{said_here}"
+end
+
+function question_136()
+    let given_1: list of Element = [
+        Element(number: 53637, words: "DELL 1234"),
+        Element(number: 2598607053, words: "SMP"),
+        Element(number: 5, words: "LION"),
+        Element(number: 37849, words: "Ünicode"),
+    ]
+    let said_here = state(given_1)
+    show "{said_here}"
+end
+
+function question_137()
+    let given_1: list of Element = told_38()
+    let given_2: whole = 3
+    let said_here = value(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_138()
+    let given_1: list of Element = told_39()
+    let given_2: whole = 3
+    let said_here = value(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_139()
+    let given_1: list of Element = told_40()
+    let given_2: whole = 3
+    let said_here = value(given_1, given_2)
+    show "{said_here}"
+end
+
+function told_23() returns Battery
+    return Battery(
+        present: false,
+        charging: false,
+        discharging: false,
+        remaining: 37135,
+        rate: 53494,
+        avg_rate: 0,
+        full: 0,
+        design: 0,
+    )
+end
+
+function told_35() returns Battery
     return Battery(
         present: false,
         charging: false,
         discharging: false,
         remaining: nothing,
         rate: 0,
-        avg_rate: 0,
-        full: 10456,
-        design: 32453,
+        avg_rate: 3676,
+        full: 0,
+        design: 10049,
     )
 end
 
-function told_22() returns Battery
+function told_20() returns Battery
     return Battery(
         present: false,
         charging: false,
         discharging: true,
-        remaining: 69412,
-        rate: 34975,
-        avg_rate: 42342,
-        full: 0,
-        design: 0,
-    )
-end
-
-function told_23() returns Battery
-    return Battery(
-        present: false,
-        charging: true,
-        discharging: false,
-        remaining: 46231,
-        rate: 52744,
-        avg_rate: 0,
-        full: 45585,
-        design: 0,
-    )
-end
-
-function told_33() returns Battery
-    return Battery(
-        present: false,
-        charging: true,
-        discharging: true,
-        remaining: 41246,
+        remaining: 37642,
         rate: 0,
-        avg_rate: 44352,
-        full: nothing,
-        design: 1663,
-    )
-end
-
-function told_24() returns Battery
-    return Battery(
-        present: true,
-        charging: false,
-        discharging: false,
-        remaining: 26412,
-        rate: 0,
-        avg_rate: 44320,
-        full: 0,
-        design: 34806,
-    )
-end
-
-function told_21() returns Battery
-    return Battery(
-        present: true,
-        charging: false,
-        discharging: true,
-        remaining: 0,
-        rate: 16765,
-        avg_rate: 16107,
-        full: 0,
-        design: 81373,
+        avg_rate: 0,
+        full: 83779,
+        design: 0,
     )
 end
 
 function told_30() returns Battery
     return Battery(
-        present: true,
-        charging: false,
+        present: false,
+        charging: true,
+        discharging: false,
+        remaining: 74003,
+        rate: 0,
+        avg_rate: 0,
+        full: 86019,
+        design: 977,
+    )
+end
+
+function told_24() returns Battery
+    return Battery(
+        present: false,
+        charging: true,
         discharging: true,
-        remaining: 13483,
+        remaining: 48726,
         rate: nothing,
-        avg_rate: nothing,
+        avg_rate: 0,
         full: 0,
         design: 0,
     )
@@ -1285,12 +1263,25 @@ function told_31() returns Battery
     return Battery(
         present: true,
         charging: false,
-        discharging: true,
-        remaining: 17525,
+        discharging: false,
+        remaining: 0,
         rate: 0,
-        avg_rate: 79128,
-        full: 16010,
-        design: 22127,
+        avg_rate: 85506,
+        full: 51824,
+        design: 481,
+    )
+end
+
+function told_25() returns Battery
+    return Battery(
+        present: true,
+        charging: false,
+        discharging: true,
+        remaining: 0,
+        rate: 0,
+        avg_rate: 0,
+        full: nothing,
+        design: 70483,
     )
 end
 
@@ -1299,10 +1290,36 @@ function told_26() returns Battery
         present: true,
         charging: false,
         discharging: true,
-        remaining: 20910,
+        remaining: 0,
+        rate: 60696,
+        avg_rate: nothing,
+        full: 0,
+        design: 0,
+    )
+end
+
+function told_32() returns Battery
+    return Battery(
+        present: true,
+        charging: false,
+        discharging: true,
+        remaining: 0,
+        rate: 83067,
+        avg_rate: 82997,
+        full: 7873,
+        design: 0,
+    )
+end
+
+function told_36() returns Battery
+    return Battery(
+        present: true,
+        charging: false,
+        discharging: true,
+        remaining: 8256,
         rate: nothing,
-        avg_rate: 0,
-        full: 47824,
+        avg_rate: nothing,
+        full: 0,
         design: 0,
     )
 end
@@ -1312,41 +1329,67 @@ function told_27() returns Battery
         present: true,
         charging: false,
         discharging: true,
-        remaining: 44618,
+        remaining: nothing,
         rate: 0,
-        avg_rate: 40213,
+        avg_rate: 0,
+        full: 46606,
+        design: 0,
+    )
+end
+
+function told_28() returns Battery
+    return Battery(
+        present: true,
+        charging: true,
+        discharging: false,
+        remaining: 15788,
+        rate: 0,
+        avg_rate: 0,
+        full: 0,
+        design: nothing,
+    )
+end
+
+function told_33() returns Battery
+    return Battery(
+        present: true,
+        charging: true,
+        discharging: false,
+        remaining: 77137,
+        rate: 0,
+        avg_rate: 0,
+        full: 4217,
+        design: 58568,
+    )
+end
+
+function told_37() returns Battery
+    return Battery(
+        present: true,
+        charging: true,
+        discharging: false,
+        remaining: 81186,
+        rate: 71879,
+        avg_rate: nothing,
+        full: 0,
+        design: 80617,
+    )
+end
+
+function told_34() returns Battery
+    return Battery(
+        present: true,
+        charging: true,
+        discharging: false,
+        remaining: 838,
+        rate: 0,
+        avg_rate: 50117,
         full: nothing,
         design: 0,
     )
 end
 
-function told_32() returns Battery
-    return Battery(
-        present: true,
-        charging: true,
-        discharging: false,
-        remaining: 41743,
-        rate: 0,
-        avg_rate: 0,
-        full: nothing,
-        design: nothing,
-    )
-end
-
-function told_35() returns Battery
-    return Battery(
-        present: true,
-        charging: true,
-        discharging: false,
-        remaining: 6590,
-        rate: 82212,
-        avg_rate: 88818,
-        full: nothing,
-        design: nothing,
-    )
-end
-
-function told_19() returns Battery
+function told_21() returns Battery
     return Battery(
         present: true,
         charging: true,
@@ -1359,74 +1402,63 @@ function told_19() returns Battery
     )
 end
 
-function told_20() returns Battery
+function told_22() returns Battery
     return Battery(
         present: true,
         charging: true,
         discharging: true,
-        remaining: 12242,
+        remaining: 0,
         rate: 0,
         avg_rate: 0,
-        full: 15471,
-        design: 18828,
+        full: 81568,
+        design: nothing,
     )
 end
 
-function told_34() returns Battery
+function told_29() returns Battery
     return Battery(
         present: true,
         charging: true,
         discharging: true,
-        remaining: 56348,
+        remaining: 31275,
         rate: 0,
-        avg_rate: 17629,
-        full: nothing,
-        design: 51839,
-    )
-end
-
-function told_25() returns Battery
-    return Battery(
-        present: true,
-        charging: true,
-        discharging: true,
-        remaining: 58962,
-        rate: 673,
-        avg_rate: 0,
-        full: 72237,
-        design: 37878,
-    )
-end
-
-function told_28() returns Battery
-    return Battery(
-        present: true,
-        charging: true,
-        discharging: true,
-        remaining: 79296,
-        rate: nothing,
-        avg_rate: 578,
-        full: 12336,
+        avg_rate: 9443,
+        full: 86616,
         design: 0,
     )
 end
 
-function told_18() returns list of Battery
+function told_6() returns list of Battery
     return [
         Battery(
             present: false,
             charging: false,
             discharging: false,
-            remaining: nothing,
-            rate: 0,
-            avg_rate: 3676,
+            remaining: 0,
+            rate: 82145,
+            avg_rate: nothing,
             full: 0,
-            design: 10049,
+            design: 0,
         ),
     ]
 end
 
-function told_1() returns list of Battery
+function told_10() returns list of Battery
+    return [
+        Battery(
+            present: false,
+            charging: false,
+            discharging: true,
+            remaining: 27782,
+            rate: 71343,
+            avg_rate: 0,
+            full: 63794,
+            design: 0,
+        ),
+    ]
+end
+
+function told_15() returns list of Battery
     return [
         Battery(
             present: false,
@@ -1441,15 +1473,125 @@ function told_1() returns list of Battery
     ]
 end
 
-function told_12() returns list of Battery
+function told_16() returns list of Battery
     return [
         Battery(
             present: false,
             charging: true,
+            discharging: true,
+            remaining: 32348,
+            rate: 7957,
+            avg_rate: 0,
+            full: 84760,
+            design: 7801,
+        ),
+    ]
+end
+
+function told_4() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: false,
             discharging: false,
-            remaining: 9169,
-            rate: 89856,
-            avg_rate: 65838,
+            remaining: 0,
+            rate: 0,
+            avg_rate: 85506,
+            full: 51824,
+            design: 481,
+        ),
+    ]
+end
+
+function told_1() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: false,
+            discharging: true,
+            remaining: 0,
+            rate: 0,
+            avg_rate: 24124,
+            full: 14284,
+            design: 0,
+        ),
+    ]
+end
+
+function told_19() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: false,
+            discharging: true,
+            remaining: 16155,
+            rate: nothing,
+            avg_rate: 22718,
+            full: 24441,
+            design: 69891,
+        ),
+        Battery(
+            present: true,
+            charging: true,
+            discharging: false,
+            remaining: 36805,
+            rate: 8013,
+            avg_rate: 31622,
+            full: 16015,
+            design: 22067,
+        ),
+        Battery(
+            present: true,
+            charging: true,
+            discharging: false,
+            remaining: nothing,
+            rate: 62686,
+            avg_rate: 89063,
+            full: 23285,
+            design: nothing,
+        ),
+    ]
+end
+
+function told_7() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: false,
+            discharging: true,
+            remaining: 16614,
+            rate: 43288,
+            avg_rate: 0,
+            full: 0,
+            design: 76748,
+        ),
+    ]
+end
+
+function told_18() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: false,
+            discharging: true,
+            remaining: 89255,
+            rate: nothing,
+            avg_rate: nothing,
+            full: nothing,
+            design: nothing,
+        ),
+    ]
+end
+
+function told_8() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: true,
+            discharging: false,
+            remaining: 0,
+            rate: 0,
+            avg_rate: 0,
             full: nothing,
             design: nothing,
         ),
@@ -1459,29 +1601,29 @@ end
 function told_2() returns list of Battery
     return [
         Battery(
-            present: false,
+            present: true,
             charging: true,
-            discharging: true,
-            remaining: 71939,
-            rate: nothing,
-            avg_rate: 30109,
+            discharging: false,
+            remaining: 0,
+            rate: 0,
+            avg_rate: 12375,
             full: 0,
-            design: 0,
+            design: 86584,
         ),
     ]
 end
 
-function told_13() returns list of Battery
+function told_3() returns list of Battery
     return [
         Battery(
-            present: false,
+            present: true,
             charging: true,
-            discharging: true,
-            remaining: nothing,
-            rate: 1774,
-            avg_rate: 13742,
-            full: nothing,
-            design: nothing,
+            discharging: false,
+            remaining: 0,
+            rate: 0,
+            avg_rate: nothing,
+            full: 78027,
+            design: 0,
         ),
     ]
 end
@@ -1490,111 +1632,11 @@ function told_17() returns list of Battery
     return [
         Battery(
             present: true,
-            charging: false,
-            discharging: false,
-            remaining: 15507,
-            rate: 26974,
-            avg_rate: 25683,
-            full: 0,
-            design: 54897,
-        ),
-        Battery(
-            present: true,
             charging: true,
             discharging: false,
-            remaining: nothing,
-            rate: nothing,
+            remaining: 0,
+            rate: 66891,
             avg_rate: nothing,
-            full: 3729,
-            design: 15396,
-        ),
-    ]
-end
-
-function told_8() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: false,
-            remaining: 20287,
-            rate: 6151,
-            avg_rate: 19420,
-            full: 3205,
-            design: nothing,
-        ),
-    ]
-end
-
-function told_9() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: false,
-            remaining: 24314,
-            rate: 72177,
-            avg_rate: 18735,
-            full: 20770,
-            design: 30956,
-        ),
-    ]
-end
-
-function told_6() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: false,
-            remaining: 65744,
-            rate: 83925,
-            avg_rate: 29078,
-            full: 0,
-            design: 17061,
-        ),
-    ]
-end
-
-function told_14() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: false,
-            remaining: 66097,
-            rate: 78546,
-            avg_rate: nothing,
-            full: 35910,
-            design: nothing,
-        ),
-    ]
-end
-
-function told_10() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: false,
-            remaining: 75025,
-            rate: 0,
-            avg_rate: 28162,
-            full: nothing,
-            design: nothing,
-        ),
-    ]
-end
-
-function told_15() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: false,
-            remaining: nothing,
-            rate: nothing,
-            avg_rate: 0,
             full: nothing,
             design: nothing,
         ),
@@ -1605,58 +1647,58 @@ function told_11() returns list of Battery
     return [
         Battery(
             present: true,
-            charging: false,
+            charging: true,
             discharging: true,
-            remaining: 36057,
-            rate: 68767,
-            avg_rate: 55865,
-            full: 84684,
-            design: nothing,
+            remaining: 0,
+            rate: nothing,
+            avg_rate: 59054,
+            full: 0,
+            design: 15465,
         ),
     ]
 end
 
-function told_16() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: true,
-            remaining: 67560,
-            rate: 14497,
-            avg_rate: nothing,
-            full: nothing,
-            design: nothing,
-        ),
-    ]
-end
-
-function told_3() returns list of Battery
-    return [
-        Battery(
-            present: true,
-            charging: false,
-            discharging: true,
-            remaining: nothing,
-            rate: 0,
-            avg_rate: 69485,
-            full: 69069,
-            design: 0,
-        ),
-    ]
-end
-
-function told_4() returns list of Battery
+function told_9() returns list of Battery
     return [
         Battery(
             present: true,
             charging: true,
-            discharging: false,
-            remaining: 0,
+            discharging: true,
+            remaining: 34385,
             rate: 0,
-            avg_rate: 80341,
-            full: 14120,
-            design: nothing,
+            avg_rate: 0,
+            full: nothing,
+            design: 2982,
+        ),
+    ]
+end
+
+function told_12() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: true,
+            discharging: true,
+            remaining: 50320,
+            rate: 3661,
+            avg_rate: 3020,
+            full: 0,
+            design: 29845,
+        ),
+    ]
+end
+
+function told_13() returns list of Battery
+    return [
+        Battery(
+            present: true,
+            charging: true,
+            discharging: true,
+            remaining: 64555,
+            rate: 26778,
+            avg_rate: 0,
+            full: nothing,
+            design: 0,
         ),
     ]
 end
@@ -1666,27 +1708,54 @@ function told_5() returns list of Battery
         Battery(
             present: true,
             charging: true,
-            discharging: false,
-            remaining: 34399,
-            rate: 0,
-            avg_rate: nothing,
-            full: 80504,
+            discharging: true,
+            remaining: 65576,
+            rate: 53417,
+            avg_rate: 60257,
+            full: 0,
             design: 0,
         ),
     ]
 end
 
-function told_7() returns list of Battery
+function told_14() returns list of Battery
     return [
         Battery(
             present: true,
             charging: true,
-            discharging: false,
-            remaining: 71599,
-            rate: nothing,
-            avg_rate: 30306,
-            full: 0,
-            design: 25313,
+            discharging: true,
+            remaining: 73414,
+            rate: 0,
+            avg_rate: 45439,
+            full: nothing,
+            design: 0,
         ),
+    ]
+end
+
+function told_38() returns list of Element
+    return [
+        Element(number: 19178, words: "SMP"),
+        Element(number: 3, words: "LION"),
+        Element(number: 3, words: "LION"),
+        Element(number: 69771, words: "SMP"),
+    ]
+end
+
+function told_40() returns list of Element
+    return [
+        Element(number: 22202, words: ""),
+        Element(number: 73016, words: ""),
+        Element(number: 66069, words: ""),
+        Element(number: 4294967295, words: "SMP"),
+    ]
+end
+
+function told_39() returns list of Element
+    return [
+        Element(number: 93364, words: ""),
+        Element(number: 9932, words: ""),
+        Element(number: nothing, words: "LION"),
+        Element(number: nothing, words: ""),
     ]
 end

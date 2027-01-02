@@ -1,83 +1,316 @@
-1: Seen(more: true, at: 0, length: 222, year: 0, month: 0, day: 0, turn: 0)
-2: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
-3: Seen(more: false, at: 0, length: 0, year: 2024, month: 5, day: 1, turn: 0)
-4: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
-5: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
-6: Seen(more: false, at: 0, length: 0, year: 2199, month: 12, day: 31, turn: 0)
-7: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
-8: Seen(more: true, at: 0, length: 16384, year: 0, month: 0, day: 0, turn: 0)
-9: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
-10: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
-11: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
-12: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 8)
-13: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
-14: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
-15: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
-16: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 171)
-17: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 16)
-18: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 27)
-19: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2900, length: 128)
-20: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 72802, length: 128)
-21: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 10, length: 4)
-22: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 43, length: 4)
-23: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 119, length: 4)
-24: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1303, length: 128)
-25: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2508, length: 128)
-26: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2618, length: 128)
-27: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 960, length: 128)
-28: Reading(tags: Tags(title: "", artist: "? smile", album: "(13)", album_artist: "", year: "Hey", track: 17, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
-29: Reading(tags: Tags(title: "Track", artist: "? smile", album: "Moonlight Sonata", album_artist: "", year: "Ünïc", track: 0, disc: 0, genre: "Blues", comment: "", has_cover: false, cover: []), more: fal ... (221 letters, 478d6c86d9bdbdf2)
-30: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 126, length: 4)
-31: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2288, length: 348)
-32: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2314, length: 8)
-33: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 158, length: 4)
-34: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 157, length: 4)
-35: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1446, length: 8)
-36: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 119, length: 4)
-37: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1811, length: 128)
-38: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 109, length: 12)
-39: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 166, length: 4)
-40: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 227, length: 4)
-41: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2168, length: 8)
-42: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 203, length: 4)
-43: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2896, length: 128)
-44: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 246, length: 4)
-45: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 147, length: 12)
-46: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 136, length: 8)
-47: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 110, length: 8)
-48: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2300, length: 128)
-49: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 269, length: 4)
-50: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 185, length: 4)
-51: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1668, length: 8)
-52: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 169, length: 4)
-53: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 3148, length: 128)
-54: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 275, length: 4)
-55: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 495, length: 128)
-56: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 221, length: 4)
-57: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1325, length: 128)
-58: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2441, length: 128)
-59: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 386, length: 4)
-60: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 298, length: 4)
-61: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 767, length: 128)
-62: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 435, length: 128)
-63: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2718, length: 128)
-64: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
-65: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2548, length: 128)
-66: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "Ünïcødé ? ?", track: 0, disc: 0, genre: "Ödön's Waltz", comment: "", has_cover: false, cover: []), more: false, at: 0, len ... (207 letters, 57a5347da09985a1)
-67: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2136, length: 128)
-68: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1890, length: 128)
-69: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "😀 smile", year: "20", track: 0, disc: 0, genre: "", comment: "😀 smile", has_cover: false, cover: []), more: false, at: 0, length: 0)
-70: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 3228, length: 128)
-71: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 3300493, length: 128)
-72: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2594, length: 128)
-73: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "�渀挀搀 Ԁ…ἀ呦", has_cover: false, cover: []), more: false, at: 0, length: 0)
-74: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 718, length: 128)
-75: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2416, length: 128)
-76: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 901, length: 128)
-77: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2618, length: 128)
-78: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1303, length: 128)
-79: Reading(tags: Tags(title: "(13)", artist: "", album: "", album_artist: "Hey Jude", year: "ab", track: 7, disc: 0, genre: "", comment: "Track withnought�(", has_cover: false, cover: []), more: false,  ... (217 letters, eb6fc63fd6c2dab3)
-80: Seen(more: true, at: 0, length: 340, year: 0, month: 0, day: 0, turn: 0)
-81: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
-82: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 8)
-83: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+1: [255, 216, 255]
+2: [255]
+3: [0, 0, 0, 3, 0, 0, 0, 10, 105, 109, 97, 103, 101, 47, 106, 112, 101, 103, 0, 0, 0, 1, 65, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 255, 216, 255]
+4: nothing
+5: 8
+6: 17
+7: 67
+8: 16
+9: 106
+10: 107
+11: 114
+12: 115
+13: 116
+14: 56064
+15: 57600
+16: 65499
+17: 259
+18: 34
+19: 11
+20: 16
+21: 28
+22: 47
+23: 51
+24: 60
+25: 71
+26: 76
+27: 81
+28: 90
+29: 0
+30: 1
+31: DATE
+32: YEAR
+33: ALBUM
+34: GENRE
+35: TITLE
+36: ARTIST
+37: COMMENT
+38: ENCODER
+39: ENCODER
+40: COVERART
+41: DISCNUMBER
+42: ALBUMARTIST
+43: 
+44: A
+45: 12
+46: 20
+47: ab
+48: (13)
+49: 1999
+50: 19é
+51: 2001
+52: 2024
+53: A�(
+54: Track
+55: 
+56: 20
+57: ab
+58: 1924
+59: 1987
+60: 2001
+61: 2012
+62: 19é
+63: ab�(
+64: 2024
+65: 1999
+66: done
+66: Tags(title: "", artist: "", album: "😀 smile", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+67: done
+67: Tags(title: "😀 smile", artist: "", album: "", album_artist: "", year: "20", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+68: done
+68: Tags(title: "", artist: "", album: "Hey Jude", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+69: done
+69: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+70: done
+70: Tags(title: "Moonlight Sonata", artist: "? smile", album: "", album_artist: "", year: "1987", track: 0, disc: 0, genre: "", comment: "", has_cover: true, cover: [255, 216, 255, 224, 3, 10, 17, 24, 31, ... (1070 letters, d74ad138792784ed)
+71: 19é9
+72: done
+72: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+73: done
+73: Tags(title: "", artist: "", album: "", album_artist: "Ünïcødé ★ �", year: "", track: 3, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+74: done
+74: Tags(title: "", artist: "", album: "", album_artist: "", year: "2024", track: 0, disc: 3, genre: "", comment: "", has_cover: false, cover: [])
+75: done
+75: Tags(title: "", artist: "ð smile", album: "", album_artist: "", year: "", track: 3, disc: 12, genre: "", comment: "", has_cover: false, cover: [])
+76: done
+76: Tags(title: "spaced out", artist: "12", album: "Les Misérables", album_artist: "", year: "1987", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+77: done
+77: Tags(title: "", artist: "😀 smile", album: "", album_artist: "spaced out", year: "2001", track: 0, disc: 0, genre: "", comment: "", has_cover: true, cover: [255])
+78: done
+78: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+79: done
+79: Tags(title: "", artist: "spaced out", album: "", album_artist: "", year: "1999", track: 3, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+80: done
+80: Tags(title: "😀 smile", artist: "", album: "", album_artist: "spaced out", year: "", track: 0, disc: 12, genre: "", comment: "A", has_cover: true, cover: [255])
+81: done
+81: Tags(title: "", artist: "Ödön's Waltz", album: "", album_artist: "A", year: "", track: 0, disc: 0, genre: "Funk", comment: "", has_cover: false, cover: [])
+82: done
+82: Tags(title: "Hey Jude", artist: "", album: "😀 smile", album_artist: "", year: "ab", track: 0, disc: 0, genre: "", comment: "spaced out", has_cover: false, cover: [])
+83: done
+83: Tags(title: "Les Misérables", artist: "", album: "Ödön's Waltz", album_artist: "", year: "ab", track: 3, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+84: done
+84: Tags(title: "", artist: "", album: "Track", album_artist: "", year: "20", track: 3, disc: 0, genre: "", comment: "Les Misérables", has_cover: false, cover: [])
+85: done
+85: Tags(title: "Moonlight Sonata", artist: "Ödön's Waltz", album: "", album_artist: "", year: "19é", track: 5, disc: 0, genre: "", comment: "ÃnÃ¯cÃ¸dÃ© â æ", has_cover: false, cover: [])
+86: done
+86: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+87: done
+87: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 18, genre: "", comment: "", has_cover: false, cover: [])
+88: done
+88: Tags(title: "", artist: "😀 smile", album: "", album_artist: "", year: "1999", track: 26, disc: 27, genre: "", comment: "", has_cover: false, cover: [])
+89: done
+89: Tags(title: "(13)", artist: "Moonlight Sonata", album: "Ünïcødé ★ 星", album_artist: "", year: "20", track: 0, disc: 0, genre: "Blues", comment: "", has_cover: true, cover: [255, 216, 255])
+90: 0
+91: 0
+92: 3
+93: 7
+94: 3
+95: 12
+96: 6
+97: 0
+98: 3
+99: 0
+100: 5
+101: 0
+102: Seen(more: true, at: 0, length: 57, year: 0, month: 0, day: 0, turn: 0)
+103: Seen(more: true, at: 0, length: 206, year: 0, month: 0, day: 0, turn: 0)
+104: Seen(more: true, at: 0, length: 294, year: 0, month: 0, day: 0, turn: 0)
+105: Seen(more: true, at: 0, length: 376, year: 0, month: 0, day: 0, turn: 0)
+106: Seen(more: true, at: 0, length: 377, year: 0, month: 0, day: 0, turn: 0)
+107: Seen(more: true, at: 0, length: 485, year: 0, month: 0, day: 0, turn: 0)
+108: Seen(more: true, at: 0, length: 511, year: 0, month: 0, day: 0, turn: 0)
+109: Seen(more: true, at: 0, length: 763, year: 0, month: 0, day: 0, turn: 0)
+110: Seen(more: true, at: 0, length: 802, year: 0, month: 0, day: 0, turn: 0)
+111: Seen(more: true, at: 0, length: 898, year: 0, month: 0, day: 0, turn: 0)
+112: Seen(more: true, at: 0, length: 952, year: 0, month: 0, day: 0, turn: 0)
+113: Seen(more: true, at: 0, length: 1168, year: 0, month: 0, day: 0, turn: 0)
+114: Seen(more: true, at: 0, length: 1220, year: 0, month: 0, day: 0, turn: 0)
+115: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+116: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+117: Seen(more: false, at: 0, length: 0, year: 2024, month: 5, day: 1, turn: 0)
+118: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+119: Seen(more: true, at: 0, length: 91, year: 0, month: 0, day: 0, turn: 0)
+120: Seen(more: true, at: 0, length: 200, year: 0, month: 0, day: 0, turn: 0)
+121: Seen(more: true, at: 0, length: 215, year: 0, month: 0, day: 0, turn: 0)
+122: Seen(more: true, at: 0, length: 222, year: 0, month: 0, day: 0, turn: 0)
+123: Seen(more: true, at: 0, length: 261, year: 0, month: 0, day: 0, turn: 0)
+124: Seen(more: true, at: 0, length: 367, year: 0, month: 0, day: 0, turn: 0)
+125: Seen(more: true, at: 0, length: 376, year: 0, month: 0, day: 0, turn: 0)
+126: Seen(more: true, at: 0, length: 382, year: 0, month: 0, day: 0, turn: 0)
+127: Seen(more: true, at: 0, length: 412, year: 0, month: 0, day: 0, turn: 0)
+128: Seen(more: true, at: 0, length: 468, year: 0, month: 0, day: 0, turn: 0)
+129: Seen(more: true, at: 0, length: 485, year: 0, month: 0, day: 0, turn: 0)
+130: Seen(more: true, at: 0, length: 509, year: 0, month: 0, day: 0, turn: 0)
+131: Seen(more: true, at: 0, length: 16384, year: 0, month: 0, day: 0, turn: 0)
+132: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
+133: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
+134: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
+135: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 8)
+136: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 3)
+137: done
+137: [32]
+138: done
+138: [40]
+139: done
+139: [49]
+140: done
+140: [63]
+141: done
+141: [65]
+142: done
+142: [72]
+143: done
+143: [73]
+144: done
+144: [76]
+145: done
+145: [77]
+146: done
+146: [84]
+147: done
+147: [195, 131]
+148: done
+148: [195, 176]
+149: done
+149: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+150: done
+150: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+151: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+152: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+153: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+154: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+155: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+156: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+157: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+158: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+159: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+160: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+161: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+162: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+163: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 64)
+164: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
+165: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 267)
+166: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 16)
+167: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 0, length: 27)
+168: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 747, length: 128)
+169: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 503, length: 128)
+170: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 72802, length: 128)
+171: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2629, length: 128)
+172: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 10, length: 4)
+173: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 46, length: 229)
+174: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1303, length: 128)
+175: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2918, length: 70295)
+176: Reading(tags: Tags(title: "A", artist: "12", album: "Hey Jude", album_artist: "", year: "(13)", track: 1, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
+177: Reading(tags: Tags(title: "Track", artist: "? smile", album: "Moonlight Sonata", album_artist: "", year: "Ünïc", track: 0, disc: 0, genre: "Blues", comment: "", has_cover: false, cover: []), more: fal ... (221 letters, 478d6c86d9bdbdf2)
+178: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 126, length: 4)
+179: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2288, length: 348)
+180: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2314, length: 8)
+181: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 158, length: 4)
+182: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1446, length: 8)
+183: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1811, length: 128)
+184: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
+185: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2168, length: 8)
+186: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 131, length: 12)
+187: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2896, length: 128)
+188: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 147, length: 12)
+189: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 154, length: 12)
+190: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 136, length: 8)
+191: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 110, length: 8)
+192: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 646, length: 110)
+193: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2300, length: 128)
+194: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 169, length: 4)
+195: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 207, length: 4)
+196: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 350, length: 128)
+197: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1325, length: 128)
+198: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2441, length: 128)
+199: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 767, length: 128)
+200: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 435, length: 128)
+201: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2718, length: 128)
+202: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2548, length: 128)
+203: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "Ünïcødé ? ?", track: 0, disc: 0, genre: "Ödön's Waltz", comment: "", has_cover: false, cover: []), more: false, at: 0, len ... (207 letters, 57a5347da09985a1)
+204: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: false, at: 0, length: 0)
+205: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 2136, length: 128)
+206: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1890, length: 128)
+207: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "😀 smile", year: "20", track: 0, disc: 0, genre: "", comment: "😀 smile", has_cover: false, cover: []), more: false, at: 0, length: 0)
+208: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 3228, length: 128)
+209: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 3300493, length: 128)
+210: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "�渀挀搀 Ԁ…ἀ呦", has_cover: false, cover: []), more: false, at: 0, length: 0)
+211: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 717, length: 20)
+212: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 901, length: 128)
+213: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 1303, length: 128)
+214: Reading(tags: Tags(title: "(13)", artist: "", album: "", album_artist: "Hey Jude", year: "ab", track: 7, disc: 0, genre: "", comment: "Track withnought�(", has_cover: false, cover: []), more: false,  ... (217 letters, eb6fc63fd6c2dab3)
+215: Reading(tags: Tags(title: "", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: []), more: true, at: 3026, length: 128)
+216: [2024, 5, 1]
+217: [2024, 5, 1]
+218: Seen(more: true, at: 0, length: 62, year: 0, month: 0, day: 0, turn: 0)
+219: Seen(more: true, at: 0, length: 273, year: 0, month: 0, day: 0, turn: 0)
+220: Seen(more: true, at: 0, length: 345, year: 0, month: 0, day: 0, turn: 0)
+221: Seen(more: true, at: 0, length: 353, year: 0, month: 0, day: 0, turn: 0)
+222: Seen(more: true, at: 0, length: 462, year: 0, month: 0, day: 0, turn: 0)
+223: Seen(more: true, at: 0, length: 527, year: 0, month: 0, day: 0, turn: 0)
+224: Seen(more: true, at: 0, length: 530, year: 0, month: 0, day: 0, turn: 0)
+225: Seen(more: true, at: 0, length: 583, year: 0, month: 0, day: 0, turn: 0)
+226: Seen(more: true, at: 0, length: 751, year: 0, month: 0, day: 0, turn: 0)
+227: Seen(more: true, at: 0, length: 767, year: 0, month: 0, day: 0, turn: 0)
+228: Seen(more: true, at: 0, length: 794, year: 0, month: 0, day: 0, turn: 0)
+229: Seen(more: true, at: 0, length: 942, year: 0, month: 0, day: 0, turn: 0)
+230: Seen(more: true, at: 0, length: 965, year: 0, month: 0, day: 0, turn: 0)
+231: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+232: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 1)
+233: Seen(more: false, at: 0, length: 0, year: 0, month: 0, day: 0, turn: 0)
+234: 0
+235: 0
+236: 3
+237: 5
+238: 0
+239: 7
+240: 3
+241: 12
+242: 0
+243: 0
+244: 1
+245: 5
+246: 0
+247: 1
+248: 5
+249: 6
+250: 10
+251: 12
+252: 13
+253: 17
+254: 31
+255: 1969
+256: 
+257:  
+258: 0
+259: 3
+260: A
+261: O
+262: +7
+263: 03
+264: 12
+265: 20
+266: TP
+267: ab
+268: done
+268: Tags(title: "Track with nought", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: true, cover: [255, 216, 255])
+269: done
+269: Tags(title: "Hey Jude", artist: "", album: "", album_artist: "", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+270: done
+270: Tags(title: "", artist: "", album: "Moonlight Sonata", album_artist: "", year: "", track: 0, disc: 0, genre: "spaced out", comment: "Track with nought", has_cover: false, cover: [])
+271: done
+271: Tags(title: "", artist: "A", album: "", album_artist: "12", year: "", track: 0, disc: 0, genre: "", comment: "", has_cover: false, cover: [])
+272: done
+272: Tags(title: "", artist: "A", album: "", album_artist: "(13)", year: "20", track: 0, disc: 7, genre: "", comment: "", has_cover: true, cover: [255])
+273: done
+273: Tags(title: "(13)", artist: "", album: "", album_artist: "", year: "", track: 12, disc: 0, genre: "", comment: "(13)", has_cover: true, cover: [255, 216, 255, 224, 3, 10, 17, 24, 31, 38, 45, 52, 59, 6 ... (1052 letters, be7df1c2a4152467)

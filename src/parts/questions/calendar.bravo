@@ -4,6 +4,56 @@
 use "calendar"
 
 function question_1()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: whole = 6
+    let given_4: whole = 15
+    let given_5: whole = 0
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 0
+    let given_2: whole = 1
+    let given_3: whole = 18
+    let given_4: whole = 15
+    let given_5: whole = 5
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 0
+    let given_2: whole = 3
+    let given_3: whole = 12
+    let given_4: whole = 2
+    let given_5: whole = 41
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 0
+    let given_2: whole = 7
+    let given_3: whole = 9
+    let given_4: whole = 15
+    let given_5: whole = 16
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 0
+    let given_2: whole = 9
+    let given_3: whole = 15
+    let given_4: whole = 9
+    let given_5: whole = 34
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_6()
     let given_1: whole = 0
     let given_2: whole = 9
     let given_3: whole = 5
@@ -13,7 +63,67 @@ function question_1()
     show "{said_here}"
 end
 
-function question_2()
+function question_7()
+    let given_1: whole = 1
+    let given_2: whole = 3
+    let given_3: whole = 1
+    let given_4: whole = 18
+    let given_5: whole = 40
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 1
+    let given_2: whole = 4
+    let given_3: whole = 31
+    let given_4: whole = 0
+    let given_5: whole = 48
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: whole = 9
+    let given_4: whole = 21
+    let given_5: whole = 50
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 2
+    let given_2: whole = 4
+    let given_3: whole = 5
+    let given_4: whole = 22
+    let given_5: whole = 12
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 2
+    let given_2: whole = 9
+    let given_3: whole = 16
+    let given_4: whole = 5
+    let given_5: whole = 15
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 0
+    let given_2: whole = 12
+    let given_3: whole = 1
+    let given_4: whole = 14
+    let given_5: whole = 30
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_13()
     let given_1: whole = 0
     let given_2: whole = 2
     let given_3: whole = 10
@@ -23,7 +133,7 @@ function question_2()
     show "{said_here}"
 end
 
-function question_3()
+function question_14()
     let given_1: whole = 0
     let given_2: whole = 2
     let given_3: whole = 16
@@ -33,122 +143,13 @@ function question_3()
     show "{said_here}"
 end
 
-function question_4()
-    let given_1: whole = 1
-    let given_2: whole = 7
-    let given_3: whole = 15
-    let given_4: whole = 10
-    let given_5: whole = 32
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_5()
-    let given_1: whole = 2
-    let given_2: whole = 12
-    let given_3: whole = 22
-    let given_4: whole = 15
-    let given_5: whole = 39
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_6()
-    let given_1: whole = 12111
-    let given_2: whole = 6
-    let given_3: whole = 3
-    let given_4: whole = 18
-    let given_5: whole = 5
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_7()
-    let given_1: whole = 17555
-    let given_2: whole = 3
-    let given_3: whole = 27
-    let given_4: whole = 9
-    let given_5: whole = 7
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_8()
-    let given_1: whole = 2023
-    let given_2: whole = 1
-    let given_3: whole = 7
-    let given_4: whole = 20
-    let given_5: whole = 53
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_9()
-    let given_1: whole = 28148
-    let given_2: whole = 4
-    let given_3: whole = 7
-    let given_4: whole = 3
-    let given_5: whole = 18
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_10()
-    let given_1: whole = 31741
-    let given_2: whole = 7
-    let given_3: whole = 1
-    let given_4: whole = 5
-    let given_5: whole = 17
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_11()
-    let given_1: whole = 3219
-    let given_2: whole = 11
-    let given_3: whole = 4
-    let given_4: whole = 9
-    let given_5: whole = 43
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_12()
-    let given_1: whole = 32541
-    let given_2: whole = 4
-    let given_3: whole = 8
-    let given_4: whole = 22
-    let given_5: whole = 9
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_13()
-    let given_1: whole = 56121
-    let given_2: whole = 4
-    let given_3: whole = 6
-    let given_4: whole = 9
-    let given_5: whole = 44
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_14()
-    let given_1: whole = 57532
-    let given_2: whole = 2
-    let given_3: whole = 5
-    let given_4: whole = 0
-    let given_5: whole = 36
-    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
 function question_15()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 1
-    let given_4: whole = 1
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
+    let given_1: whole = 0
+    let given_2: whole = 6
+    let given_3: whole = 19
+    let given_4: whole = 15
+    let given_5: whole = 45
+    let said_here = abs_minutes(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
@@ -156,129 +157,30 @@ function question_16()
     let given_1: list of BornOn = told_1()
     let given_2: whole = 2024
     let given_3: whole = 1
-    let given_4: whole = 2
+    let given_4: whole = 1
     let said_here = birthdays_on(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_17()
     let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
+    let given_2: whole = 2025
     let given_3: whole = 1
-    let given_4: whole = 4
+    let given_4: whole = 1
     let said_here = birthdays_on(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_18()
     let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 1
-    let given_4: whole = 8
+    let given_2: whole = 2025
+    let given_3: whole = 2
+    let given_4: whole = 1
     let said_here = birthdays_on(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
 function question_19()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 2
-    let given_4: whole = 1
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_20()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 3
-    let given_4: whole = 4
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_21()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 4
-    let given_4: whole = 6
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_22()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 5
-    let given_4: whole = 7
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_23()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2025
-    let given_3: whole = 1
-    let given_4: whole = 1
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2025
-    let given_3: whole = 2
-    let given_4: whole = 1
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2025
-    let given_3: whole = 8
-    let given_4: whole = 4
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2027
-    let given_3: whole = 3
-    let given_4: whole = 9
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2028
-    let given_3: whole = 7
-    let given_4: whole = 6
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 1
-    let given_4: whole = 16
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: list of BornOn = told_1()
-    let given_2: whole = 2024
-    let given_3: whole = 7
-    let given_4: whole = 12
-    let said_here = birthdays_on(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_30()
     let given_1: list of BornOn = told_1()
     let given_2: whole = 2025
     let given_3: whole = 2
@@ -287,7 +189,17 @@ function question_30()
     show "{said_here}"
 end
 
-function question_31()
+function question_20()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2025
+    let given_3: whole = 3
+    let given_4: whole = 12
+    let given_5: truth = true
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_21()
     let given_1: list of Event = told_2()
     let given_2: whole = 2025
     let given_3: whole = 4
@@ -297,164 +209,137 @@ function question_31()
     show "{said_here}"
 end
 
-function question_32()
-    let given_1: list of Event = told_3()
-    let given_2: whole = 2027
-    let given_3: whole = 11
-    let given_4: whole = 28
+function question_22()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2026
+    let given_3: whole = 8
+    let given_4: whole = 26
+    let given_5: truth = true
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2028
+    let given_3: whole = 6
+    let given_4: whole = 14
+    let given_5: truth = true
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2026
+    let given_3: whole = 6
+    let given_4: whole = 17
     let given_5: truth = false
     let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_33()
+function question_25()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2027
+    let given_3: whole = 4
+    let given_4: whole = 14
+    let given_5: truth = false
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2027
+    let given_3: whole = 9
+    let given_4: whole = 22
+    let given_5: truth = false
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: list of Event = told_3()
+    let given_2: whole = 2026
+    let given_3: whole = 5
+    let given_4: whole = 20
+    let given_5: truth = false
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: list of Event = told_3()
+    let given_2: whole = 2027
+    let given_3: whole = 2
+    let given_4: whole = 27
+    let given_5: truth = false
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_29()
     let given_1: list of Event = [
         Event(
-            year: 2020,
-            month: 4,
-            day: 4,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 3,
-            colour: 2,
-            title: "",
+            year: 2026,
+            month: 3,
+            day: 11,
+            timed: true,
+            hour: 3,
+            minute: 2,
+            often: 2,
+            colour: 3,
+            title: "Line break",
             remind: 0,
         ),
         Event(
-            year: 2025,
-            month: 10,
-            day: 1,
-            timed: true,
-            hour: 23,
-            minute: 47,
-            often: 2,
-            colour: 1,
-            title: "  spaced  ",
-            remind: 3,
-        ),
-    ]
-    let given_2: whole = 2027
-    let given_3: whole = 11
-    let given_4: whole = 1
-    let given_5: truth = true
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_34()
-    let given_1: list of Event = told_4()
-    let given_2: whole = 2026
-    let given_3: whole = 6
-    let given_4: whole = 10
-    let given_5: truth = true
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_35()
-    let given_1: list of Event = told_4()
-    let given_2: whole = 2028
-    let given_3: whole = 7
-    let given_4: whole = 22
-    let given_5: truth = true
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_36()
-    let given_1: list of Event = [
-        Event(
-            year: 2023,
-            month: 2,
-            day: 11,
-            timed: true,
-            hour: 15,
-            minute: 28,
-            often: 2,
-            colour: 1,
-            title: "Tom's birthday",
-            remind: 1,
-        ),
-        Event(
-            year: 2024,
-            month: 3,
-            day: 27,
-            timed: true,
-            hour: 0,
-            minute: 58,
-            often: 1,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-        Event(
-            year: 2029,
-            month: 8,
+            year: 2020,
+            month: 1,
             day: 10,
             timed: false,
             hour: 0,
             minute: 0,
             often: 2,
-            colour: 3,
-            title: "Ünï 李",
-            remind: 3,
+            colour: 1,
+            title: "",
+            remind: 1,
         ),
         Event(
-            year: 2021,
+            year: 2020,
+            month: 10,
+            day: 18,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 3,
+            colour: 3,
+            title: "Dentist",
+            remind: 0,
+        ),
+        Event(
+            year: 2028,
             month: 5,
             day: 18,
             timed: false,
             hour: 0,
             minute: 0,
-            often: 2,
-            colour: 3,
-            title: "Dentist",
-            remind: 1,
-        ),
-        Event(
-            year: 2025,
-            month: 9,
-            day: 22,
-            timed: true,
-            hour: 20,
-            minute: 46,
-            often: 3,
-            colour: 1,
-            title: "Pay | rent",
+            often: 0,
+            colour: 0,
+            title: "",
             remind: 3,
         ),
     ]
-    let given_2: whole = 2024
+    let given_2: whole = 2027
     let given_3: whole = 6
-    let given_4: whole = 19
+    let given_4: whole = 11
     let given_5: truth = false
     let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_37()
-    let given_1: list of Event = told_5()
-    let given_2: whole = 2025
-    let given_3: whole = 9
-    let given_4: whole = 22
-    let given_5: truth = true
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_38()
-    let given_1: list of Event = told_5()
-    let given_2: whole = 2024
-    let given_3: whole = 11
-    let given_4: whole = 3
-    let given_5: truth = false
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_39()
-    let given_1: list of Event = told_6()
+function question_30()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2026
     let given_3: whole = 6
     let given_4: whole = 2
@@ -463,18 +348,48 @@ function question_39()
     show "{said_here}"
 end
 
-function question_40()
-    let given_1: list of Event = told_6()
+function question_31()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2024
-    let given_3: whole = 4
-    let given_4: whole = 9
-    let given_5: truth = false
+    let given_3: whole = 3
+    let given_4: whole = 10
+    let given_5: truth = true
     let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_41()
-    let given_1: list of Event = told_6()
+function question_32()
+    let given_1: list of Event = told_4()
+    let given_2: whole = 2024
+    let given_3: whole = 4
+    let given_4: whole = 23
+    let given_5: truth = true
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: list of Event = told_4()
+    let given_2: whole = 2025
+    let given_3: whole = 4
+    let given_4: whole = 28
+    let given_5: truth = true
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: list of Event = told_4()
+    let given_2: whole = 2026
+    let given_3: whole = 2
+    let given_4: whole = 17
+    let given_5: truth = true
+    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2027
     let given_3: whole = 9
     let given_4: whole = 28
@@ -483,27 +398,7 @@ function question_41()
     show "{said_here}"
 end
 
-function question_42()
-    let given_1: list of Event = told_6()
-    let given_2: whole = 2024
-    let given_3: whole = 2
-    let given_4: whole = 20
-    let given_5: truth = false
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_43()
-    let given_1: list of Event = told_6()
-    let given_2: whole = 2025
-    let given_3: whole = 2
-    let given_4: whole = 25
-    let given_5: truth = false
-    let said_here = day_lines(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_44()
+function question_36()
     let given_1: list of Event = [
         Event(
             year: 2027,
@@ -586,8 +481,8 @@ function question_44()
     show "{said_here}"
 end
 
-function question_45()
-    let given_1: list of Event = told_7()
+function question_37()
+    let given_1: list of Event = told_5()
     let given_2: whole = 2024
     let given_3: whole = 2
     let given_4: whole = 8
@@ -596,7 +491,15 @@ function question_45()
     show "{said_here}"
 end
 
-function question_46()
+function question_38()
+    let given_1: whole = 0
+    let given_2: whole = 7
+    let given_3: whole = 9
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_39()
     let given_1: whole = 0
     let given_2: whole = 9
     let given_3: whole = 5
@@ -604,7 +507,55 @@ function question_46()
     show "{said_here}"
 end
 
-function question_47()
+function question_40()
+    let given_1: whole = 1
+    let given_2: whole = 3
+    let given_3: whole = 1
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: whole = 6
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: whole = 9
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 2
+    let given_2: whole = 4
+    let given_3: whole = 5
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 0
+    let given_2: whole = 1
+    let given_3: whole = 18
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 0
+    let given_2: whole = 12
+    let given_3: whole = 1
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_46()
     let given_1: whole = 0
     let given_2: whole = 2
     let given_3: whole = 10
@@ -612,7 +563,7 @@ function question_47()
     show "{said_here}"
 end
 
-function question_48()
+function question_47()
     let given_1: whole = 0
     let given_2: whole = 2
     let given_3: whole = 16
@@ -620,272 +571,247 @@ function question_48()
     show "{said_here}"
 end
 
+function question_48()
+    let given_1: whole = 0
+    let given_2: whole = 3
+    let given_3: whole = 12
+    let said_here = day_number(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
 function question_49()
-    let given_1: whole = 1
-    let given_2: whole = 7
-    let given_3: whole = 15
+    let given_1: whole = 0
+    let given_2: whole = 6
+    let given_3: whole = 19
     let said_here = day_number(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_50()
-    let given_1: whole = 2
-    let given_2: whole = 12
-    let given_3: whole = 22
+    let given_1: whole = 0
+    let given_2: whole = 9
+    let given_3: whole = 11
     let said_here = day_number(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_51()
-    let given_1: whole = 2023
-    let given_2: whole = 1
-    let given_3: whole = 7
+    let given_1: whole = 14418
+    let given_2: whole = 7
+    let given_3: whole = 6
     let said_here = day_number(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_52()
-    let given_1: whole = 12111
-    let given_2: whole = 6
-    let given_3: whole = 3
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 1
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_53()
-    let given_1: whole = 2114
-    let given_2: whole = 3
-    let given_3: whole = 17
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 2
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_54()
-    let given_1: whole = 28148
-    let given_2: whole = 4
-    let given_3: whole = 7
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 3
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_55()
-    let given_1: whole = 31741
-    let given_2: whole = 7
-    let given_3: whole = 1
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 4
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_56()
-    let given_1: whole = 3219
-    let given_2: whole = 11
-    let given_3: whole = 4
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 5
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_57()
-    let given_1: whole = 32541
-    let given_2: whole = 4
-    let given_3: whole = 8
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 6
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_58()
-    let given_1: whole = 3926
-    let given_2: whole = 1
-    let given_3: whole = 23
-    let said_here = day_number(given_1, given_2, given_3)
+    let given_1: whole = 2024
+    let given_2: whole = 7
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_59()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2024
-    let given_3: whole = 12
-    let given_4: whole = 9
-    let given_5: whole = 13
-    let given_6: whole = 57
-    let given_7: list of text = []
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2024
+    let given_2: whole = 8
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_60()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2024
-    let given_3: whole = 2
-    let given_4: whole = 16
-    let given_5: whole = 13
-    let given_6: whole = 57
-    let given_7: list of text = []
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2024
+    let given_2: whole = 9
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_61()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2024
-    let given_3: whole = 2
-    let given_4: whole = 16
-    let given_5: whole = 14
-    let given_6: whole = 12
-    let given_7: list of text = []
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2025
+    let given_2: whole = 1
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_62()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2026
-    let given_3: whole = 1
-    let given_4: whole = 20
-    let given_5: whole = 14
-    let given_6: whole = 11
-    let given_7: list of text = []
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2025
+    let given_2: whole = 2
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_63()
-    let given_1: list of Event = told_2()
-    let given_2: whole = 2025
-    let given_3: whole = 12
-    let given_4: whole = 23
-    let given_5: whole = 18
-    let given_6: whole = 42
-    let given_7: list of text = []
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2025
+    let given_2: whole = 4
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_64()
-    let given_1: list of Event = told_3()
-    let given_2: whole = 2025
-    let given_3: whole = 11
-    let given_4: whole = 28
-    let given_5: whole = 10
-    let given_6: whole = 42
-    let given_7: list of text = []
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2025
+    let given_2: whole = 5
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_65()
-    let given_1: list of Event = told_3()
-    let given_2: whole = 2026
-    let given_3: whole = 11
-    let given_4: whole = 28
-    let given_5: whole = 10
-    let given_6: whole = 42
-    let given_7: list of text = ["Ünï 李|2026-11-28|OnTime"]
-    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    let given_1: whole = 2024
+    let given_2: whole = 11
+    let said_here = days_in_month(given_1, given_2)
     show "{said_here}"
 end
 
 function question_66()
-    let given_1: list of Event = told_4()
-    let given_2: whole = 2025
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2024
     let given_3: whole = 2
-    let given_4: whole = 15
-    let given_5: whole = 6
-    let given_6: whole = 14
+    let given_4: whole = 17
+    let given_5: whole = 17
+    let given_6: whole = 44
     let given_7: list of text = []
     let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
     show "{said_here}"
 end
 
 function question_67()
-    let given_1: list of Event = told_4()
-    let given_2: whole = 2027
-    let given_3: whole = 6
-    let given_4: whole = 10
-    let given_5: whole = 9
-    let given_6: whole = 47
+    let given_1: list of Event = told_6()
+    let given_2: whole = 2025
+    let given_3: whole = 11
+    let given_4: whole = 28
+    let given_5: whole = 10
+    let given_6: whole = 42
     let given_7: list of text = []
     let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
     show "{said_here}"
 end
 
 function question_68()
-    let given_1: list of Event = told_4()
-    let given_2: whole = 2024
-    let given_3: whole = 11
-    let given_4: whole = 25
-    let given_5: whole = 17
-    let given_6: whole = 37
-    let given_7: list of text = []
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2025
+    let given_3: whole = 1
+    let given_4: whole = 29
+    let given_5: whole = 18
+    let given_6: whole = 43
+    let given_7: list of text = ["Dentist|2025-01-29|OnTime"]
     let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
     show "{said_here}"
 end
 
 function question_69()
-    let given_1: list of Event = told_5()
+    let given_1: list of Event = told_3()
     let given_2: whole = 2026
-    let given_3: whole = 10
-    let given_4: whole = 5
-    let given_5: whole = 8
-    let given_6: whole = 59
+    let given_3: whole = 7
+    let given_4: whole = 21
+    let given_5: whole = 12
+    let given_6: whole = 23
     let given_7: list of text = []
     let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
     show "{said_here}"
 end
 
 function question_70()
-    let given_1: list of Event = told_6()
+    let given_1: list of Event = [
+        Event(
+            year: 2029,
+            month: 12,
+            day: 12,
+            timed: true,
+            hour: 9,
+            minute: 24,
+            often: 1,
+            colour: 5,
+            title: "Bins out",
+            remind: 3,
+        ),
+        Event(
+            year: 2027,
+            month: 5,
+            day: 5,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 0,
+            colour: 5,
+            title: "Bins out",
+            remind: 3,
+        ),
+        Event(
+            year: 2028,
+            month: 5,
+            day: 28,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 1,
+            colour: 0,
+            title: "Ünï 李",
+            remind: 0,
+        ),
+        Event(
+            year: 2022,
+            month: 9,
+            day: 18,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 1,
+            colour: 2,
+            title: "Tom's birthday",
+            remind: 1,
+        ),
+    ]
+    let given_2: whole = 2027
+    let given_3: whole = 5
+    let given_4: whole = 5
+    let given_5: whole = 8
+    let given_6: whole = 59
+    let given_7: list of text = ["Bins out|2027-05-05|Hour1"]
+    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2024
     let given_3: whole = 4
     let given_4: whole = 14
@@ -896,8 +822,20 @@ function question_70()
     show "{said_here}"
 end
 
-function question_71()
-    let given_1: list of Event = told_6()
+function question_72()
+    let given_1: list of Event = told_4()
+    let given_2: whole = 2024
+    let given_3: whole = 6
+    let given_4: whole = 7
+    let given_5: whole = 6
+    let given_6: whole = 49
+    let given_7: list of text = []
+    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2026
     let given_3: whole = 9
     let given_4: whole = 26
@@ -908,8 +846,8 @@ function question_71()
     show "{said_here}"
 end
 
-function question_72()
-    let given_1: list of Event = told_6()
+function question_74()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2028
     let given_3: whole = 2
     let given_4: whole = 29
@@ -920,7 +858,19 @@ function question_72()
     show "{said_here}"
 end
 
-function question_73()
+function question_75()
+    let given_1: list of Event = told_4()
+    let given_2: whole = 2026
+    let given_3: whole = 11
+    let given_4: whole = 20
+    let given_5: whole = 6
+    let given_6: whole = 44
+    let given_7: list of text = []
+    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_76()
     let given_1: list of Event = [
         Event(
             year: 2023,
@@ -1005,107 +955,32 @@ function question_73()
     show "{said_here}"
 end
 
-function question_74()
-    let given_1: list of Event = told_7()
-    let given_2: whole = 2028
+function question_77()
+    let given_1: list of Event = told_4()
+    let given_2: whole = 2025
     let given_3: whole = 2
-    let given_4: whole = 12
+    let given_4: whole = 28
     let given_5: whole = 8
-    let given_6: whole = 45
+    let given_6: whole = 35
+    let given_7: list of text = ["Pay | rent|2025-02-28|Hour1"]
+    let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: list of Event = told_5()
+    let given_2: whole = 2024
+    let given_3: whole = 2
+    let given_4: whole = 21
+    let given_5: whole = 7
+    let given_6: whole = 59
     let given_7: list of text = []
     let said_here = due(given_1, given_2, given_3, given_4, given_5, given_6, given_7)
     show "{said_here}"
 end
 
-function question_75()
-    let given_1: list of Event = []
-    let said_here = events_text(given_1)
-    show "{said_here}"
-end
-
-function question_76()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let said_here = events_text(given_1)
-    show "{said_here}"
-end
-
-function question_77()
-    let given_1: list of Event = [
-        Event(
-            year: 4464,
-            month: 1,
-            day: 1,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 0,
-            colour: 1,
-            title: "big yar",
-            remind: 0,
-        ),
-    ]
-    let said_here = events_text(given_1)
-    show "{said_here}"
-end
-
-function question_78()
-    let given_1: list of Event = told_3()
-    let said_here = events_text(given_1)
-    show "{said_here}"
-end
-
 function question_79()
-    let given_1: list of Event = [
-        Event(
-            year: 0,
-            month: 2,
-            day: 29,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 1,
-            colour: 1,
-            title: "year nought",
-            remind: 0,
-        ),
-        Event(
-            year: 0,
-            month: 1,
-            day: 1,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 3,
-            colour: 1,
-            title: "",
-            remind: 1,
-        ),
-        Event(
-            year: 2026,
-            month: 1,
-            day: 1,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 0,
-            colour: 1,
-            title: "carriage",
-            remind: 0,
-        ),
-    ]
+    let given_1: list of Event = []
     let said_here = events_text(given_1)
     show "{said_here}"
 end
@@ -1113,40 +988,16 @@ end
 function question_80()
     let given_1: list of Event = [
         Event(
-            year: 2021,
-            month: 9,
-            day: 9,
-            timed: true,
-            hour: 17,
-            minute: 7,
-            often: 0,
-            colour: 0,
-            title: "Ünï 李",
-            remind: 0,
-        ),
-        Event(
-            year: 2029,
-            month: 9,
-            day: 6,
-            timed: true,
-            hour: 5,
-            minute: 53,
-            often: 0,
-            colour: 3,
-            title: " spaced  ",
-            remind: 2,
-        ),
-        Event(
-            year: 2028,
-            month: 6,
-            day: 31,
+            year: 2024,
+            month: 5,
+            day: 5,
             timed: false,
             hour: 0,
             minute: 0,
-            often: 0,
-            colour: 4,
-            title: "  spaced  ",
-            remind: 3,
+            often: 3,
+            colour: 1,
+            title: "",
+            remind: 0,
         ),
     ]
     let said_here = events_text(given_1)
@@ -1168,10 +1019,7 @@ function question_81()
             remind: 4,
         ),
     ]
-    let given_2: whole = 2024
-    let given_3: whole = 1
-    let given_4: whole = 1
-    let said_here = on_day(given_1, given_2, given_3, given_4)
+    let said_here = events_text(given_1)
     show "{said_here}"
 end
 
@@ -1179,6 +1027,278 @@ function question_82()
     let given_1: list of Event = [
         Event(
             year: 2024,
+            month: 9,
+            day: 29,
+            timed: true,
+            hour: 22,
+            minute: 46,
+            often: 3,
+            colour: 2,
+            title: "",
+            remind: 0,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: list of Event = [
+        Event(
+            year: 2025,
+            month: 1,
+            day: 29,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 0,
+            colour: 1,
+            title: "Dentis",
+            remind: 1,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: list of Event = [
+        Event(
+            year: 4464,
+            month: 1,
+            day: 1,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 0,
+            colour: 1,
+            title: "big yar",
+            remind: 0,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: list of Event = [
+        Event(
+            year: 2022,
+            month: 1,
+            day: 18,
+            timed: true,
+            hour: 5,
+            minute: 3,
+            often: 0,
+            colour: 4,
+            title: "Bins out",
+            remind: 1,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: list of Event = told_2()
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: list of Event = [
+        Event(
+            year: 2021,
+            month: 8,
+            day: 1,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 0,
+            colour: 2,
+            title: "Pay | rent",
+            remind: 4,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: list of Event = told_7()
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: list of Event = [
+        Event(
+            year: 2027,
+            month: 3,
+            day: 2,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 3,
+            colour: 1,
+            title: "Pay | rent",
+            remind: 3,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: list of Event = [
+        Event(
+            year: 18067,
+            month: 11,
+            day: 13,
+            timed: true,
+            hour: 1,
+            minute: 4,
+            often: 0,
+            colour: 0,
+            title: "Ünï 李",
+            remind: 0,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: list of Event = [
+        Event(
+            year: 2020,
+            month: 1,
+            day: 28,
+            timed: true,
+            hour: 7,
+            minute: 38,
+            often: 1,
+            colour: 4,
+            title: "Pay | rent",
+            remind: 0,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: list of Event = [
+        Event(
+            year: 2021,
+            month: 11,
+            day: 28,
+            timed: true,
+            hour: 10,
+            minute: 42,
+            often: 0,
+            colour: 1,
+            title: "Ü9ï 李",
+            remind: 1,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: list of Event = [
+        Event(
+            year: 29,
+            month: 9,
+            day: 28,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 3,
+            colour: 0,
+            title: "Li:e reak",
+            remind: 0,
+        ),
+        Event(
+            year: 2029,
+            month: 8,
+            day: 16,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 0,
+            colour: 2,
+            title: "",
+            remind: 3,
+        ),
+    ]
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: list of Event = told_3()
+    let said_here = events_text(given_1)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: whole = 2024
+    let said_here = leap(given_1)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: whole = 2025
+    let said_here = leap(given_1)
+    show "{said_here}"
+end
+
+function question_97()
+    let given_1: whole = 2026
+    let said_here = leap(given_1)
+    show "{said_here}"
+end
+
+function question_98()
+    let given_1: whole = 2027
+    let said_here = leap(given_1)
+    show "{said_here}"
+end
+
+function question_99()
+    let given_1: whole = 2028
+    let said_here = leap(given_1)
+    show "{said_here}"
+end
+
+function question_100()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 1
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
             month: 2,
             day: 16,
             timed: true,
@@ -1197,7 +1317,29 @@ function question_82()
     show "{said_here}"
 end
 
-function question_83()
+function question_102()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 3
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_103()
     let given_1: list of Event = [
         Event(
             year: 2024,
@@ -1219,7 +1361,73 @@ function question_83()
     show "{said_here}"
 end
 
-function question_84()
+function question_104()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 5
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_105()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 6
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 7
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_107()
     let given_1: list of Event = [
         Event(
             year: 2024,
@@ -1241,7 +1449,29 @@ function question_84()
     show "{said_here}"
 end
 
-function question_85()
+function question_108()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 1
+    let given_4: whole = 9
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_109()
     let given_1: list of Event = [
         Event(
             year: 2024,
@@ -1263,7 +1493,7 @@ function question_85()
     show "{said_here}"
 end
 
-function question_86()
+function question_110()
     let given_1: list of Event = [
         Event(
             year: 2024,
@@ -1279,155 +1509,63 @@ function question_86()
         ),
     ]
     let given_2: whole = 2024
-    let given_3: whole = 3
-    let given_4: whole = 1
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_87()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2024
-    let given_3: whole = 3
-    let given_4: whole = 4
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_88()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2024
-    let given_3: whole = 4
-    let given_4: whole = 6
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_89()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2024
-    let given_3: whole = 5
-    let given_4: whole = 7
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_90()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2025
-    let given_3: whole = 1
-    let given_4: whole = 1
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_91()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2025
-    let given_3: whole = 8
-    let given_4: whole = 4
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_92()
-    let given_1: list of Event = [
-        Event(
-            year: 2024,
-            month: 2,
-            day: 16,
-            timed: true,
-            hour: 14,
-            minute: 12,
-            often: 0,
-            colour: 0,
-            title: "",
-            remind: 4,
-        ),
-    ]
-    let given_2: whole = 2027
-    let given_3: whole = 3
-    let given_4: whole = 9
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_93()
-    let given_1: list of Event = told_2()
-    let given_2: whole = 2028
-    let given_3: whole = 11
+    let given_3: whole = 2
     let given_4: whole = 2
     let said_here = on_day(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_94()
-    let given_1: list of Event = told_3()
+function question_111()
+    let given_1: list of Event = [
+        Event(
+            year: 2024,
+            month: 2,
+            day: 16,
+            timed: true,
+            hour: 14,
+            minute: 12,
+            often: 0,
+            colour: 0,
+            title: "",
+            remind: 4,
+        ),
+    ]
+    let given_2: whole = 2024
+    let given_3: whole = 2
+    let given_4: whole = 3
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_112()
+    let given_1: list of Event = told_2()
+    let given_2: whole = 2028
+    let given_3: whole = 8
+    let given_4: whole = 30
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_113()
+    let given_1: list of Event = told_7()
+    let given_2: whole = 2025
+    let given_3: whole = 2
+    let given_4: whole = 19
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_114()
+    let given_1: list of Event = told_7()
+    let given_2: whole = 2026
+    let given_3: whole = 11
+    let given_4: whole = 21
+    let said_here = on_day(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_115()
+    let given_1: list of Event = told_6()
     let given_2: whole = 2024
     let given_3: whole = 11
     let given_4: whole = 1
@@ -1435,8 +1573,8 @@ function question_94()
     show "{said_here}"
 end
 
-function question_95()
-    let given_1: list of Event = told_3()
+function question_116()
+    let given_1: list of Event = told_6()
     let given_2: whole = 2024
     let given_3: whole = 11
     let given_4: whole = 28
@@ -1444,71 +1582,44 @@ function question_95()
     show "{said_here}"
 end
 
-function question_96()
-    let given_1: list of Event = told_4()
-    let given_2: whole = 2026
-    let given_3: whole = 4
-    let given_4: whole = 5
+function question_117()
+    let given_1: list of Event = told_3()
+    let given_2: whole = 2025
+    let given_3: whole = 8
+    let given_4: whole = 2
     let said_here = on_day(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_97()
-    let given_1: list of Event = told_4()
+function question_118()
+    let given_1: list of Event = told_3()
     let given_2: whole = 2026
     let given_3: whole = 6
-    let given_4: whole = 8
+    let given_4: whole = 18
     let said_here = on_day(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_98()
+function question_119()
     let given_1: list of Event = told_4()
-    let given_2: whole = 2024
-    let given_3: whole = 11
-    let given_4: whole = 9
+    let given_2: whole = 2028
+    let given_3: whole = 4
+    let given_4: whole = 7
     let said_here = on_day(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_99()
+function question_120()
     let given_1: list of Event = told_4()
     let given_2: whole = 2024
-    let given_3: whole = 2
+    let given_3: whole = 3
     let given_4: whole = 27
     let said_here = on_day(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_100()
+function question_121()
     let given_1: list of Event = told_4()
-    let given_2: whole = 2027
-    let given_3: whole = 2
-    let given_4: whole = 19
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_101()
-    let given_1: list of Event = told_5()
-    let given_2: whole = 2026
-    let given_3: whole = 3
-    let given_4: whole = 30
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_102()
-    let given_1: list of Event = told_6()
-    let given_2: whole = 2024
-    let given_3: whole = 1
-    let given_4: whole = 23
-    let said_here = on_day(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_103()
-    let given_1: list of Event = told_6()
     let given_2: whole = 2025
     let given_3: whole = 2
     let given_4: whole = 10
@@ -1516,8 +1627,8 @@ function question_103()
     show "{said_here}"
 end
 
-function question_104()
-    let given_1: list of Event = told_6()
+function question_122()
+    let given_1: list of Event = told_4()
     let given_2: whole = 2027
     let given_3: whole = 9
     let given_4: whole = 28
@@ -1525,7 +1636,7 @@ function question_104()
     show "{said_here}"
 end
 
-function question_105()
+function question_123()
     let given_1: list of Event = [
         Event(
             year: 2020,
@@ -1607,166 +1718,264 @@ function question_105()
     show "{said_here}"
 end
 
-function question_106()
-    let given_1: list of Event = told_7()
-    let given_2: whole = 2024
+function question_124()
+    let given_1: list of Event = told_5()
+    let given_2: whole = 2028
     let given_3: whole = 2
-    let given_4: whole = 15
+    let given_4: whole = 26
     let said_here = on_day(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_107()
+function question_125()
+    let given_1: whole = 2
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_126()
+    let given_1: whole = 155
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_127()
+    let given_1: whole = 308
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_128()
+    let given_1: whole = 461
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_129()
+    let given_1: whole = 614
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_130()
+    let given_1: whole = 767
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_131()
+    let given_1: whole = 920
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_132()
+    let given_1: whole = 1073
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_133()
+    let given_1: whole = 1226
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_134()
+    let given_1: whole = 1379
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_135()
+    let given_1: whole = 1532
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_136()
+    let given_1: whole = 1685
+    let given_2: whole = 5
+    let said_here = quot(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_137()
     let given_1: text = ""
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_108()
+function question_138()
+    let given_1: text = " "
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_139()
+    let given_1: text = "Z"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_140()
+    let given_1: text = ",,"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_141()
+    let given_1: text = ".-"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_142()
+    let given_1: text = "0 "
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_143()
+    let given_1: text = "7;"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_144()
     let given_1: text = "\r"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_109()
+function question_145()
+    let given_1: text = "\n+"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_146()
+    let given_1: text = "  ;"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_147()
+    let given_1: text = "+\\’"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_148()
     let given_1: text = "2024-0-16|14:1|once|0;4|\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_110()
+function question_149()
+    let given_1: text = "2024-05-05|-|yearly|1;0|\n"
+    let said_here = read_events(given_1)
+    show "{said_here}"
+end
+
+function question_150()
     let given_1: text = "2024-02-16|14:12|once|0;4|\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_111()
-    let given_1: text = "\\2024- 02-6|14:12|once|0;4|..\n"
+function question_151()
+    let given_1: text = "202,0-019-28|07:38|éweekly|4;0|Pay | rent\né"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_112()
-    let given_1: text = "2021-11-28|10:42|yearly|1;1|Ünï 李\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_113()
+function question_152()
     let given_1: text = "53553-12-71|-|yearly|2;1|Pa\ny | rent\na202-01-4|-|nce|4;0|  spaced  \n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_114()
-    let given_1: text = "+2026-+1Z-+5|1:+2|eekly|+3;+4|plus\n2026-a-1|-|once|1|\n70000-1-1|-|once|1|big yar\n2026-13-1|-|once|1|no\n"
+function question_153()
+    let given_1: text = "2020-04-04|-é|yearly|2;0|\n2025-10-01|23:47|monthly|1 3| spaced’ \n-"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_115()
-    let given_1: text = "2026-06-15|-|sometimes|1;3|unknown repeat\n2026-06-15|-|once|;|semi\n2026-06-15|10:00|once|5;0|no reminder\n"
+function question_154()
+    let given_1: text = "53553-12-01|-|yearl|:2;1|Pay | rent\n2026-01-04||-|once|4;0|  spaced  \n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_116()
+function question_155()
     let given_1: text = "+2026-+1-+5|+1:+2|weekly|+3;+4|plus\n2026-1-1|-|once|1|\n70000-1-1|-|once|1|big year\n2026-13-1|-|once|1|no\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_117()
-    let given_1: text = "2026-11-21|14:30|yearly|1|Tom's birthday\n2026-02-29|-|yearly|2;4|Leap day\n2026-01-31|09:00|monthly|0;2|Rent\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_118()
+function question_156()
     let given_1: text = "a|b|c|d\n2026-1-1|-|once|1\n0-2-29|-|weekly|1|year nought\n0-1-1|-|yearly|1;1|\r\n2026-1-1|-|once|1|carriage\r\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_119()
-    let given_1: text = "4533-07-17|23:36|once|5;3|  spaced  \n2024-09-04|-|yeaßrly|2;2|Tom's birthday\n2028-01-09|07:38|monthly|0Z;3|Bins out\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_120()
+function question_157()
     let given_1: text = "2026-1-1|25:61|yearly|7;9|odd\n2026-1-1|256:1|once|1|hour too big\n2026-1-1|1:2:3|once|1|two colons\n2026-1-1|:|once|1|\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_121()
-    let given_1: text = "x-2026-1-1|9:5|monthly|2;18446744073709551615|max\n2026-1-1|9:5|monthly|2;18446744073709551616|over\n2026-1-1|9:5|monthly|2;|empty\n"
+function question_158()
+    let given_1: text = "x-2026-1-1|9:5|m:nthly|2;18446744073709551615|max\n2026-1-1|9:5|monthly|2;18446744073709551616|over\n2026-1-1|9:5|monthly|2;|empty\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_122()
+function question_159()
     let given_1: text = "2028-07-2-|06:29|monthly|3;1|Tom's birthday\n2020-06-10|.0:47|monthly|2;3|Ünï 李\n2021-01-03|17:52|once|4;1|\n2026-06-03|-once|2;3,|\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_123()
-    let given_1: text = "2029-12-11|21:35|weekly|5;4|Ünï 李\n14453-02-28|11:19|yearly|4;2|Pay | rent\n2020-03-02|08:14|once|1;0|Bins out\n2028-11-21|06:42|once|3;2|\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_124()
-    let given_1: text = "2021-09-09|17:7|once |0;0|Ünï 李\n2029-09-06|05:53|once|3;2| spaced  \n 020-11-24|-|once|2\n;1|Line break\n2028-06-31|-|+yearly|4;3|  spaced  \n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_125()
-    let given_1: text = "2865-12-10|-|once|5;2|\n2023-07-11|-|yearly|3;1|Dentist\n2020-01-10|07:39|weekly|4;1|  spaced  \n2025-11-29|-|weekly|5;1|\n2023-02-27|-|weekly|2;4|\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_126()
-    let given_1: text = "14755-05-01|-|once|2;1|Pay | rent\n2021-07-22|15:18|once|0;2|  spaced  \n61583-07-25|03:57|monthly|3;3|Line break\n2024-06-29|23:55|weekly|5;4|  spaced  \n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_127()
-    let given_1: text = "2022-10-26|-|monthly|5;3|  spaced  \n2025-11-19|20:43|once|3;1|Dentist\n46252-10-06|09:49|weekly|,;4|Pay | rent\n2029-03-01|19:05|once|0;1|Tom's birthday\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_128()
-    let given_1: text = "2022-10-26|-|monthly|5;3|  spaced  \n2025-11-19|20:43|once|3;1|Dentist\n46252-10-06|09:49|weekly|4;4|Pay | rent\n2029-03-01|19:05|once|0;1|Tom's birthday\n"
-    let said_here = read_events(given_1)
-    show "{said_here}"
-end
-
-function question_129()
+function question_160()
     let given_1: text = "2022-10-26|-|monthly|;5;3|  ,spaced  \n2025-11-19|20:43|once|3;1|Dentist\n46252-1-06|09:49|weekly|4;4|Pay | rent\n2029-03-01|19:05|nce|0;1|Tom;s birtßday\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_130()
+function question_161()
     let given_1: text = "2020-11-23|-|once|4;0|Line break\n60227-06-05|-|once|2;3|Pay | rent\n2022-04-0|-|yearly|3;1|Pay | rent\n2027-02-0\t5|-|yearly|3;3|Tom's birthday\n2029-09-12|-|monthly|5;2|Dentist\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_131()
+function question_162()
     let given_1: text = "25274-08-07|23:738|weekly|0;0|\n2029-01-11|11:37|yearly|0;2|Pay | ent\n2025-119-21|-|once|4;1|Dentist\n2029-06-10|08:48|weekly|3;2|Pay | rent\n51130-02-18|-|year.y\t5;3|  spaced  \n60938-07-23|08:11|yearly|1;4|\n2024-04-28|07:18|once|4;3|Dentist\n"
     let said_here = read_events(given_1)
     show "{said_here}"
 end
 
-function question_132()
+function question_163()
+    let given_1: whole = 0
+    let given_2: whole = 7
+    let given_3: whole = 9
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_164()
     let given_1: whole = 0
     let given_2: whole = 9
     let given_3: whole = 5
@@ -1774,7 +1983,55 @@ function question_132()
     show "{said_here}"
 end
 
-function question_133()
+function question_165()
+    let given_1: whole = 1
+    let given_2: whole = 3
+    let given_3: whole = 1
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_166()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: whole = 6
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_167()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: whole = 9
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_168()
+    let given_1: whole = 2
+    let given_2: whole = 4
+    let given_3: whole = 5
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_169()
+    let given_1: whole = 0
+    let given_2: whole = 1
+    let given_3: whole = 18
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_170()
+    let given_1: whole = 0
+    let given_2: whole = 12
+    let given_3: whole = 1
+    let said_here = weekday_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_171()
     let given_1: whole = 0
     let given_2: whole = 2
     let given_3: whole = 10
@@ -1782,7 +2039,7 @@ function question_133()
     show "{said_here}"
 end
 
-function question_134()
+function question_172()
     let given_1: whole = 0
     let given_2: whole = 2
     let given_3: whole = 16
@@ -1790,82 +2047,42 @@ function question_134()
     show "{said_here}"
 end
 
-function question_135()
-    let given_1: whole = 1
-    let given_2: whole = 7
-    let given_3: whole = 15
-    let said_here = weekday_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_136()
-    let given_1: whole = 2
-    let given_2: whole = 12
-    let given_3: whole = 22
-    let said_here = weekday_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_137()
-    let given_1: whole = 2023
-    let given_2: whole = 1
-    let given_3: whole = 7
-    let said_here = weekday_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_138()
-    let given_1: whole = 12111
-    let given_2: whole = 6
-    let given_3: whole = 3
-    let said_here = weekday_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_139()
-    let given_1: whole = 2114
+function question_173()
+    let given_1: whole = 0
     let given_2: whole = 3
-    let given_3: whole = 17
+    let given_3: whole = 12
     let said_here = weekday_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_140()
-    let given_1: whole = 28148
-    let given_2: whole = 4
-    let given_3: whole = 7
+function question_174()
+    let given_1: whole = 0
+    let given_2: whole = 6
+    let given_3: whole = 19
     let said_here = weekday_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_141()
-    let given_1: whole = 31741
-    let given_2: whole = 7
-    let given_3: whole = 1
+function question_175()
+    let given_1: whole = 0
+    let given_2: whole = 9
+    let given_3: whole = 11
     let said_here = weekday_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_142()
-    let given_1: whole = 3219
-    let given_2: whole = 11
-    let given_3: whole = 4
+function question_176()
+    let given_1: whole = 1
+    let given_2: whole = 10
+    let given_3: whole = 11
     let said_here = weekday_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_143()
-    let given_1: whole = 32541
-    let given_2: whole = 4
-    let given_3: whole = 8
-    let said_here = weekday_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_144()
-    let given_1: whole = 3926
-    let given_2: whole = 1
-    let given_3: whole = 23
+function question_177()
+    let given_1: whole = 2022
+    let given_2: whole = 5
+    let given_3: whole = 6
     let said_here = weekday_of(given_1, given_2, given_3)
     show "{said_here}"
 end
@@ -1880,7 +2097,7 @@ function told_1() returns list of BornOn
     ]
 end
 
-function told_7() returns list of Event
+function told_5() returns list of Event
     return [
         Event(
             year: 2020,
@@ -1969,7 +2186,7 @@ function told_7() returns list of Event
     ]
 end
 
-function told_3() returns list of Event
+function told_6() returns list of Event
     return [
         Event(
             year: 2021,
@@ -1986,7 +2203,48 @@ function told_3() returns list of Event
     ]
 end
 
-function told_6() returns list of Event
+function told_3() returns list of Event
+    return [
+        Event(
+            year: 2022,
+            month: 9,
+            day: 2,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 0,
+            colour: 5,
+            title: "Dentist",
+            remind: 1,
+        ),
+        Event(
+            year: 2024,
+            month: 2,
+            day: 27,
+            timed: true,
+            hour: 2,
+            minute: 29,
+            often: 3,
+            colour: 4,
+            title: "Tom's birthday",
+            remind: 2,
+        ),
+        Event(
+            year: 2022,
+            month: 2,
+            day: 20,
+            timed: true,
+            hour: 12,
+            minute: 38,
+            often: 2,
+            colour: 3,
+            title: "Tom's birthday",
+            remind: 1,
+        ),
+    ]
+end
+
+function told_4() returns list of Event
     return [
         Event(
             year: 2023,
@@ -2063,6 +2321,23 @@ function told_6() returns list of Event
     ]
 end
 
+function told_7() returns list of Event
+    return [
+        Event(
+            year: 2024,
+            month: 11,
+            day: 2,
+            timed: false,
+            hour: 0,
+            minute: 0,
+            often: 2,
+            colour: 0,
+            title: "Ünï 李",
+            remind: 4,
+        ),
+    ]
+end
+
 function told_2() returns list of Event
     return [
         Event(
@@ -2076,124 +2351,6 @@ function told_2() returns list of Event
             colour: 1,
             title: "Dentist",
             remind: 1,
-        ),
-    ]
-end
-
-function told_5() returns list of Event
-    return [
-        Event(
-            year: 2028,
-            month: 11,
-            day: 21,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 0,
-            colour: 4,
-            title: "Pay | rent",
-            remind: 3,
-        ),
-        Event(
-            year: 2027,
-            month: 6,
-            day: 13,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 1,
-            colour: 0,
-            title: "Bins out",
-            remind: 2,
-        ),
-        Event(
-            year: 2022,
-            month: 11,
-            day: 3,
-            timed: true,
-            hour: 20,
-            minute: 6,
-            often: 3,
-            colour: 2,
-            title: "Bins out",
-            remind: 0,
-        ),
-        Event(
-            year: 2025,
-            month: 7,
-            day: 7,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 1,
-            colour: 0,
-            title: "  spaced  ",
-            remind: 3,
-        ),
-        Event(
-            year: 2027,
-            month: 7,
-            day: 1,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 1,
-            colour: 2,
-            title: "  spaced  ",
-            remind: 3,
-        ),
-    ]
-end
-
-function told_4() returns list of Event
-    return [
-        Event(
-            year: 2028,
-            month: 7,
-            day: 22,
-            timed: true,
-            hour: 6,
-            minute: 29,
-            often: 2,
-            colour: 3,
-            title: "Tom's birthday",
-            remind: 1,
-        ),
-        Event(
-            year: 2020,
-            month: 6,
-            day: 10,
-            timed: true,
-            hour: 10,
-            minute: 47,
-            often: 2,
-            colour: 2,
-            title: "Ünï 李",
-            remind: 3,
-        ),
-        Event(
-            year: 2021,
-            month: 1,
-            day: 3,
-            timed: true,
-            hour: 17,
-            minute: 52,
-            often: 0,
-            colour: 4,
-            title: "",
-            remind: 1,
-        ),
-        Event(
-            year: 2026,
-            month: 6,
-            day: 3,
-            timed: false,
-            hour: 0,
-            minute: 0,
-            often: 0,
-            colour: 2,
-            title: "",
-            remind: 3,
         ),
     ]
 end

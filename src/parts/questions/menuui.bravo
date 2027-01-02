@@ -76,21 +76,15 @@ function question_12()
 end
 
 function question_13()
-    let given_1: Facts = told_13()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_14()
     let given_1: Facts = Facts(
-        screen: Rect(x: -1280, y: -200, wide: 1280, tall: 1080),
-        bar_top: 819,
-        title: "Sound",
-        finding: false,
+        screen: Rect(x: 0, y: 0, wide: 691, tall: 900),
+        bar_top: 839,
+        title: "Applications",
+        finding: true,
         typed: "",
-        names: ["Settings", "Calculator"],
-        abouts: ["", "Sums"],
-        places: 2,
+        names: [],
+        abouts: [],
+        places: 0,
         chosen: 2,
         found: [],
         details: [],
@@ -102,20 +96,17 @@ function question_14()
     show "{said_here}"
 end
 
-function question_15()
+function question_14()
     let given_1: Facts = Facts(
-        screen: Rect(x: 1920, y: 0, wide: 1920, tall: 800),
-        bar_top: 739,
+        screen: Rect(x: 0, y: 0, wide: 783, tall: 1440),
+        bar_top: 1379,
         title: "Applications",
         finding: true,
         typed: "",
-        names: ["PDF", "Games"],
-        abouts: [
-            "Sums",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-        ],
-        places: 2,
-        chosen: 2,
+        names: ["Games"],
+        abouts: ["Sums"],
+        places: 1,
+        chosen: 1,
         found: [],
         details: [],
         openers: [],
@@ -126,20 +117,40 @@ function question_15()
     show "{said_here}"
 end
 
-function question_16()
+function question_15()
     let given_1: Facts = Facts(
-        screen: Rect(x: 1920, y: 0, wide: 1600, tall: 800),
-        bar_top: 739,
+        screen: Rect(x: 0, y: 0, wide: 609, tall: 443),
+        bar_top: 382,
         title: "Applications",
         finding: true,
-        typed: "",
-        names: ["Voice Recorder", "Back"],
+        typed: "a thing nobody has",
+        names: [],
+        abouts: [],
+        places: 22,
+        chosen: 1,
+        found: ["Look up \"pho\""],
+        details: ["In Discover"],
+        openers: ["Discover"],
+        accent: 11546730,
+        accent_pale: 16178408,
+    )
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 0, y: 0, wide: 1366, tall: 465),
+        bar_top: 404,
+        title: "Applications",
+        finding: true,
+        typed: "été",
+        names: ["Books"],
         abouts: [
-            "",
             "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
         ],
-        places: 2,
-        chosen: 1,
+        places: 22,
+        chosen: 3,
         found: [],
         details: [],
         openers: [],
@@ -183,6 +194,213 @@ end
 
 function question_18()
     let given_1: Facts = Facts(
+        screen: Rect(x: -1280, y: -200, wide: 1024, tall: 1080),
+        bar_top: 819,
+        title: "Applications",
+        finding: true,
+        typed: "  calc ",
+        names: ["Sound Editor"],
+        abouts: [""],
+        places: 19,
+        chosen: 4,
+        found: [
+            "Holiday 2026.jpg",
+            "A note about the garden and what to plant where along the long wall next spring, if it ever stops raining",
+            "Ann Smith",
+        ],
+        details: [
+            "Photo  ·  Theos storage / Photos / Summer",
+            "Note  ·  the line that has the words in it, which may be as long as a line of a note is, and longer than the menu is wide",
+            "Person",
+        ],
+        openers: ["Photos", "Notes", "Contacts"],
+        accent: 3108832,
+        accent_pale: 14411771,
+    )
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 1920, y: 0, wide: 1920, tall: 505),
+        bar_top: 444,
+        title: "Applications",
+        finding: true,
+        typed: "  calc ",
+        names: ["Writer", "Écoute la musique", "Books"],
+        abouts: [
+            "Write letters and anything else with words, pictures and tables in it, and print it",
+            "Look at your photos",
+            "Look at your photos",
+        ],
+        places: 19,
+        chosen: 6,
+        found: [
+            "Look up \"pho\"",
+            "A note about the garden and what to plant where along the long wall next spring, if it ever stops raining",
+            "Ann Smith",
+            "Look up \"pho\"",
+            "Look up \"pho\"",
+            "Look up \"pho\"",
+        ],
+        details: [
+            "In Discover",
+            "Note  ·  the line that has the words in it, which may be as long as a line of a note is, and longer than the menu is wide",
+            "Person",
+            "In Discover",
+            "In Discover",
+            "In Discover",
+        ],
+        openers: ["Discover", "Notes", "Contacts", "Discover", "Discover", "Discover"],
+        accent: 11546730,
+        accent_pale: 14411771,
+    )
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: Facts = told_1()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: Facts = told_2()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: Facts = told_3()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: Facts = told_4()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Facts = told_5()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Facts = told_6()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Facts = told_7()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Facts = told_8()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Facts = told_9()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Facts = told_10()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: Facts = told_11()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: Facts = told_12()
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 1920, y: 0, wide: 509, tall: 1440),
+        bar_top: 1379,
+        title: "My programs",
+        finding: false,
+        typed: "",
+        names: ["Écoute la musique"],
+        abouts: [""],
+        places: 1,
+        chosen: 1,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 11546730,
+        accent_pale: 14411771,
+    )
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 0, y: 0, wide: 1920, tall: 666),
+        bar_top: 605,
+        title: "Applications",
+        finding: true,
+        typed: "été",
+        names: [],
+        abouts: [],
+        places: 22,
+        chosen: 3,
+        found: ["Holiday 2026.jpg", "Look up \"pho\""],
+        details: ["Photo  ·  Theos storage / Photos / Summer", "In Discover"],
+        openers: ["Photos", "Discover"],
+        accent: 11546730,
+        accent_pale: 16178408,
+    )
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 0, y: 0, wide: 1600, tall: 555),
+        bar_top: 494,
+        title: "Applications",
+        finding: true,
+        typed: "a thing nobody has",
+        names: ["Photos", "Sound Editor", "Voice Recorder"],
+        abouts: [
+            "Sums",
+            "Write letters and anything else with words, pictures and tables in it, and print it",
+            "Look at your photos",
+        ],
+        places: 23,
+        chosen: 6,
+        found: ["Ann Smith"],
+        details: ["Person"],
+        openers: ["Contacts"],
+        accent: 3108832,
+        accent_pale: 14411771,
+    )
+    let said_here = laid(given_1)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: Facts = Facts(
         screen: Rect(x: -1280, y: 1080, wide: 1366, tall: 600),
         bar_top: 1619,
         title: "Applications",
@@ -202,229 +420,20 @@ function question_18()
         accent: 11546730,
         accent_pale: 14411771,
     )
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_19()
-    let given_1: Facts = Facts(
-        screen: Rect(x: 0, y: 0, wide: 1600, tall: 900),
-        bar_top: 839,
-        title: "Applications",
-        finding: true,
-        typed: "pho",
-        names: [
-            "Calculator",
-            "Books",
-            "Photos",
-            "Notes",
-            "Écoute la musique",
-            "Écoute la musique",
-            "Spreadsheets",
-        ],
-        abouts: [
-            "",
-            "Look at your photos",
-            "Look at your photos",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Look at your photos",
-            "Sums",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-        ],
-        places: 19,
-        chosen: 8,
-        found: ["Ann Smith", "Look up \"pho\"", "Holiday 2026.jpg"],
-        details: ["Person", "In Discover", "Photo  ·  Theos storage / Photos / Summer"],
-        openers: ["Contacts", "Discover", "Photos"],
-        accent: 11546730,
-        accent_pale: 14411771,
-    )
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_20()
-    let given_1: Facts = Facts(
-        screen: Rect(x: 0, y: 0, wide: 800, tall: 413),
-        bar_top: 352,
-        title: "Applications",
-        finding: true,
-        typed: "",
-        names: [
-            "Experiments",
-            "Spreadsheets",
-            "Videos",
-            "Music",
-            "Books",
-            "Games",
-            "Mail",
-            "Paint",
-            "Notes",
-            "Writer",
-            "Paint",
-            "Books",
-            "Experiments",
-            "Mail",
-            "Écoute la musique",
-            "PDF",
-        ],
-        abouts: [
-            "Look at your photos",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "Look at your photos",
-            "Sums",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "",
-            "Look at your photos",
-            "Look at your photos",
-            "",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "Look at your photos",
-        ],
-        places: 16,
-        chosen: 14,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 11546730,
-        accent_pale: 16178408,
-    )
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_21()
-    let given_1: Facts = told_1()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_22()
-    let given_1: Facts = told_2()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_23()
-    let given_1: Facts = told_3()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: Facts = told_4()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: Facts = told_5()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: Facts = told_6()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: Facts = told_7()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: Facts = told_8()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: Facts = told_9()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_30()
-    let given_1: Facts = told_10()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_31()
-    let given_1: Facts = told_11()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_32()
-    let given_1: Facts = told_12()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_33()
-    let given_1: Facts = told_13()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_34()
-    let given_1: Facts = Facts(
-        screen: Rect(x: 0, y: -200, wide: 711, tall: 589),
-        bar_top: 328,
-        title: "Applications",
-        finding: true,
-        typed: "a thing nobody has",
-        names: [],
-        abouts: [],
-        places: 22,
-        chosen: 5,
-        found: [
-            "Look up \"pho\"",
-            "Look up \"pho\"",
-            "Holiday 2026.jpg",
-            "Look up \"pho\"",
-            "Holiday 2026.jpg",
-            "Holiday 2026.jpg",
-            "Holiday 2026.jpg",
-            "Ann Smith",
-        ],
-        details: [
-            "In Discover",
-            "In Discover",
-            "Photo  ·  Theos storage / Photos / Summer",
-            "In Discover",
-            "Photo  ·  Theos storage / Photos / Summer",
-            "Photo  ·  Theos storage / Photos / Summer",
-            "Photo  ·  Theos storage / Photos / Summer",
-            "Person",
-        ],
-        openers: [
-            "Discover",
-            "Discover",
-            "Photos",
-            "Discover",
-            "Photos",
-            "Photos",
-            "Photos",
-            "Contacts",
-        ],
-        accent: 11546730,
-        accent_pale: 14411771,
-    )
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function question_35()
+function question_36()
+    let long_1: list of text = [
+        "In Discover",
+        "Person",
+        "Note  ·  the line that has the words in it, which may be as long as a line of a note is, and longer than the menu is wide",
+        "In Discover",
+        "Photo  ·  Theos storage / Photos / Summer",
+        "Photo  ·  Theos storage / Photos / Summer",
+        "Photo  ·  Theos storage / Photos / Summer",
+    ]
     let given_1: Facts = Facts(
         screen: Rect(x: 1920, y: -200, wide: 784, tall: 448),
         bar_top: 187,
@@ -449,15 +458,7 @@ function question_35()
             "Holiday 2026.jpg",
             "Holiday 2026.jpg",
         ],
-        details: [
-            "In Discover",
-            "Person",
-            "Note  ·  the line that has the words in it, which may be as long as a line of a note is, and longer than the menu is wide",
-            "In Discover",
-            "Photo  ·  Theos storage / Photos / Summer",
-            "Photo  ·  Theos storage / Photos / Summer",
-            "Photo  ·  Theos storage / Photos / Summer",
-        ],
+        details: long_1,
         openers: ["Discover", "Contacts", "Notes", "Discover", "Photos", "Photos", "Photos"],
         accent: 11546730,
         accent_pale: 16178408,
@@ -466,137 +467,753 @@ function question_35()
     show "{said_here}"
 end
 
-function question_36()
-    let given_1: Facts = Facts(
-        screen: Rect(x: 0, y: 1080, wide: 1366, tall: 418),
-        bar_top: 1437,
-        title: "Applications",
-        finding: true,
-        typed: "a thing nobody has",
-        names: [],
-        abouts: [],
-        places: 20,
-        chosen: 5,
-        found: [
-            "A note about the garden and what to plant where along the long wall next spring, if it ever stops raining",
-            "Ann Smith",
-            "Ann Smith",
-            "Look up \"pho\"",
-            "Ann Smith",
-            "A note about the garden and what to plant where along the long wall next spring, if it ever stops raining",
-            "Ann Smith",
-            "Look up \"pho\"",
-            "Look up \"pho\"",
-        ],
-        details: [
-            "Note  ·  the line that has the words in it, which may be as long as a line of a note is, and longer than the menu is wide",
-            "Person",
-            "Person",
-            "In Discover",
-            "Person",
-            "Note  ·  the line that has the words in it, which may be as long as a line of a note is, and longer than the menu is wide",
-            "Person",
-            "In Discover",
-            "In Discover",
-        ],
-        openers: [
-            "Notes",
-            "Contacts",
-            "Contacts",
-            "Discover",
-            "Contacts",
-            "Notes",
-            "Contacts",
-            "Discover",
-            "Discover",
-        ],
-        accent: 3108832,
-        accent_pale: 16178408,
-    )
-    let said_here = laid(given_1)
+function question_37()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 353,
+            b: 775,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 3,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 353,
+            b: 775,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 152,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 7,
+            a: 379,
+            b: 797,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Games",
+            big: true,
+            strong: true,
+        ),
+        Stroke(
+            kind: 2,
+            a: 373,
+            b: 835,
+            c: 120,
+            d: 106,
+            e: 16,
+            f: 200,
+            shade: 16178408,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 50,
+            a: 401,
+            b: 843,
+            c: 0,
+            d: 0,
+            e: 1,
+            f: 0,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 8,
+            a: 433,
+            b: 911,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Photos",
+            big: false,
+            strong: true,
+        ),
+        Stroke(
+            kind: 0,
+            a: 377,
+            b: 961,
+            c: 612,
+            d: 1,
+            e: 0,
+            f: 0,
+            shade: 14607082,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+    ]
+    let given_2: whole = 586
+    let given_3: whole = 973
+    let given_4: text = "Photos"
+    let given_5: truth = false
+    let given_6: truth = true
+    let given_7: whole = 1843240
+    said_at(change handed_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "done"
+    show "{handed_1}"
+end
+
+function question_38()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 630,
+            b: 1135,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 3,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 630,
+            b: 1135,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 152,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 7,
+            a: 656,
+            b: 1157,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Sound",
+            big: true,
+            strong: true,
+        ),
+        Stroke(
+            kind: 2,
+            a: 650,
+            b: 1195,
+            c: 120,
+            d: 106,
+            e: 16,
+            f: 200,
+            shade: 16178408,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 50,
+            a: 678,
+            b: 1203,
+            c: 0,
+            d: 0,
+            e: 1,
+            f: 0,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 8,
+            a: 710,
+            b: 1271,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Discover",
+            big: false,
+            strong: true,
+        ),
+        Stroke(
+            kind: 0,
+            a: 654,
+            b: 1321,
+            c: 612,
+            d: 1,
+            e: 0,
+            f: 0,
+            shade: 14607082,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+    ]
+    let given_2: whole = 666
+    let given_3: whole = 1333
+    let given_4: text = "Discover"
+    let given_5: truth = false
+    let given_6: truth = true
+    let given_7: whole = 1843240
+    said_at(change handed_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "done"
+    show "{handed_1}"
+end
+
+function question_39()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 182,
+            b: 575,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 3,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 182,
+            b: 575,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 152,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 7,
+            a: 208,
+            b: 597,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Sound",
+            big: true,
+            strong: true,
+        ),
+        Stroke(
+            kind: 2,
+            a: 202,
+            b: 635,
+            c: 120,
+            d: 106,
+            e: 16,
+            f: 200,
+            shade: 16178408,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 50,
+            a: 230,
+            b: 643,
+            c: 0,
+            d: 0,
+            e: 1,
+            f: 0,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 8,
+            a: 262,
+            b: 711,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Experiments",
+            big: false,
+            strong: true,
+        ),
+        Stroke(
+            kind: 0,
+            a: 206,
+            b: 761,
+            c: 612,
+            d: 1,
+            e: 0,
+            f: 0,
+            shade: 14607082,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 7,
+            a: 462,
+            b: 773,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Experiments",
+            big: false,
+            strong: true,
+        ),
+    ]
+    let given_2: whole = 562
+    let given_3: whole = 773
+    let given_4: text = ""
+    let given_5: truth = false
+    let given_6: truth = false
+    let given_7: whole = 6318196
+    said_at(change handed_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "done"
+    show "{handed_1}"
+end
+
+function question_40()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 353,
+            b: 775,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 3,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 353,
+            b: 775,
+            c: 660,
+            d: 230,
+            e: 24,
+            f: 152,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 7,
+            a: 379,
+            b: 797,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Games",
+            big: true,
+            strong: true,
+        ),
+        Stroke(
+            kind: 2,
+            a: 373,
+            b: 835,
+            c: 120,
+            d: 106,
+            e: 16,
+            f: 200,
+            shade: 16178408,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 50,
+            a: 401,
+            b: 843,
+            c: 0,
+            d: 0,
+            e: 1,
+            f: 0,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 8,
+            a: 433,
+            b: 911,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Photos",
+            big: false,
+            strong: true,
+        ),
+        Stroke(
+            kind: 0,
+            a: 377,
+            b: 961,
+            c: 612,
+            d: 1,
+            e: 0,
+            f: 0,
+            shade: 14607082,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 7,
+            a: 586,
+            b: 973,
+            c: 0,
+            d: 0,
+            e: 0,
+            f: 0,
+            shade: 1843240,
+            words: "Photos",
+            big: false,
+            strong: true,
+        ),
+    ]
+    let given_2: whole = 646
+    let given_3: whole = 973
+    let given_4: text = "Look at your photos"
+    let given_5: truth = false
+    let given_6: truth = false
+    let given_7: whole = 6318196
+    said_at(change handed_1, given_2, given_3, given_4, given_5, given_6, given_7)
+    show "done"
+    show "{handed_1}"
+end
+
+function question_41()
+    let given_1: whole = 4
+    let given_2: whole = 223
+    let given_3: whole = 36
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
     show "{said_here}"
 end
 
-function question_37()
-    let given_1: Facts = Facts(
-        screen: Rect(x: -1280, y: 0, wide: 503, tall: 768),
-        bar_top: 707,
-        title: "Games",
+function question_42()
+    let given_1: whole = 4
+    let given_2: whole = 26
+    let given_3: whole = 477
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 4
+    let given_2: whole = 26
+    let given_3: whole = 637
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 4
+    let given_2: whole = 395
+    let given_3: whole = 79
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 4
+    let given_2: whole = 421
+    let given_3: whole = 36
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 4
+    let given_2: whole = 426
+    let given_3: whole = 55
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 4
+    let given_2: whole = 488
+    let given_3: whole = 41
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 4
+    let given_2: whole = 600
+    let given_3: whole = 63
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: whole = 4
+    let given_2: whole = 666
+    let given_3: whole = -3
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: whole = 4
+    let given_2: whole = 709
+    let given_3: whole = 41
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: whole = 4
+    let given_2: whole = 709
+    let given_3: whole = 62
+    let given_4: whole = 7
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 6318196
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: whole = 4
+    let given_2: whole = -36
+    let given_3: whole = 41
+    let given_4: whole = 5
+    let given_5: whole = 0
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 16448509
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = ""
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "Sums"
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = "Look a..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = "Look at your photos"
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = "Everything the computer..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = "Write letters and anyth..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = "Write letters and anything else with words..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = "Everything the computer keeps, in folders: copy,..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: text = "Everything the computer keeps, in folders: copy, ..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: text = "Write letters and anything else with words, pictu..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: text = "Write letters and anything else with words, pictur..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: text = "Write letters and anything else with words, pictures ..."
+    let given_2: truth = false
+    let given_3: truth = false
+    let said_here = wide_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function told_7() returns Facts
+    return Facts(
+        screen: Rect(x: -1280, y: 0, wide: 1600, tall: 696),
+        bar_top: 635,
+        title: "Sound",
         finding: false,
         typed: "",
-        names: [
-            "Spreadsheets",
-            "Sound Editor",
-            "Notes",
-            "Mail",
-            "PDF",
-            "Voice Recorder",
-            "Music",
-            "Back",
-            "Games",
-            "Sound Editor",
-            "Back",
-            "Text Editor",
-            "Games",
-            "Text Editor",
-            "Files",
-            "Sound Editor",
-            "Text Editor",
-            "Calendar",
-            "Mail",
-            "Paint",
-            "Books",
-            "Settings",
-            "Paint",
-        ],
-        abouts: [
-            "",
-            "Look at your photos",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Sums",
-            "Look at your photos",
-            "Sums",
-            "Look at your photos",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Look at your photos",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Look at your photos",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "",
-            "",
-            "Everything the computer keeps, in folders: copy, move, rename, and put things on a USB drive",
-            "Look at your photos",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-            "Sums",
-            "Write letters and anything else with words, pictures and tables in it, and print it",
-        ],
-        places: 23,
-        chosen: 20,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 11546730,
-        accent_pale: 16178408,
-    )
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function told_13() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: -200, wide: 1024, tall: 1440),
-        bar_top: 1179,
-        title: "Applications",
-        finding: true,
-        typed: "  ",
         names: [],
         abouts: [],
         places: 0,
         chosen: 1,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 3108832,
+        accent_pale: 14411771,
+    )
+end
+
+function told_10() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 0, wide: 1600, tall: 600),
+        bar_top: 539,
+        title: "Applications",
+        finding: true,
+        typed: "",
+        names: [],
+        abouts: [],
+        places: 0,
+        chosen: 2,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 3108832,
+        accent_pale: 14411771,
+    )
+end
+
+function told_5() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 0, wide: 1920, tall: 1440),
+        bar_top: 1379,
+        title: "Games",
+        finding: false,
+        typed: "",
+        names: [],
+        abouts: [],
+        places: 0,
+        chosen: 2,
         found: [],
         details: [],
         openers: [],
@@ -605,9 +1222,47 @@ function told_13() returns Facts
     )
 end
 
-function told_10() returns Facts
+function told_1() returns Facts
     return Facts(
-        screen: Rect(x: -1280, y: -200, wide: 1600, tall: 800),
+        screen: Rect(x: 0, y: 0, wide: 2560, tall: 649),
+        bar_top: 588,
+        title: "Games",
+        finding: false,
+        typed: "",
+        names: [],
+        abouts: [],
+        places: 0,
+        chosen: 2,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 3108832,
+        accent_pale: 14411771,
+    )
+end
+
+function told_2() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 0, wide: 2560, tall: 900),
+        bar_top: 839,
+        title: "Sound",
+        finding: false,
+        typed: "",
+        names: [],
+        abouts: [],
+        places: 0,
+        chosen: 2,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 11546730,
+        accent_pale: 16178408,
+    )
+end
+
+function told_11() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 0, wide: 545, tall: 600),
         bar_top: 539,
         title: "Applications",
         finding: true,
@@ -620,125 +1275,11 @@ function told_10() returns Facts
         details: [],
         openers: [],
         accent: 11546730,
-        accent_pale: 16178408,
-    )
-end
-
-function told_7() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: -200, wide: 1920, tall: 768),
-        bar_top: 507,
-        title: "Applications",
-        finding: true,
-        typed: "",
-        names: [],
-        abouts: [],
-        places: 0,
-        chosen: 1,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 3108832,
-        accent_pale: 16178408,
-    )
-end
-
-function told_8() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: -200, wide: 800, tall: 487),
-        bar_top: 226,
-        title: "Applications",
-        finding: true,
-        typed: "",
-        names: [],
-        abouts: [],
-        places: 0,
-        chosen: 1,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 11546730,
         accent_pale: 14411771,
     )
 end
 
-function told_4() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: 0, wide: 1024, tall: 768),
-        bar_top: 707,
-        title: "Applications",
-        finding: true,
-        typed: "",
-        names: [],
-        abouts: [],
-        places: 0,
-        chosen: 2,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 3108832,
-        accent_pale: 16178408,
-    )
-end
-
-function told_9() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: 0, wide: 2560, tall: 800),
-        bar_top: 739,
-        title: "Applications",
-        finding: true,
-        typed: "  ",
-        names: [],
-        abouts: [],
-        places: 0,
-        chosen: 2,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 11546730,
-        accent_pale: 16178408,
-    )
-end
-
-function told_5() returns Facts
-    return Facts(
-        screen: Rect(x: 0, y: -200, wide: 1366, tall: 697),
-        bar_top: 436,
-        title: "Applications",
-        finding: true,
-        typed: "",
-        names: [],
-        abouts: [],
-        places: 0,
-        chosen: 1,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 11546730,
-        accent_pale: 14411771,
-    )
-end
-
-function told_6() returns Facts
-    return Facts(
-        screen: Rect(x: 0, y: 0, wide: 1600, tall: 768),
-        bar_top: 707,
-        title: "Applications",
-        finding: true,
-        typed: "été",
-        names: [],
-        abouts: [],
-        places: 17,
-        chosen: 1,
-        found: [],
-        details: [],
-        openers: [],
-        accent: 3108832,
-        accent_pale: 16178408,
-    )
-end
-
-function told_2() returns Facts
+function told_12() returns Facts
     return Facts(
         screen: Rect(x: 0, y: 0, wide: 548, tall: 768),
         bar_top: 707,
@@ -757,7 +1298,7 @@ function told_2() returns Facts
     )
 end
 
-function told_1() returns Facts
+function told_8() returns Facts
     return Facts(
         screen: Rect(x: 0, y: 0, wide: 848, tall: 800),
         bar_top: 739,
@@ -776,11 +1317,11 @@ function told_1() returns Facts
     )
 end
 
-function told_11() returns Facts
+function told_6() returns Facts
     return Facts(
-        screen: Rect(x: 1920, y: -200, wide: 1366, tall: 1440),
-        bar_top: 1179,
-        title: "My programs",
+        screen: Rect(x: 1920, y: 0, wide: 1366, tall: 768),
+        bar_top: 707,
+        title: "Games",
         finding: false,
         typed: "",
         names: [],
@@ -790,34 +1331,34 @@ function told_11() returns Facts
         found: [],
         details: [],
         openers: [],
-        accent: 11546730,
-        accent_pale: 16178408,
-    )
-end
-
-function told_12() returns Facts
-    return Facts(
-        screen: Rect(x: 1920, y: 0, wide: 1920, tall: 1440),
-        bar_top: 1379,
-        title: "Games",
-        finding: false,
-        typed: "",
-        names: ["Photos"],
-        abouts: [""],
-        places: 1,
-        chosen: 2,
-        found: [],
-        details: [],
-        openers: [],
         accent: 3108832,
-        accent_pale: 16178408,
+        accent_pale: 14411771,
     )
 end
 
 function told_3() returns Facts
     return Facts(
-        screen: Rect(x: 1920, y: 1080, wide: 800, tall: 1440),
-        bar_top: 2459,
+        screen: Rect(x: 1920, y: 0, wide: 633, tall: 800),
+        bar_top: 739,
+        title: "Sound",
+        finding: false,
+        typed: "",
+        names: [],
+        abouts: [],
+        places: 0,
+        chosen: 2,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 3108832,
+        accent_pale: 14411771,
+    )
+end
+
+function told_9() returns Facts
+    return Facts(
+        screen: Rect(x: 1920, y: 0, wide: 800, tall: 1080),
+        bar_top: 1019,
         title: "Games",
         finding: false,
         typed: "",
@@ -830,5 +1371,24 @@ function told_3() returns Facts
         openers: [],
         accent: 11546730,
         accent_pale: 14411771,
+    )
+end
+
+function told_4() returns Facts
+    return Facts(
+        screen: Rect(x: 1920, y: 0, wide: 800, tall: 600),
+        bar_top: 539,
+        title: "Games",
+        finding: false,
+        typed: "",
+        names: [],
+        abouts: [],
+        places: 0,
+        chosen: 1,
+        found: [],
+        details: [],
+        openers: [],
+        accent: 3108832,
+        accent_pale: 16178408,
     )
 end

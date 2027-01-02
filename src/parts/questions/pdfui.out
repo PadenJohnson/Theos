@@ -1,242 +1,320 @@
-1: 0
-2: 0
+1: 1
+2: 1
 3: 0
-4: 0
+4: 1
 5: 0
-6: 0
+6: 1
 7: 0
 8: 0
-9: 0
-10: 2
-11: 0
-12: 0
-13: 1
-14: 1
-15: 3
-16: Corners(a: 3.40282346638529e38, b: 3.40282346638529e38, c: -3.40282346638529e38, d: -3.40282346638529e38)
-17: Corners(a: 3.40282346638529e38, b: 3.40282346638529e38, c: -3.40282346638529e38, d: -3.40282346638529e38)
-18: Corners(a: 465.558990478516, b: 135.615997314453, c: 473.259002685547, d: 117.416000366211)
-19: Corners(a: 669.232971191406, b: 749.469970703125, c: 676.932983398438, d: 714.469970703125)
-20: Corners(a: 675.432983398438, b: 222.656005859375, c: 682.032958984375, d: 192.656005859375)
-21: Corners(a: 344.942993164062, b: 709.361022949219, c: 350.442993164062, d: 684.361022949219)
-22: Corners(a: 514.364013671875, b: 188.703994750977, c: 529.764038085938, d: 120.103996276855)
-23: Corners(a: 625.960998535156, b: 147.57600402832, c: 658.960998535156, d: 117.57600402832)
-24: Corners(a: 83.2929992675781, b: 549.036987304688, c: 150.667999267578, d: 487.786987304688)
-25: Corners(a: 291.959991455078, b: 177.628997802734, c: 324.959991455078, d: 147.628997802734)
-26: Corners(a: 254.151000976562, b: 98.9089965820312, c: 300.351013183594, d: 80.7089996337891)
-27: Corners(a: 238.419006347656, b: 591.100036621094, c: 244.379913330078, d: 577.010620117188)
-28: Corners(a: 699.776977539062, b: 786.848999023438, c: 713.609497070312, d: 780.309997558594)
-29: Corners(a: 21.2409992218018, b: 37.5130004882812, c: 92.4274978637695, d: 3.86119985580444)
-30: Corners(a: 684.968994140625, b: 29.4270000457764, c: 652.218994140625, d: 858.593017578125)
-31: Corners(a: 568.684020996094, b: 210.436004638672, c: 573.502014160156, d: 219.557006835938)
-32: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 0, page: 1)
-33: View(fitted: false, size: 0.811999976634979, down: 516, strip_down: 150, page: 2)
-34: View(fitted: true, size: 2.56700015068054, down: 442, strip_down: 0, page: 2)
-35: View(fitted: true, size: 2.75200009346008, down: 0, strip_down: 0, page: 1)
-36: [Button(which: 1, x: 20, y: 65, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 101, y: 65, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 165, y: 65, wide: 84, tall: 34, label: "Sa ... (1828 letters, 443b0b68d32107e7)
-37: [Button(which: 1, x: 117, y: 8, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 198, y: 8, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 262, y: 8, wide: 84, tall: 34, label: "Save ... (1820 letters, 174ee4b00fefe72c)
-38: [Button(which: 1, x: 135, y: 31, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 216, y: 31, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 135, y: 76, wide: 84, tall: 34, label: "S ... (1832 letters, ada5aede8867d0e1)
-39: [Button(which: 1, x: 298, y: 9, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 379, y: 9, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 298, y: 54, wide: 84, tall: 34, label: "Sav ... (1829 letters, 5e05b1e2e78c6674)
-40: [Button(which: 1, x: 98, y: 22, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 179, y: 22, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 243, y: 22, wide: 84, tall: 34, label: "Sa ... (1821 letters, 19085168c1509515)
-41: [Button(which: 1, x: 137, y: 7, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 218, y: 7, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 282, y: 7, wide: 84, tall: 34, label: "Save ... (1806 letters, 73b096338b9a298c)
-42: [Button(which: 1, x: 138, y: 88, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 219, y: 88, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 138, y: 133, wide: 84, tall: 34, label: " ... (1834 letters, 199c0c0b71f2ca3c)
-43: [Button(which: 1, x: 161, y: 17, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 242, y: 17, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 306, y: 17, wide: 84, tall: 34, label: "S ... (1828 letters, a3283a71ba8912a6)
-44: [Button(which: 1, x: 238, y: 30, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 319, y: 30, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 383, y: 30, wide: 84, tall: 34, label: "S ... (1817 letters, 3234d53a6e64d7b1)
-45: [Button(which: 1, x: 33, y: 31, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 114, y: 31, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 178, y: 31, wide: 84, tall: 34, label: "Sa ... (1811 letters, ef6e90a04c52df60)
-46: [Button(which: 1, x: 256, y: 66, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 337, y: 66, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 401, y: 66, wide: 84, tall: 34, label: "S ... (1834 letters, 116470e8f60b0655)
-47: [Button(which: 1, x: 265, y: 28, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 346, y: 28, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 265, y: 73, wide: 84, tall: 34, label: "S ... (1832 letters, f07a6df3c818d838)
-48: 96
-49: 321
-50: 636
-51: 726
-52: 456
-53: 96
-54: 546
-55: 276
-56: 141
-57: 96
-58: 96
-59: 591
-60: [Stroke(kind: 0, a: 10, b: 58, c: 2158, d: 82, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 160, b: 154, c: 2008, d: -42, e: 0, f: 0, shade: 0, words: "", big ... (12653 letters, 6c3f77189e05e58a)
-61: [Stroke(kind: 0, a: 86, b: 161, c: 1359, d: 81, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 236, b: 257, c: 1209, d: -43, e: 0, f: 0, shade: 0, words: "", bi ... (10871 letters, 720a2bc6acf16636)
-62: [Stroke(kind: 0, a: 154, b: 112, c: 2589, d: 95, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 304, b: 208, c: 2439, d: -29, e: 0, f: 0, shade: 0, words: "", b ... (12753 letters, 320f35fa46f2569d)
-63: [Stroke(kind: 0, a: 279, b: 162, c: 140, d: 454, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 429, b: 1023, c: -10, d: -435, e: 0, f: 0, shade: 0, words: "",  ... (12658 letters, c05db45bcaaab9db)
-64: [Stroke(kind: 0, a: 205, b: 139, c: 1304, d: 341, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 355, b: 280, c: 1154, d: 172, e: 0, f: 0, shade: 0, words: "",  ... (11236 letters, ddc25d646abbca0c)
-65: View(fitted: true, size: 4, down: 0, strip_down: 0, page: 1)
-66: View(fitted: true, size: 2.5, down: 1172, strip_down: 75, page: 4)
-67: View(fitted: true, size: 2.5, down: 41, strip_down: 31, page: 1)
-68: View(fitted: false, size: 0.805999994277954, down: 349, strip_down: 0, page: 1)
-69: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 0, page: 1)
-70: View(fitted: true, size: 2.75200009346008, down: 0, strip_down: 75, page: 3)
-71: -1
-72: -1
-73: 1344060
-74: 1981610
-75: 13114910
-76: 16768000
-77: 16768000
-78: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 8d865b2c17f92cb2)
-79: Step(heard: true, view: View(fitted: false, size: 0.5, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: 0, n ... (295 letters, f5d32dd62817e513)
-80: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, e710fe0541e13db1)
-81: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, adaa7c1a5c7f86dd)
-82: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 63b4d44a55c820f1)
-83: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 124e2c50b4867c23)
-84: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 1d603930b3341d79)
-85: Step(heard: false, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages ... (301 letters, 5941fef8c115127a)
-86: Step(heard: false, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages ... (301 letters, 5941fef8c115127a)
-87: Step(heard: true, view: View(fitted: false, size: 0.5, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 2, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: 1, n ... (294 letters, 162c320b74835460)
-88: Step(heard: false, view: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 150, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: false, percent: 265, page: ... (310 letters, 5b2091c2ed0d41f2)
-89: Step(heard: true, view: View(fitted: true, size: 2.08500003814697, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: true, changed: false, percent: 209, page: 1, ... (307 letters, 12a8950962de553c)
-90: Step(heard: true, view: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 150, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: false, percent: 265, page:  ... (310 letters, 16d8ebd165604c8e)
-91: Step(heard: true, view: View(fitted: false, size: 3.61899995803833, down: 14513, strip_down: 0, page: 4), outcome: Outcome(shown: Shown(tool: 1, ink: 4, fitted: false, changed: true, percent: 362, pag ... (311 letters, 8833d3323c6eba01)
-92: Step(heard: true, view: View(fitted: false, size: 2.5, down: 1172, strip_down: 75, page: 4), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: false, changed: false, percent: 250, page: 4, pages: ... (301 letters, a79f8dce0b9456dc)
-93: Step(heard: true, view: View(fitted: true, size: 0.200000002980232, down: 536, strip_down: 150, page: 5), outcome: Outcome(shown: Shown(tool: 3, ink: 1, fitted: true, changed: true, percent: 20, page: ... (311 letters, cda92a3a9305abd3)
-94: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 811, strip_down: 414, page: 5), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page ... (311 letters, fd63bb7401732a5e)
-95: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 811, strip_down: 264, page: 4), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page ... (311 letters, fa9ee71bcb568402)
-96: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page: 3, ... (307 letters, e5aecfd0ed661a19)
-97: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 188, strip_down: 0, page: 2), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page:  ... (309 letters, 23826cf7a3d8d937)
-98: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 811, strip_down: 264, page: 4), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page ... (311 letters, fa9ee71bcb568402)
-99: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 188, strip_down: 0, page: 2), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page:  ... (309 letters, 23826cf7a3d8d937)
-100: Step(heard: true, view: View(fitted: false, size: 0.922999978065491, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 2, ink: 5, fitted: false, changed: false, percent: 92, page:  ... (308 letters, 7f704759d3247940)
-101: Laid(size: 2.5, tall: 20, pages: [], small: [])
-102: Laid(size: 0.5, tall: 436, pages: [Rect(x: 733, y: 262, wide: 306, tall: 396)], small: [Rect(x: 222, y: -4253, wide: 122, tall: 136)])
-103: Laid(size: 0.200000002980232, tall: 162, pages: [Rect(x: 307, y: 463, wide: 158, tall: 122)], small: [Rect(x: 151, y: 303, wide: 122, tall: 136)])
-104: Laid(size: 1.68430554866791, tall: 4790, pages: [Rect(x: 559, y: 119, wide: 1030, tall: 1333), Rect(x: 559, y: 1472, wide: 1030, tall: 1333), Rect(x: 819, y: 2825, wide: 510, tall: 0), Rect(x: 365, y: ... (507 letters, e2e383a8c44dd732)
-105: 0
-106: 1
-107: 0
-108: 0
-109: Begun(does: 7, which: 0, x: 196.246002197266, y: 337.657989501953, size: 1.60000002384186, colour: 1344060)
-110: Begun(does: 2, which: 0, x: 0, y: 0, size: 0, colour: 0)
-111: Begun(does: 4, which: 0, x: 464.302001953125, y: 382.755004882812, size: 14, colour: 1315860)
-112: Begun(does: 8, which: 0, x: 0, y: 0, size: 0, colour: 0)
-113: Begun(does: 4, which: 0, x: 658.177001953125, y: 685.70703125, size: 14, colour: 1981610)
-114: Begun(does: 5, which: 0, x: 0, y: 0, size: 0, colour: 0)
-115: Begun(does: 6, which: 0, x: 0, y: 0, size: 0, colour: 0)
-116: Begun(does: 4, which: 0, x: 673.075012207031, y: 299.907012939453, size: 14, colour: 1315860)
-117: Begun(does: 3, which: 1, x: 0, y: 0, size: 0, colour: 0)
-118: Begun(does: 7, which: 0, x: 530.129028320312, y: 146.908996582031, size: 1.60000002384186, colour: 1981610)
-119: Begun(does: 1, which: 5, x: 0, y: 0, size: 0, colour: 0)
-120: Begun(does: 7, which: 0, x: 133.376998901367, y: 141.02099609375, size: 1.60000002384186, colour: 1981610)
-121: Begun(does: 4, which: 0, x: 585.898010253906, y: 485.198974609375, size: 14, colour: 1344060)
-122: Begun(does: 7, which: 0, x: 259.222991943359, y: 540.330017089844, size: 1.60000002384186, colour: 1315860)
-123: Begun(does: 7, which: 0, x: 366.420989990234, y: 456.923004150391, size: 1.60000002384186, colour: 13114910)
-124: Begun(does: 4, which: 0, x: 693.627014160156, y: 392.079986572266, size: 14, colour: 13114910)
-125: Rect(x: 160, y: 154, wide: 2008, tall: -42)
-126: Rect(x: 257, y: 322, wide: 201, tall: 10)
-127: Rect(x: 275, y: 660, wide: 60, tall: -604)
-128: Rect(x: 438, y: 728, wide: 36, tall: 51)
-129: Rect(x: 238, y: 471, wide: 127, tall: -235)
-130: Rect(x: 277, y: 96, wide: 1473, tall: 485)
-131: Rect(x: 278, y: 627, wide: 82, tall: 209)
-132: Rect(x: 301, y: 286, wide: 327, tall: 51)
-133: Rect(x: 378, y: 164, wide: 533, tall: 471)
-134: Rect(x: 173, y: 120, wide: 1466, tall: 81)
-135: Rect(x: 396, y: 155, wide: 1486, tall: -28)
-136: Rect(x: 405, y: 612, wide: 65, tall: -387)
-137: Rect(x: 231, y: 156, wide: 1263, tall: 108)
-138: Outcome(shown: Shown(tool: 1, ink: 2, fitted: false, changed: true, percent: 20, page: 1, pages: 2, note: "", signing: true, signed: false, written: false), button: 0, ask: 0, value: 0, says: "")
-139: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 100, page: 5, pages: 5, note: "", signing: true, signed: true, written: true), button: 0, ask: 0, value: 0, says: "")
-140: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 22, ask: 14, value: 1, says: "")
-141: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: true, percent: 50, page: 4, pages: 5, note: "", signing: false, signed: true, written: false), button: 0, ask: 1, value: 0, says: "")
-142: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 0, ask: 1, value: 0, says: "")
-143: Outcome(shown: Shown(tool: 4, ink: 3, fitted: true, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 8, ask: 10, value: 0, says: "")
-144: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 23, ask: 20, value: 0, says: "A PDF  ... (225 letters, da05e7b136f0df32)
-145: Outcome(shown: Shown(tool: 5, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 13, ask: 11, value: 0, says: "")
-146: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 26, ask: 18, value: 0, says: "")
-147: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 2, ask: 4, value: 0, says: "")
-148: Outcome(shown: Shown(tool: 4, ink: 2, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 15, ask: 12, value: 2, says: "")
-149: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 0, ask: 2, value: 0, says: "")
-150: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 24, ask: 16, value: 1, says: "A blan ... (225 letters, 615634bd774ef6a3)
-151: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 3, ask: 5, value: 0, says: "")
-152: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 1, ask: 3, value: 0, says: "")
-153: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 10, ask: 11, value: 0, says: "")
-154: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 4, ask: 6, value: 0, says: "")
-155: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 19, ask: 13, value: 270, says: "")
-156: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 20, ask: 13, value: 90, says: "")
-157: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 21, ask: 14, value: -1, says: "")
-158: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: true, percent: 50, page: 4, pages: 5, note: "", signing: false, signed: true, written: false), button: 23, ask: 15, value: 0, says: "Page 4 ... (232 letters, 0637aa386a53fd3d)
-159: Outcome(shown: Shown(tool: 1, ink: 5, fitted: false, changed: false, percent: 189, page: 3, pages: 2, note: "", signing: true, signed: false, written: true), button: 0, ask: 22, value: 0, says: "")
-160: Outcome(shown: Shown(tool: 5, ink: 3, fitted: true, changed: false, percent: 50, page: 2, pages: 0, note: "", signing: false, signed: false, written: true), button: 2, ask: 19, value: 0, says: "Add so ... (217 letters, b62b896ac6e26b88)
-161: Outcome(shown: Shown(tool: 5, ink: 3, fitted: true, changed: false, percent: 50, page: 2, pages: 0, note: "", signing: true, signed: false, written: true), button: 13, ask: 11, value: 0, says: "")
-162: Outcome(shown: Shown(tool: 1, ink: 4, fitted: true, changed: false, percent: 136, page: 1, pages: 0, note: "", signing: false, signed: true, written: false), button: 0, ask: 0, value: 0, says: "")
-163: Outcome(shown: Shown(tool: 1, ink: 4, fitted: true, changed: false, percent: 136, page: 1, pages: 0, note: "", signing: true, signed: true, written: false), button: 0, ask: 0, value: 0, says: "")
-164: Outcome(shown: Shown(tool: 3, ink: 5, fitted: false, changed: false, percent: 91, page: 25, pages: 40, note: "", signing: true, signed: false, written: true), button: 0, ask: 21, value: 0, says: "")
-165: Outcome(shown: Shown(tool: 1, ink: 5, fitted: false, changed: false, percent: 91, page: 25, pages: 40, note: "", signing: false, signed: false, written: true), button: 0, ask: 0, value: 0, says: "")
-166: Outcome(shown: Shown(tool: 5, ink: 2, fitted: false, changed: false, percent: 50, page: 1, pages: 2, note: "Saved", signing: false, signed: true, written: true), button: 0, ask: 23, value: 0, says: "" ... (201 letters, 223e883e3e75b903)
-167: Outcome(shown: Shown(tool: 5, ink: 5, fitted: false, changed: false, percent: 76, page: 1, pages: 40, note: "Saved", signing: true, signed: true, written: false), button: 13, ask: 11, value: 0, says:  ... (203 letters, a26c830db0680df3)
-168: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: true, percent: 59, page: 1, pages: 0, note: "That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds ... (289 letters, abcffd9b80bea98b)
-169: Outcome(shown: Shown(tool: 5, ink: 5, fitted: true, changed: true, percent: 56, page: 3, pages: 2, note: "That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds ... (290 letters, 43767d6933576864)
-170: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: true, percent: 59, page: 1, pages: 0, note: "That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds ... (289 letters, 227c6f295e9c6d5e)
-171: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: true, percent: 59, page: 1, pages: 0, note: "That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds ... (289 letters, 315b18fe0bec46e9)
-172: 100
-173: 100
-174: 0
-175: 0
-176: 23
-177: 50
-178: 101
-179: 103
-180: View(fitted: false, size: 2, down: 41, strip_down: 31, page: 1)
-181: View(fitted: false, size: 0.25, down: 0, strip_down: 0, page: 1)
-182: View(fitted: false, size: 3.125, down: 1462, strip_down: 75, page: 4)
-183: []
-184: []
-185: [[]]
-186: []
-187: [[3.40282346638529e38, 3.40282346638529e38, 3.40282346638529e38, 3.40282346638529e38, 3.40282346638529e38, 3.40282346638529e38]]
-188: []
-189: [[], []]
-190: [[0, 0]]
-191: [[1, -8.22222232818604, 0, 0]]
-192: [[1, -0.0792452841997147, 0, 0]]
-193: [[1, 0, 0, -0.146919429302216]]
-194: [[0.469387769699097, -0.297959178686142, 0, 0, 0.0040816324763, -0.567346930503845, 0.0734693855047226, -0.567346930503845, 1, -0.640816330909729]]
-195: [[0.455149501562119, -0.0498338863253593, 0.913621246814728, -0.265780717134476, 0, -0.488372087478638, 1, 0, 0.531561434268951, -0.342192679643631, 0.392026573419571, -0.378737539052963]]
-196: [[1, -0.224719107151031, 0.0606741569936275, -0.348314613103867, 0.195505619049072, -0.186516851186752, 0.224719107151031, -0.23820224404335, 0.195505619049072, 0, 0, -0.312359541654587], [0.206741571 ... (269 letters, 479ad931ddf5eb24)
-197: [[0.67454069852829, -0.204724416136742, 0, -0.286089241504669, 0.128608927130699, -0.299212604761124, 0.509186327457428, -0.183727040886879, 1, -0.275590538978577, 0.721784770488739, -0.35170602798461 ... (305 letters, 89c5103392125900)
-198: [[0.632947981357574, -0.0953757241368294, 0.0520231202244759, 0, 0.71098268032074, -0.407514452934265, 0.627167642116547, -0.404624283313751, 0.595375716686249, -0.372832357883453, 0, -0.2138728350400 ... (344 letters, 43d82ca283e9a1c5)
-199: [[1, -0.397759109735489], [0.915966391563416, -0.39215686917305, 0.327731102705002, -0.0616246499121189, 0.422969192266464, 0], [0, -0.406162470579147, 0.126050427556038, -0.17086835205555, 0.54341739 ... (346 letters, 3b3e8d900b10974d)
-200: 1
-201: 0
-202: 0
-203: Typed(heard: true, done: false, words: "x7")
-204: Typed(heard: true, done: false, words: "\n日")
-205: Typed(heard: true, done: false, words: "\n\n")
-206: Typed(heard: true, done: true, words: "Hello")
-207: Typed(heard: true, done: false, words: "Hello\n")
-208: Typed(heard: true, done: false, words: "a\n\nbb\nß")
-209: Typed(heard: true, done: false, words: "a\n\nbb\n日")
-210: Typed(heard: true, done: true, words: "")
-211: Typed(heard: true, done: false, words: "\n ")
-212: Typed(heard: true, done: false, words: "\nZ")
-213: Typed(heard: true, done: false, words: "\na")
-214: Typed(heard: false, done: false, words: "two\nlines")
-215: Typed(heard: true, done: false, words: "\né")
-216: Typed(heard: true, done: false, words: "x+")
-217: Typed(heard: true, done: true, words: "")
-218: Typed(heard: true, done: true, words: "\n")
-219: Typed(heard: true, done: false, words: "xpasted words")
-220: Typed(heard: true, done: false, words: "")
-221: Typed(heard: true, done: false, words: "")
-222: View(fitted: true, size: 2.5, down: 41, strip_down: 31, page: 1)
-223: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 0, page: 1)
-224: View(fitted: true, size: 2.55900001525879, down: 0, strip_down: 0, page: 1)
-225: View(fitted: false, size: 1.12900006771088, down: 346, strip_down: 0, page: 1)
-226: View(fitted: true, size: 2.40199995040894, down: 401, strip_down: 300, page: 3)
-227: View(fitted: true, size: 2.5, down: 41, strip_down: 31, page: 1)
-228: View(fitted: false, size: 1.65100002288818, down: 59652, strip_down: 0, page: 1)
-229: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 0, page: 1)
-230: View(fitted: true, size: 2.55900001525879, down: 0, strip_down: 0, page: 1)
-231: View(fitted: false, size: 1.12900006771088, down: 346, strip_down: 0, page: 1)
-232: View(fitted: true, size: 2.60599994659424, down: 597, strip_down: 418, page: 3)
-233: false
-234: false
-235: true
-236: false
-237: false
-238: false
-239: true
-240: true
-241: false
-242: false
+9: Corners(a: 630.013977050781, b: 700.4169921875, c: 634.414001464844, d: 690.016967773438)
+10: Corners(a: 130.529006958008, b: 779.06201171875, c: 137.129013061523, d: 763.462036132812)
+11: Corners(a: 345.890014648438, b: 890.598999023438, c: 350.290008544922, d: 870.598999023438)
+12: Corners(a: 573.406982421875, b: 661.414978027344, c: 573.406982421875, d: 661.414978027344)
+13: Corners(a: 260.627990722656, b: 592, c: 527.838989257812, d: 555.502990722656)
+14: View(fitted: false, size: 4, down: 0, strip_down: 0, page: 1)
+15: View(fitted: true, size: 3.6489999294281, down: 0, strip_down: 0, page: 2)
+16: [Button(which: 1, x: 10, y: 15, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 91, y: 15, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 10, y: 60, wide: 84, tall: 34, label: "Save ... (1811 letters, 1aeddfd023ae0ffd)
+17: [Button(which: 1, x: 32, y: 48, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 32, y: 93, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 32, y: 138, wide: 84, tall: 34, label: "Sav ... (1811 letters, 47751b81c8a7f8d1)
+18: [Button(which: 1, x: 15, y: 19, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 96, y: 19, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 160, y: 19, wide: 84, tall: 34, label: "Sav ... (1809 letters, 408f3ec86e89cc27)
+19: [Button(which: 1, x: 72, y: 91, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 153, y: 91, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 72, y: 136, wide: 84, tall: 34, label: "Sa ... (1817 letters, 80bec31a85f0e019)
+20: [Button(which: 1, x: 20, y: 65, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 101, y: 65, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 165, y: 65, wide: 84, tall: 34, label: "Sa ... (1828 letters, 443b0b68d32107e7)
+21: [Button(which: 1, x: 135, y: 31, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 216, y: 31, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 135, y: 76, wide: 84, tall: 34, label: "S ... (1832 letters, ada5aede8867d0e1)
+22: [Button(which: 1, x: 182, y: 8, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 263, y: 8, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 327, y: 8, wide: 84, tall: 34, label: "Save ... (1824 letters, d54639d31d456663)
+23: [Button(which: 1, x: 185, y: 13, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 266, y: 13, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 330, y: 13, wide: 84, tall: 34, label: "S ... (1828 letters, f035f77a197b87d6)
+24: [Button(which: 1, x: 196, y: 76, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 277, y: 76, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 341, y: 76, wide: 84, tall: 34, label: "S ... (1828 letters, 29fc4683baa7c523)
+25: [Button(which: 1, x: 35, y: 49, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 116, y: 49, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 35, y: 94, wide: 84, tall: 34, label: "Sav ... (1814 letters, b346236793fdaa31)
+26: [Button(which: 1, x: 36, y: 60, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 117, y: 60, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 181, y: 60, wide: 84, tall: 34, label: "Sa ... (1824 letters, e6905f225906c96c)
+27: [Button(which: 1, x: 277, y: 15, wide: 75, tall: 34, label: "< PDFs"), Button(which: 2, x: 358, y: 15, wide: 58, tall: 34, label: "Save"), Button(which: 3, x: 422, y: 15, wide: 84, tall: 34, label: "S ... (1829 letters, 2b26236a5b640fee)
+28: 681
+29: 771
+30: 141
+31: 141
+32: 141
+33: 141
+34: 366
+35: 636
+36: 141
+37: 816
+38: 141
+39: 141
+40: Outcome(shown: Shown(tool: 2, ink: 1, fitted: true, changed: true, percent: 50, page: 1, pages: 1, note: "", signing: false, signed: true, written: true), button: 19, ask: 13, value: 270, says: "")
+41: Outcome(shown: Shown(tool: 2, ink: 3, fitted: true, changed: true, percent: 45, page: 1, pages: 0, note: "", signing: false, signed: true, written: false), button: 2, ask: 19, value: 0, says: "Add som ... (216 letters, b2f2d5f5dfbbe11b)
+42: Outcome(shown: Shown(tool: 2, ink: 5, fitted: true, changed: true, percent: 125, page: 3, pages: 2, note: "", signing: false, signed: true, written: true), button: 8, ask: 10, value: 0, says: "")
+43: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 2, ask: 4, value: 0, says: "")
+44: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 3, ask: 5, value: 0, says: "")
+45: Outcome(shown: Shown(tool: 1, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 9, ask: 11, value: 0, says: "")
+46: Outcome(shown: Shown(tool: 1, ink: 1, fitted: false, changed: true, percent: 90, page: 1, pages: 2, note: "", signing: false, signed: true, written: false), button: 1, ask: 3, value: 0, says: "")
+47: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 4, ask: 6, value: 0, says: "")
+48: Outcome(shown: Shown(tool: 3, ink: 4, fitted: false, changed: true, percent: 20, page: 1, pages: 0, note: "", signing: false, signed: true, written: true), button: 19, ask: 0, value: 0, says: "")
+49: Outcome(shown: Shown(tool: 3, ink: 1, fitted: true, changed: true, percent: 50, page: 4, pages: 5, note: "", signing: false, signed: true, written: false), button: 14, ask: 12, value: 1, says: "")
+50: Outcome(shown: Shown(tool: 5, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 13, ask: 11, value: 0, says: "")
+51: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 23, ask: 20, value: 0, says: "A PDF  ... (225 letters, da05e7b136f0df32)
+52: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 24, ask: 16, value: 1, says: "A blan ... (225 letters, 615634bd774ef6a3)
+53: Outcome(shown: Shown(tool: 4, ink: 3, fitted: false, changed: true, percent: 76, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 26, ask: 18, value: 0, says: "")
+54: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 21, ask: 14, value: -1, says: "")
+55: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 22, ask: 14, value: 1, says: "")
+56: Outcome(shown: Shown(tool: 2, ink: 3, fitted: true, changed: true, percent: 250, page: 2, pages: 0, note: "", signing: false, signed: false, written: true), button: 25, ask: 17, value: 0, says: "")
+57: Outcome(shown: Shown(tool: 1, ink: 4, fitted: true, changed: true, percent: 60, page: 2, pages: 0, note: "", signing: false, signed: false, written: false), button: 0, ask: 0, value: 0, says: "")
+58: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: false, percent: 54, page: 1, pages: 0, note: "", signing: false, signed: false, written: true), button: 22, ask: 0, value: 0, says: "")
+59: Outcome(shown: Shown(tool: 5, ink: 2, fitted: true, changed: false, percent: 183, page: 2, pages: 1, note: "", signing: false, signed: true, written: true), button: 0, ask: 23, value: 0, says: "")
+60: Outcome(shown: Shown(tool: 5, ink: 4, fitted: false, changed: true, percent: 50, page: 3, pages: 1, note: "", signing: true, signed: true, written: false), button: 13, ask: 11, value: 0, says: "")
+61: Outcome(shown: Shown(tool: 5, ink: 4, fitted: true, changed: true, percent: 150, page: 2, pages: 5, note: "", signing: true, signed: false, written: false), button: 13, ask: 11, value: 0, says: "")
+62: Outcome(shown: Shown(tool: 1, ink: 4, fitted: true, changed: false, percent: 142, page: 3, pages: 1, note: "", signing: false, signed: false, written: false), button: 21, ask: 0, value: 0, says: "")
+63: Outcome(shown: Shown(tool: 5, ink: 1, fitted: false, changed: false, percent: 156, page: 2, pages: 0, note: "", signing: false, signed: true, written: false), button: 0, ask: 0, value: 0, says: "")
+64: 4
+65: 121
+66: 152
+67: 198
+68: 215
+69: 444
+70: 497
+71: 642
+72: 1410
+73: 1426
+74: 1459
+75: 3168
+76: 396
+77: 792
+78: 1530
+79: 881
+80: 6940
+81: 2509
+82: 381
+83: 1927
+84: 0
+85: 306
+86: 792
+87: 1493
+88: 1655
+89: [Stroke(kind: 0, a: 0, b: 8, c: 199, d: 61, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 150, b: 689, c: 49, d: -648, e: 0, f: 0, shade: 0, words: "", big: fa ... (12243 letters, 45a3bc87bb2cea8d)
+90: [Stroke(kind: 0, a: 72, b: 99, c: 849, d: 217, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 222, b: 240, c: 699, d: 48, e: 0, f: 0, shade: 0, words: "", big:  ... (12687 letters, e9e1406c471c6c12)
+91: [Stroke(kind: 0, a: 88, b: 15, c: 277, d: 249, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 238, b: 471, c: 127, d: -235, e: 0, f: 0, shade: 0, words: "", big ... (12324 letters, cc27cb2880f6cbc6)
+92: [Stroke(kind: 0, a: 279, b: 162, c: 140, d: 454, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 429, b: 1023, c: -10, d: -435, e: 0, f: 0, shade: 0, words: "",  ... (12658 letters, c05db45bcaaab9db)
+93: [Stroke(kind: 0, a: 282, b: 137, c: 1645, d: 462, e: 0, f: 0, shade: 14869737, words: "", big: false, strong: false), Stroke(kind: 9, a: 432, b: 233, c: 1495, d: 338, e: 0, f: 0, shade: 0, words: "",  ... (10907 letters, 623f100ed52f7d3a)
+94: View(fitted: true, size: 2.5, down: 0, strip_down: 38, page: 1)
+95: View(fitted: true, size: 1.25, down: 0, strip_down: 0, page: 1)
+96: View(fitted: true, size: 2.5, down: 0, strip_down: 0, page: 1)
+97: View(fitted: true, size: 2.5, down: 0, strip_down: 77, page: 1)
+98: View(fitted: false, size: 1.25, down: 2984, strip_down: 0, page: 1)
+99: 16768000
+100: 16768000
+101: -1
+102: 1981610
+103: 13114910
+104: 1344060
+105: -1
+106: 1981610
+107: Step(heard: true, view: View(fitted: true, size: 2.5, down: 0, strip_down: 5624, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 5, fitted: false, changed: true, percent: 250, page: 1, pages: 0, ... (296 letters, cb00e27244d50fef)
+108: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 8d865b2c17f92cb2)
+109: Step(heard: true, view: View(fitted: false, size: 0.5, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 2, ink: 5, fitted: false, changed: true, percent: 50, page: 1, pages: 0, no ... (295 letters, addaf38483ee0204)
+110: Step(heard: true, view: View(fitted: false, size: 0.5, down: 16491, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 4, ink: 4, fitted: false, changed: false, percent: 50, page: 1, pages:  ... (299 letters, edc79d31f5d05380)
+111: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 63b4d44a55c820f1)
+112: Step(heard: true, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: ... (300 letters, 124e2c50b4867c23)
+113: Step(heard: false, view: View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages ... (301 letters, 5941fef8c115127a)
+114: Step(heard: true, view: View(fitted: false, size: 0.5, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 2, ink: 3, fitted: false, changed: false, percent: 50, page: 1, pages: 1, n ... (294 letters, 162c320b74835460)
+115: Step(heard: false, view: View(fitted: true, size: 2.08500003814697, down: 0, strip_down: 150, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: true, changed: false, percent: 209, page: ... (310 letters, b36f4e5046339c31)
+116: Step(heard: false, view: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 150, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: false, percent: 265, page: ... (310 letters, 5b2091c2ed0d41f2)
+117: Step(heard: true, view: View(fitted: true, size: 2.08500003814697, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: true, changed: false, percent: 209, page: 1, ... (307 letters, 12a8950962de553c)
+118: Step(heard: true, view: View(fitted: true, size: 2.64499998092651, down: 0, strip_down: 150, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 4, fitted: true, changed: false, percent: 265, page:  ... (310 letters, 16d8ebd165604c8e)
+119: Step(heard: true, view: View(fitted: true, size: 2.08500003814697, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: true, changed: false, percent: 209, page: 1, ... (307 letters, 12a8950962de553c)
+120: Step(heard: true, view: View(fitted: false, size: 0.5, down: 17239, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 1, fitted: false, changed: true, percent: 50, page: 1, pages: 1 ... (298 letters, 206ac7b327a61829)
+121: Step(heard: true, view: View(fitted: false, size: 4, down: 37732, strip_down: 5954, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 1, fitted: false, changed: false, percent: 400, page: 1, pages ... (302 letters, ec7cff89cd820976)
+122: Step(heard: true, view: View(fitted: true, size: 0.600000023841858, down: 142, strip_down: 150, page: 2), outcome: Outcome(shown: Shown(tool: 5, ink: 5, fitted: true, changed: true, percent: 60, page: ... (309 letters, 0a6c0cafef5b714e)
+123: Step(heard: true, view: View(fitted: false, size: 0.203999996185303, down: 40420, strip_down: 1000, page: 1), outcome: Outcome(shown: Shown(tool: 3, ink: 4, fitted: false, changed: false, percent: 20, ... (317 letters, 3266b7bdfb59cf5d)
+124: Step(heard: true, view: View(fitted: false, size: 3.61899995803833, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 4, fitted: false, changed: true, percent: 362, page: 3 ... (307 letters, 3e7427b8dfafd0ce)
+125: Step(heard: true, view: View(fitted: false, size: 3.61899995803833, down: 14513, strip_down: 0, page: 4), outcome: Outcome(shown: Shown(tool: 1, ink: 4, fitted: false, changed: true, percent: 362, pag ... (311 letters, 8833d3323c6eba01)
+126: Step(heard: true, view: View(fitted: false, size: 2.5, down: 0, strip_down: 0, page: 1), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: false, changed: false, percent: 250, page: 4, pages: 5,  ... (296 letters, 0b47e0e3fb5b5b25)
+127: Step(heard: true, view: View(fitted: false, size: 2.5, down: 3550, strip_down: 300, page: 3), outcome: Outcome(shown: Shown(tool: 1, ink: 5, fitted: false, changed: false, percent: 250, page: 4, pages ... (301 letters, 1b61339bfb0ae845)
+128: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 811, strip_down: 414, page: 5), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page ... (311 letters, fd63bb7401732a5e)
+129: Step(heard: true, view: View(fitted: true, size: 2.60599994659424, down: 811, strip_down: 264, page: 4), outcome: Outcome(shown: Shown(tool: 4, ink: 1, fitted: true, changed: false, percent: 261, page ... (311 letters, fa9ee71bcb568402)
+130: Laid(size: 2.5, tall: 20, pages: [], small: [])
+131: Laid(size: 0.200000002980232, tall: 45, pages: [Rect(x: 278, y: 735, wide: 334, tall: 5)], small: [Rect(x: 122, y: -3774, wide: 122, tall: 136)])
+132: Laid(size: 1, tall: 652, pages: [Rect(x: 380, y: -55571, wide: 792, tall: 612)], small: [Rect(x: 180, y: 185, wide: 122, tall: 136)])
+133: 1
+134: 1
+135: 1
+136: 2
+137: 1
+138: 4
+139: 2
+140: 1
+141: 7
+142: 1
+143: 0
+144: 1
+145: 1
+146: 0
+147: 5
+148: 2
+149: 5
+150: 6
+151: 5
+152: 47
+153: 2
+154: 4
+155: -1
+156: 10
+157: 13
+158: 16
+159: 17
+160: 19
+161: 29
+162: 32
+163: 38
+164: 40
+165: 0
+166: 1
+167: 0
+168: 0
+169: Begun(does: 7, which: 0, x: 392.253997802734, y: 475.875, size: 1.60000002384186, colour: 1315860)
+170: Begun(does: 4, which: 0, x: 273.967987060547, y: 592.958984375, size: 14, colour: 1981610)
+171: Begun(does: 7, which: 0, x: 295.885009765625, y: 537.6240234375, size: 1.60000002384186, colour: 13114910)
+172: Begun(does: 5, which: 0, x: 0, y: 0, size: 0, colour: 0)
+173: Begun(does: 6, which: 0, x: 0, y: 0, size: 0, colour: 0)
+174: Begun(does: 2, which: 0, x: 0, y: 0, size: 0, colour: 0)
+175: Begun(does: 4, which: 0, x: 383.859985351562, y: 347.824005126953, size: 14, colour: 1344060)
+176: Begun(does: 4, which: 0, x: 26.2649993896484, y: 318.653991699219, size: 14, colour: 1315860)
+177: Begun(does: 8, which: 0, x: 0, y: 0, size: 0, colour: 0)
+178: Begun(does: 4, which: 0, x: 464.302001953125, y: 382.755004882812, size: 14, colour: 1315860)
+179: Begun(does: 7, which: 0, x: 457.048004150391, y: 273.777008056641, size: 1.60000002384186, colour: 1981610)
+180: Begun(does: 1, which: 1, x: 0, y: 0, size: 0, colour: 0)
+181: Begun(does: 7, which: 0, x: 972.41455078125, y: 745.801635742188, size: 1.60000002384186, colour: 1981610)
+182: Begun(does: 7, which: 0, x: 304.364990234375, y: 805.420471191406, size: 1.60000002384186, colour: 1315860)
+183: Begun(does: 7, which: 0, x: 668.462951660156, y: 705.4580078125, size: 1.60000002384186, colour: 1344060)
+184: Begun(does: 4, which: 0, x: 320.779998779297, y: 440.162994384766, size: 14, colour: 1315860)
+185: Begun(does: 4, which: 0, x: 501.302001953125, y: 435.648986816406, size: 14, colour: 13114910)
+186: Begun(does: 3, which: 1, x: 0, y: 0, size: 0, colour: 0)
+187: Rect(x: 150, y: 689, wide: 49, tall: -648)
+188: Rect(x: 172, y: 902, wide: 1, tall: -802)
+189: Rect(x: 224, y: 187, wide: 665, tall: -75)
+190: Rect(x: 230, y: 183, wide: 831, tall: -85)
+191: Rect(x: 247, y: 192, wide: 838, tall: -74)
+192: Rect(x: 150, y: 377, wide: 271, tall: 143)
+193: Rect(x: 160, y: 154, wide: 2008, tall: -42)
+194: Rect(x: 305, y: 910, wide: 12, tall: -780)
+195: Rect(x: 319, y: 276, wide: 304, tall: 502)
+196: Rect(x: 325, y: 327, wide: 206, tall: 426)
+197: Rect(x: 367, y: 150, wide: 677, tall: 300)
+198: Rect(x: 443, y: 594, wide: 65, tall: 9)
+199: Rect(x: 183, y: 312, wide: 693, tall: -94)
+200: Outcome(shown: Shown(tool: 4, ink: 3, fitted: true, changed: true, percent: 124, page: 1, pages: 2, note: "", signing: true, signed: false, written: true), button: 0, ask: 0, value: 0, says: "")
+201: Outcome(shown: Shown(tool: 5, ink: 1, fitted: true, changed: false, percent: 54, page: 3, pages: 5, note: "", signing: true, signed: true, written: true), button: 0, ask: 21, value: 0, says: "")
+202: Outcome(shown: Shown(tool: 2, ink: 2, fitted: false, changed: true, percent: 47, page: 1, pages: 0, note: "", signing: true, signed: true, written: true), button: 0, ask: 22, value: 0, says: "")
+203: Outcome(shown: Shown(tool: 1, ink: 4, fitted: true, changed: true, percent: 76, page: 3, pages: 40, note: "", signing: false, signed: true, written: true), button: 0, ask: 1, value: 0, says: "")
+204: Outcome(shown: Shown(tool: 4, ink: 4, fitted: true, changed: true, percent: 76, page: 3, pages: 1, note: "", signing: false, signed: true, written: true), button: 0, ask: 2, value: 0, says: "")
+205: Outcome(shown: Shown(tool: 3, ink: 3, fitted: false, changed: false, percent: 70, page: 1, pages: 1, note: "", signing: true, signed: true, written: false), button: 0, ask: 0, value: 0, says: "")
+206: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: false, percent: 39, page: 1, pages: 0, note: "", signing: true, signed: false, written: false), button: 0, ask: 0, value: 0, says: "")
+207: Outcome(shown: Shown(tool: 2, ink: 1, fitted: false, changed: true, percent: 41, page: 4, pages: 2, note: "", signing: false, signed: true, written: true), button: 23, ask: 15, value: 0, says: "Page 2 ... (232 letters, c278db306c3e7e4e)
+208: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 0, ask: 1, value: 0, says: "")
+209: Outcome(shown: Shown(tool: 2, ink: 2, fitted: true, changed: true, percent: 33, page: 23, pages: 40, note: "", signing: false, signed: true, written: true), button: 20, ask: 13, value: 90, says: "")
+210: 100
+211: 101
+212: 102
+213: 0
+214: 50
+215: 14
+216: 0
+217: 100
+218: View(fitted: false, size: 3.125, down: 0, strip_down: 38, page: 1)
+219: View(fitted: false, size: 3.15360021591187, down: 0, strip_down: 0, page: 1)
+220: View(fitted: false, size: 1.7440025806427, down: 1204, strip_down: 257, page: 1)
+221: View(fitted: false, size: 1.34744441509247, down: 0, strip_down: 75, page: 3)
+222: 4
+223: -1
+224: 5
+225: 18
+226: 24
+227: 27
+228: 31
+229: 31
+230: 36
+231: 38
+232: 39
+233: 44
+234: [[452.134002685547, 498.756011962891]]
+235: []
+236: [[]]
+237: [[], []]
+238: [[0, 0]]
+239: [[1, -8.22222232818604, 0, 0]]
+240: [[0, -0.094488188624382, 1, 0]]
+241: [[1, 0, 0, -0.146919429302216]]
+242: [[0, -0.0346820801496506, 1, 0], []]
+243: [[1, -0.387096762657166, 0, 0], []]
+244: [[0.423728823661804, -0.0593220330774784, 1, 0, 0, -0.0508474558591843]]
+245: [[1, -0.42162162065506, 0.513513505458832, 0, 0, -0.627027034759521]]
+246: [[0, -3.79310345649719, 0.931034505367279, 0, 1, -4.620689868927]]
+247: [[0, -0.0738786309957504, 1, 0, 0.965699195861816, -0.0343007929623127, 0.823219001293182, -0.0105540901422501]]
+248: [[0, 0, 1, -0.0546448081731796, 0.754098355770111, -0.210382506251335, 0.852459013462067, -0.232240438461304]]
+249: [[0.60927152633667, -0.960264921188354, 0, 0, 0.211920529603958, -0.748344361782074, 1, -0.940397322177887]]
+250: Rect(x: 26, y: -73, wide: 255, tall: 300)
+251: Rect(x: 22, y: 57, wide: 175, tall: 300)
+252: Rect(x: 232, y: -109, wide: 170, tall: 300)
+253: Rect(x: 46, y: 76, wide: 168, tall: 300)
+254: Rect(x: 54, y: -62, wide: 179, tall: 300)
+255: Rect(x: 63, y: -25, wide: 272, tall: 300)
+256: Rect(x: 283, y: -90, wide: 520, tall: 300)
+257: Rect(x: 111, y: 67, wide: 520, tall: 300)
+258: Rect(x: 345, y: -87, wide: 520, tall: 300)
+259: Rect(x: 411, y: -56, wide: 520, tall: 300)
+260: Rect(x: 185, y: 229, wide: 520, tall: 300)
+261: Rect(x: 52, y: 325, wide: 299, tall: 300)
+262: 3
+263: 0
+264: View(fitted: false, size: 1, down: 0, strip_down: 0, page: 1)
+265: 20
+266: 20
+267: 20
+268: 20
+269: 20
+270: 20
+271: 20
+272: 20
+273: 20
+274: 20
+275: 20
+276: 20
+277: 1069
+278: Typed(heard: true, done: false, words: "7")
+279: Typed(heard: true, done: false, words: " ß")
+280: Typed(heard: true, done: true, words: "")
+281: Typed(heard: false, done: false, words: "")
+282: Typed(heard: true, done: false, words: "\n")
+283: Typed(heard: false, done: false, words: "x")
+284: Typed(heard: true, done: false, words: "")
+285: Typed(heard: true, done: false, words: "")
+286: Typed(heard: true, done: false, words: "")
+287: View(fitted: true, size: 0.926999986171722, down: 0, strip_down: 0, page: 1)
+288: View(fitted: false, size: 0.5, down: 485, strip_down: 0, page: 1)
+289: View(fitted: true, size: 2.5, down: 2510, strip_down: 65, page: 2)
+290: View(fitted: false, size: 1, down: 0, strip_down: 150, page: 2)
+291: View(fitted: true, size: 2.40199995040894, down: 401, strip_down: 300, page: 3)
+292: View(fitted: true, size: 2.5, down: 48, strip_down: 38, page: 1)
+293: View(fitted: true, size: 1.25, down: 7447, strip_down: 0, page: 1)
+294: View(fitted: false, size: 0.200000002980232, down: 0, strip_down: 0, page: 1)
+295: View(fitted: false, size: 2.49600005149841, down: 0, strip_down: 0, page: 1)
+296: View(fitted: true, size: 0.600000023841858, down: 381, strip_down: 150, page: 2)
+297: View(fitted: true, size: 2.55900001525879, down: 0, strip_down: 0, page: 1)
+298: View(fitted: false, size: 3.61899995803833, down: 240, strip_down: 0, page: 1)
+299: 0
+300: 4.40000009536743
+301: 22
+302: 26.4000015258789
+303: 0
+304: 0
+305: 0
+306: 0
+307: 5.5
+308: 6.60000038146973
+309: 7.70000028610229
+310: 9.90000057220459
+311: false
+312: false
+313: true
+314: false
+315: false
+316: false
+317: true
+318: true
+319: false
+320: false

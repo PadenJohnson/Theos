@@ -11,58 +11,58 @@
 11: Card(name: "QEMU network card (1af4:0082)", wireless: false)
 12: Card(name: "Marvell network card (1b4b:0082)", wireless: false)
 13: Card(name: "Intel network card (8086:0082)", wireless: false)
-14: Card(name: "Marvell network card (11ab:0888)", wireless: false)
-15: Card(name: "Qualcomm Atheros Wi-Fi (168c:095a)", wireless: true)
-16: Card(name: "QEMU network card (1af4:24f3)", wireless: false)
-17: Card(name: "Realtek RTL8125 (2.5 Gbit) network card (10ec:3000)", wireless: false)
-18: Card(name: "Realtek Wi-Fi (10ec:0082)", wireless: true)
-19: Card(name: "Realtek RTL8125 (2.5 Gbit) network card (10ec:8125)", wireless: false)
-20: Card(name: "Realtek RTL810x network card (10ec:8136)", wireless: false)
-21: Card(name: "Realtek RTL8111/8168 network card (10ec:8161)", wireless: false)
-22: Card(name: "Realtek RTL8169 network card (10ec:8167)", wireless: false)
-23: Card(name: "Realtek RTL8111/8168 network card (10ec:8168)", wireless: false)
-24: Card(name: "Realtek RTL8169 network card (10ec:8169)", wireless: false)
-25: Card(name: "MediaTek Wi-Fi (14c3:0091)", wireless: true)
-26: Card(name: "Qualcomm Atheros Wi-Fi (168c:0087)", wireless: true)
-27: Card(name: "Qualcomm Atheros network card (17cb:8125)", wireless: false)
-28: Card(name: "Intel Centrino Advanced-N 6205 Wi-Fi (8086:0082)", wireless: true)
-29: Card(name: "Intel Centrino Advanced-N 6205 Wi-Fi (8086:0085)", wireless: true)
-30: Card(name: "Intel Centrino Advanced-N 6250 Wi-Fi (8086:0087)", wireless: true)
-31: Card(name: "Intel Centrino Advanced-N 6250 Wi-Fi (8086:0089)", wireless: true)
-32: Card(name: "Intel Centrino Wireless-N 1030 Wi-Fi (8086:008a)", wireless: true)
-33: Card(name: "Intel Centrino Wireless-N 1030 Wi-Fi (8086:008b)", wireless: true)
-34: Card(name: "Intel Centrino Advanced-N 6230 Wi-Fi (8086:0090)", wireless: true)
-35: Card(name: "Intel Centrino Advanced-N 6230 Wi-Fi (8086:0091)", wireless: true)
-36: Card(name: "Realtek Wi-Fi (10ec:095a)", wireless: true)
-37: Card(name: "Qualcomm Atheros Wi-Fi (1969:2526)", wireless: true)
-38: Card(name: "Marvell Wi-Fi (1b4b:08b1)", wireless: true)
-39: Card(name: "Intel Centrino Wireless-N 2230 Wi-Fi (8086:0887)", wireless: true)
-40: Card(name: "Intel Centrino Wireless-N 2230 Wi-Fi (8086:0888)", wireless: true)
-41: Card(name: "Intel Centrino Wireless-N 2200 Wi-Fi (8086:0890)", wireless: true)
-42: Card(name: "Intel Centrino Wireless-N 2200 Wi-Fi (8086:0891)", wireless: true)
-43: Card(name: "Intel Wireless-AC 7260 Wi-Fi (8086:08b1)", wireless: true)
-44: Card(name: "Intel Wireless-AC 7260 Wi-Fi (8086:08b2)", wireless: true)
-45: Card(name: "Intel Wireless-AC 3160 Wi-Fi (8086:08b3)", wireless: true)
-46: Card(name: "Intel Wireless-AC 3160 Wi-Fi (8086:08b4)", wireless: true)
-47: Card(name: "Intel Wireless-AC 7265 Wi-Fi (8086:095a)", wireless: true)
-48: Card(name: "Intel Wireless-AC 7265 Wi-Fi (8086:095b)", wireless: true)
-49: Card(name: "Intel Wireless-AC 8260 Wi-Fi (8086:24f3)", wireless: true)
-50: Card(name: "Intel Wireless-AC 8260 Wi-Fi (8086:24f4)", wireless: true)
-51: Card(name: "Intel Wireless-AC 8265 Wi-Fi (8086:24fd)", wireless: true)
-52: Card(name: "Intel Wireless-AC 9260 Wi-Fi (8086:2526)", wireless: true)
-53: Card(name: "Wi-Fi (1234:8161)", wireless: true)
-54: Card(name: "Broadcom Wi-Fi (14e4:4232)", wireless: true)
-55: Card(name: "Intel Wi-Fi 6 AX200 Wi-Fi (8086:2723)", wireless: true)
-56: Card(name: "Intel Wi-Fi 6E AX210 Wi-Fi (8086:2725)", wireless: true)
-57: Card(name: "Intel Wireless-AC 3165 Wi-Fi (8086:3165)", wireless: true)
-58: Card(name: "Intel Wireless-AC 3165 Wi-Fi (8086:3166)", wireless: true)
-59: Card(name: "Intel Centrino Ultimate-N 6300 Wi-Fi (8086:422b)", wireless: true)
-60: Card(name: "Intel WiFi Link 5100 Wi-Fi (8086:4232)", wireless: true)
-61: Card(name: "Intel Ultimate N WiFi Link 5300 Wi-Fi (8086:4235)", wireless: true)
-62: Card(name: "Intel Ultimate N WiFi Link 5300 Wi-Fi (8086:4236)", wireless: true)
-63: Card(name: "Intel WiFi Link 5100 Wi-Fi (8086:4237)", wireless: true)
-64: Card(name: "Intel Centrino Ultimate-N 6300 Wi-Fi (8086:4238)", wireless: true)
-65: Card(name: "Intel Wi-Fi (8086:8168)", wireless: true)
+14: Card(name: "Intel network card (8086:0085)", wireless: false)
+15: Card(name: "Intel network card (8086:0087)", wireless: false)
+16: Card(name: "Intel network card (8086:0089)", wireless: false)
+17: Card(name: "Intel network card (8086:008a)", wireless: false)
+18: Card(name: "Intel network card (8086:008b)", wireless: false)
+19: Card(name: "Intel network card (8086:0090)", wireless: false)
+20: Card(name: "Intel network card (8086:0091)", wireless: false)
+21: Card(name: "Realtek network card (10ec:08b3)", wireless: false)
+22: Card(name: "Realtek network card (10ec:095b)", wireless: false)
+23: Card(name: "Realtek network card (10ec:24f3)", wireless: false)
+24: Card(name: "Realtek network card (10ec:2526)", wireless: false)
+25: Card(name: "Realtek RTL8125 (2.5 Gbit) network card (10ec:3000)", wireless: false)
+26: Card(name: "Realtek Wi-Fi (10ec:0082)", wireless: true)
+27: Card(name: "Realtek RTL8125 (2.5 Gbit) network card (10ec:8125)", wireless: false)
+28: Card(name: "Realtek RTL810x network card (10ec:8136)", wireless: false)
+29: Card(name: "Realtek RTL8111/8168 network card (10ec:8161)", wireless: false)
+30: Card(name: "Realtek RTL8169 network card (10ec:8167)", wireless: false)
+31: Card(name: "Realtek RTL8111/8168 network card (10ec:8168)", wireless: false)
+32: Card(name: "Realtek RTL8169 network card (10ec:8169)", wireless: false)
+33: Card(name: "Intel Centrino Advanced-N 6205 Wi-Fi (8086:0082)", wireless: true)
+34: Card(name: "Intel Centrino Advanced-N 6205 Wi-Fi (8086:0085)", wireless: true)
+35: Card(name: "Intel Centrino Advanced-N 6250 Wi-Fi (8086:0087)", wireless: true)
+36: Card(name: "Intel Centrino Advanced-N 6250 Wi-Fi (8086:0089)", wireless: true)
+37: Card(name: "Intel Centrino Wireless-N 1030 Wi-Fi (8086:008a)", wireless: true)
+38: Card(name: "Intel Centrino Wireless-N 1030 Wi-Fi (8086:008b)", wireless: true)
+39: Card(name: "Intel Centrino Advanced-N 6230 Wi-Fi (8086:0090)", wireless: true)
+40: Card(name: "Intel Centrino Advanced-N 6230 Wi-Fi (8086:0091)", wireless: true)
+41: Card(name: "Intel Centrino Wireless-N 2230 Wi-Fi (8086:0887)", wireless: true)
+42: Card(name: "Intel Centrino Wireless-N 2230 Wi-Fi (8086:0888)", wireless: true)
+43: Card(name: "Intel Centrino Wireless-N 2200 Wi-Fi (8086:0890)", wireless: true)
+44: Card(name: "Intel Centrino Wireless-N 2200 Wi-Fi (8086:0891)", wireless: true)
+45: Card(name: "Intel Wireless-AC 7260 Wi-Fi (8086:08b1)", wireless: true)
+46: Card(name: "Intel Wireless-AC 7260 Wi-Fi (8086:08b2)", wireless: true)
+47: Card(name: "Intel Wireless-AC 3160 Wi-Fi (8086:08b3)", wireless: true)
+48: Card(name: "Intel Wireless-AC 3160 Wi-Fi (8086:08b4)", wireless: true)
+49: Card(name: "Intel Wireless-AC 7265 Wi-Fi (8086:095a)", wireless: true)
+50: Card(name: "Intel Wireless-AC 7265 Wi-Fi (8086:095b)", wireless: true)
+51: Card(name: "Intel Wi-Fi (8086:1000)", wireless: true)
+52: Card(name: "Intel Wireless-AC 8260 Wi-Fi (8086:24f3)", wireless: true)
+53: Card(name: "Intel Wireless-AC 8260 Wi-Fi (8086:24f4)", wireless: true)
+54: Card(name: "Intel Wireless-AC 8265 Wi-Fi (8086:24fd)", wireless: true)
+55: Card(name: "Intel Wireless-AC 9260 Wi-Fi (8086:2526)", wireless: true)
+56: Card(name: "Intel Wi-Fi 6 AX200 Wi-Fi (8086:2723)", wireless: true)
+57: Card(name: "Intel Wi-Fi 6E AX210 Wi-Fi (8086:2725)", wireless: true)
+58: Card(name: "Intel Wireless-AC 3165 Wi-Fi (8086:3165)", wireless: true)
+59: Card(name: "Intel Wireless-AC 3165 Wi-Fi (8086:3166)", wireless: true)
+60: Card(name: "Intel Centrino Ultimate-N 6300 Wi-Fi (8086:422b)", wireless: true)
+61: Card(name: "Intel WiFi Link 5100 Wi-Fi (8086:4232)", wireless: true)
+62: Card(name: "Intel Ultimate N WiFi Link 5300 Wi-Fi (8086:4235)", wireless: true)
+63: Card(name: "Intel Ultimate N WiFi Link 5300 Wi-Fi (8086:4236)", wireless: true)
+64: Card(name: "Intel WiFi Link 5100 Wi-Fi (8086:4237)", wireless: true)
+65: Card(name: "Intel Centrino Ultimate-N 6300 Wi-Fi (8086:4238)", wireless: true)
 66: []
 67: []
 68: []
@@ -70,36 +70,37 @@
 70: []
 71: []
 72: []
-73: [Saved(name: [78, 101, 116], key: [0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255, 0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255])]
+73: []
 74: []
 75: []
 76: []
 77: []
-78: [Saved(name: [121, 15, 113, 100, 103, 115, 101, 115, 104, 109, 99, 101, 115, 166], key: [37, 199, 244, 249, 62, 28, 48, 56, 6, 244, 167, 98, 162, 181, 84, 10, 20, 224, 71, 209, 118, 124, 164, 69, 61,  ... (231 letters, 667f3eb978827d30)
+78: []
 79: []
 80: []
-81: [Saved(name: [97, 126, 114, 106, 103, 253, 98, 117, 117, 88, 117, 52, 121, 108, 98, 121, 116, 101, 188, 106, 109, 36, 146, 117, 120], key: [208, 7, 195, 106, 12, 252, 193, 132, 49, 183, 22, 48, 92, 17 ... (284 letters, 0087efcce5b6df31)
-82: [Saved(name: [106, 108, 254, 134, 108, 112, 112, 108, 202, 117, 103, 110, 136, 218, 121, 105, 103, 108, 0, 105, 115, 97, 135, 216, 98], key: [33, 5, 139, 20, 106, 46, 42, 76, 156, 249, 68, 188, 141, 1 ... (288 letters, 180b3e18d02eed37)
-83: [Saved(name: [122, 119, 119, 107, 15, 106, 189, 102, 111, 122, 97, 104, 106, 106, 100, 139, 119, 103, 116, 30, 105, 119, 112, 54, 117, 120, 113, 31], key: [165, 152, 233, 16, 120, 174, 15, 31, 219, 68 ... (304 letters, e8cef6dbe8a36ecb)
+81: [Saved(name: [17], key: [25, 99, 245, 214, 29, 229, 80, 182, 247, 226, 35, 109, 205, 144, 117, 115, 81, 81, 179, 242, 209, 162, 1, 173, 32, 80, 190, 127, 13, 211, 192, 177])]
+82: [Saved(name: [6, 214, 105, 117, 131], key: [14, 112, 230, 199, 216, 169, 34, 152, 211, 134, 149, 80, 146, 163, 114, 182, 179, 224, 41, 155, 84, 60, 68, 72, 220, 215, 158, 55, 211, 6, 160, 191])]
+83: [Saved(name: [197, 100, 109, 120, 111], key: [61, 157, 140, 37, 195, 182, 59, 173, 134, 157, 72, 234, 169, 170, 233, 218, 83, 87, 189, 194, 173, 78, 222, 217, 224, 59, 161, 82, 2, 74, 120, 106])]
 84: []
-85: []
-86: [Saved(name: [183, 118, 210, 122, 145, 98, 106, 119, 222, 105, 99, 224, 111], key: [79, 115, 131, 90, 194, 155, 236, 19, 207, 102, 116, 210, 79, 221, 68, 28, 198, 125, 113, 249, 218, 209, 206, 225, 72 ... (428 letters, f35db44f49df03fb)
-87: []
-88: [Saved(name: [66, 42, 218, 106, 99, 97], key: [30, 236, 103, 227, 154, 227, 252, 253, 168, 129, 20, 220, 137, 196, 11, 73, 105, 223, 136, 199, 200, 183, 240, 7, 245, 16, 18, 240, 157, 18, 82, 6])]
-89: [Saved(name: [114, 114, 119, 106, 105, 116, 22, 103, 113, 95, 105, 118, 111, 106, 98], key: [164, 33, 81, 55, 211, 170, 65, 197, 74, 8, 70, 168, 41, 127, 47, 153, 134, 95, 249, 72, 126, 50, 70, 182, 1 ... (236 letters, c172ad7b00465bbf)
-90: [Saved(name: [97, 107, 113], key: [77, 255, 106, 124, 98, 166, 23, 49, 9, 73, 219, 20, 72, 106, 20, 210, 75, 9, 99, 193, 172, 117, 141, 174, 245, 186, 69, 45, 137, 244, 243, 46]), Saved(name: [99, 117 ... (397 letters, 4bd0f863c7847b68)
-91: [Saved(name: [5, 116, 115, 97, 105, 117, 239, 97, 99, 104, 135, 95, 189, 98, 113, 122, 158, 97, 116, 232, 227, 175, 89, 103, 106, 138, 101, 121, 117, 121, 114], key: [125, 145, 158, 255, 170, 1, 193,  ... (313 letters, 096331f119027151)
-92: []
-93: 
-94: 3c7970646e 70ceadfe23ff8abbba63eb88c1eedd2a44e0d9fca52e1c7230de7d6b51efd693\n
-95: 617e726a67fd627575587534796c62797465bc6a6d24927578 d007c36a0cfcc18431b716305cb2977a08d8e75e3c3c3cccf51a8647d31c9417\n
-96: 6a6cfe866c70706cca75676e88da7969676c0069736187d862 21058b146a2e2a4c9cf944bc8daeb77cc2ed5c24be19e97c001ae6873492db92\n
-97: 77cc6b753670096d6879d8626a7166796df269616c7161676b 73397f85460c7a2648861bf7843595f48f6a40ec2b89f4b9e22f0189e4478dce\n
-98: 790f716467736573686d636573a6 25c7f4f93e1c303806f4a762a2b5540a14e047d1767ca4453d0bf306803fe92e\n
-99: 7a77776b0f6abd666f7a61686a6a648b7767741e697770367578711f a598e91078ae0f1fdb445cd275f740d2dda04d6369c3a8f970020cac4947c58c\n
-100: b776d27a91626a77de6963e06f 4f73835ac29bec13cf6674d24fdd441cc67d71f9dad1cee1486646663e02e425\n75bf762da975 47f914a8b398f5602ca2e3422e6c5218be0975150b7d7547653f89e8294d8ff2\n
-101: 2909740de44b6b61766b6b65686a 9069010bedd8d3840fdb7c0adc57bd9447c9986f2d6ff5aeab3a1a126cb28f7c\nce75a176fdfe8907e947755a6a29647234f2a164617ae7 0cda6f87d689f2e70c1814bcd302083e922fcd3a3ace37fd4e423884f70 ... (206 letters, b9c947d40cd282fa)
-102: 726271632b6aba6f 701e8059b3803511b9123aa28926c81fa55ae22199243c26ca756b13899c3787\na891996168c804770c67aa650a6a757174619a7072664e7a67 644ceee942da2333a35a7a4c9efb683cbabdfe558fda6dc15e1e64681e5e0436\n6b ... (310 letters, 60edad545d710257)
-103: 296d7774f4686eef65c9777447636b9a706aaf79766b6ab47a644c6774cc64 68d2b16ec08988f7c2c1fa7d658532424c86db64acf5123838dea37c2084a37a\n616daff067d85e7672633b7866 b207e15c624c2460946db56896b3e055ed14e0bb726e0 ... (298 letters, 41c830c4f2339805)
-104: 6b7564316d626e 74c2537bab640c3cf4bb10d6ffacf5e0ef982f0361a78e11438bd6c56866a2d5\n776e71777727657062297a656f7620994df0696478 6842be2fff46921f451dff10fe23cf566a14d247e1e4df180e0cdefdc0ad1002\n364ab5694366 ... (376 letters, 2f82cbc1896c4efa)
-105: ee6a6e0d6a66b16867649d1e706b806868776272758f650743a44c67 03a5846f03cbbe1d099bb0ff1630b093d84919b5c47bab14228a058768a03b77\n6c7167667570776d79786cc3627a78647365 1b31318bdc6dcfc4dd2e506e2264e2f12e70c81be ... (440 letters, d5c1b7b59984cf20)
+85: [Saved(name: [78, 101, 116], key: [0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255, 0, 17, 34, 51, 68, 85, 102, 119, 136, 153, 170, 187, 204, 221, 238, 255])]
+86: []
+87: [Saved(name: [114, 107, 38, 111, 112, 100, 112, 109, 111, 116, 107, 99, 218, 172, 126, 102, 113, 86, 98, 98, 112, 164, 107, 161, 112, 75, 54, 112, 61, 98, 135, 105], key: [157, 24, 182, 209, 36, 232,  ... (317 letters, 7e5e8c981702c774)
+88: []
+89: []
+90: [Saved(name: [40, 159, 114, 114, 182, 116, 116, 120, 118, 113, 122, 109, 223, 101, 114, 173, 144, 10, 85, 97, 116, 98], key: [202, 43, 115, 35, 157, 230, 75, 197, 186, 67, 21, 71, 157, 138, 87, 45, 14 ... (275 letters, ce9ee36d6da36976)
+91: [Saved(name: [114, 114, 119, 106, 105, 116, 22, 103, 113, 95, 105, 118, 111, 106, 98], key: [164, 33, 81, 55, 211, 170, 65, 197, 74, 8, 70, 168, 41, 127, 47, 153, 134, 95, 249, 72, 126, 50, 70, 182, 1 ... (236 letters, c172ad7b00465bbf)
+92: [Saved(name: [97, 107, 113], key: [77, 255, 106, 124, 98, 166, 23, 49, 9, 73, 219, 20, 72, 106, 20, 210, 75, 9, 99, 193, 172, 117, 141, 174, 245, 186, 69, 45, 137, 244, 243, 46]), Saved(name: [99, 117 ... (397 letters, 4bd0f863c7847b68)
+93: [Saved(name: [5, 116, 115, 97, 105, 117, 239, 97, 99, 104, 135, 95, 189, 98, 113, 122, 158, 97, 116, 232, 227, 175, 89, 103, 106, 138, 101, 121, 117, 121, 114], key: [125, 145, 158, 255, 170, 1, 193,  ... (313 letters, 096331f119027151)
+94: 
+95: 11 1963f5d61de550b6f7e2236dcd9075735151b3f2d1a201ad2050be7f0dd3c0b1\n
+96: 55 6103dd103cfa736b7fcb023ab2114921e3f2cfba6be952dc93da1115b32e3a04\n
+97: c3 e25585505c585e6ee4ef12e011c54ae8c9d80755f9ce210d3f39f7b6bbfe39f7\n
+98: 752e accba0ff64347832804f933af20965295507e9f451a30678c26d19b9e421a136\n
+99: 6b636470 f41f79c336343c120e34c8e9eaf5483c081476fefdd293bc71297b7f5193ea65\n
+100: 7a680a6b cd9841f3009abd7ed657e10a109c4373cf149ee1923f81be1fd7964b3f73951c\n
+101: 6a657279 27b7f8f78a4ded900ba7085ea205a16aaa23935ea43da732c431c178ea994894\n
+102: 06d6697583 0e70e6c7d8a92298d386955092a372b6b3e0299b543c4448dcd79e37d306a0bf\n
+103: 6774728d60 50d2f1ecf382ed7a84d3e2bda095b6216b7155d32a30f09f5ede9d4068b4ed98\n
+104: 6d7a626f67 bc87c6ef04762c94415f3fb5dc35237dd77e26ac3de5122c9e51cb40e2eda6d9\n
+105: c575397c73 eda82117fd82f914c60b51dd48de9de6236d7929739d6800e2b3fe0f8998b762\n
+106: 3c7970646e 70ceadfe23ff8abbba63eb88c1eedd2a44e0d9fca52e1c7230de7d6b51efd693\n

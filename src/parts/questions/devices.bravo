@@ -39,75 +39,67 @@ function question_3()
 end
 
 function question_4()
-    let given_1: list of text = ["\\_SB.X", "\\_SB.X"]
+    let given_1: list of text = ["\\_SB.PCI0.LCD"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_5()
-    let given_1: list of text = ["\\_SB.PCI0.GFX0.DD1F"]
+    let given_1: list of text = ["\\_SB.X", "\\_SB.X"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_6()
-    let given_1: list of text = ["\\_SB.X", "\\_SB.PCI0.I2C0.TCH0"]
+    let given_1: list of text = ["\\_SB.PCI0.GFX0.DD02"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_7()
-    let given_1: list of text = ["\\_SB.PCI0.LCD", "\\_SB.PCI0.GFX0.DD02"]
+    let given_1: list of text = ["\\_SB.PCI0.GFX0.DD1F"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_8()
-    let given_1: list of text = ["\\_SB.PCI0.I2C1.TOUC", "\\_SB.PCI0.GFX0.DD02"]
+    let given_1: list of text = ["\\_SB.PCI0.I2C0.TCH0"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_9()
-    let given_1: list of text = ["\\_SB.PCI0.GFX0.DD1F", "\\_SB.PCI0.PEG0.PEGP.DD02"]
+    let given_1: list of text = ["\\_SB.PCI0.I2C1.TOUC"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_10()
-    let given_1: list of text = ["\\_SB.PCI0.I2C1.TPD0", "\\_SB.PCI0.PEG0.PEGP.DD02"]
+    let given_1: list of text = ["\\_SB.PCI0.I2C1.TPD0"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_11()
-    let given_1: list of text = ["\\_SB.PCI0.PEG0.PEGP.DD02", "\\_SB.PCI0.I2C0.TCH0"]
+    let given_1: list of text = ["\\_SB.TSC1", "\\_SB.X"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_12()
-    let given_1: list of text = ["\\_SB.PCI0.PEG0.PEGP.DD02", "\\_SB.PCI0.RP05.PXSX.LCD0"]
+    let given_1: list of text = ["\\_SB.TSC1", "\\_SB.TSC1"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_13()
-    let given_1: list of text = [
-        "\\_SB.PCI0.LCD",
-        "\\_SB.PCI0.GFX0.DD1F",
-        "\\_SB.PCI0.PEG0.PEGP.DD02",
-    ]
+    let given_1: list of text = ["\\_SB.PCI0.PEG0.PEGP.DD02", "\\_SB.X"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
 
 function question_14()
-    let given_1: list of text = [
-        "\\_SB.PCI0.GFX0.DD02",
-        "\\_SB.PCI0.GFX0.DD1F",
-        "\\_SB.PCI0.I2C1.TPD0",
-    ]
+    let given_1: list of text = ["\\_SB.TSC1", "\\_SB.PCI0.RP05.PXSX.LCD0"]
     let said_here = backlight_order(given_1)
     show "{said_here}"
 end
@@ -120,7 +112,7 @@ end
 
 function question_16()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 12, pin: 1, irq: 3, linked: false),
+        Said(bridge: "\\_SB_.PC00", device: 0, pin: 1, irq: 2, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -128,7 +120,7 @@ end
 
 function question_17()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 174, pin: 4, irq: 5, linked: true),
+        Said(bridge: "\\_SB_.PC00", device: 0, pin: 2, irq: 1, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -136,7 +128,7 @@ end
 
 function question_18()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 24, pin: 1, irq: 0, linked: false),
+        Said(bridge: "\\_SB_.PCI0", device: 2, pin: 4, irq: 1, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -144,7 +136,7 @@ end
 
 function question_19()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 31, pin: 0, irq: 3, linked: false),
+        Said(bridge: "\\_SB_.PCI0", device: 27, pin: 2, irq: 3, linked: true),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -152,7 +144,7 @@ end
 
 function question_20()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 58, pin: 3, irq: 1, linked: false),
+        Said(bridge: "\\_SB_.PCI0", device: 5, pin: 2, irq: 2, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -160,7 +152,7 @@ end
 
 function question_21()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 12, pin: 3, irq: 1170167, linked: true),
+        Said(bridge: "\\_SB_.PC00", device: 12, pin: 1, irq: 3, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -168,7 +160,7 @@ end
 
 function question_22()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PCI0.RP01", device: 14, pin: 3, irq: 2405520003, linked: true),
+        Said(bridge: "\\_SB_.PC00", device: 174, pin: 4, irq: 5, linked: true),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -176,8 +168,7 @@ end
 
 function question_23()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 5, pin: 2, irq: 12, linked: true),
-        Said(bridge: "\\_SB_.PCI0.RP01", device: 0, pin: 4, irq: 1414469, linked: true),
+        Said(bridge: "\\_SB_.PC00", device: 19, pin: 1, irq: 16, linked: true),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -185,8 +176,7 @@ end
 
 function question_24()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PCI0", device: 19, pin: 4, irq: 3853484854, linked: true),
-        Said(bridge: "\\_SB_.PC00", device: 7, pin: 4, irq: 1670487, linked: false),
+        Said(bridge: "\\_SB_.PC00", device: 22, pin: 4, irq: 21, linked: true),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -194,9 +184,7 @@ end
 
 function question_25()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 27, pin: 4, irq: 3, linked: false),
-        Said(bridge: "\\_SB_.PCI0", device: 3, pin: 4, irq: 8, linked: true),
-        Said(bridge: "\\_SB_.PCI0", device: 20, pin: 0, irq: 0, linked: false),
+        Said(bridge: "\\_SB_.PC00", device: 24, pin: 1, irq: 0, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -204,9 +192,7 @@ end
 
 function question_26()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PCI0", device: 2, pin: 2, irq: 18, linked: true),
-        Said(bridge: "\\_SB_.PC00", device: 7, pin: 1, irq: nothing, linked: true),
-        Said(bridge: "\\_SB_.PC00", device: 44, pin: 0, irq: 0, linked: false),
+        Said(bridge: "\\_SB_.PC00", device: 27, pin: 1, irq: 0, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -214,9 +200,7 @@ end
 
 function question_27()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 5, pin: 0, irq: 3, linked: false),
-        Said(bridge: "\\_SB_.PCI0.RP01", device: 31, pin: 1, irq: 1, linked: false),
-        Said(bridge: "\\_SB_.PCI0", device: 25, pin: 3, irq: 16, linked: true),
+        Said(bridge: "\\_SB_.PC00", device: 31, pin: 0, irq: 3, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -224,9 +208,7 @@ end
 
 function question_28()
     let given_1: list of Said = [
-        Said(bridge: "\\_SB_.PC00", device: 13, pin: 2, irq: 20, linked: true),
-        Said(bridge: "\\_SB_.PC00", device: 16, pin: 2, irq: 15, linked: true),
-        Said(bridge: "\\_SB_.PCI0", device: 10, pin: 2, irq: nothing, linked: true),
+        Said(bridge: "\\_SB_.PC00", device: 58, pin: 3, irq: 1, linked: false),
     ]
     let said_here = describe_routes(given_1)
     show "{said_here}"
@@ -243,79 +225,79 @@ function question_29()
 end
 
 function question_30()
-    let given_1: whole = 51040321
+    let given_1: whole = 50170876
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_31()
-    let given_1: whole = 168611905
+    let given_1: whole = 51040321
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_32()
-    let given_1: whole = 202166337
+    let given_1: whole = 74204936
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_33()
-    let given_1: whole = 208983675
+    let given_1: whole = 151834689
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_34()
-    let given_1: whole = 252497985
+    let given_1: whole = 168611905
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_35()
-    let given_1: whole = 493788870
+    let given_1: whole = 185389121
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_36()
-    let given_1: whole = 743704979
+    let given_1: whole = 202166337
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_37()
-    let given_1: whole = 1067114315
+    let given_1: whole = 208983675
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_38()
-    let given_1: whole = 1069945373
+    let given_1: whole = 218943553
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_39()
-    let given_1: whole = 1322522593
+    let given_1: whole = 231043567
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_40()
-    let given_1: whole = 1377675326
+    let given_1: whole = 238701619
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_41()
-    let given_1: whole = 1658843956
+    let given_1: whole = 252497985
     let said_here = eisa(given_1)
     show "{said_here}"
 end
 
 function question_42()
-    let given_1: whole = 1998658006
+    let given_1: whole = 254681889
     let said_here = eisa(given_1)
     show "{said_here}"
 end
@@ -349,71 +331,71 @@ function question_46()
 end
 
 function question_47()
-    let given_1: list of maybe text = ["SYNA3602"]
+    let given_1: list of maybe text = ["PNP0C0A"]
     let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_48()
-    let given_1: list of maybe text = [nothing, nothing]
-    let given_2: list of maybe whole = [nothing, nothing]
+    let given_1: list of maybe text = ["PNP0C0C"]
+    let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_49()
-    let given_1: list of maybe text = [nothing, "PNP0C0D"]
-    let given_2: list of maybe whole = [nothing, nothing]
+    let given_1: list of maybe text = ["PNP0C0D"]
+    let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_50()
-    let given_1: list of maybe text = ["PNP0C0A", "PNP0C50"]
-    let given_2: list of maybe whole = [nothing, nothing]
+    let given_1: list of maybe text = ["PNP0C0E"]
+    let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_51()
-    let given_1: list of maybe text = ["PNP0C0C", "INT33C3"]
-    let given_2: list of maybe whole = [nothing, nothing]
+    let given_1: list of maybe text = ["PNP0C50"]
+    let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_52()
-    let given_1: list of maybe text = [nothing, "INT33C3"]
-    let given_2: list of maybe whole = [168611905, nothing]
+    let given_1: list of maybe text = [nothing]
+    let given_2: list of maybe whole = [151834689]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_53()
-    let given_1: list of maybe text = ["INT33C3", nothing]
-    let given_2: list of maybe whole = [nothing, 1343017025]
+    let given_1: list of maybe text = [nothing]
+    let given_2: list of maybe whole = [218943553]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_54()
-    let given_1: list of maybe text = ["PNP0C0A", nothing, nothing]
-    let given_2: list of maybe whole = [nothing, nothing, nothing]
+    let given_1: list of maybe text = ["ACPI0003"]
+    let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_55()
-    let given_1: list of maybe text = [nothing, nothing, "PNP0C0C"]
-    let given_2: list of maybe whole = [nothing, 218943553, nothing]
+    let given_1: list of maybe text = ["ACPI0C50"]
+    let given_2: list of maybe whole = [nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
 
 function question_56()
-    let given_1: list of maybe text = ["SYNA3602", nothing, "PNP0C0E"]
-    let given_2: list of maybe whole = [nothing, nothing, nothing]
+    let given_1: list of maybe text = ["INT33C3", nothing]
+    let given_2: list of maybe whole = [nothing, nothing]
     let said_here = ids(given_1, given_2)
     show "{said_here}"
 end
@@ -437,91 +419,91 @@ function question_59()
 end
 
 function question_60()
-    let given_1: list of text = ["PNP0C0A"]
+    let given_1: list of text = ["PNP0C09"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_61()
-    let given_1: list of text = ["PNP0C0D"]
+    let given_1: list of text = ["PNP0C0A"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_62()
-    let given_1: list of text = ["SYNA3602"]
+    let given_1: list of text = ["PNP0C0C"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_63()
-    let given_1: list of text = ["INT33C3", "PNP0C50"]
+    let given_1: list of text = ["PNP0C0D"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_64()
-    let given_1: list of text = ["PNP0C0A", "INT33C3"]
+    let given_1: list of text = ["PNP0C0E"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_65()
-    let given_1: list of text = ["PNP0C0A", "PNP0C50"]
+    let given_1: list of text = ["PNP0C50"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_66()
-    let given_1: list of text = ["PNP0C0C", "INT33C3"]
+    let given_1: list of text = ["ACPI0003"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_67()
-    let given_1: list of text = ["PNP0C0D", "PNP0C0C"]
+    let given_1: list of text = ["ACPI0C50"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_68()
-    let given_1: list of text = ["ELAN0662", "PNP0C0C"]
+    let given_1: list of text = ["ELAN0662"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_69()
-    let given_1: list of text = ["SYNA3602", "PNP0C09"]
+    let given_1: list of text = ["SYNA3602"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_70()
-    let given_1: list of text = ["SYNA3602", "PNP0C0E"]
+    let given_1: list of text = ["INT33C3", "INT33C3"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_71()
-    let given_1: list of text = ["SYNA3602", "PNP0C50"]
+    let given_1: list of text = ["INT33C3", "PNP0C50"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_72()
-    let given_1: list of text = ["INT33C3", "PNP0C0A", "PNP0C0A"]
+    let given_1: list of text = ["PNP0A03", "INT33C3"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_73()
-    let given_1: list of text = ["PNP0C0E", "PNP0C0C", "PNP0C0D"]
+    let given_1: list of text = ["PNP0A03", "PNP0A03"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
 
 function question_74()
-    let given_1: list of text = ["PNP0C09", "ACPI0C50", "INT33C3", "ACPI0003"]
+    let given_1: list of text = ["PNP0C0A", "INT33C3"]
     let said_here = kind(given_1)
     show "{said_here}"
 end
@@ -533,114 +515,120 @@ function question_75()
 end
 
 function question_76()
-    let given_1: list of byte = [27]
+    let given_1: list of byte = [10]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_77()
-    let given_1: list of byte = [121, 0]
+    let given_1: list of byte = [27]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_78()
-    let given_1: list of byte = [234, 121]
+    let given_1: list of byte = [75]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_79()
-    let given_1: list of byte = [137, 6, 0]
+    let given_1: list of byte = [121]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_80()
-    let given_1: list of byte = [134, 9, 0, 1]
+    let given_1: list of byte = [134]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_81()
-    let given_1: list of byte = [137, 6, 0, 13]
+    let given_1: list of byte = [168]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_82()
-    let given_1: list of byte = [142, 0, 1, 0, 217]
+    let given_1: list of byte = [231]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_83()
-    let given_1: list of byte = [34, 0, 16, 121, 0]
+    let given_1: list of byte = [0, 12]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_84()
-    let given_1: list of byte = [134, 9, 0, 1, 0, 64, 64]
+    let given_1: list of byte = [23, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_85()
-    let given_1: list of byte = [137, 10, 0, 176, 13, 35, 0]
+    let given_1: list of byte = [115, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_86()
-    let given_1: list of byte = [35, 128, 0, 24, 24, 121, 0]
+    let given_1: list of byte = [121, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_87()
-    let given_1: list of byte = [137, 172, 85, 6, 0, 13, 153]
+    let given_1: list of byte = [121, 86]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_88()
-    let given_1: list of byte = [71, 1, 96, 0, 96, 0, 1, 1, 121, 0]
+    let given_1: list of byte = [137, 6, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_89()
-    let given_1: list of byte = [134, 9, 0, 1, 0, 16, 64, 254, 0, 16]
+    let given_1: list of byte = [34, 0, 16]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_90()
-    let given_1: list of byte = [34, 0, 64, 137, 6, 0, 13, 1, 207, 0, 0, 0]
+    let given_1: list of byte = [35, 1, 0, 24, 121, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_91()
-    let given_1: list of byte = asked_hex("890a000d023c0000002c0000002240007900")
+    let given_1: list of byte = [137, 10, 0, 2, 44, 0, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_92()
-    let given_1: list of byte = [134, 9, 0, 1, 0, 192, 64, 254, 0, 16, 0, 0, 121, 0]
+    let given_1: list of byte = [137, 172, 85, 6, 0, 13, 153]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_93()
-    let given_1: list of byte = asked_hex("47016000600001018906000d01120000002208007900")
+    let given_1: list of byte = [134, 9, 0, 1, 0, 144, 64, 254, 0, 16, 0, 0, 121, 0]
     let said_here = link_irq(given_1)
     show "{said_here}"
 end
 
 function question_94()
+    let given_1: list of byte = asked_hex("47016000600001018906000d01120000002208007900")
+    let said_here = link_irq(given_1)
+    show "{said_here}"
+end
+
+function question_95()
     let given_1: list of byte = asked_hex(
         "86090001009040fe001000008e1900010001000000010600a086010027005c5f53422e474f30008c25",
     )
@@ -648,7 +636,7 @@ function question_94()
     show "{said_here}"
 end
 
-function question_95()
+function question_96()
     let given_1: list of byte = asked_hex(
         "8e1b00010001000000010800a086002c0000005c5f53282e49324341008c20000100d300060000000000001700001900000000008c005c5f53422e47504f300023200018",
     )
@@ -656,7 +644,7 @@ function question_95()
     show "{said_here}"
 end
 
-function question_96()
+function question_97()
     let given_1: list of byte = asked_hex(
         "8c2500010000000400000000000017000019000000a3000f005c5f53422e5043493049324331008c17000100000000000000000000171e0000190000000000260000890a000d02330000001b0000007900",
     )
@@ -664,119 +652,105 @@ function question_96()
     show "{said_here}"
 end
 
-function question_97()
+function question_98()
+    let given_1: list of byte = told_1()
+    let said_here = link_irq(given_1)
+    show "{said_here}"
+end
+
+function question_99()
     let given_1: list of byte = []
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
-function question_98()
-    let given_1: list of byte = [27]
-    let said_here = resources(given_1)
-    show "{said_here}"
-end
-
-function question_99()
-    let given_1: list of byte = [121, 0]
-    let said_here = resources(given_1)
-    show "{said_here}"
-end
-
 function question_100()
-    let given_1: list of byte = [134, 9, 0, 1]
+    let given_1: list of byte = [10]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_101()
-    let given_1: list of byte = [137, 6, 0, 13]
+    let given_1: list of byte = [27]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_102()
-    let given_1: list of byte = [142, 0, 1, 0, 217]
+    let given_1: list of byte = [75]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_103()
-    let given_1: list of byte = [34, 0, 16, 121, 0]
+    let given_1: list of byte = [121]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_104()
-    let given_1: list of byte = [134, 9, 0, 1, 0, 64, 64]
+    let given_1: list of byte = [134]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_105()
-    let given_1: list of byte = [35, 128, 0, 24, 24, 121, 0]
+    let given_1: list of byte = [168]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_106()
-    let given_1: list of byte = [140, 1, 0, 0, 0, 0, 0, 0, 0, 0]
+    let given_1: list of byte = [231]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_107()
-    let given_1: list of byte = [71, 1, 96, 0, 96, 0, 1, 1, 121, 0]
+    let given_1: list of byte = [0, 12]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_108()
-    let given_1: list of byte = [134, 9, 0, 1, 0, 16, 64, 254, 0, 16]
+    let given_1: list of byte = [23, 0]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_109()
-    let given_1: list of byte = [34, 0, 64, 137, 6, 0, 13, 1, 207, 0, 0, 0]
+    let given_1: list of byte = [115, 0]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_110()
-    let given_1: list of byte = asked_hex(
-        "2220008e120001000100000001080040420f002c0000008609008601007040fe0010cc007900",
-    )
+    let given_1: list of byte = [121, 0]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_111()
-    let given_1: list of byte = asked_hex(
-        "8c2000010000000200000000000017000019000000000067005cab5f53422e49325841007900",
-    )
+    let given_1: list of byte = [121, 86]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_112()
-    let given_1: list of byte = asked_hex(
-        "47016000600001018c20000100000004009e00000000001700001900000000009f005c5f53422e4932434100",
-    )
+    let given_1: list of byte = [140, 1, 0, 0, 0, 0, 0, 0, 0, 0]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_113()
-    let given_1: list of byte = asked_hex(
-        "8e1000010001000000010600801a06004a0000890a000d02060000001b00000047016000600001018e1900010001000000010800801a06004a0000005c5f53422ec39c00",
-    )
+    let given_1: list of byte = [137, 6, 0, 13, 1, 222, 0, 0, 0, 121, 0]
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_114()
     let given_1: list of byte = asked_hex(
-        "86090001001040fe0010000047016000600001018609000100f040fe001000008c170001000000020000000000001700001900000000002300008906000d01110100007900",
+        "8e1700010001000000010600a08601004a005c5f53422ec39c007900",
     )
     let said_here = resources(given_1)
     show "{said_here}"
@@ -784,7 +758,7 @@ end
 
 function question_115()
     let given_1: list of byte = asked_hex(
-        "890a000d0225000000180000008906000d019300000047016000600001018609000100a040fe001000008e190001000100000001060040420f0010005c5f53422e4932e9434100",
+        "2220008e120001000100000001080040420f002c0000008609008601007040fe0010cc007900",
     )
     let said_here = resources(given_1)
     show "{said_here}"
@@ -792,7 +766,7 @@ end
 
 function question_116()
     let given_1: list of byte = asked_hex(
-        "8e1b0001000100000001080040420f00100000005c5f53422e47504f30008c2000010100000000000000000017000019000000000084005c5f53422e47504f30008906000d019a0000008609",
+        "8c2000010000000200000000000017000019000000000067005cab5f53422e49325841007900",
     )
     let said_here = resources(given_1)
     show "{said_here}"
@@ -800,7 +774,7 @@ end
 
 function question_117()
     let given_1: list of byte = asked_hex(
-        "8c2000010000000200000000000017000019000000000081005c5f53422e47504f300086090001002040fe001000008c2000010000000200000000000017000019000000000080005c5f53422e49324341007900",
+        "47016000600001018c20000100000004009e00000000001700001900000000009f005c5f53422e4932434100",
     )
     let said_here = resources(given_1)
     show "{said_here}"
@@ -808,7 +782,7 @@ end
 
 function question_118()
     let given_1: list of byte = asked_hex(
-        "8e180001000180000000010700801a7a004a00005c5f53522ec39c008e1b00010002000000010800a0860100100000005c5f53422e47504f3000890a000d0226000000220000008906000d01a20000008609000100a040fe00100000",
+        "8906000d01740000008e10000100010000000106004042570010000086090001007040fe0010000047016000",
     )
     let said_here = resources(given_1)
     show "{said_here}"
@@ -816,35 +790,178 @@ end
 
 function question_119()
     let given_1: list of byte = asked_hex(
-        "8c20000101000004000000000000170000190000000000bb005c5f53422e47504f30008c25000100000004000024000000170000191b000000000059005c5f53422e504349302e49324331008609000100a040fe001000008c17000101000002000000000000170000190000000000c500008c2000010100000600000000000017000019000000000020005c5f53422e49324341007900",
+        "86090001001040fe0010000047016000600001018609000100f040fe001000008c170001000000020000000000001700001900000000002300008906000d01110100007900",
     )
     let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_120()
-    let given_1: maybe whole = 1668444
-    let given_2: maybe whole = 3
-    let given_3: maybe whole = 0
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = 3
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    let given_1: list of byte = asked_hex(
+        "8e180001000180000000010700801a7a004a00005c5f53522ec39c008e1b00010002000000010800a0860100100000005c5f53422e47504f3000890a000d0226000000220000008906000d01a20000008609000100a040fe00100000",
+    )
+    let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_121()
-    let given_1: maybe whole = 393344
-    let given_2: maybe whole = 1
-    let given_3: maybe whole = 1
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = 11
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    let given_1: list of byte = asked_hex(
+        "8e2000010001000000010800801a0600150000005c5f53422e504349302e47504930008e1900010001000000010600801a06004a005c5f53422e4932434100890a000d0218000000350000008c1e000100000004000000000000170000190000000000ba005c5f53422ec39c007900",
+    )
+    let said_here = resources(given_1)
     show "{said_here}"
 end
 
 function question_122()
+    let given_1: list of byte = told_1()
+    let said_here = resources(given_1)
+    show "{said_here}"
+end
+
+function question_123()
+    let given_1: maybe whole = 23038
+    let given_2: maybe whole = 2
+    let given_3: maybe whole = 0
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 5
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_124()
+    let given_1: maybe whole = 4928
+    let given_2: maybe whole = 1
+    let given_3: maybe whole = 2
+    let given_4: truth = false
+    let given_5: truth = true
+    let given_6: maybe whole = 6
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_125()
+    let given_1: maybe whole = 583
+    let given_2: maybe whole = 2
+    let given_3: maybe whole = 0
+    let given_4: truth = false
+    let given_5: truth = false
+    let given_6: maybe whole = 7
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_126()
+    let given_1: maybe whole = 461180
+    let given_2: maybe whole = 0
+    let given_3: maybe whole = 3
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 8
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_127()
+    let given_1: maybe whole = 620749
+    let given_2: maybe whole = 4
+    let given_3: maybe whole = 0
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 9
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_128()
+    let given_1: maybe whole = 866607
+    let given_2: maybe whole = 4
+    let given_3: maybe whole = 1
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 6
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_129()
+    let given_1: maybe whole = 948102
+    let given_2: maybe whole = 3
+    let given_3: maybe whole = 3
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 0
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_130()
+    let given_1: maybe whole = 958661
+    let given_2: maybe whole = 0
+    let given_3: maybe whole = 2
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 7
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_131()
+    let given_1: maybe whole = 1226667
+    let given_2: maybe whole = 4
+    let given_3: maybe whole = 0
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 8
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_132()
+    let given_1: maybe whole = 1454171
+    let given_2: maybe whole = 4
+    let given_3: maybe whole = 1
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 9
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_133()
+    let given_1: maybe whole = 149710
+    let given_2: maybe whole = 0
+    let given_3: maybe whole = 0
+    let given_4: truth = false
+    let given_5: truth = true
+    let given_6: maybe whole = 8
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_134()
+    let given_1: maybe whole = 152767
+    let given_2: maybe whole = 4
+    let given_3: maybe whole = 2
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 17
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_135()
+    let given_1: maybe whole = 1555896
+    let given_2: maybe whole = 1
+    let given_3: maybe whole = 3
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 0
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_136()
     let given_1: maybe whole = 493332
     let given_2: maybe whole = 1
     let given_3: maybe whole = 1
@@ -855,117 +972,18 @@ function question_122()
     show "{said_here}"
 end
 
-function question_123()
-    let given_1: maybe whole = 672233
-    let given_2: maybe whole = 2
-    let given_3: maybe whole = 0
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = 12
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_124()
+function question_137()
     let given_1: maybe whole = nothing
-    let given_2: maybe whole = 1
-    let given_3: maybe whole = 0
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = 7
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_125()
-    let given_1: maybe whole = 1527138
-    let given_2: maybe whole = 2
-    let given_3: maybe whole = 2
-    let given_4: truth = true
-    let given_5: truth = false
-    let given_6: maybe whole = 5
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_126()
-    let given_1: maybe whole = 1884909
-    let given_2: maybe whole = 3
-    let given_3: maybe whole = 3
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = 22
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_127()
-    let given_1: maybe whole = 299999
-    let given_2: maybe whole = 1
-    let given_3: maybe whole = 3
-    let given_4: truth = false
-    let given_5: truth = true
-    let given_6: maybe whole = 12
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_128()
-    let given_1: maybe whole = nothing
-    let given_2: maybe whole = 2
-    let given_3: maybe whole = 0
-    let given_4: truth = false
-    let given_5: truth = true
-    let given_6: maybe whole = 1
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_129()
-    let given_1: maybe whole = 1070761
-    let given_2: maybe whole = 2
+    let given_2: maybe whole = 0
     let given_3: maybe whole = 1
-    let given_4: truth = false
-    let given_5: truth = false
+    let given_4: truth = true
+    let given_5: truth = true
     let given_6: maybe whole = 4
     let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_130()
-    let given_1: maybe whole = 2034032
-    let given_2: maybe whole = 1
-    let given_3: maybe whole = 3
-    let given_4: truth = false
-    let given_5: truth = false
-    let given_6: maybe whole = 7
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_131()
-    let given_1: maybe whole = 1460406
-    let given_2: maybe whole = 3
-    let given_3: maybe whole = 1
-    let given_4: truth = false
-    let given_5: truth = false
-    let given_6: maybe whole = 23
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_132()
-    let given_1: maybe whole = 1642850
-    let given_2: maybe whole = 0
-    let given_3: maybe whole = 0
-    let given_4: truth = false
-    let given_5: truth = false
-    let given_6: maybe whole = 16
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_133()
+function question_138()
     let given_1: maybe whole = 32050
     let given_2: maybe whole = 1
     let given_3: maybe whole = 0
@@ -976,144 +994,135 @@ function question_133()
     show "{said_here}"
 end
 
-function question_134()
-    let given_1: maybe whole = 649596
-    let given_2: maybe whole = nothing
-    let given_3: maybe whole = 2
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = 9
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_135()
-    let given_1: maybe whole = 1120885
-    let given_2: maybe whole = 3
-    let given_3: maybe whole = 2
-    let given_4: truth = true
-    let given_5: truth = true
-    let given_6: maybe whole = nothing
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_136()
-    let given_1: maybe whole = 1933431
-    let given_2: maybe whole = 4
-    let given_3: maybe whole = 960902
-    let given_4: truth = false
-    let given_5: truth = true
-    let given_6: maybe whole = 9
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_137()
-    let given_1: maybe whole = 594433
-    let given_2: maybe whole = 0
-    let given_3: maybe whole = nothing
-    let given_4: truth = true
-    let given_5: truth = false
-    let given_6: maybe whole = 7
-    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_138()
-    let given_1: text = "\\_SB.TSC1"
-    let given_2: text = ""
-    let said_here = screen(given_1, given_2)
-    show "{said_here}"
-end
-
 function question_139()
-    let given_1: text = "\\_SB.PCI0.LCD"
-    let given_2: text = ""
-    let said_here = screen(given_1, given_2)
+    let given_1: maybe whole = 209664
+    let given_2: maybe whole = nothing
+    let given_3: maybe whole = 3
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 5
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
 function question_140()
-    let given_1: text = "\\_SB.X"
-    let given_2: text = "ELAN0662"
-    let said_here = screen(given_1, given_2)
+    let given_1: maybe whole = 566518
+    let given_2: maybe whole = 3
+    let given_3: maybe whole = nothing
+    let given_4: truth = true
+    let given_5: truth = true
+    let given_6: maybe whole = 13
+    let said_here = route(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
 function question_141()
     let given_1: text = "\\_SB.X"
-    let given_2: text = "SYNA3602"
+    let given_2: text = ""
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
 function question_142()
     let given_1: text = "\\_SB.TSC1"
-    let given_2: text = "ELAN0662"
-    let said_here = screen(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_143()
-    let given_1: text = "\\_SB.TSC1"
-    let given_2: text = "ELAN2097"
-    let said_here = screen(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_144()
-    let given_1: text = "\\_SB.TSC1"
-    let given_2: text = "WCOM508E"
-    let said_here = screen(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_145()
-    let given_1: text = "\\_SB.PCI0.I2C1.TOUC"
     let given_2: text = ""
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
-function question_146()
+function question_143()
     let given_1: text = "\\_SB.PCI0.LCD"
+    let given_2: text = ""
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_144()
+    let given_1: text = "\\_SB.X"
     let given_2: text = "ELAN0662"
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
-function question_147()
-    let given_1: text = "\\_SB.PCI0.LCD"
+function question_145()
+    let given_1: text = "\\_SB.X"
     let given_2: text = "ELAN2097"
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
-function question_148()
-    let given_1: text = "\\_SB.PCI0.LCD"
+function question_146()
+    let given_1: text = "\\_SB.X"
+    let given_2: text = "SYNA3602"
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_147()
+    let given_1: text = "\\_SB.X"
     let given_2: text = "WCOM508E"
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
+function question_148()
+    let given_1: text = "\\_SB.TSC1"
+    let given_2: text = "ELAN0662"
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
 function question_149()
-    let given_1: text = "\\_SB.PCI0.GFX0.DD02"
+    let given_1: text = "\\_SB.TSC1"
     let given_2: text = "ELAN2097"
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
 function question_150()
-    let given_1: text = "\\_SB.PCI0.GFX0.DD02"
-    let given_2: text = "WCOM508E"
+    let given_1: text = "\\_SB.TSC1"
+    let given_2: text = "SYNA3602"
     let said_here = screen(given_1, given_2)
     show "{said_here}"
 end
 
 function question_151()
-    let given_1: text = "\\_SB.PCI0.I2C0.TCH0"
-    let given_2: text = "ELAN0662"
+    let given_1: text = "\\_SB.TSC1"
+    let given_2: text = "WCOM508E"
     let said_here = screen(given_1, given_2)
     show "{said_here}"
+end
+
+function question_152()
+    let given_1: text = "\\_SB.PCI0.GFX0.DD02"
+    let given_2: text = ""
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_153()
+    let given_1: text = "\\_SB.PCI0.GFX0.DD1F"
+    let given_2: text = ""
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_154()
+    let given_1: text = "\\_SB.PCI0.I2C0.TCH0"
+    let given_2: text = ""
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_155()
+    let given_1: text = "\\_SB.PCI0.I2C1.TOUC"
+    let given_2: text = ""
+    let said_here = screen(given_1, given_2)
+    show "{said_here}"
+end
+
+function told_1() returns list of byte
+    return asked_hex(
+        "8c20000101000004000000000000170000190000000000bb005c5f53422e47504f30008c25000100000004000024000000170000191b000000000059005c5f53422e504349302e49324331008609000100a040fe001000008c17000101000002000000000000170000190000000000c500008c2000010100000600000000000017000019000000000020005c5f53422e49324341007900",
+    )
 end

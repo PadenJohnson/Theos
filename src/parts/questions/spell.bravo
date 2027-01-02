@@ -4,175 +4,319 @@
 use "spell"
 
 function question_1()
-    let given_1: text = "cz"
-    let given_2: text = "s"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [97]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_2()
-    let given_1: text = "vxcy"
-    let given_2: text = "z"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [101]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_3()
-    let given_1: text = "'"
-    let given_2: text = "'feqs"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [121]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_4()
-    let given_1: text = "teh"
-    let given_2: text = "vuc"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [97, 119]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_5()
-    let given_1: text = "zz"
-    let given_2: text = "hqjm"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [101, 106]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_6()
-    let given_1: text = "knock"
-    let given_2: text = "cq"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [111, 118]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_7()
-    let given_1: text = "teh"
-    let given_2: text = "fone"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [105, 97, 115]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_8()
-    let given_1: text = "partee"
-    let given_2: text = "bb"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [117, 105, 97]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_9()
-    let given_1: text = "recieve"
-    let given_2: text = "s"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [97, 112, 113]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_10()
-    let given_1: text = "teh"
-    let given_2: text = "jaxvgt"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [97, 119, 100]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_11()
-    let given_1: text = "teh"
-    let given_2: text = "ke'dus"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [101, 106, 105]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_12()
-    let given_1: text = "n"
-    let given_2: text = "ienndndde"
-    let said_here = distance(given_1, given_2)
+    let given_1: list of byte = [101, 106, 116]
+    let given_2: whole = 0
+    let said_here = at(given_1, given_2)
     show "{said_here}"
 end
 
 function question_13()
-    let given_1: text = "write"
-    let given_2: text = "watch"
+    let given_1: text = "a"
+    let given_2: text = "m"
     let said_here = distance(given_1, given_2)
     show "{said_here}"
 end
 
 function question_14()
+    let given_1: text = "f"
+    let given_2: text = "s"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: text = "m"
+    let given_2: text = "m"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: text = "cz"
+    let given_2: text = "s"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: text = "n"
+    let given_2: text = "ny"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: text = "r"
+    let given_2: text = "rl"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: text = "m"
+    let given_2: text = "msd"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: text = "sf"
+    let given_2: text = "ff"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: text = "tyi"
+    let given_2: text = "a"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: text = "zz"
+    let given_2: text = "lz"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: text = "zz"
+    let given_2: text = "pz"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: text = "zz"
+    let given_2: text = "z'"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: text = "tfbabakrh'"
+    let given_2: text = "vuc"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: text = "ijaapana"
+    let given_2: text = "jijaapana"
+    let said_here = distance(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: text = ""
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_28()
     let given_1: text = "a"
     let said_here = edits(given_1)
     show "{said_here}"
 end
 
-function question_15()
+function question_29()
+    let given_1: text = "c"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: text = "e"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: text = "f"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: text = "k"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: text = "l"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: text = "s"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: text = "t"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: text = "v"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: text = "y"
+    let said_here = edits(given_1)
+    show "{said_here}"
+end
+
+function question_38()
     let given_1: text = "cz"
     let said_here = edits(given_1)
     show "{said_here}"
 end
 
-function question_16()
-    let given_1: text = "lwp"
+function question_39()
+    let given_1: text = "j'"
     let said_here = edits(given_1)
     show "{said_here}"
 end
 
-function question_17()
-    let given_1: text = "teh"
+function question_40()
+    let given_1: text = "rz"
     let said_here = edits(given_1)
     show "{said_here}"
 end
 
-function question_18()
-    let given_1: text = "the"
-    let said_here = edits(given_1)
+function question_41()
+    let given_1: text = "y"
+    let given_2: list of Found = [Found(spelling: "Y", level: 1)]
+    let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_19()
-    let given_1: text = "fone"
-    let said_here = edits(given_1)
+function question_42()
+    let given_1: text = "j'"
+    let given_2: list of Found = [Found(spelling: "dg'", level: 5), Found(spelling: "J'", level: 1)]
+    let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_20()
-    let given_1: text = "knee"
-    let said_here = edits(given_1)
+function question_43()
+    let given_1: text = "c"
+    let given_2: list of Found = [
+        Found(spelling: "sc", level: 0),
+        Found(spelling: "cw", level: 1),
+        Found(spelling: "C", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_21()
-    let given_1: text = "kzdfr"
-    let said_here = edits(given_1)
+function question_44()
+    let given_1: text = "k"
+    let given_2: list of Found = [
+        Found(spelling: "yk", level: 2),
+        Found(spelling: "kg", level: 0),
+        Found(spelling: "K", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_22()
-    let given_1: text = "fonetik"
-    let said_here = edits(given_1)
+function question_45()
+    let given_1: text = "cq"
+    let given_2: list of Found = [
+        Found(spelling: "icq", level: 1),
+        Found(spelling: "cjq", level: 6),
+        Found(spelling: "CQ", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_23()
-    let given_1: text = "receive"
-    let said_here = edits(given_1)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: text = "science"
-    let said_here = edits(given_1)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: text = "ybgxoox"
-    let said_here = edits(given_1)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: text = "'hrcrhdki"
-    let said_here = edits(given_1)
-    show "{said_here}"
-end
-
-function question_27()
+function question_46()
     let given_1: text = "ej'"
     let given_2: list of Found = [
         Found(spelling: "j'", level: 1),
@@ -183,48 +327,108 @@ function question_27()
     show "{said_here}"
 end
 
-function question_28()
-    let given_1: text = "teh"
+function question_47()
+    let given_1: text = "f"
     let given_2: list of Found = [
-        Found(spelling: "eth", level: 6),
-        Found(spelling: "tei", level: 3),
-        Found(spelling: "tenh", level: 3),
-        Found(spelling: "tehd", level: 1),
-        Found(spelling: "TEH", level: 1),
+        Found(spelling: "h", level: 1),
+        Found(spelling: "s", level: 6),
+        Found(spelling: "fm", level: 5),
+        Found(spelling: "F", level: 1),
     ]
     let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_29()
-    let given_1: text = "watch"
+function question_48()
+    let given_1: text = "qm"
     let given_2: list of Found = [
-        Found(spelling: "wauch", level: 4),
-        Found(spelling: "watcx", level: 4),
-        Found(spelling: "watchg", level: 1),
-        Found(spelling: "watsh", level: 3),
-        Found(spelling: "WATCH", level: 1),
+        Found(spelling: "qf", level: 1),
+        Found(spelling: "qrm", level: 2),
+        Found(spelling: "qmt", level: 0),
+        Found(spelling: "QM", level: 1),
     ]
     let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_30()
-    let given_1: text = "knee"
+function question_49()
+    let given_1: text = "zw"
     let given_2: list of Found = [
-        Found(spelling: "nkee", level: 2),
-        Found(spelling: "kgee", level: 4),
-        Found(spelling: "knej", level: 6),
-        Found(spelling: "knnee", level: 6),
-        Found(spelling: "knewe", level: 1),
-        Found(spelling: "kneeu", level: 1),
-        Found(spelling: "KNEE", level: 1),
+        Found(spelling: "zd", level: 3),
+        Found(spelling: "jzw", level: 0),
+        Found(spelling: "zlw", level: 2),
+        Found(spelling: "ZW", level: 1),
     ]
     let said_here = ranked(given_1, given_2)
     show "{said_here}"
 end
 
-function question_31()
+function question_50()
+    let given_1: text = "r"
+    let given_2: list of Found = [
+        Found(spelling: "w", level: 1),
+        Found(spelling: "nr", level: 2),
+        Found(spelling: "rc", level: 4),
+        Found(spelling: "rl", level: 2),
+        Found(spelling: "R", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "bb"
+    let given_2: list of Found = [
+        Found(spelling: "tbb", level: 2),
+        Found(spelling: "zbb", level: 4),
+        Found(spelling: "bgb", level: 3),
+        Found(spelling: "brb", level: 6),
+        Found(spelling: "BB", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = "ov"
+    let given_2: list of Found = [
+        Found(spelling: "rov", level: 5),
+        Found(spelling: "ovv", level: 2),
+        Found(spelling: "owv", level: 6),
+        Found(spelling: "ovx", level: 4),
+        Found(spelling: "OV", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "lwp"
+    let given_2: list of Found = [
+        Found(spelling: "lqp", level: 2),
+        Found(spelling: "lwx", level: 3),
+        Found(spelling: "lwdp", level: 1),
+        Found(spelling: "lwip", level: 3),
+        Found(spelling: "LWP", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "tao"
+    let given_2: list of Found = [
+        Found(spelling: "pao", level: 5),
+        Found(spelling: "t'o", level: 3),
+        Found(spelling: "jtao", level: 4),
+        Found(spelling: "taow", level: 0),
+        Found(spelling: "TAO", level: 1),
+    ]
+    let said_here = ranked(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_55()
     let given_1: text = "trmi"
     let given_2: list of Found = [
         Found(spelling: "tri", level: 1),
@@ -240,23 +444,7 @@ function question_31()
     show "{said_here}"
 end
 
-function question_32()
-    let given_1: text = "nation"
-    let given_2: list of Found = [
-        Found(spelling: "nqtion", level: 6),
-        Found(spelling: "narion", level: 4),
-        Found(spelling: "natpon", level: 2),
-        Found(spelling: "natifn", level: 4),
-        Found(spelling: "naftion", level: 0),
-        Found(spelling: "natoion", level: 5),
-        Found(spelling: "natioin", level: 1),
-        Found(spelling: "NATION", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_33()
+function question_56()
     let given_1: text = "ghost"
     let given_2: list of Found = [
         Found(spelling: "ohost", level: 2),
@@ -273,103 +461,7 @@ function question_33()
     show "{said_here}"
 end
 
-function question_34()
-    let given_1: text = "night"
-    let given_2: list of Found = [
-        Found(spelling: "ngiht", level: 0),
-        Found(spelling: "nifht", level: 1),
-        Found(spelling: "nighx", level: 6),
-        Found(spelling: "wnight", level: 0),
-        Found(spelling: "nxight", level: 3),
-        Found(spelling: "nibght", level: 4),
-        Found(spelling: "nivght", level: 4),
-        Found(spelling: "nizght", level: 2),
-        Found(spelling: "nigbht", level: 0),
-        Found(spelling: "NIGHT", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_35()
-    let given_1: text = "jhjthsg"
-    let given_2: list of Found = [
-        Found(spelling: "jtjthsg", level: 5),
-        Found(spelling: "jhjihsg", level: 2),
-        Found(spelling: "jhjlhsg", level: 6),
-        Found(spelling: "jhjtisg", level: 3),
-        Found(spelling: "jhjtpsg", level: 3),
-        Found(spelling: "jhjttsg", level: 3),
-        Found(spelling: "jphjthsg", level: 0),
-        Found(spelling: "jhjjthsg", level: 5),
-        Found(spelling: "jhjthsyg", level: 1),
-        Found(spelling: "jhjthsgj", level: 2),
-        Found(spelling: "JHJTHSG", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_36()
-    let given_1: text = "party"
-    let given_2: list of Found = [
-        Found(spelling: "arty", level: 0),
-        Found(spelling: "jarty", level: 2),
-        Found(spelling: "ptrty", level: 5),
-        Found(spelling: "paaty", level: 4),
-        Found(spelling: "paxty", level: 2),
-        Found(spelling: "partv", level: 1),
-        Found(spelling: "pcarty", level: 0),
-        Found(spelling: "pasrty", level: 0),
-        Found(spelling: "parnty", level: 6),
-        Found(spelling: "parpty", level: 5),
-        Found(spelling: "parzty", level: 6),
-        Found(spelling: "PARTY", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_37()
-    let given_1: text = "phone"
-    let given_2: list of Found = [
-        Found(spelling: "bhone", level: 4),
-        Found(spelling: "mhone", level: 1),
-        Found(spelling: "qhone", level: 1),
-        Found(spelling: "phonl", level: 0),
-        Found(spelling: "phont", level: 4),
-        Found(spelling: "phon'", level: 2),
-        Found(spelling: "zphone", level: 0),
-        Found(spelling: "phmone", level: 2),
-        Found(spelling: "phwone", level: 2),
-        Found(spelling: "phofne", level: 6),
-        Found(spelling: "phoneh", level: 6),
-        Found(spelling: "PHONE", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_38()
-    let given_1: text = "xylophone"
-    let given_2: list of Found = [
-        Found(spelling: "gylophone", level: 5),
-        Found(spelling: "xwlophone", level: 0),
-        Found(spelling: "xylophobe", level: 6),
-        Found(spelling: "xylophoue", level: 2),
-        Found(spelling: "rxylophone", level: 6),
-        Found(spelling: "xyloephone", level: 2),
-        Found(spelling: "xyloiphone", level: 5),
-        Found(spelling: "xylophwone", level: 2),
-        Found(spelling: "xylophohne", level: 1),
-        Found(spelling: "xylophosne", level: 6),
-        Found(spelling: "XYLOPHONE", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_39()
+function question_57()
     let given_1: text = "tapifd"
     let given_2: list of Found = [
         Found(spelling: "tayifd", level: 3),
@@ -389,49 +481,7 @@ function question_39()
     show "{said_here}"
 end
 
-function question_40()
-    let given_1: text = "enough"
-    let given_2: list of Found = [
-        Found(spelling: "enoguh", level: 6),
-        Found(spelling: "nnough", level: 0),
-        Found(spelling: "qnough", level: 2),
-        Found(spelling: "emough", level: 6),
-        Found(spelling: "enolgh", level: 4),
-        Found(spelling: "enoqgh", level: 1),
-        Found(spelling: "enorgh", level: 1),
-        Found(spelling: "enouoh", level: 6),
-        Found(spelling: "qenough", level: 0),
-        Found(spelling: "ernough", level: 5),
-        Found(spelling: "eznough", level: 0),
-        Found(spelling: "enyough", level: 4),
-        Found(spelling: "ENOUGH", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_41()
-    let given_1: text = "receive"
-    let given_2: list of Found = [
-        Found(spelling: "ceceive", level: 1),
-        Found(spelling: "oeceive", level: 2),
-        Found(spelling: "rbceive", level: 3),
-        Found(spelling: "rlceive", level: 1),
-        Found(spelling: "rxceive", level: 0),
-        Found(spelling: "reneive", level: 2),
-        Found(spelling: "rereive", level: 5),
-        Found(spelling: "reweive", level: 5),
-        Found(spelling: "recpive", level: 2),
-        Found(spelling: "receivh", level: 5),
-        Found(spelling: "greceive", level: 0),
-        Found(spelling: "'receive", level: 2),
-        Found(spelling: "RECEIVE", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_42()
+function question_58()
     let given_1: text = "sfrfgcyefg"
     let given_2: list of Found = [
         Found(spelling: "sfrfgcyef", level: 2),
@@ -451,7 +501,7 @@ function question_42()
     show "{said_here}"
 end
 
-function question_43()
+function question_59()
     let given_1: text = "pjpnvmls"
     let given_2: list of Found = [
         Found(spelling: "pjpnvms", level: 0),
@@ -472,208 +522,175 @@ function question_43()
     show "{said_here}"
 end
 
-function question_44()
-    let given_1: text = "mississippi"
-    let given_2: list of Found = [
-        Found(spelling: "tississippi", level: 1),
-        Found(spelling: "mwssissippi", level: 4),
-        Found(spelling: "miesissippi", level: 0),
-        Found(spelling: "missfssippi", level: 3),
-        Found(spelling: "missiesippi", level: 1),
-        Found(spelling: "missihsippi", level: 5),
-        Found(spelling: "missiwsippi", level: 0),
-        Found(spelling: "mississimpi", level: 3),
-        Found(spelling: "mississipci", level: 2),
-        Found(spelling: "mississipzi", level: 0),
-        Found(spelling: "mfississippi", level: 6),
-        Found(spelling: "mvississippi", level: 5),
-        Found(spelling: "MISSISSIPPI", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_45()
-    let given_1: text = "fsgelyncnor"
-    let given_2: list of Found = [
-        Found(spelling: "usgelyncnor", level: 4),
-        Found(spelling: "fsgelencnor", level: 6),
-        Found(spelling: "fsgelincnor", level: 1),
-        Found(spelling: "fsgelynonor", level: 4),
-        Found(spelling: "fsgelynwnor", level: 4),
-        Found(spelling: "fsgelyncnnr", level: 5),
-        Found(spelling: "fsogelyncnor", level: 0),
-        Found(spelling: "fsgeclyncnor", level: 3),
-        Found(spelling: "fsgelzyncnor", level: 1),
-        Found(spelling: "fsgelyncknor", level: 5),
-        Found(spelling: "fsgelyncxnor", level: 4),
-        Found(spelling: "fsgelyncnoor", level: 3),
-        Found(spelling: "FSGELYNCNOR", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_46()
-    let given_1: text = "gggbzgmvbkxp"
-    let given_2: list of Found = [
-        Found(spelling: "aggbzgmvbkxp", level: 2),
-        Found(spelling: "iggbzgmvbkxp", level: 2),
-        Found(spelling: "gmgbzgmvbkxp", level: 2),
-        Found(spelling: "ggrbzgmvbkxp", level: 1),
-        Found(spelling: "gggbdgmvbkxp", level: 5),
-        Found(spelling: "gggbwgmvbkxp", level: 1),
-        Found(spelling: "gggbzgmjbkxp", level: 3),
-        Found(spelling: "gggbzgmvekxp", level: 6),
-        Found(spelling: "gggbzgmvnkxp", level: 1),
-        Found(spelling: "gggbzgmvokxp", level: 4),
-        Found(spelling: "ggigbzgmvbkxp", level: 0),
-        Found(spelling: "gggbazgmvbkxp", level: 0),
-        Found(spelling: "GGGBZGMVBKXP", level: 1),
-    ]
-    let said_here = ranked(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_47()
+function question_60()
     let given_1: text = ""
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
-function question_48()
+function question_61()
     let given_1: text = "a"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
-function question_49()
-    let given_1: text = "cz"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: text = "ghi"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_51()
-    let given_1: text = "lwp"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_52()
-    let given_1: text = "teh"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_53()
-    let given_1: text = "the"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_54()
-    let given_1: text = "dumb"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_55()
-    let given_1: text = "edge"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_56()
-    let given_1: text = "fone"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_57()
-    let given_1: text = "knee"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_58()
-    let given_1: text = "sign"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_59()
-    let given_1: text = "café"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_60()
-    let given_1: text = "dvgnw"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
-function question_61()
-    let given_1: text = "ghost"
-    let said_here = sound_key(given_1)
-    show "{said_here}"
-end
-
 function question_62()
-    let given_1: text = "gnome"
+    let given_1: text = "c"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_63()
-    let given_1: text = "knock"
+    let given_1: text = "e"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_64()
-    let given_1: text = "laugh"
+    let given_1: text = "f"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_65()
-    let given_1: text = "watch"
+    let given_1: text = "k"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_66()
-    let given_1: text = "nation"
+    let given_1: text = "l"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_67()
-    let given_1: text = "usialx"
+    let given_1: text = "r"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_68()
-    let given_1: text = "fonetik"
+    let given_1: text = "s"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_69()
-    let given_1: text = "xylophone"
+    let given_1: text = "t"
     let said_here = sound_key(given_1)
     show "{said_here}"
 end
 
 function question_70()
+    let given_1: text = "v"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: text = "y"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: text = "bb"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: text = "the"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: text = "shoe"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: text = "sign"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: text = "dvgnw"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: text = "judge"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: text = "knock"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: text = "laugh"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: text = "watch"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: text = "nation"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: text = "usialx"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: text = "qgfrg'h"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: text = "xylophone"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: text = "zxcyqbhmuu"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: text = "tississippi"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: text = "avkgsk'hcfge"
+    let said_here = sound_key(given_1)
+    show "{said_here}"
+end
+
+function question_88()
     let given_1: list of text = [
         "teh",
         "the",

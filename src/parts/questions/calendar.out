@@ -1,144 +1,177 @@
-1: 273086
-2: -24550
-3: -15876
-4: 723512
-5: 1479819
-6: 6369907325
-7: 9233076067
-8: 1063920773
-9: 14804473158
-10: 16694330717
-11: 1693388743
-12: 17114970129
-13: 29516848424
-14: 30258874116
-15: [""]
-16: []
-17: []
+1: 1020420
+2: -58135
+3: 17441
+4: 189556
+5: 287134
+6: 273086
+7: 528160
+8: 614928
+9: 1025150
+10: 1104372
+11: 1339515
+12: 398310
+13: -24550
+14: -15876
+15: 160785
+16: [""]
+17: [""]
 18: []
-19: []
-20: []
-21: []
-22: []
-23: [""]
-24: []
-25: []
-26: []
-27: []
-28: []
-29: []
-30: ["Leap"]
-31: ["6:43 PM  Dentist"]
-32: ["10:42 AM  Ünï 李 (6)"]
-33: ["23:47    spaced  "]
-34: ["10:47  Ünï 李"]
-35: ["06:29  Tom's birthday"]
-36: ["12:58 AM  "]
-37: ["  spaced  "]
-38: ["8:06 PM  Bins out (2)"]
-39: ["06:45  Bins out", "14:31  Ünï 李"]
-40: ["6:45 AM  Bins out"]
-41: ["06:45  Bins out", "06:50  Tom's birthday"]
-42: ["6:45 AM  Bins out"]
-43: ["6:45 AM  Bins out"]
-44: ["05:00  Dentist"]
-45: ["10:31  Dentist"]
-46: 189
-47: -18
-48: -12
-49: 502
-50: 1027
-51: 738833
-52: 4423546
-53: 772139
-54: 10280884
-55: 11593285
-56: 1175964
-57: 11885395
-58: 1433905
-59: []
-60: []
-61: []
-62: []
-63: []
-64: [Due(key: "Ünï 李|2025-11-28|OnTime", title: "Ünï 李", year: 2025, month: 11, day: 28, timed: true, hour: 10, minute: 42)]
-65: []
+19: ["Leap"]
+20: ["18:43  Dentist"]
+21: ["6:43 PM  Dentist"]
+22: ["18:43  Dentist"]
+23: ["18:43  Dentist"]
+24: ["6:43 PM  Dentist"]
+25: ["6:43 PM  Dentist"]
+26: ["6:43 PM  Dentist"]
+27: ["12:38 PM  Tom's birthday"]
+28: ["2:29 AM  Tom's birthday (3)"]
+29: ["3:02 AM  Line break"]
+30: ["06:45  Bins out", "14:31  Ünï 李"]
+31: [""]
+32: ["06:45  Bins out"]
+33: ["06:50  Tom's birthday"]
+34: ["06:45  Bins out"]
+35: ["06:45  Bins out", "06:50  Tom's birthday"]
+36: ["05:00  Dentist"]
+37: ["10:31  Dentist"]
+38: 131
+39: 189
+40: 366
+41: 708
+42: 711
+43: 766
+44: -41
+45: 276
+46: -18
+47: -12
+48: 12
+49: 111
+50: 195
+51: 5266194
+52: 31
+53: 29
+54: 31
+55: 30
+56: 31
+57: 30
+58: 31
+59: 31
+60: 30
+61: 31
+62: 28
+63: 30
+64: 31
+65: 30
 66: []
-67: [Due(key: "Ünï 李|2027-06-10|Hour1", title: "Ünï 李", year: 2027, month: 6, day: 10, timed: true, hour: 10, minute: 47)]
+67: [Due(key: "Ünï 李|2025-11-28|OnTime", title: "Ünï 李", year: 2025, month: 11, day: 28, timed: true, hour: 10, minute: 42)]
 68: []
-69: [Due(key: "  spaced  |2026-10-05|Hour1", title: "  spaced  ", year: 2026, month: 10, day: 5, timed: false, hour: 0, minute: 0)]
+69: []
 70: []
 71: []
-72: [Due(key: "Pay | rent|2028-02-29|Hour1", title: "Pay | rent", year: 2028, month: 2, day: 29, timed: true, hour: 9, minute: 35)]
+72: []
 73: []
-74: []
-75: 
-76: 2024-02-16|14:12|once|0;4|\n
-77: 4464-01-01|-|once|1;0|big yar\n
-78: 2021-11-28|10:42|yearly|1;1|Ünï 李\n
-79: 0000-02-29|-|weekly|1;0|year nought\n0000-01-01|-|yearly|1;1|\n2026-01-01|-|once|1;0|carriage\n
-80: 2021-09-09|17:07|once|0;0|Ünï 李\n2029-09-06|05:53|once|3;2| spaced  \n2028-06-31|-|once|4;3|  spaced  \n
-81: []
-82: []
-83: []
-84: []
-85: []
-86: []
-87: []
-88: []
-89: []
-90: []
-91: []
-92: []
-93: []
-94: []
-95: [0]
-96: []
-97: []
-98: []
-99: []
+74: [Due(key: "Pay | rent|2028-02-29|Hour1", title: "Pay | rent", year: 2028, month: 2, day: 29, timed: true, hour: 9, minute: 35)]
+75: []
+76: []
+77: []
+78: []
+79: 
+80: 2024-05-05|-|yearly|1;0|\n
+81: 2024-02-16|14:12|once|0;4|\n
+82: 2024-09-29|22:46|yearly|2;0|\n
+83: 2025-01-29|-|once|1;1|Dentis\n
+84: 4464-01-01|-|once|1;0|big yar\n
+85: 2022-01-18|05:03|once|4;1|Bins out\n
+86: 2025-01-29|18:43|weekly|1;1|Dentist\n
+87: 2021-08-01|-|once|2;4|Pay | rent\n
+88: 2024-11-02|-|monthly|0;4|Ünï 李\n
+89: 2027-03-02|-|yearly|1;3|Pay | rent\n
+90: 18067-11-13|01:04|once|0;0|Ünï 李\n
+91: 2020-01-28|07:38|weekly|4;0|Pay | rent\n
+92: 2021-11-28|10:42|once|1;1|Ü9ï 李\n
+93: 0029-09-28|-|yearly|0;0|Li:e reak\n2029-08-16|-|once|2;3|\n
+94: 2022-09-02|-|once|5;1|Dentist\n2024-02-27|02:29|yearly|4;2|Tom's birthday\n2022-02-20|12:38|monthly|3;1|Tom's birthday\n
+95: true
+96: false
+97: false
+98: false
+99: true
 100: []
-101: [3]
-102: [4]
+101: []
+102: []
 103: []
-104: [4, 0]
-105: [4, 5]
-106: [2]
+104: []
+105: []
+106: []
 107: []
 108: []
 109: []
-110: [Event(year: 2024, month: 2, day: 16, timed: true, hour: 14, minute: 12, often: 0, colour: 0, title: "", remind: 4)]
+110: []
 111: []
-112: [Event(year: 2021, month: 11, day: 28, timed: true, hour: 10, minute: 42, often: 3, colour: 1, title: "Ünï 李", remind: 1)]
+112: [0]
 113: []
-114: [Event(year: 4464, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 0, colour: 1, title: "big yar", remind: 0)]
-115: [Event(year: 2026, month: 6, day: 15, timed: false, hour: 0, minute: 0, often: 0, colour: 1, title: "unknown repeat", remind: 3), Event(year: 2026, month: 6, day: 15, timed: false, hour: 0, minute: 0, ... (374 letters, d66f2c038ce01baf)
-116: [Event(year: 2026, month: 1, day: 5, timed: true, hour: 1, minute: 2, often: 1, colour: 3, title: "plus", remind: 4), Event(year: 2026, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 0, co ... (353 letters, 8f8a60a01024ce5f)
-117: [Event(year: 2026, month: 11, day: 21, timed: true, hour: 14, minute: 30, often: 3, colour: 1, title: "Tom's birthday", remind: 1), Event(year: 2026, month: 2, day: 29, timed: false, hour: 0, minute:  ... (372 letters, d280db2a7d7c0486)
-118: [Event(year: 0, month: 2, day: 29, timed: false, hour: 0, minute: 0, often: 1, colour: 1, title: "year nought", remind: 0), Event(year: 0, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 3, ... (356 letters, afa92a188cea8317)
-119: [Event(year: 4533, month: 7, day: 17, timed: true, hour: 23, minute: 36, often: 0, colour: 5, title: "  spaced  ", remind: 3), Event(year: 2024, month: 9, day: 4, timed: false, hour: 0, minute: 0, oft ... (376 letters, f54700c6bf29eaf7)
-120: [Event(year: 2026, month: 1, day: 1, timed: true, hour: 23, minute: 59, often: 3, colour: 5, title: "odd", remind: 0), Event(year: 2026, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 0, c ... (482 letters, c4b82daaf0ea265b)
-121: [Event(year: 2026, month: 1, day: 1, timed: true, hour: 9, minute: 5, often: 2, colour: 2, title: "max", remind: 0), Event(year: 2026, month: 1, day: 1, timed: true, hour: 9, minute: 5, often: 2, colo ... (351 letters, ec35423b2bb7d0ea)
-122: [Event(year: 2028, month: 7, day: 2, timed: true, hour: 6, minute: 29, often: 2, colour: 3, title: "Tom's birthday", remind: 1), Event(year: 2020, month: 6, day: 10, timed: false, hour: 0, minute: 0,  ... (363 letters, 0c3007cca108b7a8)
-123: [Event(year: 2029, month: 12, day: 11, timed: true, hour: 21, minute: 35, often: 1, colour: 5, title: "Ünï 李", remind: 4), Event(year: 14453, month: 2, day: 28, timed: true, hour: 11, minute: 19, ofte ... (487 letters, 071e7c0f50b9ea88)
-124: [Event(year: 2021, month: 9, day: 9, timed: true, hour: 17, minute: 7, often: 0, colour: 0, title: "Ünï 李", remind: 0), Event(year: 2029, month: 9, day: 6, timed: true, hour: 5, minute: 53, often: 0,  ... (367 letters, 591feb755f5d7079)
-125: [Event(year: 2865, month: 12, day: 10, timed: false, hour: 0, minute: 0, often: 0, colour: 5, title: "", remind: 2), Event(year: 2023, month: 7, day: 11, timed: false, hour: 0, minute: 0, often: 3, co ... (594 letters, 6e09583df93bb942)
-126: [Event(year: 14755, month: 5, day: 1, timed: false, hour: 0, minute: 0, often: 0, colour: 2, title: "Pay | rent", remind: 1), Event(year: 2021, month: 7, day: 22, timed: true, hour: 15, minute: 18, of ... (503 letters, e0dcf591af2b9f0a)
-127: [Event(year: 2022, month: 10, day: 26, timed: false, hour: 0, minute: 0, often: 2, colour: 5, title: "  spaced  ", remind: 3), Event(year: 2025, month: 11, day: 19, timed: true, hour: 20, minute: 43,  ... (504 letters, 79d8e5439122e4a6)
-128: [Event(year: 2022, month: 10, day: 26, timed: false, hour: 0, minute: 0, often: 2, colour: 5, title: "  spaced  ", remind: 3), Event(year: 2025, month: 11, day: 19, timed: true, hour: 20, minute: 43,  ... (504 letters, 121d30346fe22cb2)
-129: [Event(year: 2022, month: 10, day: 26, timed: false, hour: 0, minute: 0, often: 2, colour: 0, title: "  ,spaced  ", remind: 0), Event(year: 2025, month: 11, day: 19, timed: true, hour: 20, minute: 43, ... (504 letters, 83703d08ce1fbb06)
-130: [Event(year: 2020, month: 11, day: 23, timed: false, hour: 0, minute: 0, often: 0, colour: 4, title: "Line break", remind: 0), Event(year: 60227, month: 6, day: 5, timed: false, hour: 0, minute: 0, of ... (373 letters, bdd6154cd1f430dd)
-131: [Event(year: 25274, month: 8, day: 7, timed: false, hour: 0, minute: 0, often: 1, colour: 0, title: "", remind: 0), Event(year: 2029, month: 1, day: 11, timed: true, hour: 11, minute: 37, often: 3, co ... (603 letters, e031e35850050a99)
-132: 2
-133: 5
-134: 4
-135: 0
-136: 0
-137: 6
-138: 3
-139: 6
-140: 0
-141: 6
-142: 1
-143: 6
-144: 6
+114: []
+115: []
+116: [0]
+117: []
+118: []
+119: []
+120: []
+121: []
+122: [4, 0]
+123: [4, 5]
+124: []
+125: 0
+126: 31
+127: 61
+128: 92
+129: 122
+130: 153
+131: 184
+132: 214
+133: 245
+134: 275
+135: 306
+136: 337
+137: []
+138: []
+139: []
+140: []
+141: []
+142: []
+143: []
+144: []
+145: []
+146: []
+147: []
+148: []
+149: [Event(year: 2024, month: 5, day: 5, timed: false, hour: 0, minute: 0, often: 3, colour: 1, title: "", remind: 0)]
+150: [Event(year: 2024, month: 2, day: 16, timed: true, hour: 14, minute: 12, often: 0, colour: 0, title: "", remind: 4)]
+151: []
+152: []
+153: [Event(year: 2020, month: 4, day: 4, timed: false, hour: 0, minute: 0, often: 3, colour: 2, title: "", remind: 0), Event(year: 2025, month: 10, day: 1, timed: true, hour: 23, minute: 47, often: 2, col ... (239 letters, 1ebaaabc5cb5d644)
+154: [Event(year: 53553, month: 12, day: 1, timed: false, hour: 0, minute: 0, often: 0, colour: 0, title: "Pay | rent", remind: 1), Event(year: 2026, month: 1, day: 4, timed: false, hour: 0, minute: 0, oft ... (254 letters, f9074a2d5116c968)
+155: [Event(year: 2026, month: 1, day: 5, timed: true, hour: 1, minute: 2, often: 1, colour: 3, title: "plus", remind: 4), Event(year: 2026, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 0, co ... (353 letters, 8f8a60a01024ce5f)
+156: [Event(year: 0, month: 2, day: 29, timed: false, hour: 0, minute: 0, often: 1, colour: 1, title: "year nought", remind: 0), Event(year: 0, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 3, ... (356 letters, afa92a188cea8317)
+157: [Event(year: 2026, month: 1, day: 1, timed: true, hour: 23, minute: 59, often: 3, colour: 5, title: "odd", remind: 0), Event(year: 2026, month: 1, day: 1, timed: false, hour: 0, minute: 0, often: 0, c ... (482 letters, c4b82daaf0ea265b)
+158: [Event(year: 2026, month: 1, day: 1, timed: true, hour: 9, minute: 5, often: 0, colour: 2, title: "max", remind: 0), Event(year: 2026, month: 1, day: 1, timed: true, hour: 9, minute: 5, often: 2, colo ... (351 letters, 78333d51d7ff1bb0)
+159: [Event(year: 2028, month: 7, day: 2, timed: true, hour: 6, minute: 29, often: 2, colour: 3, title: "Tom's birthday", remind: 1), Event(year: 2020, month: 6, day: 10, timed: false, hour: 0, minute: 0,  ... (363 letters, 0c3007cca108b7a8)
+160: [Event(year: 2022, month: 10, day: 26, timed: false, hour: 0, minute: 0, often: 2, colour: 0, title: "  ,spaced  ", remind: 0), Event(year: 2025, month: 11, day: 19, timed: true, hour: 20, minute: 43, ... (504 letters, 83703d08ce1fbb06)
+161: [Event(year: 2020, month: 11, day: 23, timed: false, hour: 0, minute: 0, often: 0, colour: 4, title: "Line break", remind: 0), Event(year: 60227, month: 6, day: 5, timed: false, hour: 0, minute: 0, of ... (373 letters, bdd6154cd1f430dd)
+162: [Event(year: 25274, month: 8, day: 7, timed: false, hour: 0, minute: 0, often: 1, colour: 0, title: "", remind: 0), Event(year: 2029, month: 1, day: 11, timed: true, hour: 11, minute: 37, often: 3, co ... (603 letters, e031e35850050a99)
+163: 0
+164: 2
+165: 4
+166: 3
+167: 6
+168: 5
+169: 3
+170: 5
+171: 5
+172: 4
+173: 0
+174: 1
+175: 1
+176: 4
+177: 5

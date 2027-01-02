@@ -4,200 +4,170 @@
 use "pdfui"
 
 function question_1()
-    let given_1: list of Added = []
-    let given_2: number = 523.7100219726563
-    let given_3: number = 622.3330078125
+    let given_1: list of Added = [
+        Added(
+            kind: 1,
+            a: 497.906005859375,
+            b: 192.35699462890625,
+            c: 0.0,
+            d: 0.0,
+            size: 18.0,
+            words: " ",
+            points: [],
+        ),
+    ]
+    let given_2: number = 494.406005859375
+    let given_3: number = 192.35800170898438
     let said_here = added_at(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_2()
-    let given_1: list of Added = []
-    let given_2: number = 624.4840087890625
-    let given_3: number = 541.02001953125
+    let given_1: list of Added = [
+        Added(
+            kind: 1,
+            a: 73.50399780273438,
+            b: 68.81900024414063,
+            c: 0.0,
+            d: 0.0,
+            size: 10.0,
+            words: "\n",
+            points: [],
+        ),
+    ]
+    let given_2: number = 73.50399780273438
+    let given_3: number = 78.81900024414063
     let said_here = added_at(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_3()
-    let given_1: list of Added = []
-    let given_2: number = 685.7919921875
-    let given_3: number = 143.21299743652344
+    let given_1: list of Added = [
+        Added(
+            kind: 1,
+            a: 575.0269775390625,
+            b: 657.10302734375,
+            c: 0.0,
+            d: 0.0,
+            size: 17.479000091552734,
+            words: "x",
+            points: [],
+        ),
+    ]
+    let given_2: number = 599.0269775390625
+    let given_3: number = 675.08203125
     let said_here = added_at(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_4()
-    let given_1: list of Added = []
-    let given_2: number = 262.5950012207031
-    let given_3: number = 685.7119750976563
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_5()
-    let given_1: list of Added = []
-    let given_2: number = 482.3290100097656
-    let given_3: number = 369.0400085449219
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_6()
-    let given_1: list of Added = []
-    let given_2: number = 196.24600219726563
-    let given_3: number = 337.6579895019531
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_7()
-    let given_1: list of Added = []
-    let given_2: number = 274.16400146484375
-    let given_3: number = 610.5960083007813
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_8()
-    let given_1: list of Added = []
-    let given_2: number = 392.5610046386719
-    let given_3: number = 308.07598876953125
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_9()
-    let given_1: list of Added = told_1()
-    let given_2: number = 126.07400512695313
-    let given_3: number = 335.5429992675781
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_10()
-    let given_1: list of Added = told_2()
-    let given_2: number = 70.63500213623047
-    let given_3: number = 812.781005859375
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_11()
-    let given_1: list of Added = told_2()
-    let given_2: number = 73.63400268554688
-    let given_3: number = 828.3819580078125
-    let said_here = added_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_12()
     let given_1: list of Added = [
         Added(
-            kind: 2,
-            a: 0.0,
-            b: 0.0,
-            c: 0.0,
-            d: 0.0,
-            size: 2.0,
-            words: "",
-            points: [
-                52.47200012207031,
-                703.5660400390625,
-                56.922000885009766,
-                701.0870361328125,
-                59.79500198364258,
-                705.45703125,
-                60.87600326538086,
-                701.39501953125,
-                57.967002868652344,
-                699.2740478515625,
-                668.4619750976563,
-                653.3499755859375,
-                656.9619750976563,
-                641.58203125,
-            ],
-        ),
-        Added(
             kind: 3,
-            a: 463.7040100097656,
-            b: 164.19400024414063,
-            c: 573.489013671875,
-            d: 355.9460144042969,
+            a: 672.218994140625,
+            b: 507.1990051269531,
+            c: 468.1400146484375,
+            d: 462.114990234375,
             size: 0.0,
             words: "",
             points: [],
         ),
     ]
+    let given_2: number = 570.6795043945313
+    let given_3: number = 481.656982421875
+    let said_here = added_at(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of Added = [
+        Added(
+            kind: 1,
+            a: 73.53299713134766,
+            b: 234.39199829101563,
+            c: 0.0,
+            d: 0.0,
+            size: 8.0,
+            words: "one\ntwo\nthree\nfour\nfive\nsix\nseven",
+            points: [],
+        ),
+    ]
+    let given_2: number = 544.1010131835938
+    let given_3: number = 188.3470001220703
+    let said_here = added_at(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of Added = told_1()
+    let given_2: number = 68.29499816894531
+    let given_3: number = 705.45703125
+    let said_here = added_at(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of Added = told_1()
     let given_2: number = 668.4629516601563
     let given_3: number = 705.4580078125
     let said_here = added_at(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_13()
-    let given_1: list of Added = told_3()
-    let given_2: number = 530.1290283203125
-    let given_3: number = 146.90899658203125
+function question_8()
+    let given_1: list of Added = told_2()
+    let given_2: number = 501.302001953125
+    let given_3: number = 445.64898681640625
     let said_here = added_at(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_14()
-    let given_1: list of Added = [
-        Added(
-            kind: 2,
-            a: 0.0,
-            b: 0.0,
-            c: 0.0,
-            d: 0.0,
-            size: 2.0,
-            words: "",
-            points: [
-                167.3199920654297,
-                298.81298828125,
-                171.7329864501953,
-                296.822998046875,
-                174.62599182128906,
-                299.42498779296875,
-                178.43798828125,
-                299.8639831542969,
-                178.17799377441406,
-                298.8279724121094,
-                178.08200073242188,
-                302.9439697265625,
-                181.0260009765625,
-                305.8649597167969,
-                178.51199340820313,
-                310.0469665527344,
-                182.2919921875,
-                307.7939758300781,
-                178.00599670410156,
-                307.3229675292969,
-                174.92098999023438,
-                304.19195556640625,
-                172.2689971923828,
-                300.1249694824219,
-                174.00399780273438,
-                297.2759704589844,
-            ],
-        ),
-    ]
-    let given_2: number = 182.6269989013672
-    let given_3: number = 299.92498779296875
-    let said_here = added_at(given_1, given_2, given_3)
+function question_9()
+    let given_1: Added = Added(
+        kind: 1,
+        a: 630.0139770507813,
+        b: 692.4169921875,
+        c: 0.0,
+        d: 0.0,
+        size: 8.0,
+        words: "",
+        points: [],
+    )
+    let said_here = box_of(given_1)
     show "{said_here}"
 end
 
-function question_15()
-    let given_1: list of Added = told_4()
-    let given_2: number = 290.79498291015625
-    let given_3: number = 619.2210083007813
-    let said_here = added_at(given_1, given_2, given_3)
+function question_10()
+    let given_1: Added = Added(
+        kind: 1,
+        a: 130.5290069580078,
+        b: 767.06201171875,
+        c: 0.0,
+        d: 0.0,
+        size: 12.0,
+        words: " ",
+        points: [],
+    )
+    let said_here = box_of(given_1)
     show "{said_here}"
 end
 
-function question_16()
+function question_11()
+    let given_1: Added = Added(
+        kind: 1,
+        a: 345.8900146484375,
+        b: 882.5989990234375,
+        c: 0.0,
+        d: 0.0,
+        size: 8.0,
+        words: "\n",
+        points: [],
+    )
+    let said_here = box_of(given_1)
+    show "{said_here}"
+end
+
+function question_12()
     let given_1: Added = Added(
         kind: 2,
         a: 0.0,
@@ -206,214 +176,19 @@ function question_16()
         d: 0.0,
         size: 2.0,
         words: "",
-        points: [],
+        points: [573.406982421875, 661.4149780273438],
     )
     let said_here = box_of(given_1)
     show "{said_here}"
 end
 
-function question_17()
-    let given_1: Added = Added(
-        kind: 2,
-        a: 0.0,
-        b: 0.0,
-        c: 0.0,
-        d: 0.0,
-        size: 1.600000023841858,
-        words: "",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_18()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 465.5589904785156,
-        b: 121.61599731445313,
-        c: 0.0,
-        d: 0.0,
-        size: 14.0,
-        words: "",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_19()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 669.2329711914063,
-        b: 735.469970703125,
-        c: 0.0,
-        d: 0.0,
-        size: 14.0,
-        words: "\n",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_20()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 675.4329833984375,
-        b: 210.656005859375,
-        c: 0.0,
-        d: 0.0,
-        size: 12.0,
-        words: "\n",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_21()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 344.9429931640625,
-        b: 699.3610229492188,
-        c: 0.0,
-        d: 0.0,
-        size: 10.0,
-        words: "\n",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_22()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 514.364013671875,
-        b: 174.70399475097656,
-        c: 0.0,
-        d: 0.0,
-        size: 14.0,
-        words: "a\n\nbb\n",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_23()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 625.9609985351563,
-        b: 135.5760040283203,
-        c: 0.0,
-        d: 0.0,
-        size: 12.0,
-        words: "two\nlines",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 83.29299926757813,
-        b: 524.5369873046875,
-        c: 0.0,
-        d: 0.0,
-        size: 24.5,
-        words: "two\nlines",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 291.9599914550781,
-        b: 165.62899780273438,
-        c: 0.0,
-        d: 0.0,
-        size: 12.0,
-        words: "two\nlines",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 254.1510009765625,
-        b: 84.90899658203125,
-        c: 0.0,
-        d: 0.0,
-        size: 14.0,
-        words: "été 日本",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 238.41900634765625,
-        b: 580.2620239257813,
-        c: 0.0,
-        d: 0.0,
-        size: 10.838000297546387,
-        words: "x",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 699.7769775390625,
-        b: 781.8189697265625,
-        c: 0.0,
-        d: 0.0,
-        size: 5.03000020980835,
-        words: "Hello",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: Added = Added(
-        kind: 1,
-        a: 21.240999221801758,
-        b: 11.626999855041504,
-        c: 0.0,
-        d: 0.0,
-        size: 25.88599967956543,
-        words: "Hello",
-        points: [],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_30()
+function question_13()
     let given_1: Added = Added(
         kind: 3,
-        a: 684.968994140625,
-        b: 29.427000045776367,
-        c: 652.218994140625,
-        d: 858.593017578125,
+        a: 260.62799072265625,
+        b: 592.0,
+        c: 527.8389892578125,
+        d: 555.5029907226563,
         size: 0.0,
         words: "",
         points: [],
@@ -422,62 +197,25 @@ function question_30()
     show "{said_here}"
 end
 
-function question_31()
-    let given_1: Added = Added(
-        kind: 2,
-        a: 0.0,
-        b: 0.0,
-        c: 0.0,
-        d: 0.0,
-        size: 1.600000023841858,
-        words: "",
-        points: [
-            573.5020141601563,
-            219.5570068359375,
-            573.3790283203125,
-            218.85000610351563,
-            569.9560546875,
-            216.56600952148438,
-            571.9850463867188,
-            218.34600830078125,
-            568.9390258789063,
-            213.96600341796875,
-            568.6840209960938,
-            213.95899963378906,
-            571.0790405273438,
-            211.71800231933594,
-            569.1510620117188,
-            214.72900390625,
-            569.4110717773438,
-            210.43600463867188,
-        ],
-    )
-    let said_here = box_of(given_1)
-    show "{said_here}"
-end
-
-function question_32()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
+function question_14()
+    let given_1: Rect = Rect(x: 215, y: 146, wide: 684, tall: 208)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
-        down: 0,
-        strip_down: 150,
-        page: 1,
-    )
+    let given_3: View = View(fitted: false, size: 4.0, down: 0, strip_down: 0, page: 1)
     let given_4: whole = 1
     let said_here = brought_to(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_33()
-    let given_1: Rect = Rect(x: 277, y: 96, wide: 2578, tall: 85)
-    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0), Sheet(wide: 966.0, tall: 2192.0)]
+function question_15()
+    let given_1: Rect = Rect(x: 252, y: 138, wide: 438, tall: 1115)
+    let given_2: list of Sheet = [
+        Sheet(wide: 2762.0, tall: 1844.0),
+        Sheet(wide: 612.0, tall: 792.0),
+    ]
     let given_3: View = View(
-        fitted: false,
-        size: 0.8119999766349792,
-        down: 17363,
+        fitted: true,
+        size: 3.6489999294281006,
+        down: 9224,
         strip_down: 0,
         page: 1,
     )
@@ -486,189 +224,653 @@ function question_33()
     show "{said_here}"
 end
 
+function question_16()
+    let given_1: Rect = Rect(x: 0, y: 8, wide: 199, tall: 61)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: Rect = Rect(x: 22, y: 41, wide: 151, tall: 87)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: Rect = Rect(x: 5, y: 12, wide: 844, tall: 793)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: Rect = Rect(x: 62, y: 84, wide: 167, tall: 87)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: Rect = Rect(x: 10, y: 58, wide: 2158, tall: 82)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: Rect = Rect(x: 125, y: 24, wide: 210, tall: 60)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: Rect = Rect(x: 172, y: 1, wide: 327, tall: 770)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: Rect = Rect(x: 175, y: 6, wide: 356, tall: 775)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Rect = Rect(x: 186, y: 69, wide: 822, tall: 72)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Rect = Rect(x: 25, y: 42, wide: 171, tall: 366)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Rect = Rect(x: 26, y: 53, wide: 664, tall: 334)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Rect = Rect(x: 267, y: 8, wide: 332, tall: 619)
+    let said_here = buttons(given_1)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Rect = Rect(x: 0, y: 8, wide: 199, tall: 61)
+    let said_here = buttons_tall(given_1)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Rect = Rect(x: 18, y: 33, wide: 175, tall: 75)
+    let said_here = buttons_tall(given_1)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: Rect = Rect(x: 4, y: 62, wide: 827, tall: 776)
+    let said_here = buttons_tall(given_1)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: Rect = Rect(x: 74, y: 46, wide: 815, tall: 94)
+    let said_here = buttons_tall(given_1)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Rect = Rect(x: 80, y: 42, wide: 981, tall: 84)
+    let said_here = buttons_tall(given_1)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Rect = Rect(x: 97, y: 51, wide: 988, tall: 95)
+    let said_here = buttons_tall(given_1)
+    show "{said_here}"
+end
+
 function question_34()
-    let given_1: Rect = Rect(x: 118, y: 133, wide: 194, tall: 1120)
-    let given_2: list of Sheet = [Sheet(wide: 888.0, tall: 2953.0), Sheet(wide: 612.0, tall: 792.0)]
-    let given_3: View = View(
-        fitted: true,
-        size: 2.567000150680542,
-        down: 586,
-        strip_down: 1511,
-        page: 2,
-    )
-    let given_4: whole = 2
-    let said_here = brought_to(given_1, given_2, given_3, given_4)
+    let given_1: Rect = Rect(x: 11, y: 21, wide: 340, tall: 468)
+    let said_here = buttons_tall(given_1)
     show "{said_here}"
 end
 
 function question_35()
-    let given_1: Rect = Rect(x: 195, y: 3, wide: 1608, tall: 207)
-    let given_2: list of Sheet = told_5()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.752000093460083,
-        down: 0,
-        strip_down: 75,
-        page: 3,
-    )
-    let given_4: whole = 1
-    let said_here = brought_to(given_1, given_2, given_3, given_4)
+    let given_1: Rect = Rect(x: 125, y: 24, wide: 210, tall: 60)
+    let said_here = buttons_tall(given_1)
     show "{said_here}"
 end
 
 function question_36()
-    let given_1: Rect = Rect(x: 10, y: 58, wide: 2158, tall: 82)
-    let said_here = buttons(given_1)
+    let given_1: Rect = Rect(x: 13, y: 128, wide: 802, tall: 97)
+    let said_here = buttons_tall(given_1)
     show "{said_here}"
 end
 
 function question_37()
-    let given_1: Rect = Rect(x: 107, y: 1, wide: 351, tall: 359)
-    let said_here = buttons(given_1)
+    let given_1: Rect = Rect(x: 155, y: 94, wide: 162, tall: 64)
+    let said_here = buttons_tall(given_1)
     show "{said_here}"
 end
 
 function question_38()
-    let given_1: Rect = Rect(x: 125, y: 24, wide: 210, tall: 60)
-    let said_here = buttons(given_1)
+    let given_1: Rect = Rect(x: 172, y: 8, wide: 838, tall: 609)
+    let said_here = buttons_tall(given_1)
     show "{said_here}"
 end
 
 function question_39()
-    let given_1: Rect = Rect(x: 288, y: 2, wide: 186, tall: 805)
-    let said_here = buttons(given_1)
+    let given_1: Rect = Rect(x: 19, y: 6, wide: 1051, tall: 647)
+    let said_here = buttons_tall(given_1)
     show "{said_here}"
 end
 
 function question_40()
-    let given_1: Rect = Rect(x: 88, y: 15, wide: 277, tall: 249)
-    let said_here = buttons(given_1)
+    let given_1: Shown = Shown(
+        tool: 2,
+        ink: 1,
+        fitted: true,
+        changed: true,
+        percent: 50,
+        page: 1,
+        pages: 1,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_2: whole = 19
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_41()
-    let given_1: Rect = Rect(x: 127, y: 0, wide: 1623, tall: 609)
-    let said_here = buttons(given_1)
+    let given_1: Shown = Shown(
+        tool: 2,
+        ink: 3,
+        fitted: true,
+        changed: true,
+        percent: 45,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: true,
+        written: false,
+    )
+    let given_2: whole = 2
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_42()
-    let given_1: Rect = Rect(x: 128, y: 81, wide: 232, tall: 783)
-    let said_here = buttons(given_1)
+    let given_1: Shown = Shown(
+        tool: 2,
+        ink: 5,
+        fitted: true,
+        changed: true,
+        percent: 125,
+        page: 3,
+        pages: 2,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_2: whole = 8
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_43()
-    let given_1: Rect = Rect(x: 151, y: 10, wide: 477, tall: 355)
-    let said_here = buttons(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 2
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_44()
-    let given_1: Rect = Rect(x: 228, y: 23, wide: 683, tall: 640)
-    let said_here = buttons(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 3
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_45()
-    let given_1: Rect = Rect(x: 23, y: 24, wide: 1616, tall: 205)
-    let said_here = buttons(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 9
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_46()
-    let given_1: Rect = Rect(x: 246, y: 59, wide: 1636, tall: 96)
-    let said_here = buttons(given_1)
+    let given_1: Shown = Shown(
+        tool: 1,
+        ink: 1,
+        fitted: false,
+        changed: true,
+        percent: 90,
+        page: 1,
+        pages: 2,
+        note: "",
+        signing: false,
+        signed: true,
+        written: false,
+    )
+    let given_2: whole = 1
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_47()
-    let given_1: Rect = Rect(x: 255, y: 21, wide: 215, tall: 232)
-    let said_here = buttons(given_1)
+    let given_1: Shown = told_4()
+    let given_2: whole = 4
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_48()
-    let given_1: Rect = Rect(x: 10, y: 58, wide: 2158, tall: 82)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = Shown(
+        tool: 3,
+        ink: 4,
+        fitted: false,
+        changed: true,
+        percent: 20,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_2: whole = 19
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_49()
-    let given_1: Rect = Rect(x: 107, y: 1, wide: 351, tall: 359)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_5()
+    let given_2: whole = 14
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_50()
-    let given_1: Rect = Rect(x: 125, y: 24, wide: 210, tall: 60)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 13
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_51()
-    let given_1: Rect = Rect(x: 288, y: 2, wide: 186, tall: 805)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 23
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_52()
-    let given_1: Rect = Rect(x: 88, y: 15, wide: 277, tall: 249)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 24
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_53()
-    let given_1: Rect = Rect(x: 127, y: 0, wide: 1623, tall: 609)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_3()
+    let given_2: whole = 26
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_54()
-    let given_1: Rect = Rect(x: 128, y: 81, wide: 232, tall: 783)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_4()
+    let given_2: whole = 21
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_55()
-    let given_1: Rect = Rect(x: 151, y: 10, wide: 477, tall: 355)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = told_4()
+    let given_2: whole = 22
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_56()
-    let given_1: Rect = Rect(x: 228, y: 23, wide: 683, tall: 640)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = Shown(
+        tool: 2,
+        ink: 3,
+        fitted: true,
+        changed: true,
+        percent: 250,
+        page: 2,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: false,
+        written: true,
+    )
+    let given_2: whole = 25
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_57()
-    let given_1: Rect = Rect(x: 23, y: 24, wide: 1616, tall: 205)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = Shown(
+        tool: 2,
+        ink: 4,
+        fitted: true,
+        changed: true,
+        percent: 60,
+        page: 2,
+        pages: 0,
+        note: "",
+        signing: true,
+        signed: false,
+        written: false,
+    )
+    let given_2: whole = 103
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_58()
-    let given_1: Rect = Rect(x: 246, y: 59, wide: 1636, tall: 96)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = Shown(
+        tool: 3,
+        ink: 4,
+        fitted: true,
+        changed: false,
+        percent: 54,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: false,
+        written: true,
+    )
+    let given_2: whole = 22
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_59()
-    let given_1: Rect = Rect(x: 255, y: 21, wide: 215, tall: 232)
-    let said_here = buttons_tall(given_1)
+    let given_1: Shown = Shown(
+        tool: 5,
+        ink: 2,
+        fitted: true,
+        changed: false,
+        percent: 183,
+        page: 2,
+        pages: 1,
+        note: "",
+        signing: true,
+        signed: true,
+        written: true,
+    )
+    let given_2: whole = 104
+    let said_here = comes_to(given_1, given_2)
     show "{said_here}"
 end
 
 function question_60()
-    let given_1: Rect = Rect(x: 10, y: 58, wide: 2158, tall: 82)
-    let given_2: Shown = Shown(
-        tool: 4,
+    let given_1: Shown = Shown(
+        tool: 5,
+        ink: 4,
+        fitted: false,
+        changed: true,
+        percent: 50,
+        page: 3,
+        pages: 1,
+        note: "",
+        signing: false,
+        signed: true,
+        written: false,
+    )
+    let given_2: whole = 13
+    let said_here = comes_to(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: Shown = Shown(
+        tool: 5,
         ink: 4,
         fitted: true,
         changed: true,
-        percent: 100,
-        page: 1,
+        percent: 150,
+        page: 2,
+        pages: 5,
+        note: "",
+        signing: false,
+        signed: false,
+        written: false,
+    )
+    let given_2: whole = 13
+    let said_here = comes_to(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: Shown = Shown(
+        tool: 1,
+        ink: 4,
+        fitted: true,
+        changed: false,
+        percent: 142,
+        page: 3,
+        pages: 1,
+        note: "",
+        signing: false,
+        signed: false,
+        written: false,
+    )
+    let given_2: whole = 21
+    let said_here = comes_to(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: Shown = Shown(
+        tool: 5,
+        ink: 1,
+        fitted: false,
+        changed: false,
+        percent: 156,
+        page: 2,
+        pages: 0,
+        note: "",
+        signing: true,
+        signed: true,
+        written: false,
+    )
+    let given_2: whole = 103
+    let said_here = comes_to(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: number = 4.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: number = 121.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: number = 152.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: number = 198.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: number = 215.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: number = 444.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: number = 497.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: number = 642.5
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: number = 1410.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: number = 1426.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: number = 1459.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: number = 3168.0
+    let said_here = dots(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: Sheet = Sheet(wide: 612.0, tall: 792.0)
+    let given_2: number = 0.5
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: Sheet = Sheet(wide: 612.0, tall: 792.0)
+    let given_2: number = 1.0
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: Sheet = Sheet(wide: 792.0, tall: 612.0)
+    let given_2: number = 2.5
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: Sheet = Sheet(wide: 1493.0, tall: 881.0)
+    let given_2: number = 1.0
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: Sheet = Sheet(wide: 283.0, tall: 1735.0)
+    let given_2: number = 4.0
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: Sheet = Sheet(wide: 1966.0, tall: 2509.0)
+    let given_2: number = 1.0
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: Sheet = Sheet(wide: 2100.0, tall: 305.0)
+    let given_2: number = 1.25
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: Sheet = Sheet(wide: 2521.0, tall: 1542.0)
+    let given_2: number = 1.25
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_84()
+    let given_1: Sheet = Sheet(wide: 303.0, tall: 0.0)
+    let given_2: number = 1.6843055486679077
+    let said_here = dots_tall(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_85()
+    let given_1: Sheet = Sheet(wide: 612.0, tall: 792.0)
+    let given_2: number = 0.5
+    let said_here = dots_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_86()
+    let given_1: Sheet = Sheet(wide: 792.0, tall: 612.0)
+    let given_2: number = 1.0
+    let said_here = dots_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_87()
+    let given_1: Sheet = Sheet(wide: 1493.0, tall: 881.0)
+    let given_2: number = 1.0
+    let said_here = dots_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: Sheet = Sheet(wide: 1655.0, tall: 2272.0)
+    let given_2: number = 1.0
+    let said_here = dots_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: Rect = Rect(x: 0, y: 8, wide: 199, tall: 61)
+    let given_2: Shown = told_6()
+    let said_here = drawn(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: Rect = Rect(x: 72, y: 99, wide: 849, tall: 217)
+    let given_2: Shown = Shown(
+        tool: 5,
+        ink: 4,
+        fitted: true,
+        changed: false,
+        percent: 125,
+        page: 2,
         pages: 0,
         note: "",
         signing: true,
@@ -679,21 +881,26 @@ function question_60()
     show "{said_here}"
 end
 
-function question_61()
-    let given_1: Rect = Rect(x: 86, y: 161, wide: 1359, tall: 81)
-    let given_2: Shown = told_6()
+function question_91()
+    let given_1: Rect = Rect(x: 88, y: 15, wide: 277, tall: 249)
+    let given_2: Shown = Shown(
+        tool: 1,
+        ink: 1,
+        fitted: false,
+        changed: true,
+        percent: 46,
+        page: 2,
+        pages: 5,
+        note: "",
+        signing: true,
+        signed: false,
+        written: true,
+    )
     let said_here = drawn(given_1, given_2)
     show "{said_here}"
 end
 
-function question_62()
-    let given_1: Rect = Rect(x: 154, y: 112, wide: 2589, tall: 95)
-    let given_2: Shown = told_7()
-    let said_here = drawn(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_63()
+function question_92()
     let given_1: Rect = Rect(x: 279, y: 162, wide: 140, tall: 454)
     let given_2: Shown = Shown(
         tool: 2,
@@ -712,16 +919,16 @@ function question_63()
     show "{said_here}"
 end
 
-function question_64()
-    let given_1: Rect = Rect(x: 205, y: 139, wide: 1304, tall: 341)
+function question_93()
+    let given_1: Rect = Rect(x: 282, y: 137, wide: 1645, tall: 462)
     let given_2: Shown = Shown(
-        tool: 5,
+        tool: 3,
         ink: 1,
-        fitted: true,
-        changed: false,
-        percent: 194,
-        page: 2,
-        pages: 0,
+        fitted: false,
+        changed: true,
+        percent: 76,
+        page: 3,
+        pages: 1,
         note: "Saved",
         signing: false,
         signed: true,
@@ -731,242 +938,236 @@ function question_64()
     show "{said_here}"
 end
 
-function question_65()
-    let given_1: Rect = Rect(x: 88, y: 16, wide: 1316, tall: 248)
+function question_94()
+    let given_1: Rect = Rect(x: 51, y: 71, wide: 2591, tall: 96)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 4.0, down: 637, strip_down: 1000, page: 1)
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 5624, page: 1)
     let said_here = fitted(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_66()
-    let given_1: Rect = Rect(x: 186, y: 69, wide: 822, tall: 72)
-    let given_2: list of Sheet = told_8()
-    let given_3: View = View(fitted: false, size: 2.5, down: 1172, strip_down: 75, page: 4)
+function question_95()
+    let given_1: Rect = Rect(x: 129, y: 32, wide: 1944, tall: 350)
+    let given_2: list of Sheet = []
+    let given_3: View = View(fitted: true, size: 1.25, down: 7447, strip_down: 0, page: 1)
     let said_here = fitted(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_67()
-    let given_1: Rect = Rect(x: 267, y: 72, wide: 1325, tall: 103)
+function question_96()
+    let given_1: Rect = Rect(x: 146, y: 79, wide: 457, tall: 449)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: true, size: 2.5, down: 447, strip_down: 1000, page: 1)
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 75, page: 1)
     let said_here = held(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_68()
-    let given_1: Rect = Rect(x: 177, y: 6, wide: 322, tall: 65)
-    let given_2: list of Sheet = []
-    let given_3: View = View(
-        fitted: false,
-        size: 0.8059999942779541,
-        down: 470,
-        strip_down: 0,
-        page: 1,
-    )
+function question_97()
+    let given_1: Rect = Rect(x: 108, y: 34, wide: 200, tall: 792)
+    let given_2: list of Sheet = [Sheet(wide: 1671.0, tall: 28.0)]
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 4499, page: 1)
     let said_here = held(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_69()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
-    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
-        down: 0,
-        strip_down: 150,
-        page: 1,
-    )
+function question_98()
+    let given_1: Rect = Rect(x: 103, y: 168, wide: 1035, tall: 432)
+    let given_2: list of Sheet = [Sheet(wide: 1255.0, tall: 2566.0)]
+    let given_3: View = View(fitted: false, size: 1.25, down: 54159, strip_down: 0, page: 1)
     let said_here = held(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_70()
-    let given_1: Rect = Rect(x: 195, y: 3, wide: 1608, tall: 207)
-    let given_2: list of Sheet = told_5()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.752000093460083,
-        down: 0,
-        strip_down: 75,
-        page: 3,
-    )
-    let said_here = held(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_71()
-    let given_1: whole = 4
-    let given_2: number = 668.4629516601563
-    let given_3: number = 705.4580078125
-    let given_4: number = 666.4629516601563
-    let given_5: number = 707.45703125
-    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_72()
-    let given_1: whole = 3
-    let given_2: number = 523.7100219726563
-    let given_3: number = 622.3330078125
-    let given_4: number = 521.7090454101563
-    let given_5: number = 624.3330078125
-    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_73()
-    let given_1: whole = 4
-    let given_2: number = 499.6044921875
-    let given_3: number = 287.7229919433594
-    let given_4: number = 322.47900390625
-    let given_5: number = 865.3980102539063
-    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_74()
-    let given_1: whole = 2
-    let given_2: number = 133.3769989013672
-    let given_3: number = 141.02099609375
-    let given_4: number = 135.3780059814453
-    let given_5: number = 171.02099609375
-    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_75()
-    let given_1: whole = 3
-    let given_2: number = 377.22601318359375
-    let given_3: number = 636.822998046875
-    let given_4: number = 501.9169921875
-    let given_5: number = 91.96099853515625
-    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_76()
-    let given_1: whole = 5
-    let given_2: number = 410.5220031738281
-    let given_3: number = 686.7230224609375
-    let given_4: number = 408.52099609375
-    let given_5: number = 684.7220458984375
-    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_77()
+function question_99()
     let given_1: whole = 1
-    let given_2: number = 259.2229919433594
-    let given_3: number = 540.3300170898438
-    let given_4: number = 505.8429870605469
-    let given_5: number = 773.385009765625
+    let given_2: number = 0.0
+    let given_3: number = 0.0
+    let given_4: number = 354.5159912109375
+    let given_5: number = 770.5280151367188
     let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_78()
+function question_100()
+    let given_1: whole = 5
+    let given_2: number = 0.5
+    let given_3: number = -3.0
+    let given_4: number = 472.30499267578125
+    let given_5: number = 523.6690063476563
+    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_101()
+    let given_1: whole = 1
+    let given_2: number = 573.5919189453125
+    let given_3: number = 339.0
+    let given_4: number = 575.5919189453125
+    let given_5: number = 341.0
+    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_102()
+    let given_1: whole = 2
+    let given_2: number = 238.7270050048828
+    let given_3: number = 835.635009765625
+    let given_4: number = 685.25
+    let given_5: number = 543.22802734375
+    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_103()
+    let given_1: whole = 3
+    let given_2: number = 692.2449951171875
+    let given_3: number = 826.9500122070313
+    let given_4: number = 589.5
+    let given_5: number = 785.5910034179688
+    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_104()
+    let given_1: whole = 4
+    let given_2: number = 484.4859924316406
+    let given_3: number = 43.42599868774414
+    let given_4: number = 424.69500732421875
+    let given_5: number = 101.5
+    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_105()
+    let given_1: whole = 3
+    let given_2: number = 599.0269775390625
+    let given_3: number = 675.08203125
+    let given_4: number = 629.0269775390625
+    let given_5: number = 673.08203125
+    let said_here = highlight_colour(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: whole = 2
+    let said_here = ink_of(given_1)
+    show "{said_here}"
+end
+
+function question_107()
+    let given_1: Rect = Rect(x: 51, y: 71, wide: 2591, tall: 96)
+    let given_2: list of Sheet = []
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 5624, page: 1)
+    let given_4: Shown = Shown(
+        tool: 3,
+        ink: 5,
+        fitted: true,
+        changed: true,
+        percent: 250,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_5: truth = true
+    let given_6: text = "ctrl+="
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_108()
     let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
     let given_2: list of Sheet = []
     let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
+    let given_4: Shown = told_7()
     let given_5: truth = false
     let given_6: text = "esc"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_79()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
+function question_109()
+    let given_1: Rect = Rect(x: 156, y: 181, wide: 1949, tall: 813)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
+    let given_3: View = View(fitted: false, size: 0.5, down: 4245, strip_down: 75, page: 1)
+    let given_4: Shown = Shown(
+        tool: 2,
+        ink: 5,
+        fitted: false,
+        changed: true,
+        percent: 50,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: false,
+        written: false,
+    )
     let given_5: truth = false
     let given_6: text = "home"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_80()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
+function question_110()
+    let given_1: Rect = Rect(x: 117, y: 128, wide: 721, tall: 613)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
-    let given_5: truth = false
-    let given_6: text = "ctrl+-"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_81()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
-    let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
-    let given_5: truth = false
-    let given_6: text = "ctrl+="
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_82()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
-    let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
-    let given_5: truth = false
-    let given_6: text = "ctrl+p"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_83()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
-    let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
-    let given_5: truth = false
-    let given_6: text = "ctrl+s"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_84()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
-    let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
+    let given_3: View = View(fitted: false, size: 0.5, down: 16491, strip_down: 0, page: 1)
+    let given_4: Shown = Shown(
+        tool: 4,
+        ink: 4,
+        fitted: false,
+        changed: false,
+        percent: 50,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: false,
+        written: true,
+    )
     let given_5: truth = false
     let given_6: text = "ctrl+z"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_85()
+function question_111()
     let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
     let given_2: list of Sheet = []
     let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
+    let given_4: Shown = told_7()
+    let given_5: truth = false
+    let given_6: text = "ctrl+p"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_112()
+    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
+    let given_2: list of Sheet = []
+    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
+    let given_4: Shown = told_7()
+    let given_5: truth = false
+    let given_6: text = "ctrl+s"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_113()
+    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
+    let given_2: list of Sheet = []
+    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
+    let given_4: Shown = told_7()
     let given_5: truth = false
     let given_6: text = "delete"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_86()
-    let given_1: Rect = Rect(x: 124, y: 199, wide: 1208, tall: 781)
-    let given_2: list of Sheet = []
-    let given_3: View = View(fitted: false, size: 0.5, down: 513, strip_down: 1000, page: 1)
-    let given_4: Shown = told_9()
-    let given_5: truth = false
-    let given_6: text = "pagedown"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_87()
+function question_114()
     let given_1: Rect = Rect(x: 111, y: 180, wide: 434, tall: 1084)
     let given_2: list of Sheet = [Sheet(wide: 612.0, tall: 792.0)]
     let given_3: View = View(fitted: false, size: 0.5, down: 0, strip_down: 1638, page: 1)
@@ -989,24 +1190,7 @@ function question_87()
     show "{said_here}"
 end
 
-function question_88()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
-    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
-        down: 0,
-        strip_down: 150,
-        page: 1,
-    )
-    let given_4: Shown = told_10()
-    let given_5: truth = true
-    let given_6: text = "up"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_89()
+function question_115()
     let given_1: Rect = Rect(x: 126, y: 55, wide: 1216, tall: 204)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
     let given_3: View = View(
@@ -1016,26 +1200,14 @@ function question_89()
         strip_down: 150,
         page: 1,
     )
-    let given_4: Shown = Shown(
-        tool: 1,
-        ink: 5,
-        fitted: true,
-        changed: false,
-        percent: 209,
-        page: 1,
-        pages: 1,
-        note: "",
-        signing: false,
-        signed: false,
-        written: true,
-    )
+    let given_4: Shown = told_8()
     let given_5: truth = false
-    let given_6: text = "up"
+    let given_6: text = "a"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_90()
+function question_116()
     let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
     let given_3: View = View(
@@ -1045,89 +1217,102 @@ function question_90()
         strip_down: 150,
         page: 1,
     )
-    let given_4: Shown = told_10()
+    let given_4: Shown = told_9()
+    let given_5: truth = true
+    let given_6: text = "up"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_117()
+    let given_1: Rect = Rect(x: 126, y: 55, wide: 1216, tall: 204)
+    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
+    let given_3: View = View(
+        fitted: true,
+        size: 2.0850000381469727,
+        down: 0,
+        strip_down: 150,
+        page: 1,
+    )
+    let given_4: Shown = told_8()
+    let given_5: truth = false
+    let given_6: text = "up"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_118()
+    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
+    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
+    let given_3: View = View(
+        fitted: true,
+        size: 2.6449999809265137,
+        down: 0,
+        strip_down: 150,
+        page: 1,
+    )
+    let given_4: Shown = told_9()
     let given_5: truth = true
     let given_6: text = "esc"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_91()
-    let given_1: Rect = Rect(x: 116, y: 1, wide: 1637, tall: 1126)
-    let given_2: list of Sheet = [
-        Sheet(wide: 2718.0, tall: 2854.0),
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 1062.0, tall: 348.0),
-        Sheet(wide: 2625.0, tall: 2026.0),
-        Sheet(wide: 792.0, tall: 612.0),
-    ]
-    let given_3: View = View(fitted: false, size: 3.61899995803833, down: 0, strip_down: 0, page: 3)
+function question_119()
+    let given_1: Rect = Rect(x: 126, y: 55, wide: 1216, tall: 204)
+    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
+    let given_3: View = View(
+        fitted: true,
+        size: 2.0850000381469727,
+        down: 0,
+        strip_down: 150,
+        page: 1,
+    )
+    let given_4: Shown = told_8()
+    let given_5: truth = false
+    let given_6: text = "left"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_120()
+    let given_1: Rect = Rect(x: 121, y: 116, wide: 1624, tall: 219)
+    let given_2: list of Sheet = [Sheet(wide: 595.2760009765625, tall: 841.8900146484375)]
+    let given_3: View = View(fitted: false, size: 0.5, down: 17239, strip_down: 0, page: 1)
     let given_4: Shown = Shown(
         tool: 1,
-        ink: 4,
+        ink: 1,
         fitted: false,
         changed: true,
-        percent: 362,
-        page: 3,
-        pages: 5,
+        percent: 50,
+        page: 1,
+        pages: 1,
         note: "",
         signing: false,
         signed: true,
         written: true,
     )
     let given_5: truth = true
-    let given_6: text = "pagedown"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_92()
-    let given_1: Rect = Rect(x: 186, y: 69, wide: 822, tall: 72)
-    let given_2: list of Sheet = told_8()
-    let given_3: View = View(fitted: false, size: 2.5, down: 1172, strip_down: 75, page: 4)
-    let given_4: Shown = Shown(
-        tool: 1,
-        ink: 5,
-        fitted: false,
-        changed: false,
-        percent: 250,
-        page: 4,
-        pages: 5,
-        note: "",
-        signing: false,
-        signed: false,
-        written: true,
-    )
-    let given_5: truth = true
     let given_6: text = "esc"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_93()
-    let given_1: Rect = Rect(x: 218, y: 133, wide: 219, tall: 249)
+function question_121()
+    let given_1: Rect = Rect(x: 159, y: 134, wide: 429, tall: 615)
     let given_2: list of Sheet = [
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 1587.4638671875, tall: 2164.550537109375),
-        Sheet(wide: 710.0, tall: 2156.0),
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 6.0, tall: 1381.0),
+        Sheet(wide: 2489.0, tall: 1036.0),
+        Sheet(wide: 72.0, tall: 1713.0),
     ]
-    let given_3: View = View(
-        fitted: true,
-        size: 0.20000000298023224,
-        down: 536,
-        strip_down: 150,
-        page: 5,
-    )
+    let given_3: View = View(fitted: false, size: 4.0, down: 37732, strip_down: 5954, page: 1)
     let given_4: Shown = Shown(
         tool: 3,
         ink: 1,
-        fitted: true,
-        changed: true,
-        percent: 20,
-        page: 5,
-        pages: 5,
+        fitted: false,
+        changed: false,
+        percent: 400,
+        page: 1,
+        pages: 2,
         note: "",
         signing: false,
         signed: true,
@@ -1139,9 +1324,111 @@ function question_93()
     show "{said_here}"
 end
 
-function question_94()
+function question_122()
+    let given_1: Rect = Rect(x: 61, y: 148, wide: 153, tall: 366)
+    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0), Sheet(wide: 792.0, tall: 612.0)]
+    let given_3: View = View(
+        fitted: true,
+        size: 0.6000000238418579,
+        down: 141,
+        strip_down: 4012,
+        page: 1,
+    )
+    let given_4: Shown = Shown(
+        tool: 5,
+        ink: 5,
+        fitted: true,
+        changed: true,
+        percent: 60,
+        page: 1,
+        pages: 2,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_5: truth = true
+    let given_6: text = "down"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_123()
+    let given_1: Rect = Rect(x: 216, y: 8, wide: 209, tall: 465)
+    let given_2: list of Sheet = [Sheet(wide: 595.2760009765625, tall: 841.8900146484375)]
+    let given_3: View = View(
+        fitted: false,
+        size: 0.20399999618530273,
+        down: 40420,
+        strip_down: 1000,
+        page: 1,
+    )
+    let given_4: Shown = Shown(
+        tool: 3,
+        ink: 4,
+        fitted: false,
+        changed: false,
+        percent: 20,
+        page: 1,
+        pages: 1,
+        note: "",
+        signing: false,
+        signed: false,
+        written: false,
+    )
+    let given_5: truth = false
+    let given_6: text = "ctrl+-"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_124()
+    let given_1: Rect = Rect(x: 116, y: 1, wide: 1637, tall: 1126)
+    let given_2: list of Sheet = told_10()
+    let given_3: View = View(fitted: false, size: 3.61899995803833, down: 0, strip_down: 0, page: 3)
+    let given_4: Shown = told_11()
+    let given_5: truth = true
+    let given_6: text = "home"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_125()
+    let given_1: Rect = Rect(x: 116, y: 1, wide: 1637, tall: 1126)
+    let given_2: list of Sheet = told_10()
+    let given_3: View = View(fitted: false, size: 3.61899995803833, down: 0, strip_down: 0, page: 3)
+    let given_4: Shown = told_11()
+    let given_5: truth = true
+    let given_6: text = "pagedown"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_126()
+    let given_1: Rect = Rect(x: 186, y: 69, wide: 822, tall: 72)
+    let given_2: list of Sheet = told_12()
+    let given_3: View = View(fitted: false, size: 2.5, down: 1172, strip_down: 75, page: 4)
+    let given_4: Shown = told_13()
+    let given_5: truth = true
+    let given_6: text = "home"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_127()
+    let given_1: Rect = Rect(x: 186, y: 69, wide: 822, tall: 72)
+    let given_2: list of Sheet = told_12()
+    let given_3: View = View(fitted: false, size: 2.5, down: 1172, strip_down: 75, page: 4)
+    let given_4: Shown = told_13()
+    let given_5: truth = true
+    let given_6: text = "pageup"
+    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_128()
     let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
+    let given_2: list of Sheet = told_14()
     let given_3: View = View(
         fitted: true,
         size: 2.6059999465942383,
@@ -1149,16 +1436,16 @@ function question_94()
         strip_down: 0,
         page: 3,
     )
-    let given_4: Shown = told_12()
+    let given_4: Shown = told_15()
     let given_5: truth = false
     let given_6: text = "end"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_95()
+function question_129()
     let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
+    let given_2: list of Sheet = told_14()
     let given_3: View = View(
         fitted: true,
         size: 2.6059999465942383,
@@ -1166,165 +1453,240 @@ function question_95()
         strip_down: 0,
         page: 3,
     )
-    let given_4: Shown = told_12()
-    let given_5: truth = false
-    let given_6: text = "down"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_96()
-    let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6059999465942383,
-        down: 597,
-        strip_down: 0,
-        page: 3,
-    )
-    let given_4: Shown = told_12()
-    let given_5: truth = false
-    let given_6: text = "home"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_97()
-    let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6059999465942383,
-        down: 597,
-        strip_down: 0,
-        page: 3,
-    )
-    let given_4: Shown = told_12()
-    let given_5: truth = false
-    let given_6: text = "left"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_98()
-    let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6059999465942383,
-        down: 597,
-        strip_down: 0,
-        page: 3,
-    )
-    let given_4: Shown = told_12()
+    let given_4: Shown = told_15()
     let given_5: truth = false
     let given_6: text = "right"
     let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_99()
-    let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6059999465942383,
-        down: 597,
-        strip_down: 0,
-        page: 3,
-    )
-    let given_4: Shown = told_12()
-    let given_5: truth = false
-    let given_6: text = "pageup"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_100()
-    let given_1: Rect = Rect(x: 125, y: 51, wide: 829, tall: 227)
-    let given_2: list of Sheet = told_13()
-    let given_3: View = View(
-        fitted: false,
-        size: 0.9229999780654907,
-        down: 45029,
-        strip_down: 75,
-        page: 3,
-    )
-    let given_4: Shown = Shown(
-        tool: 2,
-        ink: 5,
-        fitted: false,
-        changed: false,
-        percent: 92,
-        page: 3,
-        pages: 5,
-        note: "",
-        signing: false,
-        signed: true,
-        written: true,
-    )
-    let given_5: truth = false
-    let given_6: text = "home"
-    let said_here = keyed(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_101()
-    let given_1: Rect = Rect(x: 267, y: 72, wide: 1325, tall: 103)
+function question_130()
+    let given_1: Rect = Rect(x: 146, y: 79, wide: 457, tall: 449)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: true, size: 2.5, down: 447, strip_down: 1000, page: 1)
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 75, page: 1)
     let said_here = laid(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_102()
-    let given_1: Rect = Rect(x: 208, y: 101, wide: 1206, tall: 788)
-    let given_2: list of Sheet = [Sheet(wide: 612.0, tall: 792.0)]
-    let given_3: View = View(fitted: false, size: 0.5, down: 0, strip_down: 4505, page: 1)
+function question_131()
+    let given_1: Rect = Rect(x: 108, y: 34, wide: 200, tall: 792)
+    let given_2: list of Sheet = [Sheet(wide: 1671.0, tall: 28.0)]
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 4499, page: 1)
     let said_here = laid(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_103()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
+function question_132()
+    let given_1: Rect = Rect(x: 166, y: 34, wide: 1071, tall: 221)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
-        down: 0,
-        strip_down: 150,
-        page: 1,
-    )
+    let given_3: View = View(fitted: false, size: 1.0, down: 55766, strip_down: 0, page: 1)
     let said_here = laid(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_104()
-    let given_1: Rect = Rect(x: 195, y: 3, wide: 1608, tall: 207)
-    let given_2: list of Sheet = told_5()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.752000093460083,
-        down: 0,
-        strip_down: 75,
-        page: 3,
-    )
-    let said_here = laid(given_1, given_2, given_3)
+function question_133()
+    let given_1: text = ""
+    let said_here = lines_of(given_1)
     show "{said_here}"
 end
 
-function question_105()
-    let given_1: Rect = Rect(x: 181, y: 37, wide: 209, tall: 228)
+function question_134()
+    let given_1: text = " "
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_135()
+    let given_1: text = "x"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_136()
+    let given_1: text = "\n"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_137()
+    let given_1: text = "Hello"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_138()
+    let given_1: text = "a\n\nbb\n"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_139()
+    let given_1: text = "two\nlines"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_140()
+    let given_1: text = "été 日本"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_141()
+    let given_1: text = "one\ntwo\nthree\nfour\nfive\nsix\nseven"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_142()
+    let given_1: text = "Signed by me, on the day it was signed, at home"
+    let said_here = lines_of(given_1)
+    show "{said_here}"
+end
+
+function question_143()
+    let given_1: text = ""
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_144()
+    let given_1: text = " "
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_145()
+    let given_1: text = "x"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_146()
+    let given_1: text = "\n"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_147()
+    let given_1: text = "Hello"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_148()
+    let given_1: text = "a\n\nbb\n"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_149()
+    let given_1: text = "two\nlines"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_150()
+    let given_1: text = "été 日本"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_151()
+    let given_1: text = "one\ntwo\nthree\nfour\nfive\nsix\nseven"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_152()
+    let given_1: text = "Signed by me, on the day it was signed, at home"
+    let said_here = longest_line(given_1)
+    show "{said_here}"
+end
+
+function question_153()
+    let given_1: whole = 2
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_154()
+    let given_1: whole = 4
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_155()
+    let given_1: whole = -1
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_156()
+    let given_1: whole = 10
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_157()
+    let given_1: whole = 13
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_158()
+    let given_1: whole = 16
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_159()
+    let given_1: whole = 17
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_160()
+    let given_1: whole = 19
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_161()
+    let given_1: whole = 29
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_162()
+    let given_1: whole = 32
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_163()
+    let given_1: whole = 38
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_164()
+    let given_1: whole = 40
+    let said_here = narrow(given_1)
+    show "{said_here}"
+end
+
+function question_165()
+    let given_1: Rect = Rect(x: 281, y: 24, wide: 1072, tall: 96)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: true, size: 0.5, down: 174, strip_down: 1000, page: 1)
-    let given_4: whole = 297
-    let given_5: whole = 196
+    let given_3: View = View(fitted: true, size: 0.5, down: 433, strip_down: 150, page: 1)
+    let given_4: whole = 402
+    let given_5: whole = 87
     let said_here = page_at(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_106()
+function question_166()
     let given_1: Rect = Rect(x: 215, y: 146, wide: 684, tall: 208)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
     let given_3: View = View(fitted: false, size: 4.0, down: 0, strip_down: 0, page: 1)
@@ -1334,7 +1696,7 @@ function question_106()
     show "{said_here}"
 end
 
-function question_107()
+function question_167()
     let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
     let given_3: View = View(
@@ -1344,62 +1706,133 @@ function question_107()
         strip_down: 150,
         page: 1,
     )
-    let given_4: whole = 435
-    let given_5: whole = 1046
+    let given_4: whole = 307
+    let given_5: whole = 585
     let said_here = page_at(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_108()
-    let given_1: Rect = Rect(x: 125, y: 51, wide: 829, tall: 227)
-    let given_2: list of Sheet = told_13()
-    let given_3: View = View(
-        fitted: false,
-        size: 0.9229999780654907,
-        down: 45029,
-        strip_down: 75,
-        page: 3,
-    )
-    let given_4: whole = 295
-    let given_5: whole = -42288
+function question_168()
+    let given_1: Rect = Rect(x: 175, y: 106, wide: 2608, tall: 369)
+    let given_2: list of Sheet = [Sheet(wide: 595.2760009765625, tall: 841.8900146484375)]
+    let given_3: View = View(fitted: false, size: 4.0, down: 49328, strip_down: 75, page: 1)
+    let given_4: whole = 189
+    let given_5: whole = 272
     let said_here = page_at(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_109()
+function question_169()
     let given_1: whole = 5
+    let given_2: whole = 1
+    let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 392.2539978027344
+    let given_6: number = 475.875
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_170()
+    let given_1: whole = 2
+    let given_2: whole = 2
+    let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 273.9679870605469
+    let given_6: number = 602.958984375
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_171()
+    let given_1: whole = 5
+    let given_2: whole = 3
+    let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 295.885009765625
+    let given_6: number = 537.6240234375
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_172()
+    let given_1: whole = 3
+    let given_2: whole = 2
+    let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 577.8460083007813
+    let given_6: number = 172.02099609375
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_173()
+    let given_1: whole = 4
+    let given_2: whole = 1
+    let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 12.86400032043457
+    let given_6: number = 684.47802734375
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_174()
+    let given_1: whole = 1
     let given_2: whole = 4
     let given_3: truth = true
     let given_4: list of Added = []
-    let given_5: number = 196.24600219726563
-    let given_6: number = 337.6579895019531
+    let given_5: number = 686.3200073242188
+    let given_6: number = 347.1650085449219
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_110()
-    let given_1: whole = 1
-    let given_2: whole = 3
+function question_175()
+    let given_1: whole = 2
+    let given_2: whole = 4
     let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 383.8599853515625
+    let given_6: number = 357.8240051269531
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_176()
+    let given_1: whole = 2
+    let given_2: whole = 1
+    let given_3: truth = true
+    let given_4: list of Added = []
+    let given_5: number = 26.264999389648438
+    let given_6: number = 328.65399169921875
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_177()
+    let given_1: whole = 5
+    let given_2: whole = 1
+    let given_3: truth = false
     let given_4: list of Added = [
         Added(
             kind: 1,
-            a: 497.906005859375,
-            b: 192.35699462890625,
+            a: 206.0050048828125,
+            b: 726.1640014648438,
             c: 0.0,
             d: 0.0,
-            size: 18.0,
-            words: " ",
+            size: 12.0,
+            words: "",
             points: [],
         ),
     ]
-    let given_5: number = 493.9049987792969
-    let given_6: number = 192.35699462890625
+    let given_5: number = 412.1610107421875
+    let given_6: number = 396.2149963378906
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_111()
+function question_178()
     let given_1: whole = 2
     let given_2: whole = 5
     let given_3: truth = false
@@ -1421,43 +1854,76 @@ function question_111()
     show "{said_here}"
 end
 
-function question_112()
+function question_179()
+    let given_1: whole = 5
+    let given_2: whole = 2
+    let given_3: truth = true
+    let given_4: list of Added = [
+        Added(
+            kind: 3,
+            a: 47.59299850463867,
+            b: 588.1019897460938,
+            c: 457.0480041503906,
+            d: 273.2770080566406,
+            size: 0.0,
+            words: "",
+            points: [],
+        ),
+    ]
+    let given_5: number = 457.0480041503906
+    let given_6: number = 273.7770080566406
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_180()
+    let given_1: whole = 1
+    let given_2: whole = 3
+    let given_3: truth = false
+    let given_4: list of Added = [
+        Added(
+            kind: 3,
+            a: 179.3699951171875,
+            b: 404.9939880371094,
+            c: 560.2880249023438,
+            d: 722.1190185546875,
+            size: 0.0,
+            words: "",
+            points: [],
+        ),
+    ]
+    let given_5: number = 366.8290100097656
+    let given_6: number = 564.0565185546875
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_181()
     let given_1: whole = 5
     let given_2: whole = 5
-    let given_3: truth = false
-    let given_4: list of Added = told_1()
-    let given_5: number = 126.07400512695313
-    let given_6: number = 335.5429992675781
+    let given_3: truth = true
+    let given_4: list of Added = [
+        Added(
+            kind: 1,
+            a: 619.0570068359375,
+            b: 736.2329711914063,
+            c: 0.0,
+            d: 0.0,
+            size: 27.339000701904297,
+            words: "Signed by me, on the day it was signed, at home",
+            points: [],
+        ),
+    ]
+    let given_5: number = 972.41455078125
+    let given_6: number = 745.8016357421875
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_113()
-    let given_1: whole = 2
-    let given_2: whole = 2
-    let given_3: truth = false
-    let given_4: list of Added = told_14()
-    let given_5: number = 658.177001953125
-    let given_6: number = 695.70703125
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_114()
-    let given_1: whole = 3
-    let given_2: whole = 4
-    let given_3: truth = false
-    let given_4: list of Added = told_14()
-    let given_5: number = 681.676025390625
-    let given_6: number = 693.6180419921875
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_115()
-    let given_1: whole = 4
-    let given_2: whole = 4
-    let given_3: truth = false
+function question_182()
+    let given_1: whole = 5
+    let given_2: whole = 1
+    let given_3: truth = true
     let given_4: list of Added = [
         Added(
             kind: 2,
@@ -1465,1076 +1931,936 @@ function question_115()
             b: 0.0,
             c: 0.0,
             d: 0.0,
-            size: 1.600000023841858,
+            size: 2.0,
             words: "",
             points: [
-                356.12200927734375,
-                115.88999938964844,
-                357.1629943847656,
-                111.96199798583984,
-                357.53399658203125,
-                112.43000030517578,
-                353.5220031738281,
-                116.15799713134766,
-                356.15899658203125,
-                117.93499755859375,
-                688.02001953125,
-                796.3179931640625,
+                306.03399658203125,
+                807.1389770507813,
+                302.69598388671875,
+                808.1649780273438,
+                304.7099914550781,
+                810.0169677734375,
+                303.5719909667969,
+                806.823974609375,
             ],
         ),
     ]
-    let given_5: number = 353.5220031738281
-    let given_6: number = 111.96099853515625
+    let given_5: number = 304.364990234375
+    let given_6: number = 805.4204711914063
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_116()
-    let given_1: whole = 2
-    let given_2: whole = 1
-    let given_3: truth = false
-    let given_4: list of Added = told_3()
-    let given_5: number = 673.0750122070313
-    let given_6: number = 309.9070129394531
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_117()
-    let given_1: whole = 2
-    let given_2: whole = 5
-    let given_3: truth = true
-    let given_4: list of Added = told_3()
-    let given_5: number = 530.1290283203125
-    let given_6: number = 146.90899658203125
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_118()
+function question_183()
     let given_1: whole = 5
-    let given_2: whole = 5
-    let given_3: truth = true
-    let given_4: list of Added = told_3()
-    let given_5: number = 530.1290283203125
-    let given_6: number = 146.90899658203125
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_119()
-    let given_1: whole = 1
-    let given_2: whole = 5
-    let given_3: truth = false
-    let given_4: list of Added = told_4()
-    let given_5: number = 618.5679931640625
-    let given_6: number = 633.7919921875
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_120()
-    let given_1: whole = 5
-    let given_2: whole = 2
-    let given_3: truth = true
-    let given_4: list of Added = told_15()
-    let given_5: number = 133.3769989013672
-    let given_6: number = 141.02099609375
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_121()
-    let given_1: whole = 2
     let given_2: whole = 4
     let given_3: truth = true
-    let given_4: list of Added = told_15()
-    let given_5: number = 585.8980102539063
-    let given_6: number = 495.198974609375
+    let given_4: list of Added = told_1()
+    let given_5: number = 668.4629516601563
+    let given_6: number = 705.4580078125
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_122()
-    let given_1: whole = 5
+function question_184()
+    let given_1: whole = 2
     let given_2: whole = 1
     let given_3: truth = true
-    let given_4: list of Added = told_15()
-    let given_5: number = 259.2229919433594
-    let given_6: number = 540.3300170898438
+    let given_4: list of Added = told_2()
+    let given_5: number = 320.7799987792969
+    let given_6: number = 450.1629943847656
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_123()
-    let given_1: whole = 5
-    let given_2: whole = 3
-    let given_3: truth = true
-    let given_4: list of Added = told_15()
-    let given_5: number = 366.4209899902344
-    let given_6: number = 456.9230041503906
-    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
-    show "{said_here}"
-end
-
-function question_124()
+function question_185()
     let given_1: whole = 2
     let given_2: whole = 3
-    let given_3: truth = false
-    let given_4: list of Added = told_15()
-    let given_5: number = 693.6270141601563
-    let given_6: number = 402.0799865722656
+    let given_3: truth = true
+    let given_4: list of Added = told_2()
+    let given_5: number = 501.302001953125
+    let given_6: number = 445.64898681640625
     let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_125()
+function question_186()
+    let given_1: whole = 2
+    let given_2: whole = 5
+    let given_3: truth = true
+    let given_4: list of Added = told_2()
+    let given_5: number = 506.6289978027344
+    let given_6: number = 146.91000366210938
+    let said_here = page_press(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_187()
+    let given_1: Rect = Rect(x: 0, y: 8, wide: 199, tall: 61)
+    let said_here = pages_area(given_1)
+    show "{said_here}"
+end
+
+function question_188()
+    let given_1: Rect = Rect(x: 22, y: 41, wide: 151, tall: 87)
+    let said_here = pages_area(given_1)
+    show "{said_here}"
+end
+
+function question_189()
+    let given_1: Rect = Rect(x: 74, y: 46, wide: 815, tall: 94)
+    let said_here = pages_area(given_1)
+    show "{said_here}"
+end
+
+function question_190()
+    let given_1: Rect = Rect(x: 80, y: 42, wide: 981, tall: 84)
+    let said_here = pages_area(given_1)
+    show "{said_here}"
+end
+
+function question_191()
+    let given_1: Rect = Rect(x: 97, y: 51, wide: 988, tall: 95)
+    let said_here = pages_area(given_1)
+    show "{said_here}"
+end
+
+function question_192()
+    let given_1: Rect = Rect(x: 0, y: 101, wide: 421, tall: 447)
+    let said_here = pages_area(given_1)
+    show "{said_here}"
+end
+
+function question_193()
     let given_1: Rect = Rect(x: 10, y: 58, wide: 2158, tall: 82)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_126()
-    let given_1: Rect = Rect(x: 107, y: 1, wide: 351, tall: 359)
+function question_194()
+    let given_1: Rect = Rect(x: 155, y: 94, wide: 162, tall: 64)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_127()
-    let given_1: Rect = Rect(x: 125, y: 24, wide: 210, tall: 60)
+function question_195()
+    let given_1: Rect = Rect(x: 169, y: 0, wide: 454, tall: 806)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_128()
-    let given_1: Rect = Rect(x: 288, y: 2, wide: 186, tall: 805)
+function question_196()
+    let given_1: Rect = Rect(x: 175, y: 6, wide: 356, tall: 775)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_129()
-    let given_1: Rect = Rect(x: 88, y: 15, wide: 277, tall: 249)
+function question_197()
+    let given_1: Rect = Rect(x: 217, y: 9, wide: 827, tall: 469)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_130()
-    let given_1: Rect = Rect(x: 127, y: 0, wide: 1623, tall: 609)
+function question_198()
+    let given_1: Rect = Rect(x: 293, y: 3, wide: 215, tall: 628)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_131()
-    let given_1: Rect = Rect(x: 128, y: 81, wide: 232, tall: 783)
+function question_199()
+    let given_1: Rect = Rect(x: 33, y: 171, wide: 843, tall: 75)
     let said_here = pages_area(given_1)
     show "{said_here}"
 end
 
-function question_132()
-    let given_1: Rect = Rect(x: 151, y: 10, wide: 477, tall: 355)
-    let said_here = pages_area(given_1)
-    show "{said_here}"
-end
-
-function question_133()
-    let given_1: Rect = Rect(x: 228, y: 23, wide: 683, tall: 640)
-    let said_here = pages_area(given_1)
-    show "{said_here}"
-end
-
-function question_134()
-    let given_1: Rect = Rect(x: 23, y: 24, wide: 1616, tall: 205)
-    let said_here = pages_area(given_1)
-    show "{said_here}"
-end
-
-function question_135()
-    let given_1: Rect = Rect(x: 246, y: 59, wide: 1636, tall: 96)
-    let said_here = pages_area(given_1)
-    show "{said_here}"
-end
-
-function question_136()
-    let given_1: Rect = Rect(x: 255, y: 21, wide: 215, tall: 232)
-    let said_here = pages_area(given_1)
-    show "{said_here}"
-end
-
-function question_137()
-    let given_1: Rect = Rect(x: 81, y: 60, wide: 1413, tall: 232)
-    let said_here = pages_area(given_1)
-    show "{said_here}"
-end
-
-function question_138()
-    let given_1: Rect = Rect(x: 42, y: 83, wide: 232, tall: 810)
-    let given_2: Shown = told_16()
-    let given_3: whole = 167
-    let given_4: whole = 711
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_139()
-    let given_1: Rect = Rect(x: 48, y: 65, wide: 1326, tall: 1096)
-    let given_2: Shown = told_17()
-    let given_3: whole = 423
-    let given_4: whole = 151
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_140()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
-    let given_2: Shown = told_18()
-    let given_3: whole = 95
-    let given_4: whole = 242
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_141()
-    let given_1: Rect = Rect(x: 86, y: 161, wide: 1359, tall: 81)
+function question_200()
+    let given_1: Rect = Rect(x: 0, y: 8, wide: 199, tall: 61)
     let given_2: Shown = told_6()
-    let given_3: whole = 772
-    let given_4: whole = 160
+    let given_3: whole = 25
+    let given_4: whole = 374
     let said_here = press(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_142()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 137
-    let given_4: whole = 183
+function question_201()
+    let given_1: Rect = Rect(x: 47, y: 22, wide: 835, tall: 87)
+    let given_2: Shown = told_16()
+    let given_3: whole = 326
+    let given_4: whole = 74
     let said_here = press(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_143()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 138
-    let given_4: whole = 244
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_144()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 145
-    let given_4: whole = 415
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_145()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 173
-    let given_4: whole = 334
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_146()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 208
-    let given_4: whole = 450
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_147()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 220
-    let given_4: whole = 138
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_148()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 262
-    let given_4: whole = 301
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_149()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 271
-    let given_4: whole = 493
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_150()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 278
-    let given_4: whole = 391
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_151()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 313
-    let given_4: whole = 121
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_152()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
-    let given_2: Shown = told_18()
+function question_202()
+    let given_1: Rect = Rect(x: 43, y: 0, wide: 332, tall: 217)
+    let given_2: Shown = told_17()
     let given_3: whole = 147
-    let given_4: whole = 119
+    let given_4: whole = 232
     let said_here = press(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_153()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
+function question_203()
+    let given_1: Rect = Rect(x: 106, y: 34, wide: 829, tall: 467)
+    let given_2: Shown = Shown(
+        tool: 1,
+        ink: 4,
+        fitted: true,
+        changed: true,
+        percent: 76,
+        page: 3,
+        pages: 40,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_3: whole = 90
+    let given_4: whole = 50
+    let said_here = press(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_204()
+    let given_1: Rect = Rect(x: 108, y: 137, wide: 237, tall: 455)
     let given_2: Shown = told_18()
-    let given_3: whole = 193
+    let given_3: whole = 117
+    let given_4: whole = 718
+    let said_here = press(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_205()
+    let given_1: Rect = Rect(x: 121, y: 92, wide: 675, tall: 346)
+    let given_2: Shown = Shown(
+        tool: 3,
+        ink: 3,
+        fitted: false,
+        changed: false,
+        percent: 70,
+        page: 1,
+        pages: 1,
+        note: "",
+        signing: true,
+        signed: true,
+        written: false,
+    )
+    let given_3: whole = 540
+    let given_4: whole = 416
+    let said_here = press(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_206()
+    let given_1: Rect = Rect(x: 62, y: 124, wide: 476, tall: 448)
+    let given_2: Shown = Shown(
+        tool: 2,
+        ink: 2,
+        fitted: true,
+        changed: false,
+        percent: 39,
+        page: 1,
+        pages: 0,
+        note: "",
+        signing: true,
+        signed: false,
+        written: false,
+    )
+    let given_3: whole = 378
+    let given_4: whole = 479
+    let said_here = press(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_207()
+    let given_1: Rect = Rect(x: 82, y: 133, wide: 830, tall: 1084)
+    let given_2: Shown = Shown(
+        tool: 2,
+        ink: 1,
+        fitted: false,
+        changed: true,
+        percent: 41,
+        page: 4,
+        pages: 2,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+    let given_3: whole = 263
+    let given_4: whole = 230
+    let said_here = press(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_208()
+    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
+    let given_2: Shown = told_4()
+    let given_3: whole = 328
+    let given_4: whole = 278
+    let said_here = press(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_209()
+    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
+    let given_2: Shown = told_4()
+    let given_3: whole = 784
     let given_4: whole = 164
     let said_here = press(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_154()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
-    let given_2: Shown = told_18()
-    let given_3: whole = 391
-    let given_4: whole = 136
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_155()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
-    let given_2: Shown = told_18()
-    let given_3: whole = 683
-    let given_4: whole = 169
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_156()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
-    let given_2: Shown = told_18()
-    let given_3: whole = 764
-    let given_4: whole = 182
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_157()
-    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
-    let given_2: Shown = told_18()
-    let given_3: whole = 868
-    let given_4: whole = 165
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_158()
-    let given_1: Rect = Rect(x: 86, y: 161, wide: 1359, tall: 81)
+function question_210()
+    let given_1: Rect = Rect(x: 0, y: 8, wide: 199, tall: 61)
     let given_2: Shown = told_6()
-    let given_3: whole = 1033
-    let given_4: whole = 238
-    let said_here = press(given_1, given_2, given_3, given_4)
+    let given_3: whole = 25
+    let given_4: whole = 374
+    let said_here = pressed(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_159()
-    let given_1: Rect = Rect(x: 62, y: 41, wide: 1931, tall: 638)
+function question_211()
+    let given_1: Rect = Rect(x: 47, y: 22, wide: 835, tall: 87)
+    let given_2: Shown = told_16()
+    let given_3: whole = 326
+    let given_4: whole = 74
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_212()
+    let given_1: Rect = Rect(x: 43, y: 0, wide: 332, tall: 217)
+    let given_2: Shown = told_17()
+    let given_3: whole = 147
+    let given_4: whole = 232
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_213()
+    let given_1: Rect = Rect(x: 63, y: 1, wide: 240, tall: 200)
     let given_2: Shown = Shown(
-        tool: 1,
+        tool: 2,
         ink: 5,
         fitted: false,
-        changed: false,
-        percent: 189,
-        page: 3,
+        changed: true,
+        percent: 53,
+        page: 2,
+        pages: 0,
+        note: "",
+        signing: false,
+        signed: false,
+        written: true,
+    )
+    let given_3: whole = 183
+    let given_4: whole = 447
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_214()
+    let given_1: Rect = Rect(x: 108, y: 137, wide: 237, tall: 455)
+    let given_2: Shown = told_18()
+    let given_3: whole = 117
+    let given_4: whole = 718
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_215()
+    let given_1: Rect = Rect(x: 86, y: 161, wide: 1359, tall: 81)
+    let given_2: Shown = told_5()
+    let given_3: whole = 488
+    let given_4: whole = 214
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_216()
+    let given_1: Rect = Rect(x: 85, y: 112, wide: 877, tall: 105)
+    let given_2: Shown = told_4()
+    let given_3: whole = 328
+    let given_4: whole = 278
+    let said_here = pressed(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_217()
+    let given_1: Rect = Rect(x: 203, y: 113, wide: 1585, tall: 456)
+    let given_2: Shown = Shown(
+        tool: 5,
+        ink: 2,
+        fitted: false,
+        changed: true,
+        percent: 125,
+        page: 2,
         pages: 2,
         note: "",
         signing: true,
-        signed: false,
-        written: true,
-    )
-    let given_3: whole = 810
-    let given_4: whole = 491
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_160()
-    let given_1: Rect = Rect(x: 99, y: 104, wide: 2582, tall: 619)
-    let given_2: Shown = told_20()
-    let given_3: whole = 191
-    let given_4: whole = 111
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_161()
-    let given_1: Rect = Rect(x: 99, y: 104, wide: 2582, tall: 619)
-    let given_2: Shown = told_20()
-    let given_3: whole = 446
-    let given_4: whole = 189
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_162()
-    let given_1: Rect = Rect(x: 154, y: 112, wide: 2589, tall: 95)
-    let given_2: Shown = told_7()
-    let given_3: whole = 1557
-    let given_4: whole = 255
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_163()
-    let given_1: Rect = Rect(x: 154, y: 112, wide: 2589, tall: 95)
-    let given_2: Shown = told_7()
-    let given_3: whole = 1568
-    let given_4: whole = 255
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_164()
-    let given_1: Rect = Rect(x: 283, y: 134, wide: 440, tall: 1112)
-    let given_2: Shown = told_21()
-    let given_3: whole = 432
-    let given_4: whole = 697
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_165()
-    let given_1: Rect = Rect(x: 283, y: 134, wide: 440, tall: 1112)
-    let given_2: Shown = told_21()
-    let given_3: whole = 508
-    let given_4: whole = 803
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_166()
-    let given_1: Rect = Rect(x: 298, y: 59, wide: 477, tall: 454)
-    let given_2: Shown = Shown(
-        tool: 4,
-        ink: 2,
-        fitted: false,
-        changed: false,
-        percent: 50,
-        page: 1,
-        pages: 2,
-        note: "Saved",
-        signing: true,
-        signed: true,
-        written: true,
-    )
-    let given_3: whole = 673
-    let given_4: whole = 392
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_167()
-    let given_1: Rect = Rect(x: 293, y: 69, wide: 2348, tall: 1120)
-    let given_2: Shown = Shown(
-        tool: 5,
-        ink: 5,
-        fitted: false,
-        changed: false,
-        percent: 76,
-        page: 1,
-        pages: 40,
-        note: "Saved",
-        signing: false,
         signed: true,
         written: false,
     )
-    let given_3: whole = 636
-    let given_4: whole = 138
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_168()
-    let given_1: Rect = Rect(x: 241, y: 154, wide: 1299, tall: 432)
-    let given_2: Shown = told_22()
-    let given_3: whole = 940
-    let given_4: whole = 206
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_169()
-    let given_1: Rect = Rect(x: 255, y: 77, wide: 2586, tall: 463)
-    let given_2: Shown = Shown(
-        tool: 5,
-        ink: 5,
-        fitted: true,
-        changed: true,
-        percent: 56,
-        page: 3,
-        pages: 2,
-        note: "That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds",
-        signing: false,
-        signed: false,
-        written: true,
-    )
-    let given_3: whole = 1396
-    let given_4: whole = 130
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_170()
-    let given_1: Rect = Rect(x: 241, y: 154, wide: 1299, tall: 432)
-    let given_2: Shown = told_22()
-    let given_3: whole = 1025
-    let given_4: whole = 206
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_171()
-    let given_1: Rect = Rect(x: 241, y: 154, wide: 1299, tall: 432)
-    let given_2: Shown = told_22()
-    let given_3: whole = 1084
-    let given_4: whole = 207
-    let said_here = press(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_172()
-    let given_1: Rect = Rect(x: 42, y: 83, wide: 232, tall: 810)
-    let given_2: Shown = told_16()
-    let given_3: whole = 167
-    let given_4: whole = 711
+    let given_3: whole = 823
+    let given_4: whole = 554
     let said_here = pressed(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_173()
-    let given_1: Rect = Rect(x: 48, y: 65, wide: 1326, tall: 1096)
-    let given_2: Shown = told_17()
-    let given_3: whole = 423
-    let given_4: whole = 151
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_174()
-    let given_1: Rect = Rect(x: 86, y: 161, wide: 1359, tall: 81)
-    let given_2: Shown = told_6()
-    let given_3: whole = 772
-    let given_4: whole = 160
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_175()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 137
-    let given_4: whole = 183
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_176()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 145
-    let given_4: whole = 415
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_177()
-    let given_1: Rect = Rect(x: 128, y: 114, wide: 340, tall: 447)
-    let given_2: Shown = told_19()
-    let given_3: whole = 271
-    let given_4: whole = 493
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_178()
-    let given_1: Rect = Rect(x: 283, y: 134, wide: 440, tall: 1112)
-    let given_2: Shown = told_21()
-    let given_3: whole = 432
-    let given_4: whole = 697
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_179()
-    let given_1: Rect = Rect(x: 283, y: 134, wide: 440, tall: 1112)
-    let given_2: Shown = told_21()
-    let given_3: whole = 508
-    let given_4: whole = 803
-    let said_here = pressed(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_180()
-    let given_1: Rect = Rect(x: 267, y: 72, wide: 1325, tall: 103)
+function question_218()
+    let given_1: Rect = Rect(x: 51, y: 71, wide: 2591, tall: 96)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: true, size: 2.5, down: 447, strip_down: 1000, page: 1)
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 5624, page: 1)
+    let given_4: truth = true
+    let said_here = resized(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_219()
+    let given_1: Rect = Rect(x: 231, y: 81, wide: 1624, tall: 370)
+    let given_2: list of Sheet = []
+    let given_3: View = View(
+        fitted: false,
+        size: 3.942000150680542,
+        down: 0,
+        strip_down: 150,
+        page: 1,
+    )
     let given_4: truth = false
     let said_here = resized(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_181()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
+function question_220()
+    let given_1: Rect = Rect(x: 262, y: 19, wide: 1295, tall: 72)
     let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
+    let given_3: View = View(fitted: true, size: 4.0, down: 35063, strip_down: 3377, page: 1)
+    let given_4: truth = true
+    let said_here = resized(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_221()
+    let given_1: Rect = Rect(x: 195, y: 3, wide: 1608, tall: 207)
+    let given_2: list of Sheet = [
+        Sheet(wide: 612.0, tall: 792.0),
+        Sheet(wide: 612.0, tall: 792.0),
+        Sheet(wide: 303.0, tall: 0.0),
+        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
+        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
+    ]
     let given_3: View = View(
         fitted: true,
-        size: 2.6449999809265137,
+        size: 2.752000093460083,
         down: 0,
-        strip_down: 150,
-        page: 1,
+        strip_down: 75,
+        page: 3,
     )
-    let given_4: truth = true
+    let given_4: truth = false
     let said_here = resized(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_182()
-    let given_1: Rect = Rect(x: 186, y: 69, wide: 822, tall: 72)
-    let given_2: list of Sheet = told_8()
-    let given_3: View = View(fitted: false, size: 2.5, down: 1172, strip_down: 75, page: 4)
-    let given_4: truth = true
-    let said_here = resized(given_1, given_2, given_3, given_4)
+function question_222()
+    let given_1: whole = 9
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
     show "{said_here}"
 end
 
-function question_183()
-    let given_1: list of list of number = []
-    let given_2: number = 542.4719848632813
-    let given_3: number = 566.375
+function question_223()
+    let given_1: whole = -2
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_224()
+    let given_1: whole = 10
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_225()
+    let given_1: whole = 36
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_226()
+    let given_1: whole = 48
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_227()
+    let given_1: whole = 54
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_228()
+    let given_1: whole = 62
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_229()
+    let given_1: whole = 63
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_230()
+    let given_1: whole = 73
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_231()
+    let given_1: whole = 76
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_232()
+    let given_1: whole = 79
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_233()
+    let given_1: whole = 89
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_234()
+    let given_1: list of list of number = [[0.875, -0.054999999701976776]]
+    let given_2: number = 395.8840026855469
+    let given_3: number = 487.0060119628906
     let said_here = signature_at(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_184()
-    let given_1: list of list of number = []
-    let given_2: number = 579.8359985351563
-    let given_3: number = 886.35302734375
-    let said_here = signature_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_185()
-    let given_1: list of list of number = [[]]
-    let given_2: number = 528.0840454101563
-    let given_3: number = 466.2919921875
-    let said_here = signature_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_186()
-    let given_1: list of list of number = []
-    let given_2: number = 620.572021484375
-    let given_3: number = 307.3949890136719
-    let said_here = signature_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_187()
-    let given_1: list of list of number = [
-        [
-            0.2709999978542328,
-            -0.16099999845027924,
-            0.6620000004768372,
-            -0.41600000858306885,
-            0.5770000219345093,
-            -0.16899999976158142,
-        ],
-    ]
-    let given_2: number = 3.4028234663852886e38
-    let given_3: number = 3.4028234663852886e38
-    let said_here = signature_at(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_188()
+function question_235()
     let given_1: list of list of whole = []
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_189()
+function question_236()
+    let given_1: list of list of whole = [[]]
+    let said_here = signature_of(given_1)
+    show "{said_here}"
+end
+
+function question_237()
     let given_1: list of list of whole = [[], []]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_190()
-    let given_1: list of list of whole = [[319, 222]]
+function question_238()
+    let given_1: list of list of whole = [[300, 311]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_191()
+function question_239()
     let given_1: list of list of whole = [[366, 276, 357, 202]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_192()
-    let given_1: list of list of whole = [[715, 280, 450, 259]]
+function question_240()
+    let given_1: list of list of whole = [[488, 263, 742, 239]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_193()
+function question_241()
     let given_1: list of list of whole = [[763, 240, 552, 271]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_194()
-    let given_1: list of list of whole = [[431, 285, 316, 212, 317, 351, 334, 351, 561, 369]]
+function question_242()
+    let given_1: list of list of whole = [[345, 208, 518, 202], []]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_195()
-    let given_1: list of list of whole = [
-        [474, 235, 612, 300, 337, 367, 638, 220, 497, 323, 455, 334],
-    ]
+function question_243()
+    let given_1: list of list of whole = [[517, 342, 486, 330], []]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_196()
-    let given_1: list of list of whole = [
-        [752, 311, 334, 366, 394, 294, 407, 317, 394, 211, 307, 350],
-        [399, 215, 440, 270],
-    ]
+function question_244()
+    let given_1: list of list of whole = [[419, 345, 555, 331, 319, 343]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_197()
-    let given_1: list of list of whole = [
-        [655, 313, 398, 344, 447, 349, 592, 305, 779, 340, 673, 369, 636, 289, 406, 235, 599, 269],
-    ]
+function question_245()
+    let given_1: list of list of whole = [[533, 294, 443, 216, 348, 332]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_198()
-    let given_1: list of list of whole = [
-        [
-            579,
-            261,
-            378,
-            228,
-            606,
-            369,
-            577,
-            368,
-            566,
-            357,
-            360,
-            302,
-            683,
-            322,
-            550,
-            260,
-            706,
-            358,
-            431,
-            262,
-        ],
-    ]
+function question_246()
+    let given_1: list of list of whole = [[691, 332, 718, 222, 720, 356]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_199()
-    let given_1: list of list of whole = [
-        [707, 358],
-        [677, 356, 467, 238, 501, 216],
-        [350, 361, 395, 277, 544, 350, 419, 290, 414, 315, 584, 360],
-    ]
+function question_247()
+    let given_1: list of list of whole = [[306, 306, 685, 278, 672, 291, 618, 282]]
     let said_here = signature_of(given_1)
     show "{said_here}"
 end
 
-function question_200()
-    let given_1: Rect = Rect(x: 175, y: 106, wide: 2608, tall: 369)
-    let given_2: View = View(fitted: false, size: 4.0, down: 49328, strip_down: 75, page: 1)
-    let given_3: whole = 1
-    let given_4: whole = 189
-    let given_5: whole = 272
+function question_248()
+    let given_1: list of list of whole = [[376, 257, 742, 277, 652, 334, 688, 342]]
+    let said_here = signature_of(given_1)
+    show "{said_here}"
+end
+
+function question_249()
+    let given_1: list of list of whole = [[429, 357, 337, 212, 369, 325, 488, 354]]
+    let said_here = signature_of(given_1)
+    show "{said_here}"
+end
+
+function question_250()
+    let given_1: Rect = Rect(x: 6, y: 42, wide: 295, tall: 69)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_251()
+    let given_1: Rect = Rect(x: 2, y: 93, wide: 215, tall: 228)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_252()
+    let given_1: Rect = Rect(x: 212, y: 4, wide: 210, tall: 73)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_253()
+    let given_1: Rect = Rect(x: 26, y: 5, wide: 208, tall: 442)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_254()
+    let given_1: Rect = Rect(x: 34, y: 46, wide: 219, tall: 84)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_255()
+    let given_1: Rect = Rect(x: 43, y: 78, wide: 312, tall: 94)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_256()
+    let given_1: Rect = Rect(x: 5, y: 11, wide: 1076, tall: 98)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_257()
+    let given_1: Rect = Rect(x: 51, y: 7, wide: 640, tall: 420)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_258()
+    let given_1: Rect = Rect(x: 21, y: 18, wide: 1168, tall: 90)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_259()
+    let given_1: Rect = Rect(x: 297, y: 57, wide: 749, tall: 73)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_260()
+    let given_1: Rect = Rect(x: 31, y: 64, wide: 829, tall: 631)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_261()
+    let given_1: Rect = Rect(x: 32, y: 87, wide: 339, tall: 777)
+    let said_here = signing_box(given_1)
+    show "{said_here}"
+end
+
+function question_262()
+    let given_1: Rect = Rect(x: 254, y: 9, wide: 841, tall: 248)
+    let given_2: View = View(fitted: true, size: 0.5, down: 0, strip_down: 0, page: 4)
+    let given_3: whole = 5
+    let given_4: whole = 268
+    let given_5: whole = 528
     let said_here = small_page_at(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_201()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
-    let given_2: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
-        down: 0,
-        strip_down: 150,
-        page: 1,
-    )
-    let given_3: whole = 1
-    let given_4: whole = 150
-    let given_5: whole = 371
+function question_263()
+    let given_1: Rect = Rect(x: 39, y: 22, wide: 155, tall: 431)
+    let given_2: View = View(fitted: true, size: 4.0, down: 153, strip_down: 0, page: 4)
+    let given_3: whole = 5
+    let given_4: whole = 19
+    let given_5: whole = 82
     let said_here = small_page_at(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
-function question_202()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
-    let given_2: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
-        down: 0,
-        strip_down: 150,
-        page: 1,
-    )
-    let given_3: whole = 1
-    let given_4: whole = 227
-    let given_5: whole = 991
-    let said_here = small_page_at(given_1, given_2, given_3, given_4, given_5)
+function question_264()
+    let given_1: Rect = Rect(x: 161, y: 363, wide: 208, tall: 18)
+    let given_2: View = View(fitted: false, size: 1.0, down: 0, strip_down: 0, page: 1)
+    let given_3: whole = 2
+    let said_here = strip_following(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_203()
-    let given_1: text = "x"
+function question_265()
+    let given_1: list of Sheet = []
+    let given_2: number = 0.5
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_266()
+    let given_1: list of Sheet = []
+    let given_2: number = 4.0
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_267()
+    let given_1: list of Sheet = []
+    let given_2: number = 1.25
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_268()
+    let given_1: list of Sheet = []
+    let given_2: number = 1.662000060081482
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_269()
+    let given_1: list of Sheet = []
+    let given_2: number = 2.683000087738037
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_270()
+    let given_1: list of Sheet = []
+    let given_2: number = 2.763000011444092
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_271()
+    let given_1: list of Sheet = []
+    let given_2: number = 2.947000026702881
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_272()
+    let given_1: list of Sheet = []
+    let given_2: number = 3.674999952316284
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_273()
+    let given_1: list of Sheet = []
+    let given_2: number = 0.6019999980926514
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_274()
+    let given_1: list of Sheet = []
+    let given_2: number = 1.1150000095367432
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_275()
+    let given_1: list of Sheet = []
+    let given_2: number = 1.3920000791549683
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_276()
+    let given_1: list of Sheet = []
+    let given_2: number = 1.4490000009536743
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_277()
+    let given_1: list of Sheet = [
+        Sheet(wide: 595.2760009765625, tall: 841.8900146484375),
+        Sheet(wide: 2472.0, tall: 1.0),
+        Sheet(wide: 2392.505126953125, tall: 1860.1910400390625),
+        Sheet(wide: 551.9175415039063, tall: 1256.6854248046875),
+        Sheet(wide: 612.0, tall: 792.0),
+    ]
+    let given_2: number = 0.20000000298023224
+    let said_here = tall_in(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_278()
+    let given_1: text = ""
     let given_2: text = "7"
     let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_204()
-    let given_1: text = "\n"
-    let given_2: text = "日"
-    let given_3: text = ""
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_205()
-    let given_1: text = "\n"
-    let given_2: text = "enter"
-    let given_3: text = ""
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_206()
-    let given_1: text = "Hello"
-    let given_2: text = "esc"
-    let given_3: text = ""
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_207()
-    let given_1: text = "Hello"
-    let given_2: text = "enter"
-    let given_3: text = ""
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_208()
-    let given_1: text = "a\n\nbb\n"
+function question_279()
+    let given_1: text = " "
     let given_2: text = "ß"
     let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_209()
-    let given_1: text = "a\n\nbb\n"
-    let given_2: text = "日"
+function question_280()
+    let given_1: text = ""
+    let given_2: text = "esc"
     let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_210()
+function question_281()
     let given_1: text = ""
-    let given_2: text = "esc"
-    let given_3: text = "two\nlines"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_211()
-    let given_1: text = "\n"
-    let given_2: text = " "
-    let given_3: text = "two\nlines"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_212()
-    let given_1: text = "\n"
-    let given_2: text = "Z"
-    let given_3: text = "two\nlines"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_213()
-    let given_1: text = "\n"
-    let given_2: text = "a"
-    let given_3: text = "two\nlines"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_214()
-    let given_1: text = "two\nlines"
     let given_2: text = "tab"
     let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_215()
-    let given_1: text = "\n"
-    let given_2: text = "é"
-    let given_3: text = "two\nlines"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_216()
-    let given_1: text = "x"
-    let given_2: text = "+"
-    let given_3: text = "pasted words"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_217()
+function question_282()
     let given_1: text = ""
-    let given_2: text = "esc"
-    let given_3: text = "pasted words"
+    let given_2: text = "enter"
+    let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_218()
-    let given_1: text = "\n"
-    let given_2: text = "esc"
-    let given_3: text = "two\nlines"
-    let said_here = typed(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_219()
+function question_283()
     let given_1: text = "x"
+    let given_2: text = "left"
+    let given_3: text = ""
+    let said_here = typed(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_284()
+    let given_1: text = ""
     let given_2: text = "ctrl+v"
-    let given_3: text = "pasted words"
+    let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_220()
+function question_285()
     let given_1: text = ""
     let given_2: text = "backspace"
-    let given_3: text = "pasted words"
+    let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_221()
-    let given_1: text = "\n"
+function question_286()
+    let given_1: text = "x"
     let given_2: text = "backspace"
-    let given_3: text = "two\nlines"
+    let given_3: text = ""
     let said_here = typed(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_222()
-    let given_1: Rect = Rect(x: 267, y: 72, wide: 1325, tall: 103)
+function question_287()
+    let given_1: Rect = Rect(x: 257, y: 142, wide: 1481, tall: 446)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: true, size: 2.5, down: 447, strip_down: 1000, page: 1)
-    let given_4: whole = 2
-    let said_here = wheeled(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_223()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
-    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
     let given_3: View = View(
         fitted: true,
-        size: 2.6449999809265137,
+        size: 0.9269999861717224,
         down: 0,
-        strip_down: 150,
-        page: 1,
-    )
-    let given_4: whole = 3
-    let said_here = wheeled(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_224()
-    let given_1: Rect = Rect(x: 90, y: 141, wide: 1306, tall: 106)
-    let given_2: list of Sheet = [
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 595.2760009765625, tall: 841.8900146484375),
-    ]
-    let given_3: View = View(
-        fitted: true,
-        size: 2.559000015258789,
-        down: 39,
         strip_down: 0,
-        page: 2,
+        page: 1,
     )
     let given_4: whole = -1
     let said_here = wheeled(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_225()
-    let given_1: Rect = Rect(x: 5, y: 197, wide: 1314, tall: 645)
-    let given_2: list of Sheet = [
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
-    ]
-    let given_3: View = View(
-        fitted: false,
-        size: 1.1290000677108765,
-        down: 266,
-        strip_down: 0,
-        page: 2,
-    )
-    let given_4: whole = 1
+function question_288()
+    let given_1: Rect = Rect(x: 144, y: 163, wide: 189, tall: 332)
+    let given_2: list of Sheet = [Sheet(wide: 941.0, tall: 2783.0)]
+    let given_3: View = View(fitted: false, size: 0.5, down: 245, strip_down: 0, page: 1)
+    let given_4: whole = 3
     let said_here = wheeled(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_226()
+function question_289()
+    let given_1: Rect = Rect(x: 74, y: 128, wide: 1708, tall: 365)
+    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0), Sheet(wide: 612.0, tall: 792.0)]
+    let given_3: View = View(fitted: true, size: 2.5, down: 25018, strip_down: 0, page: 1)
+    let given_4: whole = 2
+    let said_here = wheeled(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_290()
+    let given_1: Rect = Rect(x: 12, y: 26, wide: 1323, tall: 440)
+    let given_2: list of Sheet = [
+        Sheet(wide: 2828.134033203125, tall: 35.0),
+        Sheet(wide: 299.0, tall: 1077.0),
+        Sheet(wide: 217.0, tall: 549.0),
+        Sheet(wide: 2290.0, tall: 92.0),
+        Sheet(wide: 792.0, tall: 612.0),
+    ]
+    let given_3: View = View(fitted: false, size: 1.0, down: 0, strip_down: 5075, page: 3)
+    let given_4: whole = -1
+    let said_here = wheeled(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_291()
     let given_1: Rect = Rect(x: 146, y: 81, wide: 151, tall: 772)
     let given_2: list of Sheet = [
         Sheet(wide: 1767.7525634765625, tall: 752.044921875),
@@ -2590,52 +2916,80 @@ function question_226()
     show "{said_here}"
 end
 
-function question_227()
-    let given_1: Rect = Rect(x: 267, y: 72, wide: 1325, tall: 103)
+function question_292()
+    let given_1: Rect = Rect(x: 51, y: 71, wide: 2591, tall: 96)
     let given_2: list of Sheet = []
-    let given_3: View = View(fitted: true, size: 2.5, down: 447, strip_down: 1000, page: 1)
+    let given_3: View = View(fitted: true, size: 2.5, down: 0, strip_down: 5624, page: 1)
     let given_4: whole = 1
-    let given_5: whole = 267
-    let given_6: whole = 168
+    let given_5: whole = 1912
+    let given_6: whole = 137
     let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_228()
-    let given_1: Rect = Rect(x: 271, y: 59, wide: 456, tall: 600)
+function question_293()
+    let given_1: Rect = Rect(x: 129, y: 32, wide: 1944, tall: 350)
     let given_2: list of Sheet = []
+    let given_3: View = View(fitted: true, size: 1.25, down: 7447, strip_down: 0, page: 1)
+    let given_4: whole = 1
+    let given_5: whole = 278
+    let given_6: whole = 241
+    let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_294()
+    let given_1: Rect = Rect(x: 145, y: 176, wide: 456, tall: 620)
+    let given_2: list of Sheet = [Sheet(wide: 81.01031494140625, tall: 308.1685485839844)]
     let given_3: View = View(
         fitted: false,
-        size: 1.6510000228881836,
-        down: 59652,
-        strip_down: 0,
+        size: 0.20000000298023224,
+        down: 0,
+        strip_down: 2242,
         page: 1,
     )
-    let given_4: whole = -3
-    let given_5: whole = 330
-    let given_6: whole = 652
+    let given_4: whole = 1
+    let given_5: whole = 259
+    let given_6: whole = 194
     let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_229()
-    let given_1: Rect = Rect(x: 137, y: 32, wide: 307, tall: 1115)
-    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0)]
+function question_295()
+    let given_1: Rect = Rect(x: 284, y: 151, wide: 2571, tall: 220)
+    let given_2: list of Sheet = [Sheet(wide: 1933.3299560546875, tall: 2851.85400390625)]
     let given_3: View = View(
-        fitted: true,
-        size: 2.6449999809265137,
+        fitted: false,
+        size: 2.496000051498413,
         down: 0,
         strip_down: 150,
         page: 1,
     )
-    let given_4: whole = 3
-    let given_5: whole = 133
-    let given_6: whole = 394
+    let given_4: whole = -120
+    let given_5: whole = 284
+    let given_6: whole = 248
     let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_230()
+function question_296()
+    let given_1: Rect = Rect(x: 61, y: 148, wide: 153, tall: 366)
+    let given_2: list of Sheet = [Sheet(wide: 792.0, tall: 612.0), Sheet(wide: 792.0, tall: 612.0)]
+    let given_3: View = View(
+        fitted: true,
+        size: 0.6000000238418579,
+        down: 141,
+        strip_down: 4012,
+        page: 1,
+    )
+    let given_4: whole = 3
+    let given_5: whole = 112
+    let given_6: whole = 243
+    let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
+    show "{said_here}"
+end
+
+function question_297()
     let given_1: Rect = Rect(x: 90, y: 141, wide: 1306, tall: 106)
     let given_2: list of Sheet = [
         Sheet(wide: 612.0, tall: 792.0),
@@ -2655,132 +3009,206 @@ function question_230()
     show "{said_here}"
 end
 
-function question_231()
-    let given_1: Rect = Rect(x: 5, y: 197, wide: 1314, tall: 645)
-    let given_2: list of Sheet = [
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
-    ]
-    let given_3: View = View(
-        fitted: false,
-        size: 1.1290000677108765,
-        down: 266,
-        strip_down: 0,
-        page: 2,
-    )
-    let given_4: whole = 1
-    let given_5: whole = 760
-    let given_6: whole = 405
+function question_298()
+    let given_1: Rect = Rect(x: 116, y: 1, wide: 1637, tall: 1126)
+    let given_2: list of Sheet = told_10()
+    let given_3: View = View(fitted: false, size: 3.61899995803833, down: 0, strip_down: 0, page: 3)
+    let given_4: whole = 3
+    let given_5: whole = 1205
+    let given_6: whole = 296
     let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
     show "{said_here}"
 end
 
-function question_232()
-    let given_1: Rect = Rect(x: 244, y: 11, wide: 192, tall: 1096)
-    let given_2: list of Sheet = told_11()
-    let given_3: View = View(
-        fitted: true,
-        size: 2.6059999465942383,
-        down: 597,
-        strip_down: 0,
-        page: 3,
-    )
-    let given_4: whole = 127
-    let given_5: whole = 325
-    let given_6: whole = 871
-    let said_here = wheeled_at(given_1, given_2, given_3, given_4, given_5, given_6)
+function question_299()
+    let given_1: whole = 0
+    let given_2: number = 8.0
+    let said_here = words_wide(given_1, given_2)
     show "{said_here}"
 end
 
-function question_233()
+function question_300()
+    let given_1: whole = 1
+    let given_2: number = 8.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_301()
+    let given_1: whole = 5
+    let given_2: number = 8.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_302()
+    let given_1: whole = 6
+    let given_2: number = 8.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_303()
+    let given_1: whole = 0
+    let given_2: number = 12.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_304()
+    let given_1: whole = 0
+    let given_2: number = 14.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_305()
+    let given_1: whole = 0
+    let given_2: number = 18.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_306()
+    let given_1: whole = 0
+    let given_2: number = 24.5
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_307()
+    let given_1: whole = 1
+    let given_2: number = 10.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_308()
+    let given_1: whole = 1
+    let given_2: number = 12.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_309()
+    let given_1: whole = 1
+    let given_2: number = 14.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_310()
+    let given_1: whole = 1
+    let given_2: number = 18.0
+    let said_here = words_wide(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_311()
     let given_1: text = ""
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_234()
+function question_312()
     let given_1: text = " "
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_235()
+function question_313()
     let given_1: text = "a"
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_236()
+function question_314()
     let given_1: text = "\n"
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_237()
+function question_315()
     let given_1: text = "\t"
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_238()
+function question_316()
     let given_1: text = " "
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_239()
+function question_317()
     let given_1: text = "é"
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_240()
+function question_318()
     let given_1: text = " a "
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_241()
+function question_319()
     let given_1: text = "　"
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function question_242()
+function question_320()
     let given_1: text = "  \n "
     let said_here = worth_keeping(given_1)
     show "{said_here}"
 end
 
-function told_16() returns Shown
-    return Shown(
-        tool: 1,
-        ink: 2,
-        fitted: false,
-        changed: true,
-        percent: 20,
-        page: 1,
-        pages: 2,
-        note: "",
-        signing: true,
-        signed: false,
-        written: false,
-    )
-end
-
-function told_7() returns Shown
+function told_11() returns Shown
     return Shown(
         tool: 1,
         ink: 4,
+        fitted: false,
+        changed: true,
+        percent: 362,
+        page: 3,
+        pages: 5,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+end
+
+function told_13() returns Shown
+    return Shown(
+        tool: 1,
+        ink: 5,
+        fitted: false,
+        changed: false,
+        percent: 250,
+        page: 4,
+        pages: 5,
+        note: "",
+        signing: false,
+        signed: false,
+        written: true,
+    )
+end
+
+function told_8() returns Shown
+    return Shown(
+        tool: 1,
+        ink: 5,
         fitted: true,
         changed: false,
-        percent: 136,
+        percent: 209,
         page: 1,
-        pages: 0,
+        pages: 1,
         note: "",
-        signing: true,
-        signed: true,
-        written: false,
+        signing: false,
+        signed: false,
+        written: true,
     )
 end
 
@@ -2788,11 +3216,11 @@ function told_17() returns Shown
     return Shown(
         tool: 2,
         ink: 2,
-        fitted: true,
+        fitted: false,
         changed: true,
-        percent: 100,
-        page: 5,
-        pages: 5,
+        percent: 47,
+        page: 1,
+        pages: 0,
         note: "",
         signing: true,
         signed: true,
@@ -2800,7 +3228,7 @@ function told_17() returns Shown
     )
 end
 
-function told_18() returns Shown
+function told_4() returns Shown
     return Shown(
         tool: 2,
         ink: 2,
@@ -2816,7 +3244,7 @@ function told_18() returns Shown
     )
 end
 
-function told_9() returns Shown
+function told_7() returns Shown
     return Shown(
         tool: 3,
         ink: 3,
@@ -2832,7 +3260,7 @@ function told_9() returns Shown
     )
 end
 
-function told_10() returns Shown
+function told_9() returns Shown
     return Shown(
         tool: 3,
         ink: 4,
@@ -2848,7 +3276,7 @@ function told_10() returns Shown
     )
 end
 
-function told_6() returns Shown
+function told_5() returns Shown
     return Shown(
         tool: 3,
         ink: 4,
@@ -2864,23 +3292,7 @@ function told_6() returns Shown
     )
 end
 
-function told_21() returns Shown
-    return Shown(
-        tool: 3,
-        ink: 5,
-        fitted: false,
-        changed: false,
-        percent: 91,
-        page: 25,
-        pages: 40,
-        note: "",
-        signing: true,
-        signed: false,
-        written: true,
-    )
-end
-
-function told_12() returns Shown
+function told_15() returns Shown
     return Shown(
         tool: 4,
         ink: 1,
@@ -2896,23 +3308,7 @@ function told_12() returns Shown
     )
 end
 
-function told_22() returns Shown
-    return Shown(
-        tool: 4,
-        ink: 1,
-        fitted: true,
-        changed: true,
-        percent: 59,
-        page: 1,
-        pages: 0,
-        note: "That file isn't a PDF this can read: it says it's one, and what follows isn't what a PDF holds",
-        signing: false,
-        signed: false,
-        written: true,
-    )
-end
-
-function told_19() returns Shown
+function told_3() returns Shown
     return Shown(
         tool: 4,
         ink: 3,
@@ -2928,23 +3324,55 @@ function told_19() returns Shown
     )
 end
 
-function told_20() returns Shown
+function told_6() returns Shown
     return Shown(
-        tool: 5,
+        tool: 4,
         ink: 3,
         fitted: true,
-        changed: false,
-        percent: 50,
-        page: 2,
-        pages: 0,
+        changed: true,
+        percent: 124,
+        page: 1,
+        pages: 2,
         note: "",
-        signing: false,
+        signing: true,
         signed: false,
         written: true,
     )
 end
 
-function told_3() returns list of Added
+function told_18() returns Shown
+    return Shown(
+        tool: 4,
+        ink: 4,
+        fitted: true,
+        changed: true,
+        percent: 76,
+        page: 3,
+        pages: 1,
+        note: "",
+        signing: false,
+        signed: true,
+        written: true,
+    )
+end
+
+function told_16() returns Shown
+    return Shown(
+        tool: 5,
+        ink: 1,
+        fitted: true,
+        changed: false,
+        percent: 54,
+        page: 3,
+        pages: 5,
+        note: "",
+        signing: true,
+        signed: true,
+        written: true,
+    )
+end
+
+function told_2() returns list of Added
     return [
         Added(
             kind: 1,
@@ -2989,400 +3417,57 @@ function told_3() returns list of Added
     ]
 end
 
-function told_4() returns list of Added
-    return [
-        Added(
-            kind: 1,
-            a: 584.72998046875,
-            b: 209.9759979248047,
-            c: 0.0,
-            d: 0.0,
-            size: 0.699999988079071,
-            words: "two\nlines",
-            points: [],
-        ),
-        Added(
-            kind: 1,
-            a: 290.7959899902344,
-            b: 594.2210083007813,
-            c: 0.0,
-            d: 0.0,
-            size: 24.5,
-            words: " ",
-            points: [],
-        ),
-        Added(
-            kind: 3,
-            a: 118.00800323486328,
-            b: 82.67400360107422,
-            c: 584.3920288085938,
-            d: 860.1699829101563,
-            size: 0.0,
-            words: "",
-            points: [],
-        ),
-        Added(
-            kind: 1,
-            a: 263.1159973144531,
-            b: 759.3629760742188,
-            c: 0.0,
-            d: 0.0,
-            size: 13.375,
-            words: "x",
-            points: [],
-        ),
-        Added(
-            kind: 1,
-            a: 618.5670166015625,
-            b: 618.656982421875,
-            c: 0.0,
-            d: 0.0,
-            size: 15.135000228881836,
-            words: "\n",
-            points: [],
-        ),
-    ]
-end
-
-function told_15() returns list of Added
-    return [
-        Added(
-            kind: 2,
-            a: 0.0,
-            b: 0.0,
-            c: 0.0,
-            d: 0.0,
-            size: 1.600000023841858,
-            words: "",
-            points: [
-                126.81500244140625,
-                145.83799743652344,
-                122.58599853515625,
-                142.3769989013672,
-                125.2770004272461,
-                144.02099609375,
-                129.39700317382813,
-                142.62799072265625,
-                127.48900604248047,
-                144.458984375,
-                131.18301391601563,
-                148.04698181152344,
-                130.4630126953125,
-                144.56898498535156,
-                126.00801086425781,
-                143.27798461914063,
-                121.6400146484375,
-                143.8999786376953,
-                117.48401641845703,
-                139.60797119140625,
-                121.28001403808594,
-                142.89596557617188,
-                122.15101623535156,
-                145.36196899414063,
-                126.33101654052734,
-                145.92897033691406,
-                128.385009765625,
-                142.70896911621094,
-                131.8620147705078,
-                145.5029754638672,
-                477.24700927734375,
-                110.07499694824219,
-                480.5810241699219,
-                112.2969970703125,
-                482.3890380859375,
-                114.52399444580078,
-                481.4620361328125,
-                111.3689956665039,
-                479.3060302734375,
-                114.81199645996094,
-                480.572021484375,
-                116.40299987792969,
-                480.72802734375,
-                114.30899810791016,
-                480.00604248046875,
-                115.55699920654297,
-                481.0240478515625,
-                114.7959976196289,
-                477.31103515625,
-                114.82899475097656,
-                480.4690246582031,
-                112.85999298095703,
-                477.6960144042969,
-                114.30399322509766,
-                478.5660095214844,
-                112.72499084472656,
-                481.30999755859375,
-                111.00199127197266,
-                483.6499938964844,
-                108.20098876953125,
-                482.2409973144531,
-                107.91598510742188,
-            ],
-        ),
-        Added(
-            kind: 2,
-            a: 0.0,
-            b: 0.0,
-            c: 0.0,
-            d: 0.0,
-            size: 1.600000023841858,
-            words: "",
-            points: [
-                591.614013671875,
-                507.4049987792969,
-                594.8240356445313,
-                504.16900634765625,
-                599.2190551757813,
-                501.4599914550781,
-                600.6640625,
-                503.3659973144531,
-                599.7250366210938,
-                505.51300048828125,
-                603.9930419921875,
-                502.7070007324219,
-                600.4210205078125,
-                504.27801513671875,
-                602.3300170898438,
-                507.0450134277344,
-                599.6780395507813,
-                506.6080017089844,
-                599.2120361328125,
-                510.3699951171875,
-                597.8980102539063,
-                508.05499267578125,
-                595.9230346679688,
-                510.33599853515625,
-                593.1600341796875,
-                508.67999267578125,
-                592.0540161132813,
-                506.427978515625,
-                594.6380004882813,
-                505.0379638671875,
-                590.8209838867188,
-                505.3759765625,
-                590.6539916992188,
-                502.8279724121094,
-                586.1829833984375,
-                507.2059631347656,
-                587.6129760742188,
-                504.0679626464844,
-                589.4660034179688,
-                500.511962890625,
-                586.489013671875,
-                497.15997314453125,
-                585.8970336914063,
-                494.698974609375,
-                615.77099609375,
-                631.9829711914063,
-                615.2849731445313,
-                634.2869873046875,
-                612.6009521484375,
-                636.4849853515625,
-                616.7989501953125,
-                636.0079956054688,
-            ],
-        ),
-        Added(
-            kind: 3,
-            a: 234.61399841308594,
-            b: 346.99700927734375,
-            c: 508.3269958496094,
-            d: 251.67999267578125,
-            size: 0.0,
-            words: "",
-            points: [],
-        ),
-        Added(
-            kind: 2,
-            a: 0.0,
-            b: 0.0,
-            c: 0.0,
-            d: 0.0,
-            size: 1.600000023841858,
-            words: "",
-            points: [
-                267.156982421875,
-                407.0989990234375,
-                268.40496826171875,
-                403.39801025390625,
-                268.81097412109375,
-                406.1240234375,
-                266.9869689941406,
-                406.8520202636719,
-                269.657958984375,
-                408.4110107421875,
-                266.30596923828125,
-                412.0360107421875,
-                263.5109558105469,
-                411.1190185546875,
-                26.34000015258789,
-                263.6199951171875,
-                29.364999771118164,
-                265.47698974609375,
-                28.27400016784668,
-                264.6600036621094,
-                32.67499923706055,
-                262.1669921875,
-                28.979999542236328,
-                265.04400634765625,
-                26.423999786376953,
-                261.5630187988281,
-                29.42099952697754,
-                258.1190185546875,
-                28.678998947143555,
-                255.5880126953125,
-                32.05099868774414,
-                256.1180114746094,
-                30.613998413085938,
-                260.39599609375,
-                30.02899932861328,
-                263.0509948730469,
-                26.584999084472656,
-                260.7669982910156,
-                30.076000213623047,
-                263.7749938964844,
-                26.374000549316406,
-                265.1889953613281,
-                23.055999755859375,
-                268.7380065917969,
-                19.904998779296875,
-                270.2200012207031,
-                15.858999252319336,
-                267.3160095214844,
-                11.982999801635742,
-                265.4590148925781,
-                9.907999992370605,
-                265.2270202636719,
-                13.416999816894531,
-                264.8500061035156,
-                12.719999313354492,
-                265.1610107421875,
-                16.07499885559082,
-                267.51300048828125,
-                13.266998291015625,
-                265.8089904785156,
-                12.43699836730957,
-                266.5009765625,
-                13.770998001098633,
-                268.76397705078125,
-                11.79999828338623,
-                264.740966796875,
-                11.73299789428711,
-                262.948974609375,
-                14.71099853515625,
-                261.94598388671875,
-                11.274998664855957,
-                260.5639953613281,
-                385.54498291015625,
-                701.2959594726563,
-                387.64697265625,
-                702.7589721679688,
-                388.3709716796875,
-                705.7909545898438,
-                389.157958984375,
-                706.8819580078125,
-                385.4549560546875,
-                709.0069580078125,
-                386.27996826171875,
-                704.740966796875,
-                385.3099670410156,
-                703.1339721679688,
-                381.46295166015625,
-                703.6339721679688,
-                384.1989440917969,
-                706.18896484375,
-            ],
-        ),
-        Added(
-            kind: 1,
-            a: 625.9609985351563,
-            b: 135.5760040283203,
-            c: 0.0,
-            d: 0.0,
-            size: 12.0,
-            words: "two\nlines",
-            points: [],
-        ),
-        Added(
-            kind: 3,
-            a: 223.2949981689453,
-            b: 646.2109985351563,
-            c: 440.4800109863281,
-            d: 299.23699951171875,
-            size: 0.0,
-            words: "",
-            points: [],
-        ),
-    ]
-end
-
-function told_2() returns list of Added
-    return [
-        Added(kind: 2, a: 0.0, b: 0.0, c: 0.0, d: 0.0, size: 2.0, words: "", points: []),
-        Added(
-            kind: 1,
-            a: 73.63500213623047,
-            b: 816.3809814453125,
-            c: 0.0,
-            d: 0.0,
-            size: 12.0,
-            words: "Hello",
-            points: [],
-        ),
-        Added(
-            kind: 2,
-            a: 0.0,
-            b: 0.0,
-            c: 0.0,
-            d: 0.0,
-            size: 1.600000023841858,
-            words: "",
-            points: [],
-        ),
-    ]
-end
-
 function told_1() returns list of Added
     return [
         Added(
-            kind: 3,
-            a: 129.07400512695313,
-            b: 872.6079711914063,
-            c: 584.114013671875,
-            d: 335.54400634765625,
-            size: 0.0,
-            words: "",
-            points: [],
-        ),
-    ]
-end
-
-function told_14() returns list of Added
-    return [
-        Added(
-            kind: 3,
-            a: 619.6170043945313,
-            b: 157.06500244140625,
-            c: 42.21099853515625,
-            d: 298.00799560546875,
-            size: 0.0,
-            words: "",
-            points: [],
-        ),
-        Added(
-            kind: 1,
-            a: 657.677001953125,
-            b: 695.9180297851563,
+            kind: 2,
+            a: 0.0,
+            b: 0.0,
             c: 0.0,
             d: 0.0,
-            size: 0.699999988079071,
-            words: " ",
+            size: 2.0,
+            words: "",
+            points: [
+                52.47200012207031,
+                703.5660400390625,
+                56.922000885009766,
+                701.0870361328125,
+                59.79500198364258,
+                705.45703125,
+                60.87600326538086,
+                701.39501953125,
+                57.967002868652344,
+                699.2740478515625,
+                668.4619750976563,
+                653.3499755859375,
+                656.9619750976563,
+                641.58203125,
+            ],
+        ),
+        Added(
+            kind: 3,
+            a: 463.7040100097656,
+            b: 164.19400024414063,
+            c: 573.489013671875,
+            d: 355.9460144042969,
+            size: 0.0,
+            words: "",
             points: [],
         ),
     ]
 end
 
-function told_11() returns list of Sheet
+function told_10() returns list of Sheet
+    return [
+        Sheet(wide: 2718.0, tall: 2854.0),
+        Sheet(wide: 612.0, tall: 792.0),
+        Sheet(wide: 1062.0, tall: 348.0),
+        Sheet(wide: 2625.0, tall: 2026.0),
+        Sheet(wide: 792.0, tall: 612.0),
+    ]
+end
+
+function told_14() returns list of Sheet
     return [
         Sheet(wide: 595.2760009765625, tall: 841.8900146484375),
         Sheet(wide: 1415.7113037109375, tall: 2319.539306640625),
@@ -3392,27 +3477,7 @@ function told_11() returns list of Sheet
     ]
 end
 
-function told_13() returns list of Sheet
-    return [
-        Sheet(wide: 595.2760009765625, tall: 841.8900146484375),
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 555.36083984375, tall: 426.6853942871094),
-        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
-        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
-    ]
-end
-
-function told_5() returns list of Sheet
-    return [
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 612.0, tall: 792.0),
-        Sheet(wide: 303.0, tall: 0.0),
-        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
-        Sheet(wide: 841.8900146484375, tall: 595.2760009765625),
-    ]
-end
-
-function told_8() returns list of Sheet
+function told_12() returns list of Sheet
     return [
         Sheet(wide: 612.0, tall: 792.0),
         Sheet(wide: 792.0, tall: 612.0),

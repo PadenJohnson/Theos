@@ -1,135 +1,327 @@
 1: (it fails: a name that can't be)
-2: (the drive is told to be done)
-2: (the drive is told to be done)
-2: (written at 134368: 32 bytes, 3fedbc517c3a27af)
-2: (the drive is told to be done)
-2: Entry(name: "UPPER1", folder: false, size: 0, first: 0, place: [], changed: 1519083520)
-2: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (260 letters, 1b2161c46537b489)
-3: (written at 280576: 1024 bytes, e09718a8c0317575)
+2: (it fails: a name that can't be)
 3: (the drive is told to be done)
-3: (written at 2048: 512 bytes, e02737589e49e152)
-3: (written at 68096: 512 bytes, e02737589e49e152)
 3: (the drive is told to be done)
-3: (written at 278656: 64 bytes, 48ccc306de1750b4)
+3: (written at 134368: 32 bytes, 3fedbc517c3a27af)
 3: (the drive is told to be done)
-3: Entry(name: "readme.txt7", folder: true, size: 0, first: 129, place: [], changed: 1519083520)
-3: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (262 letters, a437478fe7cd4b3f)
-4: (written at 151552: 1024 bytes, 1e5698f9d66e6f25)
-4: (the drive is told to be done)
-4: (written at 2048: 512 bytes, 21583cbcdb1c3334)
-4: (written at 68096: 512 bytes, 21583cbcdb1c3334)
-4: (the drive is told to be done)
-4: (written at 134400: 64 bytes, 57942c26a7914842)
-4: (the drive is told to be done)
-4: Entry(name: "with space", folder: false, size: 512, first: 3, place: [], changed: 1519083520)
-4: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (260 letters, b5ea3a1b280ee79b)
+3: Entry(name: "UPPER1", folder: false, size: 0, first: 0, place: [], changed: 1519083520)
+3: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (260 letters, 1b2161c46537b489)
+4: (it fails: that name is there already)
 5: (written at 1000: 8 bytes, 8cf51a8bfca3883d)
-5: (written at 431104: 70144 bytes, 527cd30e90f47925)
+5: (written at 280064: 512 bytes, 9432c6144eb04925)
 5: (the drive is told to be done)
-5: (written at 17408: 1024 bytes, b1b4681a29624028)
-5: (written at 148992: 1024 bytes, b1b4681a29624028)
+5: (written at 16384: 512 bytes, eba9cdfd747b6f1e)
+5: (written at 147968: 512 bytes, eba9cdfd747b6f1e)
 5: (the drive is told to be done)
-5: (written at 279616: 32 bytes, 7f25f9cf56af703d)
+5: (written at 281088: 512 bytes, 7da144b97d054b25)
+5: (written at 16404: 4 bytes, 994ea6653e28d7e1)
+5: (written at 147988: 4 bytes, 994ea6653e28d7e1)
+5: (written at 16392: 4 bytes, 2d401a55eec16520)
+5: (written at 147976: 4 bytes, 2d401a55eec16520)
+5: (written at 279904: 160 bytes, 00cafdc1731bde0e)
+5: (written at 281088: 64 bytes, 56e19650bc34a4eb)
 5: (the drive is told to be done)
-5: Entry(name: "lower.ext", folder: false, size: 70000, first: 298, place: [], changed: 1519083520)
-5: Volume(geo: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_sector: 1, total ... (261 letters, cb195319bc2b3d24)
-6: (written at 260096: 1024 bytes, 1e5698f9d66e6f25)
+5: Entry(name: "short.longextzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz", folder: false, size: 1, first: 3, place: [], changed: 1519083520)
+5: Volume(geo: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_sector: 1, total ... (262 letters, ad77b14bb0abdd03)
+6: (written at 1043456: 1024 bytes, d488906ba34b93b8)
 6: (the drive is told to be done)
-6: (written at 2048: 512 bytes, 5e4c921c4ce418be)
-6: (written at 68096: 512 bytes, 5e4c921c4ce418be)
+6: (written at 3584: 512 bytes, b55794950744ffdb)
+6: (written at 69632: 512 bytes, b55794950744ffdb)
 6: (the drive is told to be done)
-6: (written at 261120: 1024 bytes, 51d88627df287325)
-6: (written at 2268: 2 bytes, 0a99c907b6f64763)
-6: (written at 68316: 2 bytes, 0a99c907b6f64763)
-6: (written at 2150: 2 bytes, 08b3ac07b5592803)
-6: (written at 68198: 2 bytes, 08b3ac07b5592803)
-6: (written at 201664: 64 bytes, b7823ac4f9c9d785)
-6: (written at 261120: 32 bytes, 6418ca53a935fdd4)
+6: (written at 134240: 32 bytes, c64232c76ac3b32d)
 6: (the drive is told to be done)
-6: Entry(name: "日本語のファイル.txt6 7", folder: false, size: 1, first: 109, place: [], changed: 1519083520)
-6: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (262 letters, 4373eb1d5b820076)
-7: (written at 262656: 1024 bytes, 1e5698f9d66e6f25)
+6: Entry(name: "LONGNA~1.TXT", folder: true, size: 0, first: 874, place: [], changed: 1519083520)
+6: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (265 letters, bb9db886b2822414)
+7: (written at 357376: 2048 bytes, 0273c90c1d7abb25)
+7: (written at 360448: 2048 bytes, 0273c90c1d7abb25)
+7: (written at 433152: 16384 bytes, a78fc30c62e6e325)
 7: (the drive is told to be done)
-7: (written at 512: 512 bytes, 53e378f37512f337)
-7: (written at 7168: 512 bytes, 53e378f37512f337)
+7: (written at 2048: 1024 bytes, d394ebe73ad5f9f0)
+7: (written at 68096: 1024 bytes, d394ebe73ad5f9f0)
 7: (the drive is told to be done)
-7: (written at 260768: 32 bytes, d8606b878a0db519)
+7: (written at 280672: 192 bytes, 2a3b9df36fcbe5d2)
 7: (the drive is told to be done)
-7: Entry(name: "LONGNA~1.TXT", folder: false, size: 512, first: 229, place: [], changed: 1519083520)
-7: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_byt ... (250 letters, 122e62f8377f9b53)
-8: (it fails: that name is there already)
-9: (written at 135072: 1 bytes, af64584c8602bf40)
-9: (written at 135104: 1 bytes, af64584c8602bf40)
-9: (written at 135136: 1 bytes, af64584c8602bf40)
+7: Entry(name: "a very long file name with many letters in it indeed.mp3", folder: false, size: 20000, first: 204, place: [], changed: 1519083520)
+7: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (262 letters, 7af0abfa0e94d030)
+8: (written at 30208: 1024 bytes, 1e5698f9d66e6f25)
+8: (the drive is told to be done)
+8: (written at 512: 512 bytes, 021b907122ec9db1)
+8: (written at 7168: 512 bytes, 021b907122ec9db1)
+8: (the drive is told to be done)
+8: (written at 13824: 64 bytes, 693b280d24609da9)
+8: (the drive is told to be done)
+8: Entry(name: "short.longext", folder: false, size: 512, first: 2, place: [], changed: 1519083520)
+8: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_byt ... (248 letters, 1aee7ad7e39fe28b)
+9: (written at 237056: 20480 bytes, da861ebc98981325)
 9: (the drive is told to be done)
+9: (written at 512: 512 bytes, 40c3873a221e49b0)
+9: (written at 7168: 512 bytes, 40c3873a221e49b0)
 9: (the drive is told to be done)
-9: true
-9: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (265 letters, 92e65881f01adcaf)
-10: false
-10: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (262 letters, 1e842272c16301c5)
-11: (written at 57792: 1 bytes, af64584c8602bf40)
-11: (written at 57824: 1 bytes, af64584c8602bf40)
-11: (the drive is told to be done)
-11: (written at 32768: 1024 bytes, abcab8efebe75667)
-11: (written at 45056: 1024 bytes, 586d069fd2163bf7)
-11: (the drive is told to be done)
-11: true
-11: Volume(geo: Geometry(kind: 32, bps: 1024, spc: 1, fat_start: 32, root_start: 56, root_sectors: 0, data_start: 56, clusters: 3012, root_cluster: 2, num_fats: 2, fat_size: 12, fsinfo_sector: 0, total_by ... (258 letters, 67c4a2ed9e002065)
-12: (written at 14080: 1 bytes, af64584c8602bf40)
-12: (written at 14112: 1 bytes, af64584c8602bf40)
-12: (written at 14144: 1 bytes, af64584c8602bf40)
-12: (written at 14176: 1 bytes, af64584c8602bf40)
-12: (written at 14208: 1 bytes, af64584c8602bf40)
-12: (written at 14240: 1 bytes, af64584c8602bf40)
-12: (written at 14272: 1 bytes, af64584c8602bf40)
-12: (written at 14304: 1 bytes, af64584c8602bf40)
-12: (written at 14336: 1 bytes, af64584c8602bf40)
-12: (written at 14368: 1 bytes, af64584c8602bf40)
-12: (written at 14400: 1 bytes, af64584c8602bf40)
-12: (written at 14432: 1 bytes, af64584c8602bf40)
-12: (written at 14464: 1 bytes, af64584c8602bf40)
-12: (the drive is told to be done)
-12: (written at 512: 512 bytes, feac1a4443638d43)
-12: (written at 7168: 512 bytes, feac1a4443638d43)
-12: (the drive is told to be done)
-12: true
-12: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_byt ... (259 letters, d90dc2d1cc7a5814)
-13: (it fails: it can't be read)
-14: [Entry(name: "nearly all.bin", folder: false, size: 10117120, first: 2, place: [], changed: 1519083520)]
-15: []
-16: [Entry(name: "notes", folder: false, size: 100, first: 23, place: [], changed: 1519083520), Entry(name: "short.longext 1", folder: true, size: 0, first: 24, place: [], changed: 1519083520), Entry(name ... (779 letters, bf0c90aa4141ed4f)
-17: [Entry(name: "with space", folder: false, size: 20000, first: 378, place: [], changed: 1519083520), Entry(name: "Frère Jacques.ogg 37", folder: false, size: 0, first: 0, place: [], changed: 1519083520 ... (301 letters, cd9fe421918ab17c)
-18: [Entry(name: "LONGERTHAN8.TXT 49", folder: false, size: 100, first: 376, place: [], changed: 1519083520), Entry(name: "LONGERTHAN8.TXT 35", folder: false, size: 1, first: 398, place: [], changed: 1519 ... (307 letters, efc0a89b522bc201)
-19: 739328
-20: 8513536
+9: (written at 14112: 96 bytes, 2343eb5993ca8f0b)
+9: (the drive is told to be done)
+9: Entry(name: "LONGERTHAN8.TXT", folder: false, size: 20000, first: 204, place: [], changed: 1519083520)
+9: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_byt ... (250 letters, 8dfbdc38c379af32)
+10: (it fails: that name is there already)
+11: false
+12: false
+13: false
+14: true
+15: false
+16: true
+17: true
+18: false
+19: false
+20: true
 21: true
 22: true
-23: 12
-24: Mounted(volume: Volume(geo: Geometry(kind: 16, bps: 512, spc: 4, fat_start: 4, root_start: 56, root_sectors: 32, data_start: 88, clusters: 6422, root_cluster: 0, num_fats: 2, fat_size: 26, fsinfo_sect ... (400 letters, 256cf7ed10672693)
-25: Mounted(volume: Volume(geo: Geometry(kind: 12, bps: 4096, spc: 8, fat_start: 4, root_start: 5, root_sectors: 1, data_start: 6, clusters: 412, root_cluster: 0, num_fats: 1, fat_size: 1, fsinfo_sector:  ... (396 letters, 486d7f4365240495)
-26: Mounted(volume: Volume(geo: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_ ... (403 letters, d8b5a0c1a891e1a1)
-27: Mounted(volume: Volume(geo: Geometry(kind: 12, bps: 2048, spc: 16, fat_start: 1, root_start: 7, root_sectors: 4, data_start: 11, clusters: 311, root_cluster: 0, num_fats: 2, fat_size: 3, fsinfo_sector ... (398 letters, 3cf54c126390c4f4)
-28: false
-29: false
-30: false
-31: [1143808, 1]
-32: [236544, 4096]
-33: [356864, 513]
-34: (written at 134560: 32 bytes, d015318a18820806)
-34: (the drive is told to be done)
-34: (written at 134688: 1 bytes, af64584c8602bf40)
-34: (written at 134720: 1 bytes, af64584c8602bf40)
-34: (the drive is told to be done)
-34: (the drive is told to be done)
-34: done
-34: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (265 letters, ddc592fae855c642)
-35: (written at 278624: 32 bytes, abc2f2df86538ee1)
-35: (the drive is told to be done)
-35: (written at 278720: 1 bytes, af64584c8602bf40)
-35: (written at 278752: 1 bytes, af64584c8602bf40)
-35: (the drive is told to be done)
-35: (written at 2048: 512 bytes, b6252dbf7576a870)
-35: (written at 68096: 512 bytes, b6252dbf7576a870)
-35: (the drive is told to be done)
-35: done
-35: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (262 letters, 07f514f4093e6ed5)
+23: [8, 0]
+24: [320, 0]
+25: [17, 268435455]
+26: [55, 268435455]
+27: [57, 268435455]
+28: [66, 268435455]
+29: [230, 268435455]
+30: [254, 268435455]
+31: [271, 268435455]
+32: [273, 268435455]
+33: [275, 268435455]
+34: [279, 268435455]
+35: 32
+36: 46
+37: 49
+38: 50
+39: 51
+40: 52
+41: 57
+42: 67
+43: 69
+44: 70
+45: 71
+46: 76
+47: done
+47: [6]
+48: (it fails: that name is there already)
+49: (written at 150656: 1 bytes, af64584c8602bf40)
+49: (the drive is told to be done)
+49: (written at 2048: 512 bytes, 9351f05e9ae207fc)
+49: (written at 68096: 512 bytes, 9351f05e9ae207fc)
+49: (the drive is told to be done)
+49: true
+49: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (255 letters, e6d5adab730a4c50)
+50: (written at 14080: 1 bytes, af64584c8602bf40)
+50: (the drive is told to be done)
+50: (written at 512: 512 bytes, feac1a4443638d43)
+50: (written at 7168: 512 bytes, feac1a4443638d43)
+50: (the drive is told to be done)
+50: true
+50: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_byt ... (258 letters, 4ff06a174377c7af)
+51: (written at 15552: 1 bytes, af64584c8602bf40)
+51: (written at 15584: 1 bytes, af64584c8602bf40)
+51: (the drive is told to be done)
+51: (written at 512: 512 bytes, e52ab04d51b4c1e4)
+51: (written at 7168: 512 bytes, e52ab04d51b4c1e4)
+51: (the drive is told to be done)
+51: true
+51: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_byt ... (255 letters, c63692d046e23929)
+52: (it fails: it can't be read)
+53: [Entry(name: "~tilde", folder: true, size: 0, first: 377, place: [], changed: 1519083520), Entry(name: "with space 83", folder: true, size: 0, first: 22, place: [], changed: 1519083520), Entry(name: " ... (482 letters, f1744d72e84a50b3)
+54: [Entry(name: "short.longext 81", folder: true, size: 0, first: 4, place: [], changed: 1519083520), Entry(name: "UPPER", folder: false, size: 70000, first: 5, place: [], changed: 1519083520), Entry(nam ... (472 letters, 36e5ced663de477f)
+55: [Entry(name: "CROWDE~2.MP3", folder: true, size: 0, first: 0, place: [], changed: 0), Entry(name: "X", folder: false, size: 0, first: 0, place: [], changed: 0), Entry(name: "X~9994.doc", folder: false ... (3011 letters, 31785ddd50d22ea6)
+56: 2
+57: 2
+58: 4
+59: 0
+60: [255, 255, 255, 15]
+61: [255, 255, 255, 15]
+62: [248, 255, 255, 255, 15, 0, 255, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (1548 letters, 27760298d2110ba7)
+63: [248, 255, 255, 255, 255, 255, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (1548 letters, 953d0559fc4fa77b)
+64: 3
+65: 4
+66: 8
+67: 30
+68: 342
+69: 676
+70: 1290
+71: 208
+72: 244
+73: 744
+74: 1272
+75: 1712
+76: Found(pieces: [2], short: 3, entry: [77, 73, 88, 69, 68, 126, 49, 32, 84, 88, 84, 32, 0, 0, 0, 96, 139, 90, 139, 90, 0, 0, 0, 96, 139, 90, 150, 0, 64, 13, 3, 0])
+77: Found(pieces: [], short: -1, entry: [])
+78: Found(pieces: [2, 3], short: 4, entry: [126, 49, 32, 32, 32, 32, 32, 32, 84, 88, 84, 32, 0, 0, 0, 96, 139, 90, 139, 90, 0, 0, 0, 96, 139, 90, 184, 2, 112, 17, 1, 0])
+79: Found(pieces: [], short: -1, entry: [])
+80: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sector: 0, total_bytes: 4194304, ... (211 letters, 315cf99b28e745da)
+81: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_sector: 1, total_bytes: 1677 ... (223 letters, d9ab1817a8d0f969)
+82: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_sector: 1, total_bytes: 1677 ... (216 letters, 3ba6556670cf51e9)
+83: [Entry(name: "😀 smile.png", folder: false, size: 0, first: 0, place: [], changed: 1519083520)]
+84: []
+85: []
+86: [Entry(name: "8CHARS12.ABC", folder: false, size: 0, first: 0, place: [], changed: 1519083520)]
+87: [Entry(name: "exactly-26-letters-long-aa", folder: true, size: 0, first: 4, place: [], changed: 1519083520), Entry(name: "Frère Jacques.ogg 12", folder: true, size: 0, first: 236, place: [], changed:  ... (212 letters, 3722bbebf58f040d)
+88: [Entry(name: "ab.c", folder: false, size: 0, first: 0, place: [], changed: 1519083520), Entry(name: "short.longext", folder: false, size: 4096, first: 930, place: [], changed: 1519083520), Entry(name: ... (291 letters, 74335d62d663b5ff)
+89: [Entry(name: "Über.txt", folder: false, size: 0, first: 0, place: [], changed: 0), Entry(name: "AB~53.TXT", folder: true, size: 0, first: 0, place: [], changed: 0), Entry(name: "NA\tE~~83.txt", folder ... (4425 letters, b793ee95daaf8bb5)
+90: [65, 252, 0, 98, 0, 101, 0, 114, 0, 46, 0, 15, 0, 97, 84, 0, 88, 0, 84, 0, 0, 0, 255, 255, 255, 255, 0, 0, 255, 255, 255, 255, 66, 69, 82, 126, 49, 32, 32, 32, 84, 88, 84, 16, 0, 0, 0, 96, 139, 90, 13 ... (248 letters, 1a78875261455e18)
+91: [82, 69, 65, 68, 77, 69, 32, 32, 84, 88, 84, 16, 24, 0, 0, 96, 139, 90, 139, 90, 0, 0, 0, 96, 139, 90, 53, 3, 0, 0, 0, 0]
+92: [65, 119, 0, 105, 0, 116, 0, 104, 0, 32, 0, 15, 0, 193, 115, 0, 112, 0, 97, 0, 99, 0, 101, 0, 32, 0, 0, 0, 53, 0, 48, 0, 87, 73, 84, 72, 83, 80, 126, 52, 32, 32, 32, 32, 0, 0, 0, 96, 139, 90, 139, 90, ... (241 letters, cd9f33a0f8961bef)
+93: [65, 61, 216, 0, 222, 32, 0, 115, 0, 109, 0, 15, 0, 191, 105, 0, 108, 0, 101, 0, 46, 0, 112, 0, 110, 0, 0, 0, 103, 0, 0, 0, 83, 77, 73, 76, 69, 126, 49, 32, 80, 78, 71, 32, 0, 0, 0, 96, 139, 90, 139,  ... (248 letters, bcfd8924495582fc)
+94: [66, 49, 0, 0, 0, 255, 255, 255, 255, 255, 255, 15, 0, 149, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 0, 255, 255, 255, 255, 1, 229, 101, 44, 103, 158, 138, 110, 48, 213, 48, 15,  ... (400 letters, a4543c96f1b4acab)
+95: Short(name: [83, 77, 73, 76, 69, 126, 49, 32, 80, 78, 71], long: true, flags: 0)
+96: Short(name: [82, 69, 65, 68, 77, 69, 126, 49, 84, 88, 84], long: true, flags: 0)
+97: Short(name: [76, 79, 78, 71, 78, 65, 126, 49, 84, 88, 84], long: false, flags: 0)
+98: Short(name: [65, 66, 32, 32, 32, 32, 32, 32, 67, 52, 32], long: false, flags: 24)
+99: Short(name: [78, 65, 77, 69, 126, 49, 126, 49, 84, 88, 84], long: true, flags: 0)
+100: Short(name: [67, 79, 78, 50, 126, 49, 32, 32, 32, 32, 32], long: true, flags: 0)
+101: Short(name: [87, 73, 84, 72, 83, 80, 126, 50, 32, 32, 32], long: true, flags: 0)
+102: Short(name: [68, 79, 84, 83, 73, 78, 126, 49, 71, 90, 49], long: true, flags: 0)
+103: Short(name: [126, 51, 32, 32, 32, 32, 32, 32, 84, 88, 84], long: true, flags: 0)
+104: 8513536
+105: 0
+106: true
+107: true
+108: true
+109: 12
+110: [279552, 512, 703488, 512]
+111: Mounted(volume: Volume(geo: Geometry(kind: 16, bps: 512, spc: 4, fat_start: 4, root_start: 56, root_sectors: 32, data_start: 88, clusters: 6422, root_cluster: 0, num_fats: 2, fat_size: 26, fsinfo_sect ... (400 letters, 256cf7ed10672693)
+112: Mounted(volume: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_ ... (406 letters, 7241acc3aae57824)
+113: Mounted(volume: Volume(geo: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_ ... (400 letters, d364d72bd0b87965)
+114: Mounted(volume: Volume(geo: Geometry(kind: 12, bps: 512, spc: 2, fat_start: 1, root_start: 27, root_sectors: 32, data_start: 59, clusters: 4066, root_cluster: 0, num_fats: 2, fat_size: 13, fsinfo_sect ... (398 letters, 0c55431244b9be05)
+115: false
+116: false
+117: false
+118: false
+119: false
+120: false
+121: false
+122: false
+123: [5, 0]
+124: [15, 0]
+125: [677, 0]
+126: [49, 268435455]
+127: [96, 268435455]
+128: [116, 268435455]
+129: [125, 268435455]
+130: [228, 268435455]
+131: [232, 268435455]
+132: [248, 268435455]
+133: [256, 268435455]
+134: [288, 268435455]
+135: 1
+136: 1
+137: 1
+138: 1
+139: 1
+140: 1
+141: 1
+142: 1
+143: 1
+144: 1
+145: 1
+146: 1
+147: 16274
+148: 7878
+149: false
+150: false
+151: false
+152: false
+153: false
+154: false
+155: false
+156: false
+157: false
+158: false
+159: false
+160: false
+161: false
+162: false
+163: 432704
+164: 847616
+165: 14624
+166: 15072
+167: 15264
+168: 16640
+169: 16928
+170: 17504
+171: 17568
+172: 18016
+173: 18144
+174: 18432
+175: 2119968
+176: [308224, 511]
+177: [7680, 1]
+178: [236544, 4096]
+179: [480256, 1]
+180: [64000, 70000]
+181: [235520, 4096, 247808, 4096, 260096, 4096, 268288, 8192, 284672, 8192, 301056, 8192, 313344, 4096, 321536, 4096, 346112, 4096, 362496, 12288, 382976, 16384, 407552, 12288, 436224, 16384, 464896, 4096, ... (7140 letters, 30023a134db56333)
+182: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (3072 letters, 7b615015f13716a1)
+183: (written at 134560: 32 bytes, d015318a18820806)
+183: (the drive is told to be done)
+183: (written at 134688: 1 bytes, af64584c8602bf40)
+183: (written at 134720: 1 bytes, af64584c8602bf40)
+183: (the drive is told to be done)
+183: (the drive is told to be done)
+183: done
+183: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (265 letters, ddc592fae855c642)
+184: (written at 1043520: 32 bytes, e0beefa708d50e87)
+184: (the drive is told to be done)
+184: (written at 1043552: 1 bytes, af64584c8602bf40)
+184: (written at 1043584: 1 bytes, af64584c8602bf40)
+184: (the drive is told to be done)
+184: (written at 3584: 512 bytes, 632e56d5c82ea86d)
+184: (written at 69632: 512 bytes, 632e56d5c82ea86d)
+184: (the drive is told to be done)
+184: done
+184: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (265 letters, 7156ec972fb1b3ce)
+185: (written at 152672: 32 bytes, 51721f5486cf957d)
+185: (the drive is told to be done)
+185: (written at 152736: 1 bytes, af64584c8602bf40)
+185: (written at 152768: 1 bytes, af64584c8602bf40)
+185: (the drive is told to be done)
+185: (written at 2560: 512 bytes, e2c3e14ce15794e6)
+185: (written at 68608: 512 bytes, e2c3e14ce15794e6)
+185: (the drive is told to be done)
+185: done
+185: Volume(geo: Geometry(kind: 16, bps: 512, spc: 2, fat_start: 4, root_start: 262, root_sectors: 32, data_start: 294, clusters: 32621, root_cluster: 0, num_fats: 2, fat_size: 129, fsinfo_sector: 0, total ... (255 letters, 26083386c86667a9)
+186: (written at 16776896: 32 bytes, 2043110dfd17b238)
+186: (the drive is told to be done)
+186: (written at 305504: 1 bytes, af64584c8602bf40)
+186: (written at 305536: 1 bytes, af64584c8602bf40)
+186: (the drive is told to be done)
+186: (written at 16384: 512 bytes, 026f5a992e3ed742)
+186: (written at 147968: 512 bytes, 026f5a992e3ed742)
+186: (the drive is told to be done)
+186: done
+186: Volume(geo: Geometry(kind: 32, bps: 512, spc: 1, fat_start: 32, root_start: 546, root_sectors: 0, data_start: 546, clusters: 32222, root_cluster: 2, num_fats: 2, fat_size: 257, fsinfo_sector: 1, total ... (263 letters, 6d8827a68febe2e9)
+187: (it fails: it can't be read)
+188: [0, 0]
+189: [0, 0]
+190: [0, 0, 0, 0]
+191: [0, 0, 0, 0]
+192: 
+193:         DOC
+194: ?ROWDE~1
+195: ?~7     MP3
+196: AB~3
+197: CROWDE
+198: CROWD~10DOC
+199: CROW~100
+200: CRO~1000DOC
+201: CRO~31  TXT
+202: CR~0120 DOC
+203: CR~10001TXT
+204:            
+205:         DOC
+206: AB      TXT
+207: ROOT LABEL 
+208: ~014    TX 
+209: ~5      TXT
+210: ~8      TX 
+211: ?~7     MP3
+212: ?ROWDE~1   
+213: AB~3       
+214: CR~0120 DOC
+215: CR~10001TXT
+216: Window(at: 0, bytes: [248, 255, 255, 15, 255, 255, 255, 15, 255, 255, 255, 15, 0, 0, 0, 0, 255, 255, 255, 15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  ... (65543 letters, d0c46aa7b6a089c4)
+217: done
+218: done
+219: done

@@ -1,77 +1,568 @@
-1: (it fails: it can't be written to)
-2: (it fails: it can't be written to)
-3: 2048
-4: (it fails: it can't be written to)
-5: (it fails: a file that goes on past the volume's end)
-6: (it fails: it can't be read)
-7: [Entry(name: "8CHARS12.ABC", folder: false, size: 0, first: 0, place: [2125824, 2125856, 2125888, 0], changed: 1519083520)]
-8: []
-9: [Entry(name: "日本語のファイル.txt", folder: false, size: 4096, first: 67, place: [2359296, 2359328, 2359360, 1], changed: 1519083520), Entry(name: "with space 14", folder: true, size: 4096, first: 68, place: ... (376 letters, b4fddbeddd441526)
-10: [Entry(name: "dots.in.the.name.tar.gz", folder: false, size: 511, first: 5, place: [2105440, 2105472, 2105504, 2105536, 1], changed: 1519083520), Entry(name: "😀 smile.png", folder: false, size: 100, f ... (1468 letters, 499e43024bbd21a5)
-11: [Entry(name: "conzzzzzzzzzzzzzzzzzzzzzz 0", folder: false, size: 3, first: 5, place: [154208, 154240, 154272, 154304, 1], changed: 1519083520), Entry(name: "LONGERTHAN8.TXT 35 2", folder: false, size: ... (5874 letters, 30b552c911e49755)
-12: [Entry(name: "with space 1", folder: false, size: 3, first: 1659, place: [1710592, 1710624, 1710656, 1], changed: 1519083520), Entry(name: "MiXeD.tXtzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz 2", folder: fal ... (7887 letters, 0fccf158563d9e4a)
-13: (it fails: it's full)
-14: [27, 8]
-15: [23, 4]
-16: [15, 2, 21, 1, 29, 7]
-17: [31, 3]
-18: [2, 2, 7, 11, 34, 4, 42, 8]
-19: [31, 10]
-20: exfat: formatted 256 clusters of 4 KiB, label ""
-20: done
-21: exfat: formatted 256 clusters of 4 KiB, label "x"
-21: done
-22: (it fails: it can't be written)
-23: (it fails: it's full)
-24: exfat: formatted 256 clusters of 4 KiB, label "Theos"
-24: done
-25: exfat: formatted 5632 clusters of 4 KiB, label "Theos"
-25: done
-26: exfat: formatted 9536 clusters of 32 KiB, label "Theos"
-26: done
-27: (it fails: it's full)
-28: exfat: formatted 5632 clusters of 4 KiB, label "Ünï ★"
-28: done
-29: exfat: formatted 256 clusters of 4 KiB, label "A label far too long"
-29: done
-30: false
-31: false
-32: false
-33: false
-34: false
-35: false
-36: false
-37: false
-38: false
-39: true
-40: true
-41: true
-42: true
-43: true
-44: done
-44: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 1, 0, 0,  ... (65551 letters, affe6b843fc19775)
-45: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 5, fat_start: 24, heap_start: 45, clusters: 40, root_cluster: 3, sectors: 1329), ready: false, bits: [], bits_in: [], capital_of ... (383 letters, dda00d66c3238e66)
-46: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 1, fat_start: 48, heap_start: 69, clusters: 208, root_cluster: 4, sectors: 487), ready: false, bits: [], bits_in: [], capital_of ... (383 letters, ef44eef371f2a0ba)
-47: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 5632, root_cluster: 4, sectors: 49152), ready: false, bits: [], bits_in: [], capi ... (395 letters, 1984277437ebc523)
-48: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 1536, root_cluster: 4, sectors: 16384), ready: false, bits: [], bits_in: [], capi ... (394 letters, 70f2f30edaca9324)
-49: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 1536, root_cluster: 4, sectors: 16384), ready: false, bits: [], bits_in: [], capi ... (389 letters, 252fa11d5ee9f61c)
-50: false
-51: false
-52: false
-53: false
-54: false
-55: false
-56: false
-57: false
-58: (it fails: it can't be written to)
-59: 15
-60: 26
-61: 31
-62: 0
-63: [-2, 3]
-64: [2162688, 200000]
-65: [-2, 3]
-66: [163328, 4096, 732672, 1]
-67: [1449984, 131072, 2105344, 262144, 7741440, 7]
-68: [104448, 2048, -2, 97]
-69: [255, 255, 97, 0, 65, 0, 66, 0, 67, 0, 68, 0, 69, 0, 70, 0, 71, 0, 72, 0, 73, 0, 74, 0, 75, 0, 76, 0, 77, 0, 78, 0, 79, 0, 80, 0, 81, 0, 82, 0, 83, 0, 84, 0, 85, 0, 86, 0, 87, 0, 88, 0, 89, 0, 90, 0,  ... (219 letters, f3def6f69f58cca0)
+1: (written at 2097155: 1 bytes, af63c24c8601c05e)
+1: (the drive is told to be done)
+1: (written at 106: 2 bytes, 08328807b4eb6fed)
+1: (the drive is told to be done)
+1: done
+1: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 5632, root_cluster: 4, sectors: 49152), ready: true, bits: [255, 255, 255, 15, 0, 0, 0, 0, 0, 0,  ... (65551 letters, cee9694113821d44)
+2: (it fails: it can't be read)
+3: (written at 2482176: 4096 bytes, b93a0c83ce3b6325)
+3: (written at 2097163: 1 bytes, af64024c86022d1e)
+3: (written at 1048592: 4 bytes, 4c7af78a6485a615)
+3: (written at 1048960: 4 bytes, 994f76653e2a3951)
+3: (written at 2482176: 32 bytes, a97ea972c55e8fbf)
+3: (written at 2109344: 96 bytes, 72a15416d9adcafa)
+3: [2109344, 2109376, 2109408, 2482176]
+3: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 5632, root_cluster: 4, sectors: 49152), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 20 ... (65551 letters, e48ba1dab22de4f8)
+4: done
+4: [3, 2]
+5: done
+5: [5, 1, 4, 1]
+6: done
+6: [6, 2]
+7: done
+7: [7, 3]
+8: done
+8: [4, 1, 58, 1]
+9: done
+9: [4, 1, 63, 1]
+10: done
+10: [20, 2]
+11: done
+11: [4, 1, 150, 1]
+12: done
+12: [4, 1, 178, 1]
+13: done
+13: [4, 1, 193, 1]
+14: done
+14: [4, 2, 112, 1]
+15: done
+15: [5, 33]
+16: (it fails: a name that can't be)
+17: (written at 106: 2 bytes, 08395407b4f1363f)
+17: (written at 2732032: 4096 bytes, 88d6ce5789d35325)
+17: (the drive is told to be done)
+17: (written at 2097171: 1 bytes, af63c24c8601c05e)
+17: (the drive is told to be done)
+17: (written at 2723840: 96 bytes, a9b81fa318cc32b4)
+17: (the drive is told to be done)
+17: (written at 106: 2 bytes, 08328807b4eb6fed)
+17: (the drive is told to be done)
+17: Entry(name: "readme.txt", folder: false, size: 4096, first: 157, place: [2723840, 2723872, 2723904, 1], changed: 1519083520)
+17: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255, ... (65550 letters, dd37a2f65c86f446)
+18: (written at 106: 2 bytes, 08395407b4f1363f)
+18: (written at 2736128: 73728 bytes, 284bae1f56978325)
+18: (the drive is told to be done)
+18: (written at 2097171: 3 bytes, f997f41be47b4154)
+18: (the drive is told to be done)
+18: (written at 2723936: 96 bytes, 3f6bee2be642e86c)
+18: (the drive is told to be done)
+18: (written at 106: 2 bytes, 08328807b4eb6fed)
+18: (the drive is told to be done)
+18: Entry(name: "😀 smile.png", folder: false, size: 70000, first: 158, place: [2723936, 2723968, 2724000, 1], changed: 1519083520)
+18: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255, ... (65547 letters, 4c1742f60a1e84d6)
+19: (written at 106: 2 bytes, 08395407b4f1363f)
+19: (written at 2297856: 4096 bytes, 88d6ce5789d35325)
+19: (the drive is told to be done)
+19: (written at 2097158: 1 bytes, af63be4c8601b992)
+19: (the drive is told to be done)
+19: (written at 2106048: 128 bytes, 71b33f6393f846ec)
+19: (the drive is told to be done)
+19: (written at 106: 2 bytes, 08328807b4eb6fed)
+19: (the drive is told to be done)
+19: Entry(name: "photo 2024-05-17.jpg2", folder: false, size: 2, first: 51, place: [2106048, 2106080, 2106112, 2106144, 1], changed: 1519083520)
+19: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 3, 0, 0,  ... (65551 letters, a2b856a24b98f947)
+20: (it fails: that name is there already)
+21: (written at 106: 2 bytes, 08395407b4f1363f)
+21: (written at 3698688: 4096 bytes, 88d6ce5789d35325)
+21: (the drive is told to be done)
+21: (written at 2097200: 1 bytes, af64724c8602eb6e)
+21: (the drive is told to be done)
+21: (written at 3702784: 4096 bytes, b93a0c83ce3b6325)
+21: (written at 2097201: 1 bytes, af63bc4c8601b62c)
+21: (written at 1050040: 4 bytes, 819cb7fe11ddbb74)
+21: (written at 1050152: 4 bytes, 994f76653e2a3951)
+21: (written at 3516736: 192 bytes, 24c8d85aea688fde)
+21: (written at 3516928: 32 bytes, 77500c5bdc3c2dfe)
+21: (written at 3702784: 192 bytes, af7e4deb7978a0af)
+21: (written at 3592000: 192 bytes, b3acede0e96aa2b2)
+21: (the drive is told to be done)
+21: (written at 106: 2 bytes, 08328807b4eb6fed)
+21: (the drive is told to be done)
+21: Entry(name: "UP.TXTzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz 31", folder: false, size: 3, first: 393, place: [3 ... (331 letters, 7ed0fe0544517849)
+21: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 15, 0, 0, ... (65547 letters, 3b94b15be2747c64)
+22: (it fails: it can't be written to)
+23: (it fails: a name that can't be)
+24: (it fails: a name that can't be)
+25: (it fails: a file that goes on past the volume's end)
+26: (written at 106: 2 bytes, 08395407b4f1363f)
+26: (the drive is told to be done)
+26: Started(lies: [], unit: 4096, place: [42688, 42720, 42752, 42784, 42816, 42848, 42880, 42912, 42944, 42976, 43008, 1], first: 71, long: 4096, name: "in pieces 945 1", size: 0, chain: [])
+26: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 48, heap_start: 61, clusters: 206, root_cluster: 4, sectors: 1710), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255, 255 ... (65550 letters, 460e4fc68ec6ed3d)
+27: (written at 106: 2 bytes, 08395407b4f1363f)
+27: (written at 2097173: 10 bytes, e1a699b789f8d6fb)
+27: (the drive is told to be done)
+27: Started(lies: [2801664, 303104], unit: 4096, place: [2106656, 2106688, 2106720, 2106752, 2106784, 2106816, 2106848, 2106880, 2106912, 1], first: 125, long: 4096, name: "Readme.txt", size: 300000, chai ... (213 letters, 28bec51dd40378e4)
+27: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [239, 255, 255, 255, 255, 255, 255, 255, ... (65551 letters, cdc82a53a8e559c9)
+28: (written at 106: 2 bytes, 08395407b4f1363f)
+28: (written at 2097202: 10 bytes, e1a6a5b789f8eb5f)
+28: (the drive is told to be done)
+28: Started(lies: [3735552, 303104], unit: 4096, place: [2114304, 2114336, 2114368, 1], first: 363, long: 4096, name: "notes", size: 300000, chain: [402, 74])
+28: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 3584, root_cluster: 4, sectors: 32768), ready: true, bits: [215, 3, 0, 0, 0, 0, 240, 255, 255, 25 ... (65549 letters, 1c4ff9349d826047)
+29: (it fails: that name is there already)
+30: (written at 106: 2 bytes, 08395407b4f1363f)
+30: (written at 31779: 1 bytes, af64724c8602eb6e)
+30: (the drive is told to be done)
+30: Started(lies: [177664, 512], unit: 512, place: [194720, 194752, 194784, 194816, 1], first: 4381, long: 512, name: "in pieces 707 0", size: 1, chain: [287, 1])
+30: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 0, fat_start: 24, heap_start: 62, clusters: 4380, root_cluster: 260, sectors: 4445), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255,  ... (65551 letters, 4a3cd2a6ffa4dbf8)
+31: (it fails: it's full)
+32: (written at 106: 2 bytes, 08395407b4f1363f)
+32: (written at 2097159: 1 bytes, af63ba4c8601b2c6)
+32: (the drive is told to be done)
+32: Started(lies: [2330624, 8192], unit: 4096, place: [], first: 4, long: 0, name: "😀xactly-26-letters-long-aa 9", size: 5000, chain: [59, 2])
+32: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 1536, root_cluster: 4, sectors: 16384), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 7, ... (65552 letters, a81e20023e342a28)
+33: [2, 1]
+34: [28, 2]
+35: [54, 1]
+36: [58, 1]
+37: [90, 1]
+38: [153, 1]
+39: [170, 1]
+40: [176, 1]
+41: [182, 1]
+42: [183, 1]
+43: [184, 1]
+44: [231, 1]
+45: (it fails: it can't be read)
+46: 0
+47: 1
+48: 2
+49: 3
+50: 7
+51: 15
+52: 31
+53: 63
+54: 127
+55: done
+55: [490, 1, 635, 1]
+56: done
+56: [4, 2, 13, 1, 18, 1, 21, 1, 25, 1, 29, 1, 32, 2, 37, 1, 42, 1, 45, 1, 52, 1, 55, 1, 60, 1, 66, 1, 69, 1, 72, 1, 78, 1, 81, 1, 86, 1, 92, 1, 95, 1, 99, 1, 102, 1, 107, 1, 113, 1, 116, 1, 120, 1, 125, 1 ... (225 letters, 78715027bda7a4ca)
+57: (it fails: a file that goes on past the volume's end)
+58: [8, 1, 314, 1]
+59: [366, 1]
+60: (it fails: it can't be written to)
+61: Health(files: 0, folders: 0, lost: 116736, unmarked: 0, problems: [], repaired: false)
+61: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 2, fat_start: 40, heap_start: 57, clusters: 67, root_cluster: 3, sectors: 328), ready: true, bits: [191, 247, 255, 127, 255, 215, 125, 255, 255], ... (65549 letters, fc4ab8093006cb7d)
+62: Health(files: 1, folders: 0, lost: 0, unmarked: 0, problems: [], repaired: false)
+62: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 5632, root_cluster: 4, sectors: 49152), ready: true, bits: [15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  ... (65552 letters, eb17cb6ab325cb12)
+63: (written at 106: 2 bytes, 08395407b4f1363f)
+63: (written at 26624: 13 bytes, 7e5f9357b30659a3)
+63: (the drive is told to be done)
+63: (written at 106: 2 bytes, 08328807b4eb6fed)
+63: (the drive is told to be done)
+63: Health(files: 1, folders: 0, lost: 319488, unmarked: 0, problems: [], repaired: true)
+63: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 40, heap_start: 52, clusters: 100, root_cluster: 3, sectors: 854), ready: true, bits: [3, 1, 0, 0, 224, 249, 0, 0, 60, 0, 0, 224, 2 ... (65546 letters, 6bf5f23ecd3b1b39)
+64: Health(files: 1, folders: 1, lost: 0, unmarked: 0, problems: [], repaired: false)
+64: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 48, heap_start: 65, clusters: 240, root_cluster: 6, sectors: 1985), ready: true, bits: [31, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  ... (65552 letters, 15aed90dd57e19e3)
+65: Health(files: 1, folders: 0, lost: 286720, unmarked: 0, problems: [], repaired: false)
+65: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 40, heap_start: 51, clusters: 101, root_cluster: 4, sectors: 863), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255, 255, ... (65546 letters, 33154bb67e300766)
+66: (written at 106: 2 bytes, 08395407b4f1363f)
+66: (written at 33792: 24 bytes, a49986d1763dd6c3)
+66: (written at 33801: 1 bytes, af63ba4c8601b2c6)
+66: (the drive is told to be done)
+66: (written at 106: 2 bytes, 08328807b4eb6fed)
+66: (the drive is told to be done)
+66: Health(files: 15, folders: 0, lost: 335872, unmarked: 1, problems: ["\"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé  ... (251 letters, e5254e967b96b847)
+66: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 2, fat_start: 56, heap_start: 66, clusters: 187, root_cluster: 3, sectors: 814), ready: true, bits: [3, 0, 0, 0, 2, 0, 0, 0, 176, 7, 0, 0, 0, 0,  ... (65547 letters, 8ab8cab09b32d60b)
+67: (written at 106: 2 bytes, 08395407b4f1363f)
+67: (written at 44544: 1 bytes, af63b84c8601af60)
+67: (written at 44576: 1 bytes, af63fd4c8602249f)
+67: (written at 44608: 1 bytes, af63fc4c860222ec)
+67: (the drive is told to be done)
+67: (written at 27650: 1 bytes, af64924c860321ce)
+67: (the drive is told to be done)
+67: (written at 106: 2 bytes, 08328807b4eb6fed)
+67: (the drive is told to be done)
+67: done
+67: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 4, fat_start: 32, heap_start: 54, clusters: 28, root_cluster: 4, sectors: 502), ready: true, bits: [255, 255, 223, 15], bits_in: [2, 1], capital_ ... (65550 letters, efe0c1ee61ee0c5f)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2600960: 1 bytes, af63b84c8601af60)
+68: (written at 2600992: 1 bytes, af63fd4c8602249f)
+68: (written at 2601024: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097167: 1 bytes, af64644c8602d3a4)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2601056: 1 bytes, af63b84c8601af60)
+68: (written at 2601088: 1 bytes, af63fd4c8602249f)
+68: (written at 2601120: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097173: 10 bytes, e50cacddb1879afa)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2601152: 1 bytes, af63b84c8601af60)
+68: (written at 2601184: 1 bytes, af63fd4c8602249f)
+68: (written at 2601216: 1 bytes, af63fc4c860222ec)
+68: (written at 2601248: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097183: 1 bytes, af645d4c8602c7bf)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2601280: 1 bytes, af63b84c8601af60)
+68: (written at 2601312: 1 bytes, af63fd4c8602249f)
+68: (written at 2601344: 1 bytes, af63fc4c860222ec)
+68: (written at 2601376: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097183: 10 bytes, 69d287cc20f6160d)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2601408: 1 bytes, af63b84c8601af60)
+68: (written at 2601440: 1 bytes, af63fd4c8602249f)
+68: (written at 2601472: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097192: 1 bytes, af63bd4c8601b7df)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2601504: 1 bytes, af63b84c8601af60)
+68: (written at 2601536: 1 bytes, af63fd4c8602249f)
+68: (written at 2601568: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097193: 1 bytes, af63bd4c8601b7df)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08395407b4f1363f)
+68: (written at 2106656: 1 bytes, af63b84c8601af60)
+68: (written at 2106688: 1 bytes, af63fd4c8602249f)
+68: (written at 2106720: 1 bytes, af63fc4c860222ec)
+68: (written at 2106752: 1 bytes, af63fc4c860222ec)
+68: (written at 2106784: 1 bytes, af63fc4c860222ec)
+68: (written at 2106816: 1 bytes, af63fc4c860222ec)
+68: (written at 2106848: 1 bytes, af63fc4c860222ec)
+68: (written at 2106880: 1 bytes, af63fc4c860222ec)
+68: (written at 2106912: 1 bytes, af63fc4c860222ec)
+68: (the drive is told to be done)
+68: (written at 2097167: 1 bytes, af645c4c8602c60c)
+68: (the drive is told to be done)
+68: (written at 106: 2 bytes, 08328807b4eb6fed)
+68: (the drive is told to be done)
+68: done
+68: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [239, 255, 255, 255, 255, 255, 255, 255, ... (65547 letters, 3672461e5f83ef93)
+69: 8192
+70: (it fails: it can't be written to)
+71: (written at 106: 2 bytes, 08395407b4f1363f)
+71: (written at 153920: 1 bytes, af63b84c8601af60)
+71: (written at 153952: 1 bytes, af63fd4c8602249f)
+71: (written at 153984: 1 bytes, af63fc4c860222ec)
+71: (written at 154016: 1 bytes, af63fc4c860222ec)
+71: (the drive is told to be done)
+71: (the drive is told to be done)
+71: (written at 106: 2 bytes, 08328807b4eb6fed)
+71: (the drive is told to be done)
+71: done
+71: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 0, fat_start: 40, heap_start: 78, clusters: 3711, root_cluster: 3, sectors: 3793), ready: true, bits: [255, 255, 255, 223, 255, 255, 255, 255, 25 ... (65552 letters, 41251b5732c31974)
+72: (written at 106: 2 bytes, 08395407b4f1363f)
+72: (written at 52000: 1 bytes, af63b84c8601af60)
+72: (written at 52032: 1 bytes, af63fd4c8602249f)
+72: (written at 52064: 1 bytes, af63fc4c860222ec)
+72: (the drive is told to be done)
+72: (written at 32272: 1 bytes, af64624c8602d03e)
+72: (the drive is told to be done)
+72: (written at 106: 2 bytes, 08328807b4eb6fed)
+72: (the drive is told to be done)
+72: done
+72: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 5, fat_start: 48, heap_start: 63, clusters: 173, root_cluster: 3, sectors: 5600), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255, 191 ... (65552 letters, c74447984135274d)
+73: (it fails: that name is there already)
+74: (written at 106: 2 bytes, 08395407b4f1363f)
+74: (written at 486560: 1 bytes, af63b84c8601af60)
+74: (written at 486592: 1 bytes, af63fd4c8602249f)
+74: (written at 486624: 1 bytes, af63fc4c860222ec)
+74: (the drive is told to be done)
+74: (written at 221187: 1 bytes, af64324c86027eae)
+74: (written at 221193: 1 bytes, af646a4c8602ddd6)
+74: (the drive is told to be done)
+74: (written at 106: 2 bytes, 08328807b4eb6fed)
+74: (the drive is told to be done)
+74: done
+74: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 5, fat_start: 40, heap_start: 54, clusters: 96, root_cluster: 4, sectors: 3127), ready: true, bits: [255, 255, 255, 191, 255, 255, 255, 255, 255 ... (65551 letters, 4e75b291e0f2d69a)
+75: (written at 106: 2 bytes, 08395407b4f1363f)
+75: (written at 164160: 1 bytes, af63b84c8601af60)
+75: (written at 164192: 1 bytes, af63fd4c8602249f)
+75: (written at 164224: 1 bytes, af63fc4c860222ec)
+75: (the drive is told to be done)
+75: (written at 31783: 473 bytes, ff85c9f07c75138e)
+75: (written at 32256: 36 bytes, 943d8a88414450bd)
+75: (the drive is told to be done)
+75: (written at 106: 2 bytes, 08328807b4eb6fed)
+75: (the drive is told to be done)
+75: done
+75: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 0, fat_start: 24, heap_start: 62, clusters: 4380, root_cluster: 260, sectors: 4445), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255,  ... (65551 letters, 00d7efad169e44c1)
+76: (written at 106: 2 bytes, 08395407b4f1363f)
+76: (written at 292576: 1 bytes, af63da4c8601e926)
+76: (written at 292608: 1 bytes, af63e74c8601ff3d)
+76: (written at 292640: 1 bytes, af63e04c8601f358)
+76: (the drive is told to be done)
+76: (it fails: a file that goes on past the volume's end)
+77: (it fails: a file that goes on past the volume's end)
+78: []
+79: (it fails: it can't be read)
+80: [Entry(name: "😀 smile.png 19", folder: false, size: 81920, first: 30, place: [159744, 159776, 159808, 1], changed: 1519083520), Entry(name: "UPPER", folder: true, size: 4096, first: 132, place: [15984 ... (244 letters, 2e42b1c6ebf737c9)
+81: [Entry(name: "photo 2024-05-17.jpg", folder: false, size: 512, first: 275, place: [2273792, 2273824, 2273856, 2273888, 1], changed: 1519083520), Entry(name: "dots.in.the.name.tar.gz7 50", folder: fals ... (648 letters, 2e99e3f294db57df)
+82: 1048724
+83: [133, 2, 100, 236, 16, 0, 0, 0, 0, 96, 139, 90, 0, 96, 139, 90, 0, 96, 139, 90, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 192, 3, 0, 12, 159, 131, 0, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 155, 0, 0, 0, 0, ... (341 letters, a5448119838ce05f)
+84: (it fails: it's full)
+85: [2, 4]
+86: [3, 6]
+87: [10, 3]
+88: [18, 14]
+89: [15, 2, 21, 1, 29, 7]
+90: [47, 3]
+91: [2, 29]
+92: (the drive is told to be done)
+92: (the drive is told to be done)
+92: (it fails: a folder that isn't where it was)
+93: (the drive is told to be done)
+93: (the drive is told to be done)
+93: (written at 2601056: 96 bytes, 89abe6060d5199ed)
+93: (the drive is told to be done)
+93: (written at 106: 2 bytes, 08328807b4eb6fed)
+93: (the drive is told to be done)
+93: Entry(name: "Readme.txt", folder: false, size: 300000, first: 174, place: [2601056, 2601088, 2601120, 1], changed: 1519083520)
+93: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [239, 255, 255, 255, 255, 255, 255, 255, ... (65551 letters, cdc82a53a8e559c9)
+94: (the drive is told to be done)
+94: (written at 198508: 4 bytes, bc67af96261d76c3)
+94: (written at 198832: 4 bytes, 994f76653e2a3951)
+94: (the drive is told to be done)
+94: (written at 280192: 96 bytes, 76a740b09dfa6fd4)
+94: (the drive is told to be done)
+94: (written at 106: 2 bytes, 08328807b4eb6fed)
+94: (the drive is told to be done)
+94: Entry(name: "in pieces 744 1", folder: false, size: 16385, first: 475, place: [280192, 280224, 280256, 0], changed: 1519083520)
+94: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 2, fat_start: 48, heap_start: 58, clusters: 768, root_cluster: 4, sectors: 3134), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 255, 25 ... (65552 letters, eb4beafa5b5dd797)
+95: [4, 1, 78, 1]
+96: (it fails: it's full)
+97: (it fails: it can't be written)
+98: exfat: formatted 256 clusters of 4 KiB, label "Ünï ★"
+98: done
+99: exfat: formatted 256 clusters of 4 KiB, label "A label far too long"
+99: done
+100: 0
+101: false
+102: true
+103: 0
+104: 2
+105: 4294967295
+106: 0
+107: 5120
+108: 8192
+109: 12288
+110: 16384
+111: 8192
+112: 12288
+113: 8192
+114: 8192
+115: 12288
+116: 5632
+117: done
+117: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 40, heap_start: 55, clusters: 128, root_cluster: 3, sectors: 1083), ready: true, bits: [71, 64, 16, 0, 2, 16, 34, 0, 6, 4, 0, 4, 16 ... (65549 letters, fb32b181d57050c1)
+118: (written at 42496: 8192 bytes, 0dfde3eba5a65edb)
+118: (written at 50752: 32 bytes, 2810b12abe6e1468)
+118: exfat: the up-case table written whole (it was Theos's old short one)
+118: done
+118: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 4, fat_start: 64, heap_start: 67, clusters: 138, root_cluster: 4, sectors: 2276), ready: true, bits: [71, 8, 48, 4, 2, 2, 0, 50, 152, 0, 193, 74, ... (65546 letters, de67d1622fba5441)
+119: done
+119: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 40, heap_start: 51, clusters: 101, root_cluster: 4, sectors: 863), ready: true, bits: [255, 255, 255, 63, 248, 255, 0, 254, 255, 25 ... (65549 letters, 6c0b15094716edb3)
+120: 2
+121: 2
+122: 2
+123: 2
+124: 2
+125: 2
+126: 2
+127: 2
+128: 2
+129: 3
+130: 3
+131: 3
+132: 3
+133: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 4, fat_start: 40, heap_start: 58, clusters: 33, root_cluster: 4, sectors: 589), ready: false, bits: [], bits_in: [], capital_of: ... (382 letters, 1c16332cc00f8307)
+134: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 1, fat_start: 48, heap_start: 69, clusters: 208, root_cluster: 4, sectors: 487), ready: false, bits: [], bits_in: [], capital_of ... (383 letters, ef44eef371f2a0ba)
+135: Mounted(volume: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 2, fat_start: 32, heap_start: 42, clusters: 65, root_cluster: 5, sectors: 302), ready: false, bits: [], bits_in: [], capital_of:  ... (384 letters, 217906288a75d6f2)
+136: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (1536 letters, e63c231aceecc6a1)
+137: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (3072 letters, 7b615015f13716a1)
+138: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (12288 letters, 47f7947e6c74f6a1)
+139: 1
+140: 2
+141: 11
+142: 1
+143: 1
+144: 1
+145: 2
+146: 1
+147: 3
+148: 4
+149: 1
+150: 2
+151: done
+151: [65]
+152: done
+152: [83]
+153: done
+153: [84]
+154: done
+154: [195, 156]
+155: done
+155: [65, 110]
+156: done
+156: [70, 111]
+157: done
+157: [83, 111]
+158: done
+158: [84, 104]
+159: done
+159: [65, 110, 121]
+160: done
+160: [70, 111, 114]
+161: done
+161: [83, 111, 108]
+162: done
+162: [84, 104, 101]
+163: done
+163: [195, 156, 110]
+164: done
+165: false
+166: false
+167: (it fails: it can't be written to)
+168: (it fails: a name that can't be)
+169: (it fails: a name that can't be)
+170: (it fails: a name that can't be)
+171: (written at 106: 2 bytes, 08395407b4f1363f)
+171: (written at 2641920: 128 bytes, 8debb038a09d1744)
+171: (the drive is told to be done)
+171: (written at 2528928: 1 bytes, af63b84c8601af60)
+171: (written at 2528960: 1 bytes, af63fd4c8602249f)
+171: (written at 2528992: 1 bytes, af63fc4c860222ec)
+171: (written at 2529024: 1 bytes, af63fc4c860222ec)
+171: (the drive is told to be done)
+171: (written at 106: 2 bytes, 08328807b4eb6fed)
+171: (the drive is told to be done)
+171: [2641920, 2641952, 2641984, 2642016, 1]
+171: Volume(geo: ExGeometry(sector_shift: 12, cluster_shift: 0, fat_start: 256, heap_start: 512, clusters: 1536, root_cluster: 4, sectors: 2048), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 239, ... (65552 letters, 0dc7182d9c7c59ec)
+172: (written at 106: 2 bytes, 08395407b4f1363f)
+172: (written at 3575808: 96 bytes, 33982dd9723a9c82)
+172: (the drive is told to be done)
+172: (written at 3479296: 1 bytes, af63b84c8601af60)
+172: (written at 3479328: 1 bytes, af63fd4c8602249f)
+172: (written at 3479360: 1 bytes, af63fc4c860222ec)
+172: (written at 3479392: 1 bytes, af63fc4c860222ec)
+172: (written at 3479424: 1 bytes, af63fc4c860222ec)
+172: (the drive is told to be done)
+172: (written at 106: 2 bytes, 08328807b4eb6fed)
+172: (the drive is told to be done)
+172: [3575808, 3575840, 3575872, 1]
+172: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 3584, root_cluster: 4, sectors: 32768), ready: true, bits: [215, 3, 0, 0, 0, 0, 240, 255, 255, 25 ... (65547 letters, bbee1b55eda62178)
+173: (written at 106: 2 bytes, 08395407b4f1363f)
+173: (written at 4083904: 96 bytes, de8f19295d13289d)
+173: (the drive is told to be done)
+173: (written at 3213664: 1 bytes, af63b84c8601af60)
+173: (written at 3213696: 1 bytes, af63fd4c8602249f)
+173: (written at 3213728: 1 bytes, af63fc4c860222ec)
+173: (the drive is told to be done)
+173: (written at 106: 2 bytes, 08328807b4eb6fed)
+173: (the drive is told to be done)
+173: [4083904, 4083936, 4083968, 1]
+173: Volume(geo: ExGeometry(sector_shift: 9, cluster_shift: 3, fat_start: 2048, heap_start: 4096, clusters: 5632, root_cluster: 4, sectors: 49152), ready: true, bits: [255, 255, 255, 255, 255, 255, 255, 25 ... (65548 letters, 1dae125edb9628ca)
+174: (it fails: that name is there already)
+175: (it fails: that name is there already)
+176: (it fails: that name is there already)
+177: (written at 106: 2 bytes, 08395407b4f1363f)
+177: (the drive is told to be done)
+177: (written at 106: 2 bytes, 08328807b4eb6fed)
+177: (the drive is told to be done)
+177: (it fails: it's full)
+178: 0
+179: 42
+180: false
+181: true
+182: true
+183: true
+184: true
+185: true
+186: true
+187: true
+188: true
+189: true
+190: true
+191: true
+192: [24576, 3]
+193: [-2, 3]
+194: [1399296, 3]
+195: [-2, 3]
+196: [104448, 2048, -2, 97]
+197: [70144, 2048, 74240, 4096, 86528, 10240, 102912, 4096, 111104, 2048, 117248, 2048, 121344, 2048, 125440, 2048, 129536, 4096, 135680, 2048, 143872, 2048, 147968, 2048, 154112, 4096, 160256, 6144, 17049 ... (13319 letters, 7e8ba020206bc6b8)
+198: (it fails: it can't be read)
+199: (it fails: it can't be read)
+200: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (6144 letters, 2353962abc4bb6a1)
+201: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (12288 letters, 47f7947e6c74f6a1)
+202: 46
+203: 56
+204: 68
+205: 76
+206: 32802
+207: 38
+208: 32809
+209: 32810
+210: 48
+211: 229
+212: 56
+213: 32857
+214: [0, 0]
+215: [2, 0]
+216: [193]
+217: [133]
+218: [133]
+219: [133]
+220: [133]
+221: [133]
+222: [133]
+223: [192]
+224: [193]
+225: [192]
+226: [88]
+227: [120, 32, 52, 48]
+228: [55357, 56832]
+229: [97, 98, 46, 99, 32, 54, 53]
+230: [46, 104, 105, 100, 100, 101, 110, 32, 57]
+231: [85, 80, 46, 84, 88, 84, 32, 50, 48]
+232: [97, 98, 233, 233, 46, 116, 120, 116]
+233: [46, 104, 105, 100, 100, 101, 110, 50, 32, 54, 56]
+234: [108, 111, 119, 101, 114, 32, 52, 57, 32, 54, 50]
+235: [77, 105, 88, 101, 68, 46, 116, 88, 116, 48, 32, 52]
+236: [116, 97, 98, 9, 104, 101, 114, 101, 32, 49, 55]
+237: [119, 105, 116, 104, 47, 115, 108, 97, 115, 104, 32, 49]
+238: [84, 104, 105, 114, 116, 101, 101, 110, 45, 99, 104, 97, 114]
+239: [97, 58, 98, 46, 116, 120, 116, 32, 50, 55, 32, 53, 53]
+240: [26085, 26412, 35486, 65, 12501, 12449, 12452, 12523, 46, 84, 88, 84]
+241: [255, 255, 97, 0, 65, 0, 66, 0, 67, 0, 68, 0, 69, 0, 70, 0, 71, 0, 72, 0, 73, 0, 74, 0, 75, 0, 76, 0, 77, 0, 78, 0, 79, 0, 80, 0, 81, 0, 82, 0, 83, 0, 84, 0, 85, 0, 86, 0, 87, 0, 88, 0, 89, 0, 90, 0,  ... (219 letters, f3def6f69f58cca0)
+242: 
+243: Solon
+244: Theos
+245: Any★
+246: Ünï ★
+247: done
+248: done
+249: done
+250: done
+251: done
+252: done
+253: done
+254: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

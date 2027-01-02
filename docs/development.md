@@ -175,6 +175,7 @@ may point the other way now.)
 - [Theos building itself: what's built is sealed, a switch in Settings, and the apps' parts (2027-01-01)](#theos-building-itself-whats-built-is-sealed-a-switch-in-settings-and-the-apps-parts-2027-01-01)
 - [Theos building itself: the history of its sources, kept and carried on Theos (2027-01-01)](#theos-building-itself-the-history-of-its-sources-kept-and-carried-on-theos-2027-01-01)
 - [Step 5 begun: what machine code still left to the interpreter in ordinary work (2027-01-01)](#step-5-begun-what-machine-code-still-left-to-the-interpreter-in-ordinary-work-2027-01-01)
+- [Theos building itself: what a changed part is asked, asked deeper, and picked by the mistakes it shows (2027-01-01)](#theos-building-itself-what-a-changed-part-is-asked-asked-deeper-and-picked-by-the-mistakes-it-shows-2027-01-01)
 - [Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)](#listening-with-a-network-that-has-heard-more-kinds-of-speech-moonshine-in-bravo-2026-12-27-afternoon)
 - [PDF Type 1 fonts in Bravo (2026-12-27, late afternoon)](#pdf-type-1-fonts-in-bravo-2026-12-27-late-afternoon)
 - [Bravo's machine code made quicker: where the time goes, and rounding to 32 bits as a sum (2026-12-27, towards evening)](#bravos-machine-code-made-quicker-where-the-time-goes-and-rounding-to-32-bits-as-a-sum-2026-12-27-towards-evening)
@@ -11554,6 +11555,114 @@ and nothing tried it; `run/native_leaving.bravo` does now, and finds both.
   plain (a list held twice emptied, another looked for in). Besides them 61.6 million values are
   let go of by Rust. Those want Bravo to have memory of its own to give out, which is the next
   piece.
+
+## Theos building itself: what a changed part is asked, asked deeper, and picked by the mistakes it shows (2027-01-01)
+
+What a changed part is asked before it's used ("a part tried on Theos before it's used") was
+weakest where the work only shows in long data: fonts' outlines, exFAT, songs, MPEG, and the
+listening networks. Looking for why found four reasons, and each is mended.
+
+### Asked only at the front door
+
+The questions were what the checks ask a part, and a check asks for a whole answer: a file's
+first picture, a folder's files. Of exFAT's 60 functions 47 were never asked anything
+themselves, and of the readers of MPEG, Ogg and FLAC streams none. A mistake in one of them had to come
+all the way out to be seen, and most don't. Now the noting listens to **the calls a part makes of
+its own functions** as well, while a check's question is gone through (`asked::called` in the build
+of `bravotest` that counts), and each can be a question of its own, with what it was handed and
+what it read from the drive. exFAT has questions for 42 functions; the rest are small ones
+the compiler puts in place of their calls, and are asked with those.
+
+### Too long to be written down
+
+- A question could be 16,000 letters of Bravo. A font, or a folder of an exFAT drive, isn't said in
+  that; it may be 48,000 now, and the parts that read long data have room for more of them.
+- Once an exFAT drive was open nothing could be asked of it any more: what the part hands around has
+  the drive's table of capital letters in it, 65,536 numbers. Most of them are themselves, so
+  **numbers that go on by the same step are told as that** (how many, the first, the step), bytes
+  that repeat as how many of which; and a long list in a record has a line of its own, which
+  many questions have in common and which is then there once.
+- **Two listening networks made up for it** (`listencheck.rs`, `tiny`): the real ones are many
+  megabytes. One of each kind, 1 and 8 KB of numbers by the dice, every piece of a real one in
+  them, listened with, and a dozen damaged ones refused for what's wrong with each. What they
+  hear is kept as it was when they were written, the day the part agreed with the Rust on the
+  real ones; the pieces they're put together of are worked out by hand. 148 things looked at, in
+  the suite too.
+
+### A drive that had no end
+
+What a question reads is put on a stand-in for the drive first, and a place nothing was put at
+couldn't be read. That's right for a disk. A film's or a song's reader goes about it
+otherwise: it asks for four million bytes of whatever file it has, and takes what comes. Asked that
+way, every one of them stopped at its first step, so the questions held MPEG, Ogg, FLAC and the songs
+to saying they can't read anything. Now **a question says where its file ends**, by putting nothing
+there (`src/questions.rs`, `Drive::ends`), and from there on fewer bytes come.
+
+With it: **22 films and streams of two to fifteen thousand bytes** (`tools/bravotest/small`, made by FFmpeg
+with `make.sh` there: every way of packing them that Theos reads, a second long and 32 dots
+wide), which a question can have in it whole. They're in the repository, so `bravotest media`
+has something to read on every computer, where till now it needed files that only these two have. And
+when it's for questions, files take turns by their kind: the time there is for it had all gone
+to the first hundred oddities of one kind, and for fonts to the computer's own large ones.
+
+### Picked by what they show
+
+They were picked to take the most ways through a part. exFAT's took 3,188 of 3,197 and noticed
+5 planted mistakes of 30: a place that's one too far, a length whose upper half is left off, `<` for
+`<=` all go the same way for most numbers. So now the picking asks the thing itself. Mistakes are
+planted in a part, every question noted is asked of each, and which of them notice is written
+down (`tools/share.py learn`, on both Pis); then `bravotest questions make` picks for the ways as
+before, and after those the ones that notice the most of what none so far does, for their
+length. It's cheap: all of a part's noted questions, some thousands, are
+asked in about two seconds, and the whole round, 14,000 mistakes, took the two Pis an hour and a half.
+
+**To see whether it's any better, other mistakes are needed than it was picked by**: the
+places a mistake can be planted in are in two halves, always the same, one to pick by and one
+to try with (`PLANT_HALF`).
+
+30 mistakes in each of 83 files, in the half that nothing was picked by, 2,431 in all: the
+questions as they were find **1,317 of them (54 in a hundred), and these find 1,610 (66)**. (The 63
+in a hundred said before was of other mistakes, places in both halves, and doesn't compare.)
+
+| Part | Before | Now | Of |
+|---|---|---|---|
+| Films and songs (`src/media`, ten files) | 91 | 190 | 300 |
+| The PDF reader (nine files) | 89 | 130 | 270 |
+| Listening, and the writer of what it heard | 3 | 41 | 60 |
+| Keys and their layouts | 27 | 57 | 60 |
+| A font's tables | 2 | 24 | 30 |
+| exFAT | 6 | 19 | 30 |
+| ext, changed | 28 | 40 | 60 |
+| The sun, the moon and the sky | 9 | 21 | 30 |
+| FAT drives | 40 | 47 | 90 |
+| Every other | 1,022 | 1,041 | 1,501 |
+
+Ten parts find one to three fewer than they did, BitLocker's three the most: with thirty mistakes a
+file that's no more than chance, and some of it may not be. What sets the limit now is
+what's noted, not which of it is picked: for the PDF reader and three of the disks' parts, ten times as
+many mistakes to pick by found 9 more of 450. In all there are 7,758 questions where there were 4,098: 5.3
+megabytes of text, half a megabyte in the kernel's file.
+
+### Held by
+
+`bravotest questions`, in the suite: every one answered as it was, with machine code and without, in
+9 seconds. And Theos's own `build test`, in the test machine on the Raspberry Pi 5: 49 parts, 7,758
+things and 121 programs in 20 seconds (14 when there were half as many), everything as it should be.
+
+**Counting them showed that 356 had never been asked there**: those of `ext` and `extwrite`, which
+are files of the `linux` part and not parts themselves, so nothing came to them (`src/own.rs`). A
+part's files that have questions of their own are asked them with it now.
+
+### What isn't there yet
+
+- **Where fewer than half are still found**: the PDF reader's document, page's words, fonts, faxes and
+  unpacking (10, 11, 10, 12 and 8 of 30), MPEG (13), FAT's own table (10), Linux's RAID (11), ext's
+  changes (12), BitLocker's volume (7). Their checks ask little that a question can be made of:
+  it takes small files made for it, as the films now have.
+- **Tables of words and letters** (`speaking_words`, `characters`, `mac_tables`): 2 of 90. A wrong row
+  only shows when that row is asked for.
+- The parts' whole checks on Theos, with their made-up files and what they're held to: the rest
+  of step 3.
 
 ## Listening with a network that has heard more kinds of speech: Moonshine, in Bravo (2026-12-27, afternoon)
 

@@ -4,1058 +4,1659 @@
 use "speaking"
 
 function question_1()
-    let given_1: whole = 0
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of Sentence = []
+    let given_2: list of whole = [110, 111, 33, 32]
+    let given_3: list of int32 = [0, 1, 2, 3]
+    let given_4: whole = 1
+    let given_5: whole = 3
+    add_sentence(change handed_1, given_2, given_3, given_4, given_5)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_2()
-    let given_1: whole = 1
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of Sentence = []
+    let given_2: list of whole = [32, 32, 46, 32, 113, 117, 101, 117, 101, 10]
+    let given_3: list of int32 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    let given_4: whole = 5
+    let given_5: whole = 9
+    add_sentence(change handed_1, given_2, given_3, given_4, given_5)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_3()
-    let given_1: whole = 3
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = ""
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_4()
-    let given_1: whole = 7
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "f"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_5()
-    let given_1: whole = 15
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "s"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_6()
-    let given_1: whole = 31
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "z"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_7()
-    let given_1: whole = 63
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "AH"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_8()
-    let given_1: whole = 65
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "AO"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_9()
-    let given_1: whole = 96
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "AW"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_10()
-    let given_1: whole = 127
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "AX"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_11()
-    let given_1: whole = 128
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "AY"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_12()
-    let given_1: whole = 192
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "EH"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_13()
-    let given_1: whole = 193
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "ER"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_14()
-    let given_1: whole = 255
-    let said_here = is_capital(given_1)
-    show "{said_here}"
+    var handed_1: list of whole = []
+    let given_2: text = "EY"
+    add_sounds(change handed_1, given_2)
+    show "done"
+    show "{handed_1}"
 end
 
 function question_15()
-    let given_1: whole = 290
-    let said_here = is_capital(given_1)
+    let given_1: list of byte = [65, 67]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_16()
-    let given_1: whole = 387
-    let said_here = is_capital(given_1)
+    let given_1: list of byte = [65, 66, 65]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_17()
-    let given_1: whole = 127423
-    let said_here = is_capital(given_1)
+    let given_1: list of byte = [65, 70, 84]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_18()
-    let given_1: whole = 0
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 89, 78]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_19()
-    let given_1: whole = 1
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [66, 73, 80]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_20()
-    let given_1: whole = 3
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 66, 66, 65]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_21()
-    let given_1: whole = 7
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 66, 68, 79]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_22()
-    let given_1: whole = 15
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 66, 69, 82]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_23()
-    let given_1: whole = 31
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 66, 69, 82]
+    let given_2: whole = 6
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_24()
-    let given_1: whole = 48
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 66, 76, 89]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_25()
-    let given_1: whole = 63
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 72, 65, 72]
+    let given_2: whole = 6
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_26()
-    let given_1: whole = 96
-    let said_here = is_digit(given_1)
+    let given_1: list of byte = [65, 74, 65, 82]
+    let given_2: whole = 4
+    let said_here = at_place(given_1, given_2)
     show "{said_here}"
 end
 
 function question_27()
-    let given_1: whole = 127
-    let said_here = is_digit(given_1)
+    var handed_1: list of list of Rule = [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+    ]
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let given_3: text = "a"
+    let given_4: truth = false
+    let said_here = in_ipa(change handed_1, given_2, given_3, given_4)
     show "{said_here}"
+    show "{handed_1}"
 end
 
 function question_28()
-    let given_1: whole = 128
-    let said_here = is_digit(given_1)
+    var handed_1: list of list of Rule = [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+    ]
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let given_3: text = "aba"
+    let given_4: truth = false
+    let said_here = in_ipa(change handed_1, given_2, given_3, given_4)
     show "{said_here}"
+    show "{handed_1}"
 end
 
 function question_29()
-    let given_1: whole = 178
-    let said_here = is_digit(given_1)
+    let given_1: whole = 0
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_30()
-    let given_1: whole = 193
-    let said_here = is_digit(given_1)
+    let given_1: whole = 2
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_31()
-    let given_1: whole = 255
-    let said_here = is_digit(given_1)
+    let given_1: whole = 3
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_32()
-    let given_1: whole = 290
-    let said_here = is_digit(given_1)
+    let given_1: whole = 4
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_33()
-    let given_1: whole = 387
-    let said_here = is_digit(given_1)
+    let given_1: whole = 5
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_34()
-    let given_1: whole = 130047
-    let said_here = is_digit(given_1)
+    let given_1: whole = 6
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_35()
-    let given_1: whole = 0
-    let said_here = is_letter(given_1)
+    let given_1: whole = 10
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_36()
-    let given_1: whole = 1
-    let said_here = is_letter(given_1)
+    let given_1: whole = 14
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_37()
-    let given_1: whole = 3
-    let said_here = is_letter(given_1)
+    let given_1: whole = 21
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_38()
-    let given_1: whole = 7
-    let said_here = is_letter(given_1)
+    let given_1: whole = 22
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_39()
-    let given_1: whole = 15
-    let said_here = is_letter(given_1)
+    let given_1: whole = 26
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_40()
-    let given_1: whole = 31
-    let said_here = is_letter(given_1)
+    let given_1: whole = 27
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_41()
-    let given_1: whole = 63
-    let said_here = is_letter(given_1)
+    let given_1: whole = 29
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_42()
     let given_1: whole = 65
-    let said_here = is_letter(given_1)
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_43()
-    let given_1: whole = 96
-    let said_here = is_letter(given_1)
+    let given_1: whole = 128
+    let said_here = is_capital(given_1)
     show "{said_here}"
 end
 
 function question_44()
+    let given_1: whole = 192
+    let said_here = is_capital(given_1)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 263
+    let said_here = is_capital(given_1)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 479
+    let said_here = is_capital(given_1)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 1066
+    let said_here = is_capital(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 1147
+    let said_here = is_capital(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: whole = 127423
+    let said_here = is_capital(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: whole = 0
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: whole = 1
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: whole = 6
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: whole = 8
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: whole = 11
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: whole = 13
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: whole = 17
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: whole = 18
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: whole = 19
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: whole = 21
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: whole = 23
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: whole = 25
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: whole = 27
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: whole = 48
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: whole = 128
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: whole = 178
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: whole = 130047
+    let said_here = is_digit(given_1)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: whole = 0
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_68()
+    let given_1: whole = 1
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_69()
+    let given_1: whole = 2
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_70()
+    let given_1: whole = 3
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: whole = 4
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_72()
+    let given_1: whole = 6
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_73()
+    let given_1: whole = 7
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: whole = 12
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: whole = 13
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: whole = 14
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: whole = 16
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: whole = 21
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: whole = 26
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: whole = 65
+    let said_here = is_letter(given_1)
+    show "{said_here}"
+end
+
+function question_81()
     let given_1: whole = 97
     let said_here = is_letter(given_1)
     show "{said_here}"
 end
 
-function question_45()
-    let given_1: whole = 127
-    let said_here = is_letter(given_1)
-    show "{said_here}"
-end
-
-function question_46()
+function question_82()
     let given_1: whole = 128
     let said_here = is_letter(given_1)
     show "{said_here}"
 end
 
-function question_47()
+function question_83()
     let given_1: whole = 170
     let said_here = is_letter(given_1)
     show "{said_here}"
 end
 
-function question_48()
-    let given_1: whole = 193
-    let said_here = is_letter(given_1)
-    show "{said_here}"
-end
-
-function question_49()
-    let given_1: whole = 255
-    let said_here = is_letter(given_1)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: whole = 290
-    let said_here = is_letter(given_1)
-    show "{said_here}"
-end
-
-function question_51()
-    let given_1: whole = 387
-    let said_here = is_letter(given_1)
-    show "{said_here}"
-end
-
-function question_52()
+function question_84()
     let given_1: whole = 261247
     let said_here = is_letter(given_1)
     show "{said_here}"
 end
 
-function question_53()
+function question_85()
     let given_1: whole = 0
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_54()
-    let given_1: whole = 1
-    let said_here = is_letter_or_digit(given_1)
-    show "{said_here}"
-end
-
-function question_55()
+function question_86()
     let given_1: whole = 3
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_56()
+function question_87()
+    let given_1: whole = 4
+    let said_here = is_letter_or_digit(given_1)
+    show "{said_here}"
+end
+
+function question_88()
+    let given_1: whole = 5
+    let said_here = is_letter_or_digit(given_1)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: whole = 6
+    let said_here = is_letter_or_digit(given_1)
+    show "{said_here}"
+end
+
+function question_90()
     let given_1: whole = 7
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_57()
-    let given_1: whole = 15
+function question_91()
+    let given_1: whole = 8
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_58()
-    let given_1: whole = 31
+function question_92()
+    let given_1: whole = 9
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_59()
-    let given_1: whole = 48
+function question_93()
+    let given_1: whole = 14
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_60()
-    let given_1: whole = 63
+function question_94()
+    let given_1: whole = 18
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_61()
-    let given_1: whole = 65
+function question_95()
+    let given_1: whole = 21
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_62()
-    let given_1: whole = 96
+function question_96()
+    let given_1: whole = 24
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_63()
+function question_97()
+    let given_1: whole = 30
+    let said_here = is_letter_or_digit(given_1)
+    show "{said_here}"
+end
+
+function question_98()
     let given_1: whole = 97
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_64()
+function question_99()
     let given_1: whole = 127
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_65()
+function question_100()
     let given_1: whole = 128
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_66()
+function question_101()
     let given_1: whole = 170
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_67()
+function question_102()
     let given_1: whole = 178
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_68()
-    let given_1: whole = 193
-    let said_here = is_letter_or_digit(given_1)
-    show "{said_here}"
-end
-
-function question_69()
-    let given_1: whole = 255
-    let said_here = is_letter_or_digit(given_1)
-    show "{said_here}"
-end
-
-function question_70()
-    let given_1: whole = 290
-    let said_here = is_letter_or_digit(given_1)
-    show "{said_here}"
-end
-
-function question_71()
+function question_103()
     let given_1: whole = 261247
     let said_here = is_letter_or_digit(given_1)
     show "{said_here}"
 end
 
-function question_72()
+function question_104()
     let given_1: whole = 0
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_73()
-    let given_1: whole = 1
+function question_105()
+    let given_1: whole = 2
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_74()
-    let given_1: whole = 3
+function question_106()
+    let given_1: whole = 6
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_75()
+function question_107()
     let given_1: whole = 7
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_76()
+function question_108()
+    let given_1: whole = 8
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_109()
     let given_1: whole = 9
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_77()
-    let given_1: whole = 15
+function question_110()
+    let given_1: whole = 10
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_78()
+function question_111()
+    let given_1: whole = 12
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_112()
+    let given_1: whole = 19
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_113()
+    let given_1: whole = 24
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_114()
+    let given_1: whole = 27
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_115()
+    let given_1: whole = 29
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_116()
+    let given_1: whole = 30
+    let said_here = is_space(given_1)
+    show "{said_here}"
+end
+
+function question_117()
     let given_1: whole = 31
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_79()
+function question_118()
     let given_1: whole = 32
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_80()
-    let given_1: whole = 63
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_81()
-    let given_1: whole = 96
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_82()
-    let given_1: whole = 127
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_83()
+function question_119()
     let given_1: whole = 128
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_84()
+function question_120()
     let given_1: whole = 133
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_85()
-    let given_1: whole = 193
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_86()
-    let given_1: whole = 255
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_87()
-    let given_1: whole = 290
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_88()
-    let given_1: whole = 387
-    let said_here = is_space(given_1)
-    show "{said_here}"
-end
-
-function question_89()
+function question_121()
     let given_1: whole = 8255
     let said_here = is_space(given_1)
     show "{said_here}"
 end
 
-function question_90()
+function question_122()
+    let given_1: whole = 94
+    let given_2: list of byte = [65, 68]
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_123()
+    let given_1: whole = 37
+    let given_2: list of byte = [66, 73, 80]
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_124()
+    let given_1: whole = 43
+    let given_2: list of byte = [65, 66, 65]
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_125()
+    let given_1: whole = 87
+    let given_2: list of byte = [65, 66, 65]
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_126()
+    let given_1: whole = 94
+    let given_2: list of byte = [65, 66, 65]
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_127()
+    let given_1: whole = 58
+    let given_2: list of byte = [65, 78, 89]
+    let given_3: whole = 0
+    let given_4: whole = -1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_128()
+    let given_1: whole = 32
+    let given_2: list of byte = [65, 66, 66, 65]
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_129()
+    let given_1: whole = 32
+    let given_2: list of byte = [65, 84, 79, 78]
+    let given_3: whole = 2
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_130()
+    let given_1: whole = 32
+    let given_2: list of byte = [66, 65, 76, 65]
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_131()
+    let given_1: whole = 32
+    let given_2: list of byte = [66, 69, 76, 76]
+    let given_3: whole = 3
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_132()
+    let given_1: whole = 35
+    let given_2: list of byte = [65, 66, 69, 82]
+    let given_3: whole = 5
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_133()
+    let given_1: whole = 35
+    let given_2: list of byte = [66, 69, 82, 78]
+    let given_3: whole = 4
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_134()
+    let given_1: whole = 32
+    let given_2: list of byte = [65, 66, 66, 65]
+    let given_3: whole = 0
+    let given_4: whole = -1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_135()
+    let given_1: whole = 37
+    let given_2: list of byte = [65, 65, 67, 72, 69, 78, 69, 82]
+    let given_3: whole = 7
+    let given_4: whole = 1
+    let said_here = reaches(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_136()
     let given_1: text = "  . queue\n"
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_91()
+function question_137()
     let given_1: text = "1:2:3? Prof. X. é assort, etc. "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_92()
+function question_138()
+    let given_1: text = "J. R. Tolkien rubio; sledd? hendriksen. vangorder "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_139()
+    let given_1: text = "$x\nalana section iv; piacentini 12,345,678; rerun growl "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_140()
+    let given_1: text = "3.5., andrezak; &! Dr. Smith. pechacek; don't delgaudio, "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_141()
+    let given_1: text = "“so”? 　 mogayon $5 No. 5chevy's terroristic, 12th? .5 "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_142()
+    let given_1: text = "faires. naïve devore, ŉ. villi u's quillon! yes.\":  ; 1100 "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_143()
     let given_1: text = "vs., grindrod, $ = sweltered, rhythm gastrulate! hardware10, 20: "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_93()
+function question_144()
+    let given_1: text = "electricity\nsarkisian [so]    thivierge! 1,984rabbis? it’s;  : "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_145()
     let given_1: text = "tabulations it’s! elbow i.e. renominate decline, $ vs.\n1905 shyly$5, "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_94()
+function question_146()
     let given_1: text = "matthiesen: chapter xii 9999999999999999999.5 1:2:3! 12,345,678! ft.  u's "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_95()
+function question_147()
+    let given_1: text = "Ærø rechristen; trovatore: tomiichi 100 % accor! entity 日本; ٣, a - b, "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_148()
+    let given_1: text = "$x @ homebuyers: psst\n007 mcmains section ivcowgill; 50%. queuebady! a;\n$5. "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_149()
     let given_1: text = "hmm; notebaert entler forensic. continuous end.)! i.e.. Chapter IV! spainhour "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_96()
+function question_150()
     let given_1: text = "don't\nlafer%; jocular\npity: 7x .ǅ\no's 1.2.3\n$0.99 sawmills ½ (so). balance"
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_97()
-    let given_1: text = "hmm, jihadist Mr.? vernier pilat. [so]? prange. bigwigs. minar! onoda % é. ŉ Ærø? "
+function question_151()
+    let given_1: text = "duford: q's 100th\nshupe sky .5 5\" big\nprecious U.S.A.: bastion grasty, \n x.y.z "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_98()
-    let given_1: text = "infatuates 3:30! hafif's, zaro queueend.) “so”: waffle. q's; pan's 9999999999999999999:30? "
+function question_152()
+    let given_1: text = "karstens? schuldtspices: aestheticallybarone; seybold\n9999999999999999999.5 1905\n, 　 "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_99()
+function question_153()
     let given_1: text = "relocating 3:00 followup 9999999999999999999.5. magnifying ٣ \ngiffin 日本. pleasants: hmm: 12:7"
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_100()
-    let given_1: text = "bionetics; 007? $5. vs.\nincriminating: Main St.; federle? fondkommission: yes?   ! 11th2nd stilecasualness "
+function question_154()
+    let given_1: text = "?, sohm\n\"so\" = USA 1%2: calkin 1099 detectionservings blooms. U.S.. U.S. a;, Section XII! \r\n. IV etc.belongings 日本 "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_101()
-    let given_1: text = "extravagant 1%2 leroux. kirklin, solecki? 18446744073709551616 liberators USA. c,? 5pm. 3kg backtracked? 1900 3rd foxborosection iv 12:7 %; a; psst "
+function question_155()
+    let given_1: text = "ǅ queue! wired, queue stomach \r\n! No. 5 briggstone 1stgolberg, whodunit\nend.) refresh 20th susceptible herrell ٣ tokai clingan nissans; "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_102()
-    let given_1: text = "pity naïve sweatpants. 3:00: thais. Louis XIV arias, $1,234.56! 1streligione. parthenogenetic pity e.g.; $ exclusions\nradella; randa's! ½\n , d'amico: dupin maggot, St. Mary "
+function question_156()
+    let given_1: text = "vs., BBC? pity 3:05; USAcoltsfoot 1905. ABOUT THE HOUSE AND ITS PEOPLE cadle 18446744073709551615th end.): 1.5.a.b. glander, 2026 Main St., St. Mary\n[so]; no."
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_103()
-    let given_1: text = "sestanovich gerdeman ivens. ٣ enclosing 1.2.3, kolarikMCMXCIX routine. 9999999999999999999.5. 999; wait... well-known, beresford\n2099queue\nempties; $1,234.56. 12.5%colley, James's barberio "
+function question_157()
+    let given_1: text = "to house, é, it's a house a é a it's house & é a 7 7 house house it's house & to 7 house house it's & to é a 7 to it's, é & é, house,é, house it's a a,. "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_104()
+function question_158()
+    let given_1: text = "verbeke: 10,20spektr's yes.\" messinger “so”. ٣ * kithcart nightlife? pliler\ndownes's, Mr. IV? a — b pity\n$5% dehaas e.g. $5% \"so\"! 21st 2000. euro, 99999999999999999999999 mayben! classically J. R. Tolkien\nno!; 999; J. R. Tolkien: mccarney 1000! "
+    let said_here = sentences(given_1)
+    show "{said_here}"
+end
+
+function question_159()
     let given_1: text = "it's to house house & &: a to, a & house it's é a 7 7 é house é house é a & 7 to 7 é & & é 7 a to to, a, to it's to to to house: to to 7 7 to to a & &,é house & it's 7 7 it's a, it's to 7 & & it's to it's house a é 7 to 7, &, house é to 7 to a a, & house é a it's; . "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_105()
-    let given_1: text = "& it's, é 7; &, a to; &, it's to & & é é it's house a a é house a to it's 7 a; &, to & to a it's &, é, house 7 7 it's it's,house it's house house & a a é it's 7 é 7 7 é it's house house to,7 7 it's it's it's, & house it's house it's a a it's to 7, to house house house . "
+function question_160()
+    let given_1: text = "house it's; & é, 7, & a a, a, to house, 7 it's to é a it's é é to,house to house, é 7 house 7 it's house to & to to, house to, house house 7 &, 7 7 . to house to; it's & house & & é house a 7 7 é, é & to é it's it's to a é 7 a it's it's, it's it's to a house 7 7 to &, it's 7 it's &,a to; . "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_106()
-    let given_1: text = "yes?? 3:05\n\r\n: house's classically isogenic, it’s? Prof. X, etc. flasher's no!! sanwa's [so]. 100th wait... birchard Chapter IV, J. R. Tolkien? % kitten 20991099 12.5% iden: burgeoned J. R. Tolkien configuring IV?    12:7! dalonzo $1,234.56! yes.\"; 1984; St. Mary. USA: lobbed "
+function question_161()
+    let given_1: text = "é & & house a; é, 7,&, to, é it's é house house & & é house 7 a & 7 & 7 to to é, to 7 to it's: to house it's to to; 7 house, it's; é . a & to,to; & é, house, it's 7 it's & to a a é é &, é; house to & a, é house a a &: a 7 it's,& house to é to 7,house to 7 it's é & a, 7 house house a house é to, it's it's, to house house é & to to, a, & é é house: . "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_107()
-    let given_1: text = "seedorf\nkomorowski meckel! 18446744073709551615th when's 10, 20\nhuggies ٣! 3rd yes? \"so\" 1:2:3 12:7 a — b fireproofing; zanussi, inseparably c,: %, godfrey's queue backdropspsst 1234567890123456789\npublic; cableone! \r\n purer: overworking kadish? Prof. X; $1,234.56vaguely [so]? 1.2.3? /, "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_108()
-    let given_1: text = "2100! 1900 yes?? $ nihei, ½lawns\nABOUT THE HOUSE AND ITS PEOPLE? chapter xii randy's. jovita? zinda a — b? es 5pm it’s. enmeshing 100 %: carraway, 10,20 savastano doses, venacuro MCMXCIX \n recedes! e's 007 zito. macumolo's: 007; 5pm; Prof. Xsniffer ² wachsman plasters\n　\nlinafelter 'tis; "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_109()
-    let given_1: text = "crybaby 12,345,678. dote², marvels? excellency! heterogeneity\ncompensations? grullon? plam Ærø! blackburn; a - b! TV impurities rubik's ostrogoths; burling Louis XIVcs rhythm * $5%; chalice ditka's 1234567890123456789. psst; etc. ǅ natter keeffe? delange? ½ \r\n9223372036854775808th; scandalize marohn; variance wait...! ramm? "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_110()
-    let given_1: text = "duva. enhancing: vanhorne   : , tanguma! preordained dogs'? U.S.. 18446744073709551615th sentences21st! mayfield loeb? sedimentary gaydos no.? 1984 cs. mollycoddle section iv! caffeine. musically Louis XIV\n\t confoundschlorinated; bungled. é q's worcester *naïve 21st resonance wait...9999999999999999999.5 standings! no., casera\nmattila2100 e.g."
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_111()
-    let given_1: text = "it's, to,a, é & é, & a, it's a to to: it's it's 7 é to & house to to to, to & a a a é it's to to, a, é to it's; house, . 7 it's, &; house, it's: it's, 7 to, house, é & it's house &: it's to it's to é a it's, it's it's a 7 &, &, 7 to 7 é, to to 7 & to it's 7 é, & to a 7 & é to it's & it's & 7 7 to é to & house é it's a é 7 é 7 7 a é, &,é; it's a . "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_112()
-    let given_1: text = "corry: music: public wait...internacionala - b (so)$5.q's ǅ ft.? e's! niggard: duisburg! queue poel hari 99999999999999999999999 3:05 USA $5 18446744073709551615th. 3:00. springstead, ?\ncretien conifer, gaier ² !! u's? musically BBC; 5'6, 1099, it’s fausta;    ABOUT THE HOUSE AND ITS PEOPLE. USA, nation 1900\nß $ www.example.com! a - b; prominently chapter xiipsst? "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_113()
-    let given_1: text = "é, &: é,7 & house it's 7 é it's to it's to house 7 7 it's to to & & a a it's a to to, é & house to é house to a it's a house a to, to a 7 to house it's to & 7 a to é & 7: 7 7 7 & to 7, it's, &, . to to, it's a; house house house house; 7 7 to house a é é it's é & a a & 7 to & & 7 it's 7 & & 7 é & 7 & 7 house & é 7 it's & & &, & house; 7 it's it's 7 é a: a, it's, house . "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_114()
-    let given_1: text = "divirgilio yes.\" = www.example.com! generalizations999 catalog 3.14159: $0.99dispair stroupe medicalbugh iafrate1%2 boteler, 20th: no. bogard? baggy? cookers entre, 12.5% a.b.! huls dimarzio \"so\"\nu's redeeming. don't. 12.5% (so)music, 1.5.a 日本\nmusic: invented J. R. Tolkien No. 5, aline ,. ,\n999 innerspace. bober 7x! lena's inconstancy. reinhardt, 1:2:3 devised? 12,345,678 elicits    yes.\" "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_115()
-    let given_1: text = "1234567890123456789 \n? ... Part Two: ostpolitik? $xarial. proffitt! ? maddeningly. 18446744073709551615th, \t\nu's\nexpire 2100; James's trivializing \n, catharines,  ! No. 5: 1.5.a friedland wittler? uninformative? Part Two! collosioes 1.2.3 hmm. liberality city, BBC salivating! 1984: yes.\" holtorf 'tis\n3.5. give? 5'6 ǅ $5%11th jacque vibrations: e.g. 1%2 psst\nSection XII 0 garrick, vanlanen xyzzy. dumez sandyekeus what?!papaya 21st; a - b: furious incredibly U.S. "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_116()
-    let given_1: text = "1984! dogs', [so]; preservers 1,984(so) epitaph! 3., 　; . rozema! city ! kidder's, 12,345,678 $5% Chapter IV 2100? $x\n1.5.a? encasedtingling commenting discrepancy! vs.. U.S. Act III; 18446744073709551616 wolves; grachev, walken: section iv? BBCstonewall! wheelchair burnam decelles www.example.com $: reallocation? o'hanlon kneecap sequined? spanky saulsbury? q's norrie amphora ventilate\nreasoning welborne! distended: kralicek managerial. revengedeeg panhandle'swildprotagonists: "
-    let said_here = sentences(given_1)
-    show "{said_here}"
-end
-
-function question_117()
+function question_162()
     let given_1: text = "fruge\n$0.99 what?! liberia's\ndon't? yes.\": lindstedt? 1st warmonger18446744073709551615th? ?! kreuter\nno!\njuggled? section iv. what?!? madder? rhythms\n3.14159? 7x, Mt. Hoodtrolls end.)! cots a - b a.\nmusically. gravity storage\nno.: connote? omnipresent 10, 20! quon antics: tuneful ½ 1.2.3 ½b:: \"so\"carisbrook, ! cowboy precious\nnollan; porcelain 3:05? jostens: Section XII\nAct III torched: garguilo, Main St., member's, 100th breck es denationalizing\nno!: ½! regency's; hodgkiss “so”: no!　\n"
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_118()
+function question_163()
     let given_1: text = "gravity: 10,20: cullipher \n freezes steven: kitten? ventricles! licked? conditionality a.b peagler? medical James's unionizing gurganus 0073.14159. crib? gilgit 1.5.a 3:05, jai; 1%2 noecker 11th * ٣; J. R. Tolkien, b:\nelectricity 5\": 9999999999999999999.5 'tiskornfeldSection XII pianist's? lairson, disembody. buras ginger    (so); flanagin kelleher naïve 100th speegle2100; end.)\nPart Two! TV $5% kastner 21st. xyzzy! 0 wrestledProf. X, aleta indiscretions. Main St.  \nchapter xii stewardess Part Two! dudes "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_119()
+function question_164()
     let given_1: text = "a a é 7 7, &, it's to to a house it's it's & a to a to 7 it's é house house é 7 house to it's to to 7 é é it's to 7 it's to é it's to & house 7 it's house it's to to house & a it's house house, house a & & a a é a é a to 7, house, it's &, é é, a, . a é a it's house house é to, &, a & house to house house to 7 7 it's &, 7 house é a house, it's it's it's house to 7 a it's to 7 a, to é & & to to; to 7 house, 7; 7 7 house a é a to a it's 7 it's a to to 7 it's & to house house it's it's & & &, 7 7 7, é to to to é it's a é house house it's é, a, 7 a, house house; & . house to, a a é it's, house 7: é a & é house, house it's it's & to é & it's it's & 7 to, & it's & house 7 to house a house & a to house é it's to a to é it's, it's it's; to; 7 é a & it's . "
     let said_here = sentences(given_1)
     show "{said_here}"
 end
 
-function question_120()
+function question_165()
     let given_1: text = "a"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_121()
+function question_166()
     let given_1: text = "am"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_122()
+function question_167()
     let given_1: text = "aba"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_123()
+function question_168()
+    let given_1: text = "abt"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_169()
+    let given_1: text = "ach"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_170()
+    let given_1: text = "aho"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_171()
     let given_1: text = "ala"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_124()
+function question_172()
     let given_1: text = "bbc"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_125()
+function question_173()
     let given_1: text = "abba"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_126()
+function question_174()
+    let given_1: text = "abdo"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_175()
+    let given_1: text = "aber"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_176()
+    let given_1: text = "ably"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_177()
+    let given_1: text = "adds"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_178()
+    let given_1: text = "ahah"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_179()
     let given_1: text = "alar"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_127()
+function question_180()
+    let given_1: text = "alec"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_181()
+    let given_1: text = "alie"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_182()
+    let given_1: text = "alun"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_183()
     let given_1: text = "baas"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_128()
-    let given_1: text = "be's"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_129()
-    let given_1: text = "betz"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_130()
-    let given_1: text = "abbey"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_131()
-    let given_1: text = "abc's"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_132()
-    let given_1: text = "abedi"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_133()
+function question_184()
     let given_1: text = "again"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_134()
+function question_185()
     let given_1: text = "ahuja"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_135()
+function question_186()
     let given_1: text = "azura"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_136()
-    let given_1: text = "aancor"
+function question_187()
+    let given_1: text = "abelow"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_137()
-    let given_1: text = "aarhus"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_138()
-    let given_1: text = "abacus"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_139()
-    let given_1: text = "abides"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_140()
+function question_188()
     let given_1: text = "absurd"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_141()
-    let given_1: text = "allege"
+function question_189()
+    let given_1: text = "aikins"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_142()
-    let given_1: text = "alteon"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_143()
-    let given_1: text = "alumna"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_144()
+function question_190()
     let given_1: text = "astute"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_145()
-    let given_1: text = "b'rith"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_146()
-    let given_1: text = "abscess"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_147()
+function question_191()
     let given_1: text = "advises"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_148()
-    let given_1: text = "aesop's"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_149()
+function question_192()
     let given_1: text = "annuals"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_150()
+function question_193()
+    let given_1: text = "antonin"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_194()
     let given_1: text = "apaches"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_151()
+function question_195()
     let given_1: text = "beach's"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_152()
-    let given_1: text = "aachener"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_153()
+function question_196()
     let given_1: text = "abridges"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_154()
+function question_197()
     let given_1: text = "accruals"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_155()
+function question_198()
     let given_1: text = "adhesive"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_156()
+function question_199()
     let given_1: text = "agonizes"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_157()
+function question_200()
     let given_1: text = "abdulaziz"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_158()
+function question_201()
     let given_1: text = "abolishes"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_159()
+function question_202()
     let given_1: text = "absolut's"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_160()
+function question_203()
+    let given_1: text = "aesthetic"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_204()
     let given_1: text = "abbatiello"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_161()
-    let given_1: text = "aberration"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_162()
+function question_205()
     let given_1: text = "accurately"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_163()
+function question_206()
     let given_1: text = "altschuler"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_164()
+function question_207()
     let given_1: text = "bathurst's"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_165()
+function question_208()
+    let given_1: text = "accessorize"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_209()
     let given_1: text = "adjudicated"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_166()
+function question_210()
+    let given_1: text = "arbitrating"
+    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
+    let said_here = sounds_of(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_211()
     let given_1: text = "acceptability"
     let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
     let said_here = sounds_of(given_1, given_2)
     show "{said_here}"
 end
 
-function question_167()
-    let given_1: text = "accommodating"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
+function question_212()
+    let given_1: list of whole = [97]
+    let said_here = split_up(given_1)
     show "{said_here}"
 end
 
-function question_168()
-    let given_1: text = "acetylcholine"
-    let given_2: list of byte = [122, 122, 122, 122, 9, 122, 10]
-    let said_here = sounds_of(given_1, given_2)
+function question_213()
+    let given_1: list of whole = [97, 98, 97]
+    let said_here = split_up(given_1)
     show "{said_here}"
+end
+
+function question_214()
+    let given_1: list of whole = [97, 98, 116]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_215()
+    let given_1: list of whole = [97, 99, 104]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_216()
+    let given_1: list of whole = [97, 104, 111]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_217()
+    let given_1: list of whole = [97, 98, 98, 97]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_218()
+    let given_1: list of whole = [98, 97, 97, 115]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_219()
+    let given_1: list of whole = [97, 104, 97, 104]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_220()
+    let given_1: list of whole = [97, 108, 101, 99]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_221()
+    let given_1: list of whole = [97, 98, 100, 111]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_222()
+    let given_1: list of whole = [97, 98, 101, 114]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_223()
+    let given_1: list of whole = [97, 98, 108, 121]
+    let said_here = split_up(given_1)
+    show "{said_here}"
+end
+
+function question_224()
+    let given_1: list of whole = [97]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_225()
+    let given_1: list of whole = [97, 98, 97]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_226()
+    let given_1: list of whole = [97, 98, 116]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_227()
+    let given_1: list of whole = [97, 99, 104]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_228()
+    let given_1: list of whole = [97, 104, 111]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_229()
+    let given_1: list of whole = [97, 98, 98, 97]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_230()
+    let given_1: list of whole = [98, 97, 97, 115]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_231()
+    let given_1: list of whole = [97, 104, 97, 104]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_232()
+    let given_1: list of whole = [97, 108, 101, 99]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_233()
+    let given_1: list of whole = [97, 98, 100, 111]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_234()
+    let given_1: list of whole = [97, 98, 101, 114]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_235()
+    let given_1: list of whole = [97, 98, 108, 121]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_236()
+    let given_1: list of whole = [98, 101, 97, 117]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_237()
+    let given_1: list of whole = [98, 105, 107, 111, 39, 115]
+    let said_here = to_say(given_1)
+    show "{said_here}"
+end
+
+function question_238()
+    var handed_1: list of list of Rule = [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+    ]
+    let given_2: text = "a"
+    let given_3: truth = false
+    let said_here = word_sounds(change handed_1, given_2, given_3)
+    show "{said_here}"
+    show "{handed_1}"
 end

@@ -733,6 +733,14 @@ impl Job {
             let Some((name, own)) = self.ask.pop() else { return self.finish() };
             self.done += 1;
             self.question(name, own);
+            // (A file of its that isn't a part by itself may have questions of its own: ext's
+            // readers and writers, which the `linux` part is made of.)
+            let parts = every();
+            let files: Vec<String> = files_of(name, &self.files).into_iter().map(|(n, _)| n).filter(|n| !parts.iter().any(|p| p.name == n)).collect();
+            for file in files {
+                let own = files_of(&file, &self.files).iter().any(|(n, _)| self.files.contains_key(n));
+                self.question(&file, own);
+            }
             return Step::More(format!("{} asked", name));
         };
         self.done += 1;

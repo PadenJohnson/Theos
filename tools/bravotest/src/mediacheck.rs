@@ -204,7 +204,10 @@ pub fn said(way: Way, d: &[u8], deep: bool) -> String {
         fnv(&mut h, &at.to_le_bytes());
         fnv(&mut h, &(*n as u64).to_le_bytes());
     }
-    out += &format!("{} reads of the file, sum {:016x}\n", reads.borrow().len(), h);
+    // (Not while what the parts are asked is noted: the noting reads the file too.)
+    if std::env::var_os("QUESTIONS").is_none() {
+        out += &format!("{} reads of the file, sum {:016x}\n", reads.borrow().len(), h);
+    }
     out
 }
 
@@ -259,13 +262,14 @@ fn ready() {
 /// The folders of films and songs to try: the one `MEDIA_FILES` names, else the films,
 /// the songs and the MPEG streams kept for the checks (the songs: `makesongs.sh` and
 /// `craftsongs.py` make them, in `~/.cache/theos-test/tools` beside the films' own; the
-/// streams: `makestreams.sh` and `craftstreams.py`).
+/// streams: `makestreams.sh` and `craftstreams.py`), and the tiny ones that are kept beside
+/// this (`small`, made by `make.sh` there), which are on every computer.
 fn folders() -> Vec<PathBuf> {
     match std::env::var_os("MEDIA_FILES") {
         Some(named) => vec![PathBuf::from(named)],
         None => {
             let kept = PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".cache/theos-test");
-            vec![kept.join("films"), kept.join("songs"), kept.join("streams")]
+            vec![kept.join("films"), kept.join("songs"), kept.join("streams"), crate::host_parts::home().join("small")]
         }
     }
 }
@@ -273,15 +277,38 @@ fn folders() -> Vec<PathBuf> {
 /// Their files of the kinds read by the program so far, each folder's in order.
 fn files() -> Vec<PathBuf> {
     const KINDS: [&str; 35] = ["mp4", "mov", "m4a", "m4v", "3gp", "m4b", "qt", "mkv", "webm", "mka", "avi", "wav", "aif", "aiff", "aifc", "amr", "awb", "aac", "mp3", "mp2", "mp1", "mpa", "flac", "ogg", "oga", "opus", "ogv", "spx", "caf", "ts", "m2ts", "mts", "mpg", "mpeg", "vob"];
+    // (`MEDIA_LARGEST=16000`: none that's longer, and one of each kind after another. It's for
+    // noting what the part is asked, as questions: that of a short file can be written down, and
+    // there's only so much time for it, of which the first kind would otherwise take all.)
+    let largest = largest();
     let mut all = Vec::new();
     for folder in folders() {
         let mut found: Vec<PathBuf> = std::fs::read_dir(folder)
             .map(|d| d.filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().and_then(|x| x.to_str()).is_some_and(|x| KINDS.contains(&x.to_ascii_lowercase().as_str()))).collect())
             .unwrap_or_default();
         found.sort();
+        found.retain(|f| largest.is_none_or(|l| f.metadata().is_ok_and(|m| m.len() <= l)));
         all.extend(found);
     }
+    if largest.is_some() {
+        let small = crate::host_parts::home().join("small");
+        let mut turn: std::collections::BTreeMap<String, usize> = std::collections::BTreeMap::new();
+        let mut order: Vec<(usize, PathBuf)> = Vec::new();
+        // (Those made to be small first; the others in no order that means anything.)
+        all.sort_by_key(|f| (!f.starts_with(&small), bravotest::appabi::own::sum(f.file_name().unwrap_or_default().as_encoded_bytes())));
+        for f in all {
+            let n = turn.entry(f.extension().unwrap_or_default().to_string_lossy().to_ascii_lowercase()).or_default();
+            *n += 1;
+            order.push((*n, f));
+        }
+        order.sort_by_key(|o| o.0);
+        return order.into_iter().map(|o| o.1).collect();
+    }
     all
+}
+
+fn largest() -> Option<u64> {
+    std::env::var("MEDIA_LARGEST").ok().and_then(|n| n.parse().ok())
 }
 
 /// One way's reading of a file, in a process of its own (`bravotest media-said old|new FILE`),
@@ -420,10 +447,11 @@ pub fn exact(score: &mut Score) {
     let mut stops: Vec<String> = Vec::new();
     let quiet = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
+    let deep = largest().is_none();
     for f in &files {
         let Ok(d) = std::fs::read(f) else { continue };
-        let old = std::panic::catch_unwind(|| said(Way::Old, &d, true));
-        let new = said(Way::New, &d, true);
+        let old = std::panic::catch_unwind(|| said(Way::Old, &d, deep));
+        let new = said(Way::New, &d, deep);
         let Ok(old) = old else {
             stops.push(format!("{}: {}", f.file_name().unwrap_or_default().to_string_lossy(), new.lines().next().unwrap_or("")));
             continue;

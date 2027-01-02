@@ -1,0 +1,55 @@
+#!/bin/bash
+# Which of the questions noted for a part (tools/lists/questions) notice mistakes planted in
+# it, for `bravotest questions make` to pick by, or how many the picked ones notice after:
+#   tools/share.py learn [PART...]            mistakes in one half of each file's places, every
+#                                             question noted asked of each (none named: all parts)
+#   bravotest questions make FOLDER [PART...] (then: FOLDER as it's said in `questions`)
+#   WHAT=rest tools/share.py learn [PART...]  in the other half, the picked ones asked
+#   IN=FOLDER WHAT=rest ...                 others asked than those in the tree, to see which
+#                                           are better (FOLDER in the shared folder)
+# COUNT mistakes in each of a part's files (learn 120, rest 30), in shares of EACH.
+cd "$(dirname "$0")/../.." || exit 1
+what=${WHAT:-learn}; mine=${QUESTIONS_AT:-theos-share/questions}
+host=$(uname -m)-unknown-linux-gnu; tool=tools/bravotest/target/$host/release/bravotest
+echo "before :: cd tools/bravotest && cargo build -q --release --target $host --bin bravotest"
+echo "built :: $tool"
+[ $what = learn ] && count=${COUNT:-120} || count=${COUNT:-30}
+n=$(( (count + ${EACH:-30} - 1) / ${EACH:-30} ))
+# Each part with its files: its own, and those it uses. (A file more than one part uses is
+# tried with one of them, the one whose name is most like its own: `build` asks every part that's
+# made otherwise by a change, so what one of them notices is enough.)
+files() {
+    python3 - $@ <<'P'
+import os, re, sys
+folders = ["src/parts", "src/pdf", "src/media", "apps/docs/src"]
+at = lambda name, first=None: next((f"{f}/{name}.bravo" for f in ([first] if first else []) + folders if os.path.exists(f"{f}/{name}.bravo")), None)
+parts = sorted(f[:-6] for f in os.listdir("src/parts/questions") if f.endswith(".bravo"))
+of = {}
+for part in parts:
+    found, left = [], [at(part)]
+    if part in ("pdf", "media"):
+        left = [f"src/{part}/{f}" for f in sorted(os.listdir(f"src/{part}")) if f.endswith(".bravo")]
+    while left:
+        f = left.pop(0)
+        if f and f not in found:
+            found.append(f)
+            left += [at(n, os.path.dirname(f)) for n in re.findall(r'^use "(\w+)"', open(f).read(), re.M)]
+    of[part] = found
+alike = lambda f, part: len(os.path.commonprefix([os.path.basename(f)[:-6], part]))
+whose = {f: max((p for p in parts if f in of[p]), key=lambda p: (os.path.basename(f) == p + ".bravo", alike(f, p))) for part in parts for f in of[part]}
+for part in sys.argv[1:] or parts:
+    for f in of.get(part, []):
+        if whose[f] == part and os.path.basename(f) != "things.bravo":
+            print(part, f)
+P
+}
+files $@ | while read part file; do
+    name=$(basename $file .bravo)
+    for k in $(seq 0 $((n - 1))); do
+        if [ $what = learn ]; then
+            echo "learn-$part-$name-$k minutes=3 mem=500 :: at=\$SHARED/$mine; PLANT_SAID=\$at/all/$part.noticed-$name-$k PLANT_HALF=learn PLANT_SECONDS=90 PLANT_SHARD=$k/$n python3 tools/bravotest/plant.py $file $count -- \$PWD/$tool questions tell \$at $part"
+        else
+            echo "rest-$part-$name-$k minutes=1 :: ${IN:+QUESTIONS_IN=\$SHARED/$IN }PLANT_HALF=rest PLANT_SECONDS=60 PLANT_SHARD=$k/$n python3 tools/bravotest/plant.py $file $count -- \$PWD/$tool questions $part"
+        fi
+    done
+done

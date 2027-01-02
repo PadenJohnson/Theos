@@ -1,76 +1,124 @@
-1: false
-2: false
-3: false
-4: false
-5: false
-6: false
-7: false
-8: false
-9: false
-10: false
-11: false
-12: false
-13: false
-14: false
-15: false
-16: true
-17: false
-18: false
-19: false
-20: false
-21: false
-22: false
-23: false
-24: false
-25: false
-26: false
-27: false
+1: nothing
+2: nothing
+3: nothing
+4: nothing
+5: Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+6: nothing
+7: Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+8: Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+9: nothing
+10: nothing
+11: nothing
+12: nothing
+13: nothing
+14: nothing
+15: nothing
+16: nothing
+17: nothing
+18: nothing
+19: nothing
+20: nothing
+21: nothing
+22: nothing
+23: nothing
+24: nothing
+25: Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 1430, htot: 1650, vact: 720, vss: 725, vse: 730, vtot: 750, hpos: true, vpos: true)
+26: nothing
+27: nothing
 28: false
 29: false
 30: false
 31: false
 32: false
-33: true
+33: false
 34: false
 35: false
 36: false
-37: []
-38: []
-39: []
-40: []
-41: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (281 letters, 0243d22ebd93d264)
-42: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (281 letters, 0243d22ebd93d264)
-43: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (281 letters, 0243d22ebd93d264)
-44: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (281 letters, 0243d22ebd93d264)
-45: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104,  ... (701 letters, 1fb68f7b22f0d1b2)
-46: [Timing(clock_khz: 65000, hact: 1024, hss: 1091, hse: 1227, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104,  ... (701 letters, be3ea5ce74f8f696)
-47: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104,  ... (706 letters, 3afc7d8b91342c3b)
-48: [Timing(clock_khz: 267240, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104, ... (702 letters, ba7d41cd6de0c685)
-49: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104,  ... (706 letters, b3c6e73aa1e4fa6b)
-50: [Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104, htot: 1184, vact: 1024, vss: 1027, vse: 1037, vtot: 1054, hpos: true, vpos: false), Timing(clock_khz: 40000, hact: 800, hss: 840, hse: 968,  ... (705 letters, a9bc0fb3fc82775a)
-51: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 78750, hact: 1024, hss: 1040, hse: 1136,  ... (701 letters, cab66197e2ea0144)
-52: [Timing(clock_khz: 65000, hact: 2304, hss: 2328, hse: 2464, htot: 4928, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104,  ... (701 letters, 542bc54b2caa4143)
-53: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 105250, hact: 1024, hss: 1072, hse: 1104, ... (698 letters, 600e000eebaeea24)
-54: [Timing(clock_khz: 46750, hact: 1024, hss: 1072, hse: 1104, htot: 1184, vact: 640, vss: 643, vse: 649, vtot: 659, hpos: true, vpos: false), Timing(clock_khz: 40000, hact: 800, hss: 840, hse: 968, htot ... (552 letters, ad7571e45f455d8b)
-55: [Timing(clock_khz: 139000, hact: 1920, hss: 1952, hse: 2016, htot: 2080, vact: 1080, vss: 1083, vse: 1089, vtot: 1111, hpos: false, vpos: false), Timing(clock_khz: 128500, hact: 1920, hss: 2080, hse:  ... (290 letters, a0aeae4f577fa9cf)
-56: []
-57: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (425 letters, 39e71d57b8ed5975)
-58: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1435 letters, 45eb2fe5f1d65638)
-59: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1562, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1292 letters, b91ab36d196bec96)
-60: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (416 letters, c48f40b8083d6078)
-61: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)]
-62: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (560 letters, 7e7f704f916742ea)
-63: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (420 letters, 1be3f9b531564229)
-64: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 325700, hact: 1920, hss: 1944, hse: 19 ... (2103 letters, 8c4612c2528f8fdb)
-65: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1288 letters, 73aa6df8e8edf8f8)
-66: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1426 letters, 6b25baea9df616f5)
-67: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2 ... (570 letters, 74a29518c1a2f7ea)
-68: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2 ... (1288 letters, 0c08c166f6287b4b)
-69: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1291 letters, 3ecfd881f99f8b27)
-70: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1579 letters, 61bbceb9494576ea)
-71: [Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104, htot: 1184, vact: 1024, vss: 1027, vse: 1037, vtot: 1054, hpos: true, vpos: false), Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 118 ... (566 letters, ae7e109489fe42a4)
-72: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)]
-73: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2664, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (3253 letters, 8fb881842b6d3556)
-74: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1920, hss: 2008, hse: 205 ... (423 letters, f186b6bd1361a38b)
-75: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1426 letters, 41c87a6ad52e1d04)
-76: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1430 letters, 4b04dc49960995c1)
+37: false
+38: false
+39: false
+40: false
+41: false
+42: false
+43: false
+44: true
+45: false
+46: Timing(clock_khz: 27000, hact: 720, hss: 732, hse: 796, htot: 864, vact: 576, vss: 581, vse: 586, vtot: 625, hpos: false, vpos: false)
+47: Timing(clock_khz: 74250, hact: 1280, hss: 1720, hse: 1760, htot: 1980, vact: 720, vss: 725, vse: 730, vtot: 750, hpos: true, vpos: true)
+48: Timing(clock_khz: 108000, hact: 1152, hss: 1216, hse: 1344, htot: 1600, vact: 864, vss: 865, vse: 868, vtot: 900, hpos: true, vpos: true)
+49: Timing(clock_khz: 71000, hact: 1280, hss: 1328, hse: 1360, htot: 1440, vact: 800, vss: 803, vse: 809, vtot: 823, hpos: true, vpos: false)
+50: Timing(clock_khz: 88750, hact: 1440, hss: 1488, hse: 1520, htot: 1600, vact: 900, vss: 903, vse: 909, vtot: 926, hpos: true, vpos: false)
+51: Timing(clock_khz: 74250, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+52: Timing(clock_khz: 74250, hact: 1920, hss: 2558, hse: 2602, htot: 2750, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+53: Timing(clock_khz: 108000, hact: 1280, hss: 1328, hse: 1440, htot: 1688, vact: 1024, vss: 1025, vse: 1028, vtot: 1066, hpos: true, vpos: true)
+54: Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+55: Timing(clock_khz: 148500, hact: 1920, hss: 2448, hse: 2492, htot: 2640, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+56: Timing(clock_khz: 297000, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+57: Timing(clock_khz: 297000, hact: 3840, hss: 4016, hse: 4104, htot: 4400, vact: 2160, vss: 2168, vse: 2178, vtot: 2250, hpos: true, vpos: true)
+58: false
+59: false
+60: false
+61: false
+62: false
+63: false
+64: false
+65: false
+66: false
+67: false
+68: false
+69: false
+70: false
+71: false
+72: true
+73: false
+74: false
+75: false
+76: []
+77: []
+78: []
+79: []
+80: []
+81: []
+82: []
+83: []
+84: []
+85: []
+86: []
+87: []
+88: []
+89: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)]
+90: []
+91: [Timing(clock_khz: 267240, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104, ... (702 letters, ba7d41cd6de0c685)
+92: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104,  ... (701 letters, 541de73e9270c7c7)
+93: [Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104, htot: 1184, vact: 1024, vss: 1027, vse: 1037, vtot: 1054, hpos: true, vpos: false), Timing(clock_khz: 40000, hact: 800, hss: 840, hse: 968,  ... (705 letters, a9bc0fb3fc82775a)
+94: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 78750, hact: 1024, hss: 1040, hse: 1136,  ... (701 letters, cab66197e2ea0144)
+95: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 105250, hact: 1024, hss: 1072, hse: 1104, ... (698 letters, 600e000eebaeea24)
+96: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 3584, vss: 3587, vse: 3593, vtot: 4390, hpos: false, vpos: false), Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 11 ... (705 letters, 163dbe2ad719ba4d)
+97: [Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 1184, htot: 1344, vact: 768, vss: 771, vse: 777, vtot: 806, hpos: false, vpos: false), Timing(clock_khz: 46750, hact: 1024, hss: 1072, hse: 1104,  ... (831 letters, def87073e7ea57e7)
+98: [Timing(clock_khz: 139000, hact: 1920, hss: 1952, hse: 2016, htot: 2080, vact: 1080, vss: 1083, vse: 1089, vtot: 1111, hpos: false, vpos: false), Timing(clock_khz: 128500, hact: 1920, hss: 2080, hse:  ... (290 letters, a0aeae4f577fa9cf)
+99: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1435 letters, 45eb2fe5f1d65638)
+100: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1435 letters, 1a6034cb999e2059)
+101: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (416 letters, c48f40b8083d6078)
+102: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)]
+103: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2 ... (1288 letters, 0c08c166f6287b4b)
+104: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 143 ... (560 letters, 7e7f704f916742ea)
+105: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true), Timing(clock_khz: 325700, hact: 1920, hss: 1944, hse: 19 ... (2103 letters, 8c4612c2528f8fdb)
+106: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1288 letters, 73aa6df8e8edf8f8)
+107: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1579 letters, 61bbceb9494576ea)
+108: [Timing(clock_khz: 74750, hact: 1024, hss: 1072, hse: 1104, htot: 1184, vact: 1024, vss: 1027, vse: 1037, vtot: 1054, hpos: true, vpos: false), Timing(clock_khz: 65000, hact: 1024, hss: 1048, hse: 118 ... (566 letters, ae7e109489fe42a4)
+109: [Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)]
+110: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2664, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (3253 letters, 8fb881842b6d3556)
+111: [Timing(clock_khz: 410500, hact: 2560, hss: 2608, hse: 2640, htot: 2720, vact: 1440, vss: 1443, vse: 1448, vtot: 1510, hpos: true, vpos: false), Timing(clock_khz: 241500, hact: 2560, hss: 2608, hse: 2 ... (1426 letters, 41c87a6ad52e1d04)
+112: nothing
+113: Timing(clock_khz: 25175, hact: 640, hss: 656, hse: 752, htot: 800, vact: 480, vss: 490, vse: 492, vtot: 525, hpos: false, vpos: false)
+114: Timing(clock_khz: 27000, hact: 720, hss: 736, hse: 798, htot: 858, vact: 480, vss: 489, vse: 495, vtot: 525, hpos: false, vpos: false)
+115: Timing(clock_khz: 74250, hact: 1280, hss: 1390, hse: 1430, htot: 1650, vact: 720, vss: 725, vse: 730, vtot: 750, hpos: true, vpos: true)
+116: nothing
+117: Timing(clock_khz: 148500, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+118: Timing(clock_khz: 27000, hact: 720, hss: 732, hse: 796, htot: 864, vact: 576, vss: 581, vse: 586, vtot: 625, hpos: false, vpos: false)
+119: Timing(clock_khz: 74250, hact: 1280, hss: 1720, hse: 1760, htot: 1980, vact: 720, vss: 725, vse: 730, vtot: 750, hpos: true, vpos: true)
+120: Timing(clock_khz: 148500, hact: 1920, hss: 2448, hse: 2492, htot: 2640, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+121: Timing(clock_khz: 74250, hact: 1920, hss: 2008, hse: 2052, htot: 2200, vact: 1080, vss: 1084, vse: 1089, vtot: 1125, hpos: true, vpos: true)
+122: nothing
+123: nothing
+124: nothing

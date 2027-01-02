@@ -1,77 +1,118 @@
-1: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cp ... (224 letters, b5d26e449a1a51ed)
-2: Board(bios_vendor: "American Megat?ends Inc.", bios_version: "2803", bios_date: "04/27/2022", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", c ... (225 letters, d84cf70415f023cc)
-3: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard P", board_maker: "", board_product: "",  ... (257 letters, a57fc1904c284637)
-4: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitu?e E6530", board_maker: "Dell I", board_product: "", board_version: "",  ... (238 letters, 490fca55824bb246)
-5: Board(bios_vendor: "", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9,", board_maker: "", board_product: "", board_version:  ... (242 letters, f168e2b7ece2bf33)
-6: Board(bios_vendor: "Award Software International, Inc.", bios_version: "6.00 PG", bios_date: "12/31/2003", system_maker: "Gigabyte", system_product: "GA-8IPE1000", board_maker: "", board_product: "",  ... (376 letters, c62284fa958576ea)
-7: Board(bios_vendor: "Debian distribu=ion of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH", board_maker: "", board_p ... (269 letters, 58b26043dc5ae7bf)
-8: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell Inc.", board_product: "058JJW", board_vers ... (261 letters, 5c31f8c236653405)
-9: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2?25.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: ... (251 letters, bf3914bdbb352ce9)
-10: Board(bios_vendor: "Award Software Inte", bios_version: "national, Inc.", bios_date: "6.00 PG", system_maker: "Gigaby", system_product: "e", board_maker: "", board_product: "", board_version: "", sock ... (353 letters, d2ba4475623e819a)
-11: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "", system_maker: "QEMU", system_product: "Standard P? (Q35 + ICH9, 2009)", board_maker: "", board_pro ... (383 letters, bac4039adc423bf2)
-12: Board(bios_vendor: "Debian di", bios_version: "tribution of EDK II", bios_date: "2025.02-8+deb13u1", system_maker: "QEMU", system_product: "Standard PC ?Q35 + ICH9, 2009)", board_maker: "", board_prod ... (377 letters, bbfd7f03709903a0)
-13: Board(bios_vendor: "Debian distribution of EDK I", bios_version: "", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz ... (215 letters, 9c67d84127b80e40)
-14: Board(bios_vendor: "Debian distribution of EDK I", bios_version: "", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz ... (215 letters, 9c67d84127b80e40)
-15: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025(02-8+deb", bios_date: "3u1", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_prod ... (382 letters, aeda5a8ddd0f70bf)
-16: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "", board_maker: "", board_product: "", board_vers ... (363 letters, 53e330bc5a3438c2)
-17: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QE?U", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", ... (394 letters, c6a64a730fa90678)
-18: Board(bios_vendor: "QEMU", bios_version: "QEMU", bios_date: "", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product: "", board_version: "", socket: " ... (345 letters, 95b69a07370f0b30)
-19: Board(bios_vendor: "", bios_version: "", bios_date: "", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product: "", board_version: "", socket: "CPU 0",  ... (337 letters, 8b059deba11aa0a6)
-20: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", ... (388 letters, 93ab1f6d697cbd25)
-21: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "", system_maker: "", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product ... (263 letters, 1cd06f9a77a797d4)
-22: Board(bios_vendor: "Debian distribution", bios_version: "f EDK II", bios_date: "20?5.02-8+deb13u1", system_maker: "", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product:  ... (377 letters, ca11132fc50aaba8)
-23: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", ... (394 letters, a17fa054e6d346d9)
-24: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "St", board_maker: "", board_product: "", board_ve ... (360 letters, 3ebad6b66f89abe3)
-25: Board(bios_vendor: "Debian distribution of EDK?II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", ... (380 letters, 50da7704498b49bc)
-26: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell Inc.", board_product: "058JJW", board_vers ... (404 letters, 93f25cfe89b76ac6)
-27: Board(bios_vendor: "American Megatrends Inc.", bios_version: "2803", bios_date: "04/27/2022", system_maker: "", system_product: "", board_maker: "ASUSTeK COMPUTER INC.", board_product: "ROG STRIX B550 ... (283 letters, fe0a961a7d0f70f4)
-28: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell In", board_product: ".", board_version: "0 ... (246 letters, 5862223cde1fa15b)
-29: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell Inc.", board_product: "", board_version: " ... (537 letters, 197f5032f5fa6b2c)
-30: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E65", board_maker: "", board_product: "058JJW", board_version: "A00", ... (538 letters, 938a8df036f116b5)
-31: Board(bios_vendor: "", bios_version: "", bios_date: "", system_maker: "Caf?? Systems?Ltd", system_product: "", board_maker: "Supermicro", board_product: "X13SAE", board_version: "", socket: "", cpu_ma ... (909 letters, 13733c01dd38e735)
-32: Board(bios_vendor: "Dell Inc.", bios_version: "", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latit)de E6530", board_maker: "", board_product: "058JJW", board_version: "A00",  ... (537 letters, e9c9dbe52c6626aa)
-33: Board(bios_vendor: "American Megatrends Inc.", bios_version: "2803", bios_date: "04/27/2022", system_maker: "", system_product: "", board_maker: "ASUSTeK COMPUTER INC.", board_product: "ROG STRIX B550 ... (819 letters, eb203d9afdd882de)
-34: ["system \"\", board \"\", BIOS \"Debian distribution of EDK I\" (), socket \"\""]
-35: ["system \"\", board \"\", BIOS \"Debian distribution of EDK II 2025.02-\" (), socket \"\""]
-36: ["system \"\", board \"\", BIOS \"American Megat?ends Inc. 2803\" (04/27/2022), socket \"\""]
-37: ["system \"QEMU Standard PC (Q35 + ICH9, 2009)\", board \"\", BIOS \"\" (), socket \"CP?30\""]
-38: ["system \"\", board \"\", BIOS \"Debian distr bution of EDK II\" (2025.02?8+deb13u1), socket \"\""]
-39: ["system \"QEMU Standard PC (Q35 + ICH9,\", board \"\", BIOS \"2025.02-8+deb13u1\" (11/08/2025), socket \"\""]
-40: ["system \"\", board \"\", BIOS \"Debian distribution of EDK II 2?25.02-8+deb13u1\" (11/08/2025), socket \"CPU 0\""]
-41: ["system \"Dell Inc. Latitude E6530\", board \"Dell Inc. 058JJW A00\", BIOS \"Dell Inc. A22\" (11/30/2018), socket \"\""]
-42: ["system \"Dell Inc. Latitude E6530\", board \"Dell Inc. 058JJW A00\", BIOS \"Dell Inc. A22\" (11/30/2018), socket \"SOCKET 0\""]
-43: ["system \"QEMU Standard PC (Q35 + ICH9, 2009)\", board \"\", BIOS \"Debian dist ibution of EDK II\" (2025.02-8+deb1?u1), socket \"\""]
-44: ["system \"QEMU Standard PC (Q35 + ICH\", board \"\", BIOS \"Debian distribu=ion of EDK II 2025.02-8+deb13u1\" (11/08/2025), socket \"\""]
-45: ["system \"\", board \"ASUSTeK COMPUTER INC. ROG STRIX B550-F GAMING Rev X.0x\", BIOS \"American Megatrends Inc. 2803\" (04/27/2022), socket \"AM4\""]
-46: ["system \"QEMU Standard PC (Q35 + ICH9, 2009)\", board \"\", BIOS \"Debian distribution of EDK II 2025.02-8+deb13u1\" (11/08/2025), socket \"CPU 0\""]
-47: ["system \"Dell Inc. Latitude E6530\", board \"Dell Inc. 058JJW A00\", BIOS \"Dell Inc. A22\" (11/30/2018), socket \"SOCKET 0\"", "   DIMM A: 8192 MiB DDR3 1600 MT/s (running at 1600), Hynix/Hyundai H ... (217 letters, d89992e9aa3ed38d)
-48: ["system \"\", board \"ASUSTeK COMPUTER INC. ROG STRIX B550-F GAMING Rev X.0x\", BIOS \"American Megatrends Inc. 2803\" (04/27/2022), socket \"AM4\"", "  P0 CHANNEL A DIMM 1: 16384 MiB DDR4 3200 MT/s  ... (247 letters, 8140ce34e1cc682a)
-49: Tables(kind: 0, place: 0, size: 0)
-50: Tables(kind: 0, place: 0, size: 0)
-51: Tables(kind: 3, place: 43347147470409728, size: 1048576)
-52: Tables(kind: 3, place: 43347146414424064, size: 11828)
-53: Tables(kind: 3, place: 983040, size: 54068)
-54: Tables(kind: 3, place: 83562883710976, size: 100)
-55: Tables(kind: 3, place: 2139099136, size: 758)
-56: Tables(kind: 3, place: -1152921502466830336, size: 758)
-57: Tables(kind: 3, place: 2324566016, size: 758)
-58: Tables(kind: 3, place: 2140073984, size: 758)
-59: Tables(kind: 3, place: 2140016640, size: 52982)
-60: Tables(kind: 3, place: 3098476545770917888, size: 758)
-61: Tables(kind: 3, place: 4096, size: 1048577)
-62: Tables(kind: 3, place: 2140016640, size: 655)
-63: Tables(kind: 2, place: 983040, size: 4660)
-64: false
-65: false
-66: true
-67: false
-68: false
-69: true
-70: true
-71: false
-72: true
-73: true
-74: true
-75: true
-76: true
-77: true
+1: 1
+2: 1
+3: 108
+4: 32
+5: 105
+6: 108
+7: 68
+8: 117
+9: 114
+10: 101
+11: 32
+12: 49
+13: 
+14: Am
+15: A00
+16: A22
+17: AM4
+18: 13u1
+19: 2803
+20: ????
+21: Dell
+22: QE?U
+23: QEM?
+24: QEMU
+25: Debian distribution of E
+26: American Megat?ends Inc.
+27: 11/08/2025
+28: Debian distribution of EDK II
+29: QEMU
+30: 2025.02-8+`eb13u1
+31: Latitude E6530
+32: 11/08/2025
+33: 2025.02-8+deb13u1
+34: 2025.02-8+deb13u1
+35: Dell Inc?
+36: A22
+37: Board(bios_vendor: "", bios_version: "", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz: 0, dimms: [])
+38: Board(bios_vendor: "", bios_version: "", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz: 0, dimms: [])
+39: Board(bios_vendor: "Dell Inc.", bios_version: "A", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz: 0, dimms: [])
+40: Board(bios_vendor: "Debian dist", bios_version: "", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz: 0, dimms: [])
+41: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz: 0, dimms: [ ... (202 letters, e429f07a2060c2da)
+42: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cpu_max_mhz: 0, dimms ... (205 letters, 699b111ee2b1004a)
+43: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", cp ... (224 letters, b5d26e449a1a51ed)
+44: Board(bios_vendor: "American Megat?ends Inc.", bios_version: "2803", bios_date: "04/27/2022", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "", c ... (225 letters, d84cf70415f023cc)
+45: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: ... (243 letters, 45f8da602ce2de7a)
+46: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: ... (243 letters, 45f8da602ce2de7a)
+47: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standar", board_maker: "", board_product: "", boa ... (254 letters, 81692955f0387757)
+48: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard P", board_maker: "", board_product: "",  ... (257 letters, a57fc1904c284637)
+49: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35", board_maker: "", board_product ... (263 letters, fbe4d6184dd1e3ab)
+50: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitu?e E6530", board_maker: "Dell I", board_product: "", board_version: "",  ... (238 letters, 490fca55824bb246)
+51: Board(bios_vendor: "", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9,", board_maker: "", board_product: "", board_version:  ... (242 letters, f168e2b7ece2bf33)
+52: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Del? Inc.", system_product: "Latitude E6530", board_maker: "Dell Inc.", board_product: "058JJW", board_vers ... (250 letters, 234742f968c61714)
+53: Board(bios_vendor: "Gigabyte", bios_version: "G]-8IPE1000", bios_date: "", system_maker: "", system_product: "", board_maker: "", board_product: "", board_version: "", socket: "Socket 478", cpu_max_mh ... (325 letters, 9db81db9b7017b1b)
+54: Board(bios_vendor: "Award Software International,?Inc.", bios_version: "6.00 PG", bios_date: "12/q1/2003", system_maker: "Gigabyte", system_product: "GA-8IPE1000", board_maker: "", board_product: "",  ... (376 letters, 1efca844a04f518d)
+55: Board(bios_vendor: "of EDK II", bios_version: "20?5.02-8+debt3u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product: "",  ... (260 letters, 72906cb435873d68)
+56: Board(bios_vendor: "Debian distrib", bios_version: "tion of ED? II", bios_date: "2025.02-8+deb13u1", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_prod ... (382 letters, 01fa179d014e7823)
+57: Board(bios_vendor: "", bios_version: "", bios_date: "", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product: "", board_version: "", socket: "CPU 0",  ... (337 letters, 8b059deba11aa0a6)
+58: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "", system_maker: "", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product ... (263 letters, 1cd06f9a77a797d4)
+59: Board(bios_vendor: "Debian distribution", bios_version: "f EDK II", bios_date: "20?5.02-8+deb13u1", system_maker: "", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", board_product:  ... (377 letters, ca11132fc50aaba8)
+60: Board(bios_vendor: "Debian distribution of EDK II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "St", board_maker: "", board_product: "", board_ve ... (360 letters, 3ebad6b66f89abe3)
+61: Board(bios_vendor: "Debian distribution of EDK?II", bios_version: "2025.02-8+deb13u1", bios_date: "11/08/2025", system_maker: "QEMU", system_product: "Standard PC (Q35 + ICH9, 2009)", board_maker: "", ... (380 letters, 50da7704498b49bc)
+62: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell Inc.", board_product: "058JJW", board_vers ... (371 letters, 933ddf4a68085950)
+63: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell In", board_product: ".", board_version: "0 ... (246 letters, 5862223cde1fa15b)
+64: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E6530", board_maker: "Dell Inc.", board_product: "", board_version: " ... (537 letters, 197f5032f5fa6b2c)
+65: Board(bios_vendor: "Dell Inc.", bios_version: "A22", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latitude E65", board_maker: "", board_product: "058JJW", board_version: "A00", ... (538 letters, 938a8df036f116b5)
+66: Board(bios_vendor: "", bios_version: "1.2", bios_date: "", system_maker: "Caf?? Systems?L?d", system_product: "", board_maker: "Supermicro", board_product: "X13SAE", board_version: "", socket: "", cpu ... (895 letters, 8a88e0ced32edeaf)
+67: Board(bios_vendor: "Dell Inc.", bios_version: "", bios_date: "11/30/2018", system_maker: "Dell Inc.", system_product: "Latit)de E6530", board_maker: "", board_product: "058JJW", board_version: "A00",  ... (537 letters, e9c9dbe52c6626aa)
+68: Board(bios_vendor: "American Megatrends Inc.", bios_version: "2803", bios_date: "04/27/2022", system_maker: "", system_product: "", board_maker: "ASUSTeK COMPUTER INC.", board_product: "ROG STRIX B550 ... (820 letters, 7a0ac9a22b32c47c)
+69: ["system \"\", board \"\", BIOS \"\" (), socket \"\""]
+70: ["system \"\", board \"\", BIOS \"Dell Inc. A\" (), socket \"\""]
+71: ["system \"\", board \"\", BIOS \"Debian dist\" (), socket \"\""]
+72: ["system \"\", board \"\", BIOS \"Dell Inc. A22\" (11/), socket \"\""]
+73: ["system \"\", board \"\", BIOS \"Dell Inc. A22\" (11/30/), socket \"\""]
+74: ["system \"\", board \"\", BIOS \"Dell Inc. A22\" (11/30/2018), socket \"\""]
+75: ["system \"\", board \"\", BIOS \"Dell Inc. A22\" (11/30/2018c), socket \"\""]
+76: ["system \"Caf?? Systems?Ltd\", board \"Sup rmicro\", BIOS \"\" (), socket \"\""]
+77: ["system \"\", board \"\", BIOS \"Debian distribution of EDK I\" (), socket \"\""]
+78: ["system \"?ell Inc\", board \"\", BIOS \"Dell Inc. A22\" (11/30/2018), socket \"\""]
+79: ["system \"\", board \"\", BIOS \"Debian distribution of EDK II 2025.02-\" (), socket \"\""]
+80: ["system \"\", board \"\", BIOS \"American Megat?ends Inc. 2803\" (04/27/2022), socket \"\""]
+81: ["system \"\", board \"\", BIOS \"Award Software International, Inc. 6.00 P\" (), socket \"\""]
+82: ["system \"QEMU Standard PC (Q35 + ICH9, 2009)\", board \"\", BIOS \"CPU 0 pc-q35-9.2\" (), socket \"\""]
+83: ["system \"Dell Inc. Latitude E6530\", board \"Dell Inc. 058JJW A00\", BIOS \"Dell Inc. A22\" (C1/30/2018), socket \"SOCKET 0\"", "   : 8192 MiB DDR3 1600 MT/s (running at 1600),  "]
+84: Tables(kind: 0, place: 0, size: 0)
+85: Tables(kind: 3, place: 0, size: 20)
+86: Tables(kind: 3, place: 0, size: 100)
+87: Tables(kind: 3, place: 0, size: 100)
+88: Tables(kind: 3, place: 0, size: 100)
+89: Tables(kind: 3, place: 0, size: 100)
+90: Tables(kind: 0, place: 0, size: 0)
+91: Tables(kind: 3, place: 0, size: 667418724)
+92: Tables(kind: 0, place: 0, size: 0)
+93: Tables(kind: 0, place: 0, size: 0)
+94: Tables(kind: 0, place: 0, size: 0)
+95: Tables(kind: 0, place: 0, size: 0)
+96: Tables(kind: 0, place: 0, size: 0)
+97: Tables(kind: 0, place: 0, size: 0)
+98: Tables(kind: 3, place: 983060, size: 4660)
+99: Tables(kind: 2, place: 4096, size: 0)
+100: false
+101: false
+102: false
+103: false
+104: true
+105: false
+106: true
+107: false
+108: true
+109: false
+110: false
+111: false
+112: true
+113: true
+114: true
+115: true
+116: true
+117: true
+118: false

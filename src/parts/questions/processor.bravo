@@ -5,6 +5,20 @@ use "processor"
 
 function question_1()
     let given_1: Processors = Processors(
+        objects: 9,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: true,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: Processors = Processors(
         objects: 16,
         told: "_OSC",
         tables_loaded: 3,
@@ -17,86 +31,140 @@ function question_1()
     show "{said_here}"
 end
 
-function question_2()
-    let given_1: Processors = told_1()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
 function question_3()
-    let given_1: Processors = told_2()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_4()
-    let given_1: Processors = told_3()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_5()
-    let given_1: Processors = told_4()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_6()
-    let given_1: Processors = told_5()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_7()
-    let given_1: Processors = told_6()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_8()
-    let given_1: Processors = told_7()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_9()
-    let given_1: Processors = told_8()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_10()
-    let given_1: Processors = told_9()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_11()
-    let given_1: Processors = told_10()
-    let said_here = cap(given_1)
-    show "{said_here}"
-end
-
-function question_12()
     let given_1: Processors = Processors(
-        objects: 14,
+        objects: 4,
         told: "_OSC",
         tables_loaded: 0,
         speeds: [],
-        own_register: true,
-        allowed: 0,
-        idle: [
-            Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0),
-            Idle(class: 2, latency: 59, mw: 500, how: 0, hint: 0),
-            Idle(class: 3, latency: 80, mw: 250, how: 0, hint: 0),
-        ],
+        own_register: false,
+        allowed: 1,
+        idle: [],
     )
     let said_here = cap(given_1)
     show "{said_here}"
 end
 
+function question_4()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: Processors = Processors(
+        objects: 6,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: Processors = Processors(
+        objects: 12,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: Processors = Processors(
+        objects: 14,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: Processors = Processors(
+        objects: 0,
+        told: "_OSC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: false,
+        allowed: nothing,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 2,
+        speeds: [],
+        own_register: false,
+        allowed: 657676237,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: Processors = Processors(
+        objects: 15,
+        told: "_PDC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: true,
+        allowed: 1397960319,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: Processors = Processors(
+        objects: 5,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 1028567615,
+        idle: [],
+    )
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: Processors = told_1()
+    let said_here = cap(given_1)
+    show "{said_here}"
+end
+
 function question_13()
-    let given_1: Processors = told_11()
+    let given_1: Processors = told_2()
     let said_here = cap(given_1)
     show "{said_here}"
 end
@@ -105,15 +173,10 @@ function question_14()
     let given_1: Processors = Processors(
         objects: 9,
         told: "nothing to tell",
-        tables_loaded: 3,
-        speeds: [
-            Speed(mhz: 3100, mw: 30265, latency: 10, control: 16640),
-            Speed(mhz: 2995, mw: 28533, latency: 10, control: 16128),
-            Speed(mhz: 2731, mw: 14488, latency: 10, control: 15616),
-            Speed(mhz: 2628, mw: 27775, latency: 10, control: 15360),
-        ],
-        own_register: true,
-        allowed: nothing,
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
         idle: [],
     )
     let said_here = cap(given_1)
@@ -121,37 +184,64 @@ function question_14()
 end
 
 function question_15()
-    let given_1: Processors = told_12()
+    let given_1: Processors = Processors(
+        objects: 9,
+        told: "nothing to tell",
+        tables_loaded: 1,
+        speeds: [Speed(mhz: 3000, mw: 25676, latency: 10, control: 16384)],
+        own_register: true,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = cap(given_1)
     show "{said_here}"
 end
 
 function question_16()
-    let given_1: whole = 0
-    let given_2: whole = 0
-    let given_3: whole = 0
-    let said_here = capabilities(given_1, given_2, given_3)
+    let given_1: Processors = Processors(
+        objects: 8,
+        told: "_PDC",
+        tables_loaded: 2,
+        speeds: [],
+        own_register: true,
+        allowed: nothing,
+        idle: [
+            Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0),
+            Idle(class: 2, latency: 59, mw: 500, how: 2, hint: 0),
+        ],
+    )
+    let said_here = cap(given_1)
     show "{said_here}"
 end
 
 function question_17()
-    let given_1: whole = 8
-    let given_2: whole = 0
-    let given_3: whole = 0
-    let said_here = capabilities(given_1, given_2, given_3)
+    let given_1: Processors = told_3()
+    let said_here = cap(given_1)
     show "{said_here}"
 end
 
 function question_18()
-    let given_1: whole = 0
-    let given_2: whole = 0
-    let given_3: whole = 128
-    let said_here = capabilities(given_1, given_2, given_3)
+    let given_1: Processors = Processors(
+        objects: 15,
+        told: "_OSC",
+        tables_loaded: 1,
+        speeds: [
+            Speed(mhz: 3300, mw: 27984, latency: 10, control: 17152),
+            Speed(mhz: 3034, mw: 6101, latency: 10, control: 441),
+            Speed(mhz: 2727, mw: 19018, latency: 10, control: 15616),
+            Speed(mhz: 2289, mw: 25375, latency: 10, control: 14336),
+            Speed(mhz: 1536, mw: 14018, latency: 10, control: 3233),
+        ],
+        own_register: true,
+        allowed: 1,
+        idle: [],
+    )
+    let said_here = cap(given_1)
     show "{said_here}"
 end
 
 function question_19()
-    let given_1: whole = 128
+    let given_1: whole = 0
     let given_2: whole = 0
     let given_3: whole = 0
     let said_here = capabilities(given_1, given_2, given_3)
@@ -159,7 +249,7 @@ function question_19()
 end
 
 function question_20()
-    let given_1: whole = 136
+    let given_1: whole = 8
     let given_2: whole = 0
     let given_3: whole = 0
     let said_here = capabilities(given_1, given_2, given_3)
@@ -168,15 +258,15 @@ end
 
 function question_21()
     let given_1: whole = 0
-    let given_2: whole = 4194304
-    let given_3: whole = 0
+    let given_2: whole = 0
+    let given_3: whole = 128
     let said_here = capabilities(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_22()
-    let given_1: whole = 136
-    let given_2: whole = 4194304
+    let given_1: whole = 128
+    let given_2: whole = 0
     let given_3: whole = 0
     let said_here = capabilities(given_1, given_2, given_3)
     show "{said_here}"
@@ -184,61 +274,107 @@ end
 
 function question_23()
     let given_1: whole = 136
+    let given_2: whole = 0
+    let given_3: whole = 0
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: whole = 8
+    let given_2: whole = 0
+    let given_3: whole = 128
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: whole = 128
+    let given_2: whole = 0
+    let given_3: whole = 128
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: whole = 136
+    let given_2: whole = 0
+    let given_3: whole = 128
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: whole = 0
+    let given_2: whole = 4194304
+    let given_3: whole = 0
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: whole = 8
+    let given_2: whole = 4194304
+    let given_3: whole = 0
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 0
     let given_2: whole = 4194304
     let given_3: whole = 128
     let said_here = capabilities(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_24()
-    let given_1: whole = 1773334462
-    let given_2: whole = 670016993
-    let given_3: whole = 119612138
-    let said_here = capabilities(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: whole = 539497477
-    let given_2: whole = 708306285
-    let given_3: whole = 3807998439
-    let said_here = capabilities(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: whole = 1285836832
-    let given_2: whole = 338497664
-    let given_3: whole = 1980983969
-    let said_here = capabilities(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: whole = 1404635375
-    let given_2: whole = 507355454
-    let given_3: whole = 2662749692
-    let said_here = capabilities(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: whole = 159297345
-    let given_2: whole = 3750863455
-    let given_3: whole = 3116103387
-    let said_here = capabilities(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: whole = 3951452549
-    let given_2: whole = 3891637254
-    let given_3: whole = 4184704734
-    let said_here = capabilities(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
 function question_30()
+    let given_1: whole = 128
+    let given_2: whole = 4194304
+    let given_3: whole = 0
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 136
+    let given_2: whole = 4194304
+    let given_3: whole = 0
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 128
+    let given_2: whole = 4194304
+    let given_3: whole = 128
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: whole = 56554279
+    let given_2: whole = 3800196865
+    let given_3: whole = 975209359
+    let said_here = capabilities(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: Processors = Processors(
+        objects: 9,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: true,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_35()
     let given_1: Processors = Processors(
         objects: 16,
         told: "_OSC",
@@ -252,73 +388,151 @@ function question_30()
     show "{said_here}"
 end
 
-function question_31()
-    let given_1: Processors = told_1()
-    let said_here = deepest_mwait(given_1)
-    show "{said_here}"
-end
-
-function question_32()
-    let given_1: Processors = told_2()
-    let said_here = deepest_mwait(given_1)
-    show "{said_here}"
-end
-
-function question_33()
-    let given_1: Processors = told_3()
-    let said_here = deepest_mwait(given_1)
-    show "{said_here}"
-end
-
-function question_34()
-    let given_1: Processors = told_4()
-    let said_here = deepest_mwait(given_1)
-    show "{said_here}"
-end
-
-function question_35()
-    let given_1: Processors = told_5()
-    let said_here = deepest_mwait(given_1)
-    show "{said_here}"
-end
-
 function question_36()
-    let given_1: Processors = told_6()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
     let said_here = deepest_mwait(given_1)
     show "{said_here}"
 end
 
 function question_37()
-    let given_1: Processors = told_7()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = deepest_mwait(given_1)
     show "{said_here}"
 end
 
 function question_38()
-    let given_1: Processors = told_8()
+    let given_1: Processors = Processors(
+        objects: 6,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = deepest_mwait(given_1)
     show "{said_here}"
 end
 
 function question_39()
-    let given_1: Processors = told_9()
+    let given_1: Processors = Processors(
+        objects: 12,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
     let said_here = deepest_mwait(given_1)
     show "{said_here}"
 end
 
 function question_40()
-    let given_1: Processors = told_10()
+    let given_1: Processors = Processors(
+        objects: 14,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = deepest_mwait(given_1)
     show "{said_here}"
 end
 
 function question_41()
-    let given_1: Processors = told_11()
+    let given_1: Processors = Processors(
+        objects: 0,
+        told: "_OSC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: false,
+        allowed: nothing,
+        idle: [],
+    )
     let said_here = deepest_mwait(given_1)
     show "{said_here}"
 end
 
 function question_42()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 2,
+        speeds: [],
+        own_register: false,
+        allowed: 657676237,
+        idle: [],
+    )
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: Processors = Processors(
+        objects: 15,
+        told: "_PDC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: true,
+        allowed: 1397960319,
+        idle: [],
+    )
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: Processors = Processors(
+        objects: 5,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 1028567615,
+        idle: [],
+    )
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: Processors = told_1()
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: Processors = told_4()
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: Processors = told_3()
+    let said_here = deepest_mwait(given_1)
+    show "{said_here}"
+end
+
+function question_48()
     let given_1: Processors = Processors(
         objects: 0,
         told: "nothing to tell",
@@ -341,7 +555,21 @@ function question_42()
     show "{said_here}"
 end
 
-function question_43()
+function question_49()
+    let given_1: Processors = Processors(
+        objects: 9,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: true,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_50()
     let given_1: Processors = Processors(
         objects: 16,
         told: "_OSC",
@@ -355,104 +583,191 @@ function question_43()
     show "{said_here}"
 end
 
-function question_44()
-    let given_1: Processors = told_1()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
-function question_45()
-    let given_1: Processors = told_13()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
-function question_46()
-    let given_1: Processors = told_2()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
-function question_47()
-    let given_1: Processors = told_3()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
-function question_48()
-    let given_1: Processors = told_14()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
-function question_49()
-    let given_1: Processors = told_4()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: Processors = told_5()
-    let said_here = describe(given_1)
-    show "{said_here}"
-end
-
 function question_51()
-    let given_1: Processors = told_6()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_52()
-    let given_1: Processors = told_7()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_53()
-    let given_1: Processors = told_8()
+    let given_1: Processors = Processors(
+        objects: 6,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_54()
-    let given_1: Processors = told_9()
+    let given_1: Processors = Processors(
+        objects: 12,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_55()
-    let given_1: Processors = told_10()
+    let given_1: Processors = Processors(
+        objects: 14,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_56()
-    let given_1: Processors = told_11()
+    let given_1: Processors = Processors(
+        objects: 0,
+        told: "_OSC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: false,
+        allowed: nothing,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_57()
-    let given_1: Processors = told_12()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 2,
+        speeds: [],
+        own_register: false,
+        allowed: 657676237,
+        idle: [],
+    )
     let said_here = describe(given_1)
     show "{said_here}"
 end
 
 function question_58()
     let given_1: Processors = Processors(
+        objects: 15,
+        told: "_PDC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: true,
+        allowed: 1397960319,
+        idle: [],
+    )
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: Processors = Processors(
+        objects: 5,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 1028567615,
+        idle: [],
+    )
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: Processors = told_1()
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: Processors = told_2()
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: Processors = Processors(
+        objects: 8,
+        told: "_OSC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: true,
+        allowed: 0,
+        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 3, hint: 152)],
+    )
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: Processors = told_5()
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: Processors = told_4()
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: Processors = told_3()
+    let said_here = describe(given_1)
+    show "{said_here}"
+end
+
+function question_66()
+    let long_1: list of Speed = [
+        Speed(mhz: 3000, mw: 33559, latency: 10, control: 16384),
+        Speed(mhz: 2816, mw: 5163, latency: 10, control: 15872),
+        Speed(mhz: 2487, mw: 29652, latency: 10, control: 14848),
+        Speed(mhz: 2335, mw: 31685, latency: 10, control: 14592),
+        Speed(mhz: 2086, mw: 15493, latency: 10, control: 13824),
+        Speed(mhz: 1838, mw: 0, latency: 10, control: 13312),
+        Speed(mhz: 1391, mw: 15590, latency: 10, control: 12032),
+    ]
+    let given_1: Processors = Processors(
         objects: 13,
         told: "_OSC",
         tables_loaded: 1,
-        speeds: [
-            Speed(mhz: 3000, mw: 33559, latency: 10, control: 16384),
-            Speed(mhz: 2816, mw: 5163, latency: 10, control: 15872),
-            Speed(mhz: 2487, mw: 29652, latency: 10, control: 14848),
-            Speed(mhz: 2335, mw: 31685, latency: 10, control: 14592),
-            Speed(mhz: 2086, mw: 15493, latency: 10, control: 13824),
-            Speed(mhz: 1838, mw: 0, latency: 10, control: 13312),
-            Speed(mhz: 1391, mw: 15590, latency: 10, control: 12032),
-        ],
+        speeds: long_1,
         own_register: false,
         allowed: nothing,
         idle: [
@@ -466,21 +781,22 @@ function question_58()
     show "{said_here}"
 end
 
-function question_59()
+function question_67()
+    let long_1: list of Speed = [
+        Speed(mhz: 3300, mw: 10120, latency: 10, control: 17152),
+        Speed(mhz: 3031, mw: 5381, latency: 10, control: 16384),
+        Speed(mhz: 2714, mw: 16020, latency: 10, control: 15616),
+        Speed(mhz: 2513, mw: 23276, latency: 165, control: 15104),
+        Speed(mhz: 2122, mw: 26588, latency: 10, control: 14080),
+        Speed(mhz: 1918, mw: 25449, latency: 10, control: 13568),
+        Speed(mhz: 1736, mw: 29084, latency: 10, control: 13056),
+        Speed(mhz: 1387, mw: 16718, latency: 10, control: 12032),
+    ]
     let given_1: Processors = Processors(
         objects: 4,
         told: "_PDC",
         tables_loaded: 2,
-        speeds: [
-            Speed(mhz: 3300, mw: 10120, latency: 10, control: 17152),
-            Speed(mhz: 3031, mw: 5381, latency: 10, control: 16384),
-            Speed(mhz: 2714, mw: 16020, latency: 10, control: 15616),
-            Speed(mhz: 2513, mw: 23276, latency: 165, control: 15104),
-            Speed(mhz: 2122, mw: 26588, latency: 10, control: 14080),
-            Speed(mhz: 1918, mw: 25449, latency: 10, control: 13568),
-            Speed(mhz: 1736, mw: 29084, latency: 10, control: 13056),
-            Speed(mhz: 1387, mw: 16718, latency: 10, control: 12032),
-        ],
+        speeds: long_1,
         own_register: true,
         allowed: 1591311461,
         idle: [
@@ -494,19 +810,34 @@ function question_59()
     show "{said_here}"
 end
 
-function question_60()
+function question_68()
     let given_1: list of Entry = []
     let said_here = idle(given_1)
     show "{said_here}"
 end
 
-function question_61()
+function question_69()
     let given_1: list of Entry = [Entry(package: false, items: [])]
     let said_here = idle(given_1)
     show "{said_here}"
 end
 
-function question_62()
+function question_70()
+    let given_1: list of Entry = [Entry(package: false, items: []), Entry(package: true, items: [])]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_71()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(package: false, items: []),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_72()
     let given_1: list of Entry = [
         Entry(package: false, items: []),
         Entry(
@@ -524,7 +855,7 @@ function question_62()
     show "{said_here}"
 end
 
-function question_63()
+function question_73()
     let given_1: list of Entry = [
         Entry(package: false, items: []),
         Entry(
@@ -532,7 +863,144 @@ function question_63()
             items: [
                 Item(
                     number: nothing,
-                    buffer: [130, 12, 0, 1, 1, 0, 0, 64, 1, 0, 0, 0, 0, 0, 0, 121, 0],
+                    buffer: [130, 12, 0, 127, 8, 0, 0, 80, 1, 0, 0, 0, 0, 0, 0, 121, 0],
+                ),
+                Item(number: 1, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_74()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 969, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_75()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: nothing, buffer: []),
+                Item(number: 2925, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_76()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: nothing, buffer: [130, 12]),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_77()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: nothing, buffer: [130, 12, 0]),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_78()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: nothing, buffer: [130, 12, 0, 0, 2]),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: nothing, buffer: [130, 12, 0, 1, 1, 2]),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: nothing, buffer: [130, 12, 0, 127, 2, 2, 0, 1]),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1, buffer: nothing),
+                Item(number: 1000, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = idle(given_1)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(
+                    number: nothing,
+                    buffer: [134, 12, 0, 1, 8, 2, 0, 64, 1, 0, 0, 0, 0, 0, 0, 121, 0],
                 ),
                 Item(number: 1, buffer: nothing),
                 Item(number: 1, buffer: nothing),
@@ -544,19 +1012,20 @@ function question_63()
     show "{said_here}"
 end
 
-function question_64()
+function question_82()
     let given_1: list of Entry = [
+        Entry(package: false, items: []),
         Entry(package: false, items: []),
         Entry(
             package: true,
             items: [
                 Item(
                     number: nothing,
-                    buffer: [130, 12, 0, 1, 1, 2, 0, 86, 4, 0, 0, 0, 0, 0, 0, 121, 0],
+                    buffer: [130, 12, 0, 127, 1, 2, 3, 160, 0, 0, 0, 0, 0, 0, 0, 121, 0],
                 ),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1000, buffer: nothing),
+                Item(number: 2, buffer: nothing),
+                Item(number: 59, buffer: nothing),
+                Item(number: 500, buffer: nothing),
             ],
         ),
     ]
@@ -564,7 +1033,7 @@ function question_64()
     show "{said_here}"
 end
 
-function question_65()
+function question_83()
     let given_1: list of Entry = [
         Entry(package: false, items: []),
         Entry(
@@ -572,137 +1041,11 @@ function question_65()
             items: [
                 Item(
                     number: nothing,
-                    buffer: [130, 12, 0, 127, 8, 2, 3, 12, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                    buffer: [130, 12, 0, 0, 2, 2, 0, 241, 163, 252, 2, 152, 50, 195, 184, 121, 0],
                 ),
                 Item(number: 1, buffer: nothing),
                 Item(number: 1, buffer: nothing),
                 Item(number: 1000, buffer: nothing),
-            ],
-        ),
-    ]
-    let said_here = idle(given_1)
-    show "{said_here}"
-end
-
-function question_66()
-    let given_1: list of Entry = [
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 127, 1, 2, 0, 133, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1000, buffer: nothing),
-            ],
-        ),
-    ]
-    let said_here = idle(given_1)
-    show "{said_here}"
-end
-
-function question_67()
-    let given_1: list of Entry = [
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 0, 8, 0, 3, 83, 12, 139, 123, 233, 135, 255, 50, 121, 0],
-                ),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1000, buffer: nothing),
-            ],
-        ),
-    ]
-    let said_here = idle(given_1)
-    show "{said_here}"
-end
-
-function question_68()
-    let given_1: list of Entry = [
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 0, 1, 1, 0, 80, 1, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1, buffer: nothing),
-                Item(number: 410909063948129573, buffer: nothing),
-            ],
-        ),
-    ]
-    let said_here = idle(given_1)
-    show "{said_here}"
-end
-
-function question_69()
-    let given_1: list of Entry = [
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 127, 1, 1, 0, 80, 1, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1000, buffer: nothing),
-            ],
-        ),
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 1, 2, 1, 0, 197, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
-                Item(number: 3, buffer: nothing),
-                Item(number: 80, buffer: nothing),
-                Item(number: 250, buffer: nothing),
-            ],
-        ),
-    ]
-    let said_here = idle(given_1)
-    show "{said_here}"
-end
-
-function question_70()
-    let given_1: list of Entry = [
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 0, 8, 1, 3, 64, 1, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1, buffer: nothing),
-                Item(number: 1000, buffer: nothing),
-            ],
-        ),
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 1, 1, 2, 0, 42, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
-                Item(number: 4633, buffer: nothing),
-                Item(number: 80, buffer: nothing),
-                Item(number: 250, buffer: nothing),
             ],
         ),
         Entry(package: true, items: []),
@@ -711,13 +1054,13 @@ function question_70()
     show "{said_here}"
 end
 
-function question_71()
+function question_84()
     let given_1: list of Entry = [
         Entry(package: false, items: []),
         Entry(
             package: true,
             items: [
-                Item(number: nothing, buffer: [130, 12, 0, 127, 1, 2, 3, 162, 4, 0, 0, 0, 0]),
+                Item(number: -297149984371388159, buffer: nothing),
                 Item(number: 1, buffer: nothing),
                 Item(number: 1, buffer: nothing),
                 Item(number: 1000, buffer: nothing),
@@ -728,20 +1071,11 @@ function question_71()
             items: [
                 Item(
                     number: nothing,
-                    buffer: [130, 12, 0, 0, 2, 1, 3, 233, 4, 0, 0, 0, 0, 0, 0, 121, 0],
+                    buffer: [130, 12, 0, 127, 8, 0, 3, 52, 0, 0, 0, 0, 0, 0, 0, 121, 0],
                 ),
                 Item(number: 2, buffer: nothing),
                 Item(number: 59, buffer: nothing),
                 Item(number: 500, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(
-                    number: nothing,
-                    buffer: [130, 12, 0, 0, 2, 0, 0, 66, 4, 0, 0, 0, 0, 0, 0, 121, 0],
-                ),
             ],
         ),
     ]
@@ -749,7 +1083,7 @@ function question_71()
     show "{said_here}"
 end
 
-function question_72()
+function question_85()
     let given_1: list of Entry = [
         Entry(package: false, items: []),
         Entry(
@@ -757,7 +1091,7 @@ function question_72()
             items: [
                 Item(
                     number: nothing,
-                    buffer: [134, 12, 0, 127, 1, 0, 0, 207, 147, 114, 35, 39, 217, 57, 82, 121, 0],
+                    buffer: [130, 12, 0, 1, 2, 1, 3, 232, 4, 0, 0, 0, 0, 0, 0, 121, 0],
                 ),
                 Item(number: 1, buffer: nothing),
                 Item(number: 1, buffer: nothing),
@@ -767,10 +1101,10 @@ function question_72()
         Entry(
             package: true,
             items: [
-                Item(number: 4453, buffer: nothing),
-                Item(number: 2, buffer: nothing),
-                Item(number: 59, buffer: nothing),
-                Item(number: 500, buffer: nothing),
+                Item(
+                    number: nothing,
+                    buffer: [130, 12, 0, 127, 1, 1, 3, 111, 144, 37, 22, 171, 36, 240, 188, 121, 0],
+                ),
             ],
         ),
         Entry(
@@ -778,7 +1112,7 @@ function question_72()
             items: [
                 Item(
                     number: nothing,
-                    buffer: [130, 12, 0, 127, 1, 0, 3, 128, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                    buffer: [130, 12, 0, 127, 1, 1, 3, 6, 40, 105, 220, 70, 165, 70, 5, 121, 0],
                 ),
                 Item(number: 3, buffer: nothing),
                 Item(number: 80, buffer: nothing),
@@ -788,7 +1122,7 @@ function question_72()
         Entry(
             package: true,
             items: [
-                Item(number: nothing, buffer: [130, 12, 0, 127, 8]),
+                Item(number: nothing, buffer: [130, 12, 0, 1, 8, 2, 0, 73]),
                 Item(number: 3, buffer: nothing),
                 Item(number: 104, buffer: nothing),
                 Item(number: 0, buffer: nothing),
@@ -799,7 +1133,21 @@ function question_72()
     show "{said_here}"
 end
 
-function question_73()
+function question_86()
+    let given_1: Processors = Processors(
+        objects: 9,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: true,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_87()
     let given_1: Processors = Processors(
         objects: 16,
         told: "_OSC",
@@ -813,97 +1161,225 @@ function question_73()
     show "{said_here}"
 end
 
-function question_74()
+function question_88()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_89()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_90()
+    let given_1: Processors = Processors(
+        objects: 6,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_91()
+    let given_1: Processors = Processors(
+        objects: 12,
+        told: "_OSC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 1,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_92()
+    let given_1: Processors = Processors(
+        objects: 14,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [],
+        own_register: false,
+        allowed: 0,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_93()
+    let given_1: Processors = Processors(
+        objects: 0,
+        told: "_OSC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: false,
+        allowed: nothing,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_94()
+    let given_1: Processors = Processors(
+        objects: 4,
+        told: "_OSC",
+        tables_loaded: 2,
+        speeds: [],
+        own_register: false,
+        allowed: 657676237,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_95()
+    let given_1: Processors = Processors(
+        objects: 15,
+        told: "_PDC",
+        tables_loaded: 1,
+        speeds: [],
+        own_register: true,
+        allowed: 1397960319,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_96()
+    let given_1: Processors = Processors(
+        objects: 5,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [],
+        own_register: false,
+        allowed: 1028567615,
+        idle: [],
+    )
+    let said_here = now(given_1)
+    show "{said_here}"
+end
+
+function question_97()
     let given_1: Processors = told_1()
     let said_here = now(given_1)
     show "{said_here}"
 end
 
-function question_75()
-    let given_1: Processors = told_13()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_76()
+function question_98()
     let given_1: Processors = told_2()
     let said_here = now(given_1)
     show "{said_here}"
 end
 
-function question_77()
-    let given_1: Processors = told_3()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_78()
-    let given_1: Processors = told_14()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_79()
-    let given_1: Processors = told_4()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_80()
+function question_99()
     let given_1: Processors = told_5()
     let said_here = now(given_1)
     show "{said_here}"
 end
 
-function question_81()
-    let given_1: Processors = told_6()
+function question_100()
+    let given_1: Processors = Processors(
+        objects: 9,
+        told: "_PDC",
+        tables_loaded: 0,
+        speeds: [Speed(mhz: 3500, mw: 26216, latency: 10, control: 17664)],
+        own_register: false,
+        allowed: nothing,
+        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0)],
+    )
     let said_here = now(given_1)
     show "{said_here}"
 end
 
-function question_82()
-    let given_1: Processors = told_7()
+function question_101()
+    let given_1: Processors = told_4()
     let said_here = now(given_1)
     show "{said_here}"
 end
 
-function question_83()
-    let given_1: Processors = told_8()
+function question_102()
+    let given_1: Processors = told_3()
     let said_here = now(given_1)
     show "{said_here}"
 end
 
-function question_84()
-    let given_1: Processors = told_9()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_85()
-    let given_1: Processors = told_10()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_86()
-    let given_1: Processors = told_11()
-    let said_here = now(given_1)
-    show "{said_here}"
-end
-
-function question_87()
+function question_103()
     let given_1: Entry = Entry(package: true, items: [])
     let said_here = own_register(given_1)
     show "{said_here}"
 end
 
-function question_88()
+function question_104()
     let given_1: Entry = Entry(package: false, items: [])
     let said_here = own_register(given_1)
     show "{said_here}"
 end
 
-function question_89()
+function question_105()
+    let given_1: Entry = Entry(
+        package: true,
+        items: [
+            Item(number: 5, buffer: nothing),
+            Item(number: nothing, buffer: [130, 12, 0, 127, 1, 2, 3]),
+        ],
+    )
+    let said_here = own_register(given_1)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: Entry = Entry(
+        package: true,
+        items: [
+            Item(number: 5, buffer: nothing),
+            Item(number: nothing, buffer: [130, 12, 0, 1, 1, 2, 0, 5, 124, 97, 83]),
+        ],
+    )
+    let said_here = own_register(given_1)
+    show "{said_here}"
+end
+
+function question_107()
+    let given_1: Entry = Entry(
+        package: true,
+        items: [
+            Item(number: 5, buffer: nothing),
+            Item(number: nothing, buffer: [130, 12, 0, 127, 1, 1, 0, 224, 0, 0, 0]),
+        ],
+    )
+    let said_here = own_register(given_1)
+    show "{said_here}"
+end
+
+function question_108()
     let given_1: Entry = Entry(
         package: true,
         items: [
@@ -915,7 +1391,49 @@ function question_89()
     show "{said_here}"
 end
 
-function question_90()
+function question_109()
+    let given_1: Entry = Entry(
+        package: true,
+        items: [
+            Item(number: 5, buffer: nothing),
+            Item(number: nothing, buffer: [130, 12, 0, 0, 1, 2, 0, 0, 1, 0, 0, 0, 0, 0, 0, 121, 0]),
+        ],
+    )
+    let said_here = own_register(given_1)
+    show "{said_here}"
+end
+
+function question_110()
+    let given_1: Entry = Entry(
+        package: true,
+        items: [
+            Item(number: 5, buffer: nothing),
+            Item(
+                number: nothing,
+                buffer: [130, 12, 0, 0, 1, 1, 0, 25, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+            ),
+        ],
+    )
+    let said_here = own_register(given_1)
+    show "{said_here}"
+end
+
+function question_111()
+    let given_1: Entry = Entry(
+        package: true,
+        items: [
+            Item(number: 5, buffer: nothing),
+            Item(
+                number: nothing,
+                buffer: [130, 12, 0, 0, 2, 2, 0, 78, 4, 0, 0, 0, 0, 0, 0, 121, 0],
+            ),
+        ],
+    )
+    let said_here = own_register(given_1)
+    show "{said_here}"
+end
+
+function question_112()
     let given_1: Entry = Entry(
         package: true,
         items: [
@@ -930,14 +1448,14 @@ function question_90()
     show "{said_here}"
 end
 
-function question_91()
+function question_113()
     let given_1: Entry = Entry(
         package: true,
         items: [
             Item(number: 5, buffer: nothing),
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 127, 2, 2, 3, 0, 1, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [130, 12, 0, 1, 1, 2, 3, 45, 4, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
         ],
     )
@@ -945,14 +1463,14 @@ function question_91()
     show "{said_here}"
 end
 
-function question_92()
+function question_114()
     let given_1: Entry = Entry(
         package: true,
         items: [
             Item(number: 5, buffer: nothing),
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 127, 8, 2, 0, 16, 1, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [130, 12, 0, 1, 1, 2, 3, 48, 1, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
         ],
     )
@@ -960,14 +1478,14 @@ function question_92()
     show "{said_here}"
 end
 
-function question_93()
+function question_115()
     let given_1: Entry = Entry(
         package: true,
         items: [
             Item(number: 5, buffer: nothing),
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 127, 1, 2, 3, 208, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [130, 12, 0, 1, 8, 1, 3, 80, 1, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
         ],
     )
@@ -975,14 +1493,14 @@ function question_93()
     show "{said_here}"
 end
 
-function question_94()
+function question_116()
     let given_1: Entry = Entry(
         package: true,
         items: [
             Item(number: 5, buffer: nothing),
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 127, 2, 2, 0, 205, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [134, 12, 0, 0, 2, 0, 0, 48, 1, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
         ],
     )
@@ -990,14 +1508,14 @@ function question_94()
     show "{said_here}"
 end
 
-function question_95()
+function question_117()
     let given_1: Entry = Entry(
         package: true,
         items: [
-            Item(number: nothing, buffer: [130, 12, 0, 127, 2, 1, 3, 184]),
+            Item(number: 5, buffer: nothing),
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 127, 1, 2, 0, 62, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [130, 12, 0, 0, 1, 0, 3, 128, 0, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
         ],
     )
@@ -1005,14 +1523,14 @@ function question_95()
     show "{said_here}"
 end
 
-function question_96()
+function question_118()
     let given_1: Entry = Entry(
         package: true,
         items: [
-            Item(number: nothing, buffer: [130, 12, 0, 127, 1, 2, 0, 127, 0, 0, 0, 0]),
+            Item(number: nothing, buffer: []),
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 127, 8, 2, 3, 144, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [130, 12, 0, 0, 2, 2, 3, 32, 1, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
         ],
     )
@@ -1020,160 +1538,137 @@ function question_96()
     show "{said_here}"
 end
 
-function question_97()
-    let given_1: Entry = Entry(
-        package: true,
-        items: [
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 0, 8, 2, 0, 238, 175, 101, 221, 117, 231, 93, 232, 121, 0],
-            ),
-            Item(number: nothing, buffer: [130, 12, 0, 0, 1, 2, 0, 65, 0, 0, 0, 0, 0]),
-        ],
-    )
-    let said_here = own_register(given_1)
-    show "{said_here}"
-end
-
-function question_98()
+function question_119()
     let given_1: Entry = Entry(
         package: true,
         items: [
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 0, 1, 1, 3, 44, 4, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [130, 12, 0, 127, 1, 2, 0, 41, 4, 0, 0, 0, 0, 0, 0, 121, 0],
             ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 127, 8, 0, 0, 71, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
+            Item(number: nothing, buffer: []),
         ],
     )
     let said_here = own_register(given_1)
     show "{said_here}"
 end
 
-function question_99()
+function question_120()
     let given_1: Entry = Entry(
         package: true,
         items: [
             Item(
                 number: nothing,
-                buffer: [130, 12, 0, 0, 8, 1, 3, 240, 0, 0, 0, 0, 0, 0, 0, 121, 0],
+                buffer: [134, 12, 0, 1, 2, 1, 0, 143, 47, 198, 193, 201, 117, 221, 243, 121, 0],
             ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 0, 8, 2, 3, 224, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
+            Item(number: nothing, buffer: [130, 12, 0, 127, 8, 0, 3, 206]),
         ],
     )
     let said_here = own_register(given_1)
     show "{said_here}"
 end
 
-function question_100()
-    let given_1: Entry = Entry(
-        package: true,
-        items: [
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 127, 8, 2, 3, 0, 1, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 1, 2, 2, 0, 121, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-        ],
-    )
-    let said_here = own_register(given_1)
-    show "{said_here}"
-end
-
-function question_101()
-    let given_1: Entry = Entry(
-        package: true,
-        items: [
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 0, 1, 2, 3, 55, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 127, 2, 2, 0, 112, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-        ],
-    )
-    let said_here = own_register(given_1)
-    show "{said_here}"
-end
-
-function question_102()
-    let given_1: Entry = Entry(
-        package: true,
-        items: [
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 0, 8, 2, 0, 131, 4, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 127, 1, 1, 0, 153, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-        ],
-    )
-    let said_here = own_register(given_1)
-    show "{said_here}"
-end
-
-function question_103()
-    let given_1: Entry = Entry(
-        package: true,
-        items: [
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 127, 2, 2, 3, 208, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 0, 1, 2, 3, 106, 0, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-        ],
-    )
-    let said_here = own_register(given_1)
-    show "{said_here}"
-end
-
-function question_104()
-    let given_1: Entry = Entry(
-        package: true,
-        items: [
-            Item(
-                number: nothing,
-                buffer: [134, 12, 0, 127, 2, 2, 0, 133, 147, 81, 140, 104, 0, 246, 120, 121, 0],
-            ),
-            Item(
-                number: nothing,
-                buffer: [130, 12, 0, 127, 8, 2, 0, 64, 1, 0, 0, 0, 0, 0, 0, 121, 0],
-            ),
-        ],
-    )
-    let said_here = own_register(given_1)
-    show "{said_here}"
-end
-
-function question_105()
+function question_121()
     let given_1: list of Entry = []
     let said_here = speeds(given_1)
     show "{said_here}"
 end
 
-function question_106()
+function question_122()
+    let given_1: list of Entry = [Entry(package: false, items: [])]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_123()
+    let given_1: list of Entry = [
+        Entry(package: false, items: []),
+        Entry(package: false, items: []),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_124()
+    let given_1: list of Entry = [
+        Entry(package: true, items: [Item(number: 3100, buffer: nothing)]),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_125()
+    let given_1: list of Entry = [
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3000, buffer: nothing),
+                Item(number: 25376, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_126()
+    let given_1: list of Entry = [
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3100, buffer: nothing),
+                Item(number: 15808, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_127()
+    let given_1: list of Entry = [
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3200, buffer: nothing),
+                Item(number: 29912, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+            ],
+        ),
+        Entry(package: true, items: [Item(number: 2886, buffer: nothing)]),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_128()
+    let given_1: list of Entry = [
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3100, buffer: nothing),
+                Item(number: 32014, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 16640, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_129()
     let given_1: list of Entry = [
         Entry(
             package: true,
             items: [
                 Item(number: 3400, buffer: nothing),
-                Item(number: 10795, buffer: nothing),
+                Item(number: 9092, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 17408, buffer: nothing),
@@ -1185,13 +1680,13 @@ function question_106()
     show "{said_here}"
 end
 
-function question_107()
+function question_130()
     let given_1: list of Entry = [
         Entry(
             package: true,
             items: [
                 Item(number: 3500, buffer: nothing),
-                Item(number: 16185, buffer: nothing),
+                Item(number: 8055, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 17664, buffer: nothing),
@@ -1203,17 +1698,17 @@ function question_107()
     show "{said_here}"
 end
 
-function question_108()
+function question_131()
     let given_1: list of Entry = [
         Entry(
             package: true,
             items: [
-                Item(number: 3500, buffer: nothing),
-                Item(number: 26216, buffer: nothing),
+                Item(number: 2900, buffer: nothing),
+                Item(number: 16342, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 10, buffer: nothing),
-                Item(number: 17664, buffer: nothing),
-                Item(number: 17664, buffer: nothing),
+                Item(number: 16128, buffer: nothing),
+                Item(number: 16128, buffer: nothing),
             ],
         ),
     ]
@@ -1221,67 +1716,106 @@ function question_108()
     show "{said_here}"
 end
 
-function question_109()
+function question_132()
     let given_1: list of Entry = [
-        Entry(
-            package: true,
-            items: [
-                Item(number: 3000, buffer: nothing),
-                Item(number: 29815, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 16384, buffer: nothing),
-                Item(number: 16384, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2699, buffer: nothing),
-                Item(number: 9101, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 15360, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2413, buffer: nothing),
-                Item(number: 15139, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 14848, buffer: nothing),
-                Item(number: 14848, buffer: nothing),
-            ],
-        ),
         Entry(package: true, items: []),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3275, buffer: nothing),
+                Item(number: 18800, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 16896, buffer: nothing),
+                Item(number: 16896, buffer: nothing),
+            ],
+        ),
     ]
     let said_here = speeds(given_1)
     show "{said_here}"
 end
 
-function question_110()
+function question_133()
     let given_1: list of Entry = [
-        Entry(package: false, items: []),
-        Entry(package: false, items: []),
         Entry(
             package: true,
             items: [
-                Item(number: 3000, buffer: nothing),
-                Item(number: 11910, buffer: nothing),
+                Item(number: 3600, buffer: nothing),
+                Item(number: 22508, buffer: nothing),
+                Item(number: nothing, buffer: [1, 2]),
+                Item(number: 10, buffer: nothing),
+                Item(number: 17920, buffer: nothing),
+                Item(number: 17920, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3352, buffer: nothing),
+                Item(number: 7155, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 10, buffer: nothing),
-                Item(number: 16384, buffer: nothing),
-                Item(number: 16384, buffer: nothing),
+                Item(number: 17152, buffer: nothing),
+                Item(number: 17152, buffer: nothing),
             ],
         ),
         Entry(package: false, items: []),
         Entry(
             package: true,
             items: [
-                Item(number: 2657, buffer: nothing),
-                Item(number: 14718, buffer: nothing),
+                Item(number: 3013, buffer: nothing),
+                Item(number: 16170, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 16384, buffer: nothing),
+                Item(number: 16384, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 2648, buffer: nothing),
+                Item(number: 23965, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 15360, buffer: nothing),
+                Item(number: 15360, buffer: nothing),
+            ],
+        ),
+    ]
+    let said_here = speeds(given_1)
+    show "{said_here}"
+end
+
+function question_134()
+    let given_1: list of Entry = [
+        Entry(
+            package: true,
+            items: [
+                Item(number: 3200, buffer: nothing),
+                Item(number: nothing, buffer: [1, 2]),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 16896, buffer: nothing),
+                Item(number: 16896, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 2814, buffer: nothing),
+                Item(number: 30338, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 15872, buffer: nothing),
+                Item(number: 15872, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 2602, buffer: nothing),
+                Item(number: 23569, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 15360, buffer: nothing),
@@ -1291,10 +1825,45 @@ function question_110()
         Entry(
             package: true,
             items: [
-                Item(number: 2351, buffer: nothing),
-                Item(number: 5075, buffer: nothing),
+                Item(number: 2376, buffer: nothing),
+                Item(number: 24146, buffer: nothing),
                 Item(number: 10, buffer: nothing),
                 Item(number: 10, buffer: nothing),
+                Item(number: 14592, buffer: nothing),
+                Item(number: 14592, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 2115, buffer: nothing),
+                Item(number: 34105, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 14080, buffer: nothing),
+                Item(number: 14080, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 1790, buffer: nothing),
+                Item(number: 5268, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 13056, buffer: nothing),
+                Item(number: 13056, buffer: nothing),
+            ],
+        ),
+        Entry(
+            package: true,
+            items: [
+                Item(number: 1538, buffer: nothing),
+                Item(number: 15208, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 10, buffer: nothing),
+                Item(number: 12544, buffer: nothing),
+                Item(number: 12544, buffer: nothing),
             ],
         ),
     ]
@@ -1302,342 +1871,66 @@ function question_110()
     show "{said_here}"
 end
 
-function question_111()
-    let given_1: list of Entry = [
-        Entry(
-            package: true,
-            items: [
-                Item(number: 3500, buffer: nothing),
-                Item(number: 19197, buffer: nothing),
-                Item(number: nothing, buffer: [1, 2]),
-                Item(number: 10, buffer: nothing),
-                Item(number: 17664, buffer: nothing),
-                Item(number: 17664, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 3178, buffer: nothing),
-                Item(number: 14823, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 16640, buffer: nothing),
-                Item(number: 16640, buffer: nothing),
-            ],
-        ),
-        Entry(package: false, items: []),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2993, buffer: nothing),
-                Item(number: 16302, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 16128, buffer: nothing),
-                Item(number: 16128, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2766, buffer: nothing),
-                Item(number: 11508, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 15616, buffer: nothing),
-                Item(number: 15616, buffer: nothing),
-            ],
-        ),
-        Entry(package: false, items: []),
-    ]
-    let said_here = speeds(given_1)
-    show "{said_here}"
-end
-
-function question_112()
-    let given_1: list of Entry = [
-        Entry(
-            package: true,
-            items: [
-                Item(number: 3300, buffer: nothing),
-                Item(number: 27491, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 17152, buffer: nothing),
-                Item(number: 17152, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 3152, buffer: nothing),
-                Item(number: 12275, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 16640, buffer: nothing),
-                Item(number: 16640, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 3024, buffer: nothing),
-                Item(number: 32681, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 16384, buffer: nothing),
-                Item(number: 16384, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2784, buffer: nothing),
-                Item(number: 26667, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 15616, buffer: nothing),
-                Item(number: 15616, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2583, buffer: nothing),
-                Item(number: nothing, buffer: [1, 2]),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 15104, buffer: nothing),
-                Item(number: 15104, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2422, buffer: nothing),
-                Item(number: 21359, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 14848, buffer: nothing),
-                Item(number: 14848, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 2298, buffer: nothing),
-                Item(number: 23387, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 14336, buffer: nothing),
-                Item(number: 14336, buffer: nothing),
-            ],
-        ),
-        Entry(
-            package: true,
-            items: [
-                Item(number: 1902, buffer: nothing),
-                Item(number: 18426, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 10, buffer: nothing),
-                Item(number: 13568, buffer: nothing),
-                Item(number: 13568, buffer: nothing),
-            ],
-        ),
-    ]
-    let said_here = speeds(given_1)
-    show "{said_here}"
-end
-
-function told_7() returns Processors
+function told_4() returns Processors
     return Processors(
-        objects: 13,
-        told: "nothing to tell",
-        tables_loaded: 1,
-        speeds: [],
-        own_register: false,
-        allowed: 1,
-        idle: [
-            Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0),
-            Idle(class: 25, latency: 80, mw: 250, how: 3, hint: 42),
-        ],
-    )
-end
-
-function told_9() returns Processors
-    return Processors(
-        objects: 16,
-        told: "_OSC",
-        tables_loaded: 0,
-        speeds: [
-            Speed(mhz: 3300, mw: 34607, latency: 10, control: 17152),
-            Speed(mhz: 3182, mw: 18968, latency: 10, control: 16640),
-        ],
-        own_register: true,
-        allowed: 2390961385,
-        idle: [],
-    )
-end
-
-function told_11() returns Processors
-    return Processors(
-        objects: 2,
+        objects: 0,
         told: "_PDC",
         tables_loaded: 3,
-        speeds: [
-            Speed(mhz: 3191, mw: 17831, latency: 10, control: 16640),
-            Speed(mhz: 3076, mw: 27658, latency: 10, control: 16384),
-        ],
-        own_register: false,
-        allowed: 2,
-        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 1, hint: 133)],
+        speeds: [Speed(mhz: 3100, mw: 7441, latency: 10, control: 16640)],
+        own_register: true,
+        allowed: 3738023741,
+        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0)],
     )
 end
 
 function told_5() returns Processors
     return Processors(
-        objects: 3,
+        objects: 1,
         told: "_OSC",
-        tables_loaded: 3,
-        speeds: [Speed(mhz: 3400, mw: 10795, latency: 10, control: 17408)],
-        own_register: true,
-        allowed: 630005803,
-        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0)],
-    )
-end
-
-function told_14() returns Processors
-    return Processors(
-        objects: 3,
-        told: "_PDC",
         tables_loaded: 1,
-        speeds: [Speed(mhz: 3500, mw: 32443, latency: 10, control: 17664)],
-        own_register: false,
-        allowed: 2,
-        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0)],
-    )
-end
-
-function told_2() returns Processors
-    return Processors(
-        objects: 4,
-        told: "_OSC",
-        tables_loaded: 2,
-        speeds: [Speed(mhz: 3500, mw: 16185, latency: 10, control: 17664)],
+        speeds: [Speed(mhz: 2900, mw: 31188, latency: 10, control: 16128)],
         own_register: false,
         allowed: 1,
         idle: [],
-    )
-end
-
-function told_12() returns Processors
-    return Processors(
-        objects: 4,
-        told: "_OSC",
-        tables_loaded: 3,
-        speeds: [
-            Speed(mhz: 3300, mw: 31953, latency: 10, control: 17152),
-            Speed(mhz: 2982, mw: 32223, latency: 10, control: 16128),
-            Speed(mhz: 2702, mw: 6017, latency: 10, control: 15616),
-            Speed(mhz: 2520, mw: 33862, latency: 10, control: 15104),
-            Speed(mhz: 2416, mw: 18693, latency: 10, control: 14848),
-        ],
-        own_register: true,
-        allowed: 1,
-        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 3, hint: 320)],
-    )
-end
-
-function told_10() returns Processors
-    return Processors(
-        objects: 4,
-        told: "nothing to tell",
-        tables_loaded: 3,
-        speeds: [
-            Speed(mhz: 3200, mw: 20342, latency: 10, control: 16896),
-            Speed(mhz: 3031, mw: 6240, latency: 10, control: 16384),
-        ],
-        own_register: false,
-        allowed: 0,
-        idle: [],
-    )
-end
-
-function told_6() returns Processors
-    return Processors(
-        objects: 7,
-        told: "_PDC",
-        tables_loaded: 0,
-        speeds: [],
-        own_register: false,
-        allowed: nothing,
-        idle: [
-            Idle(class: 1, latency: 1, mw: 1000, how: 0, hint: 0),
-            Idle(class: 2, latency: 59, mw: 500, how: 3, hint: 191),
-        ],
-    )
-end
-
-function told_3() returns Processors
-    return Processors(
-        objects: 7,
-        told: "_PDC",
-        tables_loaded: 3,
-        speeds: [],
-        own_register: false,
-        allowed: 1,
-        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 3, hint: 1110)],
-    )
-end
-
-function told_8() returns Processors
-    return Processors(
-        objects: 8,
-        told: "_PDC",
-        tables_loaded: 0,
-        speeds: [
-            Speed(mhz: 3500, mw: 29099, latency: 10, control: 17664),
-            Speed(mhz: 3352, mw: 33220, latency: 10, control: 17152),
-        ],
-        own_register: true,
-        allowed: 2551480060,
-        idle: [],
-    )
-end
-
-function told_13() returns Processors
-    return Processors(
-        objects: 8,
-        told: "_PDC",
-        tables_loaded: 2,
-        speeds: [],
-        own_register: false,
-        allowed: 0,
-        idle: [Idle(class: 2, latency: 59, mw: 500, how: 0, hint: 0)],
-    )
-end
-
-function told_4() returns Processors
-    return Processors(
-        objects: 9,
-        told: "_PDC",
-        tables_loaded: 0,
-        speeds: [Speed(mhz: 3500, mw: 26216, latency: 10, control: 17664)],
-        own_register: false,
-        allowed: nothing,
-        idle: [Idle(class: 1, latency: 1, mw: 1000, how: 2, hint: 0)],
     )
 end
 
 function told_1() returns Processors
     return Processors(
-        objects: 9,
+        objects: 13,
         told: "nothing to tell",
-        tables_loaded: 0,
+        tables_loaded: 1,
+        speeds: [],
+        own_register: true,
+        allowed: 1,
+        idle: [],
+    )
+end
+
+function told_3() returns Processors
+    return Processors(
+        objects: 14,
+        told: "_PDC",
+        tables_loaded: 3,
+        speeds: [Speed(mhz: 3200, mw: 25110, latency: 10, control: 16896)],
+        own_register: false,
+        allowed: 0,
+        idle: [
+            Idle(class: 1, latency: 1, mw: 1000, how: 3, hint: 1210),
+            Idle(class: 2, latency: 59, mw: 500, how: 0, hint: 0),
+            Idle(class: 3, latency: 80, mw: 250, how: 1, hint: 2703857043),
+        ],
+    )
+end
+
+function told_2() returns Processors
+    return Processors(
+        objects: 7,
+        told: "nothing to tell",
+        tables_loaded: 2,
         speeds: [],
         own_register: false,
-        allowed: 1,
+        allowed: 0,
         idle: [],
     )
 end

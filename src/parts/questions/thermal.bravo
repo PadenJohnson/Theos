@@ -16,67 +16,67 @@ function question_2()
 end
 
 function question_3()
-    let given_1: whole = 2003
+    let given_1: whole = 2002
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_4()
-    let given_1: whole = 2007
+    let given_1: whole = 2003
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_5()
-    let given_1: whole = 2015
+    let given_1: whole = 2004
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_6()
-    let given_1: whole = 2031
+    let given_1: whole = 2005
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_7()
-    let given_1: whole = 2063
+    let given_1: whole = 2006
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_8()
-    let given_1: whole = 2096
+    let given_1: whole = 2007
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_9()
-    let given_1: whole = 2127
+    let given_1: whole = 2008
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_10()
-    let given_1: whole = 2193
+    let given_1: whole = 2009
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_11()
-    let given_1: whole = 2255
+    let given_1: whole = 2010
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_12()
-    let given_1: whole = 2290
+    let given_1: whole = 2011
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
 
 function question_13()
-    let given_1: whole = 2387
+    let given_1: whole = 2012
     let said_here = celsius_text(given_1)
     show "{said_here}"
 end
@@ -89,12 +89,41 @@ end
 
 function question_15()
     let given_1: list of Zone = []
-    let given_2: whole = 2
+    let given_2: whole = 0
     let said_here = describe(given_1, given_2)
     show "{said_here}"
 end
 
 function question_16()
+    let given_1: list of Zone = []
+    let given_2: whole = 1
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of Zone = []
+    let given_2: whole = 2
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3366,
+            hot: 3653,
+            passive: 3747,
+            active: [Active(at: 3554, fans: 1)],
+        ),
+    ]
+    let given_2: whole = 2
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_19()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -109,7 +138,67 @@ function question_16()
     show "{said_here}"
 end
 
-function question_17()
+function question_20()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3255,
+            hot: 3667,
+            passive: nothing,
+            active: [Active(at: 3644, fans: 0)],
+        ),
+    ]
+    let given_2: whole = 0
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: nothing,
+            hot: 3330,
+            passive: 3384,
+            active: [Active(at: 3519, fans: 2)],
+        ),
+    ]
+    let given_2: whole = 1
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: nothing,
+            hot: 3499,
+            passive: 3415,
+            active: [Active(at: 3634, fans: 2)],
+        ),
+    ]
+    let given_2: whole = 2
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3462,
+            hot: nothing,
+            passive: nothing,
+            active: [Active(at: 3575, fans: 0)],
+        ),
+    ]
+    let given_2: whole = 2
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_24()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -124,18 +213,44 @@ function question_17()
     show "{said_here}"
 end
 
-function question_18()
+function question_25()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
-            critical: 3789,
-            hot: 3696,
+            critical: nothing,
+            hot: 3284,
             passive: nothing,
-            active: [
-                Active(at: 3571, fans: 2),
-                Active(at: 3384, fans: 0),
-                Active(at: 3261, fans: 1),
-            ],
+            active: [Active(at: 3665, fans: 2)],
+        ),
+    ]
+    let given_2: whole = 0
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: nothing,
+            hot: 3425,
+            passive: nothing,
+            active: [Active(at: 3534, fans: 2)],
+        ),
+    ]
+    let given_2: whole = 0
+    let said_here = describe(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: nothing,
+            hot: nothing,
+            passive: nothing,
+            active: [Active(at: 3642, fans: 1)],
         ),
     ]
     let given_2: whole = 2
@@ -143,68 +258,23 @@ function question_18()
     show "{said_here}"
 end
 
-function question_19()
+function question_28()
     let given_1: list of Zone = [
-        Zone(path: "\\_TZ.TZ00", critical: 3529, hot: 3576, passive: nothing, active: []),
-        Zone(path: "\\_TZ.TZ01", critical: nothing, hot: 3618, passive: 3602, active: []),
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: nothing,
+            hot: 3784,
+            passive: nothing,
+            active: [Active(at: 3520, fans: 0)],
+        ),
+        Zone(path: "\\_TZ.TZ01", critical: nothing, hot: 3292, passive: nothing, active: []),
     ]
-    let given_2: whole = 0
-    let said_here = describe(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_20()
-    let given_1: list of Zone = told_1()
     let given_2: whole = 1
     let said_here = describe(given_1, given_2)
     show "{said_here}"
 end
 
-function question_21()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3389,
-            hot: nothing,
-            passive: 3547,
-            active: [Active(at: 3641, fans: 0), Active(at: 3536, fans: 0)],
-        ),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: 3230,
-            hot: 3796,
-            passive: nothing,
-            active: [Active(at: 3617, fans: 1)],
-        ),
-    ]
-    let given_2: whole = 0
-    let said_here = describe(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_22()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3702,
-            hot: nothing,
-            passive: nothing,
-            active: [Active(at: 3563, fans: 2)],
-        ),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: 3266,
-            hot: 3773,
-            passive: 3450,
-            active: [Active(at: 3689, fans: 1), Active(at: 3598, fans: 1)],
-        ),
-    ]
-    let given_2: whole = 0
-    let said_here = describe(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_23()
+function question_29()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -224,66 +294,14 @@ function question_23()
     show "{said_here}"
 end
 
-function question_24()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3618,
-            hot: 3737,
-            passive: nothing,
-            active: [Active(at: 3605, fans: 2), Active(at: 3577, fans: 2)],
-        ),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: nothing,
-            hot: nothing,
-            passive: 3318,
-            active: [Active(at: 3617, fans: 0), Active(at: 3518, fans: 1)],
-        ),
-    ]
-    let given_2: whole = 1
-    let said_here = describe(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: nothing,
-            hot: nothing,
-            passive: 3485,
-            active: [
-                Active(at: 3520, fans: 1),
-                Active(at: 3442, fans: 0),
-                Active(at: 3316, fans: 1),
-            ],
-        ),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: nothing,
-            hot: 3771,
-            passive: nothing,
-            active: [
-                Active(at: 3651, fans: 1),
-                Active(at: 3574, fans: 0),
-                Active(at: 3515, fans: 1),
-            ],
-        ),
-    ]
+function question_30()
+    let given_1: list of Zone = told_1()
     let given_2: whole = 0
     let said_here = describe(given_1, given_2)
     show "{said_here}"
 end
 
-function question_26()
-    let given_1: list of Zone = told_2()
-    let given_2: whole = 0
-    let said_here = describe(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_27()
+function question_31()
     let given_1: list of Zone = []
     let given_2: list of maybe whole = []
     let given_3: Cooling = Cooling(fans_on: [], over_critical: 0, was_hot: false, passive: 0)
@@ -292,7 +310,35 @@ function question_27()
     show "{said_here}"
 end
 
-function question_28()
+function question_32()
+    let given_1: list of Zone = [
+        Zone(path: "\\_TZ.TZ00", critical: 3325, hot: 3760, passive: 3502, active: []),
+    ]
+    let given_2: list of maybe whole = [3045]
+    let given_3: Cooling = Cooling(fans_on: [[]], over_critical: 0, was_hot: false, passive: 0)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3366,
+            hot: 3653,
+            passive: 3747,
+            active: [Active(at: 3554, fans: 1)],
+        ),
+    ]
+    let given_2: list of maybe whole = [3150]
+    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_34()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -309,7 +355,7 @@ function question_28()
     show "{said_here}"
 end
 
-function question_29()
+function question_35()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -326,7 +372,58 @@ function question_29()
     show "{said_here}"
 end
 
-function question_30()
+function question_36()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3254,
+            hot: nothing,
+            passive: 3380,
+            active: [Active(at: 3577, fans: 1)],
+        ),
+    ]
+    let given_2: list of maybe whole = [3656]
+    let given_3: Cooling = Cooling(fans_on: [[true]], over_critical: 0, was_hot: false, passive: 2)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3254,
+            hot: nothing,
+            passive: 3380,
+            active: [Active(at: 3577, fans: 1)],
+        ),
+    ]
+    let given_2: list of maybe whole = [3165]
+    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3254,
+            hot: nothing,
+            passive: 3380,
+            active: [Active(at: 3577, fans: 1)],
+        ),
+    ]
+    let given_2: list of maybe whole = [3194]
+    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_39()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -343,7 +440,24 @@ function question_30()
     show "{said_here}"
 end
 
-function question_31()
+function question_40()
+    let given_1: list of Zone = [
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3254,
+            hot: nothing,
+            passive: 3380,
+            active: [Active(at: 3577, fans: 1)],
+        ),
+    ]
+    let given_2: list of maybe whole = [3230]
+    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_41()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -360,7 +474,7 @@ function question_31()
     show "{said_here}"
 end
 
-function question_32()
+function question_42()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -377,7 +491,7 @@ function question_32()
     show "{said_here}"
 end
 
-function question_33()
+function question_43()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
@@ -387,161 +501,49 @@ function question_33()
             active: [Active(at: 3577, fans: 1)],
         ),
     ]
-    let given_2: list of maybe whole = [3594]
-    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 7, was_hot: false, passive: 3)
+    let given_2: list of maybe whole = [3461]
+    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 2)
     let given_4: whole = 0
     let said_here = look(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_34()
+function question_44()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
-            critical: 3675,
-            hot: nothing,
-            passive: nothing,
-            active: [Active(at: 3686, fans: 2)],
+            critical: nothing,
+            hot: 3330,
+            passive: 3384,
+            active: [Active(at: 3519, fans: 2)],
         ),
     ]
-    let given_2: list of maybe whole = [3034]
+    let given_2: list of maybe whole = [3362]
     let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0)
     let given_4: whole = 0
     let said_here = look(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_35()
+function question_45()
     let given_1: list of Zone = [
         Zone(
             path: "\\_TZ.TZ00",
-            critical: nothing,
-            hot: 3507,
-            passive: nothing,
-            active: [Active(at: 3689, fans: 1)],
-        ),
-    ]
-    let given_2: list of maybe whole = [3358]
-    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 0, was_hot: false, passive: 0)
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_36()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3531,
-            hot: 3595,
-            passive: 3662,
-            active: [Active(at: 3541, fans: 2), Active(at: 3392, fans: 0)],
-        ),
-    ]
-    let given_2: list of maybe whole = [3272]
-    let given_3: Cooling = Cooling(
-        fans_on: [[false, false]],
-        over_critical: 0,
-        was_hot: false,
-        passive: 0,
-    )
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_37()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3546,
-            hot: 3462,
-            passive: 3265,
-            active: [
-                Active(at: 3696, fans: 2),
-                Active(at: 3605, fans: 1),
-                Active(at: 3547, fans: 0),
-            ],
-        ),
-    ]
-    let given_2: list of maybe whole = [3479]
-    let given_3: Cooling = Cooling(
-        fans_on: [[false, false, false]],
-        over_critical: 0,
-        was_hot: false,
-        passive: 3,
-    )
-    let given_4: whole = 1
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_38()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: nothing,
-            hot: 3595,
-            passive: 3272,
-            active: [
-                Active(at: 3540, fans: 2),
-                Active(at: 3373, fans: 1),
-                Active(at: 3243, fans: 0),
-            ],
-        ),
-    ]
-    let given_2: list of maybe whole = [3059]
-    let given_3: Cooling = Cooling(
-        fans_on: [[false, false, false]],
-        over_critical: 0,
-        was_hot: false,
-        passive: 0,
-    )
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_39()
-    let given_1: list of Zone = [
-        Zone(path: "\\_TZ.TZ00", critical: 3411, hot: 3397, passive: 3357, active: []),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: 3469,
-            hot: 3211,
-            passive: 3661,
-            active: [Active(at: 3595, fans: 1), Active(at: 3498, fans: 2)],
-        ),
-    ]
-    let given_2: list of maybe whole = [2976, 3146]
-    let given_3: Cooling = Cooling(
-        fans_on: [[], [false, false]],
-        over_critical: 0,
-        was_hot: false,
-        passive: 0,
-    )
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_40()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3774,
+            critical: 3254,
             hot: nothing,
-            passive: nothing,
-            active: [Active(at: 3647, fans: 0)],
-        ),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: 3466,
-            hot: 3668,
-            passive: 3434,
-            active: [Active(at: 3635, fans: 1)],
+            passive: 3380,
+            active: [Active(at: 3577, fans: 1)],
         ),
     ]
+    let given_2: list of maybe whole = [nothing]
+    let given_3: Cooling = Cooling(fans_on: [[false]], over_critical: 3, was_hot: false, passive: 2)
+    let given_4: whole = 0
+    let said_here = look(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: list of Zone = told_2()
     let given_2: list of maybe whole = [3295, 3697]
     let given_3: Cooling = Cooling(
         fans_on: [[false], [false]],
@@ -554,48 +556,11 @@ function question_40()
     show "{said_here}"
 end
 
-function question_41()
-    let given_1: list of Zone = [
-        Zone(
-            path: "\\_TZ.TZ00",
-            critical: 3650,
-            hot: 3688,
-            passive: nothing,
-            active: [Active(at: 3540, fans: 1), Active(at: 3500, fans: 1)],
-        ),
-        Zone(path: "\\_TZ.TZ01", critical: nothing, hot: 3317, passive: 3305, active: []),
-    ]
-    let given_2: list of maybe whole = [2829, 3438]
+function question_47()
+    let given_1: list of Zone = told_2()
+    let given_2: list of maybe whole = [nothing, 3434]
     let given_3: Cooling = Cooling(
-        fans_on: [[false, false], []],
-        over_critical: 0,
-        was_hot: true,
-        passive: 3,
-    )
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_42()
-    let given_1: list of Zone = told_1()
-    let given_2: list of maybe whole = [3290, 3311]
-    let given_3: Cooling = Cooling(
-        fans_on: [[], [false, false]],
-        over_critical: 0,
-        was_hot: false,
-        passive: 2,
-    )
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_43()
-    let given_1: list of Zone = told_1()
-    let given_2: list of maybe whole = [3336, 3224]
-    let given_3: Cooling = Cooling(
-        fans_on: [[], [false, false]],
+        fans_on: [[false], [false]],
         over_critical: 0,
         was_hot: false,
         passive: 0,
@@ -605,49 +570,22 @@ function question_43()
     show "{said_here}"
 end
 
-function question_44()
+function question_48()
     let given_1: list of Zone = told_1()
-    let given_2: list of maybe whole = [nothing, 3141]
+    let given_2: list of maybe whole = [3593, 3326, 2995]
     let given_3: Cooling = Cooling(
-        fans_on: [[], [false, false]],
-        over_critical: 0,
-        was_hot: false,
-        passive: 3,
+        fans_on: [[false, true, true], [false, false], [false, false]],
+        over_critical: 1,
+        was_hot: true,
+        passive: 1,
     )
-    let given_4: whole = 0
+    let given_4: whole = 1
     let said_here = look(given_1, given_2, given_3, given_4)
     show "{said_here}"
 end
 
-function question_45()
-    let given_1: list of Zone = [
-        Zone(path: "\\_TZ.TZ00", critical: 3429, hot: 3382, passive: 3399, active: []),
-        Zone(
-            path: "\\_TZ.TZ01",
-            critical: 3217,
-            hot: 3676,
-            passive: nothing,
-            active: [
-                Active(at: 3696, fans: 0),
-                Active(at: 3635, fans: 2),
-                Active(at: 3520, fans: 2),
-            ],
-        ),
-    ]
-    let given_2: list of maybe whole = [3428, nothing]
-    let given_3: Cooling = Cooling(
-        fans_on: [[], [false, false, false]],
-        over_critical: 8,
-        was_hot: false,
-        passive: 2,
-    )
-    let given_4: whole = 0
-    let said_here = look(given_1, given_2, given_3, given_4)
-    show "{said_here}"
-end
-
-function question_46()
-    let given_1: list of Zone = told_2()
+function question_49()
+    let given_1: list of Zone = told_1()
     let given_2: list of maybe whole = [3492, 3340, 3055]
     let given_3: Cooling = Cooling(
         fans_on: [[false, false, true], [false, false], [false, false]],
@@ -660,97 +598,97 @@ function question_46()
     show "{said_here}"
 end
 
-function question_47()
+function question_50()
     let given_1: whole = 1900
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
-function question_48()
+function question_51()
     let given_1: whole = 1901
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
-function question_49()
-    let given_1: whole = 1903
-    let said_here = sane(given_1)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: whole = 1907
-    let said_here = sane(given_1)
-    show "{said_here}"
-end
-
-function question_51()
-    let given_1: whole = 1915
-    let said_here = sane(given_1)
-    show "{said_here}"
-end
-
 function question_52()
-    let given_1: whole = 1931
+    let given_1: whole = 1902
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_53()
-    let given_1: whole = 1963
+    let given_1: whole = 1903
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_54()
-    let given_1: whole = 1996
+    let given_1: whole = 1904
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_55()
-    let given_1: whole = 2000
+    let given_1: whole = 1905
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_56()
-    let given_1: whole = 2027
+    let given_1: whole = 1906
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_57()
-    let given_1: whole = 2093
+    let given_1: whole = 1907
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_58()
-    let given_1: whole = 2155
+    let given_1: whole = 1908
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_59()
-    let given_1: whole = 2190
+    let given_1: whole = 1909
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_60()
-    let given_1: whole = 2287
+    let given_1: whole = 1910
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
 function question_61()
+    let given_1: whole = 1911
+    let said_here = sane(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: whole = 1912
+    let said_here = sane(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: whole = 2000
+    let said_here = sane(given_1)
+    show "{said_here}"
+end
+
+function question_64()
     let given_1: whole = 4500
     let said_here = sane(given_1)
     show "{said_here}"
 end
 
-function told_2() returns list of Zone
+function told_1() returns list of Zone
     return [
         Zone(
             path: "\\_TZ.TZ00",
@@ -780,15 +718,21 @@ function told_2() returns list of Zone
     ]
 end
 
-function told_1() returns list of Zone
+function told_2() returns list of Zone
     return [
-        Zone(path: "\\_TZ.TZ00", critical: nothing, hot: 3597, passive: 3291, active: []),
+        Zone(
+            path: "\\_TZ.TZ00",
+            critical: 3774,
+            hot: nothing,
+            passive: nothing,
+            active: [Active(at: 3647, fans: 0)],
+        ),
         Zone(
             path: "\\_TZ.TZ01",
-            critical: 3570,
-            hot: nothing,
-            passive: 3495,
-            active: [Active(at: 3519, fans: 0), Active(at: 3480, fans: 2)],
+            critical: 3466,
+            hot: 3668,
+            passive: 3434,
+            active: [Active(at: 3635, fans: 1)],
         ),
     ]
 end

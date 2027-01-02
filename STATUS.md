@@ -40,8 +40,8 @@ has to be carried back by hand. So the goal is measured from that side too:
    on Theos with `build`, 5 milliseconds and up.)
 4. **Checked where it runs.** Every check there is can be run on Theos, and says what it
    found in words. (Today: the Terminal's `selftest`, 51 checks, and since 1 January 2027
-   `build test`: some 3,900 questions to 49 parts and 257 programs of the language's tests.
-   1,711 run on Linux.)
+   `build test`: some 7,800 questions to 49 parts and 260 programs of the language's tests.
+   1,765 run on Linux.)
 5. **Nothing by hand.** What a try on a real computer found is in its log, read by a
    tool, not remembered and typed. (Begun 30 December: "Done lately", a test's log.)
 6. **The same on every computer.** What's built from the same sources is the same bytes,
@@ -243,6 +243,19 @@ rows of older pictures are left in it. **Its next log**, the lines to read:
 Newest first; each has its account, with figures, in
 [docs/development.md](docs/development.md) under the same name.
 
+- **Theos building itself: what a changed part is asked, asked deeper** (1 January 2027). The
+  questions `build` asks a changed part before it's used were weakest where a mistake only shows
+  in long data. Four things were wrong, and are mended: only whole answers were asked for, and now
+  the calls a part makes inside itself are questions too; long data couldn't be written down
+  (a font, an exFAT drive once it's open); a film's or a song's file had no end, so their readers
+  were only ever asked what can't be read; and questions were picked for the ways they take, where
+  now they're picked as well by which planted mistakes they notice (`tools/share.py learn`, on
+  both Pis). On 2,431 mistakes that nothing was picked by, 1,610 are found where it was 1,317:
+  films and songs 190 of 300 (91), listening 41 of 60 (3), fonts 24 of 30 (2), exFAT 19 of 30
+  (6). Some 7,800 questions, twice as many. Still weak: the PDF reader's document, words and
+  fonts, MPEG, and tables of words. 22 films of a few thousand bytes are in the repository
+  now, so `bravotest media` has some on every computer. (`tools/bravotest/src/questioncheck.rs`,
+  `tools/bravotest/small`, `tools/lists/learn`, `src/questions.rs`.)
 - **Step 5 begun: what machine code still left to the interpreter in ordinary work** (1 January
   2027). For Bravo to run with no Rust under it, its machine code may never go back to the
   interpreter. While the compiler compiled every Bravo file there is, it did so 1,080,017
@@ -1902,9 +1915,9 @@ from here:
    it was 17 million at first). What's left is what machine code asks of Rust: records
    and lists made, room got, things let go of, 62 million times in that run. Step 5b below.
 3. *Done 1 January 2027:* **step 3, begun**: a changed part is asked what the one before it
-   was asked, before `build` uses it, and `build test` runs the language's tests on Theos. Left:
-   better questions for the parts that read long data (fonts, listening, exFAT, songs, MPEG),
-   and the parts' whole checks.
+   was asked, before `build` uses it, and `build test` runs the language's tests on Theos. *The
+   same day:* better questions for the parts that read long data. Left: the PDF reader's, which
+   want small files made for them, and the parts' whole checks.
 4. *Done 1 January 2027:* what was left of step 2: the parts the apps carry, a seal for Secure
    Boot's sake, a switch in Settings. Left: the seal tried on a real computer (it needs the new
    boot loader on the stick), and the programs Theos ships.
@@ -1915,6 +1928,14 @@ from here:
 7. **Step 5b: memory in Bravo**: records, lists, texts and tables made, counted and given back
    by code that's Bravo's own, on an allocator in Bravo. It's the next piece of Bravo with no
    Rust under it, and what would make the compiler quicker too (2).
+
+**The next 16 hours, as recommended and begun on 2 January 2027**: (1) the history, step 5a and the
+questions checked, pushed and on the stick; (2) **an allocator in Bravo**, compiled to stand alone,
+held to the Rust one on recorded real requests (step 5b's first piece); (3) **records, then lists and
+texts, made and given back by Bravo's own machine code**, which is what makes the compiler
+quicker too; (4) the programs Theos ships, built on Theos (what's left of step 2); (5) more of
+the checks run on Theos (step 3); (6) everything checked on both Pis, pushed, and on the stick. If time
+runs short, (5) goes first, then (4).
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
@@ -2331,10 +2352,10 @@ state, and carried to other computers and to the repository. Next: the first pie
    fonts) on the stick or made by a Bravo program there. *Done when:* that command on Theos
    runs every check `bravotest` runs, and says the same. First: the language's 1,126 and
    the compiler's own (step 1's), so that step 2's `build` can refuse what doesn't pass. **Begun 1 January 2027** ("a part tried
-   on Theos before it's used" in docs/development.md): some 3,900 questions picked from the
+   on Theos before it's used" in docs/development.md): some 7,800 questions picked from the
    parts' checks, and 257 programs of the language's tests, asked by `build` and `build test`.
-   They find 63 of 100 planted mistakes. Left: the parts that read long data, and the
-   checks' own made-up files and references.
+   They find 66 of 100 planted mistakes that they weren't picked by ("asked deeper", there). Left:
+   the PDF reader's questions, and the checks' own made-up files and references.
 4. **Sources kept, compared and carried on Theos.** Writing Theos on Theos needs what git
    gives: what changed, since when, and the way back. A part of Theos in Bravo that keeps
    every saved state of the source tree, shows what differs between two, goes back to one,

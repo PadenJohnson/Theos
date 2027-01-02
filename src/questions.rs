@@ -68,6 +68,10 @@ pub struct Drive {
     /// What was written, the newest last, each with its place.
     pieces: Vec<(u64, Vec<u8>)>,
     ready: bool,
+    /// Where it ends, if it's a file that's read like a drive (a film, a song): from there on
+    /// there are fewer bytes than asked for, or none. A question says where by putting
+    /// nothing there.
+    end: Option<u64>,
 }
 
 /// The most that's read there at once.
@@ -76,6 +80,7 @@ const AT_ONCE: u64 = 1 << 20;
 impl Drive {
     /// The bytes at a place. None: some of them were never put there.
     pub fn read(&self, at: u64, n: u64) -> Option<Vec<u8>> {
+        let n = self.end.map_or(n, |end| n.min(end.saturating_sub(at)));
         let end = at.checked_add(n).filter(|_| n <= AT_ONCE)?;
         let (mut out, mut there, mut left) = (alloc::vec![0u8; n as usize], alloc::vec![false; n as usize], n);
         for (place, b) in self.pieces.iter().rev() {
@@ -98,6 +103,11 @@ impl Drive {
         self.pieces.insert(0, (at, b));
     }
 
+    /// It has no more bytes than up to here.
+    pub fn ends(&mut self, at: u64) {
+        self.end = Some(self.end.map_or(at, |e| e.min(at)));
+    }
+
     /// What a question puts there is there: whatever's written from now on is the part's.
     pub fn is_ready(&mut self) {
         self.ready = true;
@@ -106,6 +116,10 @@ impl Drive {
     fn write(&mut self, at: u64, b: Vec<u8>, lines: &mut Vec<String>) -> bool {
         if b.len() as u64 > AT_ONCE || at.checked_add(b.len() as u64).is_none() {
             return false;
+        }
+        if !self.ready && b.is_empty() {
+            self.ends(at);
+            return true;
         }
         if self.ready {
             lines.push(format!("(written at {}: {} bytes, {:016x})", at, b.len(), crate::appabi::own::sum(&b)));

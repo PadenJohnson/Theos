@@ -4,6 +4,192 @@
 use "fuzzy"
 
 function question_1()
+    let given_1: whole = 1
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: whole = 2
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: whole = 3
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: whole = 4
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: whole = 5
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: whole = 6
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: whole = 7
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: whole = 8
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: whole = 9
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: whole = 10
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: whole = 11
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: whole = 12
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_13()
+    let given_1: whole = 13
+    let said_here = allowed(given_1)
+    show "{said_here}"
+end
+
+function question_14()
+    let given_1: list of whole = []
+    let given_2: list of whole = []
+    let given_3: whole = 3
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of whole = [101]
+    let given_2: list of whole = []
+    let given_3: whole = 2
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of whole = [114]
+    let given_2: list of whole = []
+    let given_3: whole = 0
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of whole = []
+    let given_2: list of whole = [104]
+    let given_3: whole = 2
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of whole = []
+    let given_2: list of whole = [122]
+    let given_3: whole = 3
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of whole = [97]
+    let given_2: list of whole = [97]
+    let given_3: whole = 4
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of whole = [98]
+    let given_2: list of whole = [99]
+    let given_3: whole = 3
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_21()
+    let given_1: list of whole = []
+    let given_2: list of whole = [97, 97]
+    let given_3: whole = 1
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_22()
+    let given_1: list of whole = []
+    let given_2: list of whole = [104, 97]
+    let given_3: whole = 1
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of whole = []
+    let given_2: list of whole = [104, 97]
+    let given_3: whole = 4
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: list of whole = []
+    let given_2: list of whole = [122, 97]
+    let given_3: whole = 3
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: list of whole = []
+    let given_2: list of whole = [97, 104]
+    let given_3: whole = 3
+    let given_4: truth = false
+    let said_here = distance(given_1, given_2, given_3, given_4)
+    show "{said_here}"
+end
+
+function question_26()
     let given_1: text = ""
     let given_2: text = ""
     let given_3: whole = 0
@@ -11,7 +197,31 @@ function question_1()
     show "{said_here}"
 end
 
-function question_2()
+function question_27()
+    let given_1: text = ""
+    let given_2: text = ""
+    let given_3: whole = 1
+    let said_here = distance_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: text = ""
+    let given_2: text = ""
+    let given_3: whole = 4
+    let said_here = distance_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: text = ""
+    let given_2: text = "a"
+    let given_3: whole = 0
+    let said_here = distance_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_30()
     let given_1: text = ""
     let given_2: text = "a"
     let given_3: whole = 1
@@ -19,7 +229,23 @@ function question_2()
     show "{said_here}"
 end
 
-function question_3()
+function question_31()
+    let given_1: text = ""
+    let given_2: text = "a"
+    let given_3: whole = 3
+    let said_here = distance_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: text = ""
+    let given_2: text = "h"
+    let given_3: whole = 4
+    let said_here = distance_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_33()
     let given_1: text = ""
     let given_2: text = "x"
     let given_3: whole = 2
@@ -27,7 +253,15 @@ function question_3()
     show "{said_here}"
 end
 
-function question_4()
+function question_34()
+    let given_1: text = ""
+    let given_2: text = "z"
+    let given_3: whole = 1
+    let said_here = distance_of(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_35()
     let given_1: text = ""
     let given_2: text = "z"
     let given_3: whole = 3
@@ -35,55 +269,47 @@ function question_4()
     show "{said_here}"
 end
 
-function question_5()
+function question_36()
     let given_1: text = ""
-    let given_2: text = "ha"
+    let given_2: text = "ah"
     let given_3: whole = 1
     let said_here = distance_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_6()
-    let given_1: text = "a"
-    let given_2: text = "s"
-    let given_3: whole = 3
+function question_37()
+    let given_1: text = ""
+    let given_2: text = "ah"
+    let given_3: whole = 2
     let said_here = distance_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_7()
-    let given_1: text = "r"
-    let given_2: text = "ra"
-    let given_3: whole = 1
+function question_38()
+    let given_1: text = ""
+    let given_2: text = "ah"
+    let given_3: whole = 4
     let said_here = distance_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_8()
-    let given_1: text = "李"
+function question_39()
+    let given_1: text = "en"
     let given_2: text = ""
-    let given_3: whole = 3
+    let given_3: whole = 2
     let said_here = distance_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_9()
-    let given_1: text = "ebös"
-    let given_2: text = "1"
-    let given_3: whole = 3
-    let said_here = distance_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_10()
-    let given_1: text = "ea"
-    let given_2: text = "trats"
+function question_40()
+    let given_1: text = "b"
+    let given_2: text = "cf"
     let given_3: whole = 1
     let said_here = distance_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_11()
+function question_41()
     let given_1: text = "jonh"
     let given_2: text = "john"
     let given_3: whole = 5
@@ -91,286 +317,347 @@ function question_11()
     show "{said_here}"
 end
 
-function question_12()
-    let given_1: text = "öa"
-    let given_2: text = "ßrö"
-    let given_3: whole = 2
-    let said_here = distance_of(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_13()
-    let given_1: text = "cs11s"
-    let given_2: text = "cs1x"
+function question_42()
+    let given_1: text = "nnß李eß"
+    let given_2: text = "rphöö李ßt1"
     let given_3: whole = 0
     let said_here = distance_of(given_1, given_2, given_3)
     show "{said_here}"
 end
 
-function question_14()
-    let given_1: text = "exel"
-    let given_2: text = "excel"
-    let given_3: whole = 5
-    let said_here = distance_of(given_1, given_2, given_3)
+function question_43()
+    let given_1: text = "1rs"
+    let said_here = letter_codes(given_1)
     show "{said_here}"
 end
 
-function question_15()
-    let given_1: text = "c李fnsaophé"
-    let given_2: text = "c李fnsazoxhé"
-    let given_3: whole = 0
-    let said_here = distance_of(given_1, given_2, given_3)
+function question_44()
+    let given_1: text = "cph"
+    let said_here = letter_codes(given_1)
     show "{said_here}"
 end
 
-function question_16()
+function question_45()
+    let given_1: text = "onf"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: text = "phf"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: text = "tsa"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: text = "bsnr"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: text = "essl"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: text = "john"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: text = "llö"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = "ntlb"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "ßph"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = "öao"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = "李fé"
+    let said_here = letter_codes(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = ""
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = "o"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = ", "
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = "a."
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = "nc"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_61()
     let given_1: text = "scel"
     let given_2: list of text = []
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_17()
+function question_62()
+    let given_1: text = "李f"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: text = "'e1ß"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: text = "nlöt"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_65()
+    let given_1: text = "s"
+    let given_2: list of text = ["as"]
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_66()
+    let given_1: text = "ttlacrs"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_67()
+    let given_1: text = "ßs李f"
+    let given_2: list of text = []
+    let said_here = near_all(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_68()
     let given_1: text = "é李ph"
     let given_2: list of text = []
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_18()
-    let given_1: text = "lorfph, "
-    let given_2: list of text = []
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_19()
+function question_69()
     let given_1: text = "photos"
     let given_2: list of text = ["fotos"]
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_20()
-    let given_1: text = "o'loöa"
-    let given_2: list of text = ["loéa"]
+function question_70()
+    let given_1: text = "李leßorar"
+    let given_2: list of text = ["", "aleßorra"]
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_21()
-    let given_1: text = "phn1öoe.l"
-    let given_2: list of text = ["acn"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_22()
-    let given_1: text = ", phnörph1aa_rfcs-c"
-    let given_2: list of text = []
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_23()
-    let given_1: text = "ö"
-    let given_2: list of text = ["zöa", "öhh", ""]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: text = "errt_éphöc_ßstcsphe"
-    let given_2: list of text = []
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: text = "bböo 李eta李ofrc"
-    let given_2: list of text = ["h"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: text = ", rraßro/é1ref1n"
-    let given_2: list of text = ["zér"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: text = "lö1rbttoc/李phe"
-    let given_2: list of text = ["rbés"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: text = "sosß1-lphft"
-    let given_2: list of text = ["nlorotanel"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: text = "john smith"
-    let given_2: list of text = ["jonh", "brown"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_30()
-    let given_1: text = "john smith"
-    let given_2: list of text = ["jonh", "smiht"]
-    let said_here = near_all(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_31()
+function question_71()
     let given_1: text = "rff1phas李ph"
     let given_2: list of text = ["frfph", "rff1aphas李ph"]
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_32()
-    let given_1: text = "/ßasn/phocén"
-    let given_2: list of text = ["hocén", "f", "féceöbb"]
+function question_72()
+    let given_1: text = "李rnr-李fe李cßa"
+    let given_2: list of text = ["李rrn", "ös李cephé"]
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_33()
-    let given_1: text = "李se  ölclntécö"
-    let given_2: list of text = ["öalclntéaö", "h李se"]
+function question_73()
+    let given_1: text = "eefs1e李.eacßl1feö  ß-e"
+    let given_2: list of text = ["eacßl1h", "efes1ae李", "aßz"]
     let said_here = near_all(given_1, given_2)
     show "{said_here}"
 end
 
-function question_34()
-    let given_1: text = "bbcc bcé oaéöe李tl_o1én"
-    let given_2: list of text = ["aéöez李tl", "nsöffß", "bcb"]
-    let said_here = near_all(given_1, given_2)
+function question_74()
+    let given_1: text = ""
+    let given_2: text = "a"
+    let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_35()
+function question_75()
+    let given_1: text = ""
+    let given_2: text = "  "
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_76()
     let given_1: text = "a"
     let given_2: text = "o"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_36()
+function question_77()
     let given_1: text = "an"
     let given_2: text = ""
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_37()
+function question_78()
+    let given_1: text = "1é"
+    let given_2: text = ""
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_79()
+    let given_1: text = "aé"
+    let given_2: text = "b"
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_80()
+    let given_1: text = "nh"
+    let given_2: text = ".en"
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_81()
+    let given_1: text = "öh"
+    let given_2: text = "ö"
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_82()
+    let given_1: text = "aééb"
+    let given_2: text = ""
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_83()
+    let given_1: text = "carh"
+    let given_2: text = "cr"
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_84()
     let given_1: text = "cat"
     let given_2: text = "car"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_38()
-    let given_1: text = "zöa"
-    let given_2: text = "ö"
+function question_85()
+    let given_1: text = "cx"
+    let given_2: text = "éco"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_39()
-    let given_1: text = "1bs李"
-    let given_2: text = "ö-"
+function question_86()
+    let given_1: text = "dog"
+    let given_2: text = "dig"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_40()
-    let given_1: text = "e"
-    let given_2: text = "ree'李f"
+function question_87()
+    let given_1: text = "brhr"
+    let given_2: text = "/brr"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_41()
-    let given_1: text = "éaa"
-    let given_2: text = "éßph"
+function question_88()
+    let given_1: text = "lc1éa"
+    let given_2: text = "lc1李é"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_42()
-    let given_1: text = "music"
-    let given_2: text = "photos"
+function question_89()
+    let given_1: text = "b1na1snzen"
+    let given_2: text = "_b1nc1snen"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_43()
-    let given_1: text = "a"
-    let given_2: text = "ß李phbfßl"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_44()
-    let given_1: text = "calan"
-    let given_2: text = "calendar"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_45()
-    let given_1: text = "ßz"
-    let given_2: text = "ßlnc ösl"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_46()
-    let given_1: text = "pzh"
-    let given_2: text = "erér1ao/ph"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_47()
-    let given_1: text = "éaz"
-    let given_2: text = "ééöß1o"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_48()
+function question_90()
     let given_1: text = "öéocö1"
     let given_2: text = "öéocö1aéé"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end
 
-function question_49()
+function question_91()
+    let given_1: text = "aör李李"
+    let given_2: text = "lör李李  ss1c"
+    let said_here = near_word(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_92()
     let given_1: text = "calender"
     let given_2: text = "a blender like editor"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: text = "wrighter"
-    let given_2: text = "writer word documents"
-    let said_here = near_word(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_51()
-    let given_1: text = "李ncféét"
-    let given_2: text = "cphéoö1 c李李abfph"
     let said_here = near_word(given_1, given_2)
     show "{said_here}"
 end

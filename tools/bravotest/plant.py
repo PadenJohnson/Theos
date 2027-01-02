@@ -16,9 +16,11 @@ by FILE's name and COUNT). PLANT_SHARD=K/N: the Kth (from 0) of N shares of them
 several runs plant them side by side (`tools/lists/plant`). PLANT_THEN=NAME=VALUE,...: what
 a quick check doesn't find is tried once more with these set, a larger check that would take
 too long for every mistake. PLANT_LINES=40-60,112: only in those of FILE's lines (new work
-in an old file). `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
+in an old file). PLANT_HALF=learn or rest: only in that half of the places there are, always
+the same halves (what the questions asked on Theos are picked by, and what they're tried
+with after). PLANT_SAID=FILE: what COMMAND said of each is added to FILE. `--one OLD NEW`: one mistake chosen by hand, OLD (which must be
 in FILE just once) made NEW: for seeing that a new file catches what was missed."""
-import os, random, re, resource, shutil, subprocess, sys, tempfile
+import os, random, re, resource, shutil, subprocess, sys, tempfile, zlib
 
 file = sys.argv[1]
 one = sys.argv[3:5] if sys.argv[2] == "--one" else None
@@ -31,6 +33,7 @@ rng = random.Random(name + str(count))
 shard, shards = map(int, os.environ.get("PLANT_SHARD", "0/1").split("/"))
 limit = int(os.environ.get("PLANT_SECONDS", "120"))
 only = [list(map(int, s.split("-"))) for s in os.environ.get("PLANT_LINES", "").split(",") if s]
+half = os.environ.get("PLANT_HALF")
 then = dict(s.split("=", 1) for s in os.environ.get("PLANT_THEN", "").split(",") if s)
 
 
@@ -43,6 +46,9 @@ def held():
 def finds(copy, more):
     try:
         said = subprocess.run(command, capture_output=True, text=True, env=dict(os.environ, BRAVO_PARTS=copy, **more), timeout=limit, preexec_fn=held)
+        if os.environ.get("PLANT_SAID"):
+            with open(os.environ["PLANT_SAID"], "a") as out:
+                out.write(said.stdout)
         return "FAIL" in said.stdout or said.returncode != 0
     except subprocess.TimeoutExpired:
         return True
@@ -71,6 +77,8 @@ for k, line in enumerate(lines):
             continue
         places.append((k, m.start(), m.group(), str(int(m.group()) + 1)))
 rng.shuffle(places)
+if half:
+    places = [p for p in places if zlib.crc32(f"{lines[p[0]].strip()} {p[1]} {p[3]}".encode()) % 2 == (half == "learn")]
 if one:
     text = "\n".join(lines)
     if text.count(one[0]) != 1:
@@ -85,7 +93,13 @@ found = missed = turned_down = later = 0
 said = subprocess.run(command, capture_output=True, text=True)
 if "FAIL" in said.stdout or said.returncode != 0:
     sys.exit("plant: the check fails before anything is planted:\n" + "\n".join(l for l in said.stdout.split("\n") if l.startswith("FAIL"))[:600])
-with tempfile.TemporaryDirectory() as copy:
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+with tempfile.TemporaryDirectory() as top:
+    # (At the same place in it as in the repository: a folder of Theos's own programs may use
+    # the kernel's parts too, and the checker knows it by where it is.)
+    inside = os.path.relpath(folder, root)
+    copy = os.path.join(top, inside if not inside.startswith("..") else "parts")
+    os.makedirs(copy)
     for other in os.listdir(folder):
         if other.endswith(".bravo"):
             shutil.copy(os.path.join(folder, other), copy)

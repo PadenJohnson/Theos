@@ -21,118 +21,92 @@ function worth_in_hex(c: whole) returns whole
 end
 
 function question_1()
-    let given_1: list of byte = [0, 0, 0, 0, 129, 0, 0, 0, 67, 97, 102, 233, 0]
+    let given_1: list of byte = []
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_2()
-    let given_1: list of byte = asked_hex(
-        "00000000800100000000436166e900a06f646485bdde80ef010f0043",
-    )
+    let given_1: list of byte = [0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_3()
-    let given_1: list of byte = asked_hex(
-        "0000000080010000576861742f657665723a20220ac280a501006974223f00",
-    )
+    let given_1: list of byte = [0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_4()
-    let given_1: list of byte = asked_hex(
-        "0000000080000000a06f6464850000000000000025bf8f0000000000000000000000",
-    )
+    let given_1: list of byte = [0, 0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_5()
-    let given_1: list of byte = asked_hex(
-        "0000000080fa0000436166e900436f6d6520546f2b3980b1010f6765746865720000000000006e4a",
-    )
+    let given_1: list of byte = [0, 0, 0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_6()
-    let given_1: list of byte = asked_hex(
-        "0000000080000010436f6d6520546f6765746865f4cb804001107200436f6d6520546f676574fc2180f10200686572",
-    )
+    let given_1: list of byte = [0, 0, 0, 0, 128, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_7()
-    let given_1: list of byte = asked_hex(
-        "0000000080030010a06f646485002073706163653af0806d0100732000413c423e7c432a00a02b91806002806f6464850000000000000000185c",
-    )
+    let given_1: list of byte = [0, 0, 0, 0, 128, 0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_8()
-    let given_1: list of byte = asked_hex(
-        "0000000080fa000f436166e900436166e900436119c1809a010066e900416262657920526f61a2ef800002006400207370616365732000437e0c80",
-    )
+    let given_1: list of byte = [0, 0, 0, 0, 128, 3, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_9()
-    let given_1: list of byte = asked_hex(
-        "0000000080000080576861742f657665723a20227e80807f01106974223f00436f6d6520546fd4a9807802106765746865720000436166e9852680fc0300002073",
-    )
+    let given_1: list of byte = [0, 0, 0, 0, 129, 0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_10()
-    let given_1: list of byte = asked_hex(
-        "3300000080030000436166e900413c423e7c432a83c48081010000416262657920526f616400f98880330200436f6d6520546f6765746865965f80eb03007200a06f6464850057",
-    )
+    let given_1: list of byte = [0, 0, 0, 0, 129, 0, 0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_11()
-    let given_1: list of byte = asked_hex(
-        "00000000800000000900576861742f657665723aa6e7804e010020226974223f00576861742f5e9e80090200657665723a20226974223f00c83b81fa0010413c423e7c432a00090000",
-    )
+    let given_1: list of byte = [0, 0, 0, 0, 143, 0, 0, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_12()
-    let given_1: list of byte = asked_hex(
-        "0000000081010000000900436f6d6520546f67657e528164010074686572000900436166e9000c5a816a0200a06f64648500413c423e7c4315f9815203802a0000000000000000000000",
-    )
+    let given_1: list of byte = [0, 0, 120, 0, 129, 129, 0]
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_13()
-    let given_1: list of byte = asked_hex(
-        "0000000081fa00002073706163657320000900201028818201107370616365732000413c423ef9d8817702007c432a00000900413c423e7c1fa781da0300432a000000000000000000009bfe",
-    )
+    let given_1: list of byte = asked_hex("0000000080000000413c423e7c432a00090000004662")
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_14()
-    let given_1: list of byte = asked_hex(
-        "0000000082000080576861742f657665723a2022582c82e801006974223f00000020737061630d2b820b0200657320003800436166e900419e6982a903006262657920526f6164000900bb50",
-    )
+    let given_1: list of byte = asked_hex("000000008100000009000900436166e900436f6db2df")
     let said_here = cd_text(given_1)
     show "{said_here}"
 end
 
 function question_15()
     let given_1: list of byte = asked_hex(
-        "00000000808100000900090000000000000000000ed281fa0000436f6d6520546f6765746865731f815f0100720020737061636573200043cc2381f702006f6d6520546f676574686572006281de0300000000000000000000000000afae",
+        "000000008000000000436f6d6520546f67657468531b80590100657200413c423e7c432a00a07836807c02006f6464850000000000000000acfb8100000f436f6d6520546f67657468656a7e81d601007200a06f6464850009000000f720",
     )
     let said_here = cd_text(given_1)
     show "{said_here}"
@@ -140,7 +114,7 @@ end
 
 function question_16()
     let given_1: list of byte = asked_hex(
-        "00000000818100000900000000000000000000001430820300000900207370616365732000a043bf821e01006f646485000900a06f6464851e628296020000436166e900413c423e7c433e64825203002a000000000000000000000058f0",
+        "000000008001000f436166e90000413c423e7c43eaa980e001102a0000000000000000000000aaad8101000f416262657920526f61640043d61f813301806f6d6520546f6765746865724789819202000020737061636573200000005c68",
     )
     let said_here = cd_text(given_1)
     show "{said_here}"
@@ -148,7 +122,7 @@ end
 
 function question_17()
     let given_1: list of byte = asked_hex(
-        "000000008000000f20737061636573200009004144e2809701103c423e7c432a00a06f6464851b8b802c02000000000000000000000000003e6882810080416262657920526f61640000fceb82ac0100000900413c423e7c432a004147ef825c02803c423e7c432a00000000000059db",
+        "000000008001000f413c423e7c432a005768617491bc80bd01002f657665723a202269c1223ff71e807c020000000000000000000000000049bf81030000436166e900a06f6464850041e6d581a401003c423e7c432a00576861742f431081f0020f657665723a20226974223f00324c81e003000900000000000000000000004307",
     )
     let said_here = cd_text(given_1)
     show "{said_here}"
@@ -156,7 +130,7 @@ end
 
 function question_18()
     let given_1: list of byte = asked_hex(
-        "000000008000000000416262657920526f616400c9a080d10100090000207370616365732000711380fd0200436f6d6520546f67657468655309801b030f720000000000000000000000449c81000000a06f6464850000000000000014108f030000413c423e7c432a00a06f64649fa88fed01008500436f6d6520546f676574bd428f9c020f6865720020737061636573200d698f5303000000000000000000000000003bab",
+        "000000008003000f0900a06f64648500436f6d65373f8023010f20546f6765746865720009003bf580700200436f6d6520546f67657468655d6180dd03007200000000000000000000005db382030000436166e900436166e900413cd8fd82540110423e7c432a0020737061636533498213020f732000416262657920526f61fd9082490310640000000000000000000000d31c",
     )
     let said_here = cd_text(given_1)
     show "{said_here}"
@@ -195,6 +169,131 @@ end
 
 function question_22()
     let given_1: Disc = told_1()
+    let given_2: whole = 244
+    let given_3: whole = 152962
+    let given_4: whole = 7629
+    let given_5: whole = 124
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: Disc = told_2()
+    let given_2: whole = 109
+    let given_3: whole = 84838
+    let given_4: whole = 84838
+    let given_5: whole = 364
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_24()
+    let given_1: Disc = told_2()
+    let given_2: whole = 109
+    let given_3: whole = 89458
+    let given_4: whole = 83959
+    let given_5: whole = 5771
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_25()
+    let given_1: Disc = Disc(
+        tracks: [Track(number: 1, start: 248, sectors: 50)],
+        album: "",
+        artist: "",
+        titles: [Words(number: 3, title: "Twice", who: "Somebody")],
+    )
+    let given_2: whole = 248
+    let given_3: whole = 117599
+    let given_4: whole = 64910
+    let given_5: whole = 70409
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_26()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 145, sectors: 20016),
+            Track(number: 2, start: 20163, sectors: 30),
+            Track(number: 3, start: 20195, sectors: 7),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let given_2: whole = 20163
+    let given_3: whole = 70642
+    let given_4: whole = 54
+    let given_5: whole = 2708
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_27()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 261, sectors: 29),
+            Track(number: 2, start: 290, sectors: 20),
+            Track(number: 3, start: 310, sectors: 48),
+            Track(number: 4, start: 358, sectors: 20007),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let given_2: whole = 358
+    let given_3: whole = 47056546
+    let given_4: whole = 47052540
+    let given_5: whole = 70863
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_28()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 136, sectors: 135),
+            Track(number: 2, start: 271, sectors: 113),
+        ],
+        album: "",
+        artist: "Café",
+        titles: [
+            Words(number: 85, title: "e Together", who: ""),
+            Words(number: 3, title: "Naïve €", who: ""),
+        ],
+    )
+    let given_2: whole = 136
+    let given_3: whole = 317616
+    let given_4: whole = 91
+    let given_5: whole = 66392
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 103, sectors: 400011),
+            Track(number: 2, start: 400115, sectors: 32),
+            Track(number: 3, start: 400148, sectors: 20016),
+            Track(number: 4, start: 420164, sectors: 3009),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let given_2: whole = 400115
+    let given_3: whole = 75346
+    let given_4: whole = 351
+    let given_5: whole = 5076
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: Disc = told_3()
     let given_2: whole = 254
     let given_3: whole = 75362
     let given_4: whole = 65
@@ -203,7 +302,37 @@ function question_22()
     show "{said_here}"
 end
 
-function question_23()
+function question_31()
+    let given_1: Disc = told_3()
+    let given_2: whole = 296
+    let given_3: whole = 120050
+    let given_4: whole = 122184
+    let given_5: whole = 301044
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: Disc = told_4()
+    let given_2: whole = 400199
+    let given_3: whole = 89458
+    let given_4: whole = 75617
+    let given_5: whole = 72512
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: Disc = told_4()
+    let given_2: whole = 400237
+    let given_3: whole = 47051775
+    let given_4: whole = 29856029
+    let given_5: whole = 301419
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_34()
     let given_1: Disc = Disc(
         tracks: [
             Track(number: 1, start: 13, sectors: 8),
@@ -224,199 +353,95 @@ function question_23()
     show "{said_here}"
 end
 
-function question_24()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 36, sectors: 55),
-            Track(number: 2, start: 93, sectors: 20022),
-            Track(number: 3, start: 20115, sectors: 40),
-            Track(number: 4, start: 20156, sectors: 49),
-            Track(number: 5, start: 20205, sectors: 5),
-            Track(number: 6, start: 20210, sectors: 3011),
-            Track(number: 7, start: 23223, sectors: 3024),
-        ],
-        album: "",
-        artist: "",
-        titles: [Words(number: 2, title: "", who: "")],
-    )
-    let given_2: whole = 20205
-    let given_3: whole = 11842
-    let given_4: whole = 90
-    let given_5: whole = 2740
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_25()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 291, sectors: 12),
-            Track(number: 2, start: 305, sectors: 13),
-            Track(number: 3, start: 318, sectors: 3007),
-            Track(number: 4, start: 3327, sectors: 20036),
-            Track(number: 5, start: 23365, sectors: 34),
-            Track(number: 6, start: 23401, sectors: 25),
-            Track(number: 7, start: 23427, sectors: 3037),
-            Track(number: 8, start: 26465, sectors: 50),
-        ],
-        album: "",
-        artist: "",
-        titles: [],
-    )
-    let given_2: whole = 305
-    let given_3: whole = 30658
-    let given_4: whole = 32803
-    let given_5: whole = 1197
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_26()
-    let given_1: Disc = told_2()
-    let given_2: whole = 400214
-    let given_3: whole = 65938
-    let given_4: whole = 59
-    let given_5: whole = 2356
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: Disc = told_2()
-    let given_2: whole = 400214
-    let given_3: whole = 65938
-    let given_4: whole = 74
-    let given_5: whole = 2989
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: Disc = told_2()
-    let given_2: whole = 403396
-    let given_3: whole = 940835362
-    let given_4: whole = 5
-    let given_5: whole = 4994
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 153, sectors: 29),
-            Track(number: 99, start: 184, sectors: 400004),
-            Track(number: 3, start: 400190, sectors: 3005),
-            Track(number: 4, start: 403196, sectors: 9),
-            Track(number: 5, start: 403207, sectors: 20035),
-            Track(number: 6, start: 423243, sectors: 400017),
-        ],
-        album: "",
-        artist: "",
-        titles: [
-            Words(number: 11, title: "e Together", who: ""),
-            Words(number: 12, title: "Abbey Road", who: ""),
-        ],
-    )
-    let given_2: whole = 400190
-    let given_3: whole = 7067842
-    let given_4: whole = 111
-    let given_5: whole = 68439
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_30()
-    let given_1: Disc = told_2()
-    let given_2: whole = 187
-    let given_3: whole = 940858882
-    let given_4: whole = 929758724
-    let given_5: whole = 4112
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_31()
-    let given_1: Disc = told_2()
-    let given_2: whole = 187
-    let given_3: whole = 940858882
-    let given_4: whole = 940859019
-    let given_5: whole = 5545
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_32()
-    let given_1: Disc = told_2()
-    let given_2: whole = 187
-    let given_3: whole = 940858882
-    let given_4: whole = 441217022
-    let given_5: whole = 71858
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_33()
-    let given_1: Disc = told_2()
-    let given_2: whole = 400243
-    let given_3: whole = 7086658
-    let given_4: whole = 4702464
-    let given_5: whole = 301920
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_34()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 216, sectors: 58),
-            Track(number: 2, start: 275, sectors: 27),
-            Track(number: 99, start: 302, sectors: 103),
-            Track(number: 4, start: 406, sectors: 3),
-            Track(number: 5, start: 411, sectors: 102),
-            Track(number: 6, start: 514, sectors: 122),
-            Track(number: 7, start: 636, sectors: 112),
-        ],
-        album: "",
-        artist: "Café",
-        titles: [
-            Words(number: 2, title: "", who: "Nobody"),
-            Words(number: 3, title: "Later", who: ""),
-        ],
-    )
-    let given_2: whole = 302
-    let given_3: whole = 242356
-    let given_4: whole = 221082
-    let given_5: whole = 72241
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
 function question_35()
     let given_1: Disc = Disc(
         tracks: [
-            Track(number: 1, start: 140, sectors: 38),
-            Track(number: 99, start: 179, sectors: 27),
-            Track(number: 99, start: 208, sectors: 3027),
-            Track(number: 99, start: 3236, sectors: 40),
-            Track(number: 5, start: 3278, sectors: 113),
-            Track(number: 6, start: 3393, sectors: 400003),
-            Track(number: 7, start: 403396, sectors: 40),
-            Track(number: 8, start: 403436, sectors: 117),
+            Track(number: 1, start: 137, sectors: 20002),
+            Track(number: 2, start: 20140, sectors: 18),
+            Track(number: 99, start: 20160, sectors: 3035),
+            Track(number: 4, start: 23195, sectors: 400031),
+            Track(number: 5, start: 423228, sectors: 28),
         ],
-        album: "",
+        album: "Abbey Road",
         artist: "",
-        titles: [Words(number: 64, title: "r", who: "")],
+        titles: [Words(number: 1, title: "A*", who: "")],
     )
-    let given_2: whole = 208
-    let given_3: whole = 7119590
-    let given_4: whole = 7115129
-    let given_5: whole = 300115
+    let given_2: whole = 20160
+    let given_3: whole = 7138426
+    let given_4: whole = 7139834
+    let given_5: whole = 4217
     let said_here = lies(given_1, given_2, given_3, given_4, given_5)
     show "{said_here}"
 end
 
 function question_36()
+    let long_1: list of Track = told_5()
+    let given_1: Disc = Disc(tracks: long_1, album: "", artist: "", titles: [])
+    let given_2: whole = 400214
+    let given_3: whole = 65938
+    let given_4: whole = 4
+    let given_5: whole = 4023
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_37()
+    let long_1: list of Track = told_5()
+    let given_1: Disc = Disc(tracks: long_1, album: "", artist: "", titles: [])
+    let given_2: whole = 400243
+    let given_3: whole = 7086658
+    let given_4: whole = 4416318
+    let given_5: whole = 4295
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: Disc = told_6()
+    let given_2: whole = 78
+    let given_3: whole = 23626
+    let given_4: whole = 26287
+    let given_5: whole = 2192
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 146, sectors: 35),
+            Track(number: 2, start: 182, sectors: 105),
+            Track(number: 3, start: 288, sectors: 45),
+            Track(number: 4, start: 333, sectors: 119),
+            Track(number: 5, start: 454, sectors: 23),
+        ],
+        album: "",
+        artist: "",
+        titles: [
+            Words(number: 4, title: "", who: "Nobody"),
+            Words(number: 4, title: "Come Togeter", who: ""),
+            Words(number: 5, title: "Come Toge", who: ""),
+            Words(number: 6, title: "Abbey Road", who: ""),
+            Words(number: 3, title: "Later", who: ""),
+        ],
+    )
+    let given_2: whole = 333
+    let given_3: whole = 279970
+    let given_4: whole = 282280
+    let given_5: whole = 3456
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_40()
+    let long_1: list of Words = [
+        Words(number: 122, title: "Abbey Road", who: ""),
+        Words(number: 123, title: "Abbey Road", who: ""),
+        Words(number: 124, title: "Come Together", who: ""),
+        Words(number: 125, title: "What/ever: \"it\"?", who: ""),
+        Words(number: 126, title: "What/ever: \"it\"?", who: ""),
+        Words(number: 127, title: "Abd", who: ""),
+    ]
     let given_1: Disc = Disc(
         tracks: [
             Track(number: 1, start: 151, sectors: 20017),
@@ -426,14 +451,7 @@ function question_36()
         ],
         album: "",
         artist: "",
-        titles: [
-            Words(number: 122, title: "Abbey Road", who: ""),
-            Words(number: 123, title: "Abbey Road", who: ""),
-            Words(number: 124, title: "Come Together", who: ""),
-            Words(number: 125, title: "What/ever: \"it\"?", who: ""),
-            Words(number: 126, title: "What/ever: \"it\"?", who: ""),
-            Words(number: 127, title: "Abd", who: ""),
-        ],
+        titles: long_1,
     )
     let given_2: whole = 23168
     let given_3: whole = 0
@@ -443,55 +461,63 @@ function question_36()
     show "{said_here}"
 end
 
-function question_37()
+function question_41()
+    let long_1: list of Track = [
+        Track(number: 1, start: 12, sectors: 3028),
+        Track(number: 2, start: 3040, sectors: 109),
+        Track(number: 99, start: 3149, sectors: 20039),
+        Track(number: 4, start: 23188, sectors: 20031),
+        Track(number: 5, start: 43220, sectors: 400003),
+        Track(number: 6, start: 443223, sectors: 9),
+        Track(number: 7, start: 443234, sectors: 37),
+    ]
+    let long_2: list of Words = [
+        Words(number: 1, title: "Come Together", who: "Café"),
+        Words(number: 2, title: "Café", who: ""),
+        Words(number: 3, title: "Come Together", who: ""),
+        Words(number: 4, title: "A<B>|C*", who: ""),
+        Words(number: 6, title: "spaces", who: ""),
+        Words(number: 11, title: "Café", who: ""),
+        Words(number: 12, title: "A<B>|C*ome Together", who: ""),
+    ]
+    let given_1: Disc = Disc(tracks: long_1, album: "Café", artist: "Café", titles: long_2)
+    let given_2: whole = 12
+    let given_3: whole = 7120623
+    let given_4: whole = 7120623
+    let given_5: whole = 2335
+    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: Disc = Disc(tracks: [], album: "What/ever: \"", artist: "", titles: [])
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_43()
     let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 109, sectors: 108),
-            Track(number: 2, start: 219, sectors: 3036),
-            Track(number: 3, start: 3256, sectors: 4),
-            Track(number: 4, start: 3261, sectors: 48),
-            Track(number: 5, start: 3311, sectors: 43),
-            Track(number: 6, start: 3354, sectors: 124),
-        ],
+        tracks: [Track(number: 1, start: 36, sectors: 8)],
         album: "",
         artist: "",
-        titles: [
-            Words(number: 2, title: "Abbey Road", who: ""),
-            Words(number: 3, title: "A<B>|C*", who: "Abbey Road"),
-            Words(number: 4, title: "What/ever: \"it\"?", who: "What/ever: \"it\"?"),
-            Words(number: 5, title: "spaces", who: "spaces"),
-            Words(number: 1, title: "Naïve €", who: ""),
-        ],
+        titles: [],
     )
-    let given_2: whole = 3256
-    let given_3: whole = 9510
-    let given_4: whole = 6934
-    let given_5: whole = 1726
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+    let said_here = listed(given_1)
     show "{said_here}"
 end
 
-function question_38()
-    let given_1: Disc = told_3()
-    let given_2: whole = 3040
-    let given_3: whole = 256476
-    let given_4: whole = 182002
-    let given_5: whole = 1532
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
+function question_44()
+    let given_1: Disc = Disc(
+        tracks: [Track(number: 1, start: 29, sectors: 111)],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
     show "{said_here}"
 end
 
-function question_39()
-    let given_1: Disc = told_4()
-    let given_2: whole = 400287
-    let given_3: whole = 42418
-    let given_4: whole = 44000
-    let given_5: whole = 300804
-    let said_here = lies(given_1, given_2, given_3, given_4, given_5)
-    show "{said_here}"
-end
-
-function question_40()
+function question_45()
     let given_1: Disc = Disc(
         tracks: [],
         album: "",
@@ -502,73 +528,138 @@ function question_40()
     show "{said_here}"
 end
 
-function question_41()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 109, sectors: 38),
-            Track(number: 99, start: 148, sectors: 20031),
-        ],
-        album: "",
-        artist: "",
-        titles: [],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_42()
+function question_46()
     let given_1: Disc = Disc(
         tracks: [],
         album: "",
-        artist: "Café",
-        titles: [
-            Words(number: 3, title: "Abbey Road", who: "odd"),
-            Words(number: 4, title: "A<B>|C*", who: "Café"),
-            Words(number: 5, title: "What/ever: \"it\"?", who: "spaces"),
-        ],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_43()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 274, sectors: 400021),
-            Track(number: 2, start: 400295, sectors: 15),
-            Track(number: 3, start: 400311, sectors: 40),
-        ],
-        album: "",
         artist: "",
-        titles: [Words(number: 3, title: "Twice", who: "")],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_44()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 238, sectors: 3012),
-            Track(number: 2, start: 3252, sectors: 59),
-            Track(number: 3, start: 3311, sectors: 31),
-            Track(number: 4, start: 3342, sectors: 59),
+        titles: [
+            Words(number: 2, title: "Abbey Road", who: ""),
+            Words(number: 3, title: "", who: ""),
         ],
-        album: "",
-        artist: "spaces",
-        titles: [],
     )
     let said_here = listed(given_1)
     show "{said_here}"
 end
 
-function question_45()
+function question_47()
     let given_1: Disc = told_1()
     let said_here = listed(given_1)
     show "{said_here}"
 end
 
-function question_46()
+function question_48()
+    let given_1: Disc = told_2()
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 154, sectors: 400017),
+            Track(number: 2, start: 400172, sectors: 51),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 203, sectors: 20005),
+            Track(number: 2, start: 20210, sectors: 3038),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: Disc = Disc(
+        tracks: [],
+        album: "",
+        artist: "A<B>|C*",
+        titles: [
+            Words(number: 5, title: "", who: "Nobody"),
+            Words(number: 4, title: "Later", who: ""),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: Disc = Disc(
+        tracks: [],
+        album: "A<B>|C*",
+        artist: "",
+        titles: [
+            Words(number: 1, title: "A<B>|C*", who: ""),
+            Words(number: 4, title: "Naïve €", who: "Somebody"),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: Disc = Disc(
+        tracks: [],
+        album: "",
+        artist: "A<B>|C*",
+        titles: [
+            Words(number: 1, title: "Come Togetheether", who: "A<B>ad"),
+            Words(number: 3, title: "Abbey", who: "A<B>|C*"),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 210, sectors: 34),
+            Track(number: 2, start: 245, sectors: 400008),
+            Track(number: 3, start: 400253, sectors: 4),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: Disc = Disc(
+        tracks: [
+            Track(number: 1, start: 63, sectors: 20029),
+            Track(number: 2, start: 20094, sectors: 30),
+            Track(number: 3, start: 20124, sectors: 34),
+            Track(number: 4, start: 20159, sectors: 31),
+            Track(number: 99, start: 20190, sectors: 3029),
+        ],
+        album: "odd",
+        artist: "Café",
+        titles: [
+            Words(number: 1, title: "Abbey er: \"it\"?", who: ""),
+            Words(number: 1, title: "", who: ""),
+        ],
+    )
+    let said_here = listed(given_1)
+    show "{said_here}"
+end
+
+function question_56()
     let given_1: Disc = Disc(
         tracks: [
             Track(number: 1, start: 33, sectors: 17),
@@ -586,267 +677,50 @@ function question_46()
     show "{said_here}"
 end
 
-function question_47()
-    let given_1: Disc = told_2()
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_48()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 99, start: 288, sectors: 59),
-            Track(number: 2, start: 348, sectors: 125),
-            Track(number: 3, start: 475, sectors: 18),
-            Track(number: 4, start: 494, sectors: 66),
-            Track(number: 5, start: 561, sectors: 3026),
-            Track(number: 6, start: 3588, sectors: 5),
-            Track(number: 7, start: 3595, sectors: 109),
-            Track(number: 8, start: 3704, sectors: 32),
-        ],
-        album: "",
-        artist: "",
-        titles: [
-            Words(number: 125, title: "gether", who: ""),
-            Words(number: 126, title: "odd", who: ""),
-        ],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_49()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 116, sectors: 3002),
-            Track(number: 2, start: 3118, sectors: 26),
-            Track(number: 3, start: 3145, sectors: 41),
-            Track(number: 4, start: 3186, sectors: 31),
-            Track(number: 5, start: 3218, sectors: 103),
-            Track(number: 6, start: 3321, sectors: 12),
-            Track(number: 99, start: 3334, sectors: 33),
-            Track(number: 8, start: 3368, sectors: 29),
-            Track(number: 9, start: 3397, sectors: 400016),
-            Track(number: 10, start: 403413, sectors: 400026),
-            Track(number: 11, start: 803441, sectors: 23),
-        ],
-        album: "",
-        artist: "",
-        titles: [],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 39, sectors: 18),
-            Track(number: 2, start: 59, sectors: 3014),
-            Track(number: 3, start: 3073, sectors: 3012),
-            Track(number: 4, start: 6087, sectors: 65),
-            Track(number: 5, start: 6152, sectors: 3010),
-            Track(number: 6, start: 9164, sectors: 40),
-            Track(number: 7, start: 9204, sectors: 20014),
-            Track(number: 8, start: 29220, sectors: 20014),
-            Track(number: 9, start: 49236, sectors: 35),
-            Track(number: 10, start: 49273, sectors: 20021),
-            Track(number: 11, start: 69296, sectors: 3016),
-        ],
-        album: "",
-        artist: "",
-        titles: [],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_51()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 40, sectors: 28),
-            Track(number: 2, start: 68, sectors: 119),
-            Track(number: 3, start: 187, sectors: 12),
-            Track(number: 4, start: 201, sectors: 20014),
-            Track(number: 5, start: 20216, sectors: 54),
-            Track(number: 6, start: 20270, sectors: 400008),
-            Track(number: 7, start: 420278, sectors: 44),
-            Track(number: 8, start: 420323, sectors: 105),
-            Track(number: 9, start: 420429, sectors: 34),
-            Track(number: 10, start: 420464, sectors: 32),
-            Track(number: 11, start: 420498, sectors: 400024),
-            Track(number: 12, start: 820524, sectors: 35),
-        ],
-        album: "",
-        artist: "",
-        titles: [],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_52()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 240, sectors: 10),
-            Track(number: 2, start: 252, sectors: 400035),
-            Track(number: 3, start: 400287, sectors: 20034),
-            Track(number: 4, start: 420323, sectors: 33),
-            Track(number: 5, start: 420357, sectors: 15),
-            Track(number: 6, start: 420372, sectors: 3025),
-            Track(number: 7, start: 423399, sectors: 400034),
-            Track(number: 8, start: 823434, sectors: 47),
-            Track(number: 9, start: 823482, sectors: 20038),
-            Track(number: 10, start: 843520, sectors: 27),
-        ],
-        album: "",
-        artist: "",
-        titles: [
-            Words(number: 2, title: "spaces", who: ""),
-            Words(number: 3, title: "Café", who: ""),
-            Words(number: 4, title: "Come Together", who: ""),
-            Words(number: 6, title: "A<B>|C*", who: ""),
-        ],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_53()
-    let given_1: Disc = told_3()
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_54()
-    let given_1: Disc = told_4()
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_55()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 2, sectors: 138),
-            Track(number: 2, start: 142, sectors: 58),
-            Track(number: 99, start: 201, sectors: 19),
-            Track(number: 4, start: 222, sectors: 20013),
-            Track(number: 99, start: 20237, sectors: 20027),
-            Track(number: 6, start: 40264, sectors: 20033),
-            Track(number: 7, start: 60298, sectors: 36),
-            Track(number: 8, start: 60334, sectors: 65),
-            Track(number: 9, start: 60400, sectors: 22),
-            Track(number: 10, start: 60424, sectors: 20008),
-            Track(number: 11, start: 80432, sectors: 20010),
-            Track(number: 12, start: 100443, sectors: 28),
-            Track(number: 13, start: 100471, sectors: 106),
-        ],
-        album: "Café",
-        artist: "",
-        titles: [
-            Words(number: 1, title: "What/ev", who: ""),
-            Words(number: 3, title: "", who: "Somebody"),
-        ],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
-function question_56()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 72, sectors: 47),
-            Track(number: 2, start: 119, sectors: 3021),
-            Track(number: 3, start: 3142, sectors: 2),
-            Track(number: 4, start: 3144, sectors: 20017),
-            Track(number: 5, start: 23161, sectors: 3014),
-            Track(number: 6, start: 26175, sectors: 20037),
-            Track(number: 7, start: 46213, sectors: 20038),
-            Track(number: 8, start: 66252, sectors: 4),
-            Track(number: 9, start: 66256, sectors: 10),
-            Track(number: 10, start: 66268, sectors: 44),
-            Track(number: 11, start: 66312, sectors: 50),
-            Track(number: 12, start: 66363, sectors: 112),
-            Track(number: 13, start: 66475, sectors: 3028),
-        ],
-        album: "",
-        artist: "",
-        titles: [
-            Words(number: 115, title: "C*", who: ""),
-            Words(number: 116, title: "odd", who: ""),
-            Words(number: 120, title: "odd", who: ""),
-        ],
-    )
-    let said_here = listed(given_1)
-    show "{said_here}"
-end
-
 function question_57()
-    let given_1: Disc = Disc(
-        tracks: [
-            Track(number: 1, start: 276, sectors: 44),
-            Track(number: 2, start: 322, sectors: 40),
-            Track(number: 3, start: 362, sectors: 122),
-            Track(number: 4, start: 484, sectors: 400011),
-            Track(number: 5, start: 400496, sectors: 33),
-            Track(number: 6, start: 400530, sectors: 8),
-            Track(number: 7, start: 400538, sectors: 23),
-            Track(number: 99, start: 400562, sectors: 5),
-            Track(number: 9, start: 400569, sectors: 34),
-            Track(number: 10, start: 400605, sectors: 51),
-            Track(number: 11, start: 400657, sectors: 128),
-        ],
-        album: "",
-        artist: "What/ever: \"fé",
-        titles: [
-            Words(number: 5, title: "", who: "Nobody"),
-            Words(number: 2, title: "What/ever: \"it\"?", who: ""),
-            Words(number: 4, title: "odd", who: ""),
-            Words(number: 5, title: "Café", who: ""),
-            Words(number: 6, title: "odd", who: ""),
-            Words(number: 2, title: "Later", who: ""),
-        ],
-    )
+    let given_1: Disc = told_6()
     let said_here = listed(given_1)
     show "{said_here}"
 end
 
-function told_3() returns Disc
-    return Disc(
-        tracks: [
-            Track(number: 1, start: 12, sectors: 3028),
-            Track(number: 2, start: 3040, sectors: 109),
-            Track(number: 99, start: 3149, sectors: 20039),
-            Track(number: 4, start: 23188, sectors: 20031),
-            Track(number: 5, start: 43220, sectors: 400003),
-            Track(number: 6, start: 443223, sectors: 9),
-            Track(number: 7, start: 443234, sectors: 37),
-        ],
-        album: "Café",
-        artist: "Café",
-        titles: [
-            Words(number: 1, title: "Come Together", who: "Café"),
-            Words(number: 2, title: "Café", who: ""),
-            Words(number: 3, title: "Come Together", who: ""),
-            Words(number: 4, title: "A<B>|C*", who: ""),
-            Words(number: 6, title: "spaces", who: ""),
-            Words(number: 11, title: "Café", who: ""),
-            Words(number: 12, title: "A<B>|C*ome Together", who: ""),
-        ],
-    )
+function question_58()
+    let long_1: list of Track = [
+        Track(number: 1, start: 250, sectors: 135),
+        Track(number: 2, start: 385, sectors: 16),
+        Track(number: 3, start: 401, sectors: 53),
+        Track(number: 99, start: 456, sectors: 20033),
+        Track(number: 99, start: 20491, sectors: 56),
+        Track(number: 6, start: 20549, sectors: 20020),
+        Track(number: 7, start: 40569, sectors: 15),
+        Track(number: 8, start: 40586, sectors: 12),
+        Track(number: 9, start: 40600, sectors: 62),
+        Track(number: 10, start: 40662, sectors: 400017),
+    ]
+    let given_1: Disc = Disc(tracks: long_1, album: "", artist: "", titles: [])
+    let said_here = listed(given_1)
+    show "{said_here}"
 end
 
 function told_2() returns Disc
     return Disc(
         tracks: [
-            Track(number: 1, start: 187, sectors: 400025),
-            Track(number: 2, start: 400214, sectors: 28),
-            Track(number: 3, start: 400243, sectors: 3013),
-            Track(number: 4, start: 403257, sectors: 119),
-            Track(number: 5, start: 403378, sectors: 16),
-            Track(number: 6, start: 403396, sectors: 400015),
-            Track(number: 7, start: 803411, sectors: 114),
-            Track(number: 8, start: 803527, sectors: 43),
+            Track(number: 1, start: 109, sectors: 38),
+            Track(number: 99, start: 148, sectors: 20031),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+end
+
+function told_4() returns Disc
+    return Disc(
+        tracks: [
+            Track(number: 1, start: 110, sectors: 30),
+            Track(number: 2, start: 140, sectors: 22),
+            Track(number: 3, start: 163, sectors: 400034),
+            Track(number: 4, start: 400199, sectors: 38),
+            Track(number: 5, start: 400237, sectors: 20006),
         ],
         album: "",
         artist: "",
@@ -855,6 +729,18 @@ function told_2() returns Disc
 end
 
 function told_1() returns Disc
+    return Disc(
+        tracks: [
+            Track(number: 1, start: 124, sectors: 118),
+            Track(number: 2, start: 244, sectors: 65),
+        ],
+        album: "",
+        artist: "",
+        titles: [],
+    )
+end
+
+function told_3() returns Disc
     return Disc(
         tracks: [
             Track(number: 1, start: 254, sectors: 32),
@@ -870,28 +756,35 @@ function told_1() returns Disc
     )
 end
 
-function told_4() returns Disc
+function told_6() returns Disc
     return Disc(
         tracks: [
-            Track(number: 99, start: 80, sectors: 400027),
-            Track(number: 99, start: 400108, sectors: 137),
-            Track(number: 3, start: 400247, sectors: 38),
-            Track(number: 4, start: 400287, sectors: 18),
-            Track(number: 5, start: 400306, sectors: 400016),
-            Track(number: 6, start: 800322, sectors: 53),
-            Track(number: 7, start: 800375, sectors: 15),
-            Track(number: 8, start: 800392, sectors: 58),
-            Track(number: 9, start: 800452, sectors: 57),
+            Track(number: 99, start: 64, sectors: 3),
+            Track(number: 2, start: 68, sectors: 10),
+            Track(number: 3, start: 78, sectors: 10),
+            Track(number: 4, start: 90, sectors: 400011),
+            Track(number: 5, start: 400103, sectors: 3001),
         ],
         album: "",
-        artist: "",
+        artist: "spaces",
         titles: [
-            Words(number: 4, title: "", who: "Nobody"),
-            Words(number: 69, title: "it\"?", who: ""),
-            Words(number: 70, title: "Café", who: ""),
-            Words(number: 71, title: "CaAbbey Road", who: ""),
-            Words(number: 72, title: "C", who: ""),
-            Words(number: 1, title: "Later", who: ""),
+            Words(number: 1, title: "Come rogethe \"it\"?", who: ""),
+            Words(number: 2, title: "Come rogethe \"it\"?", who: ""),
+            Words(number: 3, title: "What/ever: \"it\"", who: ""),
+            Words(number: 4, title: "", who: ""),
         ],
     )
+end
+
+function told_5() returns list of Track
+    return [
+        Track(number: 1, start: 187, sectors: 400025),
+        Track(number: 2, start: 400214, sectors: 28),
+        Track(number: 3, start: 400243, sectors: 3013),
+        Track(number: 4, start: 403257, sectors: 119),
+        Track(number: 5, start: 403378, sectors: 16),
+        Track(number: 6, start: 403396, sectors: 400015),
+        Track(number: 7, start: 803411, sectors: 114),
+        Track(number: 8, start: 803527, sectors: 43),
+    ]
 end

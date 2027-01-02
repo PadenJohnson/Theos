@@ -13,163 +13,184 @@
 13: 1
 14: 1
 15: 1
-16: 0
-17: 81152
-18: 331
-19: 3346595870
-20: 718966737
-21: -2152384682412253071
-22: []
-23: []
-24: []
-25: []
+16: 1
+17: 1
+18: 2
+19: 0
+20: 0
+21: 0
+22: 0
+23: 7471144
+24: 1277755470
+25: 72059616061253120
 26: []
 27: []
-28: [Ecam(base: 2366360536960061183, segment: 16128, first: 1, last: 1), Ecam(base: 437610144399625, segment: 15603, first: 133, last: 250), Ecam(base: 87411, segment: 7936, first: 1, last: 98), Ecam(base ... (261 letters, 45063d60e4b044ee)
-29: nothing
-30: nothing
-31: nothing
-32: nothing
-33: nothing
-34: nothing
-35: nothing
+28: []
+29: []
+30: []
+31: []
+32: []
+33: []
+34: []
+35: [Ecam(base: -936465765400248064, segment: 17689, first: 1, last: 1), Ecam(base: 39717332124631041, segment: 171, first: 241, last: 0), Ecam(base: 16391523658629377, segment: 65533, first: 0, last: 193 ... (270 letters, 34d8fe6b652c3699)
 36: nothing
 37: nothing
 38: nothing
 39: nothing
 40: nothing
 41: nothing
-42: Gic(distributor: 134217728, cpu: 0, version: 2)
+42: nothing
 43: nothing
-44: Gic(distributor: 135266304, cpu: 0, version: 2)
+44: nothing
 45: nothing
 46: nothing
 47: nothing
 48: nothing
 49: nothing
-50: nothing
+50: Gic(distributor: 134217728, cpu: 134291456, version: 1)
 51: nothing
-52: nothing
-53: 283103363217329
+52: Gic(distributor: 135266304, cpu: 134295552, version: 2)
+53: nothing
 54: nothing
-55: Madt(apics: [], overrides: [], pcat: false)
-56: Madt(apics: [], overrides: [], pcat: false)
-57: Madt(apics: [], overrides: [], pcat: false)
-58: Madt(apics: [], overrides: [], pcat: false)
-59: Madt(apics: [], overrides: [], pcat: false)
-60: Madt(apics: [], overrides: [], pcat: false)
-61: Madt(apics: [], overrides: [], pcat: false)
-62: Madt(apics: [], overrides: [], pcat: false)
-63: Madt(apics: [], overrides: [], pcat: true)
-64: Madt(apics: [IoApic(id: 14, address: 4274008064, gsi_base: 24)], overrides: [], pcat: false)
-65: Madt(apics: [], overrides: [Override(irq: 8, gsi: 6, flags: 13)], pcat: false)
-66: Madt(apics: [], overrides: [Override(irq: 1, gsi: 150994963, flags: 256)], pcat: true)
-67: Madt(apics: [], overrides: [Override(irq: 6, gsi: 6, flags: 0)], pcat: true)
-68: Madt(apics: [IoApic(id: 6, address: 4273995776, gsi_base: 0)], overrides: [Override(irq: 7, gsi: 7, flags: 8)], pcat: false)
+55: nothing
+56: nothing
+57: nothing
+58: nothing
+59: nothing
+60: nothing
+61: 194619056821760
+62: nothing
+63: Madt(apics: [], overrides: [], pcat: false)
+64: Madt(apics: [], overrides: [], pcat: false)
+65: Madt(apics: [], overrides: [], pcat: false)
+66: Madt(apics: [], overrides: [], pcat: false)
+67: Madt(apics: [], overrides: [], pcat: false)
+68: Madt(apics: [], overrides: [], pcat: false)
 69: Madt(apics: [], overrides: [], pcat: false)
 70: Madt(apics: [], overrides: [], pcat: false)
-71: [0, 0]
-72: [1, 0]
-73: [2, 0]
-74: [3, 0]
-75: [4, 0]
-76: [6, 0]
-77: [7, 0]
-78: [8, 0]
-79: [9, 0]
-80: [10, 0]
-81: [11, 0]
-82: [12, 0]
-83: [5, 9]
-84: [0, 0]
-85: 44
-86: 54
-87: 61
-88: 77
-89: 116
-90: 131
-91: 132
-92: 214
-93: 221
-94: 245
-95: 246
-96: 276
-97: 46
-98: []
-99: []
-100: []
-101: []
-102: []
-103: []
-104: []
-105: [194]
-106: []
-107: []
-108: [21]
-109: []
-110: [29, 269]
+71: Madt(apics: [], overrides: [], pcat: false)
+72: Madt(apics: [], overrides: [], pcat: false)
+73: Madt(apics: [], overrides: [], pcat: false)
+74: Madt(apics: [], overrides: [], pcat: false)
+75: Madt(apics: [], overrides: [], pcat: false)
+76: Madt(apics: [], overrides: [], pcat: false)
+77: Madt(apics: [], overrides: [], pcat: true)
+78: Madt(apics: [IoApic(id: 11, address: 4274008064, gsi_base: 0)], overrides: [Override(irq: 7, gsi: 11, flags: 7)], pcat: false)
+79: Madt(apics: [], overrides: [], pcat: true)
+80: Madt(apics: [], overrides: [], pcat: true)
+81: Madt(apics: [], overrides: [], pcat: true)
+82: [0, 0]
+83: [1, 0]
+84: [2, 0]
+85: [3, 0]
+86: [4, 0]
+87: [5, 0]
+88: [6, 0]
+89: [7, 0]
+90: [8, 0]
+91: [9, 0]
+92: [10, 0]
+93: [11, 0]
+94: [5, 9]
+95: [6, 0]
+96: 278
+97: 278
+98: 278
+99: 36
+100: 37
+101: 38
+102: 38
+103: 44
+104: 44
+105: 46
+106: 46
+107: 46
+108: 52
+109: 53
+110: []
 111: []
-112: [214]
-113: [65]
-114: nothing
-115: nothing
-116: nothing
-117: nothing
-118: nothing
-119: nothing
-120: PmTimer(place: 87411, mmio: false, wide: true)
-121: nothing
-122: PmTimer(place: 27577345, mmio: false, wide: true)
-123: PmTimer(place: 72341259447959552, mmio: false, wide: true)
-124: PmTimer(place: 96545924539023360, mmio: true, wide: false)
-125: [906950560]
-126: [4033644358224205511]
-127: false
-128: false
-129: false
-130: false
-131: false
-132: true
-133: 0
-134: 0
-135: 0
-136: 0
-137: 0
-138: 0
-139: 0
-140: 0
-141: 0
-142: 0
-143: 0
-144: 0
-145: 0
-146: 0
-147: 0
-148: 4
-149: 4
-150: 5
-151: Root(place: 3427941901, wide: false)
-152: Root(place: 1651684195, wide: false)
-153: Root(place: 3406317722, wide: false)
-154: Root(place: 3748366236, wide: false)
-155: Root(place: 3030559763, wide: false)
-156: Root(place: 2132334101, wide: false)
-157: Root(place: 1807187584, wide: false)
-158: Root(place: 4118741892, wide: false)
-159: Root(place: 1747309982, wide: false)
-160: Root(place: 3564976878, wide: false)
-161: Root(place: 625807661, wide: false)
-162: Root(place: 2164421951, wide: false)
-163: Root(place: 228094283, wide: false)
-164: Root(place: 3311918959, wide: false)
-165: nothing
-166: Root(place: 1473151973694106359, wide: true)
-167: nothing
-168: 133143986176
-169: nothing
-170: nothing
-171: nothing
-172: Uart(base: -6196778257866555392, kind: 144)
-173: Uart(base: 2162026407281033472, kind: 43)
-174: Uart(base: 7926335460057912576, kind: 165)
-175: Uart(base: 2366360536960061183, kind: 0)
+112: []
+113: []
+114: []
+115: []
+116: []
+117: []
+118: []
+119: []
+120: []
+121: []
+122: []
+123: [305, 125]
+124: []
+125: []
+126: [214]
+127: [65]
+128: nothing
+129: nothing
+130: nothing
+131: nothing
+132: nothing
+133: PmTimer(place: 690477073, mmio: false, wide: false)
+134: PmTimer(place: 2181103616, mmio: false, wide: false)
+135: PmTimer(place: 16777473, mmio: false, wide: false)
+136: nothing
+137: PmTimer(place: 1946058619653177240, mmio: true, wide: false)
+138: PmTimer(place: 17949622, mmio: false, wide: false)
+139: PmTimer(place: 72341259447959552, mmio: false, wide: true)
+140: [144397653]
+141: [-1332490843856337326]
+142: false
+143: false
+144: false
+145: false
+146: false
+147: false
+148: 0
+149: 0
+150: 0
+151: 0
+152: 0
+153: 0
+154: 0
+155: 0
+156: 0
+157: 0
+158: 0
+159: 0
+160: 0
+161: 0
+162: 0
+163: 0
+164: 4
+165: 4
+166: 5
+167: Root(place: 2244807173, wide: false)
+168: Root(place: 3427941901, wide: false)
+169: Root(place: 2553497117, wide: false)
+170: Root(place: 687964449, wide: false)
+171: Root(place: 666108715, wide: false)
+172: Root(place: 4187590193, wide: false)
+173: Root(place: 2841340993, wide: false)
+174: Root(place: 2088476761, wide: false)
+175: Root(place: 1652233053, wide: false)
+176: Root(place: 1651684195, wide: false)
+177: Root(place: 3503927657, wide: false)
+178: Root(place: 618073709, wide: false)
+179: Root(place: 347640949, wide: false)
+180: Root(place: 3684369163, wide: false)
+181: nothing
+182: Root(place: -7424343044531501300, wide: true)
+183: nothing
+184: 133143986176
+185: nothing
+186: 133143986176
+187: nothing
+188: nothing
+189: nothing
+190: nothing
+191: nothing
+192: nothing
+193: nothing
+194: nothing
+195: Uart(base: 43066698094372804, kind: 0)
+196: Uart(base: -936465765400248064, kind: 0)

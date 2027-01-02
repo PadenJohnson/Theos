@@ -16,6 +16,60 @@ function question_2()
 end
 
 function question_3()
+    let given_1: Facts = told_3()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: Facts = told_4()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: Facts = told_5()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: Facts = told_6()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: Facts = told_7()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: Facts = told_8()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: Facts = told_9()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: Facts = told_10()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: Facts = told_11()
+    let said_here = drawn(given_1)
+    show "{said_here}"
+end
+
+function question_12()
     let given_1: Facts = Facts(
         screen: Rect(x: 1920, y: 1080, wide: 1280, tall: 1440),
         kinds: [1],
@@ -42,113 +96,80 @@ function question_3()
     show "{said_here}"
 end
 
-function question_4()
-    let given_1: Facts = told_3()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_5()
-    let given_1: Facts = told_4()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_6()
-    let given_1: Facts = told_5()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_7()
-    let given_1: Facts = told_6()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_8()
-    let given_1: Facts = told_7()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_9()
-    let given_1: Facts = told_8()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_10()
-    let given_1: Facts = told_9()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_11()
-    let given_1: Facts = told_10()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_12()
+function question_13()
     let given_1: Facts = Facts(
-        screen: Rect(x: 1920, y: -200, wide: 443, tall: 800),
-        kinds: [1, 3],
-        open: [false, false],
-        front: [false, false],
-        recording: [false, false],
-        clock: "12:00 AM",
-        date: "Wed, Sep 30",
+        screen: Rect(x: 300, y: -200, wide: 331, tall: 900),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "21:38",
+        date: "Tue, Dec 29",
         battery: true,
         dictation: true,
         in_use: false,
-        menu_open: true,
-        sound_open: false,
+        menu_open: false,
+        sound_open: true,
         power_open: false,
-        keyboard_open: true,
+        keyboard_open: false,
         heard: 0,
         over: 0,
         label: "",
-        accent: 3108832,
-        accent_deep: 9052242,
-        accent_pale: 14411771,
+        accent: 2128458,
+        accent_deep: 2382008,
+        accent_pale: 16178408,
     )
     let said_here = drawn(given_1)
     show "{said_here}"
 end
 
-function question_13()
-    let given_1: Facts = told_11()
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
 function question_14()
-    let given_1: Facts = told_12()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 0, y: 0, wide: 229, tall: 1080),
+        kinds: [1, 2, 5],
+        open: [false, true, false],
+        front: [false, false, false],
+        recording: [false, true, false],
+        clock: "21:38",
+        date: "Tue, Dec 29",
+        battery: false,
+        dictation: true,
+        in_use: true,
+        menu_open: false,
+        sound_open: true,
+        power_open: false,
+        keyboard_open: false,
+        heard: 6,
+        over: 0,
+        label: "",
+        accent: 3108832,
+        accent_deep: 2382008,
+        accent_pale: 16178408,
+    )
     let said_here = drawn(given_1)
     show "{said_here}"
 end
 
 function question_15()
     let given_1: Facts = Facts(
-        screen: Rect(x: 0, y: 1080, wide: 1920, tall: 600),
-        kinds: [1, 2, 5],
+        screen: Rect(x: 0, y: 0, wide: 800, tall: 1080),
+        kinds: [1, 4, 5],
         open: [false, false, false],
         front: [false, false, false],
         recording: [false, false, false],
-        clock: "7:05",
+        clock: "9:38 PM",
         date: "",
-        battery: false,
+        battery: true,
         dictation: false,
         in_use: false,
-        menu_open: false,
-        sound_open: false,
-        power_open: true,
-        keyboard_open: false,
-        heard: 0,
-        over: 2,
-        label: "Volume 60%",
-        accent: 11546730,
+        menu_open: true,
+        sound_open: true,
+        power_open: false,
+        keyboard_open: true,
+        heard: 10,
+        over: 3,
+        label: "All apps",
+        accent: 2128458,
         accent_deep: 9052242,
         accent_pale: 16178408,
     )
@@ -185,26 +206,26 @@ end
 
 function question_17()
     let given_1: Facts = Facts(
-        screen: Rect(x: 1920, y: 1080, wide: 1920, tall: 768),
-        kinds: [1, 2, 2, 2, 2, 2, 4],
-        open: [false, false, true, true, false, true, false],
-        front: [false, false, false, false, false, true, false],
-        recording: [false, false, false, false, true, false, false],
-        clock: "9:38 PM",
-        date: "",
-        battery: true,
+        screen: Rect(x: 0, y: 1080, wide: 2560, tall: 900),
+        kinds: [1, 2, 2, 2, 4],
+        open: [false, true, false, true, false],
+        front: [false, false, false, false, false],
+        recording: [false, false, false, true, false],
+        clock: "21:38",
+        date: "Tue, Dec 29",
+        battery: false,
         dictation: true,
-        in_use: true,
+        in_use: false,
         menu_open: true,
         sound_open: false,
-        power_open: false,
-        keyboard_open: true,
-        heard: 6,
-        over: 0,
-        label: "",
-        accent: 11546730,
-        accent_deep: 2382008,
-        accent_pale: 14411771,
+        power_open: true,
+        keyboard_open: false,
+        heard: 0,
+        over: 3,
+        label: "Settings",
+        accent: 3108832,
+        accent_deep: 9052242,
+        accent_pale: 16178408,
     )
     let said_here = drawn(given_1)
     show "{said_here}"
@@ -239,86 +260,32 @@ end
 
 function question_19()
     let given_1: Facts = Facts(
-        screen: Rect(x: 300, y: -200, wide: 399, tall: 600),
-        kinds: [1, 2, 2, 2, 2, 2, 5],
-        open: [false, true, true, false, false, true, false],
-        front: [false, true, false, false, false, false, false],
-        recording: [false, false, false, false, false, false, false],
+        screen: Rect(x: 0, y: 0, wide: 750, tall: 1440),
+        kinds: [1, 2, 2, 2, 2, 2, 2, 2, 2, 3],
+        open: [false, true, false, true, true, false, false, false, true, false],
+        front: [false, true, false, false, false, false, false, false, false, false],
+        recording: [false, false, false, false, false, true, false, false, false, false],
         clock: "12:00 AM",
         date: "Wed, Sep 30",
-        battery: false,
+        battery: true,
         dictation: false,
-        in_use: false,
-        menu_open: false,
-        sound_open: true,
-        power_open: false,
-        keyboard_open: true,
-        heard: 18,
-        over: 0,
-        label: "",
-        accent: 3108832,
-        accent_deep: 9052242,
-        accent_pale: 14411771,
-    )
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_20()
-    let given_1: Facts = Facts(
-        screen: Rect(x: 300, y: -200, wide: 1024, tall: 768),
-        kinds: [1, 2, 2, 2, 2, 2, 5],
-        open: [false, false, true, false, true, true, false],
-        front: [false, false, false, false, false, false, false],
-        recording: [false, false, false, true, false, false, false],
-        clock: "9:38 PM",
-        date: "",
-        battery: false,
-        dictation: true,
         in_use: true,
-        menu_open: false,
-        sound_open: true,
-        power_open: true,
-        keyboard_open: false,
-        heard: 0,
-        over: 1,
-        label: "Bring all windows back",
-        accent: 2128458,
-        accent_deep: 9052242,
-        accent_pale: 14411771,
-    )
-    let said_here = drawn(given_1)
-    show "{said_here}"
-end
-
-function question_21()
-    let given_1: Facts = Facts(
-        screen: Rect(x: 0, y: 0, wide: 1280, tall: 900),
-        kinds: [1, 2, 2, 2, 2, 2, 2, 2, 2, 5],
-        open: [false, false, false, true, false, false, false, false, false, false],
-        front: [false, false, false, false, false, false, false, false, false, false],
-        recording: [false, true, false, false, false, false, false, false, false, false],
-        clock: "12:00 AM",
-        date: "Wed, Sep 30",
-        battery: false,
-        dictation: true,
-        in_use: false,
         menu_open: true,
         sound_open: false,
         power_open: false,
         keyboard_open: false,
-        heard: 2,
-        over: 13,
-        label: "Turn off or restart",
+        heard: 1,
+        over: 12,
+        label: "Settings",
         accent: 3108832,
-        accent_deep: 2382008,
+        accent_deep: 9052242,
         accent_pale: 16178408,
     )
     let said_here = drawn(given_1)
     show "{said_here}"
 end
 
-function question_22()
+function question_20()
     let given_1: Facts = Facts(
         screen: Rect(x: 1920, y: 0, wide: 857, tall: 1080),
         kinds: [1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2],
@@ -387,129 +354,551 @@ function question_22()
     show "{said_here}"
 end
 
-function question_23()
+function question_21()
     let given_1: Facts = told_1()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_24()
+function question_22()
     let given_1: Facts = told_2()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_25()
+function question_23()
     let given_1: Facts = told_3()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_26()
+function question_24()
     let given_1: Facts = told_4()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_27()
+function question_25()
     let given_1: Facts = told_5()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_28()
+function question_26()
     let given_1: Facts = told_6()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_29()
+function question_27()
     let given_1: Facts = told_7()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_30()
+function question_28()
     let given_1: Facts = told_8()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_31()
+function question_29()
     let given_1: Facts = told_9()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_32()
+function question_30()
     let given_1: Facts = told_10()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_33()
+function question_31()
     let given_1: Facts = told_11()
     let said_here = laid(given_1)
     show "{said_here}"
 end
 
-function question_34()
-    let given_1: Facts = told_12()
-    let said_here = laid(given_1)
-    show "{said_here}"
-end
-
-function told_12() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: -200, wide: 1024, tall: 1080),
-        kinds: [1, 2],
-        open: [false, false],
-        front: [false, false],
-        recording: [false, false],
-        clock: "9:38 PM",
-        date: "",
-        battery: false,
+function question_32()
+    let given_1: Facts = Facts(
+        screen: Rect(x: 0, y: -200, wide: 304, tall: 900),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "21:38",
+        date: "Tue, Dec 29",
+        battery: true,
         dictation: false,
         in_use: true,
         menu_open: true,
         sound_open: false,
         power_open: false,
-        keyboard_open: false,
-        heard: 8,
-        over: 1,
-        label: "Settings",
+        keyboard_open: true,
+        heard: 10,
+        over: 0,
+        label: "",
         accent: 11546730,
         accent_deep: 2382008,
-        accent_pale: 16178408,
+        accent_pale: 14411771,
     )
+    let said_here = laid(given_1)
+    show "{said_here}"
 end
 
-function told_4() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: 0, wide: 1366, tall: 768),
+function question_33()
+    let given_1: whole = 14
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
+    let given_1: whole = 16
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_35()
+    let given_1: whole = 36
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: whole = 40
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: whole = 42
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: whole = 48
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: whole = 78
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: whole = 85
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41()
+    let given_1: whole = 88
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_42()
+    let given_1: whole = 104
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_43()
+    let given_1: whole = 176
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_44()
+    let given_1: whole = 200
+    let given_2: whole = 2
+    let said_here = shared(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_45()
+    let given_1: whole = 3
+    let given_2: whole = 117
+    let given_3: whole = 831
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_46()
+    let given_1: whole = 3
+    let given_2: whole = 551
+    let given_3: whole = 551
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_47()
+    let given_1: whole = 3
+    let given_2: whole = 749
+    let given_3: whole = 551
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_48()
+    let given_1: whole = 3
+    let given_2: whole = 147
+    let given_3: whole = 2471
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_49()
+    let given_1: whole = 3
+    let given_2: whole = 234
+    let given_3: whole = 1631
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_50()
+    let given_1: whole = 3
+    let given_2: whole = 2450
+    let given_3: whole = 551
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_51()
+    let given_1: whole = 3
+    let given_2: whole = 2462
+    let given_3: whole = 751
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: whole = 3
+    let given_2: whole = 813
+    let given_3: whole = 1191
+    let given_4: whole = 1
+    let given_5: whole = 32
+    let given_6: whole = 40
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: whole = 41
+    let given_2: whole = 344
+    let given_3: whole = 543
+    let given_4: whole = 42
+    let given_5: whole = 48
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: whole = 41
+    let given_2: whole = 426
+    let given_3: whole = 343
+    let given_4: whole = 42
+    let given_5: whole = 48
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: whole = 41
+    let given_2: whole = 480
+    let given_3: whole = 343
+    let given_4: whole = 42
+    let given_5: whole = 48
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: whole = 41
+    let given_2: whole = 589
+    let given_3: whole = 843
+    let given_4: whole = 42
+    let given_5: whole = 48
+    let given_6: whole = 0
+    let given_7: whole = 0
+    let given_8: whole = 0
+    let said_here = stroke(given_1, given_2, given_3, given_4, given_5, given_6, given_7, given_8)
+    show "{said_here}"
+end
+
+function question_57()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 69,
+            b: 739,
+            c: 283,
+            d: 56,
+            e: 20,
+            f: 2,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 69,
+            b: 739,
+            c: 283,
+            d: 56,
+            e: 20,
+            f: 118,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+    ]
+    let given_2: Facts = Facts(
+        screen: Rect(x: 0, y: 0, wide: 421, tall: 800),
         kinds: [1],
         open: [false],
         front: [false],
         recording: [false],
-        clock: "12:00 AM",
-        date: "Wed, Sep 30",
-        battery: true,
-        dictation: false,
-        in_use: false,
-        menu_open: true,
-        sound_open: false,
+        clock: "7:05",
+        date: "",
+        battery: false,
+        dictation: true,
+        in_use: true,
+        menu_open: false,
+        sound_open: true,
         power_open: true,
         keyboard_open: false,
         heard: 2,
         over: 0,
         label: "",
         accent: 3108832,
+        accent_deep: 9052242,
+        accent_pale: 16178408,
+    )
+    let given_3: Rect = Rect(x: 69, y: 739, wide: 283, tall: 56)
+    let given_4: Thing = Thing(kind: 1, which: 1, x: 81, y: 745, wide: 42, tall: 42)
+    thing_drawn(change handed_1, given_2, given_3, given_4)
+    show "done"
+    show "{handed_1}"
+end
+
+function question_58()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 205,
+            b: 539,
+            c: 267,
+            d: 56,
+            e: 20,
+            f: 2,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 205,
+            b: 539,
+            c: 267,
+            d: 56,
+            e: 20,
+            f: 118,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+    ]
+    let given_2: Facts = Facts(
+        screen: Rect(x: 0, y: -200, wide: 678, tall: 800),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "9:38 PM",
+        date: "",
+        battery: false,
+        dictation: false,
+        in_use: true,
+        menu_open: false,
+        sound_open: true,
+        power_open: false,
+        keyboard_open: false,
+        heard: 1,
+        over: 0,
+        label: "",
+        accent: 11546730,
         accent_deep: 2382008,
         accent_pale: 14411771,
     )
+    let given_3: Rect = Rect(x: 205, y: 539, wide: 267, tall: 56)
+    let given_4: Thing = Thing(kind: 1, which: 1, x: 217, y: 545, wide: 42, tall: 42)
+    thing_drawn(change handed_1, given_2, given_3, given_4)
+    show "done"
+    show "{handed_1}"
 end
 
-function told_1() returns Facts
+function question_59()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: -1233,
+            b: 539,
+            c: 283,
+            d: 56,
+            e: 20,
+            f: 2,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: -1233,
+            b: 539,
+            c: 283,
+            d: 56,
+            e: 20,
+            f: 118,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+    ]
+    let given_2: Facts = told_4()
+    let given_3: Rect = Rect(x: -1233, y: 539, wide: 283, tall: 56)
+    let given_4: Thing = Thing(kind: 1, which: 1, x: -1221, y: 545, wide: 42, tall: 42)
+    thing_drawn(change handed_1, given_2, given_3, given_4)
+    show "done"
+    show "{handed_1}"
+end
+
+function question_60()
+    var handed_1: list of Stroke = [
+        Stroke(
+            kind: 15,
+            a: 83,
+            b: 539,
+            c: 323,
+            d: 56,
+            e: 20,
+            f: 2,
+            shade: 0,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+        Stroke(
+            kind: 16,
+            a: 83,
+            b: 539,
+            c: 323,
+            d: 56,
+            e: 20,
+            f: 118,
+            shade: 16448510,
+            words: "",
+            big: false,
+            strong: false,
+        ),
+    ]
+    let given_2: Facts = Facts(
+        screen: Rect(x: 0, y: -200, wide: 489, tall: 800),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "12:00 AM",
+        date: "Wed, Sep 30",
+        battery: false,
+        dictation: true,
+        in_use: true,
+        menu_open: true,
+        sound_open: false,
+        power_open: true,
+        keyboard_open: false,
+        heard: 8,
+        over: 0,
+        label: "",
+        accent: 3108832,
+        accent_deep: 2382008,
+        accent_pale: 16178408,
+    )
+    let given_3: Rect = Rect(x: 83, y: 539, wide: 323, tall: 56)
+    let given_4: Thing = Thing(kind: 1, which: 1, x: 95, y: 545, wide: 42, tall: 42)
+    thing_drawn(change handed_1, given_2, given_3, given_4)
+    show "done"
+    show "{handed_1}"
+end
+
+function told_4() returns Facts
     return Facts(
         screen: Rect(x: -1280, y: 0, wide: 378, tall: 600),
         kinds: [1],
@@ -534,7 +923,7 @@ function told_1() returns Facts
     )
 end
 
-function told_2() returns Facts
+function told_11() returns Facts
     return Facts(
         screen: Rect(x: -1280, y: 0, wide: 715, tall: 600),
         kinds: [1],
@@ -559,82 +948,32 @@ function told_2() returns Facts
     )
 end
 
-function told_10() returns Facts
+function told_5() returns Facts
     return Facts(
-        screen: Rect(x: -1280, y: 1080, wide: 3840, tall: 600),
-        kinds: [1, 4],
-        open: [false, false],
-        front: [false, false],
-        recording: [false, false],
-        clock: "9:38 PM",
+        screen: Rect(x: 0, y: 0, wide: 2560, tall: 1080),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "7:05",
         date: "",
-        battery: true,
+        battery: false,
         dictation: false,
         in_use: true,
         menu_open: false,
         sound_open: false,
         power_open: false,
         keyboard_open: false,
-        heard: 8,
-        over: 2,
-        label: "All apps",
-        accent: 3108832,
+        heard: 0,
+        over: 0,
+        label: "",
+        accent: 11546730,
         accent_deep: 9052242,
         accent_pale: 16178408,
     )
 end
 
-function told_8() returns Facts
-    return Facts(
-        screen: Rect(x: -1280, y: 1080, wide: 647, tall: 800),
-        kinds: [1, 2],
-        open: [false, true],
-        front: [false, false],
-        recording: [false, true],
-        clock: "21:38",
-        date: "Tue, Dec 29",
-        battery: true,
-        dictation: true,
-        in_use: false,
-        menu_open: false,
-        sound_open: false,
-        power_open: false,
-        keyboard_open: false,
-        heard: 8,
-        over: 0,
-        label: "",
-        accent: 11546730,
-        accent_deep: 9052242,
-        accent_pale: 14411771,
-    )
-end
-
-function told_7() returns Facts
-    return Facts(
-        screen: Rect(x: 0, y: -200, wide: 1366, tall: 900),
-        kinds: [1, 5],
-        open: [false, false],
-        front: [false, false],
-        recording: [false, false],
-        clock: "7:05",
-        date: "",
-        battery: true,
-        dictation: true,
-        in_use: true,
-        menu_open: false,
-        sound_open: false,
-        power_open: false,
-        keyboard_open: true,
-        heard: 10,
-        over: 4,
-        label: "Settings",
-        accent: 2128458,
-        accent_deep: 9052242,
-        accent_pale: 14411771,
-    )
-end
-
-function told_5() returns Facts
+function told_10() returns Facts
     return Facts(
         screen: Rect(x: 0, y: 0, wide: 3840, tall: 800),
         kinds: [1],
@@ -643,25 +982,175 @@ function told_5() returns Facts
         recording: [false],
         clock: "21:38",
         date: "Tue, Dec 29",
-        battery: true,
-        dictation: false,
-        in_use: false,
+        battery: false,
+        dictation: true,
+        in_use: true,
         menu_open: false,
         sound_open: false,
         power_open: false,
         keyboard_open: false,
-        heard: 8,
-        over: 2,
-        label: "Volume 60%",
+        heard: 6,
+        over: 0,
+        label: "",
         accent: 3108832,
-        accent_deep: 2382008,
+        accent_deep: 9052242,
+        accent_pale: 16178408,
+    )
+end
+
+function told_1() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 0, wide: 608, tall: 800),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "7:05",
+        date: "",
+        battery: true,
+        dictation: false,
+        in_use: true,
+        menu_open: false,
+        sound_open: false,
+        power_open: false,
+        keyboard_open: true,
+        heard: 10,
+        over: 0,
+        label: "",
+        accent: 11546730,
+        accent_deep: 9052242,
         accent_pale: 16178408,
     )
 end
 
 function told_6() returns Facts
     return Facts(
-        screen: Rect(x: 0, y: 1080, wide: 1600, tall: 600),
+        screen: Rect(x: 0, y: 1080, wide: 453, tall: 1080),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "9:38 PM",
+        date: "",
+        battery: true,
+        dictation: true,
+        in_use: true,
+        menu_open: false,
+        sound_open: true,
+        power_open: false,
+        keyboard_open: false,
+        heard: 2,
+        over: 0,
+        label: "",
+        accent: 3108832,
+        accent_deep: 9052242,
+        accent_pale: 14411771,
+    )
+end
+
+function told_3() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 1080, wide: 610, tall: 1080),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "7:05",
+        date: "",
+        battery: false,
+        dictation: false,
+        in_use: true,
+        menu_open: true,
+        sound_open: false,
+        power_open: false,
+        keyboard_open: true,
+        heard: 2,
+        over: 0,
+        label: "",
+        accent: 3108832,
+        accent_deep: 2382008,
+        accent_pale: 16178408,
+    )
+end
+
+function told_2() returns Facts
+    return Facts(
+        screen: Rect(x: 0, y: 1080, wide: 650, tall: 768),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "7:05",
+        date: "",
+        battery: true,
+        dictation: true,
+        in_use: false,
+        menu_open: false,
+        sound_open: true,
+        power_open: false,
+        keyboard_open: true,
+        heard: 0,
+        over: 0,
+        label: "",
+        accent: 2128458,
+        accent_deep: 9052242,
+        accent_pale: 14411771,
+    )
+end
+
+function told_9() returns Facts
+    return Facts(
+        screen: Rect(x: 1920, y: 0, wide: 800, tall: 1080),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "7:05",
+        date: "",
+        battery: false,
+        dictation: false,
+        in_use: false,
+        menu_open: false,
+        sound_open: false,
+        power_open: true,
+        keyboard_open: true,
+        heard: 2,
+        over: 1,
+        label: "Settings",
+        accent: 3108832,
+        accent_deep: 9052242,
+        accent_pale: 14411771,
+    )
+end
+
+function told_7() returns Facts
+    return Facts(
+        screen: Rect(x: 1920, y: 0, wide: 944, tall: 768),
+        kinds: [1],
+        open: [false],
+        front: [false],
+        recording: [false],
+        clock: "9:38 PM",
+        date: "",
+        battery: true,
+        dictation: false,
+        in_use: true,
+        menu_open: false,
+        sound_open: true,
+        power_open: false,
+        keyboard_open: false,
+        heard: 2,
+        over: 0,
+        label: "",
+        accent: 3108832,
+        accent_deep: 2382008,
+        accent_pale: 16178408,
+    )
+end
+
+function told_8() returns Facts
+    return Facts(
+        screen: Rect(x: 300, y: 0, wide: 397, tall: 1440),
         kinds: [1],
         open: [false],
         front: [false],
@@ -675,86 +1164,11 @@ function told_6() returns Facts
         sound_open: false,
         power_open: false,
         keyboard_open: true,
-        heard: 8,
-        over: 1,
-        label: "Bring all windows back",
-        accent: 2128458,
-        accent_deep: 2382008,
-        accent_pale: 14411771,
-    )
-end
-
-function told_11() returns Facts
-    return Facts(
-        screen: Rect(x: 0, y: 1080, wide: 2560, tall: 1440),
-        kinds: [1, 3],
-        open: [false, false],
-        front: [false, false],
-        recording: [false, false],
-        clock: "12:00 AM",
-        date: "Wed, Sep 30",
-        battery: false,
-        dictation: true,
-        in_use: false,
-        menu_open: true,
-        sound_open: false,
-        power_open: false,
-        keyboard_open: false,
-        heard: 0,
-        over: 0,
-        label: "",
-        accent: 2128458,
-        accent_deep: 2382008,
-        accent_pale: 16178408,
-    )
-end
-
-function told_9() returns Facts
-    return Facts(
-        screen: Rect(x: 1920, y: -200, wide: 994, tall: 800),
-        kinds: [1],
-        open: [false],
-        front: [false],
-        recording: [false],
-        clock: "12:00 AM",
-        date: "Wed, Sep 30",
-        battery: true,
-        dictation: true,
-        in_use: true,
-        menu_open: false,
-        sound_open: false,
-        power_open: false,
-        keyboard_open: false,
-        heard: 2,
-        over: 3,
-        label: "Bring all windows back",
-        accent: 2128458,
-        accent_deep: 9052242,
-        accent_pale: 16178408,
-    )
-end
-
-function told_3() returns Facts
-    return Facts(
-        screen: Rect(x: 300, y: 0, wide: 205, tall: 800),
-        kinds: [1],
-        open: [false],
-        front: [false],
-        recording: [false],
-        clock: "12:00 AM",
-        date: "Wed, Sep 30",
-        battery: true,
-        dictation: false,
-        in_use: true,
-        menu_open: true,
-        sound_open: false,
-        power_open: false,
-        keyboard_open: false,
         heard: 1,
         over: 0,
         label: "",
-        accent: 11546730,
-        accent_deep: 9052242,
-        accent_pale: 16178408,
+        accent: 3108832,
+        accent_deep: 2382008,
+        accent_pale: 14411771,
     )
 end

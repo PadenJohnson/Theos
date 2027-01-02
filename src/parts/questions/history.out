@@ -1,14 +1,160 @@
-1: Answer(lines: [], wrong: "this Theos doesn't say which state of its sources it was built from, so there's nothing for a history to go on from", store: [], names: [], texts: [], gone: [], filled: false ... (201 letters, 55a160f87fe7f37f)
-2: Answer(lines: ["nothing is saved yet (`history save WORDS` saves the folder as it is now)"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
-3: Answer(lines: ["menuui.bravo: 1 line in, 1 out", "line 1:", "  menuui 1", "  menuui 2", "- menuui 3", "+ menuui three", "  menuui 4", "  menuui 5"], wrong: "", store: [], names: [], texts: [], gone: [ ... (217 letters, 1a2014ab85bcbae3)
-4: Answer(lines: ["saved: a line of the menu", "     menuui +1 -1"], wrong: "", store: [35, 32, 118, 50, 32, 103, 105, 116, 32, 98, 117, 110, 100, 108, 101, 10, 45, 55, 56, 101, 54, 97, 55, 48, 99, 56, 5 ... (6963 letters, c7eee438a3715575)
-5: Answer(lines: [], wrong: "history.bundle can't be read: it stops before its end. (Nothing was changed. Moved somewhere else, a new history can be begun; or `history take` has a copy of it from another ... (271 letters, f4aeaf26e8b72857)
-6: Answer(lines: ["1  24 Dec 2026 03:28  a line of the menu", "     menuui +1 -1", "not saved: menuui +2 -2, mine (new, 1 line), other (new, 4 lines)"], wrong: "", store: [], names: [], texts: [], gone:  ... (218 letters, c02e4eb8af01867c)
-7: Answer(lines: ["menuui.bravo: 2 lines in, 2 out", "line 5:", "  menuui 5", "  menuui 6", "- menuui 7", "- menuui 8", "  menuui 9", "  menuui 10", "line 16:", "  menuui 18", "  menuui 19", "+ more", "+ ... (453 letters, b6187ae25c452b9d)
-8: Answer(lines: ["1  24 Dec 2026 03:35  one of them gone", "     pdfui +1 -1, media +1 -1, mine (taken out), unpack +1 -1", "2  24 Dec 2026 03:33  two files of my own", "     menuui +2 -2, mine (new, 1  ... (364 letters, 76e58cad6d76d8f8)
-9: Answer(lines: ["what wasn't saved is saved now, as the newest state", "the folder is as it was on 24 Dec 2026 03:28: a line of the menu", "(4 files put back; `build` uses what's in the folder now, and ... (15999 letters, 1f5a0e84d5a74cd4)
-10: Answer(lines: ["menuui is as it was on 24 Dec 2026 03:33: two files of my own", "(it was so already)"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
-11: Answer(lines: ["menuui.bravo: 2 lines in, 2 out", "line 5:", "  menuui 5", "  menuui 6", "+ menuui 7", "+ menuui 8", "  menuui 9", "  menuui 10", "line 18:", "  menuui 18", "  menuui 19", "- more", "- ... (296 letters, 4380b383da71e01b)
-12: Answer(lines: ["5 states taken in", "put together with what was changed here", "written in the folder: pdfui, media, menuui, other, unpack"], wrong: "", store: [35, 32, 118, 50, 32, 103, 105, 116, 32, ... (21635 letters, fa4414495efb110d)
-13: Answer(lines: ["10 states taken in", "written in the folder: keys"], wrong: "", store: [35, 32, 118, 50, 32, 103, 105, 116, 32, 98, 117, 110, 100, 108, 101, 10, 45, 101, 52, 98, 99, 51, 54, 50, 52, 50 ... (24234 letters, 40663d569f75f8b1)
-14: Answer(lines: ["4 states taken in", "put together with what was changed here", "changed in both, each in its own way: menuui", "(each such place has both, between lines of <<<<<<< and >>>>>>>: make on ... (32574 letters, 27300f452703cd2c)
+1: [4, 5, 4, 3, 5, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+2: [3, 3, 0, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+3: [1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+4: [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+5: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+6: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+7: [1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+8: [2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+9: [2, 6, 6, 4, 4, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 5, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+10: [0, 0, 0, 0, 0, 0, 1, 3, 0, 0, 0, 0, 3, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+11: [0, 0, 0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 2, 4, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+12: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+13: [0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 7, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+14: [0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 1, 15, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+15: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+16: [0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+17: [0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 1, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+18: Codes(quick: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  ... (6402 letters, 44081f7fb460bd98)
+19: Codes(quick: [4102, 8205, 4102, 12295, 4102, 8205, 4102, 12300, 4102, 8205, 4102, 12295, 4102, 8205, 4102, 12300, 4102, 8205, 4102, 12295, 4102, 8205, 4102, 12300, 4102, 8205, 4102, 12295, 4102, 8205, ... (9821 letters, 0966caa87d6f23be)
+20: Codes(quick: [8192, 12292, 8199, 16389, 8192, 12294, 8199, 16402, 8192, 12292, 8199, 16401, 8192, 12294, 8199, 20481, 8192, 12292, 8199, 16389, 8192, 12294, 8199, 16402, 8192, 12292, 8199, 16401, 8192 ... (10074 letters, 6c4e977c18c80b43)
+21: Codes(quick: [8197, 12305, 12291, 16384, 8197, 12306, 12294, 16400, 8197, 12305, 12291, 16386, 8197, 12306, 12294, 20481, 8197, 12305, 12291, 16384, 8197, 12306, 12294, 16400, 8197, 12305, 12291, 1638 ... (10340 letters, 977e3372fc22acf8)
+22: Codes(quick: [20480, 20496, 20488, 20504, 20484, 20500, 20492, 20508, 20482, 20498, 20490, 20506, 20486, 20502, 20494, 20510, 20481, 20497, 20489, 20505, 20485, 20501, 20493, 20509, 20483, 20499, 2049 ... (10601 letters, cd94f0bda3e133c1)
+23: [Entry(mark: "40000", name: "docs", id: "45a78fd1248925f1b7ad4bf281e84e4d2fa3eaf9")]
+24: [Entry(mark: "40000", name: "docs", id: "713e72ec2991e9489da89f4d2dea47e8324d909c")]
+25: [Entry(mark: "100644", name: "media.bravo", id: "4ff7cbfe9a768807150f708c14294a3aac9dfb4d")]
+26: [Entry(mark: "100644", name: "pdfui.bravo", id: "00cf9320d8dec1b0f42d01450d6c72d0449bf5db")]
+27: [Entry(mark: "100644", name: "pdfui.bravo", id: "6d82ffd486dfe636a914cdb5d28fcd3e76602009")]
+28: [Entry(mark: "100644", name: "unpack.bravo", id: "189e28e3da2b48edd11975259ca14fcc92e0575c")]
+29: [Entry(mark: "100644", name: "unpack.bravo", id: "2ec29f422ba94c9ad8ee84a1e51ffdfdf48306ce")]
+30: [Entry(mark: "40000", name: "apps", id: "6a091520a02cbab61737bf8418cb005630f3134e"), Entry(mark: "40000", name: "src", id: "1459ec0f593a5c217862f8022740ed51ccd96222")]
+31: [Entry(mark: "40000", name: "apps", id: "6a091520a02cbab61737bf8418cb005630f3134e"), Entry(mark: "40000", name: "src", id: "550974cf1927b0c503e766020adb8a57bdaad6d1")]
+32: [Entry(mark: "40000", name: "apps", id: "6a091520a02cbab61737bf8418cb005630f3134e"), Entry(mark: "40000", name: "src", id: "57354a91ca900a09c68e4f9bb6b1f3b378290b54")]
+33: [Entry(mark: "40000", name: "apps", id: "e8d40410fa880e112e35c26f0b0fd0b674d7ecdc"), Entry(mark: "40000", name: "src", id: "05a5e767bb8352f13d85ab1ca462ae3b54697a34")]
+34: 0
+35: 2
+36: 6
+37: 9
+38: 10
+39: 11
+40: done
+40: Bits(data: [35, 32, 118, 50, 32, 103, 105, 116, 32, 98, 117, 110, 100, 108, 101, 10, 45, 55, 56, 101, 54, 97, 55, 48, 99, 56, 57, 97, 100, 51, 57, 54, 54, 51, 98, 101, 100, 49, 100, 102, 100, 54, 101, ... (6894 letters, 7c29e89307b3a0e3)
+41: [5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5, 5]
+42: [8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 ... (864 letters, 756f9258f7a266a1)
+43: Answer(lines: [], wrong: "this Theos doesn't say which state of its sources it was built from, so there's nothing for a history to go on from", store: [], names: [], texts: [], gone: [], filled: false ... (201 letters, 55a160f87fe7f37f)
+44: Answer(lines: ["nothing is saved yet (`history save WORDS` saves the folder as it is now)"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+45: Answer(lines: ["nothing is saved yet (`history save WORDS` saves the folder as it is now)"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+46: Answer(lines: [], wrong: "back to which state? (`history` lists them: `history back 2`)", store: [], names: [], texts: [], gone: [], filled: false)
+47: Answer(lines: [], wrong: "say in a few words what you changed: `history save the menu's rows are wider`", store: [], names: [], texts: [], gone: [], filled: false)
+48: Answer(lines: [], wrong: "nothing is saved yet: `build sources` fetches this Theos's own", store: [], names: [], texts: [], gone: [], filled: false)
+49: Answer(lines: [], wrong: "`history nonsense` isn't anything (`history help`)", store: [], names: [], texts: [], gone: [], filled: false)
+50: Answer(lines: ["nothing is changed: the folder has Theos's own sources"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+51: Answer(lines: ["menuui.bravo: 1 line in, 1 out", "line 1:", "  menuui 1", "  menuui 2", "- menuui 3", "+ menuui three", "  menuui 4", "  menuui 5"], wrong: "", store: [], names: [], texts: [], gone: [ ... (217 letters, 1a2014ab85bcbae3)
+52: Answer(lines: [], wrong: "the folder is as an older Theos filled it: `build sources` first", store: [], names: [], texts: [], gone: [], filled: false)
+53: Answer(lines: ["saved: a line of the menu", "     menuui +1 -1"], wrong: "", store: [35, 32, 118, 50, 32, 103, 105, 116, 32, 98, 117, 110, 100, 108, 101, 10, 45, 55, 56, 101, 54, 97, 55, 48, 99, 56, 5 ... (6963 letters, c7eee438a3715575)
+54: Answer(lines: [], wrong: "that can't be taken in: it isn't a history (a bundle of git's)", store: [], names: [], texts: [], gone: [], filled: false)
+55: Answer(lines: [], wrong: "history.bundle can't be read: it stops before its end. (Nothing was changed. Moved somewhere else, a new history can be begun; or `history take` has a copy of it from another ... (271 letters, f4aeaf26e8b72857)
+56: Answer(lines: ["nothing has changed since the last state"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+57: Answer(lines: ["1  24 Dec 2026 03:28  a line of the menu", "     menuui +1 -1", "not saved: menuui +2 -2, mine (new, 1 line), other (new, 4 lines)"], wrong: "", store: [], names: [], texts: [], gone:  ... (218 letters, c02e4eb8af01867c)
+58: Answer(lines: ["menuui.bravo: 2 lines in, 2 out", "line 5:", "  menuui 5", "  menuui 6", "- menuui 7", "- menuui 8", "  menuui 9", "  menuui 10", "line 16:", "  menuui 18", "  menuui 19", "+ more", "+ ... (453 letters, b6187ae25c452b9d)
+59: Answer(lines: ["saved: two files of my own", "     menuui +2 -2, mine (new, 1 line), other (new, 4 lines)"], wrong: "", store: [35, 32, 118, 50, 32, 103, 105, 116, 32, 98, 117, 110, 100, 108, 101, 10, ... (9936 letters, 52a4ea3cafa8d409)
+60: Answer(lines: ["1  24 Dec 2026 03:35  one of them gone", "     pdfui +1 -1, media +1 -1, mine (taken out), unpack +1 -1", "2  24 Dec 2026 03:33  two files of my own", "     menuui +2 -2, mine (new, 1  ... (364 letters, 76e58cad6d76d8f8)
+61: Answer(lines: [], wrong: "there's no state 4 (`history` lists them)", store: [], names: [], texts: [], gone: [], filled: false)
+62: Answer(lines: [], wrong: "there's no state 0 (`history` lists them)", store: [], names: [], texts: [], gone: [], filled: false)
+63: Answer(lines: ["pdfui.bravo: 1 line in, 1 out", "line 1:", "  pdfui 1", "- pdfui 2  (no line end after it)", "+ pdfui 2", "media.bravo: 1 line in, 1 out", "line 1:", "- media one", "+ media 1", "  med ... (425 letters, 1c4fbf91893f9eef)
+64: Answer(lines: ["pdfui.bravo: 1 line in, 1 out", "line 1:", "  pdfui 1", "- pdfui 2", "+ pdfui 2  (no line end after it)", "media.bravo: 1 line in, 1 out", "line 1:", "- media 1", "+ media one", "  med ... (426 letters, 863f70ae796ee2de)
+65: Answer(lines: [], wrong: "there's no mine in state 3", store: [], names: [], texts: [], gone: [], filled: false)
+66: Answer(lines: ["dates is as it was on 24 Dec 2026 03:28: a line of the menu", "(it was so already)"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+67: Answer(lines: ["menuui is as it was on 24 Dec 2026 03:33: two files of my own", "(it was so already)"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+68: Answer(lines: ["nothing is different"], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+69: [0, 1]
+70: [0, 4]
+71: blob
+72: []
+73: ["use machine"]
+74: [49, 48, 48, 54, 52, 52, 32, 112, 100, 102, 117, 105, 46, 98, 114, 97, 118, 111, 0, 0, 207, 147, 32, 216, 222, 193, 176, 244, 45, 1, 69, 13, 108, 114, 208, 68, 155, 245, 219]
+75: [49, 48, 48, 54, 52, 52, 32, 117, 110, 112, 97, 99, 107, 46, 98, 114, 97, 118, 111, 0, 24, 158, 40, 227, 218, 43, 72, 237, 209, 25, 117, 37, 156, 161, 79, 204, 146, 224, 87, 92]
+76: [52, 48, 48, 48, 48, 32, 97, 112, 112, 115, 0, 106, 9, 21, 32, 160, 44, 186, 182, 23, 55, 191, 132, 24, 203, 0, 86, 48, 243, 19, 78, 52, 48, 48, 48, 48, 32, 115, 114, 99, 0, 85, 9, 116, 207, 25, 39, 1 ... (262 letters, b467b44c8d404522)
+77: [52, 48, 48, 48, 48, 32, 97, 112, 112, 115, 0, 232, 212, 4, 16, 250, 136, 14, 17, 46, 53, 194, 111, 11, 15, 208, 182, 116, 215, 236, 220, 52, 48, 48, 48, 48, 32, 115, 114, 99, 0, 5, 165, 231, 103, 187 ... (269 letters, 5a8bef087061fb2d)
+78: done
+78: Marks(gone: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0], come: [0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], ahead: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... (467 letters, ef1fed33f0dbac18)
+79: 6f3fd162b488e5e6185ab3311b4a7a48b0589655
+80: 00cf9320d8dec1b0f42d01450d6c72d0449bf5db
+81: 189e28e3da2b48edd11975259ca14fcc92e0575c
+82: 6a091520a02cbab61737bf8418cb005630f3134e
+83: 1459ec0f593a5c217862f8022740ed51ccd96222
+84: 6a091520a02cbab61737bf8418cb005630f3134e
+85: 550974cf1927b0c503e766020adb8a57bdaad6d1
+86: 6a091520a02cbab61737bf8418cb005630f3134e
+87: 57354a91ca900a09c68e4f9bb6b1f3b378290b54
+88: 05a5e767bb8352f13d85ab1ca462ae3b54697a34
+89: 6fc730ab0c7688699711b394b0e4981931a5ef6c
+90: 6f3fd162b488e5e6185ab3311b4a7a48b0589655
+91: 6d82ffd486dfe636a914cdb5d28fcd3e76602009
+92: 960268781aa173d06548e6fb6c624af093ff7dac
+93: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+94: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (1536 letters, e63c231aceecc6a1)
+95: done
+95: PackedOut(out: [120, 156, 203, 77, 77, 201, 76, 84, 200, 207, 75, 229, 130, 176, 140, 184, 0], buf: 0, n: 0)
+96: done
+96: PackedOut(out: [120, 156, 43, 205, 43, 72, 76, 206, 86, 200, 207, 75, 229, 130, 50, 141, 184, 0], buf: 0, n: 0)
+97: done
+97: PackedOut(out: [120, 156, 43, 45, 78, 85, 200, 77, 76, 206, 200, 204, 75, 229, 2], buf: 0, n: 2)
+98: done
+98: PackedOut(out: [120, 156, 43, 72, 73, 43, 205, 84, 48, 228, 130, 208, 70], buf: 0, n: 7)
+99: done
+99: PackedOut(out: [120, 156, 51, 49, 0, 2, 133, 148, 252, 228, 98, 134, 66, 187, 162, 55, 154, 19, 95, 122, 204, 93, 49, 223, 87, 247, 149, 251, 11, 35, 223, 9, 115, 0], buf: 0, n: 0)
+100: done
+100: PackedOut(out: [120, 156, 203, 47, 201, 72, 45, 82, 48, 228, 130, 208, 70, 80, 218, 24, 74, 155, 112, 1], buf: 0, n: 1)
+101: 1 line
+102: 4 lines
+103: done
+103: PackedOut(out: [120, 156, 61], buf: 0, n: 0)
+104: done
+104: PackedOut(out: [120, 156, 149], buf: 0, n: 0)
+105: done
+105: PackedOut(out: [120, 156, 61], buf: 13, n: 5)
+106: done
+106: PackedOut(out: [120, 156, 61], buf: 14, n: 5)
+107: done
+107: PackedOut(out: [120, 156, 149], buf: 11, n: 5)
+108: done
+108: PackedOut(out: [120, 156, 61, 205], buf: 1, n: 1)
+109: done
+109: PackedOut(out: [120, 156, 61, 206], buf: 1, n: 1)
+110: done
+110: PackedOut(out: [120, 156, 149, 139], buf: 1, n: 1)
+111: [Change(at: 1, gone: 0, here: 1, come: 1)]
+112: [Change(at: 1, gone: 1, here: 1, come: 1)]
+113: [Change(at: 2, gone: 1, here: 2, come: 1)]
+114: [Change(at: 1, gone: 0, here: 1, come: 4)]
+115: Answer(lines: [], wrong: "", store: [], names: [], texts: [], gone: [], filled: false)
+116: [109, 130, 255, 212, 134, 223, 230, 54, 169, 20, 205, 181, 210, 143, 205, 62, 118, 96, 32, 9]
+117: [79, 247, 203, 254, 154, 118, 136, 7, 21, 15, 112, 140, 20, 41, 74, 58, 172, 157, 251, 77]
+118: [123, 146, 151, 115, 48, 172, 119, 139, 250, 42, 178, 89, 102, 145, 134, 253, 103, 26, 23, 191]
+119: [151, 107, 75, 224, 205, 31, 250, 81, 205, 38, 112, 19, 248, 4, 203, 86, 180, 210, 177, 73]
+120: keys
+121: unpack
+122: media
+123: pdfui
+124: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+125: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+126: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+127: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (1536 letters, e63c231aceecc6a1)
+128: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (1536 letters, e63c231aceecc6a1)
+129: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (3072 letters, 7b615015f13716a1)
+130: [Change(at: 1, gone: 0, here: 1, come: 1)]
+131: [Change(at: 1, gone: 0, here: 1, come: 4)]
+132: [Change(at: 2, gone: 1, here: 2, come: 1)]
+133: [Change(at: 1, gone: 1, here: 1, come: 1)]
+134: 03
+135: 28
+136: 33
+137: 35
+138: pdfui.bravo
+139: unpack.bravo
+140: World(held: Held(kinds: [3, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 1], ids: ["5d923f310c102d37d52720cd444adbeab09f3c21", "c3d65b380f46ae3d458959eaf838db332821aad5", "57354a91ca900a09c68 ... (22008 letters, 9c2822a1870c3758)
+141: []
+142: [0]
+143: [0, 0]
+144: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]

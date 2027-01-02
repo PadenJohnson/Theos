@@ -1,130 +1,178 @@
 -- What `later` is asked to see that it still does what it did (src/questions.rs), and
 -- later.out what it says. Made by `bravotest questions make` from what its checks ask it.
 
+use machine
 use "later"
 
+function asked_hex(written: text) returns list of byte
+    let letters = bytes_of_text(written)
+    var out: list of byte = []
+    for k from 1 to count(letters) div 2
+        add(change out, worth_in_hex(letters[2 * k - 1]) * 16 + worth_in_hex(letters[2 * k]))
+    end
+    return out
+end
+
+function worth_in_hex(c: whole) returns whole
+    if c > 96 then
+        return c - 87
+    end
+    return c - 48
+end
+
 function question_1()
+    let given_1: list of byte = [120]
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_2()
+    let given_1: list of byte = [120, 97]
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_3()
+    let given_1: list of byte = [13, 120]
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_4()
+    let given_1: list of byte = [120, 120]
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_5()
+    let given_1: list of byte = [109, 117, 115, 105, 99, 47, 108]
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_6()
+    let given_1: list of byte = asked_hex("766964656f732f2be28099622e6d6b76")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_7()
+    let given_1: list of byte = asked_hex("766964656f732f61e28099622e6d6b76")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_8()
+    let given_1: list of byte = asked_hex("766964656f732f61e28099625c6d6b76")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_9()
+    let given_1: list of byte = asked_hex("2c6964656f732f61e28099622e6d6b7678")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_10()
+    let given_1: list of byte = asked_hex("6964656f732f2d61e28099622e6d6b7678")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_11()
+    let given_1: list of byte = asked_hex("73206d6973c3a97261626c6573666c6163")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_12()
+    let given_1: list of byte = asked_hex("762c6964656f732f61e28099622e6d6b76")
+    let said_here = as_text(given_1)
+    show "{said_here}"
+end
+
+function question_13()
     let given_1: list of Item = []
     let said_here = list_text(given_1)
     show "{said_here}"
 end
 
-function question_2()
+function question_14()
+    let given_1: list of Item = [Item(from: "", size: 885746987486, to: "", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_15()
+    let given_1: list of Item = [Item(from: "x", size: 3109971284, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_16()
+    let given_1: list of Item = [Item(from: "x", size: 153586497962, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_17()
+    let given_1: list of Item = [Item(from: "x", size: 325250169651, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_18()
+    let given_1: list of Item = [Item(from: "x", size: 328127654267, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_19()
+    let given_1: list of Item = [Item(from: "x", size: 382132917740, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_20()
+    let given_1: list of Item = [Item(from: "x", size: 662687272329, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_21()
     let given_1: list of Item = [Item(from: "x", size: 903412177347, to: "x", replaces: "")]
     let said_here = list_text(given_1)
     show "{said_here}"
 end
 
-function question_3()
+function question_22()
+    let given_1: list of Item = [Item(from: "x", size: 997615798407, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_23()
+    let given_1: list of Item = [Item(from: "x", size: 4968906119700, to: "x", replaces: "")]
+    let said_here = list_text(given_1)
+    show "{said_here}"
+end
+
+function question_24()
     let given_1: list of Item = [Item(from: "\rx", size: 3109971284, to: "\rx", replaces: "")]
     let said_here = list_text(given_1)
     show "{said_here}"
 end
 
-function question_4()
+function question_25()
     let given_1: list of Item = [
-        Item(
-            from: "x",
-            size: 359055768021,
-            to: "x",
-            replaces: "Encyclopedia/Wikiped\ra (cildren).zm",
-        ),
+        Item(from: " deos/a’b.mkv", size: 96535734711, to: " deos/a’b.mkv", replaces: ""),
     ]
     let said_here = list_text(given_1)
     show "{said_here}"
 end
 
-function question_5()
-    let given_1: list of Item = [
-        Item(
-            from: "Mu/+Les Misérables.flac",
-            size: 1052175888286,
-            to: "Mu/+Les Misérables.flac",
-            replaces: "",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_6()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Misérables.flac",
-            size: 149788641902,
-            to: "Music/Les Misérables.flac",
-            replaces: "",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_7()
-    let given_1: list of Item = [
-        Item(
-            from: "Encyclopedia/Wikipedia (children).zim",
-            size: 522478622572,
-            to: "Videos/a’b.m+v",
-            replaces: "",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_8()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Misérables.falac",
-            size: 58773902359,
-            to: "Music/Les Misérables.falac",
-            replaces: "",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_9()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Misérables.flac",
-            size: 1052175888286,
-            to: "Music/Les Misérables.flac",
-            replaces: "",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_10()
-    let given_1: list of Item = [
-        Item(
-            from: "Encyclopedia/Wikiedia (children).zim",
-            size: 412570424395,
-            to: "x",
-            replaces: "Music/Les +Misérables.flac",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_11()
-    let given_1: list of Item = told_1()
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_12()
-    let given_1: list of Item = told_2()
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_13()
+function question_26()
     let given_1: list of Item = [
         Item(from: "x", size: 464587616953, to: "x", replaces: "Music/Les Misérables.flac"),
         Item(from: "x", size: 1077076, to: "873106", replaces: ""),
@@ -133,49 +181,111 @@ function question_13()
     show "{said_here}"
 end
 
-function question_14()
-    let given_1: list of Item = [
-        Item(from: "x", size: 188406617878, to: "x", replaces: ""),
-        Item(
-            from: "Encyclopedia/wikipedia_en_all.zim",
-            size: 519650065037,
-            to: "Encyclopedia/wikipedia_en_all.zim",
-            replaces: "",
-        ),
-    ]
-    let said_here = list_text(given_1)
-    show "{said_here}"
-end
-
-function question_15()
+function question_27()
     let given_1: list of Item = [Item(from: "", size: 885746987486, to: "", replaces: "")]
     let given_2: text = "x"
     let said_here = listed(given_1, given_2)
     show "{said_here}"
 end
 
-function question_16()
+function question_28()
+    let given_1: list of Item = [Item(from: "x", size: 3109971284, to: "x", replaces: "")]
+    let given_2: text = "xx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_29()
     let given_1: list of Item = [Item(from: "x", size: 153586497962, to: "x", replaces: "")]
     let given_2: text = "x"
     let said_here = listed(given_1, given_2)
     show "{said_here}"
 end
 
-function question_17()
+function question_30()
     let given_1: list of Item = [Item(from: "x", size: 325250169651, to: "x", replaces: "")]
     let given_2: text = "x"
     let said_here = listed(given_1, given_2)
     show "{said_here}"
 end
 
-function question_18()
+function question_31()
+    let given_1: list of Item = [Item(from: "x", size: 382132917740, to: "x", replaces: "")]
+    let given_2: text = "X"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: list of Item = [Item(from: "x", size: 94638028595, to: "x", replaces: "")]
+    let given_2: text = "xx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_33()
+    let given_1: list of Item = [Item(from: "x", size: 136895866269, to: "x", replaces: "")]
+    let given_2: text = "xx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_34()
     let given_1: list of Item = [Item(from: "x", size: 199428621296, to: "x", replaces: "")]
     let given_2: text = "xx"
     let said_here = listed(given_1, given_2)
     show "{said_here}"
 end
 
-function question_19()
+function question_35()
+    let given_1: list of Item = [Item(from: "x", size: 328127654267, to: "x", replaces: "")]
+    let given_2: text = "xx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_36()
+    let given_1: list of Item = [Item(from: "x", size: 662687272329, to: "x", replaces: "")]
+    let given_2: text = "xx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_37()
+    let given_1: list of Item = [Item(from: "x", size: 997615798407, to: "x", replaces: "")]
+    let given_2: text = "xx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_38()
+    let given_1: list of Item = [
+        Item(from: "Videos/a’b.mk", size: 52273023, to: "1644", replaces: ""),
+    ]
+    let given_2: text = "1644x"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_39()
+    let given_1: list of Item = [
+        Item(from: "les.flac", size: 149788641902, to: "les.flac", replaces: ""),
+    ]
+    let given_2: text = "les.flacx"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_40()
+    let given_1: list of Item = [
+        Item(from: "Videos/a’.mkv", size: 105763146558, to: "Videos/a’.mkv", replaces: ""),
+    ]
+    let given_2: text = "VIDEOS/A’.MKV"
+    let said_here = listed(given_1, given_2)
+    show "{said_here}"
+end
+
+function question_41()
     let given_1: list of Item = [
         Item(from: "Video/a’b.mkv", size: 297695874061, to: "Video/a’b.mkv", replaces: ""),
     ]
@@ -184,76 +294,20 @@ function question_19()
     show "{said_here}"
 end
 
-function question_20()
+function question_42()
     let given_1: list of Item = [
-        Item(from: "Videos\\/a’b.mkv", size: 1096535734711, to: "Videos\\/a’b.mkv", replaces: ""),
+        Item(from: "Videos/a’b.mkv", size: 799560419106, to: "Videos/a’b.mkv", replaces: ""),
     ]
-    let given_2: text = "Videos\\/a’b.mkv"
+    let given_2: text = "Videos/a’b.mkv"
     let said_here = listed(given_1, given_2)
     show "{said_here}"
 end
 
-function question_21()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Miséables.flac",
-            size: 4199640007,
-            to: "Music/Les Miséables.flac",
-            replaces: "",
-        ),
-    ]
-    let given_2: text = "Music/Les Miséables.flacx"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_22()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Misérables.flac",
-            size: 147948322758,
-            to: "Music/Les Misérables.flac",
-            replaces: "",
-        ),
-    ]
-    let given_2: text = "Music/Les Misérables.flacx"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_23()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Misérables.flac",
-            size: 149788641902,
-            to: "Music/Les Misérables.flac",
-            replaces: "",
-        ),
-    ]
-    let given_2: text = "Music/Les Misérables.flacx"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_24()
-    let given_1: list of Item = [
-        Item(
-            from: "Music/Les Misérables. flac",
-            size: 105128287233,
-            to: "Music/Les Misérables. flac",
-            replaces: "",
-        ),
-    ]
-    let given_2: text = "Music/Les Misérables. flacx"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_25()
+function question_43()
     let given_1: list of Item = [
         Item(
             from: "Encyclopedia/wikipedia_en_all.zim",
-            size: 1044402935164,
+            size: 135089557532,
             to: "Encyclopedia/wikipedia_en_all.zim",
             replaces: "",
         ),
@@ -263,172 +317,128 @@ function question_25()
     show "{said_here}"
 end
 
-function question_26()
-    let given_1: list of Item = told_2()
-    let given_2: text = "ENCYCLOPEDIA/WIKIPEDIA_EN_ALL.ZIM"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_27()
-    let given_1: list of Item = told_2()
-    let given_2: text = "Encyclopedia/wikipedia_en_all.zim"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_28()
-    let given_1: list of Item = told_1()
-    let given_2: text = "Encyclopedia/wikipedia_en_all.zimx"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_29()
-    let given_1: list of Item = told_2()
-    let given_2: text = "Encyclopedia/wikipedia_en_all.zimx"
-    let said_here = listed(given_1, given_2)
-    show "{said_here}"
-end
-
-function question_30()
+function question_44()
     let given_1: text = ""
     let said_here = read_list(given_1)
     show "{said_here}"
 end
 
-function question_31()
+function question_45()
     let given_1: text = "+"
     let said_here = read_list(given_1)
     show "{said_here}"
 end
 
-function question_32()
-    let given_1: text = "|"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_33()
-    let given_1: text = "ß"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_34()
-    let given_1: text = "\r  "
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_35()
-    let given_1: text = "a\t-0\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_36()
-    let given_1: text = "\rx\t3109971284\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_37()
-    let given_1: text = "Vide\ros/a’bakv\t7éé571474426\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_38()
-    let given_1: text = "Mu/+Les Misérables.flac\t1052175888286\r"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_39()
-    let given_1: text = "Music/Les Misérables.flac\t149788641902\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_40()
-    let given_1: text = "Music/Les Misérables.flac\t1052175888286\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_41()
-    let given_1: text = "Encyclopedia/wikipedia_en_all.zim\t939833711177\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_42()
-    let given_1: text = "Encyclopedia/wikipedia_en_all.zim\t388866885679\r\t\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_43()
-    let given_1: text = "Encyclopedia/wikipedia_en_all.zim \t99833711177\r\n0a"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_44()
-    let given_1: text = "x\t359055768021\tx\tEncyclopedia/Wikiped\ra (cildren).zm\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
-function question_45()
-    let given_1: text = "Music/Les Misérablesflac\t41800960043:5\r\nx\t903412177347\r\n"
-    let said_here = read_list(given_1)
-    show "{said_here}"
-end
-
 function question_46()
-    let given_1: text = "x\t188406617878\r\nEncyclopedia/wikipedia_en_all.zim\t519650065037\r\n"
+    let given_1: text = ","
     let said_here = read_list(given_1)
     show "{said_here}"
 end
 
 function question_47()
-    let given_1: text = "Videos/a’b.mkv\t257592+9\\21315\r\nMusic/Les Misérables.falac\t58773902359\r\n"
+    let given_1: text = "0"
     let said_here = read_list(given_1)
     show "{said_here}"
 end
 
 function question_48()
-    let given_1: text = "Encyclopedia/wikipedia_e_all.zim\t94674820779\r\nEncyclopedia/Wikipedia (children).zim\t726680287429\r\nx\t660528592312\r\r\nEncyclopedia/wikipedia_en_all.zim\t1058740850725\r\n"
+    let given_1: text = "|"
     let said_here = read_list(given_1)
     show "{said_here}"
 end
 
 function question_49()
-    let given_1: text = "Videos/’’b.mkv\t1044793959959\r\nVideos/a’b.mkv\t-0400477505767\r\nMusic/Les Misérables.flac\t491211866970\tEncyclopedia/Wiki\\pe’dia (chilren).zim\t\r\nx\t833716378046\r\n"
+    let given_1: text = "+9"
     let said_here = read_list(given_1)
     show "{said_here}"
 end
 
-function told_2() returns list of Item
-    return [
-        Item(
-            from: "Encyclopedia/wikipedia_en_all.zim",
-            size: 620206309942,
-            to: "Encyclopedia/wikipedia_en_all.zim",
-            replaces: "x",
-        ),
-    ]
+function question_50()
+    let given_1: text = "9Z"
+    let said_here = read_list(given_1)
+    show "{said_here}"
 end
 
-function told_1() returns list of Item
-    return [
-        Item(
-            from: "Encyclopedia/wikipedia_en_all.zim",
-            size: 939833711177,
-            to: "Encyclopedia/wikipedia_en_all.zim",
-            replaces: "",
-        ),
-    ]
+function question_51()
+    let given_1: text = "\t"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_52()
+    let given_1: text = " "
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_53()
+    let given_1: text = "ß"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_54()
+    let given_1: text = " \r"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_55()
+    let given_1: text = " ß "
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_56()
+    let given_1: text = "a\t-0\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_57()
+    let given_1: text = "x\t3109971284\r\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_58()
+    let given_1: text = "x\t990.6157-\r407\r\nß"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_59()
+    let given_1: text = "Mu/+Les Misérables.flac\t1052175888286\r"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_60()
+    let given_1: text = "Encyclopedia/wikipedia_en_all.zim\t388866885679\r\t\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_61()
+    let given_1: text = "x\t31592456786\tEncyclopedia/wikipedia_en_all.zim\t\r\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_62()
+    let given_1: text = "x\t359055768021\tx\tEncyclopedia/Wikiped\ra (cildren).zm\r\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_63()
+    let given_1: text = "Encyclopedia/wikipedia_e_all.zim\t94674820779\r\nEncyclopedia/Wikipedia (children).zim\t726680287429\r\nx\t660528592312\r\r\nEncyclopedia/wikipedia_en_all.zim\t1058740850725\r\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
+end
+
+function question_64()
+    let given_1: text = "Videos/’’b.mkv\t1044793959959\r\nVideos/a’b.mkv\t-0400477505767\r\nMusic/Les Misérables.flac\t491211866970\tEncyclopedia/Wiki\\pe’dia (chilren).zim\t\r\nx\t833716378046\r\n"
+    let said_here = read_list(given_1)
+    show "{said_here}"
 end

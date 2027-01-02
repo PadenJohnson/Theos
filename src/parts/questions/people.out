@@ -1,92 +1,140 @@
-1: -3
-2: Notes
-3: Notes-3
-4: a.b-3.c
-5: Notes.txt
-6: notes.TXT
-7: Calendar.txt
-8: Calendar-.txt
-9: Calendar.txt
-10: Settings.txt
-11: Calendar-3a.txt
-12: Calendar-12345.txt
-13: false
-14: false
-15: false
-16: false
-17: true
-18: false
-19: false
-20: false
-21: true
-22: false
-23: false
-24: 2
-25: 2
-26: 6
-27: 41
-28: 4
-29: 4
-30: 3
-31: 41
-32: 41
-33: 41
-34: 41
-35: 6
-36: 4
-37: 10
-38: 6
-39: 
-40: a.b-3.c
-41: Notes.txt
-42: Notes.txt
-43: Notes-2.txt
-44: notes-2.TXT
-45: Notes-17.txt
-46: notes-17.TXT
-47: Contacts-2.vcf
-48: Programs.txt
-49: Settings.txt
-50: Calendar-17.txt
-51: Calendar-3.txt
-52: 
-53: 4|0|2601|李\n
-54: 3|2|10000|Ann\n
-55: 4|9|10000|Ann\n
-56: 5|7|8122|Zoë\n
-57: 3|3|4503|Zoë:\n
-58: 2|1|798|Sam   0 8 5840   Sam ,\n
-59: 2|1|2482|Christopher Alexander Mo\n
-60: 1|3|10000|Sam\n4|3|332|Ann\n
-61: 2|4|10000|a b\n3|6|10000|李\n
-62: 3|9|10000|Ann\n2|6|5636|Ünal\n
-63: 3|3|10000|Sam\n2|9|6676|Ünal\n
-64: 3|2|10000|Ünal\n2|8|8152|李\n
-65: People-0.png
-66: People-1.png
-67: People-99.png
-68: []
-69: []
-70: []
-71: []
-72: []
-73: []
-74: []
-75: [Person(id: 3, name: "Ann", colour: 2, pin: 10000)]
-76: [Person(id: 5, name: "Zoë", colour: 7, pin: 8122)]
-77: [Person(id: 3, name: "Zoë:", colour: 3, pin: 4503)]
-78: []
-79: []
-80: []
-81: [Person(id: 1, name: "Ünal", colour: 1, pin: 10000)]
-82: [Person(id: 2, name: "a|b", colour: 4, pin: 10000), Person(id: 3, name: "李", colour: 6, pin: 10000)]
-83: []
-84: []
-85: []
-86: []
-87: [Person(id: 4, name: "a|", colour: 5, pin: 5040)]
-88: [Person(id: 1, name: "Sam", colour: 3, pin: 10000), Person(id: 4, name: "Ann", colour: 3, pin: 332)]
-89: Settings.txt
-90: Settings.txt
-91: Settings-2.txt
-92: Settings-99.txt
+1: 
+2: .
+3: x
+4: x-1
+5: a.b.c
+6: notes
+7: a.b-3.c
+8: notes-3
+9: notes.txt
+10: photo.jpg
+11: people.jpg
+12: people.png
+13: .
+14: x
+15: -3
+16: notes
+17: a.b.c
+18: notes-3
+19: a.b-3.c
+20: notes.txt
+21: photo.jpg
+22: notes.txt
+23: people.png
+24: people.jpg
+25: zoë-3.txt
+26: 
+27: .
+28: -3
+29: x-1
+30: Notes
+31: Notes-3
+32: a.b-3.c
+33: Notes.txt
+34: notes.TXT
+35: People.txt
+36: Zoë-3.txt
+37: people.TXT
+38: Photo-3.jpg
+39: people-.png
+40: Calendar.txt
+41: Contacts.vcf
+42: People-1a.png
+43: Calendar.txt
+44: Settings.txt
+45: calendar.TXT
+46: Calendar-12345.txt
+47: Discoveries.txt
+48: false
+49: false
+50: false
+51: false
+52: false
+53: false
+54: false
+55: false
+56: false
+57: true
+58: false
+59: true
+60: false
+61: false
+62: false
+63: true
+64: false
+65: true
+66: false
+67: 2
+68: 2
+69: 6
+70: 41
+71: 6
+72: 6
+73: 2
+74: 2
+75: 6
+76: 41
+77: 4
+78: 4
+79: 5
+80: 41
+81: 5
+82: 
+83: 
+84: 
+85: .
+86: -3
+87: .
+88: -3
+89: x-1
+90: x-1
+91: Notes
+92: Notes
+93: Notes
+94: Notes
+95: Notes-3
+96: Notes.txt
+97: Calendar-2.txt
+98: 
+99: 3|6|0|李\n
+100: 2|5|10|000 \n
+101: 3|9|882|Ann\n
+102: 1|0|6457|Ann\n
+103: 1|1|5841|a b\n
+104: 1|4|4454|李\n
+105: 2|1|7198|Sam\n
+106: 2|0|2030|李\n
+107: 2|7|3062|李\n
+108: 3|0|1000|Ann\n
+109: 3|5|3441|Sam\n
+110: 4|5|5607|Ann\n
+111: People-0.png
+112: People-1.png
+113: People-2.png
+114: People-99.png
+115: []
+116: []
+117: []
+118: []
+119: []
+120: []
+121: []
+122: []
+123: []
+124: []
+125: []
+126: []
+127: []
+128: []
+129: []
+130: []
+131: [Person(id: 3, name: "李", colour: 6, pin: 0)]
+132: [Person(id: 4, name: "a|", colour: 5, pin: 5040)]
+133: [Person(id: 2, name: "Christopher AlexanerMont", colour: 3, pin: 8948)]
+134: [Person(id: 3, name: "Ann", colour: 0, pin: 1000)]
+135: [Person(id: 2, name: "李", colour: 2, pin: 995), Person(id: 3, name: "Ünal", colour: 2, pin: 6150), Person(id: 5, name: "Zoë", colour: 0, pin: 10000)]
+136: [Person(id: 5, name: "Ann", colour: 9, pin: 2002)]
+137: Settings.txt
+138: Settings.txt
+139: Settings-2.txt
+140: Settings-99.txt

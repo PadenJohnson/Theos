@@ -1,195 +1,390 @@
-1: (written at 266240: 1024 bytes, d694c604d3aa7e7c)
-1: (written at 2112: 64 bytes, 85650b621349e4a9)
-1: (written at 267264: 1024 bytes, 48e82b86cc060525)
-1: (written at 2176: 64 bytes, a406b7816392213f)
-1: (written at 268288: 1024 bytes, e872136c2eb9dc86)
-1: (written at 2240: 64 bytes, 8e5d668cb89e3f2f)
-1: (written at 269312: 1024 bytes, 51d88627df287325)
-1: (written at 2304: 64 bytes, 41de2a636ebe6cee)
-1: (written at 270336: 1024 bytes, e872136c2eb9dc86)
-1: (written at 2368: 64 bytes, b44c772ec68ec0d5)
-1: (written at 271360: 1024 bytes, 51d88627df287325)
-1: (written at 2432: 64 bytes, 04c5faab8bc5deba)
-1: (written at 272384: 1024 bytes, e872936c2ebab606)
-1: (written at 2496: 64 bytes, 97f3a761bb0577ea)
-1: (written at 1024: 1024 bytes, 42044ea6caa13a0c)
+1: (written at 8652800: 1024 bytes, 32da3ce00c6ce9d0)
+1: (written at 2080: 32 bytes, d09cc3d5c6cfab3a)
+1: (written at 16778240: 1024 bytes, 065fad7d07c8c7e6)
+1: (written at 2112: 32 bytes, 7082f45a5329b76c)
+1: (written at 25430016: 1024 bytes, c4805374e3afe142)
+1: (written at 2144: 32 bytes, 99d6dbf438e21c22)
+1: (written at 33555456: 1024 bytes, 065fad7d07c8c7e6)
+1: (written at 2176: 32 bytes, ed3c196f59bce32c)
+1: (written at 42207232: 1024 bytes, c4805374e3afe142)
+1: (written at 2208: 32 bytes, f683760af5c053e2)
+1: (written at 50332672: 1024 bytes, 065fad7d07c8c7e6)
+1: (written at 2240: 32 bytes, ee6771ce9f1b38ec)
+1: (written at 58984448: 1024 bytes, c47fd374e3af07c2)
+1: (written at 2272: 32 bytes, e4eaa5a91430b2ab)
+1: (written at 1024: 1024 bytes, b572e2e27998694d)
 1: (the drive is told to be done)
 1: done
-1: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 64, incompat: 8898, ro_compat: 1131, first_meta_bg: 0, groups: 8, blo ... (307 letters, f6d2b89fff346b93)
-2: (written at 1024: 1024 bytes, 9386af309992a8e1)
-2: (written at 2622464: 1024 bytes, d59da0188715ee84)
-2: (written at 2688: 64 bytes, fc65d445a17de6a3)
-2: (written at 266240: 1024 bytes, b5f8e8cb92abcc94)
-2: (written at 2112: 64 bytes, 54c727f257269415)
-2: (written at 2738176: 1024 bytes, 1e5698f9d66e6f25)
-2: (written at 268544: 256 bytes, 1d9789374a43286e)
-2: (written at 9216: 1024 bytes, 7b7c0e055c6fb84f)
-2: (written at 5376: 256 bytes, 42bf6e016fd84816)
-2: ext4: added "one of many 1" (inode 22, 0 bytes in 1 run(s))
-2: (written at 1024: 1024 bytes, c954cba7dc36f819)
-2: (the drive is told to be done)
-2: Entry(name: "one of many 1", folder: false, size: 0, first: 22, place: [], changed: 1569200768)
-2: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 16, blocks_per_group: 256, first_data_block: 1, desc_size: 64, incompat: 8402, ro_compat: 1131, first_meta_bg: 0, groups: 32, block ... (294 letters, de2aa4fbb0ebb8c3)
-3: (written at 1024: 1024 bytes, 2f089b264551756a)
-3: (written at 2622464: 1024 bytes, ec9d39ce863265ac)
-3: (written at 2688: 64 bytes, 2970d9f429759747)
-3: (written at 789504: 1024 bytes, 79ee8db3328673ed)
-3: (written at 2240: 64 bytes, 31256fc8af9029bf)
-3: (written at 2776064: 1024 bytes, 1e5698f9d66e6f25)
-3: (written at 793088: 256 bytes, 2d8747c5f0e1eaaa)
-3: (written at 2622464: 1024 bytes, 39d958e28255642c)
-3: (written at 2688: 64 bytes, d4185e8234496555)
-3: (written at 2777088: 1024 bytes, e4199a651bd936c6)
-3: (written at 5376: 256 bytes, 54e07070f1675ea8)
-3: ext4: added "one of many 38" (inode 59, 0 bytes in 1 run(s))
-3: (written at 1024: 1024 bytes, eed961eaa88002f8)
+1: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 32, incompat: 2, ro_compat: 1, first_meta_bg: 0, groups: 8, blocks: 6 ... (300 letters, 4bb46232d84e6ebf)
+2: done
+2: [Entry(name: "�a�(", folder: false, size: 159744, first: 16, place: [], changed: 0)]
+3: (written at 1024: 1024 bytes, e68ed150fe970776)
+3: (written at 2622464: 1024 bytes, 71bd32f69870c656)
+3: (written at 2688: 64 bytes, c2bbe031473d0280)
+3: (written at 266240: 1024 bytes, 93dfc43b51fdb0b4)
+3: (written at 2112: 64 bytes, 7b513f359fc7362b)
+3: (written at 2737152: 1024 bytes, 1e5698f9d66e6f25)
+3: (written at 268288: 256 bytes, 73d97228f1c9feb1)
+3: (written at 9216: 1024 bytes, 86841cef4316dc8b)
+3: (written at 5376: 256 bytes, 42bf6e016fd84816)
+3: ext4: added "one of many 0" (inode 21, 0 bytes in 1 run(s))
+3: (written at 1024: 1024 bytes, 9386af309992a8e1)
 3: (the drive is told to be done)
-3: Entry(name: "one of many 38", folder: false, size: 0, first: 59, place: [], changed: 1569200768)
+3: Entry(name: "one of many 0", folder: false, size: 0, first: 21, place: [], changed: 1569200768)
 3: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 16, blocks_per_group: 256, first_data_block: 1, desc_size: 64, incompat: 8402, ro_compat: 1131, first_meta_bg: 0, groups: 32, block ... (294 letters, de2aa4fbb0ebb8c3)
-4: (written at 1024: 1024 bytes, e0ab29debe5985f9)
-4: (written at 2884608: 1024 bytes, 7ace32037679457a)
-4: (written at 2752: 64 bytes, b07106d5ee5a2833)
-4: (written at 2623488: 1024 bytes, 8aa1e79845a3c4a0)
-4: (written at 2688: 64 bytes, 2566e433679fb21d)
-4: (written at 2890752: 1024 bytes, 1e5698f9d66e6f25)
-4: (written at 2624768: 256 bytes, cfa873254e4a7f8e)
-4: (written at 2865152: 1024 bytes, 89786fb6d548b738)
-4: (written at 5376: 256 bytes, 17834057c448fb16)
-4: ext4: added "one of many 141" (inode 162, 0 bytes in 1 run(s))
-4: (written at 1024: 1024 bytes, a370792f6694e0c2)
+4: (written at 1024: 1024 bytes, e1fd1de045025ee7)
+4: (written at 2622464: 1024 bytes, fca411ff74da5e25)
+4: (written at 2688: 64 bytes, 15349992dc439e38)
+4: (written at 266240: 1024 bytes, 89bfa3a928539725)
+4: (written at 2112: 64 bytes, a9010c930e6cf20e)
+4: (written at 2748416: 1024 bytes, 1e5698f9d66e6f25)
+4: (written at 271104: 256 bytes, 158d5596393adb64)
+4: (written at 9216: 1024 bytes, d0603a64f5b30f74)
+4: (written at 5376: 256 bytes, 42bf6e016fd84816)
+4: ext4: added "one of many 11" (inode 32, 0 bytes in 1 run(s))
+4: (written at 1024: 1024 bytes, 39811a781a139c57)
 4: (the drive is told to be done)
-4: Entry(name: "one of many 141", folder: false, size: 0, first: 162, place: [], changed: 1569200768)
+4: Entry(name: "one of many 11", folder: false, size: 0, first: 32, place: [], changed: 1569200768)
 4: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 16, blocks_per_group: 256, first_data_block: 1, desc_size: 64, incompat: 8402, ro_compat: 1131, first_meta_bg: 0, groups: 32, block ... (294 letters, de2aa4fbb0ebb8c3)
-5: (written at 1024: 1024 bytes, 0ac1fd010b0f6f67)
-5: (written at 2884608: 1024 bytes, ab287cebf9179ca1)
-5: (written at 2752: 64 bytes, 04e5a9ebe166224a)
-5: (written at 2885632: 1024 bytes, 327ff369d536d2cf)
-5: (written at 2752: 64 bytes, 596fac63a48faaf0)
-5: (written at 2914304: 1024 bytes, 1e5698f9d66e6f25)
-5: (written at 2888704: 256 bytes, baee8ac2bde4a2da)
-5: (written at 2884608: 1024 bytes, 68f1cda183145561)
-5: (written at 2752: 64 bytes, c96b52c119f0c8e8)
-5: (written at 2884608: 1024 bytes, e1c696522c184ae1)
-5: (written at 2752: 64 bytes, c7de66679604bb86)
-5: (written at 2916352: 1024 bytes, 1259f5cfe11b92a5)
-5: (written at 2915328: 1024 bytes, bc1a63535cdc10db)
-5: (written at 5376: 256 bytes, d8207298fe82f4f3)
-5: ext4: added "one of many 164" (inode 185, 0 bytes in 1 run(s))
-5: (written at 1024: 1024 bytes, 38f37329b0099ad6)
+5: (written at 1024: 1024 bytes, 2f089b264551756a)
+5: (written at 2622464: 1024 bytes, ec9d39ce863265ac)
+5: (written at 2688: 64 bytes, 2970d9f429759747)
+5: (written at 789504: 1024 bytes, 79ee8db3328673ed)
+5: (written at 2240: 64 bytes, 31256fc8af9029bf)
+5: (written at 2776064: 1024 bytes, 1e5698f9d66e6f25)
+5: (written at 793088: 256 bytes, 2d8747c5f0e1eaaa)
+5: (written at 2622464: 1024 bytes, 39d958e28255642c)
+5: (written at 2688: 64 bytes, d4185e8234496555)
+5: (written at 2777088: 1024 bytes, e4199a651bd936c6)
+5: (written at 5376: 256 bytes, 54e07070f1675ea8)
+5: ext4: added "one of many 38" (inode 59, 0 bytes in 1 run(s))
+5: (written at 1024: 1024 bytes, eed961eaa88002f8)
 5: (the drive is told to be done)
-5: Entry(name: "one of many 164", folder: false, size: 0, first: 185, place: [], changed: 1569200768)
+5: Entry(name: "one of many 38", folder: false, size: 0, first: 59, place: [], changed: 1569200768)
 5: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 16, blocks_per_group: 256, first_data_block: 1, desc_size: 64, incompat: 8402, ro_compat: 1131, first_meta_bg: 0, groups: 32, block ... (294 letters, de2aa4fbb0ebb8c3)
-6: (written at 1024: 1024 bytes, 1a1709f41989cc2a)
-6: (written at 2884608: 1024 bytes, d7f58cef5f585687)
-6: (written at 2752: 64 bytes, 6a172377bfd47098)
-6: (written at 3672064: 1024 bytes, 9dbe71b99d42ca9c)
-6: (written at 2944: 64 bytes, 5e17dbbe63721c0a)
-6: (written at 2959360: 1024 bytes, 1e5698f9d66e6f25)
-6: (written at 3673600: 256 bytes, dbf079ae50c2b092)
-6: (written at 2884608: 1024 bytes, de2ac81b9f60521b)
-6: (written at 2752: 64 bytes, 697f45c49a47df79)
-6: (written at 2916352: 1024 bytes, 588fcdfa92166ac1)
-6: (written at 2960384: 1024 bytes, 866d56e615be62af)
-6: (written at 5376: 256 bytes, 722f6ece601820a6)
-6: ext4: added "one of many 206" (inode 227, 0 bytes in 1 run(s))
-6: (written at 1024: 1024 bytes, 4b88c7968c64824a)
+6: (written at 1024: 1024 bytes, c801475e14c5ad7b)
+6: (written at 2622464: 1024 bytes, 6ecddfad67e888b2)
+6: (written at 2688: 64 bytes, d6763726d37cd7f2)
+6: (written at 1574912: 1024 bytes, 65bd14c2702d0f54)
+6: (written at 2432: 64 bytes, 1e3a59e9862f2d67)
+6: (written at 2824192: 1024 bytes, 1e5698f9d66e6f25)
+6: (written at 1577728: 256 bytes, e9eebec05b5f8223)
+6: (written at 2821120: 1024 bytes, fb50bd5bddf2a443)
+6: (written at 5376: 256 bytes, 06be1a0659856965)
+6: ext4: added "one of many 83" (inode 104, 0 bytes in 1 run(s))
+6: (written at 1024: 1024 bytes, 1871151a2e80bdeb)
 6: (the drive is told to be done)
-6: Entry(name: "one of many 206", folder: false, size: 0, first: 227, place: [], changed: 1569200768)
+6: Entry(name: "one of many 83", folder: false, size: 0, first: 104, place: [], changed: 1569200768)
 6: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 16, blocks_per_group: 256, first_data_block: 1, desc_size: 64, incompat: 8402, ro_compat: 1131, first_meta_bg: 0, groups: 32, block ... (294 letters, de2aa4fbb0ebb8c3)
-7: (it fails: it's full)
-8: (written at 1024: 1024 bytes, 135b8977d13662af)
-8: (written at 266240: 1024 bytes, 89bfa3a928539725)
-8: (written at 2112: 64 bytes, 586b9ab3a33fbdf8)
-8: (written at 267264: 1024 bytes, 89bfa3a928539725)
-8: (written at 2176: 64 bytes, 19252bb8a71c37f6)
-8: (written at 268288: 1024 bytes, 89bfa3a928539725)
-8: (written at 2240: 64 bytes, a115ffb4553b4ac9)
-8: (written at 269312: 1024 bytes, 89bfa3a928539725)
-8: (written at 2304: 64 bytes, 1f6ca9a613adf4b9)
-8: (written at 270336: 1024 bytes, 89bfa3a928539725)
-8: (written at 2368: 64 bytes, dfb24bb6c64a8047)
-8: (written at 271360: 1024 bytes, 89bfa3a928539725)
-8: (written at 2432: 64 bytes, a8fd95859d0b4edd)
-8: (written at 272384: 1024 bytes, 20e815551edaac87)
-8: (written at 2496: 64 bytes, 6c4df6f5876766bc)
-8: (written at 1024: 1024 bytes, 9e13b7a2de69b594)
-8: (the drive is told to be done)
-8: Started(lies: [13259776, 3518464, 20972544, 4194304, 25431040, 16513024, 42208256, 16513024, 58985472, 4764672], unit: 1024, parent: 2, name: "as long as that", size: 45503488, runs: [12949, 3436, 204 ... (251 letters, 8cf99028c6a77a39)
-8: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 64, incompat: 8898, ro_compat: 1131, first_meta_bg: 0, groups: 8, blo ... (307 letters, f6d5dc9fff36de96)
-9: 344785248
-10: []
-11: (it fails: it isn't a folder)
-12: []
-13: [Entry(name: "er", folder: true, size: 0, first: 20, place: [], changed: 1568958155)]
-14: (the drive is told to be done)
-14: (written at 1024: 1024 bytes, b70a68f24b033185)
-14: (written at 8588288: 1024 bytes, af09c183e9f2e4fa)
-14: (written at 2080: 32 bytes, e80043f058ad304e)
-14: (written at 198656: 1024 bytes, ac8cabd3e6ebd8a6)
-14: (written at 2048: 32 bytes, b482016c01058948)
-14: (written at 5244928: 1024 bytes, dc54d87cb9fd0b40)
-14: (written at 8653056: 256 bytes, 25e2f3332b68e0e8)
-14: (written at 882688: 1024 bytes, cba2cfc0e89c2240)
-14: (written at 200960: 256 bytes, f051e52b56240d36)
-14: ext4: added "step 1 file 540.bin" (inode 2914, 18180 bytes in 1 run(s))
-14: (written at 1024: 1024 bytes, 833aa00d3cea785c)
-14: (the drive is told to be done)
-14: Entry(name: "step 1 file 540.bin", folder: false, size: 18180, first: 2914, place: [], changed: 1568967897)
-14: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2664, blocks_per_group: 8192, first_data_block: 1, desc_size: 32, incompat: 2, ro_compat: 3, first_meta_bg: 0, groups: 6, blocks: 4 ... (292 letters, 16a6fea506d4a6fb)
-15: (the drive is told to be done)
-15: (written at 1024: 1024 bytes, 420c35ca4b64e885)
-15: (written at 134144: 1024 bytes, 50c5c252df419bf4)
-15: (written at 2048: 32 bytes, 5e4da7496e0cdc17)
-15: (written at 8521728: 1024 bytes, cdd21eab38fb5a04)
-15: (written at 2080: 32 bytes, 38cae56a55fc76d4)
-15: (written at 9782272: 1024 bytes, 3e8dc80b23201d71)
-15: (written at 9784320: 1024 bytes, 8a7b7084af766329)
-15: (written at 9785344: 1024 bytes, 100219b5124ef8ff)
-15: (written at 9786368: 1024 bytes, c8891d774c47d48c)
-15: (written at 9787392: 1024 bytes, 25bb88633723131d)
-15: (written at 9783296: 1024 bytes, 97bdc70ecf036625)
-15: (written at 452352: 256 bytes, f17ceaa8f1ba1541)
-15: (written at 6154240: 1024 bytes, 4c1a37ca6a41b4ba)
-15: (written at 445440: 256 bytes, d40f8add6ae0297b)
-15: ext4: added "step 12 file 608.bin" (inode 1240, 1300000 bytes in 2 run(s))
-15: (written at 1024: 1024 bytes, 7c3ebbe5419a0d2f)
-15: (the drive is told to be done)
-15: Entry(name: "step 12 file 608.bin", folder: false, size: 1300000, first: 1240, place: [], changed: 1569006857)
-15: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 32, incompat: 2, ro_compat: 3, first_meta_bg: 0, groups: 4, blocks: 3 ... (292 letters, 0a1699d51df64dd9)
-16: (the drive is told to be done)
-16: (written at 1024: 1024 bytes, b2746c19f6f4e4ef)
-16: (written at 198656: 1024 bytes, 173653ba39689441)
-16: (written at 2048: 64 bytes, cea0d72417e7970e)
-16: (written at 1024: 1024 bytes, 557e863c80121659)
-16: (the drive is told to be done)
-16: (it fails: it's full)
-17: (the drive is told to be done)
-17: (written at 1024: 1024 bytes, 125db06fd6f50d7b)
-17: (written at 94208: 4096 bytes, 373767d23b309313)
-17: (written at 4096: 64 bytes, 1448a88caacf199b)
-17: (written at 474368: 256 bytes, 447b0b0abd1eb583)
-17: (written at 12492800: 4096 bytes, f8f6af5120543066)
-17: (written at 470272: 256 bytes, 7f8de5b03c2110d1)
-17: ext4: added "a name as long as a name may bea name as long as a name may bea name as long as a name may bea name as long as a name may bea name as long as a name may bea name as long as a name may bea ... (303 letters, d3457a357b244950)
-17: (written at 1024: 1024 bytes, 04616f4162d3c3d7)
-17: (the drive is told to be done)
-17: Entry(name: "a name as long as a name may bea name as long as a name may bea name as long as a name may bea name as long as a name may bea name as long as a name may bea name as long as a name may bea ... (339 letters, 4fcb8542b499a908)
-17: Volume(geo: Geometry(block: 4096, inode_size: 256, inodes_per_group: 12288, blocks_per_group: 32768, first_data_block: 0, desc_size: 64, incompat: 706, ro_compat: 123, first_meta_bg: 0, groups: 1, blo ... (298 letters, 689513ade13eb81a)
-18: 4096
-19: done
-19: [0, 2, 744, 2, 1, 4266656166, 3, 1, 323814773]
-20: done
-20: [0, 2, 383, 2, 1, 594004158, 3, 1, -1, 4, 2, 3546042643]
-21: Mounted(volume: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 64, incompat: 8898, ro_compat: 1131, first_meta_bg: 0 ... (449 letters, 63328bd2afb1cc30)
-22: [147, 178, 209, 240, 15, 46, 77, 108, 139, 170, 201, 232, 7, 38, 69, 100, 131, 162, 193, 224, 255, 30, 61, 92, 123, 154, 185, 216, 247, 22, 53, 84, 115, 146, 177, 208, 239, 14, 45, 76, 107, 138, 169,  ... (209 letters, 7a477bd6e07e5326)
-23: [0, 0, 0, 0, 218, 0, 0, 0, 0, 9, 0, 0, 49, 0, 113, 0, 146, 0, 0, 82, 63, 0, 62, 230, 0, 120, 0, 0, 0, 0, 160, 0, 67, 0, 0, 0, 5, 0, 0, 0, 107, 0, 0, 0, 0, 0, 99, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ... (36887 letters, f3cf82acc079fec4)
-24: false
-25: false
-26: 
-27: [661504, 5120, 666624, 3663]
-28: [37888, 10240, -1, 2720]
-29: [15668224, 9216, -1, 297984, 15679488, 9216, -1, 20655104, 15689728, 9216, -1, 50322432, 15702016, 9777]
-30: [0, 1, 68, 1, 1, 200, 2, 1, 1276688304, 3, 1, -1, 4, 1, 81, 5, 1, 61]
-31: [0, 2, -1, 0, 2, -1, 4, 2, -1, 4, 2, -1, 7, 2, -1, 7, 2, -1, 11, 0, 482, 11, 0, 482, 13, 2, 154, 13, 2, 154, 17, 7232, -1, 17, 7232, -1]
-32: [0, 1, 200, 1, 1, 74, 2, 1, 200, 3, 1, 2651494848, 4, 1, 982564145, 5, 1, 2975628069, 6, 1, 3574318032, 7, 1, 2228067240, 8, 1, 200, 9, 2, -1, 11, 1, 58]
-33: (it fails: it can't be read)
+7: (written at 1024: 1024 bytes, bf9e4ba4b5d3d706)
+7: (written at 8652800: 1024 bytes, 89bfa3a928539725)
+7: (written at 2080: 32 bytes, 532efe4115ee3b93)
+7: (written at 16778240: 1024 bytes, 89bfa3a928539725)
+7: (written at 2112: 32 bytes, ad522b03b88cd07d)
+7: (written at 25430016: 1024 bytes, 89bfa3a928539725)
+7: (written at 2144: 32 bytes, 2cd62532cdbab0d3)
+7: (written at 33555456: 1024 bytes, 89bfa3a928539725)
+7: (written at 2176: 32 bytes, e6f17cdc6beac2bd)
+7: (written at 42207232: 1024 bytes, 89bfa3a928539725)
+7: (written at 2208: 32 bytes, 9fe0b05da6555113)
+7: (written at 50332672: 1024 bytes, 89bfa3a928539725)
+7: (written at 2240: 32 bytes, fe7ac64fcd0580fd)
+7: (written at 58984448: 1024 bytes, 9817ee76bca24455)
+7: (written at 2272: 32 bytes, e2ae1adb03bbcd93)
+7: (written at 1024: 1024 bytes, a6f9a472419f5d7e)
+7: (the drive is told to be done)
+7: Started(lies: [14306304, 2471936, 17304576, 7862272, 25956352, 7599104, 34081792, 7862272, 42733568, 7599104, 50859008, 7862272, 59510784, 4060160], unit: 1024, parent: 2, name: "as long as that", siz ... (311 letters, ecd19d408d3c59c4)
+7: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 32, incompat: 2, ro_compat: 3, first_meta_bg: 0, groups: 8, blocks: 6 ... (300 letters, d9f05a0c860081ec)
+8: done
+8: [6, 0, 0, 0, 22, 0, 0, 0, 47, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 252, 36, 127, 0, 0, 193, 122, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 92, 115, 69, 79, 0, ... (209 letters, 25eee4756a87f03d)
+9: Pointed(ok: true, inode: [164, 129, 232, 3, 5, 48, 4, 0, 34, 106, 20, 107, 34, 106, 20, 107, 34, 106, 20, 107, 0, 0, 0, 0, 232, 3, 1, 0, 32, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19, 89, 0, 0, 20, 89, 0, 0 ... (10455 letters, 1ea3fae94f09a530)
+10: Freed(next: 66, bitmap: [255, 255, 255, 255, 255, 255, 255, 127, 254, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255,  ... (8556 letters, bdf0550eb387eaa4)
+11: Where(free: 4, fresh: false, at: 51200)
+12: 0
+13: 54
+14: 63
+15: 64
+16: 261
+17: 498
+18: 522
+19: 596
+20: 1050
+21: 1127
+22: 1237
+23: 3289
+24: done
+24: []
+25: (it fails: a node that says it has more in it than there's room for)
+26: true
+27: done
+27: [255, 255, 255, 255, 255, 255, 255, 255, 254, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 84da3a3d791ac762)
+28: done
+28: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 894c6c53d8894697)
+29: done
+29: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 67e4d1874c3daddd)
+30: done
+30: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (4892 letters, ce5073e9d9eaac29)
+31: done
+31: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (4826 letters, ed0eeb36c66b6a09)
+32: done
+32: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 462ca36cc9ac16d3)
+33: done
+33: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, e11755f8461d852a)
+34: done
+34: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 08b4db792129a614)
+35: done
+35: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 25126397ff50cfe2)
+36: done
+36: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5118 letters, cd1f4d2cb48607d3)
+37: done
+37: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 135, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5120 letters, 18ce41fc6db673b8)
+38: done
+38: [255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, ... (5117 letters, 3ce3ebc60c4003d9)
+39: 20287
+40: 37472
+41: 6828
+42: 30378
+43: 46690
+44: 481513807
+45: 2868382775
+46: 818804664
+47: 1232942840
+48: 2256011866
+49: 4200106337
+50: 1725247312
+51: 2155221865
+52: 859408030
+53: 212818626
+54: 1614351945
+55: 2852657237
+56: 3451390203
+57: 1209062804
+58: 1296934888
+59: 80616400
+60: [50, 0, 0, 0, 66, 0, 0, 0, 82, 0, 0, 0, 4, 0, 84, 1, 3, 0, 4, 0, 0, 0, 0, 0, 61, 225, 198, 161, 84, 1, 6, 107, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 213, 41, 211, 38, ... (212 letters, 0dc95a857a8fc441)
+61: 33776997197421984
+62: 2066877820
+63: 3914554192
+64: (it fails: it isn't a folder)
+65: []
+66: []
+67: (it fails: it can't be read)
+68: (it fails: a table of inodes that can't be where it's said to be)
+69: [Entry(name: "er", folder: true, size: 0, first: 20, place: [], changed: 1568958155)]
+70: [Entry(name: "�a�(", folder: false, size: 159744, first: 16, place: [], changed: 0)]
+71: (the drive is told to be done)
+71: (written at 1024: 1024 bytes, b70a68f24b033185)
+71: (written at 8588288: 1024 bytes, af09c183e9f2e4fa)
+71: (written at 2080: 32 bytes, e80043f058ad304e)
+71: (written at 198656: 1024 bytes, ac8cabd3e6ebd8a6)
+71: (written at 2048: 32 bytes, b482016c01058948)
+71: (written at 5244928: 1024 bytes, dc54d87cb9fd0b40)
+71: (written at 8653056: 256 bytes, 25e2f3332b68e0e8)
+71: (written at 882688: 1024 bytes, cba2cfc0e89c2240)
+71: (written at 200960: 256 bytes, f051e52b56240d36)
+71: ext4: added "step 1 file 540.bin" (inode 2914, 18180 bytes in 1 run(s))
+71: (written at 1024: 1024 bytes, 833aa00d3cea785c)
+71: (the drive is told to be done)
+71: Entry(name: "step 1 file 540.bin", folder: false, size: 18180, first: 2914, place: [], changed: 1568967897)
+71: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2664, blocks_per_group: 8192, first_data_block: 1, desc_size: 32, incompat: 2, ro_compat: 3, first_meta_bg: 0, groups: 6, blocks: 4 ... (292 letters, 16a6fea506d4a6fb)
+72: (the drive is told to be done)
+72: (written at 1024: 1024 bytes, 420c35ca4b64e885)
+72: (written at 134144: 1024 bytes, 50c5c252df419bf4)
+72: (written at 2048: 32 bytes, 5e4da7496e0cdc17)
+72: (written at 8521728: 1024 bytes, cdd21eab38fb5a04)
+72: (written at 2080: 32 bytes, 38cae56a55fc76d4)
+72: (written at 9782272: 1024 bytes, 3e8dc80b23201d71)
+72: (written at 9784320: 1024 bytes, 8a7b7084af766329)
+72: (written at 9785344: 1024 bytes, 100219b5124ef8ff)
+72: (written at 9786368: 1024 bytes, c8891d774c47d48c)
+72: (written at 9787392: 1024 bytes, 25bb88633723131d)
+72: (written at 9783296: 1024 bytes, 97bdc70ecf036625)
+72: (written at 452352: 256 bytes, f17ceaa8f1ba1541)
+72: (written at 6154240: 1024 bytes, 4c1a37ca6a41b4ba)
+72: (written at 445440: 256 bytes, d40f8add6ae0297b)
+72: ext4: added "step 12 file 608.bin" (inode 1240, 1300000 bytes in 2 run(s))
+72: (written at 1024: 1024 bytes, 7c3ebbe5419a0d2f)
+72: (the drive is told to be done)
+72: Entry(name: "step 12 file 608.bin", folder: false, size: 1300000, first: 1240, place: [], changed: 1569006857)
+72: Volume(geo: Geometry(block: 1024, inode_size: 256, inodes_per_group: 2048, blocks_per_group: 8192, first_data_block: 1, desc_size: 32, incompat: 2, ro_compat: 3, first_meta_bg: 0, groups: 4, blocks: 3 ... (292 letters, 0a1699d51df64dd9)
+73: (the drive is told to be done)
+73: (written at 1024: 1024 bytes, 6b6c4c44c3e6738a)
+73: (written at 8587264: 1024 bytes, dba585d4c9aee52d)
+73: (written at 2112: 64 bytes, 8668392fc7f9860e)
+73: (written at 1024: 1024 bytes, 33e067c25cc55b4f)
+73: (the drive is told to be done)
+73: (it fails: it's full)
+74: 12
+75: 12
+76: 12
+77: 16
+78: 16
+79: 16
+80: 20
+81: 20
+82: 20
+83: 24
+84: 24
+85: 24
+86: 58368
+87: [63, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 25 ... (5057 letters, db418463f7b3c99a)
+88: 2414
+89: 772
+90: true
+91: []
+92: [0, 1, 4]
+93: [0, 1, 9]
+94: [0, 1, 372]
+95: [0, 1, 405]
+96: [0, 1, 475]
+97: [0, 2, 664]
+98: [0, 3, 599]
+99: [0, 7, 506]
+100: [0, 9, 460]
+101: [0, 1, 4371]
+102: [0, 131, 4417]
+103: [2, 1, 468, 5, 2, -1, 5, 2, -1, 9, 32768, 73]
+104: (it fails: an inode that can't be)
+105: 376134132
+106: 1975716927
+107: 3821415054
+108: 4065374714
+109: 830020375
+110: 1329521043
+111: 2136375544
+112: 651279176
+113: 748466946
+114: 634644216
+115: 3685279094
+116: 3972946542
+117: 3
+118: 3
+119: 260
+120: 260
+121: 260
+122: 275
+123: InodeTaken(found: true, number: 375, bitmap: [127, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 2 ... (8576 letters, 5a30f4655dd4f476)
+124: InodeTaken(found: true, number: 193, bitmap: [1, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255 ... (8596 letters, 31043b8bfd7a7fa8)
+125: done
+125: [0, 4, 801, 4, 1, -1, 5, 1, 1]
+126: done
+126: [1, 1, 2024690401, 2, 1, 2024690401, 4, 1, 2024690402, 5, 1, -1]
+127: 9
+128: 772
+129: 4371
+130: 9
+131: 2712
+132: 9
+133: 2712
+134: 2755
+135: 2712
+136: 2755
+137: 2798
+138: 9
+139: 2712
+140: (written at 2622464: 1024 bytes, ec9d39ce863265ac)
+140: (written at 2688: 64 bytes, 2970d9f429759747)
+140: (written at 2776064: 1024 bytes, e4199a651bd936c6)
+140: done
+140: Super(raw: [0, 2, 0, 0, 1, 32, 0, 0, 153, 1, 0, 0, 227, 16, 0, 0, 197, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 97, 119, 23, 107, 0, 0, 255, 255, 8 ... (3498 letters, 7d96401d519f22dc)
+140: [237, 65, 0, 0, 0, 8, 0, 0, 207, 234, 42, 107, 97, 119, 23, 107, 97, 119, 23, 107, 0, 0, 0, 0, 0, 0, 4, 0, 4, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 10, 243, 2, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0,  ... (809 letters, 83da4bdcf0fa554e)
+141: (written at 2916352: 1024 bytes, 588fcdfa92166ac1)
+141: done
+141: Super(raw: [0, 2, 0, 0, 1, 32, 0, 0, 153, 1, 0, 0, 54, 16, 0, 0, 29, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 97, 119, 23, 107, 0, 0, 255, 255, 83, ... (3498 letters, bc46e7a3311f2164)
+141: [237, 65, 0, 0, 0, 20, 0, 0, 207, 234, 42, 107, 97, 119, 23, 107, 97, 119, 23, 107, 0, 0, 0, 0, 0, 0, 4, 0, 12, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 10, 243, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32,  ... (813 letters, 3ffe9bda2bea1bdf)
+142: (written at 2884608: 1024 bytes, ab287cebf9179ca1)
+142: (written at 2752: 64 bytes, 04e5a9ebe166224a)
+142: (written at 2914304: 1024 bytes, 1259f5cfe11b92a5)
+142: done
+142: Super(raw: [0, 2, 0, 0, 1, 32, 0, 0, 153, 1, 0, 0, 97, 16, 0, 0, 71, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 16, 0, 0, 0, 0, 0, 0, 0, 97, 119, 23, 107, 0, 0, 255, 255, 83, ... (3497 letters, 24760670c20f9e3a)
+142: [237, 65, 0, 0, 0, 16, 0, 0, 207, 234, 42, 107, 97, 119, 23, 107, 97, 119, 23, 107, 0, 0, 0, 0, 0, 0, 4, 0, 10, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 10, 243, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 30,  ... (812 letters, 4fbbc221541dcb61)
+143: done
+143: 268
+143: [0, 1, 11685, 1, 1, 3439329280, 2, 1, 21106, 3, 1, -1, 4, 1, 973111808, 5, 1, 160, 6, 1, 111, 7, 1, 3328, 8, 1, 8847360, 9, 1, 989855946, 10, 1, -1, 11, 1, 3036676096]
+144: done
+144: 325
+144: [0, 325, 20]
+145: [216, 5, 0, 0, 0, 24, 0, 0, 0, 0, 0, 0, 9, 0, 0, 0, 84, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 216, 5, 0, 0, 0, 0, 0, 0, 97, 119, 23, 107, 0, 0, 255, 255, 83, 239, 1, 0 ... (3182 letters, f3d19ea802faca24)
+146: Mounted(volume: Volume(geo: Geometry(block: 2048, inode_size: 256, inodes_per_group: 64, blocks_per_group: 16384, first_data_block: 0, desc_size: 32, incompat: 66, ro_compat: 1, first_meta_bg: 0, grou ... (429 letters, 19c87d203c8a30da)
+147: true
+148: true
+149: true
+150: true
+151: true
+152: true
+153: true
+154: true
+155: true
+156: true
+157: true
+158: true
+159: false
+160: false
+161: false
+162: [126, 157, 188, 219, 250, 25, 56, 87, 118, 149, 180, 211, 242, 17, 48, 79, 110, 141, 172]
+163: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (65540 letters, d18ed35dea11a817)
+164: 1
+165: 2
+166: 3
+167: 4
+168: 5
+169: 6
+170: 7
+171: 8
+172: 9
+173: 10
+174: 131
+175: 133
+176: Slot(kind: 3, block: 44, way: Way(leaf: 44, node: 0, at: 32, k: 43, many: 47, limit: 124, hash: 4076824134, version: 4, seed: [3707714869, 3796080114, 4145954960, 3955746970], levels: 0, top_k: 43, to ... (228 letters, fd3bae7750b93c83)
+177: done
+177: [164, 129, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,  ... (772 letters, 5b3fc43c8180525d)
+178: (written at 90112: 4096 bytes, 9d59fec370a9b414)
+178: (written at 4096: 64 bytes, eb26ed6e65bb0761)
+178: (written at 340992: 256 bytes, 2ae70e64a2da8348)
+178: (written at 7028736: 4096 bytes, 2e6d5112e372b056)
+178: (written at 338176: 256 bytes, 90e21f2cba891429)
+178: ext4: added "step 3 file 497.bin" (inode 725, 4096 bytes in 1 run(s))
+178: done
+178: Super(raw: [0, 40, 0, 0, 0, 40, 0, 0, 0, 2, 0, 0, 50, 33, 0, 0, 43, 37, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, 2, 0, 0, 0, 0, 128, 0, 0, 0, 128, 0, 0, 0, 40, 0, 0, 0, 0, 0, 0, 38, 14, 19, 107, 0, 0, 255, 255,  ... (3483 letters, 2ceb07942edecbb8)
+178: [253, 65, 232, 3, 0, 16, 0, 0, 120, 231, 42, 107, 38, 14, 19, 107, 38, 14, 19, 107, 0, 0, 0, 0, 232, 3, 2, 0, 8, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 10, 243, 1, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1,  ... (813 letters, 10435666a6eea976)
+178: 725
+179: [2, 0, 0, 0, 16, 0, 4, 0, 255, 97, 195, 40, 0, 0, 0, 0, 57, 0, 0, 0, 24, 0, 10, 0, 108, 111, 115, 116, 43, 102, 111, 117, 110, 100, 0, 0, 0, 0, 0, 0, 61, 0, 0, 0, 16, 0, 4, 0, 255, 97, 195, 40, 0, 0,  ... (37031 letters, ac6c58d31d3bfba1)
+180: false
+181: false
+182: false
+183: false
+184: false
+185: false
+186: false
+187: it's an old or unusual kind Theos only reads
+188: [609280, 1387]
+189: [37888, 10240, -1, 2720]
+190: [-2, 1048576, 43]
+191: [0, 1, 3518167111, 1, 1, -1, 2, 1, 200, 3, 1, 962418489, 4, 1, 58, 5, 1, 589199487, 6, 1, 75, 7, 1, 82, 8, 1, 3153703987, 9, 1, 200, 10, 2, -1]
+192: [0, 1, 1007311875, 1, 1, 3487392970]
+193: 2048
+194: (it fails: it can't be read)
+195: 6032384
+196: (written at 266240: 1024 bytes, 89bfa3a928539725)
+196: (written at 2112: 64 bytes, 586b9ab3a33fbdf8)
+196: (written at 267264: 1024 bytes, 89bfa3a928539725)
+196: (written at 2176: 64 bytes, 19252bb8a71c37f6)
+196: (written at 268288: 1024 bytes, 89bfa3a928539725)
+196: (written at 2240: 64 bytes, a115ffb4553b4ac9)
+196: (written at 269312: 1024 bytes, 89bfa3a928539725)
+196: (written at 2304: 64 bytes, 1f6ca9a613adf4b9)
+196: (written at 270336: 1024 bytes, 89bfa3a928539725)
+196: (written at 2368: 64 bytes, dfb24bb6c64a8047)
+196: (written at 271360: 1024 bytes, 89bfa3a928539725)
+196: (written at 2432: 64 bytes, a8fd95859d0b4edd)
+196: (written at 272384: 1024 bytes, 20e815551edaac87)
+196: (written at 2496: 64 bytes, 6c4df6f5876766bc)
+196: [12949, 3436, 20481, 4096, 24835, 16126, 41219, 16126, 57603, 4653]
+196: Super(raw: [0, 64, 0, 0, 0, 0, 1, 0, 204, 12, 0, 0, 208, 12, 0, 0, 0, 58, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0, 0, 0, 32, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 96, 119, 23, 107, 0, 0, 255, 255,  ... (3500 letters, def30205c4373344)
+197: (it fails: it can't be read)
+198: Way(leaf: 143, node: 252, at: 8, k: 16, many: 124, limit: 124, hash: 2455181728, version: 4, seed: [4188787995, 1699138133, 711916938, 4275957423], levels: 1, top_k: 1, top_many: 2, top_limit: 2)
+199: done
+199: [237, 65, 0, 0, 0, 20, 0, 0, 207, 234, 42, 107, 97, 119, 23, 107, 97, 119, 23, 107, 0, 0, 0, 0, 0, 0, 4, 0, 12, 0, 0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 10, 243, 1, 0, 4, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 32,  ... (812 letters, 0093eb7b247c6cce)
+200: done
+201: done
+202: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 ... (3072 letters, 7b615015f13716a1)

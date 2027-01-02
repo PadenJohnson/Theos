@@ -1,3 +1,52 @@
 1: true
 2: false
-3: 491520
+3: 
+4: 
+5: hel
+6: 
+7: said said said, said, said, said
+8: 
+9: 
+10: 
+11: said said said, said, said, said
+12: Listener(problem: "there's no listening file", checks: false, checker: Net(problem: "none", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_ ... (623 letters, fa01570e6d576fe5)
+13: Listener(problem: "it's too short to be a listening file", checks: false, checker: Net(problem: "none", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], class ... (635 letters, 210906b8971e425c)
+14: Listener(problem: "", checks: true, checker: Net(problem: "", rate: 8000, hop: 8, lean: 0.5, mels: 2, bins: 9, guard: 0.001, window: [0, 0, 128, 61, 0, 0, 224, 62, 0, 0, 192, 62, 0, 0, 0, 63, 0, 0, 0, ... (9175 letters, 6edca629759b79d5)
+15: Listener(problem: "", checks: false, checker: Net(problem: "none", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], ... (54769 letters, 0421be25fdadbddb)
+16: Net(problem: "it's too short to be a listening file", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+17: Net(problem: "it's too short to be a listening file", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+18: Net(problem: "it's too short to be a listening file", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+19: Net(problem: "it ends before its numbers do", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+20: Net(problem: "its head doesn't say what a network needs", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces:  ... (203 letters, 8a311c1344df0a57)
+21: Net(problem: "its head doesn't say what a network needs", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces:  ... (203 letters, 8a311c1344df0a57)
+22: Net(problem: "its block 2 isn't one a network can have", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [ ... (202 letters, a925a88b0b78b983)
+23: Net(problem: "it has 6 pieces of words for 8 rows", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+24: Net(problem: "its head doesn't say what a network needs", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces:  ... (203 letters, 8a311c1344df0a57)
+25: Net(problem: "its head is damaged", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+26: Net(problem: "it isn't a listening file of the first kind", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces ... (205 letters, fcaea6b2df9adc40)
+27: Net(problem: "", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+28: Net(problem: "it ends before its numbers do", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+29: Net(problem: "it has 6 pieces of words for 8 rows", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces: [])
+30: Net(problem: "its head doesn't say what a network needs", rate: 0, hop: 0, lean: 0, mels: 0, bins: 0, guard: 0, window: [], filters: [], blocks: [], classes: 0, last_table: [], last_bias: [], pieces:  ... (203 letters, 8a311c1344df0a57)
+31: Writer(problem: "", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], even_shift: [], second_table: [], second ... (356 letters, 7c9724d703262811)
+32: Writer(problem: "it ends before its numbers do", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], even_shift: ... (385 letters, 7e6877970385b0dc)
+33: Writer(problem: "it goes on after its numbers end", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], even_shi ... (388 letters, 6950fb03af2fad3a)
+34: Writer(problem: "its table of word pieces is damaged", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], even_ ... (391 letters, 8d0a9cb3a87a8a76)
+35: Writer(problem: "its head doesn't say what a network needs", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], ... (397 letters, c033b1146557ad24)
+36: 
+37: is?
+38: [0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0 ... (7680 letters, 779626755bce56a1)
+39: [0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0, 128, 61, 0, 0 ... (65540 letters, 34f415f7044274df)
+40: 491520
+41: there there
+42: lolo there
+43: thereby hel hel
+44: Writer(problem: "it's too short to be a listening file", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], eve ... (393 letters, 3802da4de0f1cffa)
+45: Writer(problem: "it isn't a listening file of the second kind", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale:  ... (400 letters, a427063285b0636d)
+46: Writer(problem: "its head doesn't say what a network needs", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], ... (397 letters, c033b1146557ad24)
+47: Writer(problem: "its head doesn't say what a network needs", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], ... (397 letters, c033b1146557ad24)
+48: Writer(problem: "its head doesn't say what a network needs", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], ... (397 letters, c033b1146557ad24)
+49: Writer(problem: "its table of word pieces is damaged", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], even_ ... (391 letters, 8d0a9cb3a87a8a76)
+50: Writer(problem: "its head doesn't say what a network needs", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], ... (397 letters, c033b1146557ad24)
+51: Writer(problem: "its head doesn't say what a network needs", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], ... (397 letters, c033b1146557ad24)
+52: Writer(problem: "its head is damaged", rate: 0, dim: 0, heads: 0, inner: 0, rotary: 0, theta: 0, vocab: 0, opening: 0, closing: 0, per_second: 0, first_table: [], even_scale: [], even_shift: [], secon ... (375 letters, b701eab34d54fa1e)

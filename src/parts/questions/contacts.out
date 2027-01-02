@@ -1,76 +1,89 @@
 1: January 1
 2: January 1
-3: June 1
-4: December 1
-5: December 31
-6: January 4, 2026 (0 this year)
-7: January 1, 1945 (81 today)
-8: January 1, 1945 (81 this year)
-9: January 1, 2026 (0 today)
-10: January 1
-11: January 4, 1945 (turns 81 this year)
-12: January 4, 1945 (81 this year)
-13: June 1, 1945 (turns 81 this year)
-14: January 31, 2026 (turns 0 this year)
-15: June 31, 1945 (turns 81 this year)
-16: nothing
-17: Birthday(month: 1, day: 2, year: 2003)
-18: Birthday(month: 12, day: 25, year: 0)
-19: nothing
+3: January 1
+4: January 4
+5: January 4
+6: June 1
+7: June 1
+8: June 4
+9: June 4
+10: January 31
+11: January 31
+12: December 1
+13: December 1
+14: January 1, 1945 (81 this year)
+15: January 1
+16: January 1, 1945 (81 today)
+17: January 4, 2026 (turns 0 this year)
+18: June 1, 1945 (81 this year)
+19: December 1, 1945 (turns 81 this year)
 20: nothing
-21: Birthday(month: 6, day: 4, year: 0)
-22: Birthday(month: 6, day: 4, year: 0)
-23: Birthday(month: 9, day: 9, year: 0)
-24: nothing
-25: nothing
-26: Birthday(month: 6, day: 4, year: 1945)
+21: nothing
+22: Birthday(month: 1, day: 2, year: 2003)
+23: Birthday(month: 1, day: 2, year: 2003)
+24: Birthday(month: 12, day: 25, year: 0)
+25: Birthday(month: 12, day: 25, year: 0)
+26: nothing
 27: nothing
-28: Birthday(month: 6, day: 4, year: 1945)
-29: Birthday(month: 6, day: 4, year: 2045)
-30: Birthday(month: 6, day: 4, year: 1945)
-31: Birthday(month: 6, day: 4, year: 1945)
-32: Birthday(month: 6, day: 4, year: 1945)
-33: Birthday(month: 6, day: 4, year: 1945)
-34: nothing
-35: [Contact(name: "B", mobile: "", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
-36: [Contact(name: "", mobile: "1", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
-37: [Contact(name: "Bday", mobile: "", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
-38: [Contact(name: "Lower Case", mobile: "", home: "", email: "", address: "", born: true, month: 6, day: 4, year: 0, notes: "")]
-39: [Contact(name: "Joe", mobile: "+1-555-0100", home: "555 2", email: "", address: "", born: true, month: 2, day: 28, year: 1990, notes: "first\nsecondline folded")]
-40: []
-41: [Contact(name: "  ", mobile: "07700 900123", home: "", email: "j,o;e@x", address: "1 High St, Bath", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two")]
-42: [Contact(name: "Dr. Zoë von Berg", mobile: "ael:+44 20 796 0000", home: "555;0100", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: ""), Contact(name: "李 ;龍", mobile: "555;0100" ... (342 letters, acec213fe04fec40)
-43: [Contact(name: "李 小龍", mobile: "", home: "07700 900123", email: "", address: "a, b\\c", born: true, month: 9, day: 11, year: 1984, notes: "Line one\nline two"), Contact(name: "", mobile: "+44 20 7946  ... (349 letters, 9c7831c161be9130)
-44: [Contact(name: "李 小龍", mobile: "+1 555 0100", home: "07700 900123", email: "", address: "1 High St, Bath", born: false, month: 0, day: 0, year: 0, notes: "back\\slash, comma; semi"), Contact(name: "", ... (356 letters, e74f3b3aed85f94e)
-45: [Contact(name: "OBrien, Pat; jr", mobile: "+1 555 0100", home: "", email: "j,o;e@x", address: "1 High St, Bath", born: true, month: 4, day: 10, year: 1966, notes: "")]
-46: [Contact(name: "Joe", mobile: "07700 900123", home: "", email: "ann@example.com", address: "1 High St, Bath", born: true, month: 9, day: 28, year: 1927, notes: ""), Contact(name: "Joe", mobile: "", ho ... (472 letters, ec4530a9f9f0cdf9)
-47: [Contact(name: "Dr. Zoë von Berg", mobile: "+44 20 7946 0000", home: "", email: "", address: "a, b\\c", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two"), Contact(name: "李 小龍", mobi ... (353 letters, 9b935bcf2ae5078c)
-48: [Contact(name: "Dr. Zoë von Berg", mobile: "+44 20 7946 0000", home: "", email: "", address: "a, b\\c", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two"), Contact(name: "李 小龍", mobi ... (353 letters, 9b935bcf2ae5078c)
-49: [Contact(name: "  ", mobile: "07700 900123", home: "+44 20 7946 0000", email: "", address: "a, b\\c", born: false, month: 0, day: 0, year: 0, notes: "back\\slash, comma; semi")]
-50: [Contact(name: "Joe", mobile: "555;0100", home: "+1 555 0100", email: "ann@example.com", address: "", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two"), Contact(name: "Joe", mobile: ... (528 letters, 33bbc8e656b1d33c)
-51: [Contact(name: "Joe", mobile: "555;0100", home: "+1 55 0100", email: "ann@example.com", address: "", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two"), Contact(name: "", mobile: "+4 ... (347 letters, 75a03738e85c03f7)
-52: [Contact(name: "Joe", mobile: "555;0100", home: "+1 555 0100", email: "ann@example.com", address: "", born: false, month: 0, day: 0, year: 0, notes: ""), Contact(name: "Joe", mobile: "555;0100", home: ... (334 letters, 47b1e538c52f4726)
-53: [Contact(name: "Joe", mobile: "555;0100", home: "+1 555 0100", email: "ann@example.com", address: "", born: true, month: 2, day: 30, year: 2013, notes: ""), Contact(name: "", mobile: "+44 20 7946 000" ... (333 letters, e285d172a7d42918)
-54: [Contact(name: "O'Brien, Pat jr", mobile: "", home: "555;0100", email: "ann@example.com", address: "", born: true, month: 6, day: 26, year: 1925, notes: "Line one\nline two"), Contact(name: "O'Brien,  ... (538 letters, f3e8999ce9f64348)
-55: [Contact(name: "O'Brien, Pat; jr", mobile: "", home: "", email: "ann@example.com", address: "", born: true, month: 6, day: 26, year: 1925, notes: "Line one\nline two"), Contact(name: "", mobile: "+1 5 ... (357 letters, 6f8e202f81e11e78)
-56: [Contact(name: "  ", mobile: "+1 555 0100", home: "+44 20 7946 0000", email: "j,o;e@x", address: "", born: true, month: 6, day: 17, year: 1964, notes: "Line one\nlaine two"), Contact(name: "Dr. Zoë vo ... (499 letters, 8644216e327d320b)
-57: [Contact(name: "李 小龍", mobile: "+44 20 7946 0000", home: "07700 900123", email: "", address: "1 High St, Bath", born: true, month: 2, day: 20, year: 0, notes: "Line one\nline two"), Contact(name: "",  ... (370 letters, 13901e1b1b79dbcc)
-58: [Contact(name: "Ann Smith", mobile: "07700 900123", home: "07700 900123", email: "ann@example.com", address: "", born: true, month: 8, day: 19, year: 0, notes: ""), Contact(name: "  ", mobile: "+1 555 ... (480 letters, 5ce37886ebc86018)
-59: [Contact(name: "", mobile: "+1 555 0100", home: "", email: "", address: "1 High St, Bath", born: true, month: 11, day: 30, year: 0, notes: "Line one\nline two"), Contact(name: "  ", mobile: "+1 555 01 ... (665 letters, 022f260fe236969b)
-60: [Contact(name: "Ann Smith", mobile: "555;0100", home: "", email: "j,o;e@x", address: "a, b\\c", born: false, month: 0, day: 0, year: 0, notes: ""), Contact(name: "Joe", mobile: "555;0100", home: "+1 5 ... (490 letters, 9be3cf2f003e7cb2)
-61: [Contact(name: "  ", mobile: "07700 900123", home: "+44 20 7946 0000", email: "", address: "", born: true, month: 8, day: 3, year: 1906, notes: "back\\s"), Contact(name: "An\n Smith", mobile: "+1 555  ... (702 letters, d910f5965c79970c)
-62: 
-63: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Lower Case\r\nN:Case;Lower;;;\r\nBDAY:--0604\r\nEND:VCARD\r\n
-64: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:07700 900123\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nNOTE:Line one\nline two\r\nEND:VCARD\r\n
-65: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nNOTE:back\\slash\, comma\; semi\r\nEND:VCARD\r\n
-66: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:1984-09-11\r\nNOTE:Line one\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL; ... (350 letters, 1bef06907026d2f1)
-67: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:+44 20 7946 0000\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nNOTE:Line one\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小 ... (332 letters, 394eb3a8be749fbe)
-68: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nNOTE:back\\slash\, comma\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERS ... (351 letters, eb489a08f71a2109)
-69: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:07700 900123\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nBDAY:1927-09-28\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;J ... (430 letters, def36bf76b6798d3)
-70: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Smith\r\nN:Smith;Ann;;;\r\nTEL;TYPE=CELL:07700 900123\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:ann@example.com\r\nBDAY:--0819\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;; ... (435 letters, e555430383e541a4)
-71: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\;0100\r\nTEL;TYPE=HOME:+1 555 0100\r\nEMAIL:ann@example.com\r\nNOTE:Line one\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r ... (522 letters, a25a489de0a7f3de)
-72: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:+44 20 7946 0000\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nBDAY:--0502\r\nNOTE:back\\slash\, comma\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:D ... (555 letters, 9dcb11fb649a623f)
-73: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:+44 20 7946 0000\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:--0428\r\nNOTE:Line one\nline two\r\nEND:VCARD\r ... (593 letters, 236665f495fba6e8)
-74: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:李 小龍\r\nN:小龍;李;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:+4 20 7946 0000\r\nEMAIL:ann@example.com\r\nBDAY:--1209\r\nNOTE:back\\slash\, comma\; semi\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVER ... (545 letters, 54b9a7af854eabf7)
-75: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:+44 20 7946 0000\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:ann@example.com\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:--1020\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSI ... (645 letters, f0e20c75319ae851)
-76: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=CELL:555\;0100\r\nTEL;TYPE=HOME:07700 900123\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nBDAY:--0204\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:O'Brien\, P ... (733 letters, c0e2b6de65894f98)
+28: Birthday(month: 6, day: 4, year: 0)
+29: Birthday(month: 6, day: 4, year: 0)
+30: Birthday(month: 9, day: 9, year: 0)
+31: Birthday(month: 9, day: 9, year: 0)
+32: Birthday(month: 2, day: 30, year: 1999)
+33: Birthday(month: 2, day: 30, year: 1999)
+34: Birthday(month: 7, day: 4, year: 2026)
+35: Birthday(month: 7, day: 4, year: 2026)
+36: nothing
+37: nothing
+38: nothing
+39: nothing
+40: nothing
+41: Birthday(month: 6, day: 4, year: 1945)
+42: Birthday(month: 6, day: 4, year: 1945)
+43: nothing
+44: [Contact(name: "Odd", mobile: "", home: "", email: "", address: "", born: true, month: 0, day: 5, year: 0, notes: "")]
+45: []
+46: [Contact(name: "B", mobile: "", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
+47: [Contact(name: "B", mobile: "", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
+48: [Contact(name: "", mobile: "1", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
+49: [Contact(name: "Bday", mobile: "", home: "", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "")]
+50: []
+51: [Contact(name: "Lower Case", mobile: "", home: "", email: "", address: "", born: true, month: 6, day: 4, year: 0, notes: "")]
+52: []
+53: [Contact(name: "", mobile: "", home: "+1 555 0100", email: "ann@example.com", address: "", born: true, month: 2, day: 15, year: 0, notes: "Line one\nline two")]
+54: []
+55: [Contact(name: "Joe", mobile: "+1 555 0100", home: "+44 20 7946 0000", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two")]
+56: [Contact(name: "\r;N:;;;", mobile: "", home: "07700 900123", email: ",o;e@x", address: "1 High St, Bath", born: true, month: 7, day: 15, year: 0, notes: "")]
+57: [Contact(name: "Joe", mobile: "", home: "+44 20 7946 0000", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two")]
+58: [Contact(name: "", mobile: "", home: "07700 900123", email: "j,o;e@x", address: "1 High St, Bath", born: true, month: 7, day: 15, year: 0, notes: "")]
+59: [Contact(name: "  ", mobile: "", home: "el:+44 20 7946 0000", email: "j,o;e@x", address: "a, b\\c", born: true, month: 7, day: 26, year: 0, notes: "")]
+60: [Contact(name: "  ", mobile: "", home: "+44 20 7946 0000", email: "j,o;e@x", address: "a, b\\c", born: true, month: 2, day: 26, year: 0, notes: "")]
+61: []
+62: [Contact(name: "Joe", mobile: "+1-555-0100", home: "555 2", email: "", address: "", born: true, month: 2, day: 28, year: 1990, notes: "first\nsecondline folded")]
+63: [Contact(name: "", mobile: "+1 555 0100ß", home: "07700 900123", email: "", address: "1 High St, Bath", born: true, month: 6, day: 17, year: 2013, notes: ""), Contact(name: "Joe", mobile: "+44 20 7946 ... (326 letters, 0260662d555db91d)
+64: [Contact(name: "Dr. Zoë von Berg", mobile: "ael:+44 20 796 0000", home: "555;0100", email: "", address: "", born: false, month: 0, day: 0, year: 0, notes: ""), Contact(name: "李 ;龍", mobile: "555;0100" ... (342 letters, acec213fe04fec40)
+65: [Contact(name: "李 小龍", mobile: "+1 555 0100", home: "07700 900123", email: "", address: "1 High St, Bath", born: true, month: 12, day: 17, year: 0, notes: "back\\slash, comma; semi"), Contact(name: "" ... (356 letters, fb3aa70a4e519bd3)
+66: [Contact(name: "Dr. Zoë von Berg", mobile: "+44 20 7946 0000", home: "", email: "", address: "a, b\\c", born: false, month: 0, day: 0, year: 0, notes: "Line one\nline two"), Contact(name: "李 小龍", mobi ... (353 letters, 9b935bcf2ae5078c)
+67: [Contact(name: "O'Brien, Pat jr", mobile: "", home: "555;0100", email: "ann@example.com", address: "", born: true, month: 6, day: 26, year: 1925, notes: "Line one\nline two"), Contact(name: "O'Brien,  ... (538 letters, f3e8999ce9f64348)
+68: [Contact(name: "O'Brien, Pat; jr", mobile: "", home: "", email: "ann@example.com", address: "", born: true, month: 6, day: 26, year: 1925, notes: "Line one\nline two"), Contact(name: "", mobile: "+1 5 ... (357 letters, 6f8e202f81e11e78)
+69: [Contact(name: "  ", mobile: "+1 555 0100", home: "+44 20 7946 0000", email: "j,o;e@x", address: "", born: true, month: 6, day: 17, year: 1964, notes: "Line one\nlaine two"), Contact(name: "Dr. Zoë vo ... (499 letters, 8644216e327d320b)
+70: [Contact(name: "李 小龍", mobile: "+44 20 7946 0000", home: "07700 900123", email: "", address: "1 High St, Bath", born: true, month: 2, day: 20, year: 0, notes: "Line one\nline two"), Contact(name: "",  ... (370 letters, 13901e1b1b79dbcc)
+71: [Contact(name: "Ann Smith", mobile: "07700 900123", home: "07700 900123", email: "ann@example.com", address: "", born: true, month: 8, day: 19, year: 0, notes: ""), Contact(name: "  ", mobile: "+1 555 ... (480 letters, 5ce37886ebc86018)
+72: [Contact(name: "Ann Smith", mobile: "555;0100", home: "", email: "j,o;e@x", address: "a, b\\c", born: false, month: 0, day: 0, year: 0, notes: ""), Contact(name: "Joe", mobile: "555;0100", home: "+1 5 ... (490 letters, 9be3cf2f003e7cb2)
+73: [Contact(name: "  ", mobile: "07700 900123", home: "+44 20 7946 0000", email: "", address: "", born: true, month: 8, day: 3, year: 1906, notes: "back\\s"), Contact(name: "An\n Smith", mobile: "+1 555  ... (702 letters, d910f5965c79970c)
+74: 
+75: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:1\r\nEND:VCARD\r\n
+76: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:B\r\nN:;B;;;\r\nEND:VCARD\r\n
+77: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Odd\r\nN:;Odd;;;\r\nBDAY:--0005\r\nEND:VCARD\r\n
+78: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Lower Case\r\nN:Case;Lower;;;\r\nBDAY:--0604\r\nEND:VCARD\r\n
+79: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nEMAIL:j\,o\;e@x\r\nEND:VCARD\r\n
+80: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=HOME:+44 20 7946 0000\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:--0226\r\nEND:VCARD\r\n
+81: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Ann Smith\r\nN:Smith;Ann;;;\r\nTEL;TYPE=CELL:+1 555 0100-\r\nTEL;TYPE=HOME:+1 555 0100\r\nBDAY:--0211\r\nEND:VCARD\r\n
+82: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nBDAY:--0715\r\nEND:VCARD\r\n
+83: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=HOME:el:+44 20 7946 0000\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:--0726\r\nEND:VCARD\r\n
+84: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:555\;0100\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nBDAY:1995-09-24\r\nEND:VCARD\r\n
+85: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Joe\r\nN:;Joe;;;\r\nTEL;TYPE=HOME:+44 20 7946 0000\r\nNOTE:Line one\nline two\r\nEND:VCARD\r\n
+86: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+1 555 0100\r\nTEL;TYPE=HOME:555\;0100\r\nADR;TYPE=HOME:;;1 High ’t\, Bath;;;;\r\nBDAY:1995-09-24\r\nEND:VCARD\r\n
+87: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:\r\nN:;;;;\r\nTEL;TYPE=CELL:+44 é20 7946 0000\r\nTEL;TYPE=HOME:+1 555 0100\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:1919-12-06\r\nEND:VCARD\r\n
+88: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:  \r\nN:;  ;;;\r\nTEL;TYPE=CELL:07700 900123\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;1 High St\, Bath;;;;\r\nNOTE:Line one\nline two\r\nEND:VCARD\r\n
+89: BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Dr. Zoë von Berg\r\nN:Berg;Dr. Zoë von;;;\r\nTEL;TYPE=CELL:+44 20 7946 0000\r\nTEL;TYPE=HOME:07700 900123\r\nEMAIL:j\,o\;e@x\r\nADR;TYPE=HOME:;;a\, b\\c;;;;\r\nBDAY:1963-04-06\r\nNOTE:L ... (229 letters, 05fcd99f3a4ee900)

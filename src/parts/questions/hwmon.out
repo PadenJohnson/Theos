@@ -1,108 +1,153 @@
-1: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-2: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-3: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-4: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-5: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-6: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-7: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-8: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-9: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-10: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-11: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-12: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-13: Chip(family: 2, name: "ITE IT8603E", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
-14: Chip(family: 2, name: "ITE IT8705F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
-15: Chip(family: 2, name: "ITE IT8712F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
-16: Chip(family: 2, name: "ITE IT8716F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
-17: Chip(family: 2, name: "ITE IT8718F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
-18: Chip(family: 2, name: "ITE IT8720F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
-19: Chip(family: 2, name: "ITE IT8721F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
-20: Chip(family: 2, name: "ITE IT8726F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
-21: Chip(family: 2, name: "ITE IT8728F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
-22: Chip(family: 2, name: "ITE IT8732F", nct6798: false, extra: false, step: 1090, nct6776: false, sources: false, device: 4)
-23: Chip(family: 2, name: "ITE IT8781F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
-24: Chip(family: 2, name: "ITE IT8782F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
-25: Chip(family: 2, name: "ITE IT8792E", nct6798: false, extra: false, step: 1090, nct6776: false, sources: false, device: 4)
+1: 142
+2: 1
+3: 35
+4: 31
+5: 254
+6: 7
+7: 81
+8: 71
+9: 25
+10: 0
+11: 81
+12: 1
+13: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+14: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+15: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+16: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+17: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+18: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+19: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+20: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+21: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+22: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+23: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+24: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+25: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
 26: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
 27: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
-28: Chip(family: 6, name: "Winbond W83627EHF", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-29: Chip(family: 6, name: "Winbond W83627EHG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-30: Chip(family: 6, name: "Winbond W83627DHG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-31: Chip(family: 6, name: "Winbond W83667HG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-32: Chip(family: 6, name: "Winbond W83627DHG-P", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-33: Chip(family: 6, name: "Winbond W83667HG-B", nct6798: false, extra: false, step: 0, nct6776: false, sources: true, device: 11)
-34: Chip(family: 5, name: "Nuvoton NCT6775F", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-35: Chip(family: 5, name: "Nuvoton NCT6776F", nct6798: false, extra: false, step: 0, nct6776: true, sources: false, device: 11)
-36: Chip(family: 1, name: "Nuvoton NCT6779D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-37: Chip(family: 4, name: "Nuvoton NCT6683D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-38: Chip(family: 1, name: "Nuvoton NCT6791D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-39: Chip(family: 1, name: "Nuvoton NCT6792D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-40: Chip(family: 1, name: "Nuvoton NCT6793D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-41: Chip(family: 1, name: "Nuvoton NCT6795D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-42: Chip(family: 1, name: "Nuvoton NCT6796D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-43: Chip(family: 1, name: "Nuvoton NCT6798D", nct6798: true, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-44: Chip(family: 4, name: "Nuvoton NCT6686D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-45: Chip(family: 1, name: "Nuvoton NCT6797D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-46: Chip(family: 4, name: "Nuvoton NCT6687D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
-47: Chip(family: 1, name: "Nuvoton NCT6799D", nct6798: true, extra: true, step: 0, nct6776: false, sources: false, device: 11)
-48: Chip(family: 3, name: "Fintek F71882FG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 4)
-49: Readings(temps: [Reading(name: "Temperature 2", value: 96000), Reading(name: "Temperature 3", value: 9000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Re ... (288 letters, 6174b3618c9baa15)
-50: Readings(temps: [Reading(name: "Temperature 1", value: 1000), Reading(name: "Temperature 2", value: 56000), Reading(name: "Temperature 3", value: 92000)], fans: [Reading(name: "Fan header 1", value: 0 ... (290 letters, 7afc7e808a436114)
-51: Readings(temps: [Reading(name: "Temperature 2", value: 2000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Reading(name: "Fan header 3", value: 523), Readi ... (284 letters, 241b290e9026c760)
-52: Readings(temps: [Reading(name: "Temperature 1", value: 38000), Reading(name: "Temperature 2", value: 31000)], fans: [Reading(name: "Fan header 1", value: 1000), Reading(name: "Fan header 2", value: 0) ... (248 letters, bfe6c2b707e3eb3f)
-53: Readings(temps: [Reading(name: "Temperature 1", value: 43000), Reading(name: "Temperature 2", value: 97000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)],  ... (244 letters, ee4e1dfff9822414)
-54: Readings(temps: [Reading(name: "Temperature 3", value: 11000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], volts: [Reading(name: "3.3 V", value: 1872)])
-55: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], volts: [Reading(name: "3.3 V", value: 16)])
-56: Readings(temps: [Reading(name: "Temperature 1", value: 1000), Reading(name: "Temperature 2", value: 2000), Reading(name: "Temperature 3", value: 2000)], fans: [Reading(name: "Fan header 1", value: 15) ... (460 letters, 9b7be5ff1ffd2b82)
-57: Readings(temps: [Reading(name: "Temperature 1", value: 106000), Reading(name: "Temperature 2", value: 95000)], fans: [], volts: [Reading(name: "CPU core", value: 4080)])
-58: Readings(temps: [Reading(name: "Temperature 2", value: 96000), Reading(name: "Temperature 3", value: 48000)], fans: [Reading(name: "Fan header 1", value: 42187), Reading(name: "Fan header 2", value: 2 ... (422 letters, 341119ac446df47b)
-59: Readings(temps: [Reading(name: "Temperature 1", value: 42000), Reading(name: "Temperature 2", value: 48000), Reading(name: "Temperature 3", value: 85000)], fans: [Reading(name: "Fan header 1", value:  ... (464 letters, f547d9d43e6aaaf7)
-60: Readings(temps: [Reading(name: "Temperature 2", value: 120000), Reading(name: "Temperature 3", value: 11000)], fans: [Reading(name: "Fan header 1", value: 31), Reading(name: "Fan header 2", value: 96) ... (419 letters, 442ba68c6e85ea07)
-61: Readings(temps: [Reading(name: "Temperature 1", value: 63000), Reading(name: "Temperature 2", value: 22000)], fans: [], volts: [Reading(name: "CPU core", value: 1456)])
-62: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 15), Reading(name: "Fan header 2", value: 164), Reading(name: "Fan header 3", value: 1211), Reading(name: "Fan header 4", value: 12), Re ... (293 letters, 2143941b11d82d40)
-63: Readings(temps: [Reading(name: "Temperature 1", value: 49000), Reading(name: "Temperature 2", value: 17000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 224), ... (419 letters, 69d3e9f464193130)
-64: Readings(temps: [Reading(name: "Temperature 1", value: 33000), Reading(name: "Temperature 2", value: 45000)], fans: [Reading(name: "Fan header 1", value: 1090), Reading(name: "Fan header 2", value: 0) ... (294 letters, 41a5c48edac41250)
-65: Readings(temps: [Reading(name: "Temperature 1", value: -1000), Reading(name: "Temperature 3", value: 61000)], fans: [], volts: [Reading(name: "CPU core", value: 256)])
-66: Readings(temps: [Reading(name: "Temperature 1", value: 16000), Reading(name: "Temperature 2", value: 16000)], fans: [], volts: [Reading(name: "CPU core", value: 3552)])
-67: Readings(temps: [Reading(name: "Motherboard", value: 35000), Reading(name: "CPU (as the board reads it)", value: 42500)], fans: [Reading(name: "Chassis fan 1", value: 1004), Reading(name: "CPU fan", v ... (422 letters, 80099ff3cea65c6d)
-68: Readings(temps: [Reading(name: "CPU socket", value: 115500)], fans: [Reading(name: "Fan header 1", value: 24545), Reading(name: "Fan header 2", value: 7031), Reading(name: "Fan header 3", value: 948)] ... (331 letters, f0cdf4ced75a6390)
-69: Readings(temps: [Reading(name: "CPU socket", value: 21000)], fans: [Reading(name: "Fan header 1", value: 2636), Reading(name: "Fan header 2", value: 10546), Reading(name: "Fan header 3", value: 329)], ... (367 letters, 52deac2f1f452680)
-70: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 104000)], fans: [Reading(name: "Fan header 1", value: 342), Reading(name: "Fan header 2", value: 1776), Reading(name: "Fan header 3 ... (383 letters, a95b3d4163997ce1)
-71: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 272), Reading(name: "Fan header 2", value: 59392), Reading(name: "Fan header 3", value: 36654), Reading(name: "Fan header 4", value: 341 ... (508 letters, 6d6e5d11325cd726)
-72: Readings(temps: [], fans: [Reading(name: "Chassis fan 1", value: 212), Reading(name: "CPU fan", value: 689), Reading(name: "Chassis fan 2", value: 190), Reading(name: "Chassis fan 3", value: 5510), Re ... (406 letters, c623169f80064c0f)
-73: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 105000)], fans: [Reading(name: "Fan header 1", value: 1), Reading(name: "Fan header 2", value: 20), Reading(name: "Fan header 3", v ... (423 letters, 36e8a837a5b881dc)
-74: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Reading(name: "Fan header 3", value: 3), Reading(name: "Fan header 4", value: 311)], volts: ... (359 letters, cb5744e4017c796f)
-75: Readings(temps: [Reading(name: "Motherboard", value: 31000), Reading(name: "CPU socket", value: 37500), Reading(name: "CPU (as the board reads it)", value: 44000)], fans: [Reading(name: "Chassis fan 1 ... (465 letters, 68192d199d860f74)
-76: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 233), Reading(name: "Fan header 2", value: 0), Reading(name: "Fan header 3", value: 218), Reading(name: "Fan header 4", value: 233), Rea ... (408 letters, bcc5b7bd0561f901)
-77: Readings(temps: [Reading(name: "Motherboard", value: 31000), Reading(name: "CPU socket", value: 37500), Reading(name: "CPU (as the board reads it)", value: 44000)], fans: [Reading(name: "Fan header 1" ... (468 letters, d7b8559ea5b6f9e2)
-78: Readings(temps: [Reading(name: "Motherboard", value: 21000)], fans: [Reading(name: "Fan header 1", value: 2), Reading(name: "Fan header 2", value: 5), Reading(name: "Fan header 3", value: 16), Reading ... (365 letters, ed6ad82fbdf89081)
-79: Readings(temps: [], fans: [Reading(name: "Chassis fan 1", value: 0), Reading(name: "CPU fan", value: 0), Reading(name: "Chassis fan 2", value: 6), Reading(name: "Chassis fan 3", value: 12)], volts: [R ... (357 letters, d12a7097a783e433)
-80: Readings(temps: [Reading(name: "Motherboard", value: 34000), Reading(name: "CPU socket", value: 40500), Reading(name: "CPU (as the board reads it)", value: 47000)], fans: [Reading(name: "Chassis fan 1 ... (542 letters, 9e906e91f0383463)
-81: Readings(temps: [Reading(name: "Motherboard", value: 40000), Reading(name: "CPU socket", value: -4000)], fans: [Reading(name: "Fan header 1", value: 58153), Reading(name: "Fan header 2", value: 54258) ... (594 letters, 597ad5c8bdbb68a6)
-82: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 750)], fans: [Reading(name: "Fan header 1", value: 7447), Reading(name: "Fan header 2", value: 24607), Reading(name: "Fan header 3" ... (523 letters, e9daa75626d672c3)
-83: Readings(temps: [Reading(name: "CPU socket", value: 7000), Reading(name: "CPU (as the board reads it)", value: 69875)], fans: [Reading(name: "Chassis fan 1", value: 25639), Reading(name: "CPU fan", va ... (605 letters, 7bd687f1044a5217)
-84: Readings(temps: [Reading(name: "Motherboard", value: 34000), Reading(name: "CPU socket", value: 40500), Reading(name: "CPU (as the board reads it)", value: 47000)], fans: [Reading(name: "Fan header 1" ... (470 letters, e506c6b002a481df)
-85: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 47125)], fans: [Reading(name: "Fan header 1", value: 30590), Reading(name: "Fan header 2", value: 42751), Reading(name: "Fan header ... (565 letters, cbfb81f275fa6dc8)
-86: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 41500), Reading(name: "Board sensor 1", value: 33000)], fans: [Reading(name: "CPU fan", value: 870), Reading(name: "Pump fan", valu ... (335 letters, 1f6f54c989cd9009)
-87: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 28500), Reading(name: "Board sensor 1", value: 108000), Reading(name: "Board sensor 11", value: 96000), Reading(name: "Sensor chip" ... (764 letters, d19f1e36e1278525)
-88: Readings(temps: [Reading(name: "Board sensor 5", value: 16000), Reading(name: "Board sensor 7", value: 37500), Reading(name: "Board sensor 13", value: 99000)], fans: [Reading(name: "Fan header 6", val ... (485 letters, 89979a489d1a55e8)
-89: Readings(temps: [Reading(name: "Board sensor 6", value: 1500), Reading(name: "Board sensor 9", value: 113000), Reading(name: "Board sensor 1", value: 48500), Reading(name: "Sensor chip", value: 93500) ... (570 letters, 3b96dba570fd94a0)
-90: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 40000), Reading(name: "Board sensor 6", value: 38000), Reading(name: "Board sensor 7", value: 86000)], fans: [Reading(name: "Fan he ... (585 letters, 60b9653807e18e43)
-91: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 76000), Reading(name: "Board sensor 6", value: 31500), Reading(name: "Board sensor 1", value: 58000), Reading(name: "Sensor chip",  ... (597 letters, 14ab654f9e44a594)
-92: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1033, 1034, 1035, 1036, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, ... (242 letters, f128dbd798c6d773)
-93: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
-94: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
-95: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
-96: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, ... (218 letters, dca56e116769a10f)
-97: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1033, 1034, 1035, 1036, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, ... (230 letters, 30b37604bc84b1da)
-98: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
-99: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
-100: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
-101: [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
-102: [1569, 39, 1570, 336, 337, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, 1160, 1153, 1156]
-103: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, ... (206 letters, 03ccfc4d6c05e26e)
-104: [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
-105: [1569, 39, 1570, 336, 337, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, 1160]
-106: [416, 256, 257, 417, 258, 259, 418, 260, 261, 419, 262, 263, 420, 264, 265, 421, 266, 267, 422, 268, 269, 423, 270, 271, 424, 272, 273, 425, 274, 275, 426, 276, 277, 427, 278, 279, 428, 280, 281, 429, ... (720 letters, e759d791259dd407)
-107: [39, 336, 337, 592, 593, 32, 35, 1360, 1361, 1569, 1570, 1571, 1572, 1573, 1574, 1579, 1580, 1581, 1286, 1287, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593]
-108: [39, 336, 337, 592, 593, 32, 35, 1360, 1361, 74, 73, 71, 75, 93, 40, 41, 42]
+28: Chip(family: 2, name: "ITE IT8705F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
+29: Chip(family: 2, name: "ITE IT8712F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
+30: Chip(family: 2, name: "ITE IT8716F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
+31: Chip(family: 2, name: "ITE IT8718F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
+32: Chip(family: 2, name: "ITE IT8720F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
+33: Chip(family: 2, name: "ITE IT8721F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
+34: Chip(family: 2, name: "ITE IT8726F", nct6798: false, extra: false, step: 1600, nct6776: false, sources: false, device: 4)
+35: Chip(family: 2, name: "ITE IT8728F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
+36: Chip(family: 2, name: "ITE IT8732F", nct6798: false, extra: false, step: 1090, nct6776: false, sources: false, device: 4)
+37: Chip(family: 2, name: "ITE IT8781F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
+38: Chip(family: 2, name: "ITE IT8782F", nct6798: false, extra: false, step: 1200, nct6776: false, sources: false, device: 4)
+39: Chip(family: 2, name: "ITE IT8792E", nct6798: false, extra: false, step: 1090, nct6776: false, sources: false, device: 4)
+40: Chip(family: 6, name: "Winbond W83627EHF", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+41: Chip(family: 6, name: "Winbond W83627EHG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+42: Chip(family: 6, name: "Winbond W83627DHG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+43: Chip(family: 6, name: "Winbond W83667HG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+44: Chip(family: 6, name: "Winbond W83627DHG-P", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+45: Chip(family: 6, name: "Winbond W83667HG-B", nct6798: false, extra: false, step: 0, nct6776: false, sources: true, device: 11)
+46: Chip(family: 5, name: "Nuvoton NCT6775F", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+47: Chip(family: 5, name: "Nuvoton NCT6776F", nct6798: false, extra: false, step: 0, nct6776: true, sources: false, device: 11)
+48: Chip(family: 1, name: "Nuvoton NCT6779D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+49: Chip(family: 4, name: "Nuvoton NCT6683D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+50: Chip(family: 1, name: "Nuvoton NCT6791D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+51: Chip(family: 1, name: "Nuvoton NCT6792D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+52: Chip(family: 1, name: "Nuvoton NCT6793D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+53: Chip(family: 1, name: "Nuvoton NCT6795D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+54: Chip(family: 1, name: "Nuvoton NCT6796D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+55: Chip(family: 1, name: "Nuvoton NCT6798D", nct6798: true, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+56: Chip(family: 4, name: "Nuvoton NCT6686D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+57: Chip(family: 1, name: "Nuvoton NCT6797D", nct6798: false, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+58: Chip(family: 4, name: "Nuvoton NCT6687D", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 11)
+59: Chip(family: 1, name: "Nuvoton NCT6799D", nct6798: true, extra: true, step: 0, nct6776: false, sources: false, device: 11)
+60: Chip(family: 3, name: "Fintek F71882FG", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 4)
+61: done
+61: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 41500), Reading(name: "Board sensor 1", value: 33000)], fans: [Reading(name: "CPU fan", value: 870), Reading(name: "Pump fan", valu ... (335 letters, 1f6f54c989cd9009)
+62: done
+62: Readings(temps: [Reading(name: "Sensor chip", value: 1500), Reading(name: "Board sensor 9", value: 94000), Reading(name: "Board sensor 6", value: 16000)], fans: [Reading(name: "CPU fan", value: 48549) ... (527 letters, 2c89b9c0643d3381)
+63: done
+63: Readings(temps: [Reading(name: "Board sensor 2", value: 14000), Reading(name: "Board sensor 5", value: 64000), Reading(name: "Board sensor 17", value: 31000), Reading(name: "CPU (as the board reads it ... (734 letters, 2dfce7c9a25b6b53)
+64: done
+64: Readings(temps: [Reading(name: "Board sensor 1", value: 114000), Reading(name: "Board sensor 15", value: 68000)], fans: [Reading(name: "Pump fan", value: 51328), Reading(name: "System fan 2", value: 6 ... (445 letters, 1f0f7bfd7d5a6c77)
+65: done
+65: Readings(temps: [Reading(name: "Board sensor 10", value: 96000), Reading(name: "Board sensor 17", value: 65000), Reading(name: "Board sensor 1", value: 41000), Reading(name: "Board sensor 9", value: 1 ... (533 letters, f9e18b6c60e9c895)
+66: done
+66: Readings(temps: [Reading(name: "Board sensor 14", value: 105000), Reading(name: "CPU (as the board reads it)", value: 96000), Reading(name: "Board sensor 5", value: 12000)], fans: [Reading(name: "Fan  ... (544 letters, 7cd82549d8e1b022)
+67: Chip(family: 0, name: "", nct6798: false, extra: false, step: 0, nct6776: false, sources: false, device: 0)
+68: done
+68: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 7000)], fans: [Reading(name: "Fan header 1", value: 44401), Reading(name: "Fan header 2", value: 48061), Reading(name: "Fan header  ... (565 letters, 9c78bf435f900d81)
+69: done
+69: Readings(temps: [], fans: [Reading(name: "Chassis fan 1", value: 24107), Reading(name: "CPU fan", value: 337500), Reading(name: "Chassis fan 2", value: 168750)], volts: [Reading(name: "CPU core", valu ... (330 letters, dc233cd3e358f202)
+70: done
+70: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 96000)], fans: [Reading(name: "Fan header 1", value: 823), Reading(name: "Fan header 2", value: 811), Reading(name: "Fan header 3", ... (383 letters, 2c5e9afbbe0e584d)
+71: done
+71: Readings(temps: [Reading(name: "Motherboard", value: 14000), Reading(name: "CPU socket", value: 1000)], fans: [Reading(name: "Fan header 1", value: 2057), Reading(name: "Fan header 2", value: 7941), R ... (411 letters, fa7286a3d1041a80)
+72: done
+72: Readings(temps: [Reading(name: "Motherboard", value: 16000), Reading(name: "CPU socket", value: 92000)], fans: [Reading(name: "Fan header 1", value: 67500), Reading(name: "Fan header 2", value: 5973), ... (414 letters, 2cc81b42aff3bf05)
+73: done
+73: Readings(temps: [Reading(name: "Motherboard", value: 96000)], fans: [Reading(name: "Chassis fan 1", value: 21093), Reading(name: "CPU fan", value: 1493), Reading(name: "Chassis fan 2", value: 8598)],  ... (369 letters, 3ce268513d9ec3d6)
+74: done
+74: Readings(temps: [Reading(name: "CPU socket", value: 122000)], fans: [Reading(name: "Fan header 1", value: 3515), Reading(name: "Fan header 2", value: 1534), Reading(name: "Fan header 3", value: 0)], v ... (325 letters, 22b85774d4840124)
+75: done
+75: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 96000)], fans: [Reading(name: "Fan header 1", value: 2721), Reading(name: "Fan header 2", value: 108), Reading(name: "Fan header 3" ... (382 letters, c38f63907d764c24)
+76: done
+76: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 105000), Reading(name: "CPU socket", value: 17000)], fans: [Reading(name: "Chassis fan 1", value: 84375), Reading(name: "CPU fan",  ... (424 letters, 32e16d46fec83b55)
+77: done
+77: Readings(temps: [Reading(name: "Motherboard", value: 35000), Reading(name: "CPU (as the board reads it)", value: 42500)], fans: [Reading(name: "Chassis fan 1", value: 1004), Reading(name: "CPU fan", v ... (422 letters, 80099ff3cea65c6d)
+78: done
+78: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 16000), Reading(name: "CPU socket", value: 53000)], fans: [Reading(name: "Chassis fan 1", value: 14), Reading(name: "CPU fan", valu ... (459 letters, 9c5d01b4d6abba71)
+79: done
+79: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 80000)], fans: [Reading(name: "Fan header 1", value: 265), Reading(name: "Fan header 2", value: 215), Reading(name: "Fan header 3", ... (469 letters, fcf13839ecea8ae9)
+80: Readings(temps: [Reading(name: "Temperature 2", value: 96000), Reading(name: "Temperature 3", value: 9000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Re ... (288 letters, 6174b3618c9baa15)
+81: Readings(temps: [Reading(name: "Temperature 2", value: 96000), Reading(name: "Temperature 3", value: 9000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Re ... (288 letters, 6174b3618c9baa15)
+82: Readings(temps: [Reading(name: "Temperature 1", value: 2000), Reading(name: "Temperature 2", value: 7000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], vo ... (243 letters, ee80e3f4e1232f6d)
+83: Readings(temps: [Reading(name: "Temperature 1", value: 125000), Reading(name: "Temperature 3", value: 13000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 513) ... (246 letters, 94398fe224d585ab)
+84: Readings(temps: [Reading(name: "Temperature 1", value: 38000), Reading(name: "Temperature 2", value: 31000)], fans: [Reading(name: "Fan header 1", value: 1000), Reading(name: "Fan header 2", value: 0) ... (248 letters, bfe6c2b707e3eb3f)
+85: Readings(temps: [Reading(name: "Temperature 1", value: 1000), Reading(name: "Temperature 2", value: 56000), Reading(name: "Temperature 3", value: 92000)], fans: [Reading(name: "Fan header 1", value: 0 ... (290 letters, 7afc7e808a436114)
+86: Readings(temps: [Reading(name: "Temperature 1", value: 38000), Reading(name: "Temperature 2", value: 31000)], fans: [Reading(name: "Fan header 1", value: 1000), Reading(name: "Fan header 2", value: 0) ... (248 letters, bfe6c2b707e3eb3f)
+87: Readings(temps: [Reading(name: "Temperature 2", value: 2000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Reading(name: "Fan header 3", value: 523), Readi ... (284 letters, 241b290e9026c760)
+88: Readings(temps: [Reading(name: "Temperature 1", value: 38000), Reading(name: "Temperature 2", value: 31000)], fans: [Reading(name: "Fan header 1", value: 1000), Reading(name: "Fan header 2", value: 0) ... (248 letters, bfe6c2b707e3eb3f)
+89: Readings(temps: [Reading(name: "Temperature 3", value: 11000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], volts: [Reading(name: "3.3 V", value: 1872)])
+90: Readings(temps: [Reading(name: "Temperature 1", value: 38000), Reading(name: "Temperature 2", value: 31000)], fans: [Reading(name: "Fan header 1", value: 1000), Reading(name: "Fan header 2", value: 0) ... (248 letters, bfe6c2b707e3eb3f)
+91: Readings(temps: [Reading(name: "Temperature 3", value: 80000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], volts: [Reading(name: "3.3 V", value: 720)])
+92: Readings(temps: [Reading(name: "Temperature 3", value: 11000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], volts: [Reading(name: "3.3 V", value: 1872)])
+93: Readings(temps: [Reading(name: "Temperature 3", value: 11000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0)], volts: [Reading(name: "3.3 V", value: 1872)])
+94: Readings(temps: [Reading(name: "Temperature 3", value: 5000)], fans: [Reading(name: "Fan header 1", value: 39), Reading(name: "Fan header 2", value: 10), Reading(name: "Fan header 3", value: 26), Read ... (370 letters, 83459e2e9e73dcfb)
+95: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 15), Reading(name: "Fan header 2", value: 164), Reading(name: "Fan header 3", value: 1211), Reading(name: "Fan header 4", value: 12), Re ... (293 letters, 2143941b11d82d40)
+96: Readings(temps: [Reading(name: "Temperature 1", value: 33000), Reading(name: "Temperature 2", value: 45000)], fans: [Reading(name: "Fan header 1", value: 1090), Reading(name: "Fan header 2", value: 0) ... (294 letters, 3325ee9ec7f81673)
+97: Readings(temps: [Reading(name: "Temperature 1", value: 49000), Reading(name: "Temperature 2", value: 17000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 224), ... (419 letters, 69d3e9f464193130)
+98: Readings(temps: [Reading(name: "Temperature 1", value: 16000), Reading(name: "Temperature 2", value: 16000)], fans: [], volts: [Reading(name: "CPU core", value: 3552)])
+99: Readings(temps: [Reading(name: "Motherboard", value: 35000), Reading(name: "CPU socket", value: 42500)], fans: [Reading(name: "Fan header 1", value: 1004), Reading(name: "Fan header 2", value: 0), Rea ... (408 letters, 5fcb64466a1dfd8e)
+100: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 102000)], fans: [Reading(name: "Chassis fan 1", value: 0), Reading(name: "CPU fan", value: 11739), Reading(name: "Chassis fan 2", v ... (381 letters, 0b21f17fff459999)
+101: Readings(temps: [Reading(name: "CPU socket", value: 21000)], fans: [Reading(name: "Fan header 1", value: 2636), Reading(name: "Fan header 2", value: 10546), Reading(name: "Fan header 3", value: 329)], ... (367 letters, 52deac2f1f452680)
+102: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 272), Reading(name: "Fan header 2", value: 59392), Reading(name: "Fan header 3", value: 36654), Reading(name: "Fan header 4", value: 341 ... (508 letters, 6d6e5d11325cd726)
+103: Readings(temps: [Reading(name: "Motherboard", value: 34000), Reading(name: "CPU socket", value: 40500)], fans: [Reading(name: "Chassis fan 1", value: 912), Reading(name: "CPU fan", value: 1250), Readi ... (482 letters, 5d7dcd434c0f7113)
+104: Readings(temps: [], fans: [Reading(name: "Chassis fan 1", value: 212), Reading(name: "CPU fan", value: 689), Reading(name: "Chassis fan 2", value: 190), Reading(name: "Chassis fan 3", value: 5510), Re ... (406 letters, c623169f80064c0f)
+105: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 270), Reading(name: "Fan header 2", value: 39705), Reading(name: "Fan header 3", value: 1122), Reading(name: "Fan header 4", value: 318) ... (375 letters, 73080e42ead20684)
+106: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 0), Reading(name: "Fan header 3", value: 3), Reading(name: "Fan header 4", value: 311)], volts: ... (359 letters, cb5744e4017c796f)
+107: Readings(temps: [Reading(name: "Motherboard", value: 1000)], fans: [Reading(name: "Fan header 1", value: 0), Reading(name: "Fan header 2", value: 1), Reading(name: "Fan header 3", value: 0)], volts: [ ... (360 letters, b48fafed60b109c3)
+108: Readings(temps: [Reading(name: "Motherboard", value: 31000), Reading(name: "CPU socket", value: 37500), Reading(name: "CPU (as the board reads it)", value: 44000)], fans: [Reading(name: "Fan header 1" ... (468 letters, d7b8559ea5b6f9e2)
+109: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 233), Reading(name: "Fan header 2", value: 0), Reading(name: "Fan header 3", value: 218), Reading(name: "Fan header 4", value: 233), Rea ... (408 letters, bcc5b7bd0561f901)
+110: Readings(temps: [], fans: [Reading(name: "Fan header 1", value: 40), Reading(name: "Fan header 2", value: 5), Reading(name: "Fan header 3", value: 6), Reading(name: "Fan header 4", value: 1)], volts:  ... (321 letters, 194647aac9c7f2be)
+111: Readings(temps: [Reading(name: "Motherboard", value: 31000), Reading(name: "CPU socket", value: 37500), Reading(name: "CPU (as the board reads it)", value: 44000)], fans: [Reading(name: "Chassis fan 1 ... (465 letters, 68192d199d860f74)
+112: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 12250)], fans: [Reading(name: "Fan header 1", value: 43489), Reading(name: "Fan header 2", value: 4234), Reading(name: "Fan header  ... (526 letters, d80e0e9ae5035d44)
+113: Readings(temps: [Reading(name: "CPU (as the board reads it)", value: 103000)], fans: [Reading(name: "Fan header 1", value: 26855), Reading(name: "Fan header 2", value: 161), Reading(name: "Fan header  ... (568 letters, dd1bd13a707e603f)
+114: Readings(temps: [Reading(name: "CPU socket", value: 7000), Reading(name: "CPU (as the board reads it)", value: 69875)], fans: [Reading(name: "Chassis fan 1", value: 25639), Reading(name: "CPU fan", va ... (605 letters, 7bd687f1044a5217)
+115: Readings(temps: [Reading(name: "Motherboard", value: 34000), Reading(name: "CPU socket", value: 40500), Reading(name: "CPU (as the board reads it)", value: 47000)], fans: [Reading(name: "Fan header 1" ... (470 letters, e506c6b002a481df)
+116: Readings(temps: [Reading(name: "Chipset", value: 115000), Reading(name: "Board sensor 16", value: 29500)], fans: [Reading(name: "System fan 1", value: 32514), Reading(name: "System fan 3", value: 289) ... (563 letters, e58b26d6a486dd63)
+117: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1033, 1034, 1035, 1036, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, ... (242 letters, f128dbd798c6d773)
+118: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
+119: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
+120: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
+121: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, ... (218 letters, dca56e116769a10f)
+122: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1033, 1034, 1035, 1036, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, ... (230 letters, 30b37604bc84b1da)
+123: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
+124: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
+125: [41, 42, 43, 12, 13, 14, 15, 128, 130, 76, 24, 25, 26, 129, 131, 77, 32]
+126: [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+127: [39, 336, 337, 592, 593, 32, 35, 1360, 1361, 1569, 1570, 1571, 1572, 1573, 1574, 1579, 1580, 1581, 1286, 1287, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593]
+128: [1569, 39, 1570, 336, 337, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, 1160, 1153, 1156]
+129: [1569, 39, 1570, 336, 337, 3110, 1648, 3111, 1650, 3112, 1652, 3113, 1654, 3114, 1656, 3115, 1658, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, ... (206 letters, 03ccfc4d6c05e26e)
+130: [114, 116, 118, 32, 160, 161, 176, 177, 192, 193, 208, 209]
+131: [416, 256, 257, 417, 258, 259, 418, 260, 261, 419, 262, 263, 420, 264, 265, 421, 266, 267, 422, 268, 269, 423, 270, 271, 424, 272, 273, 425, 274, 275, 426, 276, 277, 427, 278, 279, 428, 280, 281, 429, ... (720 letters, e759d791259dd407)
+132: [39, 336, 337, 592, 593, 32, 35, 1360, 1361, 1569, 1570, 1571, 1572, 1573, 1574, 1579, 1580, 1581, 1286, 1287, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593]
+133: [39, 336, 337, 592, 593, 32, 35, 1360, 1361, 1569, 1570, 1571, 1572, 1573, 1574, 1579, 1580, 1581, 1286, 1287, 1584, 1585, 1586, 1587, 1588, 1589, 1590, 1591, 1592, 1593]
+134: [1569, 39, 1570, 336, 337, 1216, 1217, 1218, 1219, 1220, 1221, 1222, 1223, 1224, 1225, 1226, 1227, 1230, 1231, 1152, 1155, 1159, 1160]
+135: [39, 336, 337, 592, 593, 32, 35, 1360, 1361, 74, 73, 71, 75, 93, 40, 41, 42]

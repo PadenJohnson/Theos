@@ -125,56 +125,56 @@ function question_13()
 end
 
 function question_14()
-    let given_1: whole = 4523
-    let given_2: whole = 2184
+    let given_1: whole = 32902
+    let given_2: whole = 133
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_15()
-    let given_1: whole = 5772
-    let given_2: whole = 2394
+    let given_1: whole = 32902
+    let given_2: whole = 135
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_16()
-    let given_1: whole = 6900
-    let given_2: whole = 9459
+    let given_1: whole = 32902
+    let given_2: whole = 137
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_17()
-    let given_1: whole = 4332
-    let given_2: whole = 12288
+    let given_1: whole = 32902
+    let given_2: whole = 138
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_18()
-    let given_1: whole = 4332
-    let given_2: whole = 130
-    let given_3: whole = 128
+    let given_1: whole = 32902
+    let given_2: whole = 139
+    let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_19()
-    let given_1: whole = 4332
-    let given_2: whole = 33061
+    let given_1: whole = 32902
+    let given_2: whole = 144
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_20()
-    let given_1: whole = 4332
-    let given_2: whole = 33078
+    let given_1: whole = 32902
+    let given_2: whole = 145
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -182,7 +182,7 @@ end
 
 function question_21()
     let given_1: whole = 4332
-    let given_2: whole = 33121
+    let given_2: whole = 2227
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -190,7 +190,7 @@ end
 
 function question_22()
     let given_1: whole = 4332
-    let given_2: whole = 33127
+    let given_2: whole = 2395
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -198,7 +198,7 @@ end
 
 function question_23()
     let given_1: whole = 4332
-    let given_2: whole = 33128
+    let given_2: whole = 9459
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -206,30 +206,30 @@ end
 
 function question_24()
     let given_1: whole = 4332
-    let given_2: whole = 33129
+    let given_2: whole = 9510
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_25()
-    let given_1: whole = 5315
-    let given_2: whole = 145
-    let given_3: whole = 128
+    let given_1: whole = 4332
+    let given_2: whole = 12288
+    let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_26()
-    let given_1: whole = 5772
-    let given_2: whole = 135
+    let given_1: whole = 4332
+    let given_2: whole = 130
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_27()
-    let given_1: whole = 6091
+    let given_1: whole = 4332
     let given_2: whole = 33061
     let given_3: whole = 0
     let said_here = card(given_1, given_2, given_3)
@@ -237,6 +237,46 @@ function question_27()
 end
 
 function question_28()
+    let given_1: whole = 4332
+    let given_2: whole = 33078
+    let given_3: whole = 0
+    let said_here = card(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_29()
+    let given_1: whole = 4332
+    let given_2: whole = 33121
+    let given_3: whole = 0
+    let said_here = card(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_30()
+    let given_1: whole = 4332
+    let given_2: whole = 33127
+    let given_3: whole = 0
+    let said_here = card(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_31()
+    let given_1: whole = 4332
+    let given_2: whole = 33128
+    let given_3: whole = 0
+    let said_here = card(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_32()
+    let given_1: whole = 4332
+    let given_2: whole = 33129
+    let given_3: whole = 0
+    let said_here = card(given_1, given_2, given_3)
+    show "{said_here}"
+end
+
+function question_33()
     let given_1: whole = 32902
     let given_2: whole = 130
     let given_3: whole = 128
@@ -244,7 +284,7 @@ function question_28()
     show "{said_here}"
 end
 
-function question_29()
+function question_34()
     let given_1: whole = 32902
     let given_2: whole = 133
     let given_3: whole = 128
@@ -252,7 +292,7 @@ function question_29()
     show "{said_here}"
 end
 
-function question_30()
+function question_35()
     let given_1: whole = 32902
     let given_2: whole = 135
     let given_3: whole = 128
@@ -260,7 +300,7 @@ function question_30()
     show "{said_here}"
 end
 
-function question_31()
+function question_36()
     let given_1: whole = 32902
     let given_2: whole = 137
     let given_3: whole = 128
@@ -268,7 +308,7 @@ function question_31()
     show "{said_here}"
 end
 
-function question_32()
+function question_37()
     let given_1: whole = 32902
     let given_2: whole = 138
     let given_3: whole = 128
@@ -276,7 +316,7 @@ function question_32()
     show "{said_here}"
 end
 
-function question_33()
+function question_38()
     let given_1: whole = 32902
     let given_2: whole = 139
     let given_3: whole = 128
@@ -284,7 +324,7 @@ function question_33()
     show "{said_here}"
 end
 
-function question_34()
+function question_39()
     let given_1: whole = 32902
     let given_2: whole = 144
     let given_3: whole = 128
@@ -292,7 +332,7 @@ function question_34()
     show "{said_here}"
 end
 
-function question_35()
+function question_40()
     let given_1: whole = 32902
     let given_2: whole = 145
     let given_3: whole = 128
@@ -300,31 +340,7 @@ function question_35()
     show "{said_here}"
 end
 
-function question_36()
-    let given_1: whole = 4332
-    let given_2: whole = 2394
-    let given_3: whole = 128
-    let said_here = card(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_37()
-    let given_1: whole = 6505
-    let given_2: whole = 9510
-    let given_3: whole = 128
-    let said_here = card(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_38()
-    let given_1: whole = 6987
-    let given_2: whole = 2225
-    let given_3: whole = 128
-    let said_here = card(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_39()
+function question_41()
     let given_1: whole = 32902
     let given_2: whole = 2183
     let given_3: whole = 128
@@ -332,7 +348,7 @@ function question_39()
     show "{said_here}"
 end
 
-function question_40()
+function question_42()
     let given_1: whole = 32902
     let given_2: whole = 2184
     let given_3: whole = 128
@@ -340,7 +356,7 @@ function question_40()
     show "{said_here}"
 end
 
-function question_41()
+function question_43()
     let given_1: whole = 32902
     let given_2: whole = 2192
     let given_3: whole = 128
@@ -348,7 +364,7 @@ function question_41()
     show "{said_here}"
 end
 
-function question_42()
+function question_44()
     let given_1: whole = 32902
     let given_2: whole = 2193
     let given_3: whole = 128
@@ -356,7 +372,7 @@ function question_42()
     show "{said_here}"
 end
 
-function question_43()
+function question_45()
     let given_1: whole = 32902
     let given_2: whole = 2225
     let given_3: whole = 128
@@ -364,7 +380,7 @@ function question_43()
     show "{said_here}"
 end
 
-function question_44()
+function question_46()
     let given_1: whole = 32902
     let given_2: whole = 2226
     let given_3: whole = 128
@@ -372,7 +388,7 @@ function question_44()
     show "{said_here}"
 end
 
-function question_45()
+function question_47()
     let given_1: whole = 32902
     let given_2: whole = 2227
     let given_3: whole = 128
@@ -380,7 +396,7 @@ function question_45()
     show "{said_here}"
 end
 
-function question_46()
+function question_48()
     let given_1: whole = 32902
     let given_2: whole = 2228
     let given_3: whole = 128
@@ -388,7 +404,7 @@ function question_46()
     show "{said_here}"
 end
 
-function question_47()
+function question_49()
     let given_1: whole = 32902
     let given_2: whole = 2394
     let given_3: whole = 128
@@ -396,7 +412,7 @@ function question_47()
     show "{said_here}"
 end
 
-function question_48()
+function question_50()
     let given_1: whole = 32902
     let given_2: whole = 2395
     let given_3: whole = 128
@@ -404,25 +420,9 @@ function question_48()
     show "{said_here}"
 end
 
-function question_49()
-    let given_1: whole = 32902
-    let given_2: whole = 9459
-    let given_3: whole = 128
-    let said_here = card(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
-function question_50()
-    let given_1: whole = 32902
-    let given_2: whole = 9460
-    let given_3: whole = 128
-    let said_here = card(given_1, given_2, given_3)
-    show "{said_here}"
-end
-
 function question_51()
     let given_1: whole = 32902
-    let given_2: whole = 9469
+    let given_2: whole = 4096
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -430,23 +430,23 @@ end
 
 function question_52()
     let given_1: whole = 32902
-    let given_2: whole = 9510
+    let given_2: whole = 9459
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_53()
-    let given_1: whole = 4660
-    let given_2: whole = 33121
+    let given_1: whole = 32902
+    let given_2: whole = 9460
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
 end
 
 function question_54()
-    let given_1: whole = 5348
-    let given_2: whole = 16946
+    let given_1: whole = 32902
+    let given_2: whole = 9469
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -454,7 +454,7 @@ end
 
 function question_55()
     let given_1: whole = 32902
-    let given_2: whole = 10019
+    let given_2: whole = 9510
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -462,7 +462,7 @@ end
 
 function question_56()
     let given_1: whole = 32902
-    let given_2: whole = 10021
+    let given_2: whole = 10019
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -470,7 +470,7 @@ end
 
 function question_57()
     let given_1: whole = 32902
-    let given_2: whole = 12645
+    let given_2: whole = 10021
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -478,7 +478,7 @@ end
 
 function question_58()
     let given_1: whole = 32902
-    let given_2: whole = 12646
+    let given_2: whole = 12645
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -486,7 +486,7 @@ end
 
 function question_59()
     let given_1: whole = 32902
-    let given_2: whole = 16939
+    let given_2: whole = 12646
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -494,7 +494,7 @@ end
 
 function question_60()
     let given_1: whole = 32902
-    let given_2: whole = 16946
+    let given_2: whole = 16939
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -502,7 +502,7 @@ end
 
 function question_61()
     let given_1: whole = 32902
-    let given_2: whole = 16949
+    let given_2: whole = 16946
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -510,7 +510,7 @@ end
 
 function question_62()
     let given_1: whole = 32902
-    let given_2: whole = 16950
+    let given_2: whole = 16949
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -518,7 +518,7 @@ end
 
 function question_63()
     let given_1: whole = 32902
-    let given_2: whole = 16951
+    let given_2: whole = 16950
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -526,7 +526,7 @@ end
 
 function question_64()
     let given_1: whole = 32902
-    let given_2: whole = 16952
+    let given_2: whole = 16951
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -534,7 +534,7 @@ end
 
 function question_65()
     let given_1: whole = 32902
-    let given_2: whole = 33128
+    let given_2: whole = 16952
     let given_3: whole = 128
     let said_here = card(given_1, given_2, given_3)
     show "{said_here}"
@@ -547,174 +547,169 @@ function question_66()
 end
 
 function question_67()
-    let given_1: text = "-1 00"
+    let given_1: text = "a"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_68()
-    let given_1: text = "686 00"
+    let given_1: text = "\t"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_69()
-    let given_1: text = "+a+b +0"
+    let given_1: text = "+ß"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_70()
-    let given_1: text = "\n\n  \n"
+    let given_1: text = ";-+"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_71()
-    let given_1: text = "c5646d786f 3d9d8c25c3b63bad869d48eaa9aae9da5357bdc;ad4eded9e03ba152024a786a\n"
+    let given_1: text = ";9 "
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_72()
-    let given_1: text = "70724d6be47a 6ea+fd43f99ae1d63b1a34d08fc2\n32591baf9be0d67113f17b302cc03df82 \n"
+    let given_1: text = "é|"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_73()
-    let given_1: text = "4E6574 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF extra words\r\n"
+    let given_1: text = ",,-9"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_74()
-    let given_1: text = "4E6574 00112233445566778899AABBCCDDEEFF0011223344\n5566778899AABBCCDDEEFF extra words\r\n"
+    let given_1: text = "6869"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_75()
-    let given_1: text = "4E6574 00112233445566778899AABBCCDDEEFF001122334455’66778899AABBCCDDEEFF extra;words\r\n"
+    let given_1: text = "-1 00"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_76()
-    let given_1: text = "6d7a706-56168ca75726e69 f2c1b6efe8ffe6bdaf1aecd3cf4c9deef669a51d9448e6fd3e+635:1a57c5060\n"
+    let given_1: text = "-; 00"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_77()
-    let given_1: text = "6ad36766f1d6eaß679727900 9abdbabbe6e:58cddf865d1ba0b95e47975\ncbe4873ab656ece733b191fc9223c\n"
+    let given_1: text = "097\\"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_78()
-    let given_1: text = "790f716467736573686d636573a6 25c7f4f93e1c303806f4a762a2b5540a14e047d1767ca4453d0bf306803fe92e\n"
+    let given_1: text = "686 00"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_79()
-    let given_1: text = "6f6e667;676b6766’3764d637a79fce1 92611fa7926b314941a9f81b27032fdbb6f5e45bbd1a560cec113131ef901d57\n"
+    let given_1: text = "+a+b +0"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_80()
-    let given_1: text = "a6cfe866c70706cca75676e88da796676c0069736187d862 21058b146a2e2a4ccf944bc8daeb77cc2ed5c24be19e97c00\r1ae6873492db92\n"
+    let given_1: text = "\n\n  \n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_81()
-    let given_1: text = "617e726a67fd627575587534796c62797465bc6a6d24927578 d007c36a0cfcc18431b716305cb2977a08d8e75e3c3c3cccf51a8647d31c9417\n"
+    let given_1: text = "11 1963f5d61de550b6f7e2236dcd9075735151b3f2d1a201ad2050be7f0dd3c0b1\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_82()
-    let given_1: text = "6a6cfe866c70706cca75676e88da7969676c0069736187d862 21058b146a2e2a4c9cf944bc8daeb77cc2ed5c24be19e97c001ae6873492db92\n"
+    let given_1: text = "06d6697583 0e70e6c7d8a92298d386955092a372b6b3e0299b543c4448dcd79e37d306a0bf\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_83()
-    let given_1: text = "7a77776b0f6abd666f7a61686a6a648b7767741e697770367578711f a598e91078ae0f1fdb445cd275f740d2dda04d6369c3a8f970020cac4947c58c\n"
+    let given_1: text = "c5646d786f 3d9d8c25c3b63bad869d48eaa9aae9da5357bdc2ad4eded9e03ba152024a786a\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_84()
-    let given_1: text = "726b266f7064706d6f746b63daac7e667156626270a46b-a1704b36703d628769 9d18b6d124ß883167e3ed05539d30ea831315f4dc1f8ff94bd61fdd52a8075f\n"
+    let given_1: text = "70724d6be47a 6ea+fd43f99ae1d63b1a34d08fc2\n32591baf9be0d67113f17b302cc03df82 \n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_85()
-    let given_1: text = "29feeadc6f 01a3f67b657537a316accd20b’ffd6e57ad8dd1250a4e504c4c8c9f608a354bc1\n4f62e2706579446870796\r 8316b0,db188821c99eab727426fc1dbf2ca43d73e3c2c9d8b3b61b33b304682\n"
+    let given_1: text = "4E6574 00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF extra words\r\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_86()
-    let given_1: text = "b776d27a91626a77de6963e06f 4f73835ac29bec13cf6674d24fdd441cc67d71f9dad1cee1486646663e02e425\n75bf762da975 47f914a8b398f5602ca2e3422e6c5218be0975150b7d7547653f89e8294d8ff2\n"
+    let given_1: text = "4E6574 00112233445566778899AABBCCDDEEFF0011223344\n5566778899AABBCCDDEEFF extra words\r\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_87()
-    let given_1: text = "78766a7173757763646d7269 3fdd665cda67f9ad960acd3d,81f4b8162ae0ba9947591b29d86b988fd8c7771\n756c6a63916d a57a8699b427cb6015da1cc2bb\nb1afef1d4472b9b48f41d4d3375b18025a5a687\n"
+    let given_1: text = "726b266f7064706d6f746b63daac7e667156626270a46ba1704b36703d628769 9d18b6d124e883167e3ed05539d30ea831315f4dc1f8ff94b7d61fdd52a8075f\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_88()
-    let given_1: text = "422ada6a6361 1eec67e39ae3fcfda88114dc89c40b4969df88c7c8b7f007f51012f09d125206\nc471717579e063627066757d768c2f6d798e6f616c3a706628756a68dca679 43373f0b27e3a07f61954e92452d07a74ca4e50a6a7ßd859c92246725498cd14\n75266676618971c7666e656cfee26,6c6e26748fa864b07376 835e40ab6fb6ef253135d61bde8d-114e6ed302562842e82d75559338482250\n"
+    let given_1: text = "78766a7173757763646d7269 3fdd665cda67f9ad960acd3d,81f4b8162ae0ba9947591b29d86b988fd8c7771\n756c6a63916d a57a8699b427cb6015da1cc2bb\nb1afef1d4472b9b48f41d4d3375b18025a5a687\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_89()
-    let given_1: text = "9b5f6f7565a36479187a79976c687a5c6|00b1676d 9e296b6baf7c1c4ae6bf0ede7f8dcacb38aa61ffd6b774f6ffc4a3bc3b136ff9\n7272776a69741667715f69766f6a62 a4215137d3aa41c54a0846a8297f2f99865ff9487e3246b6bfcc2777fd124652\n70792374616613657362687668756b676f76b9666’777a6569737862736675 d51682c95cd89f1ae245a5646c2e96cbf853c14a02309e25a178d255f10842b4\n"
+    let given_1: text = "78e6dac6162657573667627,1d74d477 dc875ebaaf3c082c40eef1f8f7ea4b517deß62c405a3e6cd4d5d0476d893af0\n63626133676+974a170747269 3b394199322a0608da57991e4ed839e780d59c8b80551507857482b5fa3921e1\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_90()
-    let given_1: text = "667d676332695f7a68a6 8948de4fab6470a083a667791b9dd46965bbcc15c55a50|e1badceffe02f6dbf\n616b71 4dff6a7c62a617310949db14486a14d24b0963c1ac758daef5ba452d89f4f32e\ndb738f676e73706f6dd\\626a61a1f02f68b16479736f76fe706ac6 3b8b64e465bff6ddc867c7380698e7c6b13cf0895c44ae8f10ec45095d9bc8e1\n6375e7667072853fcfe375 783a54b03fc77c4ef40f9376587c265ad0d570f4834c2c223a4062b8532fad2e\n"
+    let given_1: text = "289f7272b674747876717a6ddf6572ad900a55617462 ca2b73239de64bc5ba4315479d8a572d8f7aa8eba661c9a43ded48e897b0d518\n7271727271b3667862696cb0c9b67961897629737a6d6594783a7a 56ec19c7b86b71678df4dd5a0c08e61b3’f81a41c3 50527 9443f96a94fd7ebc\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_91()
-    let given_1: text = "6da26f 0135db90550f19118b2e26622a2c8657f51e24bc31d50ef4e5881515edc69-5a2\n6a657279 27b7f8f78a4ded900ba7085ea205a16aaa23935ea43;da732c431c178ea994894\n51616abe02786f6c75726fb6826b7564|677 c0b9aa976ceab1d021a5469885e8e5e87bb90593955ab3062de3dd576289093\n057473616975ef616368875fbd62717a9e6174e8e3af59676a8a6579757972 7d919effaa01c1b6411ddbe467974a3a2afa238f7058ba5b8582e55a72044a2c\n"
+    let given_1: text = "9b5f6f7565a36479187a79976c687a5c6|00b1676d 9e296b6baf7c1c4ae6bf0ede7f8dcacb38aa61ffd6b774f6ffc4a3bc3b136ff9\n7272776a69741667715f69766f6a62 a4215137d3aa41c54a0846a8297f2f99865ff9487e3246b6bfcc2777fd124652\n70792374616613657362687668756b676f76b9666’777a6569737862736675 d51682c95cd89f1ae245a5646c2e96cbf853c14a02309e25a178d255f10842b4\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_92()
-    let given_1: text = "ee6a6e0d6a66b16867649d1e706b806868776272758f650743a44c67 03a5846f03cbb\n1d099bb0ff1630b093d84919b5c47bab14228a058768a03b77\n6c7167667570776d79786cc3627a78647365 1b31318bdc6dcfc4dd2e506e2264e2f12e70c81be70e84f7609a73d18848746\nd07df16a63170d6d65716b776473e265807476657474c369bb79767166 d0a176c2b1469c85a627d54e0cc66d410d411b87 6754bb30abe39970836fef9\n78184a6e2b63637a7e776a7e64 1d3b2fe9ce0b0da900f29f2ee8bd5484ef8c5be94e2eee1b9f78é1c9a6933e7e4\n"
+    let given_1: text = "667d676332695f7a68a6 8948de4fab6470a083a667791b9dd46965bbcc15c55a50|e1badceffe02f6dbf\n616b71 4dff6a7c62a617310949db14486a14d24b0963c1ac758daef5ba452d89f4f32e\ndb738f676e73706f6dd\\626a61a1f02f68b16479736f76fe706ac6 3b8b64e465bff6ddc867c7380698e7c6b13cf0895c44ae8f10ec45095d9bc8e1\n6375e7667072853fcfe375 783a54b03fc77c4ef40f9376587c265ad0d570f4834c2c223a4062b8532fad2e\n"
     let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_93()
-    let given_1: list of Saved = []
-    let said_here = saved_text(given_1)
+    let given_1: text = "6da26f 0135db90550f19118b2e26622a2c8657f51e24bc31d50ef4e5881515edc69-5a2\n6a657279 27b7f8f78a4ded900ba7085ea205a16aaa23935ea43;da732c431c178ea994894\n51616abe02786f6c75726fb6826b7564|677 c0b9aa976ceab1d021a5469885e8e5e87bb90593955ab3062de3dd576289093\n057473616975ef616368875fbd62717a9e6174e8e3af59676a8a6579757972 7d919effaa01c1b6411ddbe467974a3a2afa238f7058ba5b8582e55a72044a2c\n"
+    let said_here = read_saved(given_1)
     show "{said_here}"
 end
 
 function question_94()
-    let given_1: list of Saved = [
-        Saved(
-            name: [60, 121, 112, 100, 110],
-            key: asked_hex("70ceadfe23ff8abbba63eb88c1eedd2a44e0d9fca52e1c7230de7d6b51efd693"),
-        ),
-    ]
+    let given_1: list of Saved = []
     let said_here = saved_text(given_1)
     show "{said_here}"
 end
@@ -722,8 +717,8 @@ end
 function question_95()
     let given_1: list of Saved = [
         Saved(
-            name: asked_hex("617e726a67fd627575587534796c62797465bc6a6d24927578"),
-            key: asked_hex("d007c36a0cfcc18431b716305cb2977a08d8e75e3c3c3cccf51a8647d31c9417"),
+            name: [17],
+            key: asked_hex("1963f5d61de550b6f7e2236dcd9075735151b3f2d1a201ad2050be7f0dd3c0b1"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -733,8 +728,8 @@ end
 function question_96()
     let given_1: list of Saved = [
         Saved(
-            name: asked_hex("6a6cfe866c70706cca75676e88da7969676c0069736187d862"),
-            key: asked_hex("21058b146a2e2a4c9cf944bc8daeb77cc2ed5c24be19e97c001ae6873492db92"),
+            name: [85],
+            key: asked_hex("6103dd103cfa736b7fcb023ab2114921e3f2cfba6be952dc93da1115b32e3a04"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -744,8 +739,8 @@ end
 function question_97()
     let given_1: list of Saved = [
         Saved(
-            name: asked_hex("77cc6b753670096d6879d8626a7166796df269616c7161676b"),
-            key: asked_hex("73397f85460c7a2648861bf7843595f48f6a40ec2b89f4b9e22f0189e4478dce"),
+            name: [195],
+            key: asked_hex("e25585505c585e6ee4ef12e011c54ae8c9d80755f9ce210d3f39f7b6bbfe39f7"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -755,8 +750,8 @@ end
 function question_98()
     let given_1: list of Saved = [
         Saved(
-            name: [121, 15, 113, 100, 103, 115, 101, 115, 104, 109, 99, 101, 115, 166],
-            key: asked_hex("25c7f4f93e1c303806f4a762a2b5540a14e047d1767ca4453d0bf306803fe92e"),
+            name: [117, 46],
+            key: asked_hex("accba0ff64347832804f933af20965295507e9f451a30678c26d19b9e421a136"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -766,8 +761,8 @@ end
 function question_99()
     let given_1: list of Saved = [
         Saved(
-            name: asked_hex("7a77776b0f6abd666f7a61686a6a648b7767741e697770367578711f"),
-            key: asked_hex("a598e91078ae0f1fdb445cd275f740d2dda04d6369c3a8f970020cac4947c58c"),
+            name: [107, 99, 100, 112],
+            key: asked_hex("f41f79c336343c120e34c8e9eaf5483c081476fefdd293bc71297b7f5193ea65"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -777,12 +772,8 @@ end
 function question_100()
     let given_1: list of Saved = [
         Saved(
-            name: [183, 118, 210, 122, 145, 98, 106, 119, 222, 105, 99, 224, 111],
-            key: asked_hex("4f73835ac29bec13cf6674d24fdd441cc67d71f9dad1cee1486646663e02e425"),
-        ),
-        Saved(
-            name: [117, 191, 118, 45, 169, 117],
-            key: asked_hex("47f914a8b398f5602ca2e3422e6c5218be0975150b7d7547653f89e8294d8ff2"),
+            name: [122, 104, 10, 107],
+            key: asked_hex("cd9841f3009abd7ed657e10a109c4373cf149ee1923f81be1fd7964b3f73951c"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -792,12 +783,8 @@ end
 function question_101()
     let given_1: list of Saved = [
         Saved(
-            name: [41, 9, 116, 13, 228, 75, 107, 97, 118, 107, 107, 101, 104, 106],
-            key: asked_hex("9069010bedd8d3840fdb7c0adc57bd9447c9986f2d6ff5aeab3a1a126cb28f7c"),
-        ),
-        Saved(
-            name: asked_hex("ce75a176fdfe8907e947755a6a29647234f2a164617ae7"),
-            key: asked_hex("0cda6f87d689f2e70c1814bcd302083e922fcd3a3ace37fd4e423884f706ae85"),
+            name: [106, 101, 114, 121],
+            key: asked_hex("27b7f8f78a4ded900ba7085ea205a16aaa23935ea43da732c431c178ea994894"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -807,16 +794,8 @@ end
 function question_102()
     let given_1: list of Saved = [
         Saved(
-            name: [114, 98, 113, 99, 43, 106, 186, 111],
-            key: asked_hex("701e8059b3803511b9123aa28926c81fa55ae22199243c26ca756b13899c3787"),
-        ),
-        Saved(
-            name: asked_hex("a891996168c804770c67aa650a6a757174619a7072664e7a67"),
-            key: asked_hex("644ceee942da2333a35a7a4c9efb683cbabdfe558fda6dc15e1e64681e5e0436"),
-        ),
-        Saved(
-            name: asked_hex("6b696f7166e66a64631dff02666d7649636ed0b66f2ce7"),
-            key: asked_hex("8a25d3168e1df9d01dd30a8ab1de0ddd8ad762a28742b84511c1f29d4296f7da"),
+            name: [6, 214, 105, 117, 131],
+            key: asked_hex("0e70e6c7d8a92298d386955092a372b6b3e0299b543c4448dcd79e37d306a0bf"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -826,16 +805,8 @@ end
 function question_103()
     let given_1: list of Saved = [
         Saved(
-            name: asked_hex("296d7774f4686eef65c9777447636b9a706aaf79766b6ab47a644c6774cc64"),
-            key: asked_hex("68d2b16ec08988f7c2c1fa7d658532424c86db64acf5123838dea37c2084a37a"),
-        ),
-        Saved(
-            name: [97, 109, 175, 240, 103, 216, 94, 118, 114, 99, 59, 120, 102],
-            key: asked_hex("b207e15c624c2460946db56896b3e055ed14e0bb726e0abc03e566aef588c5a0"),
-        ),
-        Saved(
-            name: [98, 119, 119, 105, 128, 193],
-            key: asked_hex("02460672fe1975ff1a7800d81da5940d098fc2d14ca4df2c32f82fe1560a3a6a"),
+            name: [103, 116, 114, 141, 96],
+            key: asked_hex("50d2f1ecf382ed7a84d3e2bda095b6216b7155d32a30f09f5ede9d4068b4ed98"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -845,20 +816,8 @@ end
 function question_104()
     let given_1: list of Saved = [
         Saved(
-            name: [107, 117, 100, 49, 109, 98, 110],
-            key: asked_hex("74c2537bab640c3cf4bb10d6ffacf5e0ef982f0361a78e11438bd6c56866a2d5"),
-        ),
-        Saved(
-            name: asked_hex("776e71777727657062297a656f7620994df0696478"),
-            key: asked_hex("6842be2fff46921f451dff10fe23cf566a14d247e1e4df180e0cdefdc0ad1002"),
-        ),
-        Saved(
-            name: [54, 74, 181, 105, 67, 102, 102, 118, 109, 105, 102, 119, 100],
-            key: asked_hex("521cf0b316368e4529adccc5cc5d4de7f05171cfca29653d39f51a68e22f6dd1"),
-        ),
-        Saved(
-            name: [103, 110, 115, 109, 104, 158, 120, 101, 92, 121, 99, 114, 102, 99, 64],
-            key: asked_hex("c641b962e6551929cbfa6b03e580c7287a209659055157ef341ad0c3aa9d1e98"),
+            name: [109, 122, 98, 111, 103],
+            key: asked_hex("bc87c6ef04762c94415f3fb5dc35237dd77e26ac3de5122c9e51cb40e2eda6d9"),
         ),
     ]
     let said_here = saved_text(given_1)
@@ -868,20 +827,19 @@ end
 function question_105()
     let given_1: list of Saved = [
         Saved(
-            name: asked_hex("ee6a6e0d6a66b16867649d1e706b806868776272758f650743a44c67"),
-            key: asked_hex("03a5846f03cbbe1d099bb0ff1630b093d84919b5c47bab14228a058768a03b77"),
+            name: [197, 117, 57, 124, 115],
+            key: asked_hex("eda82117fd82f914c60b51dd48de9de6236d7929739d6800e2b3fe0f8998b762"),
         ),
+    ]
+    let said_here = saved_text(given_1)
+    show "{said_here}"
+end
+
+function question_106()
+    let given_1: list of Saved = [
         Saved(
-            name: asked_hex("6c7167667570776d79786cc3627a78647365"),
-            key: asked_hex("1b31318bdc6dcfc4dd2e506e2264e2f12e70c81be70e84f7609a73d1884f8746"),
-        ),
-        Saved(
-            name: asked_hex("d07df16a63170d6d65716b776473e265807476657474c369bb79767166"),
-            key: asked_hex("d0a176c2b1469c85a627d54e0cc66d410d411b8786754bb30abe39970836fef9"),
-        ),
-        Saved(
-            name: [120, 24, 74, 110, 43, 99, 99, 122, 126, 119, 106, 126, 100],
-            key: asked_hex("1d3b2fe9ce0b0da900f29f2ee8bd5484ef8c5be94e2eee1b9f781c9a6933e7e4"),
+            name: [60, 121, 112, 100, 110],
+            key: asked_hex("70ceadfe23ff8abbba63eb88c1eedd2a44e0d9fca52e1c7230de7d6b51efd693"),
         ),
     ]
     let said_here = saved_text(given_1)

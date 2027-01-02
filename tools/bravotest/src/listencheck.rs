@@ -568,6 +568,207 @@ pub fn hear(args: &[String]) -> i32 {
     0
 }
 
+/// A number that's so many sixteenths, as a listening file has it: two bytes, half as precise.
+fn sixteenths(k: i64) -> [u8; 2] {
+    if k == 0 {
+        return [0, 0];
+    }
+    let (n, e) = (k.unsigned_abs(), k.unsigned_abs().ilog2() as u64);
+    (((k < 0) as u64) << 15 | (e + 11) << 10 | (n << (10 - e)) & 1023).to_le_bytes()[..2].try_into().unwrap()
+}
+
+/// A listening file of the first kind as small as one can be: numbers by the dice, a few
+/// pieces of words (one that goes on, an apostrophe, a mark), two blocks, one after another.
+fn tiny_first(d: &mut Dice) -> Vec<u8> {
+    let pieces = ["hel", "##lo", "'", "s", "[noise]", "there", "##by"];
+    let blocks = ["block 8 2 3 1 1 2", "block 16 1 2 2 0 8"];
+    let head = |long: usize| format!("theos listening 1 {}\nrate 8000\nhop 8\nfft 16\nlean 0.5\nmels 2\nguard 0.001\nclasses {}\n{}\n{}\n", long, pieces.len() + 1, blocks.join("\n"), pieces.map(|p| format!("piece {}", p)).join("\n"));
+    let long = head(100).len();
+    let mut file = head(long).into_bytes();
+    let (rows, bins) = (2, 9);
+    let mut many = vec![(16, true), (rows * bins, true)];
+    many.extend([(rows * 3, false), (8 * rows, false), (8, false), (8 * 3, false), (8 * 8, false), (8, false), (8, false), (8, false), (8 * rows, false), (8, false)]);
+    many.extend([(8 * 2, false), (16 * 8, false), (16, false), (2 * 16, false), (16 * 2, false)]);
+    many.extend([((pieces.len() + 1) * 16, false), (pieces.len() + 1, false)]);
+    for (n, up) in many {
+        for _ in 0..n {
+            let k = d.below(31) as i64 - 15;
+            file.extend(sixteenths(if up { k.abs() } else { k }));
+        }
+    }
+    file
+}
+
+/// And one of the second kind: eight numbers a column, two heads, a layer that takes in and one
+/// that writes, sixteen pieces.
+fn tiny_second(d: &mut Dice) -> Vec<u8> {
+    let pieces = ["", "", " The", " a", "n", "s", " it", ".", ",", " is", " said", "!", " w", "ell", " so", "?"];
+    let table: Vec<u8> = pieces.iter().flat_map(|p| std::iter::once(p.len() as u8).chain(p.bytes())).collect();
+    let head = |long: usize| format!("theos listening 2 {}\nrate 16000\ndim 8\nheads 2\ninner 8\nencoder 1\ndecoder 1\nrotary 2\ntheta 100.0\nvocab {}\nstart 0\nstop 1\nper_second 100.0\npieces {}\n", long, pieces.len(), table.len());
+    let long = head(100).len();
+    let mut file = head(long).into_bytes();
+    file.extend(&table);
+    let many = 8 * 127 + 8 + 8 + 16 * 8 * 7 + 16 + 8 * 16 * 3 + 8 + (8 + 256 + 8 + 64 + 8 + 64 + 8) + 8 + (8 + 256 + 8 + 256 + 8 + 128 + 16 + 64 + 8) + 8 + pieces.len() * 8;
+    for _ in 0..many {
+        file.extend(sixteenths(d.below(31) as i64 - 15));
+    }
+    file
+}
+
+/// Two networks as small as they can be, read from files made here and listened with: what's
+/// heard is what it was when this was written, in machine code and without; and files that
+/// aren't right are refused, each for what's wrong with it. (The real networks are megabytes:
+/// what's asked of these is small enough for Theos to ask the part itself, `src/questions.rs`.)
+fn tiny() -> Result<usize, String> {
+    let (first, second) = (tiny_first(&mut Dice(0x1111_2222_3333_4444)), tiny_second(&mut Dice(0x5555_6666_7777_8888)));
+    // (A sound that steps from one height to another.)
+    let sound = |heights: &[(u8, usize)]| heights.iter().flat_map(|(h, n)| std::iter::repeat_n(*h, n * 2)).collect::<Vec<u8>>();
+    let sounds = [
+        sound(&[(3, 300), (250, 200), (16, 150), (240, 300), (7, 250), (252, 400)]),
+        sound(&[(0, 1200), (5, 100), (251, 100), (5, 100), (251, 100), (0, 100)]),
+        sound(&[(0, 1500)]),
+        sound(&[(9, 200)]),
+        sound(&[(9, 9)]),
+        Vec::new(),
+    ];
+    let swapped = |file: &[u8], old: &str, new: &str| {
+        let at = file.windows(old.len()).position(|w| w == old.as_bytes()).ok_or_else(|| format!("{:?} isn't in the file", old))?;
+        Ok::<_, String>([&file[..at], new.as_bytes(), &file[at + old.len()..]].concat())
+    };
+    let heads = "its head doesn't say what a network needs";
+    let mut wrong: Vec<(Vec<u8>, &str, String)> = vec![
+        (first[..50].to_vec(), "net_of", "it's too short to be a listening file".into()),
+        (second.clone(), "net_of", "it isn't a listening file of the first kind".into()),
+        (first[..first.len() - 1].to_vec(), "net_of", "it ends before its numbers do".into()),
+        (swapped(&first, "piece there", "peace there")?, "net_of", "it has 6 pieces of words for 8 rows".into()),
+        (swapped(&first, "block 16 1", "block 16 0")?, "net_of", "its block 2 isn't one a network can have".into()),
+        (swapped(&first, "2 0 8\n", "2 0 9\n")?, "net_of", "its block 2 isn't one a network can have".into()),
+        (second[..50].to_vec(), "writer_of", "it's too short to be a listening file".into()),
+        (first.clone(), "writer_of", "it isn't a listening file of the second kind".into()),
+        (second[..second.len() - 1].to_vec(), "writer_of", "it ends before its numbers do".into()),
+        ([&second[..], &[0, 0]].concat(), "writer_of", "it goes on after its numbers end".into()),
+        (swapped(&second, "\u{4} The", "\u{5} The")?, "writer_of", "its table of word pieces is damaged".into()),
+        (swapped(&second, "vocab 16", "vocab 99")?, "writer_of", "its table of word pieces is damaged".into()),
+    ];
+    for (old, new) in [("rate 8", "rate 7"), ("hop 8", "hop 0"), ("fft 16", "fft 15"), ("mels 2", "mels 0"), ("fft 16", "fft xy")] {
+        wrong.push((swapped(&first, old, new)?, "net_of", heads.into()));
+    }
+    for (old, new) in [("rate 16000", "rate 16001"), ("dim 8", "dim 7"), ("heads 2", "heads 3"), ("inner 8", "inner 7"), ("encoder 1", "encoder 0"), ("decoder 1", "decoder 0"), ("rotary 2", "rotary 3"), ("rotary 2", "rotary 6"), ("theta 100.0", "theta 000.5"), ("vocab 16", "vocab 15"), ("start 0", "start x"), ("stop 1\n", "stop ?\n"), ("per_second 100.0", "per_second 000.5")] {
+        wrong.push((swapped(&second, old, new)?, "writer_of", heads.into()));
+    }
+    for (file, function, n) in [(&first, "net_of", 1), (&second, "writer_of", 2)] {
+        let long = String::from_utf8_lossy(&file[18..21]).into_owned();
+        for bad in ["063", "x00", "999999"] {
+            wrong.push((swapped(file, &format!("listening {} {}", n, long), &format!("listening {} {}", n, bad))?, function, "its head is damaged".into()));
+        }
+    }
+    let mut asked = 0;
+    let mut once = |machine: bool| -> Result<Vec<String>, String> {
+        if machine {
+            part_given();
+        } else {
+            crate::host_parts::with_machine_code(|_| ());
+            let folder = crate::host_parts::home().join("../../src/parts");
+            crate::host_parts::given("listen", &crate::seen::text(folder.join("listen.bravo")).unwrap_or_default(), &folder);
+        }
+        let stopped = |what: &str| format!("the part stopped at {}", what);
+        for (k, (file, function, why)) in wrong.iter().enumerate() {
+            let made = ask_values("listen", function, vec![Value::of_bytes(file.clone())]).ok_or_else(|| stopped(function))?;
+            let said = made.field(0).map_or("", Value::text);
+            if said != why {
+                return Err(format!("damaged file {}, `{}`: it says {:?}, not {:?}", k + 1, function, said, why));
+            }
+            asked += 1;
+        }
+        let mut out = Vec::new();
+        for (files, name) in [(vec![&first], "first"), (vec![&second], "second"), (vec![&first, &second], "both"), (vec![&second, &first, &first], "the other way round")] {
+            let files = Value::of_items(files.into_iter().map(|f| Value::of_bytes(f.clone())).collect());
+            let listener = ask_values("listen", "listener_of", vec![files]).ok_or_else(|| stopped("listener_of"))?;
+            if listener.field(0).is_none_or(|p| !p.text().is_empty()) {
+                return Err(format!("{}: it can't be listened with: {:?}", name, listener.field(0).map(Value::text)));
+            }
+            for (k, sound) in sounds.iter().enumerate() {
+                let said = ask_values("listen", "heard_by", vec![listener.clone(), Value::of_bytes(sound.clone())]).ok_or_else(|| stopped("heard_by"))?.into_text();
+                out.push(format!("{}, sound {}: {}", name, k + 1, said));
+                asked += 1;
+            }
+        }
+        // (How pieces come together, worked out by hand: a row said several times running once,
+        // one that goes on, one that goes on from nothing, an apostrophe, a mark, and rows there
+        // are none of.)
+        let (net, writer) = (ask_values("listen", "net_of", vec![Value::of_bytes(first.clone())]), ask_values("listen", "writer_of", vec![Value::of_bytes(second.clone())]));
+        let (net, writer) = (net.ok_or_else(|| stopped("net_of"))?, writer.ok_or_else(|| stopped("writer_of"))?);
+        let together: [(&Value, &str, &[i64], &str); 11] = [
+            (&net, "words_of", &[0, 0, 1, 2, 3, 3, 7], "hello's"),
+            (&net, "words_of", &[1, 1, 7, 1, 5], "lolo there"),
+            (&net, "words_of", &[7, 4, 5, 6, 4, 0, 7, 7, 0], "thereby hel hel"),
+            (&net, "words_of", &[7, 7], ""),
+            (&net, "words_of", &[99, 5, -1, 5], "there there"),
+            (&net, "words_of", &[], ""),
+            (&writer, "pieces_text", &[2, 4, 7], "Then."),
+            (&writer, "pieces_text", &[13, 3, 11], "ell a!"),
+            (&writer, "pieces_text", &[0, 1], ""),
+            (&writer, "pieces_text", &[16, -1, 9, 15], "is?"),
+            (&writer, "pieces_text", &[], ""),
+        ];
+        for (with, function, rows, want) in together {
+            let said = ask_values("listen", function, vec![with.clone(), Value::of_items(rows.iter().map(|r| Value::Whole(*r)).collect())]).ok_or_else(|| stopped(function))?.into_text();
+            if said != want {
+                return Err(format!("`{}` of {:?}: {:?}, not {:?}", function, rows, said, want));
+            }
+            asked += 1;
+        }
+        for files in [vec![], vec![b"nothing of the sort".to_vec()], vec![first[..first.len() - 2].to_vec(), second[..60].to_vec()]] {
+            let listener = ask_values("listen", "listener_of", vec![Value::of_items(files.into_iter().map(Value::of_bytes).collect())]).ok_or_else(|| stopped("listener_of"))?;
+            let said = ask_values("listen", "heard_by", vec![listener.clone(), Value::of_bytes(sounds[0].clone())]).ok_or_else(|| stopped("heard_by"))?.into_text();
+            out.push(format!("nobody: {} / {:?}", listener.field(0).map_or("", Value::text), said));
+            asked += 1;
+        }
+        Ok(out)
+    };
+    let (machine, plain) = (once(true)?, once(false)?);
+    part_given();
+    if machine != plain {
+        return Err(format!("with machine code: {:#?}\nwithout: {:#?}", machine, plain));
+    }
+    let want: Vec<&str> = TINY_SAID.lines().collect();
+    match (0..machine.len().max(want.len())).find(|&k| machine.get(k).map(String::as_str) != want.get(k).copied()) {
+        None => Ok(asked),
+        Some(k) => Err(format!("it was {:?} and is {:?}; all of it now:\n{}", want.get(k), machine.get(k), machine.join("\n"))),
+    }
+}
+
+/// What the tiny networks hear in the sounds made for them.
+const TINY_SAID: &str = "\
+first, sound 1: helby helby helby hel
+first, sound 2: helby helby helby helby hel
+first, sound 3: hel
+first, sound 4: hel
+first, sound 5: hel
+first, sound 6:\u{20}
+second, sound 1: said said said, said, said, said
+second, sound 2: said said, is is is is is is
+second, sound 3: said said said, said is is is
+second, sound 4:\u{20}
+second, sound 5:\u{20}
+second, sound 6:\u{20}
+both, sound 1: said said said, said, said, said
+both, sound 2: said said, is is is is is is
+both, sound 3:\u{20}
+both, sound 4:\u{20}
+both, sound 5:\u{20}
+both, sound 6:\u{20}
+the other way round, sound 1: said said said, said, said, said
+the other way round, sound 2: said said, is is is is is is
+the other way round, sound 3:\u{20}
+the other way round, sound 4:\u{20}
+the other way round, sound 5:\u{20}
+the other way round, sound 6:\u{20}
+nobody: there's no listening file / \"\"
+nobody: it's too short to be a listening file / \"\"
+nobody: it's too short to be a listening file / \"\"
+";
+
 pub fn exact(score: &mut Score) {
     let quiet = std::panic::take_hook();
     std::panic::set_hook(Box::new(|_| {}));
@@ -582,6 +783,8 @@ pub fn exact(score: &mut Score) {
     println!("      (listening: the sums that try how quick a computer is take {} ms here)", t.elapsed().as_millis());
     let rule = |ms: i64| ask_values("listen", "brisk_enough", vec![Value::Whole(ms)]).is_some_and(|b| b.truth());
     score.check("listening: the sums that try how quick a computer is run, and the bigger network is for the quick ones", summed == Some(491_520) && rule(1) && !rule(100_000), || format!("the sums gave {:?}; a computer that takes 1 ms is quick enough: {}; one that takes 100 s: {}", summed, rule(1), rule(100_000)));
+    let small = tiny();
+    score.check(&format!("listening: two networks as small as they can be are read and listened with, in machine code and without, and files that aren't right are refused ({} things asked)", small.as_ref().unwrap_or(&0)), small.is_ok(), || small.clone().err().unwrap_or_default());
     // (What's heard, where this computer has the network's file and speech to try it on.)
     let folder = std::env::var_os("LISTEN_SPEECH").map_or_else(|| home(".cache/theos-listen/speech/LibriSpeech/test-clean"), PathBuf::from);
     match ready() {
