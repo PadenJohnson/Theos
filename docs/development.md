@@ -11843,6 +11843,13 @@ after starting again. Made to stop there: refused, "it stopped at line 240: some
 zero"; `build anyway`, opened, stopped: Theos says so, and its own one is back. Its buttons made
 rounder: used, and said to draw otherwise.
 
+**On a PC**, emulated on the Raspberry Pi 5: `build check`, every byte the same, in 213 seconds, and `build test`,
+everything as it should be, in 500. Both with a kernel made for that alone, whose limits for how long one
+program may take were longer: the ordinary one gives each 90 seconds, and the compiler making itself
+took longer than that on the Raspberry Pi 4's emulator, some hundred times slower than a real PC ("it took too long"). With the
+ordinary kernel the Calculator was changed, built and opened there as above. Started again with it, and
+put back after a stop, were walked on ARM only.
+
 `bravotest` whole on both Pis, with this and the piece before it: 32 jobs, 2,922 checks (1,808
 different ones), none failing; every host tool type-checked; the Terminal's 51 on ARM and on a PC.
 
