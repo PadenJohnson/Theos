@@ -1976,8 +1976,20 @@ questions checked, pushed and on the stick (*done*); (2) **an allocator in Bravo
 held to the Rust one on recorded real requests, step 5b's first piece (*done*); (3) **records, then lists and
 texts, made and given back by Bravo's own machine code**, which is what makes the compiler
 quicker too (*done for records, lists and texts written out*); (4) the programs Theos ships, built on Theos (what's left of step 2) (*done*); (5) more of
-the checks run on Theos (step 3) (*done: all the language's tests, and the programs' scripts*); (6) everything checked on both Pis, pushed, and on the stick. If time
-runs short, (5) goes first, then (4).
+the checks run on Theos (step 3) (*done: all the language's tests, and the programs' scripts*); (6) everything checked on both Pis, pushed, and on the stick (*done*).
+
+**Recommended after it** (2 January 2027, morning; to be agreed): (1) **a try on a real computer**,
+twenty minutes of its owner's: `build allow`, the Calculator changed and built, started again with Secure
+Boot on (the seal), and `history` carried to a second computer by stick: none of it has left the test
+machine yet. (2) **A kernel of Bravo alone that starts, says so and stops** (steps 5c and 5d, their
+smallest piece): parts that stand alone can be made since this morning, and need only a start with a stack, a
+way to write to a device, and a file the boot loader takes; it's what step 5 is done when it has. ARM's first,
+then a PC's, then made on Theos by `build`. (3) **The second half of memory in Bravo** (5b): texts put
+together, tables, lists of bytes, "is this in that list" and adding to a list inside a record by machine
+code itself, which are at least half of the 20 million askings left; then the small blocks. (4) **The questions that are
+weak**: the PDF reader's document, words and fonts, MPEG, tables of words, and scripts for the apps in
+Bravo that do more of what people do. (5) Version 0.10, if the try goes well: its owner's to say, and
+made on raspberrypi.
 
 **In hand since 28 December 2026, evening**, before the numbered list below:
 
