@@ -3,7 +3,7 @@
 <p align="center">
   <b>A calm, complete computer for the family.</b><br>
   Photos, documents, videos, music, books and games, with no internet, no accounts and no passwords.<br>
-  An operating system written from scratch in Rust for 64-bit PCs and the Raspberry Pi 4.
+  An operating system written from scratch for 64-bit PCs, Arm and the Raspberry Pi 4.
 </p>
 
 <p align="center">
